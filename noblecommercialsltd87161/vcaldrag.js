@@ -196,6 +196,13 @@
     if (!drag || !drag.on) return;
     var y = drag.y, h = window.innerHeight, sp = y < 70 ? -14 : y > h - 70 ? 14 : 0;
     if (sp) { window.scrollBy(0, sp); move(drag.x, drag.y); }
+    var wk = document.querySelector('.vcal-week');   // tablet: the week scrolls sideways
+    if (wk && wk.scrollWidth > wk.clientWidth) {
+      var wr = wk.getBoundingClientRect();
+      if (drag.y >= wr.top && drag.y <= wr.bottom) {
+        if (drag.x < wr.left + 40) { wk.scrollLeft -= 12; move(drag.x, drag.y); } else if (drag.x > wr.right - 40) { wk.scrollLeft += 12; move(drag.x, drag.y); }
+      }
+    }
     var strip = document.querySelector('.vl-strip');
     if (strip) {
       var sr = strip.getBoundingClientRect();

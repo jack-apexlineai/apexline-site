@@ -81,6 +81,43 @@
     }
     return h + '</div>';
   }
+  /* ---------------- Week view: a small card per job, like a planner board ---------------- */
+  function vehId(v) { return v ? (v.reg || v.fleetNo || v.vin || '') : ''; }   // trailers: their ministry or fleet number
+  function hhmm(h) { var m = Math.round(h * 60); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+  function startOf(j) {
+    if (j.startTime) return j.startTime;
+    if (j.fitterId && WS.dayPlan) { WS.dayPlan(j.fitterId, j.date); if (j._planStart != null) return hhmm(j._planStart); }
+    return j.dropOff || '';
+  }
+  function typeOf(j, v) {
+    if (j.tfType) {
+      var t = j.tfType.replace(/^(Safety Inspection|Legal|Maintenance)\s*-\s*/i, '').replace(/^Noble Commercials\s*-\s*/i, '').replace(/\s*\(Generic\)/i, '').replace(/TRAILER/g, 'Trailer').trim();
+      return t || j.type;
+    }
+    if (j.type === 'PMI' && WS.isTrailer && WS.isTrailer(v)) return 'Trailer safety';
+    return j.type;
+  }
+  function cust(id) { var o = WS.operator(id); return o ? WS.shortName(o.name) : ''; }
+  function weekJob(j) {
+    var v = WS.vehicle(j.vehicleId), lock = WS.jobLock ? WS.jobLock(j) : '', time = startOf(j);
+    var st = j.status === 'done' ? 'Done' : j.status === 'qc' ? 'Finished, QC' : j.status === 'in_progress' ? 'In progress' : j.date < WS.day(0) ? 'Booked, not done' : 'Booked';
+    var f = j.fitterId && WS.fitter ? WS.fitter(j.fitterId) : null;
+    return '<button type="button" class="vchip bk vwk' + (lock ? ' vlock' : '') + '" data-vdrag="job" data-vjob="' + j.id + '" data-vdate="' + j.date + '" title="' + esc(WS.bookingLine(j) + (lock ? ' · locked: ' + lock : '')) + '">' +
+      '<span class="wk1"><b>' + esc(vehId(v) || j.no) + '</b>' + (time ? '<em>' + esc(time) + '</em>' : '') + '</span>' +
+      '<span class="wk2">' + esc(typeOf(j, v)) + '</span>' +
+      '<span class="wk3">' + esc(j.no) + (j.orderNo ? ' · Order ' + esc(j.orderNo) : '') + '</span>' +
+      '<span class="wk4">' + esc(cust(j.operatorId || (v && v.operatorId))) + '</span>' +
+      '<span class="wk5">' + (lock ? '<i class="vlk" aria-hidden="true"></i>' : '') + esc(st + (f ? ' · ' + f.name.split(' ')[0] : '')) + '</span></button>';
+  }
+  function weekDue(x) {
+    var ty = (WS.DUE_JOB && WS.DUE_JOB[x.key]) || x.kind;
+    var bj = WS.state.jobs.filter(function (j) { return j.vehicleId === x.v.id && j.status !== 'done' && (j.type === ty || (x.key === 'annualTest' && /MOT/.test(j.type))); })[0];
+    return '<button type="button" class="vchip vwk ' + (x.u || '') + (x.sched ? ' sch' : '') + '" data-vdrag="due" data-vveh="' + x.v.id + '" data-vdate="' + x.date + '" data-vkey="' + (x.key || '') + '" title="' + esc(x.v.reg + ' · ' + x.long + ' due ' + WS.dateUK(x.date) + (x.op ? ' · ' + x.op.name : '')) + '">' +
+      '<span class="wk1"><b>' + esc(vehId(x.v)) + '</b></span>' +
+      '<span class="wk2">' + esc(x.kind) + ' due</span>' +
+      '<span class="wk4">' + esc(x.op ? WS.shortName(x.op.name) : '') + '</span>' +
+      '<span class="wk5">' + (bj ? 'Booked ' + esc(bj.no) + ', ' + esc(WS.dayLabel(bj.date)) : 'Not booked') + '</span></button>';
+  }
   function weekHtml() {
     var T = WS.day(0), w0 = O.vcal.week || WS.weekStartOf(T), w1 = WS.isoAdd(w0, 6);
     var items = WS.dueBetween(w0, w1), byDay = {};
@@ -90,7 +127,8 @@
       var list = byDay[d] || [], bk = bookedOn(d), cap = WS.dayCapacity(d);
       h += '<div class="vw-col' + (d === T ? ' today' : '') + (cap.closed ? ' wkend' : '') + '" data-vday="' + d + '"><div class="vw-h"><button type="button" class="vc-dn wk" data-vplan="' + d + '" title="Open in the day planner">' + esc(WS.dayLabel(d)) + '</button>' +
         '<span>' + (cap.closed ? 'Closed' : WS.dur(cap.free) + ' free') + '</span></div>' +
-        (list.length || bk.length ? list.map(function (x) { return chip(x); }).join('') + bk.map(bookedChip).join('') : '<div class="vw-none">Nothing due</div>') + '</div>';
+        (list.length || bk.length ? bk.slice().sort(function (p, q) { return (startOf(p) || '99').localeCompare(startOf(q) || '99'); }).map(weekJob).join('') +
+          list.map(weekDue).join('') : '<div class="vw-none">Nothing due</div>') + '</div>';
     }
     return h + '</div>';
   }
