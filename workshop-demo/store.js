@@ -876,4 +876,11 @@ WS.banner = function (extraHtml) {
   return b;
 };
 
+/* the next number after the highest one already used (JC1001, PO-1001), so nothing is skipped or reused */
+WS.nextNo = function (list, floor) {
+  var hi = floor || 0;
+  (list || []).forEach(function (x) { var m = String(x.no || '').match(/(\d+)\s*$/); if (m) hi = Math.max(hi, +m[1]); });
+  return hi + 1;
+};
+
 window.WS = WS;

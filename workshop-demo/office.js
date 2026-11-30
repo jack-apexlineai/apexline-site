@@ -699,9 +699,14 @@
       var box = $('bLookRes');
       box.innerHTML = '<div class="reglook rl-wait"><span class="rl-spin"></span>Checking ' + esc(r.reg) + ' with the DVLA and DVSA...</div>';
       look.disabled = true;
-      setTimeout(function () {
+      (WS.vehicleChecks ? WS.vehicleChecks(r.reg) : new Promise(function (ok) { setTimeout(ok, 900); })).then(function () {
         look.disabled = false;
         if (!$('bLookRes')) return;
+        r = WS.regLookup(r.reg) || r;
+        if (r.inFleet && r.dvsa && WS.applyDvsa && WS.applyDvsa(r.vehicle, r.dvsa)) {   // the DVSA's annual test date, when ours is missing or older
+          WS.save();
+          WS.toast(r.reg + ': annual test date set to ' + WS.dateUK(r.vehicle.annualTest) + ' from the DVSA.', 'ok');
+        }
         box.innerHTML = WS.regLookupHtml(r) + (r.inFleet ? '' :
           '<div class="inline" style="margin:10px 0 4px;gap:10px;flex-wrap:wrap"><label class="inline sm" style="gap:6px">Inspections every <select class="in" id="bLookW" style="width:auto;padding:4px 8px"><option>6</option><option>8</option><option>10</option><option>12</option></select> weeks, next on ' +
           '<input class="in" type="date" id="bLookN" value="' + WS.day(14) + '" style="width:auto;padding:4px 8px"></label></div>' +
@@ -716,19 +721,21 @@
           $('bLookAdd').onclick = function () {
             if (!op.value || op.value === '__new') { WS.toast('Pick the operator first.', 'bad'); op.focus(); return; }
             var v = {
-              id: WS.uid('v'), reg: r.reg, vin: '', make: r.make, model: r.model, year: r.year,
+              id: WS.uid('v'), reg: r.reg, vin: '', make: r.make || '', model: r.model || '', year: r.year || '',
               type: r.weight >= 32000 ? 'Hook loader 32t' : 'Skip loader 26t', operatorId: op.value,
-              odometer: r.odo, pmiWeeks: +$('bLookW').value || 6, lastPmi: '', nextPmi: $('bLookN').value || WS.day(14), annualTest: r.testDue,
-              brakeTest: '', tacho: '', loler: '', vor: false, notes: 'Details from the DVLA and DVSA (sample in the demo).', docs: []
+              odometer: 0, pmiWeeks: +$('bLookW').value || 6, lastPmi: '', nextPmi: $('bLookN').value || WS.day(14), annualTest: '',
+              brakeTest: '', tacho: '', loler: '', vor: false, notes: 'Details from the DVLA and DVSA (sample answers in the demo).', docs: []
             };
+            if (r.dvla && r.dvla.ok && WS.dvlaFields) Object.assign(v, WS.dvlaFields(r.dvla.vehicle));
+            if (r.dvsa && r.dvsa.ok && WS.dvsaFields) { var df = WS.dvsaFields(r.dvsa); Object.assign(v, df, { model: v.model || df.model || '' }); var t0 = (r.dvsa.tests || [])[0]; if (t0 && t0.odometer) v.odometer = +t0.odometer; }
             WS.state.vehicles.push(v); WS.save();
             O.bookinDraft.op = op.value; O.bookinDraft.veh = v.id;
             fillVeh(); veh.value = v.id; checkDue();
             $('bLookAdd').parentNode.innerHTML = '<span class="pill ok">Added to the fleet</span><span class="muted sm">Inspections every ' + v.pmiWeeks + ' weeks from ' + WS.dateShort(v.nextPmi) + ', on the calendar. Now pick the job and the day</span>';
-            WS.toast(r.reg + ' added: ' + r.make + ' ' + r.model + ', annual test due ' + WS.dateShort(r.testDue) + '.', 'ok');
+            WS.toast(r.reg + ' added' + (v.make ? ': ' + (v.make + ' ' + (v.model || '')).trim() : '') + (v.annualTest ? ', annual test due ' + WS.dateShort(v.annualTest) : '') + '.', 'ok');
           };
         }
-      }, 900);
+      });
     }
     look.onclick = doLook;
     regIn.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); doLook(); } };
@@ -740,7 +747,7 @@
       var v = WS.vehicle(vId);
       var date = $('bDate').value || WS.day(0);
       var fit = $('bFit').value;
-      var n = 1000 + WS.state.jobs.length + 1;
+      var n = WS.nextNo(WS.state.jobs, 1000);
       var j = {
         id: WS.uid('j'), no: 'JC' + n,
         vehicleId: vId, operatorId: v ? v.operatorId : op.value,
@@ -817,6 +824,12 @@
           lastPmi: '', nextPmi: $('nNext').value, annualTest: $('nTest').value,
           brakeTest: '', tacho: '', loler: '', vor: false, notes: '', docs: []
         };
+        var fill = O._dvlaFill, mfill = O._dvsaFill, k = rg.replace(/[^A-Z0-9]/g, '');   // what the DVLA and DVSA said in this form
+        if (fill && fill.reg === k) {
+          ['colour', 'fuel', 'year', 'firstReg', 'weightKg', 'euroStatus', 'taxDue', 'taxStatus'].forEach(function (x) { if (fill.fields[x]) v[x] = fill.fields[x]; });
+          if (!v.make && fill.fields.make) v.make = fill.fields.make;
+        }
+        if (mfill && mfill.reg === k && v.annualTest === mfill.fields.annualTest) { v.annualTestSource = 'DVSA'; v.annualTestNote = mfill.fields.annualTestNote; }
         WS.state.vehicles.push(v);
         WS.save();
         O.bookinDraft.veh = v.id;
@@ -896,7 +909,7 @@
     var body =
       '<div class="grid g2" style="margin-bottom:14px">' +
       '<div><div class="muted sm">Operator</div><div class="b">' + esc(o ? o.name : '') + '</div>' +
-      '<div class="muted sm" style="margin-top:8px">Make and model</div><div class="b">' + esc(v.make + ' ' + v.model + ' (' + v.year + ')') + '</div>' +
+      '<div class="muted sm" style="margin-top:8px">Make and model</div><div class="b">' + esc(((v.make || '') + ' ' + (v.model || '')).trim() + (v.year ? ' (' + v.year + ')' : '')) + '</div>' +
       '<div class="muted sm" style="margin-top:8px">Type</div><div class="b">' + esc(v.type) + '</div></div>' +
       '<div><div class="muted sm">VIN</div><div class="b mono">' + esc(v.vin || 'not recorded') + '</div>' +
       '<div class="muted sm" style="margin-top:8px">Odometer</div><div class="b">' + (v.odometer ? v.odometer.toLocaleString('en-GB') + ' km' : 'not recorded') + '</div>' +

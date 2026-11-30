@@ -21,16 +21,19 @@
   function setView(v) { O.vcal.view = v; try { localStorage.setItem(VIEW, v); } catch (e) { } }
 
   function chip(x, withDate) {
-    return '<button type="button" class="vchip ' + (x.u || '') + (x.sched ? ' sch' : '') + '" data-vveh="' + x.v.id + '" data-vdate="' + x.date + '" data-vkey="' + (x.key || '') + '" title="' + esc(x.v.reg + ' · ' + x.long + (x.sched ? ' booked for ' : ' due ') + WS.dateUK(x.date) + (x.op ? ' · ' + x.op.name : '')) + '">' +
+    return '<button type="button" class="vchip ' + (x.u || '') + (x.sched ? ' sch' : '') + '" data-vdrag="due" data-vveh="' + x.v.id + '" data-vdate="' + x.date + '" data-vkey="' + (x.key || '') + '" title="' + esc(x.v.reg + ' · ' + x.long + (x.sched ? ' booked for ' : ' due ') + WS.dateUK(x.date) + (x.op ? ' · ' + x.op.name : '')) + '">' +
       '<b>' + esc(x.v.reg) + '</b><span>' + esc(x.kind) + (x.sched ? ' · booked' : '') + (withDate ? ' · ' + esc(WS.dayLabel(x.date)) : '') + '</span></button>';
   }
   function bookedChip(j) {
-    var v = WS.vehicle(j.vehicleId);
-    return '<button type="button" class="vchip bk" data-vjob="' + j.id + '" title="' + esc(WS.bookingLine(j)) + '">' +
-      '<b>' + esc(v ? v.reg : j.no) + '</b><span>Booked · ' + esc(j.type) + (j.dropOff ? ' ' + esc(j.dropOff) : '') + '</span></button>';
+    var v = WS.vehicle(j.vehicleId), lock = WS.jobLock ? WS.jobLock(j) : '';
+    var st = j.status === 'done' ? 'Done' : j.status === 'qc' ? 'Finished, QC' : j.status === 'in_progress' ? 'In progress' :
+      j.date < WS.day(0) ? 'Booked, not done' : 'Booked';
+    return '<button type="button" class="vchip bk' + (lock ? ' vlock' : '') + '" data-vdrag="job" data-vjob="' + j.id + '" data-vdate="' + j.date + '" title="' + esc(WS.bookingLine(j) + (lock ? ' · locked: ' + lock : '')) + '">' +
+      '<b>' + esc(v ? v.reg : j.no) + '</b><span>' + (lock ? '<i class="vlk" aria-hidden="true"></i>' : '') + st + ' · ' + esc(j.type) + (j.dropOff ? ' ' + esc(j.dropOff) : '') + '</span></button>';
   }
   function bookedOn(iso) {
-    return WS.state.jobs.filter(function (j) { return j.date === iso && j.source === 'Customer portal'; });
+    /* every job booked for a vehicle on that day: from the office, the portal, Truckfile or a drag on this calendar */
+    return WS.state.jobs.filter(function (j) { return j.date === iso && j.vehicleId; });
   }
 
   /* ---------------- the prompts ---------------- */
@@ -71,12 +74,49 @@
     for (var d = g0; d <= g1; d = WS.isoAdd(d, 1)) {
       var list = byDay[d] || [], bk = bookedOn(d), out = d < m0 || d > m1, wd = WS.parse(d).getDay();
       var cls = 'vc-day' + (out ? ' out' : '') + (d === T ? ' today' : '') + (wd === 0 || wd === 6 ? ' wkend' : '');
-      var shown = list.slice(0, 3), more = list.length - shown.length;
-      h += '<div class="' + cls + '" role="gridcell" data-vday="' + d + '"><div class="vc-n">' + WS.parse(d).getDate() + (d === T ? '<span>Today</span>' : '') + '</div>' +
-        shown.map(function (x) { return chip(x); }).join('') + bk.map(bookedChip).join('') +
+      var shown = list.slice(0, 3), bkShown = bk.slice(0, 4), more = list.length - shown.length + bk.length - bkShown.length;
+      h += '<div class="' + cls + '" role="gridcell" data-vday="' + d + '"><div class="vc-n"><button type="button" class="vc-dn" data-vplan="' + d + '" title="Open ' + esc(WS.dayLabel(d)) + ' in the day planner">' + WS.parse(d).getDate() + '</button>' + (d === T ? '<span>Today</span>' : '') + '</div>' +
+        shown.map(function (x) { return chip(x); }).join('') + bkShown.map(bookedChip).join('') +
         (more > 0 ? '<button type="button" class="vc-more" data-vmore="' + d + '">+' + more + ' more</button>' : '') + '</div>';
     }
     return h + '</div>';
+  }
+  /* ---------------- Week view: a small card per job, like a planner board ---------------- */
+  function vehId(v) { return v ? (v.reg || v.fleetNo || v.vin || '') : ''; }   // trailers: their ministry or fleet number
+  function hhmm(h) { var m = Math.round(h * 60); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+  function startOf(j) {
+    if (j.startTime) return j.startTime;
+    if (j.fitterId && WS.dayPlan) { WS.dayPlan(j.fitterId, j.date); if (j._planStart != null) return hhmm(j._planStart); }
+    return j.dropOff || '';
+  }
+  function typeOf(j, v) {
+    if (j.tfType) {
+      var t = j.tfType.replace(/^(Safety Inspection|Legal|Maintenance)\s*-\s*/i, '').replace(/^Noble Commercials\s*-\s*/i, '').replace(/\s*\(Generic\)/i, '').replace(/TRAILER/g, 'Trailer').trim();
+      return t || j.type;
+    }
+    if (j.type === 'PMI' && WS.isTrailer && WS.isTrailer(v)) return 'Trailer safety';
+    return j.type;
+  }
+  function cust(id) { var o = WS.operator(id); return o ? WS.shortName(o.name) : ''; }
+  function weekJob(j) {
+    var v = WS.vehicle(j.vehicleId), lock = WS.jobLock ? WS.jobLock(j) : '', time = startOf(j);
+    var st = j.status === 'done' ? 'Done' : j.status === 'qc' ? 'Finished, QC' : j.status === 'in_progress' ? 'In progress' : j.date < WS.day(0) ? 'Booked, not done' : 'Booked';
+    var f = j.fitterId && WS.fitter ? WS.fitter(j.fitterId) : null;
+    return '<button type="button" class="vchip bk vwk' + (lock ? ' vlock' : '') + '" data-vdrag="job" data-vjob="' + j.id + '" data-vdate="' + j.date + '" title="' + esc(WS.bookingLine(j) + (lock ? ' · locked: ' + lock : '')) + '">' +
+      '<span class="wk1"><b>' + esc(vehId(v) || j.no) + '</b>' + (time ? '<em>' + esc(time) + '</em>' : '') + '</span>' +
+      '<span class="wk2">' + esc(typeOf(j, v)) + '</span>' +
+      '<span class="wk3">' + esc(j.no) + (j.orderNo ? ' · Order ' + esc(j.orderNo) : '') + '</span>' +
+      '<span class="wk4">' + esc(cust(j.operatorId || (v && v.operatorId))) + '</span>' +
+      '<span class="wk5">' + (lock ? '<i class="vlk" aria-hidden="true"></i>' : '') + esc(st + (f ? ' · ' + f.name.split(' ')[0] : '')) + '</span></button>';
+  }
+  function weekDue(x) {
+    var ty = (WS.DUE_JOB && WS.DUE_JOB[x.key]) || x.kind;
+    var bj = WS.state.jobs.filter(function (j) { return j.vehicleId === x.v.id && j.status !== 'done' && (j.type === ty || (x.key === 'annualTest' && /MOT/.test(j.type))); })[0];
+    return '<button type="button" class="vchip vwk ' + (x.u || '') + (x.sched ? ' sch' : '') + '" data-vdrag="due" data-vveh="' + x.v.id + '" data-vdate="' + x.date + '" data-vkey="' + (x.key || '') + '" title="' + esc(x.v.reg + ' · ' + x.long + ' due ' + WS.dateUK(x.date) + (x.op ? ' · ' + x.op.name : '')) + '">' +
+      '<span class="wk1"><b>' + esc(vehId(x.v)) + '</b></span>' +
+      '<span class="wk2">' + esc(x.kind) + ' due</span>' +
+      '<span class="wk4">' + esc(x.op ? WS.shortName(x.op.name) : '') + '</span>' +
+      '<span class="wk5">' + (bj ? 'Booked ' + esc(bj.no) + ', ' + esc(WS.dayLabel(bj.date)) : 'Not booked') + '</span></button>';
   }
   function weekHtml() {
     var T = WS.day(0), w0 = O.vcal.week || WS.weekStartOf(T), w1 = WS.isoAdd(w0, 6);
@@ -85,22 +125,46 @@
     var h = '<div class="vcal-week">';
     for (var d = w0; d <= w1; d = WS.isoAdd(d, 1)) {
       var list = byDay[d] || [], bk = bookedOn(d), cap = WS.dayCapacity(d);
-      h += '<div class="vw-col' + (d === T ? ' today' : '') + (cap.closed ? ' wkend' : '') + '" data-vday="' + d + '"><div class="vw-h"><b>' + esc(WS.dayLabel(d)) + '</b>' +
+      h += '<div class="vw-col' + (d === T ? ' today' : '') + (cap.closed ? ' wkend' : '') + '" data-vday="' + d + '"><div class="vw-h"><button type="button" class="vc-dn wk" data-vplan="' + d + '" title="Open in the day planner">' + esc(WS.dayLabel(d)) + '</button>' +
         '<span>' + (cap.closed ? 'Closed' : WS.dur(cap.free) + ' free') + '</span></div>' +
-        (list.length || bk.length ? list.map(function (x) { return chip(x); }).join('') + bk.map(bookedChip).join('') : '<div class="vw-none">Nothing due</div>') + '</div>';
+        (list.length || bk.length ? bk.slice().sort(function (p, q) { return (startOf(p) || '99').localeCompare(startOf(q) || '99'); }).map(weekJob).join('') +
+          list.map(weekDue).join('') : '<div class="vw-none">Nothing due</div>') + '</div>';
     }
     return h + '</div>';
   }
   function listHtml() {
-    var T = WS.day(0), items = WS.dueBetween(T, WS.isoAdd(T, 90), true);
-    if (!items.length) return O.empty('Nothing due in the next 90 days.');
-    var rows = items.map(function (x) {
-      var st = WS.dueState(x.date);
-      return '<tr class="click" data-vveh="' + x.v.id + '"><td><span class="reg">' + esc(x.v.reg) + '</span> <span class="muted sm hide-sm">' + esc(x.v.make + ' ' + x.v.model) + '</span></td>' +
-        '<td>' + esc(x.kind) + '</td><td class="hide-sm">' + esc(x.op ? x.op.name : '') + '</td>' +
-        '<td>' + esc(WS.dayLabel(x.date)) + '</td><td>' + O.pill(st.label, x.u || '') + '</td></tr>';
+    var T = WS.day(0), end = WS.isoAdd(T, 90), items = WS.dueBetween(T, end, true), byDay = {};
+    items.forEach(function (x) { (byDay[x.date] = byDay[x.date] || { due: [], jobs: [] }).due.push(x); });
+    WS.state.jobs.forEach(function (j) {
+      if (!j.vehicleId || !j.date || j.date > end) return;
+      if (j.date < T && (j.status === 'done' || j.date < WS.isoAdd(T, -14))) return;   // the past: only the last two weeks of unfinished bookings
+      (byDay[j.date] = byDay[j.date] || { due: [], jobs: [] }).jobs.push(j);
+    });
+    var strip = '<div class="vl-strip" aria-label="Drag onto a day">';
+    for (var d = T, k = 0; k < 28; d = WS.isoAdd(d, 1), k++) {
+      var p = WS.parse(d);
+      strip += '<button type="button" class="vl-pill' + (d === T ? ' today' : '') + (p.getDay() === 0 || p.getDay() === 6 ? ' wkend' : '') + '" data-vday="' + d + '" data-vplan="' + d + '">' +
+        '<span>' + p.toLocaleDateString('en-GB', { weekday: 'short' }) + '</span><b>' + p.getDate() + '</b></button>';
+    }
+    strip += '</div>';
+    var days = Object.keys(byDay).sort();
+    if (!days.length) return strip + O.empty('Nothing due or booked in the next 90 days.');
+    var rows = days.map(function (dd) {
+      var g = byDay[dd], st = WS.dueState(dd);
+      return '<tr class="vl-day" data-vday="' + dd + '"><td colspan="4"><button type="button" class="vc-dn" data-vplan="' + dd + '">' + esc(WS.dayLabel(dd)) + '</button>' +
+          (dd < T ? ' <span class="muted sm">' + esc(st.label) + '</span>' : '') + '</td></tr>' +
+        g.due.map(function (x) {
+          var s2 = WS.dueState(x.date);
+          return '<tr class="click" data-vdrag="due" data-vday="' + dd + '" data-vveh="' + x.v.id + '" data-vdate="' + x.date + '" data-vkey="' + (x.key || '') + '"><td><span class="reg">' + esc(x.v.reg) + '</span> <span class="muted sm hide-sm">' + esc(x.v.make + ' ' + x.v.model) + '</span></td>' +
+            '<td>' + esc(x.kind) + ' due</td><td class="hide-sm">' + esc(x.op ? x.op.name : '') + '</td><td>' + O.pill(s2.label, x.u || '') + '</td></tr>';
+        }).join('') +
+        g.jobs.map(function (j) {
+          var v = WS.vehicle(j.vehicleId), op = WS.operator(j.operatorId), lock = WS.jobLock ? WS.jobLock(j) : '';
+          return '<tr class="click vl-job' + (lock ? ' vlock' : '') + '" data-vdrag="job" data-vday="' + dd + '" data-vjob="' + j.id + '" data-vdate="' + j.date + '"><td><span class="reg">' + esc(v ? v.reg : '') + '</span> <span class="muted sm hide-sm">' + esc(j.no) + '</span></td>' +
+            '<td>' + esc(j.type) + ' booked</td><td class="hide-sm">' + esc(op ? op.name : '') + '</td><td>' + (lock ? O.pill('Locked: ' + lock, '') : O.pill(j.fitterId ? 'Planned' : 'Not planned yet', j.fitterId ? 'ok' : '')) + '</td></tr>';
+        }).join('');
     }).join('');
-    return '<div class="tablewrap"><table class="tbl"><thead><tr><th>Vehicle</th><th>Due</th><th class="hide-sm">Operator</th><th>Date</th><th>When</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    return strip + '<div class="tablewrap"><table class="tbl vl-tbl"><thead><tr><th>Vehicle</th><th>What</th><th class="hide-sm">Operator</th><th>When</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
   function navTitle() {
     var v = view(), T = WS.day(0);
@@ -113,6 +177,7 @@
     var P = O.vcalPrompts(), v = view();
     var bookings = WS.portalBookings().filter(function (j) { return j.date >= WS.day(0); });
     return O.head('Vehicle calendar', 'Every PMI, MOT, brake test, tacho and LOLER date across the fleet',
+      '<button class="btn alt" id="vcPlan">Day planner</button>' + (O.canOverrideLog && O.canOverrideLog() ? '<button class="btn alt" id="vcOvLog">Override log</button>' : '') +
       '<button class="btn" id="vcMail">Email customers with work due</button>') +
       '<div class="vprompts">' + P.lines.map(function (l) {
         return '<button type="button" class="vp ' + l.cls + '" data-vp="' + l.go + '"><span class="vp-k">' + esc(l.k) + '</span><span class="vp-t">' + esc(l.t) + '</span></button>';
@@ -130,7 +195,7 @@
       '<div class="vc-nav">' + (v === 'list' ? '' : '<button type="button" class="btn alt sm" id="vcPrev" aria-label="Back">‹</button>') +
       '<b id="vcTitle">' + esc(navTitle()) + '</b>' +
       (v === 'list' ? '' : '<button type="button" class="btn alt sm" id="vcNext" aria-label="Forward">›</button><button type="button" class="btn alt sm" id="vcToday">Today</button>') + '</div>' +
-      '<div class="vc-key"><span><i class="bad"></i>Overdue</span><span><i class="warn"></i>Next 7 days</span><span><i></i>Later</span><span><i class="bk"></i>Booked by customer</span></div></div>' +
+      '<div class="vc-key"><span><i class="bad"></i>Overdue</span><span><i class="warn"></i>Next 7 days</span><span><i></i>Later</span><span><i class="bk"></i>Booked</span><span class="vc-hint">Drag a booking or anything due onto another day</span></div></div>' +
       (v === 'month' ? monthHtml() : v === 'week' ? weekHtml() : listHtml()) + '</div>';
   };
 
@@ -158,14 +223,14 @@
       '<a class="btn alt sm" href="tel:' + esc(String(op.phone || '').replace(/\s/g, '')) + '" id="vaCall">Call ' + esc(first) + '</a></div>' +
       '<label class="f" style="margin-top:12px"><span class="lb">Email to ' + esc(op.email || '') + '</span>' +
       '<textarea class="in" id="vaBody" rows="7">' + esc(body) + '</textarea></label>' +
-      (pmiDate ? '<div class="vact" style="margin-top:12px"><div><b>Inspection booked for ' + esc(WS.dayLabel(pmiDate)) + '</b><div class="muted sm">Every ' + (v.pmiWeeks || 6) + ' weeks. Move this one to fit the diary.</div></div>' +
+      (pmiDate ? '<div class="vact" style="margin-top:12px"><div><b>Inspection booked for ' + esc(WS.dayLabel(pmiDate)) + '</b><div class="muted sm">Every ' + (WS.pmiWeeksOf ? WS.pmiWeeksOf(v) : (v.pmiWeeks || 6)) + ' weeks. Move this one to fit the diary.</div></div>' +
         '<input class="in" type="date" id="vaMove" value="' + pmiDate + '" style="width:auto;padding:5px 8px"></div>' : '') +
       '<div class="inline" style="margin-top:4px"><button type="button" class="lnk" id="vaOpen">Open the vehicle file</button></div>',
       'Send the email', function () {
         WS.notify(op.contact + ', ' + op.name, 'Email', v.reg + ' is due', $('vaBody').value, 'message');
         WS.save();
         O.closeModal();
-        WS.toast('Email sent to ' + op.contact + ' (' + op.email + '). Demo: nothing actually left the browser.', 'ok');
+        WS.toast('Email to ' + (op.contact || op.name) + ' logged in Alerts. Sending switches on with your email set-up.', 'ok');
       });
     $('vaOpen').onclick = function () { O.closeModal(); O.vehicleFile(vid); };
     if ($('vaMove')) $('vaMove').onchange = function () {
@@ -180,10 +245,10 @@
   };
   function wireChips(root) {
     (root || document).querySelectorAll('[data-vveh]').forEach(function (b) {
-      b.onclick = function (e) { e.stopPropagation(); O.closeModal(); O.vcalAct(b.dataset.vveh, b.dataset.vkey === 'nextPmi' ? b.dataset.vdate : ''); };
+      b.onclick = function (e) { e.stopPropagation(); if (O.vdragJust && O.vdragJust()) return; O.closeModal(); O.vcalAct(b.dataset.vveh, b.dataset.vkey === 'nextPmi' ? b.dataset.vdate : ''); };
     });
     (root || document).querySelectorAll('[data-vjob]').forEach(function (b) {
-      b.onclick = function (e) { e.stopPropagation(); O.closeModal(); if (O.jobCard) O.jobCard(b.dataset.vjob); };
+      b.onclick = function (e) { e.stopPropagation(); if (O.vdragJust && O.vdragJust()) return; O.closeModal(); if (O.jobCard) O.jobCard(b.dataset.vjob); };
     });
   }
 
@@ -218,6 +283,12 @@
       };
     });
     $('vcMail').onclick = O.vcalEmail;
+    $('vcPlan').onclick = function () { O.openPlanner(WS.day(0)); };
+    if ($('vcOvLog')) $('vcOvLog').onclick = function () { O.overrideLog(); };
+    document.querySelectorAll('[data-vplan]').forEach(function (b) {
+      b.onclick = function (e) { e.stopPropagation(); if (O.vdragJust && O.vdragJust()) return; O.openPlanner(b.dataset.vplan); };
+    });
+    if (O.vdragInit) O.vdragInit(document.querySelector('.card.vcal'));
   };
 
   /* ---------------- email every customer with work due ---------------- */

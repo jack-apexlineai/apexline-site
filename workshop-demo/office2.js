@@ -454,7 +454,7 @@
 
   O.jobFromCheck = function (id) {
     var c = WS.check(id), v = WS.vehicle(c.vehicleId), df = c.defects[0];
-    var n = 1000 + WS.state.jobs.length + 1;
+    var n = WS.nextNo(WS.state.jobs, 1000);
     var j = {
       id: WS.uid('j'), no: 'JC' + n, vehicleId: c.vehicleId, operatorId: c.operatorId,
       type: 'Defect', date: WS.day(0), bay: '', fitterId: '',
