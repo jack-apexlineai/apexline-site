@@ -537,7 +537,9 @@ WS.jobHeaderHtml = function (j, fitterName) {
 WS.quoteJob = function (job) {
   var S = WS.state.settings, rc = WS.rateFor(job.operatorId);
   var hours = Math.round(WS.hoursOn(job) * 100) / 100;
-  var labour = Math.round(hours * rc.rate * 100) / 100;
+  /* a fixed price from the price list covers the labour, unless the job card says to charge both */
+  var fixedOnly = (job.priceLines || []).length && !job.chargeLabour;
+  var labour = fixedOnly ? 0 : Math.round(hours * rc.rate * 100) / 100;
   var partsNet = 0;
   (job.parts || []).forEach(function (p) { partsNet += p.cost * p.qty * (1 + rc.markup / 100); });
   partsNet = Math.round(partsNet * 100) / 100;
@@ -551,7 +553,7 @@ WS.quoteJob = function (job) {
   var vat = Math.round(net * S.vat) / 100;
   var cost = Math.round(((job.parts || []).reduce(function (s, p) { return s + p.cost * p.qty; }, 0) + hours * 24) * 100) / 100;
   return {
-    hours: hours, rate: rc.rate, labour: labour, partsNet: partsNet, fixedNet: fixedNet,
+    hours: hours, rate: rc.rate, labour: labour, partsNet: partsNet, fixedNet: fixedNet, labourCovered: !!fixedOnly,
     discount: discount, discountPct: rc.discount, net: net, vat: vat,
     total: Math.round((net + vat) * 100) / 100, cost: cost,
     margin: net > 0 ? Math.round((net - cost) / net * 1000) / 10 : 0

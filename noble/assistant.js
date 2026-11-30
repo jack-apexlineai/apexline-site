@@ -504,6 +504,7 @@
   var $ = WS.$, esc = WS.esc, O = WS.O, A = O.assistant;
   var WA = '447949088642', MAIL = 'apexlineai@gmail.com';
   A.toJack = function () {
+    if (A.isOpen && A.isOpen()) A.close();   // the form sits on top of the screen, not behind the panel
     var me = (WS.me && WS.me()) || {};
     O.modal('Report a problem or ask for a change',
       '<div class="seg" id="tjKind"><button type="button" data-k="problem" class="on">Something is wrong</button><button type="button" data-k="change">Change or add something</button><button type="button" data-k="question">How do I...</button></div>' +

@@ -275,7 +275,7 @@
   var quote0 = WS.quoteJob;
   WS.quoteJob = function (job) {
     var q = quote0(job), s = st(), o = WS.operator(job.operatorId) || {};
-    if (!s.chargeOutOfHours || !s.labourRateOut || o.labourRate != null && o.labourRate !== s.labourRate) return q;
+    if (q.labourCovered || !s.chargeOutOfHours || !s.labourRateOut || o.labourRate != null && o.labourRate !== s.labourRate) return q;
     var h = WS.splitHours(job); if (!h.out) return q;
     var extra = Math.round(h.out * (s.labourRateOut - q.rate) * 100) / 100;
     var gross = q.labour + extra + q.partsNet + (q.fixedNet || 0);

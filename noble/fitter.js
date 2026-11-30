@@ -475,7 +475,7 @@
       WS.jobHeaderHtml(j, me.name);
     if (vs.stage === 'idle' || vs.stage === 'done') {
       h += '<div class="vgo"><button type="button" class="btn vbtn" id="vGo">' + MIC + '<span>Speak the job card</span><span class="ptag sm">Preview</span></button>' +
-        '<button type="button" class="btn alt" id="vType">Type it instead</button></div>';
+        '<button type="button" class="btn alt" id="vType">Add work done</button></div>';
     } else if (vs.stage === 'listening') {
       h += '<div class="vlisten" role="status"><span class="vmic">' + MIC + '</span><div><b>Listening...</b><div class="muted sm">Playing a worked example</div></div></div>';
     } else {
@@ -503,7 +503,7 @@
     }
     var work = j.work || [];
     if (work.length) h += '<div class="vlab" style="margin-top:14px">On this job card</div>' + work.map(WS.workHtml).join('');
-    h += '<div class="vnote">Preview of voice job cards. Coming with your system.</div></div>';
+    h += '</div>';
     return h;
   }
   function paintVoice() {

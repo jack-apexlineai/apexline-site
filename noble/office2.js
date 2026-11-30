@@ -99,7 +99,8 @@
           return '<tr><td>' + esc(l.name) + (l.own ? ' <span class="muted sm">customer price</span>' : '') + '</td><td class="num">' + l.qty + '</td><td class="num">' + WS.money(l.price) + '</td>' +
             '<td class="num">' + WS.money(l.price * l.qty) + '</td>' + (open ? '<td class="num"><button class="btn alt sm" data-delpl="' + i + '">Remove</button></td>' : '') + '</tr>';
         }).join('') : '<tr><td colspan="5">' + empty('Nothing from the price list yet.') + '</td></tr>') + '</tbody></table></div>' +
-        (open && (st.prices || []).length ? '<div style="margin-top:10px"><button class="btn alt sm" id="jAddPrice">Add from the price list</button></div>' : '') : '') +
+        (open && (st.prices || []).length ? '<div style="margin-top:10px"><button class="btn alt sm" id="jAddPrice">Add from the price list</button></div>' : '') +
+        ((j.priceLines || []).length ? '<label class="inline" style="gap:6px;margin-top:10px"><input type="checkbox" id="jChargeLab"' + (j.chargeLabour ? ' checked' : '') + (open || j.status === 'qc' ? '' : ' disabled') + '> Charge the clocked labour as well (normally the fixed price covers it)</label>' : '') : '') +
 
       (clocks ? '<h3 style="margin:18px 0 8px">Clock ons</h3><div class="tablewrap"><table class="tbl">' +
         '<thead><tr><th>Fitter</th><th>On</th><th>Off</th><th class="num">Time</th></tr></thead><tbody>' + clocks + '</tbody></table></div>' : '') +
@@ -109,7 +110,7 @@
 
       '<div class="sep"></div>' +
       '<div class="money">' +
-      '<div><span>Labour, ' + WS.hrs(q.hours) + ' at ' + WS.money(q.rate) + '</span><b>' + WS.money(q.labour) + '</b></div>' +
+      (q.labourCovered ? '<div><span>Labour, ' + WS.hrs(q.hours) + ', covered by the fixed price</span><b>' + WS.money(0) + '</b></div>' : '<div><span>Labour, ' + WS.hrs(q.hours) + ' at ' + WS.money(q.rate) + '</span><b>' + WS.money(q.labour) + '</b></div>') +
       '<div><span>Parts and materials</span><b>' + WS.money(q.partsNet) + '</b></div>' +
       (q.fixedNet ? '<div><span>From the price list</span><b>' + WS.money(q.fixedNet) + '</b></div>' : '') +
       (q.discount ? '<div><span>Contract discount ' + q.discountPct + '%</span><b>-' + WS.money(q.discount) + '</b></div>' : '') +
@@ -168,6 +169,12 @@
         WS.audit(j, 'Office', 'Moved to ' + WS.dayName(j.date));
         WS.save(); O.render(); WS.toast('Moved to ' + WS.dayName(j.date) + '.');
       };
+      var jcl = $('jChargeLab');
+      if (jcl) jcl.onchange = function () {
+        j.chargeLabour = this.checked;
+        WS.audit(j, (WS.me && WS.me() ? WS.me().first : 'Office'), this.checked ? 'Clocked labour charged as well as the fixed price' : 'Fixed price covers the labour');
+        WS.save(); O.closeModal(); O.jobCard(j.id);
+      };
       var apl = $('jAddPrice');
       if (apl) apl.onclick = function () { O.addPriceLine(j, function () { O.closeModal(); O.jobCard(j.id); }); };
       m.querySelectorAll('[data-delpl]').forEach(function (b) {
@@ -195,7 +202,7 @@
       O.closeModal();
       O.modal('Pass QC on ' + j.no,
         '<div class="hint">The job goes to done and can be invoiced. Your name goes on the record.</div>' +
-        '<label class="f" style="margin-top:12px"><span class="lb">Who is signing it off</span><input class="in" id="qBy" value="Dave Mitchell"></label>' +
+        '<label class="f" style="margin-top:12px"><span class="lb">Who is signing it off</span><input class="in" id="qBy" value="' + esc(((WS.me && WS.me()) ? (WS.me().first + ' ' + WS.me().last) : '')) + '"></label>' +
         '<label class="f"><span class="lb">Note</span><input class="in" id="qNote" placeholder="Checked and road tested"></label>',
         'Pass it', function () {
           j.qc = { by: $('qBy').value || 'Office', at: WS.nowStamp(), note: $('qNote').value };
