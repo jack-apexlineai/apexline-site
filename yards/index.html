@@ -233,6 +233,20 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
 .leaks li:before{content:counter(l);flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:rgba(255,181,71,.12);border:1px solid rgba(255,181,71,.35);color:var(--warn);font-weight:700;font-size:14px;margin-top:-1px}
 .row .tag{display:inline-block;font-family:var(--ui);font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--warn);margin-bottom:8px}
 .row .tag.ok{color:var(--ok)}
+.xlink{padding-top:0}
+.xbox{display:grid;grid-template-columns:1.1fr 1fr;gap:0;background:linear-gradient(160deg,rgba(0,212,170,.10),rgba(0,212,170,.02));border:1px solid rgba(0,212,170,.25);border-radius:24px;overflow:hidden}
+.xbox .txt{padding:40px 40px 36px}
+.xbox h2{margin:10px 0 12px}
+.xbox p{color:var(--silver);font-size:17px}
+.xbox ul{list-style:none;margin:18px 0 0;display:grid;gap:8px;font-family:var(--ui);font-weight:500;color:var(--text)}
+.xbox li:before{content:"\2713";color:var(--ok);font-weight:700;margin-right:9px}
+.xbox .pic{background:radial-gradient(circle at 70% 20%,rgba(0,212,170,.14),transparent 60%),var(--bg3);display:flex;align-items:center;justify-content:center;padding:26px;border-left:1px solid var(--line)}
+.xbox .pic img{border-radius:12px;border:1px solid var(--line2);box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.btn-o{border-color:rgba(0,212,170,.45);color:var(--text);background:rgba(0,212,170,.08);margin-top:24px}
+.btn-o:hover{border-color:var(--ok);transform:translateY(-1px)}
+.xbox .eyebrow{color:var(--ok)}
+@media(max-width:900px){.xbox{grid-template-columns:1fr}.xbox .pic{border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:560px){.xbox .txt{padding:26px 22px}.xbox .btn{width:100%}.xbox .pic{padding:18px}}
 .vsoon .vthumb .ring{animation:none}
 @media(max-width:560px){.hero h1{font-size:35px}.hero .lead{font-size:16.5px}}
 </style>
@@ -335,6 +349,24 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
     <a class="btn btn-p btn-big" data-track="book_what" href="https://calendly.com/jack-waste-hub/30min?utm_source=apexline&utm_campaign=yards" target="_blank" rel="noopener">Book a 20-minute call
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
     <p class="promise"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>See your own yard on screen, with your name and logo on it.</p>
+  </div>
+</div></section>
+
+<section class="xlink" id="workshop"><div class="wrap">
+  <div class="xbox">
+    <div class="txt">
+      <div class="eyebrow">Run your own workshop?</div>
+      <h2>Your lorries, your workshop, one system.</h2>
+      <p>Plenty of yards keep their own fitters for their lorries. The workshop system plugs straight into the yard system, or runs on its own.</p>
+      <ul>
+        <li>Every repair, part and hour of labour lands on the right lorry</li>
+        <li>Feeds straight into profit per lorry</li>
+        <li>PMIs, services, MOTs and brake tests, all in one place</li>
+      </ul>
+      <a class="btn btn-o" data-track="to_workshop" href="/workshop-lander/">See the workshop system
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    </div>
+    <div class="pic"><img src="/workshop-lander/img/live.webp" alt="The workshop board: each fitter, the job they're on and whether it's running to time" width="1100" height="502" loading="lazy" decoding="async"></div>
   </div>
 </div></section>
 
