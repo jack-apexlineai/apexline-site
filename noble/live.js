@@ -601,6 +601,7 @@
         if (cached && NB.me && okKind && (session || !navigator.onLine)) {
           // open straight away from this device, then catch up
           WS.state = cached; WS._rev = cached.rev || 0;
+          WS.state.settings.standardTimes = Object.assign({}, NB.defaultSettings().standardTimes, WS.state.settings.standardTimes || {});
           return open(false);
         }
         if (session && NB.me && okKind) return firstLoad(false);
