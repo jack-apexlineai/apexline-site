@@ -392,10 +392,53 @@
   A.ask = function (text) {
     if (!panel()) A.open();
     me(text);
+    if (window.NB && navigator.onLine && A.live !== false) return askLive(text);
     var r = A.answer(text);
     A.last = r;
     return bot(r.html, r.intent);
   };
+  /* the real assistant on the workshop's own system: reads what this person is allowed to see, never changes anything */
+  A.hist = [];
+  function mdHtml(t) {
+    var out = [], list = null;
+    String(t || '').split(/\n/).forEach(function (line) {
+      var b = esc(line).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+      var m = line.match(/^\s*(?:[-*]|\d+[.)])\s+/);
+      if (m) {
+        var tag = /\d/.test(m[0]) ? 'ol' : 'ul';
+        if (!list || list.tag !== tag) { if (list) out.push('</' + list.tag + '>'); list = { tag: tag }; out.push('<' + tag + '>'); }
+        out.push('<li>' + b.replace(/^\s*(?:[-*]|\d+[.)])\s+/, '') + '</li>');
+      } else {
+        if (list) { out.push('</' + list.tag + '>'); list = null; }
+        if (line.trim()) out.push('<p>' + b + '</p>');
+      }
+    });
+    if (list) out.push('</' + list.tag + '>');
+    return out.join('');
+  }
+  function askLive(text) {
+    var m = bot('<p class="ak-wait">Thinking...</p>', 'live');
+    var inp = $('akIn'); if (inp) inp.disabled = true;
+    NB.sb.functions.invoke('assistant', { body: { text: text, messages: A.hist, screen: O.screen || '' } }).then(function (r) {
+      var d = r && r.data;
+      if (d && d.ok) {
+        A.hist = d.messages || [];
+        m.innerHTML = mdHtml(d.reply);
+      } else if (d && d.reason === 'not_set_up') {
+        A.live = false;
+        var x = A.answer(text); A.last = x;
+        m.innerHTML = x.html;
+      } else {
+        m.innerHTML = '<p>' + esc((d && d.reason) || 'The assistant is not answering just now. Try again in a minute, or use Report a problem below.') + '</p>';
+      }
+    }).catch(function () {
+      var x = A.answer(text); A.last = x; m.innerHTML = x.html;
+    }).then(function () {
+      if (inp) { inp.disabled = false; inp.focus(); }
+      var log = $('akLog'); if (log) log.scrollTop = log.scrollHeight;
+    });
+    return m;
+  }
   function onClick(e) {
     var t = e.target.closest('[data-ask],[data-ago],[data-yes],[data-no],[data-savetpl]');
     if (!t) return;
@@ -465,13 +508,14 @@
     O.modal('Report a problem or ask for a change',
       '<div class="seg" id="tjKind"><button type="button" data-k="problem" class="on">Something is wrong</button><button type="button" data-k="change">Change or add something</button><button type="button" data-k="question">How do I...</button></div>' +
       '<label class="f" style="margin-top:12px"><span class="lb">Tell Jack</span><textarea class="in" id="tjBody" rows="5" placeholder="What happened, or what you would like"></textarea></label>' +
-      '<div class="hint">It is saved here with the screen you are on, then WhatsApp or email opens with it ready to send.</div>',
-      'Save and send on WhatsApp', function () { go('wa'); }, '', '<button class="btn alt" id="tjMail">Save and email</button>');
+      '<label class="f"><span class="lb">Add a screenshot or photo (optional)</span><input class="in" id="tjShot" type="file" accept="image/*"></label>' +
+      '<div class="hint">It goes straight to Jack at ApexLine with who you are and the screen you were on.</div>',
+      'Send to Jack', function () { go('send'); }, '', '<button class="btn alt" id="tjMail">Send on WhatsApp instead</button>');
     var kind = 'problem';
     document.querySelectorAll('#tjKind button').forEach(function (b) {
       b.onclick = function () { kind = b.dataset.k; document.querySelectorAll('#tjKind button').forEach(function (x) { x.classList.toggle('on', x === b); }); };
     });
-    $('tjMail').onclick = function () { go('mail'); };
+    $('tjMail').onclick = function () { go('wa'); };
     setTimeout(function () { $('tjBody').focus(); }, 50);
     function go(how) {
       var body = $('tjBody').value.trim();
@@ -479,7 +523,20 @@
       var screen = O.screen || '', who = (me.first || '') + ' ' + (me.last || '');
       var label = { problem: 'Problem', change: 'Change request', question: 'Question' }[kind];
       var text = 'Noble workshop system, ' + label + ' from ' + who.trim() + ' (' + screen + '):\n' + body;
-      if (window.NB) NB.ask(kind, body, screen, { at: WS.nowStamp(), who: WS.ME }).then(function () { }, function () { });
+      if (how === 'send' && window.NB) {
+        var ctx = { at: WS.nowStamp(), who: WS.ME, app: NB.kind, url: location.pathname + location.hash, recent: (O.trail || []).slice(-6),
+          waiting_to_send: NB.outbox.length, online: navigator.onLine, size: innerWidth + 'x' + innerHeight, browser: navigator.userAgent.slice(0, 160) };
+        var file = $('tjShot') && $('tjShot').files[0];
+        var send = function (shot) {
+          NB.sb.functions.invoke('assistant', { body: { action: 'report', kind: kind, text: body, screen: screen, context: ctx, screenshot: shot || null } }).then(function (r) {
+            var d = r && r.data;
+            if (d && d.ok) { O.closeModal(); WS.toast(d.forwarded ? 'Sent to Jack.' : 'Saved. It reaches Jack shortly.', 'ok'); }
+            else WS.toast((d && d.reason) || 'Could not send. Try Send on WhatsApp instead.', 'bad');
+          }).catch(function () { WS.toast('No signal. Try again, or Send on WhatsApp instead.', 'bad'); });
+        };
+        if (file) WS.readPhoto(file, send); else send(null);
+        return;
+      }
       O.closeModal();
       var url = how === 'wa' ? 'https://wa.me/' + WA + '?text=' + encodeURIComponent(text)
         : 'mailto:' + MAIL + '?subject=' + encodeURIComponent('Noble workshop: ' + label) + '&body=' + encodeURIComponent(text);
