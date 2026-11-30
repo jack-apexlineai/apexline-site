@@ -41,7 +41,7 @@
       '<label class="f" style="margin:0"><span class="lb">Fitter</span><select class="in" id="jFit"' + (open ? '' : ' disabled') + '>' +
       '<option value="">Not planned</option>' + O.opts(st.settings.fitters, j.fitterId, 'id', 'name') + '</select></label>' +
       '<label class="f" style="margin:0"><span class="lb">Bay</span><select class="in" id="jBay"' + (open ? '' : ' disabled') + '>' +
-      '<option value="">No bay</option>' + O.opts(st.settings.bays, j.bay) + '</select></label>' +
+      '<option value="">No bay</option>' + O.opts(WS.bayOptions().concat(j.bay && !WS.isBay(j.bay) ? [j.bay] : []), j.bay) + '</select></label>' +
       '<label class="f" style="margin:0"><span class="lb">Standard time</span><input class="in" id="jEst" type="number" step="0.25" min="0.25" value="' + j.estHours + '"' + (open ? '' : ' disabled') + '></label>' +
       '<label class="f" style="margin:0"><span class="lb">Date</span><input class="in" id="jDate" type="date" value="' + j.date + '"' + (open ? '' : ' disabled') + '></label>' +
       '</div></div>' +

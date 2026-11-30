@@ -637,6 +637,7 @@
 
       O.appearanceCard() +
       O.teamCard() +
+      (O.baysCard ? O.baysCard() : '') +
       (O.importCard ? O.importCard() : '') +
 
       '<div class="card"><div class="ch"><h2>Accounts: Xero</h2>' +
@@ -760,6 +761,7 @@
     var st = WS.state.settings;
     O.wireAppearance();
     O.wireTeam();
+    if (O.wireBays) O.wireBays();
     if (O.wireImportCard) O.wireImportCard();
 
     $('xConn').onclick = function () {

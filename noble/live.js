@@ -94,7 +94,7 @@
     var p = u.perms || {}, own = !!u.owner;
     if (MONEY_C.indexOf(c) >= 0) return own || !!p.money;
     if (PAY_C.indexOf(c) >= 0) return own || !!p.pay || !!p.money;
-    if (c === 'users') return own || !!p.users;
+    if (c === 'users' || c === 'settings') return own || !!p.users;
     if (u.role === 'Fitter' || u.role === 'Driver' || p.fitterOnly) return FITTER_C.indexOf(c) >= 0 || (c === 'fitters' && id === u.fitterId);
     return true;
   };

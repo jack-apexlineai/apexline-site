@@ -414,8 +414,7 @@
         j.fitterId = x.fitterId;
         j.order = WS.dayPlan(x.fitterId, d).length;
         if (!j.bay && j.type !== 'Roadside callout' && j.type !== 'Collection / delivery') {
-          var taken = WS.jobsOn(d).filter(function (y) { return y.bay && y.id !== j.id && y.status !== 'done'; }).map(function (y) { return y.bay; });
-          j.bay = WS.state.settings.bays.filter(function (b2) { return taken.indexOf(b2) < 0; })[0] || '';
+          j.bay = WS.freeBay(j, d);
         }
         WS.audit(j, 'Office', 'Planned to ' + WS.fitter(x.fitterId).name + ': ' + x.reason);
         n++;
@@ -455,8 +454,7 @@
       j.order = WS.dayPlan(fitterId, day).length;
       j.fitterId = fitterId;
       if (!j.bay && j.type !== 'Roadside callout' && j.type !== 'Collection / delivery') {
-        var taken = WS.jobsOn(day).filter(function (x) { return x.bay && x.id !== j.id && x.status !== 'done'; }).map(function (x) { return x.bay; });
-        j.bay = WS.state.settings.bays.filter(function (b) { return taken.indexOf(b) < 0; })[0] || '';
+        j.bay = WS.freeBay(j, day);
       }
       WS.audit(j, 'Office', 'Planned to ' + f.name + ' for ' + WS.dayName(day));
       WS.toast(j.type + ' put on ' + f.name.split(' ')[0] + "'s day.", 'ok');
@@ -583,7 +581,9 @@
   S.board = function () {
     var T = WS.day(0), st = WS.state;
     var today = WS.jobsOn(T);
-    var un = today.filter(function (j) { return !j.bay && j.status !== 'done'; });
+    // a job with no bay, or in a bay that is no longer on the list, waits to go in
+    var un = today.filter(function (j) { return !WS.isBay(j.bay) && j.status !== 'done'; });
+    var van = today.filter(function (j) { return j.bay === 'Mobile van' && j.status !== 'done'; });
     return head('Workshop board', WS.dayName(T) + ' · drag a vehicle into a bay',
       '<button class="btn alt" data-go="planner">Day planner</button><button class="btn" data-go="bookin">Book in</button>') +
       '<div class="board">' +
@@ -592,10 +592,12 @@
       un.map(jobCardHtml).join('') + (un.length ? '' : '<div class="fe">Nothing waiting.</div>') + '</div>' +
       st.settings.bays.map(function (b) {
         var inBay = today.filter(function (j) { return j.bay === b && j.status !== 'done'; });
-        return '<div class="bay" data-bay="' + esc(b) + '"><div class="bh"><div class="t">' + esc(b) + '</div>' +
+        return '<div class="bay" data-bay="' + esc(b) + '"><div class="bh"><div class="t">' + esc(b) + '</div>' + (WS.isMotBay(b) ? chip('MOT', 'warn') : '') +
           '<span class="right">' + chip(inBay.length ? inBay.length + ' in' : 'free', inBay.length ? 'go' : 'ok') + '</span></div>' +
           inBay.map(jobCardHtml).join('') + (inBay.length ? '' : '<div class="fe">Free.</div>') + '</div>';
-      }).join('') + '</div>';
+      }).join('') +
+      (van.length ? '<div class="bay" data-bay="Mobile van"><div class="bh"><div class="t">Mobile van</div><span class="right">' + chip(van.length + ' out', 'go') + '</span></div>' +
+        van.map(jobCardHtml).join('') + '</div>' : '') + '</div>';
   };
 
   function jobCardHtml(j) {
@@ -654,7 +656,7 @@
       '<label class="f"><span class="lb">Fitter</span><select class="in" id="bFit"><option value="">Leave it to be planned</option>' +
       O.opts(st.settings.fitters, d.fit, 'id', 'name') + '</select></label>' +
       '<label class="f"><span class="lb">Bay</span><select class="in" id="bBay"><option value="">No bay yet</option>' +
-      O.opts(st.settings.bays, d.bay) + '</select></label>' +
+      O.opts(WS.bayOptions(), d.bay) + '</select></label>' +
       '<label class="f"><span class="lb">Priority</span><select class="in" id="bPri">' +
       '<option value="normal">Normal</option><option value="high">Urgent</option></select></label>' +
       '</div>' +
