@@ -64,3 +64,10 @@ body.vdragging,body.vdragging *{cursor:grabbing !important}
 .vl-tbl tr.vlock{opacity:.7}
 .toast .tundo{margin-left:6px;flex:0 0 auto;padding:3px 10px}
 @media (max-width:700px){.vc-hint{display:none}}
+
+/* DVLA lookup */
+.rl-dvla{margin:8px 0 4px;padding:8px 10px;border-radius:9px;font-size:13px;background:var(--soft,#f5f6f9)}
+.rl-dvla.warn{background:var(--warn-l,#fff4e5)}
+.rl-dvla.bad{background:var(--bad-l,#fdecea)}
+.rl-v.bad{color:var(--bad);font-weight:700}
+.rl-v.warn{color:var(--warn);font-weight:700}

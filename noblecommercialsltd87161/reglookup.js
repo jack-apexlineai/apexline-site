@@ -65,7 +65,6 @@
       '</div>' +
       /* no invented test results: the history is only shown once the workshop's own DVSA link is on */
       '<div class="rl-l">MOT history</div><div class="rl-mot muted sm" style="padding:2px 0 8px">MOT history arrives with the DVSA link.</div>' +
-      '<div class="rl-note">Preview with sample details. On your system this comes live from the DVLA and DVSA the moment you type the reg.</div>' +
       '</div>';
   };
 })();

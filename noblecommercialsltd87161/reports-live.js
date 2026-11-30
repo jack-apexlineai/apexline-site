@@ -24,7 +24,7 @@
   WS.regLookupHtml = function (r) {
     var row = function (k, val) { return val ? '<div class="rl-k">' + esc(k) + '</div><div class="rl-v">' + esc(val) + '</div>' : ''; };
     if (!r.inFleet) return '<div class="reglook" data-reg="' + esc(r.reg) + '"><div class="rl-h"><span class="rl-plate">' + esc(r.reg) + '</span>' +
-      '<div style="min-width:0"><b>Not in your fleet yet</b><div class="muted sm">Add it below, then put its make, model and dates in on Vehicles. The DVLA and MOT lookup fills these in once it is switched on.</div></div></div></div>';
+      '<div style="min-width:0"><b>Not in your fleet yet</b><div class="muted sm">Add it below, then put its model and inspection dates in on Vehicles.</div></div></div></div>';
     return '<div class="reglook" data-reg="' + esc(r.reg) + '"><div class="rl-h"><span class="rl-plate">' + esc(r.reg) + '</span>' +
       '<div style="min-width:0"><b>' + esc((r.make + ' ' + r.model).trim()) + '</b><div class="muted sm">Already in your fleet' + (r.operator ? ', ' + esc(r.operator.name) : '') + '</div></div></div>' +
       '<div class="rl-g">' + row('Colour', r.colour) + row('First registered', r.first) + row('Fuel', r.fuel) +
