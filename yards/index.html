@@ -429,10 +429,9 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
 <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js" defer></script>
 <script>
 /* ---------- THE VIDEO ----------
-   The yard VSL is being cut in another session. When it lands, cut it into chunks into /yards/hls/
-   (same as /workshop-lander/hls/) and fill these in. Both empty = the tile says the video is
-   on its way and clicking it scrolls down to what the system does. */
-var YARD_VSL = { hls: '', mp4: '' };
+   Yard VSL (Yard_VSL_FINAL.mp4, 30 Nov), 720 wide. HLS chunks in /yards/hls/, mp4 fallback.
+   Both empty = the tile says the video is on its way and scrolls down to what the system does. */
+var YARD_VSL = { hls: '/yards/hls/vsl.m3u8', mp4: '/yards/vsl.mp4' };
 
 /* ---------- COUNTS: page views and button clicks, for HQ ----------
    Off until Jack approves the Supabase table (see Workshop/sql/site_events.sql).
