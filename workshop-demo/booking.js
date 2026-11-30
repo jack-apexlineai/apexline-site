@@ -64,7 +64,7 @@
     var op = WS.operator(o.operatorId), made = [];
     o.items.forEach(function (it) {
       var v = WS.vehicle(it.vehicleId);
-      var n = 1000 + WS.state.jobs.length + 1;
+      var n = WS.nextNo(WS.state.jobs, 1000);
       var type = it.type || 'PMI';
       var j = {
         id: WS.uid('j'), no: 'JC' + n, vehicleId: it.vehicleId, operatorId: o.operatorId,
@@ -156,7 +156,7 @@
     var urg = WS.REPAIR_URG[o.urgency] || WS.REPAIR_URG.soon;
     var drive = o.drive !== 'no';
     var date = drive ? o.date : WS.day(0);
-    var n = 1000 + WS.state.jobs.length + 1;
+    var n = WS.nextNo(WS.state.jobs, 1000);
     var line = WS.shortName(op ? op.name : 'A customer') + ' reported ' + WS.repairPhrase(o.chips) + ' on ' + v.reg + ', ' + urg[1] + ', ' +
       (drive ? 'drop off ' + WS.dayLabel(date) + ' ' + (o.time || '') : 'needs collecting, call ' + (o.contact || 'them') + ' back');
     var j = {

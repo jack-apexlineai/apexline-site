@@ -1,0 +1,52 @@
+/* Vehicle calendar drag and drop, Week view cards, DVLA and DVSA lookups: the same as the live workshop system */
+/* vehicle calendar: drag and drop */
+[data-vdrag]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.vchip[data-vdrag]{cursor:grab}
+body.vdragging,body.vdragging *{cursor:grabbing !important}
+.vdrag-ghost{position:fixed;z-index:300;pointer-events:none;transform:translate(-50%,-115%);box-shadow:0 10px 28px rgba(16,24,40,.28);opacity:.95;margin:0}
+.vdrag-src{opacity:.35}
+.vdrop{outline:2px dashed var(--brand,#C03028);outline-offset:-2px;background:rgba(192,48,40,.07) !important}
+.vchip.vlock{opacity:.72}
+.vlk::before{content:"\1F512";font-style:normal;font-size:10px;margin-right:3px}
+.vc-dn{background:none;border:0;padding:0 2px;margin:0;font:inherit;color:inherit;cursor:pointer;border-radius:5px}
+.vc-dn:hover{background:var(--line,#e3e7ee);text-decoration:underline}
+.vc-dn.wk{font-weight:700}
+.vc-hint{color:var(--muted);font-size:12px;margin-left:auto}
+.vl-strip{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 10px;margin-bottom:6px;position:sticky;top:0;z-index:5;background:var(--card,#fff);-webkit-overflow-scrolling:touch}
+.vl-pill{flex:0 0 auto;min-width:48px;border:1px solid var(--line,#e3e7ee);border-radius:10px;background:var(--card,#fff);color:var(--ink);padding:6px 4px;display:flex;flex-direction:column;align-items:center;font-size:11px;cursor:pointer}
+.vl-pill b{font-size:16px}
+.vl-pill.today{border-color:var(--brand,#C03028);color:var(--brand,#C03028)}
+.vl-pill.wkend{opacity:.65}
+.vl-tbl .vl-day td{background:var(--bg,#f3f5f9);font-weight:700;padding-top:7px;padding-bottom:7px}
+.vl-tbl tr.vlock{opacity:.7}
+.toast .tundo{margin-left:6px;flex:0 0 auto;padding:3px 10px}
+@media (max-width:700px){.vc-hint{display:none}}
+
+/* DVLA lookup */
+.rl-dvla{margin:8px 0 4px;padding:8px 10px;border-radius:9px;font-size:13px;background:var(--soft,#f5f6f9)}
+.rl-dvla.warn{background:var(--warn-l,#fff4e5)}
+.rl-dvla.bad{background:var(--bad-l,#fdecea)}
+.rl-v.bad{color:var(--bad);font-weight:700}
+.rl-v.warn{color:var(--warn);font-weight:700}
+
+/* DVSA MOT history */
+.mh-last{margin-top:6px}
+.mh-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mh-list{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+.mh-test{border:1px solid var(--line,#e3e7ee);border-radius:10px;padding:8px 10px}
+.mh-defs{margin:6px 0 0;padding:0 0 0 2px;list-style:none;font-size:13px}
+.mh-defs li{margin:3px 0;line-height:1.35}
+.mh-t{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;margin-right:6px;color:var(--muted)}
+.mh-t.bad{color:var(--bad)} .mh-t.warn{color:var(--warn)}
+
+/* vehicle calendar Week view: a card per job */
+.vcal-week .vchip.vwk{display:flex;flex-direction:column;align-items:stretch;gap:1px;padding:7px 8px;border-radius:9px;line-height:1.28;font-size:11.5px}
+.vcal-week .vchip.vwk span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;color:var(--muted)}
+.vcal-week .vchip.vwk .wk1{display:flex;justify-content:space-between;gap:6px;color:var(--ink)}
+.vcal-week .vchip.vwk .wk1 b{font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
+.vcal-week .vchip.vwk .wk1 em{font-style:normal;font-weight:700;color:var(--ink);flex:0 0 auto}
+.vcal-week .vchip.vwk .wk2{color:var(--ink);font-weight:600}
+.vcal-week .vchip.vwk .wk5{font-size:11px}
+@media (max-width:1180px) and (min-width:701px){
+  .vcal-week{grid-template-columns:repeat(7,minmax(150px,1fr));overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+}
