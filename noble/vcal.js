@@ -158,7 +158,7 @@
       '<a class="btn alt sm" href="tel:' + esc(String(op.phone || '').replace(/\s/g, '')) + '" id="vaCall">Call ' + esc(first) + '</a></div>' +
       '<label class="f" style="margin-top:12px"><span class="lb">Email to ' + esc(op.email || '') + '</span>' +
       '<textarea class="in" id="vaBody" rows="7">' + esc(body) + '</textarea></label>' +
-      (pmiDate ? '<div class="vact" style="margin-top:12px"><div><b>Inspection booked for ' + esc(WS.dayLabel(pmiDate)) + '</b><div class="muted sm">Every ' + (v.pmiWeeks || 6) + ' weeks. Move this one to fit the diary.</div></div>' +
+      (pmiDate ? '<div class="vact" style="margin-top:12px"><div><b>Inspection booked for ' + esc(WS.dayLabel(pmiDate)) + '</b><div class="muted sm">Every ' + (WS.pmiWeeksOf ? WS.pmiWeeksOf(v) : (v.pmiWeeks || 6)) + ' weeks. Move this one to fit the diary.</div></div>' +
         '<input class="in" type="date" id="vaMove" value="' + pmiDate + '" style="width:auto;padding:5px 8px"></div>' : '') +
       '<div class="inline" style="margin-top:4px"><button type="button" class="lnk" id="vaOpen">Open the vehicle file</button></div>',
       'Send the email', function () {

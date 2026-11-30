@@ -282,7 +282,7 @@ WS.rateFor = function (operatorId) {
     rate: o.labourRate != null ? o.labourRate : S.labourRate,
     markup: o.markup != null ? o.markup : S.markup,
     discount: o.discount || 0,
-    terms: o.terms || 30
+    terms: o.terms || S.paymentTerms || 30
   };
 };
 

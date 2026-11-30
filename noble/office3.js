@@ -59,10 +59,10 @@
   O.createInvoice = function (j) {
     var q = WS.quoteJob(j), o = WS.operator(j.operatorId);
     if (!q.hours && !(j.parts || []).length && !(j.priceLines || []).length) { WS.toast('Nothing to invoice: no time clocked, no parts and nothing from the price list.', 'bad'); return; }
-    var n = WS.nextNo(WS.state.invoices, (WS.state.settings.invoiceStart || 1001) - 1);
+    var n = WS.nextNo(WS.state.invoices, (WS.state.settings.invoiceStart || 1001) - 1), pre = WS.state.settings.invoicePrefix || 'INV-';
     var inv = {
-      id: WS.uid('i'), no: 'INV-' + n, jobId: j.id, vehicleId: j.vehicleId, operatorId: j.operatorId,
-      date: WS.day(0), due: WS.day((o && o.terms) || 30),
+      id: WS.uid('i'), no: pre + n, jobId: j.id, vehicleId: j.vehicleId, operatorId: j.operatorId,
+      date: WS.day(0), due: WS.day((o && o.terms) || WS.state.settings.paymentTerms || 30), outHours: q.outHours || 0, outRate: q.outRate || null,
       hours: q.hours, rate: q.rate, labour: q.labour, partsNet: q.partsNet,
       discount: q.discount, net: q.net, vat: q.vat, total: q.total, cost: q.cost,
       xeroExported: '', xeroId: '', paid: '', parts: (j.parts || []).slice(),
@@ -204,6 +204,7 @@
       '<table><thead><tr><th>Description</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit</th><th style="text-align:right">Amount</th></tr></thead><tbody>' +
       (i.hours || !(i.priceLines || []).length ? '<tr><td>Workshop labour, ' + WS.dur(i.hours) + '<div class="muted" style="font-size:11px">Qty in hours (decimal)</div></td><td style="text-align:right">' + WS.hrsDec(i.hours) + '</td>' +
       '<td style="text-align:right">' + WS.money(i.rate) + '</td><td style="text-align:right">' + WS.money(i.labour) + '</td></tr>' : '') +
+      (i.outHours ? '<tr><td colspan="4" class="muted" style="font-size:11px">Includes ' + WS.dur(i.outHours) + ' out of hours at ' + WS.money(i.outRate) + ' an hour</td></tr>' : '') +
       (i.priceLines || []).map(function (l) {
         return '<tr><td>' + esc(l.name) + '</td><td style="text-align:right">' + l.qty + '</td><td style="text-align:right">' + WS.money(l.price) + '</td>' +
           '<td style="text-align:right">' + WS.money(l.price * l.qty) + '</td></tr>';
@@ -221,7 +222,7 @@
       '<div class="g"><span>Total due</span><span>' + WS.money(i.total) + '</span></div></div>' +
       '<div class="muted" style="font-size:11.5px;margin-top:22px;border-top:1px solid #E4E8EF;padding-top:12px">' +
       'Payment within ' + rc.terms + ' days' + (st.bank ? ' to ' + esc(st.bank) : '') + '. ' +
-      'Inspection records for this vehicle are kept for 15 months and are available on request.</div></div>';
+      'Inspection records for this vehicle are kept for 15 months and are available on request.' + (st.invoiceFooter ? '<br>' + esc(st.invoiceFooter) : '') + '</div></div>';
 
     var extra = '<button class="btn alt" id="ivPrint">Print or save PDF</button>';
     if (!i.paid) extra += '<button class="btn alt" id="ivPaid">Mark as paid</button>';
@@ -638,6 +639,7 @@
       O.appearanceCard() +
       O.teamCard() +
       (O.baysCard ? O.baysCard() : '') +
+      (O.settingsExtraCards ? O.settingsExtraCards() : '') +
       (O.importCard ? O.importCard() : '') +
 
       '<div class="card"><div class="ch"><h2>Accounts: Xero</h2>' +
@@ -702,20 +704,14 @@
       '</div>' +
       '<button class="btn" id="sRates">Save the rates</button></div>' +
 
-      '<div class="card"><div class="ch"><h2>Standard times</h2>' +
-      '<div class="sp"><span class="muted sm">What the planner books out for each job</span></div></div>' +
-      '<div class="row">' + Object.keys(st.standardTimes).map(function (k) {
-        return '<label class="f"><span class="lb">' + esc(k) + '</span>' +
-          '<input class="in std" data-std="' + esc(k) + '" type="number" step="0.25" value="' + st.standardTimes[k] + '"></label>';
-      }).join('') + '</div>' +
-      '<button class="btn" id="sStd">Save the standard times</button></div>' +
+
 
       '<div class="card"><div class="ch"><h2>Fitters</h2><div class="sp"><button class="btn alt sm" id="fAdd">Add a fitter</button></div></div>' +
-      '<div class="tablewrap"><table class="tbl"><thead><tr><th>Name</th><th class="hide-sm">Role</th><th>PIN</th>' +
+      '<div class="tablewrap"><table class="tbl"><thead><tr><th>Name</th><th class="hide-sm">Role</th>' + (window.NB ? '' : '<th>PIN</th>') +
       '<th class="num hide-sm">Cost per hour</th><th class="num">Pay</th><th class="num">Day</th><th></th></tr></thead><tbody>' +
       st.fitters.map(function (f) {
         return '<tr><td>' + esc(f.name) + '</td><td class="hide-sm muted sm">' + esc(f.role) + '</td>' +
-          '<td class="mono">' + esc(f.pin) + '</td>' +
+          (window.NB ? '' : '<td class="mono">' + esc(f.pin) + '</td>') +
           '<td class="num hide-sm">' + WS.money(f.costRate) + '</td>' +
           '<td class="num">' + esc(WS.payLabel(f)) + '</td>' +
           '<td class="num">' + WS.dur(f.dayHours) + '</td>' +
@@ -726,14 +722,14 @@
       '<div class="hint" style="margin-bottom:12px">Each customer can have their own labour rate, parts markup and contract discount. ' +
       'The job card and the invoice use it without anybody having to remember.</div>' +
       '<div class="tablewrap"><table class="tbl"><thead><tr><th>Customer</th><th class="num">Labour</th>' +
-      '<th class="num">Markup</th><th class="num">Discount</th><th class="num hide-sm">Terms</th><th class="num hide-sm">Portal PIN</th><th></th></tr></thead><tbody>' +
+      '<th class="num">Markup</th><th class="num">Discount</th><th class="num hide-sm">Terms</th>' + (window.NB ? '' : '<th class="num hide-sm">Portal PIN</th>') + '<th></th></tr></thead><tbody>' +
       WS.state.operators.map(function (o) {
         return '<tr><td>' + esc(o.name) + '</td>' +
           '<td class="num">' + WS.money(o.labourRate || st.labourRate) + '</td>' +
           '<td class="num">' + (o.markup != null ? o.markup : st.markup) + '%</td>' +
           '<td class="num">' + (o.discount || 0) + '%</td>' +
-          '<td class="num hide-sm">' + (o.terms || 30) + ' days</td>' +
-          '<td class="num hide-sm mono">' + esc(o.portalPin) + '</td>' +
+          '<td class="num hide-sm">' + (o.terms || st.paymentTerms || 30) + ' days</td>' +
+          (window.NB ? '' : '<td class="num hide-sm mono">' + esc(o.portalPin) + '</td>') +
           '<td class="num"><button class="btn alt sm" data-oed="' + o.id + '">Edit</button></td></tr>';
       }).join('') + '</tbody></table></div></div>' +
 
@@ -745,12 +741,7 @@
       '<button class="nb' + (st.notify.email ? ' on' : '') + '" data-nb="email">Email</button>' +
       '</div></div>' +
 
-      '<div class="card"><div class="ch"><h2>Your inspection and service sheets</h2></div>' +
-      '<div class="hint" style="margin-bottom:12px">The fitter app picks the sheet from the job type and whether it is a trailer. A signed sheet keeps the wording it was signed against, so changing a sheet never alters an old record.</div>' +
-      (WS.FORMS || []).map(function (f) {
-        var n = f.sections.reduce(function (s, x) { return s + x.items.length; }, 0);
-        return '<div class="tag" style="margin:0 6px 6px 0">' + esc(f.name) + ' <b>' + n + '</b></div>';
-      }).join('') + '</div>' +
+
 
       '<div class="card"><div class="ch"><h2>The fitter app</h2></div>' +
       '<div class="muted sm" style="margin:4px 0 8px">Each fitter opens it on their phone and adds it to the home screen. It keeps working with no signal.</div>' +
@@ -762,6 +753,7 @@
     O.wireAppearance();
     O.wireTeam();
     if (O.wireBays) O.wireBays();
+    if (O.wireSettingsExtra) O.wireSettingsExtra();
     if (O.wireImportCard) O.wireImportCard();
 
     $('xConn').onclick = function () {
@@ -844,7 +836,7 @@
       WS.toast('Rates saved.', 'ok');
     };
 
-    $('sStd').onclick = function () {
+    if ($('sStd')) $('sStd').onclick = function () {
       document.querySelectorAll('[data-std]').forEach(function (i) {
         st.standardTimes[i.dataset.std] = parseFloat(i.value) || st.standardTimes[i.dataset.std];
       });

@@ -8,7 +8,7 @@
   function addDays(iso, n) { var d = WS.parse(iso); d.setDate(d.getDate() + n); return WS.iso(d); }
   WS.pmiSchedule = function (v, n) {
     if (!v || !v.nextPmi) return [];
-    var w = v.pmiWeeks || 6, moves = v.pmiMoves || {}, out = [];
+    var w = WS.pmiWeeksOf ? WS.pmiWeeksOf(v) : (v.pmiWeeks || 6), moves = v.pmiMoves || {}, out = [];
     for (var k = 0; k < (n || 4); k++) {
       var auto = addDays(v.nextPmi, k * w * 7);
       out.push({ k: k, date: k === 0 ? v.nextPmi : (moves[k] || auto), moved: k > 0 && !!moves[k] });
@@ -24,7 +24,7 @@
       var op = WS.operator(v.operatorId);
       if (!op) return;
       WS.pmiSchedule(v, 4).forEach(function (s) {
-        var send = addDays(s.date, -7);
+        var send = addDays(s.date, -(WS.reminderDays ? WS.reminderDays() : 7));
         if (send >= from && send <= to) out.push({ v: v, op: op, send: send, date: s.date });
       });
     });
@@ -32,13 +32,14 @@
   };
   function emailText(v, op, date) {
     var first = String(op.contact || '').split(' ')[0] || 'there', S2 = WS.state.settings;
+    if (WS.wording) return WS.wording('pmi', { first: first, reg: v.reg, date: WS.parse(date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) });
     return 'Hi ' + first + ',\n\n' + v.reg + ' is due its safety inspection on ' +
       WS.parse(date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) +
       '. It is booked in with us for that day. If you need to move it, just reply or change it on your portal.\n\nThanks,\n' + WS.shortName(S2.name);
   }
 
   function schedHtml(v) {
-    var op = WS.operator(v.operatorId) || {}, w = v.pmiWeeks || 6, list = WS.pmiSchedule(v, 4), on = WS.remindOn(v);
+    var op = WS.operator(v.operatorId) || {}, w = WS.pmiWeeksOf ? WS.pmiWeeksOf(v) : (v.pmiWeeks || 6), list = WS.pmiSchedule(v, 4), on = WS.remindOn(v);
     return '<div class="card tight sched" id="vSched" style="margin:0 0 14px">' +
       '<div class="inline" style="gap:10px;flex-wrap:wrap"><h3 style="margin:0">Inspection schedule</h3>' +
       '<label class="inline sm" style="gap:6px;margin-left:auto">Every <select class="in" id="vsW" style="width:auto;padding:4px 8px">' +
@@ -53,7 +54,7 @@
           (on ? '<span class="muted sm right">email ' + esc(WS.dateShort(addDays(s.date, -7))) + '</span>' : '') + '</div>';
       }).join('') + '</div>' : '<div class="muted sm">Set the next inspection date to start the schedule.</div>') +
       '<label class="inline sm" style="gap:8px;margin-top:10px"><input type="checkbox" id="vsR"' + (on ? ' checked' : '') + '> Email ' +
-      esc(op.contact || 'the customer') + ' 7 days before each one (' + esc(op.email || '') + ')</label>' +
+      esc(op.contact || 'the customer') + ' ' + (WS.reminderDays ? WS.reminderDays() : 7) + ' days before each one (' + esc(op.email || '') + ')</label>' +
       (on && list.length ? ' <button type="button" class="lnk sm" id="vsPrev">See the email</button>' : '') +
       '</div>';
   }
@@ -112,7 +113,7 @@
     var html = vc0.apply(this, arguments), T = WS.day(0);
     var list = WS.autoReminders(T, addDays(T, 13));
     var card = '<div class="card tight vbook" id="autoRem"><div class="vops-h">Automatic reminders, next 14 days</div>' +
-      '<div class="muted sm" style="margin:-2px 0 8px">Each customer gets an email from you 7 days before their inspection. Nothing to press.</div>' +
+      '<div class="muted sm" style="margin:-2px 0 8px">Each customer gets an email from you ' + (WS.reminderDays ? WS.reminderDays() : 7) + ' days before their inspection. Nothing to press.</div>' +
       (list.length ? '<ul>' + list.slice(0, 8).map(function (x) {
         return '<li data-vveh="' + x.v.id + '"><span class="vo-dot go"></span><b>' + esc(WS.dateShort(x.send)) + '</b> &nbsp;' +
           esc(x.op.contact + ', ' + WS.shortName(x.op.name)) + ' · ' + esc(x.v.reg) + ' inspection ' + esc(WS.dateShort(x.date)) + '</li>';

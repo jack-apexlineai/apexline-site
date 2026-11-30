@@ -72,7 +72,7 @@
         estHours: WS.stdTime(type), order: 99, priority: 'normal',
         source: 'Customer portal', status: 'booked', dropOff: o.time || '',
         bookedBy: o.by || '', bookedAt: WS.nowStamp(),
-        tasks: (WS.JOB_TASKS[type] || []).map(function (t, i) { return { id: 't' + i, text: t, done: false }; }),
+        tasks: (WS.tasksFor ? WS.tasksFor(type) : (WS.JOB_TASKS[type] || [])).map(function (t, i) { return { id: 't' + i, text: t, done: false }; }),
         notes: 'Booked in on the customer portal by ' + (o.by || 'the customer') + '. Drop off ' + (o.time || 'any time') + '.',
         parts: [], clockOns: [], photos: [], inspection: null, defects: [],
         qc: null, invoiceId: '', createdAt: WS.nowStamp(),

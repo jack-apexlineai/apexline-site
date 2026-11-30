@@ -14,3 +14,26 @@
     return go0.call(O, s);
   };
 })();
+
+/* Urgent pop ups: one summary a session, not one per vehicle (a real fleet has dozens due at once,
+   and reminder emails are not switched on yet). It opens the vehicle calendar. */
+(function () {
+  var O = WS.O, KEY = 'noble:urgentSummary';
+  var scan0 = O.urgentScan;
+  O.urgentScan = function () {
+    if (!WS.state || document.getElementById('wsBoot') || O.introState === 'playing') { clearTimeout(O._uT); O._uT = setTimeout(O.urgentScan, 1500); return; }
+    try { if (sessionStorage.getItem(KEY)) return; } catch (e) { }
+    var list = WS.dueSoonUnactioned ? WS.dueSoonUnactioned() : [];
+    if (!list.length) return;
+    try { sessionStorage.setItem(KEY, '1'); } catch (e) { }
+    var wrap = WS.el('div', 'upops'); wrap.id = 'wsUrgent'; document.body.appendChild(wrap);
+    var c = WS.el('div', 'upop');
+    c.innerHTML = '<div class="up-h"><span class="up-dot"></span><b>Due in the next 2 days</b><button type="button" class="up-x" aria-label="Dismiss">&times;</button></div>' +
+      '<div class="up-t">' + list.length + ' inspection' + (list.length > 1 ? 's or tests are' : ' or test is') + ' due in the next 2 days with no job booked.</div>' +
+      '<div class="up-b"><button type="button" class="btn sm" data-upgo>Open the vehicle calendar</button><button type="button" class="btn alt sm" data-upno>Not now</button></div>';
+    wrap.appendChild(c);
+    c.querySelector('.up-x').onclick = c.querySelector('[data-upno]').onclick = function () { wrap.remove(); };
+    c.querySelector('[data-upgo]').onclick = function () { wrap.remove(); O.go('vcal'); };
+  };
+  void scan0;
+})();

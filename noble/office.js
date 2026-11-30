@@ -798,6 +798,8 @@
       if (WS.NON_VEHICLE_TYPES.indexOf(t) < 0 && !vId) { WS.toast('Pick a vehicle first.', 'bad'); return; }
       var v = WS.vehicle(vId);
       var date = $('bDate').value || WS.day(0);
+      var shut = WS.isClosed && WS.isClosed(date);
+      if (shut && !confirm(WS.dayLong(date) + ': ' + shut + '. Book it in anyway?')) return;
       var fit = $('bFit').value;
       var n = WS.nextNo(WS.state.jobs, 1000);
       var j = {
@@ -808,7 +810,7 @@
         order: fit ? WS.dayPlan(fit, date).length : 99,
         priority: $('bPri').value, source: 'Office',
         status: $('bBay').value ? 'in_bay' : 'booked',
-        tasks: (WS.JOB_TASKS[t] || []).map(function (x, i) { return { id: 't' + i, text: x, done: false }; }),
+        tasks: (WS.tasksFor ? WS.tasksFor(t) : (WS.JOB_TASKS[t] || [])).map(function (x, i) { return { id: 't' + i, text: x, done: false }; }),
         notes: $('bNotes').value, parts: [], clockOns: [], photos: [],
         inspection: null, defects: [], qc: null, invoiceId: '',
         createdAt: WS.nowStamp(),

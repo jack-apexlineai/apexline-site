@@ -79,6 +79,9 @@ var WS = window.WS || {};
   WS.formFor = function (j) {
     if (!j) return null;
     if (j.formId) return WS.form(j.formId);
+    var pick = (WS.state && WS.state.settings && WS.state.settings.jobForms || {})[j.type];   // Settings > Job types
+    if (pick === 'none') return null;
+    if (pick && WS.form(pick)) return WS.form(pick);
     var tr = WS.isTrailer(WS.vehicle ? WS.vehicle(j.vehicleId) : null);
     var list = WS.FORMS.filter(function (f) { return f.types.indexOf(j.type) >= 0; });
     return list.filter(function (f) { return f.trailer === undefined || f.trailer === tr; })[0] || list[0] || null;
@@ -91,5 +94,9 @@ var WS = window.WS || {};
     WS.JOB_TASKS['Engine service'] = WS.JOB_TASKS['Engine service'] || ['Engine service to the sheet', 'Road test'];
     WS.JOB_TASKS['Y service'] = WS.JOB_TASKS['Y service'] || ['Replace diff oil', 'Replace gearbox oil', 'Road test'];
   }
+  /* the sheets the workshop has edited in Settings replace these, in the office and on the phones */
+  WS.syncForms = function () { var f = WS.state && WS.state.settings && WS.state.settings.forms; if (f && f.length) WS.FORMS = f; };
+  WS.syncForms();
+  if (WS.onChange) WS.onChange(WS.syncForms);
   window.WS = WS;
 })();

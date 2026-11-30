@@ -200,7 +200,8 @@
         i.chases.push({ at: WS.stampSec(), by: (WS.me && WS.me() ? WS.me().first : '') || 'Office' });
         var d = daysLate(i);
         WS.notify((o.contact ? o.contact + ', ' : '') + (o.name || ''), 'email', 'Reminder: invoice ' + i.no,
-          'Invoice ' + i.no + ' for ' + WS.money(i.total) + (d > 0 ? ' is now ' + n(d, 'day', 'days') + ' overdue.' : ' is due on ' + WS.dateShort(i.due) + '.') + ' Could you let us know when it will be paid?', 'invoice');
+          WS.wording ? WS.wording('chase', { first: String(o.contact || '').split(' ')[0] || 'there', invoice: i.no, amount: WS.money(i.total), when: d > 0 ? 'is now ' + n(d, 'day', 'days') + ' overdue.' : 'is due on ' + WS.dateShort(i.due) + '.' })
+            : 'Invoice ' + i.no + ' for ' + WS.money(i.total) + (d > 0 ? ' is now ' + n(d, 'day', 'days') + ' overdue.' : ' is due on ' + WS.dateShort(i.due) + '.') + ' Could you let us know when it will be paid?', 'invoice');
         WS.save();
         WS.toast('Chase logged on ' + i.no + ' for ' + (o.name || 'the customer') + '. Reminder emails switch on with your email set-up; until then ring or email them yourself.', 'ok');
         O.render();

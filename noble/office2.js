@@ -500,7 +500,7 @@
       estHours: WS.stdTime('Defect'), order: 99,
       priority: df && df.severity === 'Dangerous' ? 'high' : 'normal',
       source: 'Driver check', status: 'booked',
-      tasks: WS.JOB_TASKS['Defect'].map(function (t, i) { return { id: 't' + i, text: t, done: false }; }),
+      tasks: (WS.tasksFor ? WS.tasksFor('Defect') : WS.JOB_TASKS['Defect']).map(function (t, i) { return { id: 't' + i, text: t, done: false }; }),
       notes: 'Driver check ' + WS.timeUK(c.at) + ': ' + (df ? df.item + '. ' + df.note : ''),
       parts: [], clockOns: [], photos: [], inspection: null,
       defects: df ? [{ item: df.item, note: df.note, rectBy: '', rectAt: '', photo: df.photo || '' }] : [],
