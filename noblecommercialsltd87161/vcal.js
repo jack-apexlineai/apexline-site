@@ -27,10 +27,11 @@
   function bookedChip(j) {
     var v = WS.vehicle(j.vehicleId);
     return '<button type="button" class="vchip bk" data-vjob="' + j.id + '" title="' + esc(WS.bookingLine(j)) + '">' +
-      '<b>' + esc(v ? v.reg : j.no) + '</b><span>Booked · ' + esc(j.type) + (j.dropOff ? ' ' + esc(j.dropOff) : '') + '</span></button>';
+      '<b>' + esc(v ? v.reg : j.no) + '</b><span>' + (j.tfOverdue && j.status === 'booked' ? 'Booked, not done' : 'Booked') + ' · ' + esc(j.type) + (j.dropOff ? ' ' + esc(j.dropOff) : '') + '</span></button>';
   }
   function bookedOn(iso) {
-    return WS.state.jobs.filter(function (j) { return j.date === iso && j.source === 'Customer portal'; });
+    /* portal bookings and the jobs brought across from Truckfile's bookings */
+    return WS.state.jobs.filter(function (j) { return j.date === iso && (j.source === 'Customer portal' || (j.source === 'Truckfile' && j.status !== 'done')); });
   }
 
   /* ---------------- the prompts ---------------- */

@@ -212,7 +212,8 @@
         var n = WS.daysBetween(T, d);
         if (n < 0 || n > 2) return;
         if (rem[WS.remKey(v, k.key)]) return;
-        if (st.jobs.some(function (j) { return j.vehicleId === v.id && j.status !== 'done' && j.date <= d; })) return;
+        // a job already booked for it (up to two weeks after the due date, as Truckfile bookings often are) counts as sorted
+        if (st.jobs.some(function (j) { return j.vehicleId === v.id && j.status !== 'done' && j.date <= WS.isoAdd(d, 14); })) return;
         out.push({ v: v, key: k.key, kind: k.label, date: d, days: n, op: WS.operator(v.operatorId) });
       });
     });

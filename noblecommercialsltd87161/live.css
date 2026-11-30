@@ -34,3 +34,10 @@
 #vGo,.vcard .ch .ptag{display:none !important}
 #wsWho{cursor:pointer}
 .nb-login .btn.alt{background:var(--card,#fff);color:var(--ink,#1b2433);border-color:var(--line,#d0d5dd)}
+
+/* Truckfile history (read only) */
+.tfh-row{padding:8px 0;border-top:1px solid var(--line,#e3e7ee)}
+.tfh-row:first-child{border-top:0}
+.tfh-top{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.tfh-w{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-top:2px}
+.tfh-w .muted{white-space:nowrap}
