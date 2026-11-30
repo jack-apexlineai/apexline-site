@@ -37,3 +37,28 @@
   };
   void scan0;
 })();
+
+/* Forgotten PINs: people who manage users get a message when someone presses "Forgot your PIN?".
+   Clicking your own name in the top bar changes your own PIN. */
+(function () {
+  var O = WS.O, seen = null;
+  function canUsers() { var u = WS.me && WS.me(); return !!(u && (u.owner || (u.perms && u.perms.users))); }
+  function check() {
+    if (!canUsers()) return;
+    var open = (WS.state.pinRequests || []).filter(function (r) { return r.status === 'open'; });
+    var ids = open.map(function (r) { return r.id; });
+    if (seen === null) { seen = []; }
+    open.forEach(function (r) {
+      if (seen.indexOf(r.id) >= 0) return;
+      seen.push(r.id);
+      WS.toast(r.name + ' has forgotten their PIN. Settings, Team and permissions: Give a new PIN.', 'warn');
+    });
+    seen = seen.filter(function (id) { return ids.indexOf(id) >= 0; });
+  }
+  WS.onChange(check);
+  setTimeout(check, 4000);
+  document.addEventListener('click', function (e) {
+    var w = e.target.closest && e.target.closest('#wsWho');
+    if (w) NB.changePin();
+  });
+})();

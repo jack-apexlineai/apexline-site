@@ -73,6 +73,15 @@
       '<button type="button" class="btn alt sm" id="tmImport">Import from a spreadsheet</button>' +
       '<button type="button" class="btn sm" id="tmAdd">Add user</button></div></div>' +
       '<div class="hint" style="margin-bottom:12px">Who can sign in and what they can do. You are signed in as <b class="mono">' + esc(WS.ME) + '</b>, ' + esc(((WS.me && WS.me()) || {}).role || 'Director') + '.</div>' +
+      (function () {
+        var req = (WS.state.pinRequests || []).filter(function (r) { return r.status === 'open'; });
+        if (!req.length) return '';
+        return '<div class="flagbox" id="tmPinReq" style="margin-bottom:12px"><b>Forgotten PIN' + (req.length > 1 ? 's' : '') + '</b>' + req.map(function (r) {
+          return '<div class="inline" style="gap:10px;margin-top:6px"><span>' + esc(r.name) + ' asked for a new PIN ' + esc(WS.whenUK(r.at)) + (r.locked ? ' (locked out)' : '') + '</span>' +
+            '<button type="button" class="btn sm" data-pinreq="' + esc(r.userId) + '">Give a new PIN</button></div>';
+        }).join('') + '</div>';
+      })() +
+      (window.NB ? '<div style="margin-bottom:12px"><button type="button" class="btn alt sm" id="tmMyPin">Change my own PIN</button></div>' : '') +
       (waiting ? '<div class="hint" id="tmWaiting" style="margin-bottom:12px">' + waiting + (waiting === 1 ? ' person has' : ' people have') + ' not signed in yet. They are on a starting PIN and choose their own the first time they sign in.</div>' : '') +
       '<div class="tpick">Tick <button type="button" data-tpick="Fitter">all fitters</button><button type="button" data-tpick="office">all office</button>' +
       (waiting ? '<button type="button" data-tpick="waiting">not signed in yet</button>' : '') + '</div>' +
@@ -155,7 +164,8 @@
   function showStartPin(u) {
     NB.flush().then(function () { return NB.startPin(u.id); }).then(function (r) {
       if (!r || !r.ok) { WS.toast((r && r.reason) || 'Could not set a starting PIN. Try Reset PIN in a minute.', 'bad'); return; }
-      if (O.loginMap && O.loginMap[u.id]) O.loginMap[u.id].must_change = true;
+      if (O.loginMap && O.loginMap[u.id]) { O.loginMap[u.id].must_change = true; O.loginMap[u.id].has_pin = true; O.loginMap[u.id].locked = false; }
+      (WS.state.pinRequests || []).forEach(function (r) { if (r.userId === u.id && r.status === 'open') r.status = 'done'; });
       O.modal('Starting PIN for ' + u.first,
         '<div class="pinshow" id="uNewPin"><span class="muted sm">' + esc(u.first + ' ' + u.last) + ', sign in as ' + esc(u.username) + ' or ' + esc(u.first) + '</span><b class="mono">' + esc(r.pin) + '</b></div>' +
         '<div class="hint">Tell ' + esc(u.first) + ' this PIN. It only gets them in once: they choose their own straight away. It is not shown again after you close this.</div>');
@@ -202,7 +212,8 @@
     var u = byId(id);
     if (!u) return;
     var lock = !!u.owner;
-    var extra = ((u.signIn || 'pin') === 'pin' ? '<button class="btn alt" id="uReset">Reset PIN</button>' : '') + (lock ? '' :
+    var lockedOut = window.NB && O.loginMap && O.loginMap[u.id] && O.loginMap[u.id].locked;
+    var extra = (lockedOut ? '<button class="btn alt" id="uUnlock">Unlock</button>' : '') + ((u.signIn || 'pin') === 'pin' ? '<button class="btn alt" id="uReset">Reset PIN</button>' : '') + (lock ? '' :
       '<button class="btn alt" id="uSus">' + (u.status === 'suspended' ? 'Reactivate' : 'Suspend') + '</button>' +
       '<button class="btn danger" id="uDel">Remove</button>');
     var m = O.modal(u.first + ' ' + u.last,
@@ -244,6 +255,13 @@
       O.modal('New starting PIN',
         '<div class="pinshow" id="uNewPin"><span class="muted sm">' + esc(u.first + ' ' + u.last) + ', ' + esc(u.username) + '</span><b class="mono">' + esc(pin) + '</b></div>' +
         '<div class="hint">Tell ' + esc(u.first) + ' this PIN. It only gets them in once: they choose their own straight away. It is not shown again after you close this.</div>');
+    };
+    if ($('uUnlock')) $('uUnlock').onclick = function () {
+      NB.unlock(u.id).then(function (r) {
+        if (!r || !r.ok) { WS.toast((r && r.reason) || 'Could not unlock.', 'bad'); return; }
+        if (O.loginMap && O.loginMap[u.id]) O.loginMap[u.id].locked = false;
+        O.closeModal(); O.render(); WS.toast(u.first + ' is unlocked and can try their PIN again.', 'ok');
+      }).catch(function () { WS.toast('Unlocking needs signal.', 'bad'); });
     };
     if ($('uSus')) $('uSus').onclick = function () {
       if (u.status === 'suspended') { u.status = 'active'; u.suspendedAt = ''; }
@@ -294,6 +312,10 @@
     if ($('tmAdd')) $('tmAdd').onclick = addUser;
     if ($('tmImport')) $('tmImport').onclick = function () { if (O.openImport) O.openImport('people'); };
     if ($('tmPins')) $('tmPins').onclick = bulkStartPins;
+    if ($('tmMyPin')) $('tmMyPin').onclick = function () { NB.changePin(); };
+    document.querySelectorAll('[data-pinreq]').forEach(function (b) {
+      b.onclick = function () { var u = byId(b.dataset.pinreq); if (u) showStartPin(u); };
+    });
     document.querySelectorAll('[data-usel]').forEach(function (c) {
       c.onchange = function () {
         if (c.checked) O.teamSel[c.dataset.usel] = 1; else delete O.teamSel[c.dataset.usel];

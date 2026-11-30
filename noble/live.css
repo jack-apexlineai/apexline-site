@@ -32,3 +32,4 @@
 .sw button.on.a{background:#d97706;border-color:#d97706;color:#fff}
 /* voice job cards are not switched on until they listen well enough: type it instead */
 #vGo,.vcard .ch .ptag{display:none !important}
+#wsWho{cursor:pointer}

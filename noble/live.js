@@ -18,7 +18,7 @@
   /* collections kept one record per item; everything else is kept whole under its own name */
   var PER = ['operators', 'suppliers', 'vehicles', 'drivers', 'jobs', 'invoices', 'quotes', 'approvals', 'stock',
     'pos', 'bills', 'checks', 'campaigns', 'library', 'notifications', 'users', 'followUps', 'paySent',
-    'prices', 'customer_prices', 'chases', 'forms', 'bookings', 'templates'];
+    'prices', 'customer_prices', 'chases', 'forms', 'bookings', 'templates', 'pinRequests'];
   var NEWEST_FIRST = { notifications: 1, paySent: 1, chases: 1 };
   var SKIP = { v: 1, rev: 1, seedDay: 1, seededAt: 1, template: 1, walkaround: 1 };
   var MONEY_SETTINGS = ['bank', 'xero'];
@@ -469,7 +469,7 @@
       '<label class="f"><span class="lb">PIN</span><input class="in" id="nbPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>' +
       '<div class="si-err" id="nbErr" role="alert"></div>' +
       '<button class="btn block lg" id="nbGo" type="submit">Sign in</button>' +
-      '<div class="si-hint">Forgotten your PIN? Ask the office to reset it.</div>' +
+      '<div class="si-hint"><button type="button" class="lnk" id="nbForgot">Forgot your PIN?</button></div>' +
       '</form>';
     document.body.appendChild(wrap);
     var user = $('nbUser'), pin = $('nbPin'), err = $('nbErr'), go = $('nbGo'), busy = false;
@@ -479,6 +479,17 @@
       if (pin.value.length === 4) attempt();
     });
     $('nbForm').addEventListener('submit', function (e) { e.preventDefault(); attempt(); });
+    $('nbForgot').onclick = function () {
+      var un = user.value.trim();
+      if (!un) { err.textContent = 'Put your name in first, then press Forgot your PIN.'; user.focus(); return; }
+      if (!navigator.onLine) { err.textContent = 'You need signal for this. Or ask the office for a new PIN.'; return; }
+      $('nbForgot').disabled = true;
+      fetch(NB.URL + '/functions/v1/staff-login', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: NB.KEY }, body: JSON.stringify({ action: 'forgot', username: un }) })
+        .then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function () {
+          err.textContent = '';
+          $('nbForgot').parentNode.innerHTML = '<b>Done.</b> The office has been told. They will give you a new PIN to sign in with, then you pick your own.';
+        });
+    };
     function attempt() {
       if (busy) return;
       var un = user.value.trim(), p = pin.value;
@@ -657,9 +668,42 @@
     }
   };
 
+  /* anyone signed in changes their own PIN, after typing the one they have now */
+  NB.changePin = function () {
+    var wrap = document.createElement('div');
+    wrap.className = 'signin nb-login';
+    wrap.innerHTML = '<form class="si-card" autocomplete="off">' +
+      '<h1 class="si-h">Change my PIN</h1>' +
+      '<label class="f"><span class="lb">The PIN you have now</span><input class="in" id="cpOld" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"></label>' +
+      '<label class="f"><span class="lb">New PIN</span><input class="in" id="cpN1" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>' +
+      '<label class="f"><span class="lb">New PIN again</span><input class="in" id="cpN2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>' +
+      '<div class="si-err" id="cpErr" role="alert"></div>' +
+      '<button class="btn block lg" type="submit">Save my new PIN</button>' +
+      '<button class="btn alt block" type="button" id="cpX" style="margin-top:8px">Cancel</button>' +
+      '<div class="si-hint">Forgotten the one you have now? Sign out, put your name in and press Forgot your PIN.</div></form>';
+    document.body.appendChild(wrap);
+    var f = wrap.querySelector('form'), e2 = $('cpErr');
+    ['cpOld', 'cpN1', 'cpN2'].forEach(function (id) { $(id).addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); e2.textContent = ''; }); });
+    setTimeout(function () { $('cpOld').focus(); }, 60);
+    $('cpX').onclick = function () { wrap.remove(); };
+    f.onsubmit = function (ev) {
+      ev.preventDefault();
+      var o = $('cpOld').value, a = $('cpN1').value, b = $('cpN2').value;
+      if (o.length !== 4 || a.length !== 4) { e2.textContent = 'PINs are 4 numbers.'; return; }
+      if (a !== b) { e2.textContent = 'The two new PINs do not match.'; $('cpN1').value = $('cpN2').value = ''; $('cpN1').focus(); return; }
+      if (!navigator.onLine) { e2.textContent = 'You need signal to change your PIN.'; return; }
+      NB.sb.rpc('change_my_pin', { p_old: o, p_new: a }).then(function (r) {
+        var d = r && r.data;
+        if (d && d.ok) { wrap.remove(); WS.toast('Your new PIN is saved. Use it next time you sign in.', 'ok'); return; }
+        e2.textContent = (d && d.reason) || 'That did not save. Try again.';
+      });
+    };
+  };
+
   /* admin helpers the Team screen uses */
   NB.startPin = function (userId) { return NB.sb.rpc('set_start_pin', { p_user_id: userId }).then(function (r) { if (r.error) throw r.error; return r.data; }); };
   NB.loginStatus = function () { return NB.sb.rpc('staff_login_status').then(function (r) { return r.data || []; }); };
+  NB.unlock = function (userId) { return NB.sb.rpc('unlock_user', { p_user_id: userId }).then(function (r) { if (r.error) throw r.error; return r.data; }); };
   NB.ask = function (kind, body, screen, context) {
     return NB.sb.from('support_requests').insert({ kind: kind, body: body, screen: screen || '', context: context || {}, user_id: NB.me && NB.me.user_id });
   };

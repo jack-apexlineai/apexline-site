@@ -26,6 +26,7 @@
       <div class="muted sm" id="fSub">Fitter app</div>
     </div>
     <div class="sp">
+      <button class="btn alt sm" id="fPin" onclick="NB.changePin()">My PIN</button>
       <button class="btn alt sm" id="fOut">Sign out</button>
     </div>
   </div>
@@ -35,7 +36,7 @@
 <script src="data.js?v=12"></script>
 <script src="store.js?v=26"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="live.js?v=2"></script>
+<script src="live.js?v=3"></script>
 <script>
 NB.start('fitter', ['forms.js?v=2', 'fitter.js?v=18']);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
