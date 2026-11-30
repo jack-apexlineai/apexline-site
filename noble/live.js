@@ -1,0 +1,668 @@
+/* Noble live: the workshop's own database (Supabase, London) behind the same screens.
+   - Sign in: username or first name + 4 digit PIN, checked on the server. A starting PIN has to be
+     changed on the first sign in.
+   - Everything the screens hold is kept on this device (IndexedDB) so the app opens with no signal.
+   - Every change goes into a queue on the device first, then to the database as soon as there is
+     signal ("3 waiting to send"). Each change keeps the time it was done on the device.
+   - Changes from everyone else arrive live (realtime), with a pull every 30 seconds as a backstop.
+   - Only the parts that changed are sent, so two people working on the same job keep both edits.
+   - The database decides who sees what (money, pay, users): this file never decides that. */
+(function () {
+  'use strict';
+  var WS = window.WS;
+  var NB = window.NB = {};
+  NB.URL = 'https://gqndktkpasendasoeiqc.supabase.co';
+  NB.KEY = 'sb_publishable_ELTVLRtrOaDfnoNx0QTbMQ_3-Rnh9mB';
+  NB.VERSION = '1.0';
+
+  /* collections kept one record per item; everything else is kept whole under its own name */
+  var PER = ['operators', 'suppliers', 'vehicles', 'drivers', 'jobs', 'invoices', 'quotes', 'approvals', 'stock',
+    'pos', 'bills', 'checks', 'campaigns', 'library', 'notifications', 'users', 'followUps', 'paySent',
+    'prices', 'customer_prices', 'chases', 'forms', 'bookings', 'templates'];
+  var NEWEST_FIRST = { notifications: 1, paySent: 1, chases: 1 };
+  var SKIP = { v: 1, rev: 1, seedDay: 1, seededAt: 1, template: 1, walkaround: 1 };
+  var MONEY_SETTINGS = ['bank', 'xero'];
+  var PAY_FIELDS = ['payType', 'payRate', 'costRate', 'otRate', 'holidayRate', 'sickPay'];
+  var USER_SECRET = ['pin', 'secret', 'startPin'];
+
+  /* the office and the fitter app keep their own sign in and their own copy on the device,
+     so George can have both open on one laptop */
+  function makeClient(kind) {
+    NB.sb = window.supabase.createClient(NB.URL, NB.KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'noble:auth:' + kind, detectSessionInUrl: false },
+      realtime: { params: { eventsPerSecond: 20 } }
+    });
+  }
+
+  /* ---------------------------------------------------------------- device store (IndexedDB) */
+  var dbp = null;
+  function idb() {
+    if (dbp) return dbp;
+    dbp = new Promise(function (ok, bad) {
+      var r = indexedDB.open('noble-live-' + (NB.kind || 'office'), 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('kv'); };
+      r.onsuccess = function () { ok(r.result); };
+      r.onerror = function () { bad(r.error); };
+    });
+    return dbp;
+  }
+  function kget(k) {
+    return idb().then(function (db) {
+      return new Promise(function (ok) {
+        var q = db.transaction('kv').objectStore('kv').get(k);
+        q.onsuccess = function () { ok(q.result); }; q.onerror = function () { ok(undefined); };
+      });
+    }).catch(function () { return undefined; });
+  }
+  function kset(k, v) {
+    return idb().then(function (db) {
+      return new Promise(function (ok) {
+        var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k);
+        t.oncomplete = function () { ok(true); }; t.onerror = function () { ok(false); };
+      });
+    }).catch(function () { return false; });
+  }
+  function kdel(k) {
+    return idb().then(function (db) {
+      return new Promise(function (ok) {
+        var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k);
+        t.oncomplete = function () { ok(true); }; t.onerror = function () { ok(false); };
+      });
+    }).catch(function () { return false; });
+  }
+
+  /* ---------------------------------------------------------------- state <-> records */
+  function isObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
+  function clone(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
+  function omit(o, keys) { var r = {}; Object.keys(o || {}).forEach(function (k) { if (keys.indexOf(k) < 0) r[k] = o[k]; }); return r; }
+  function pick(o, keys) { var r = {}; keys.forEach(function (k) { if (o && o[k] !== undefined) r[k] = o[k]; }); return r; }
+
+  /* fields starting with _ are worked out on the screen (plan times and so on) and never stored, except _seq */
+  function clean(d) {
+    if (!isObj(d)) return d;
+    var r = {};
+    Object.keys(d).forEach(function (k) { if (k.charAt(0) !== '_' || k === '_seq' || k === '_v') r[k] = d[k]; });
+    return r;
+  }
+  /* what this sign in may change: the same rule the database applies, so nothing is queued that would be refused */
+  var MONEY_C = ['invoices', 'bills', 'settings_money', 'prices', 'customer_prices', 'credit', 'chases', 'debts'];
+  var PAY_C = ['fitter_pay', 'payExtras', 'paySent', 'dayClocks'];
+  var FITTER_C = ['jobs', 'approvals', 'checks', 'vehicles', 'stock', 'notifications', 'followUps', 'pos', 'quotes'];
+  function myUser() { return WS.state && NB.me ? (WS.state.users || []).filter(function (u) { return u.id === NB.me.user_id; })[0] : null; }
+  NB.canWrite = function (c, id) {
+    var u = myUser(); if (!u) return false;
+    var p = u.perms || {}, own = !!u.owner;
+    if (MONEY_C.indexOf(c) >= 0) return own || !!p.money;
+    if (PAY_C.indexOf(c) >= 0) return own || !!p.pay || !!p.money;
+    if (c === 'users') return own || !!p.users;
+    if (u.role === 'Fitter' || u.role === 'Driver' || p.fitterOnly) return FITTER_C.indexOf(c) >= 0 || (c === 'fitters' && id === u.fitterId);
+    return true;
+  };
+  /* the state as the database stores it: { coll: { id: data } } */
+  function split(s) {
+    var out = {};
+    function put(c, id, d) { (out[c] = out[c] || {})[id] = clean(d); }
+    Object.keys(s).forEach(function (k) {
+      if (SKIP[k]) return;
+      var v = s[k];
+      if (k === 'settings') {
+        var set = v || {};
+        put('settings', '_', omit(set, ['fitters'].concat(MONEY_SETTINGS)));
+        var m = pick(set, MONEY_SETTINGS);
+        if (Object.keys(m).length) put('settings_money', '_', m);
+        out.fitters = out.fitters || {};
+        (set.fitters || []).forEach(function (f) {
+          put('fitters', f.id, omit(f, PAY_FIELDS.concat(['pin'])));
+          var p = pick(f, PAY_FIELDS);
+          if (Object.keys(p).length) put('fitter_pay', f.id, p);
+        });
+        return;
+      }
+      if (PER.indexOf(k) >= 0 && Array.isArray(v)) {
+        out[k] = out[k] || {};
+        v.forEach(function (it) {
+          if (!it || it.id == null) return;
+          put(k, String(it.id), k === 'users' ? omit(it, USER_SECRET) : it);
+        });
+        return;
+      }
+      put(k, '_', isObj(v) ? v : { _v: v });
+    });
+    return out;
+  }
+
+  function sortList(c, arr) {
+    var dir = NEWEST_FIRST[c] ? -1 : 1;
+    return arr.sort(function (a, b) {
+      var x = a._seq || 0, y = b._seq || 0;
+      if (x !== y) return (x - y) * dir;
+      return String(a.id) < String(b.id) ? -dir : String(a.id) > String(b.id) ? dir : 0;
+    });
+  }
+
+  /* build the screens' state from the database's records */
+  function join(map) {
+    var s = { v: WS.SEED_V, seedDay: WS.day(0), rev: 1 };
+    var set = clone((map.settings || {})._ || {});
+    Object.assign(set, clone((map.settings_money || {})._ || {}));
+    var pay = map.fitter_pay || {};
+    set.fitters = sortList('fitters', Object.keys(map.fitters || {}).map(function (id) {
+      return Object.assign(clone(map.fitters[id]), clone(pay[id] || {}));
+    }));
+    s.settings = withDefaults(set);
+    PER.forEach(function (c) { s[c] = sortList(c, Object.keys(map[c] || {}).map(function (id) { return clone(map[c][id]); })); });
+    Object.keys(map).forEach(function (c) {
+      if (c === 'settings' || c === 'settings_money' || c === 'fitters' || c === 'fitter_pay' || PER.indexOf(c) >= 0) return;
+      var d = (map[c] || {})._;
+      if (d === undefined) return;
+      s[c] = isObj(d) && Object.keys(d).length === 1 && '_v' in d ? clone(d._v) : clone(d);
+    });
+    if (!s.payExtras) s.payExtras = {};
+    if (!s.dayClocks) s.dayClocks = [];
+    if (!s.reminders) s.reminders = {};
+    s.template = s.settings.inspectionTemplate || WS.INSPECTION_TEMPLATE;
+    s.walkaround = WS.WALKAROUND;
+    return s;
+  }
+
+  /* saved settings over the defaults; job types added later still show */
+  function withDefaults(set) {
+    var d = NB.defaultSettings(), out = Object.assign(d, set);
+    out.standardTimes = Object.assign({}, NB.defaultSettings().standardTimes, set.standardTimes || {});
+    return out;
+  }
+  /* settings every screen expects, before the office has filled them in */
+  NB.defaultSettings = function () {
+    return {
+      name: 'Noble Commercial Truck Services Ltd', initials: 'NCT', brand: '#C03028',
+      logo: 'brand/noble-badge.png', logoStack: 'brand/noble-badge.png', logoMono: false,
+      logoName: 'Noble Commercial Truck Services Ltd',
+      address: 'Unit 2, Horton Depot, Stanwell Road, Colnbrook, Slough SL3 9PE',
+      phone: '', email: 'george@noblecommercials.com', web: 'noblecommercials.com',
+      vatNo: '', companyNo: '', opLicence: '',
+      labourRate: 97.5, labourRateOut: 103.5, markup: 20, vat: 20, dayStart: 7, dayHours: 8,
+      bays: ['Bay 1', 'Bay 2', 'Bay 3', 'Bay 4', 'MOT lane'],
+      fitters: [], standardTimes: { 'PMI': 1.5, 'Service': 2, 'Repair': 2, 'Defect': 1, 'MOT prep': 2, 'LOLER': 1, 'Tyres': 0.75,
+        'Roadside callout': 2.5, 'Collection / delivery': 1, 'Vehicle swap': 0.75, 'Workshop duties': 1,
+        'MOT inspection': 2, 'MOT QC': 0.5, 'Engine service': 1.5, 'Y service': 1 },
+      xero: { connected: false, key: '', tenant: '', tenantName: '', salesAccount: '200', partsAccount: '310', taxType: 'OUTPUT2', autoSend: false, lastSync: '' },
+      notify: { sms: false, email: true, whatsapp: false, fromName: 'Noble Commercial Truck Services' },
+      erTargets: { pmiOnTime: 95, defectsPerPmi: 2.5, motFirstTime: 90, driverChecks: 95 },
+      overtimeAfter: 8, overtimeRate: 1.25, paymentTerms: 30
+    };
+  };
+
+  /* ---------------------------------------------------------------- the queue */
+  NB.base = {};      // { coll: { id: json } } what the database has, as far as this device knows
+  NB.ver = {};       // { 'coll|id': microseconds } the newest server copy seen, older copies are ignored
+  /* server time to whole microseconds, so two saves in the same millisecond still order */
+  function us(t) {
+    var m = String(t || '').match(/^(.*?)(?:\.(\d+))?(Z|[+-]\d\d(?::?\d\d)?)?$/);
+    if (!m) return 0;
+    var tz = !m[3] || m[3] === 'Z' ? 'Z' : m[3].length === 3 ? m[3] + ':00' : m[3].replace(/^([+-]\d\d)(\d\d)$/, '$1:$2');
+    var base = Date.parse(m[1].replace(' ', 'T') + tz);
+    if (isNaN(base)) return 0;
+    var frac = ((m[2] || '') + '000000').slice(0, 6);
+    return base * 1000 + (+frac);
+  }
+  NB.outbox = [];    // [{ coll, id, op, data, at }]
+  NB.me = null;      // { user_id, username, fitter_id, role }
+  NB.online = navigator.onLine;
+  var pending = {};  // coll|id -> outbox entry
+
+  function rebuildPending() { pending = {}; NB.outbox.forEach(function (o) { pending[o.coll + '|' + o.id] = o; }); }
+  /* one waiting change per record; a change already on its way is never edited, the next one queues behind it */
+  function enqueue(op) {
+    var k = op.coll + '|' + op.id, cur = pending[k];
+    if (cur && !cur.sent && cur.op !== 'delete' && op.op === 'merge') {
+      cur.data = Object.assign(cur.data || {}, op.data); cur.at = op.at; return;
+    }
+    if (cur && !cur.sent) {
+      if (cur.op === 'put' && op.op === 'merge') { cur.data = Object.assign(cur.data || {}, op.data); cur.at = op.at; return; }
+      NB.outbox.splice(NB.outbox.indexOf(cur), 1);
+    }
+    NB.outbox.push(op); pending[k] = op;
+  }
+
+  /* compare the screens' state with what the database has, queue the difference */
+  NB.diff = function () {
+    if (!WS.state || !NB.me) return 0;
+    var now = new Date().toISOString(), n = 0, seq = Date.now();
+    PER.forEach(function (c) { (WS.state[c] || []).forEach(function (it, i) { if (it && it._seq == null) it._seq = seq + i / 1000; }); });
+    var cur = split(WS.state);
+    Object.keys(cur).forEach(function (c) {
+      var b = NB.base[c] = NB.base[c] || {};
+      Object.keys(cur[c]).forEach(function (id) {
+        var d = cur[c][id], j = JSON.stringify(d);
+        if (b[id] === j) return;
+        if (!NB.canWrite(c, id)) return;   // not theirs to change: the screen copy stays, nothing is sent
+        if (b[id] === undefined) enqueue({ coll: c, id: id, op: 'put', data: d, at: now });
+        else {
+          var old = JSON.parse(b[id]), patch = {};
+          Object.keys(d).forEach(function (k) { if (JSON.stringify(d[k]) !== JSON.stringify(old[k])) patch[k] = d[k]; });
+          Object.keys(old).forEach(function (k) { if (!(k in d)) patch[k] = null; });
+          enqueue({ coll: c, id: id, op: 'merge', data: patch, at: now });
+        }
+        b[id] = j; n++;
+      });
+    });
+    Object.keys(NB.base).forEach(function (c) {
+      if (PER.indexOf(c) < 0 && c !== 'fitters') return;   // whole records are never removed this way
+      var have = cur[c] || {};
+      Object.keys(NB.base[c]).forEach(function (id) {
+        if (have[id] === undefined && NB.canWrite(c, id)) { enqueue({ coll: c, id: id, op: 'delete', at: now }); delete NB.base[c][id]; n++; }
+      });
+    });
+    if (n) { saveQueue(); paintQueue(); NB.flush(); }
+    return n;
+  };
+
+  var saveT = null;
+  function saveQueue() { kset('outbox', NB.outbox); kset('base', NB.base); kset('ver', NB.ver); }
+  function saveState() {
+    clearTimeout(saveT);
+    saveT = setTimeout(function () { kset('state', WS.state); kset('me', NB.me); }, 400);
+  }
+
+  var flushing = false, flushAgain = false, refusedShown = {};
+  NB.flush = function () {
+    if (!NB.me || !NB.outbox.length) { paintQueue(); return Promise.resolve(); }
+    if (flushing) { flushAgain = true; return Promise.resolve(); }
+    flushing = true;
+    // anything this sign in may not change is dropped, not sent to be refused
+    NB.outbox = NB.outbox.filter(function (o) { return o.op === 'delete' || NB.canWrite(o.coll, o.id); });
+    rebuildPending();
+    if (!NB.outbox.length) { flushing = false; saveQueue(); paintQueue(); return Promise.resolve(); }
+    var batch = NB.outbox.slice(0, 40);
+    batch.forEach(function (o) { o.sent = true; });
+    var payload = batch.map(function (o) { return { coll: o.coll, id: o.id, op: o.op, data: o.data, at: o.at }; });
+    return NB.sb.rpc('apply_changes', { changes: payload }).then(function (r) {
+      if (r.error) throw r.error;
+      NB.online = true;
+      var changed = false;
+      (r.data || []).forEach(function (res, i) {
+        var op = batch[i];
+        var at = NB.outbox.indexOf(op);
+        if (at >= 0) NB.outbox.splice(at, 1);
+        if (pending[op.coll + '|' + op.id] === op) delete pending[op.coll + '|' + op.id];
+        // the database's copy after this change (it may hold someone else's edits to other fields)
+        if (res.ok && res.updated_at && applyRow({ coll: op.coll, id: op.id, data: res.data || {}, deleted: op.op === 'delete', updated_at: res.updated_at })) changed = true;
+        if (!res.ok && !refusedShown[op.coll]) {
+          refusedShown[op.coll] = 1;
+          console.warn('refused', op.coll, op.id, res.error);
+          WS.toast('A change to ' + op.coll + ' was not saved: your sign in is not allowed to change that.', 'bad');
+        }
+      });
+      saveQueue();
+      if (changed) notifyScreens();
+    }).catch(function (e) {
+      batch.forEach(function (o) { delete o.sent; });
+      NB.online = false;
+      if (e && /JWT|token|auth/i.test(e.message || '')) NB.sb.auth.refreshSession().catch(function () { });
+    }).then(function () {
+      flushing = false; paintQueue();
+      if (NB.online && (flushAgain || NB.outbox.length)) { flushAgain = false; setTimeout(NB.flush, 50); }
+    });
+  };
+
+  /* ---------------------------------------------------------------- pulling */
+  NB.since = null;
+  function applyRow(row) {
+    var c = row.coll, id = row.id, j = JSON.stringify(row.data), k = c + '|' + id, t = us(row.updated_at);
+    if (NB.ver[k] && t && t < NB.ver[k]) return false;   // an older copy arriving late
+    if (t) NB.ver[k] = t;
+    var b = NB.base[c] = NB.base[c] || {};
+    if (!row.deleted && b[id] === j && !pending[k]) return false;
+    if (row.deleted) { if (b[id] === undefined) return false; delete b[id]; }
+    else b[id] = j;
+    var data = clone(row.data), p = pending[c + '|' + id];
+    if (p && p.op === 'delete') return false;
+    if (p && p.data) data = Object.assign(p.op === 'put' ? {} : data, p.data);
+    putInState(c, id, row.deleted ? null : data);
+    return true;
+  }
+  /* the screens hold on to records (an open job card), so a newer copy is written into the same object */
+  function refill(obj, data) {
+    Object.keys(obj).forEach(function (k) { if (k.charAt(0) !== '_' || k === '_seq') delete obj[k]; });
+    Object.assign(obj, data);
+    return obj;
+  }
+  function putInState(c, id, data) {
+    var s = WS.state;
+    if (c === 'settings' || c === 'settings_money') {
+      var keep = s.settings.fitters;
+      if (c === 'settings') {
+        var money = pick(s.settings, MONEY_SETTINGS);
+        refill(s.settings, Object.assign(withDefaults(data || {}), money));
+      } else Object.assign(s.settings, data || {});
+      s.settings.fitters = keep;
+      if (s.settings.inspectionTemplate) s.template = s.settings.inspectionTemplate;
+      return;
+    }
+    if (c === 'fitters' || c === 'fitter_pay') {
+      var list = s.settings.fitters, f = list.filter(function (x) { return x.id === id; })[0];
+      if (!data) { if (c === 'fitters' && f) list.splice(list.indexOf(f), 1); return; }
+      if (!f) { if (c === 'fitter_pay') return; f = { id: id }; list.push(f); }
+      if (c === 'fitters') { var payPart = pick(f, PAY_FIELDS); refill(f, Object.assign({}, data, payPart)); }
+      else Object.assign(f, data);
+      sortList('fitters', list);
+      return;
+    }
+    if (PER.indexOf(c) >= 0) {
+      var arr = s[c] = s[c] || [], at = -1;
+      for (var i = 0; i < arr.length; i++) if (String(arr[i].id) === id) { at = i; break; }
+      if (!data) { if (at >= 0) arr.splice(at, 1); return; }
+      if (at >= 0) refill(arr[at], data); else { arr.push(data); sortList(c, arr); }
+      return;
+    }
+    s[c] = data == null ? undefined : (isObj(data) && Object.keys(data).length === 1 && '_v' in data ? data._v : data);
+  }
+
+  function fetchAll(since) {
+    var rows = [], size = 1000;
+    function page(from) {
+      var q = NB.sb.from('records').select('coll,id,data,deleted,updated_at').order('updated_at', { ascending: true }).order('coll').order('id').range(from, from + size - 1);
+      if (since) q = q.gt('updated_at', since); else q = q.eq('deleted', false);
+      return q.then(function (r) {
+        if (r.error) throw r.error;
+        rows = rows.concat(r.data || []);
+        return (r.data || []).length === size ? page(from + size) : rows;
+      });
+    }
+    return page(0);
+  }
+
+  var notifyT = null;
+  function notifyScreens() {
+    clearTimeout(notifyT);
+    notifyT = setTimeout(function () {
+      WS.state.rev = (WS.state.rev || 0) + 1; WS._rev = WS.state.rev;
+      saveState();
+      WS._subs.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+    }, 120);
+  }
+
+  NB.pull = function () {
+    if (!NB.me) return Promise.resolve();
+    return fetchAll(NB.since).then(function (rows) {
+      NB.online = true;
+      var changed = false;
+      rows.forEach(function (r) { if (applyRow(r)) changed = true; });
+      if (rows.length) kset('since', NB.since);
+      if (changed) { kset('base', NB.base); kset('ver', NB.ver); notifyScreens(); }
+      paintQueue();
+    }).catch(function () { NB.online = false; paintQueue(); });
+  };
+
+  function subscribe() {
+    NB.channel = NB.sb.channel('records-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'records' }, function (p) {
+        var r = p.new && p.new.coll ? p.new : null;
+        if (!r) return;
+        if (applyRow(r)) { kset('base', NB.base); kset('since', NB.since); kset('ver', NB.ver); notifyScreens(); }
+      })
+      .subscribe();
+  }
+
+  /* ---------------------------------------------------------------- the screens' storage, pointed here */
+  WS.KEY = 'noble:state';
+  WS.load = function () { return WS.state; };
+  WS.persist = function () { saveState(); };
+  WS.reset = function () { WS.toast('This is the live system: there is no reset.', 'bad'); return WS.state; };
+  WS.watch = function () { };
+  var save0 = WS.save;
+  WS.save = function () {
+    save0();            // bumps the revision, keeps users in step, tells the screens
+    NB.diff();
+  };
+  WS.ensureUsers = function () { return false; };
+  /* who can sign into the fitter app: anyone active with a fitter record */
+  WS.loginFitters = function () {
+    return WS.state.settings.fitters.filter(function (f) {
+      var u = WS.userOf(f.id);
+      return u && u.status === 'active';
+    });
+  };
+
+  var toast0 = WS.toast;
+  WS.toast = function (msg, kind) {
+    if (!NB.online && /office (can )?see|office sees|sent to the office|office has/i.test(String(msg)))
+      msg = String(msg).replace(/\s*The office (can see it live|sees it)[^.]*\./i, '') + ' Saved on this phone: it reaches the office as soon as there is signal.';
+    return toast0.call(WS, msg, kind);
+  };
+
+  /* the bar along the top: no demo controls, the queue count instead */
+  WS.banner = function (extraHtml) {
+    var b = WS.el('div', 'dbar live');
+    b.innerHTML = '<span class="dgrp"><span class="dlab nb-q" id="nbQ"><span class="dot"></span><span id="nbQt">Live</span></span></span>' +
+      '<span class="sp">' + (extraHtml || '') + '</span>';
+    document.body.insertBefore(b, document.body.firstChild);
+    b.querySelector('.sp').appendChild(WS.themeToggle('wsTheme'));
+    paintQueue();
+    return b;
+  };
+  function paintQueue() {
+    var el = document.getElementById('nbQ'), t = document.getElementById('nbQt');
+    if (!el || !t) return;
+    var n = NB.outbox.length;
+    el.classList.toggle('off', !NB.online);
+    el.classList.toggle('wait', !!n);
+    t.textContent = n ? n + ' waiting to send' + (NB.online ? '' : ', no signal') : NB.online ? 'Live' : 'No signal, saved on this device';
+    el.title = n ? 'Saved on this device. It sends as soon as there is signal.' : NB.online ? 'Everything is saved' : 'You can keep working. Changes send when signal comes back.';
+  }
+  NB.paintQueue = paintQueue;
+
+  /* ---------------------------------------------------------------- sign in */
+  function esc(s) { return WS.esc(s); }
+  function $(id) { return document.getElementById(id); }
+
+  function loginScreen(kind, done) {
+    var last = '';
+    try { last = localStorage.getItem('noble:lastLogin:' + kind) || ''; } catch (e) { }
+    var wrap = document.createElement('div');
+    wrap.className = 'signin nb-login' + (kind === 'fitter' ? ' nb-fit' : '');
+    wrap.innerHTML =
+      '<form class="si-card" id="nbForm" autocomplete="off" novalidate>' +
+      '<div class="si-logo"><img class="si-img" src="brand/noble-badge.png" alt="Noble Commercial Truck Services"></div>' +
+      '<div class="si-cap">' + (kind === 'fitter' ? 'Fitter app' : 'Workshop system') + '</div>' +
+      '<label class="f"><span class="lb">Your name or username</span><input class="in" id="nbUser" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(last) + '"></label>' +
+      '<label class="f"><span class="lb">PIN</span><input class="in" id="nbPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>' +
+      '<div class="si-err" id="nbErr" role="alert"></div>' +
+      '<button class="btn block lg" id="nbGo" type="submit">Sign in</button>' +
+      '<div class="si-hint">Forgotten your PIN? Ask the office to reset it.</div>' +
+      '</form>';
+    document.body.appendChild(wrap);
+    var user = $('nbUser'), pin = $('nbPin'), err = $('nbErr'), go = $('nbGo'), busy = false;
+    setTimeout(function () { (user.value ? pin : user).focus(); }, 60);
+    pin.addEventListener('input', function () {
+      pin.value = pin.value.replace(/\D/g, '').slice(0, 4); err.textContent = '';
+      if (pin.value.length === 4) attempt();
+    });
+    $('nbForm').addEventListener('submit', function (e) { e.preventDefault(); attempt(); });
+    function attempt() {
+      if (busy) return;
+      var un = user.value.trim(), p = pin.value;
+      if (!un) { err.textContent = 'Put in your name.'; user.focus(); return; }
+      if (p.length !== 4) { err.textContent = 'Your PIN is 4 numbers.'; pin.focus(); return; }
+      if (!navigator.onLine) { err.textContent = 'You need signal to sign in the first time on this phone.'; return; }
+      busy = true; go.disabled = true; go.textContent = 'Signing in...';
+      fetch(NB.URL + '/functions/v1/staff-login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', apikey: NB.KEY },
+        body: JSON.stringify({ username: un, pin: p })
+      }).then(function (r) { return r.json(); }).then(function (r) {
+        if (!r.ok) throw new Error(r.reason || 'That PIN is not right.');
+        return NB.sb.auth.verifyOtp({ token_hash: r.token_hash, type: 'magiclink' }).then(function (v) {
+          if (v.error) throw new Error('Sign in is not working right now. Try again in a minute.');
+          try { localStorage.setItem('noble:lastLogin:' + kind, un); } catch (e) { }
+          return r;
+        });
+      }).then(function (r) {
+        var me = { user_id: r.user_id, username: r.username, fitter_id: r.fitter_id || '', role: r.role || '' };
+        if (kind === 'office' && (me.role === 'Fitter' || me.role === 'Driver')) {
+          NB.sb.auth.signOut({ scope: 'local' });
+          throw new Error('Fitters sign in on the fitter app on their phone.');
+        }
+        if (kind === 'fitter' && !me.fitter_id) {
+          NB.sb.auth.signOut({ scope: 'local' });
+          throw new Error('You are not set up on the fitter app. Ask the office.');
+        }
+        if (r.must_change) return choosePin(wrap, kind, me);
+        return me;
+      }).then(function (me) {
+        wrap.remove(); done(me);
+      }).catch(function (e) {
+        busy = false; go.disabled = false; go.textContent = 'Sign in';
+        pin.value = ''; err.textContent = e.message || 'That did not work.'; pin.focus();
+      });
+    }
+  }
+
+  function choosePin(wrap, kind, me) {
+    return new Promise(function (ok) {
+      var f = wrap.querySelector('form');
+      f.innerHTML =
+        '<div class="si-logo"><img class="si-img" src="brand/noble-badge.png" alt=""></div>' +
+        '<h1 class="si-h">Choose your own PIN</h1>' +
+        '<div class="si-note">The PIN you were given was only to get you started. Pick 4 numbers that only you know.</div>' +
+        '<label class="f"><span class="lb">New PIN</span><input class="in" id="nbN1" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>' +
+        '<label class="f"><span class="lb">Type it again</span><input class="in" id="nbN2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>' +
+        '<div class="si-err" id="nbErr2" role="alert"></div>' +
+        '<button class="btn block lg" id="nbSave" type="submit">Save my PIN and sign in</button>';
+      var a = $('nbN1'), b = $('nbN2'), e2 = $('nbErr2'), busy = false;
+      [a, b].forEach(function (x) { x.addEventListener('input', function () { x.value = x.value.replace(/\D/g, '').slice(0, 4); e2.textContent = ''; if (x === a && a.value.length === 4) b.focus(); }); });
+      setTimeout(function () { a.focus(); }, 60);
+      f.onsubmit = function (ev) {
+        ev.preventDefault();
+        if (busy) return;
+        if (a.value.length !== 4) { e2.textContent = 'Your PIN is 4 numbers.'; a.focus(); return; }
+        if (a.value !== b.value) { e2.textContent = 'Those two do not match. Try again.'; a.value = b.value = ''; a.focus(); return; }
+        busy = true;
+        NB.sb.rpc('set_my_pin', { p_new: a.value }).then(function (r) {
+          busy = false;
+          if (r.error) { e2.textContent = 'That did not save. Try again.'; return; }
+          if (!r.data || !r.data.ok) { e2.textContent = (r.data && r.data.reason) || 'Pick another PIN.'; a.value = b.value = ''; a.focus(); return; }
+          WS.toast('Your new PIN is saved.', 'ok');
+          ok(me);
+        });
+      };
+    });
+  }
+
+  NB.signOut = function () {
+    var go = function () {
+      NB.sb.auth.signOut({ scope: 'local' }).catch(function () { }).then(function () {
+        return Promise.all([kdel('state'), kdel('base'), kdel('outbox'), kdel('since'), kdel('me'), kdel('ver')]);
+      }).then(function () { try { sessionStorage.clear(); } catch (e) { } location.reload(); });
+    };
+    if (NB.outbox.length) {
+      NB.flush().then(function () {
+        if (NB.outbox.length && !confirm(NB.outbox.length + ' changes have not reached the office yet (no signal). If you sign out now they are lost. Sign out anyway?')) return;
+        go();
+      });
+      return;
+    }
+    go();
+  };
+
+  /* ---------------------------------------------------------------- start */
+  function loadScripts(list, done) {
+    var i = 0;
+    (function next() {
+      if (i >= list.length) { done(); return; }
+      var s = document.createElement('script');
+      s.src = list[i++]; s.onload = next;
+      s.onerror = function () { console.error('could not load', s.src); next(); };
+      document.body.appendChild(s);
+    })();
+  }
+
+  function loadingScreen(msg) {
+    var d = $('nbLoading');
+    if (!d) { d = document.createElement('div'); d.id = 'nbLoading'; d.className = 'nb-loading'; document.body.appendChild(d); }
+    d.innerHTML = '<img src="brand/noble-badge.png" alt=""><div>' + esc(msg) + '</div>';
+    return d;
+  }
+
+  /* kind: 'office' or 'fitter'; scripts: the app's own files, loaded once the data is here */
+  NB.start = function (kind, scripts) {
+    NB.kind = kind;
+    makeClient(kind);
+    WS.initTheme();
+    window.addEventListener('online', function () { NB.online = true; paintQueue(); NB.flush(); NB.pull(); });
+    window.addEventListener('offline', function () { NB.online = false; paintQueue(); });
+    Promise.all([kget('state'), kget('base'), kget('outbox'), kget('since'), kget('me'), NB.sb.auth.getSession().catch(function () { return { data: {} }; }), kget('ver')])
+      .then(function (r) {
+        var cached = r[0], session = r[5] && r[5].data && r[5].data.session;
+        NB.ver = r[6] || {};
+        NB.base = r[1] || {}; NB.outbox = r[2] || []; NB.since = r[3] || null; NB.me = r[4] || null;
+        NB.outbox.forEach(function (o) { delete o.sent; });
+        rebuildPending();
+        var okKind = NB.me && (kind === 'office' ? NB.me.role !== 'Fitter' && NB.me.role !== 'Driver' : !!NB.me.fitter_id);
+        if (cached && NB.me && okKind && (session || !navigator.onLine)) {
+          // open straight away from this device, then catch up
+          WS.state = cached; WS._rev = cached.rev || 0;
+          WS.state.settings.standardTimes = Object.assign({}, NB.defaultSettings().standardTimes, WS.state.settings.standardTimes || {});
+          return open(false);
+        }
+        if (session && NB.me && okKind) return firstLoad(false);
+        // someone else's data on this device, or never signed in here
+        var clear = NB.me && NB.outbox.length ? Promise.resolve() : Promise.all([kdel('state'), kdel('base'), kdel('outbox'), kdel('since'), kdel('me')]);
+        return clear.then(function () {
+          NB.base = {}; NB.outbox.length = 0; NB.since = null; rebuildPending();
+          return NB.sb.auth.signOut({ scope: 'local' }).catch(function () { });
+        }).then(function () {
+          loginScreen(kind, function (me) { NB.me = me; kset('me', me); firstLoad(true); });
+        });
+      });
+
+    function firstLoad(fresh) {
+      var ld = loadingScreen('Getting your workshop ready...');
+      return fetchAll(null).then(function (rows) {
+        var map = {};
+        NB.base = {};
+        NB.ver = {};
+        rows.forEach(function (row) {
+          NB.ver[row.coll + '|' + row.id] = us(row.updated_at);
+          (map[row.coll] = map[row.coll] || {})[row.id] = row.data;
+          (NB.base[row.coll] = NB.base[row.coll] || {})[row.id] = JSON.stringify(row.data);
+          if (!NB.since || row.updated_at > NB.since) NB.since = row.updated_at;
+        });
+        WS.state = join(map);
+        WS._rev = WS.state.rev;
+        kset('base', NB.base); kset('since', NB.since); kset('state', WS.state); kset('ver', NB.ver);
+        ld.remove();
+        open(fresh);
+      }).catch(function (e) {
+        console.error(e);
+        ld.innerHTML = '<img src="brand/noble-badge.png" alt=""><div>Could not reach the workshop system. Check the signal and try again.</div><button class="btn" onclick="location.reload()">Try again</button>';
+      });
+    }
+
+    function open(fresh) {
+      NB.fresh = fresh;
+      WS.ME = NB.me.username;
+      try { sessionStorage.setItem('noble:who', NB.me.username); } catch (e) { }
+      if (kind === 'fitter') { try { localStorage.setItem('noble:fitter', NB.me.fitter_id); } catch (e) { } }
+      loadScripts(scripts, function () {
+        if (NB.afterLoad) NB.afterLoad();
+        subscribe();
+        NB.flush();
+        if (!fresh) NB.pull();
+        setInterval(function () { NB.pull(); NB.flush(); }, 30000);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) { NB.pull(); NB.flush(); } });
+        NB.sb.auth.onAuthStateChange(function (ev) {
+          if (ev === 'SIGNED_OUT' && !NB.signingOut) { /* session gone on the server: keep working, ask to sign in when signal is back */ }
+        });
+      });
+    }
+  };
+
+  /* admin helpers the Team screen uses */
+  NB.startPin = function (userId) { return NB.sb.rpc('set_start_pin', { p_user_id: userId }).then(function (r) { if (r.error) throw r.error; return r.data; }); };
+  NB.loginStatus = function () { return NB.sb.rpc('staff_login_status').then(function (r) { return r.data || []; }); };
+  NB.ask = function (kind, body, screen, context) {
+    return NB.sb.from('support_requests').insert({ kind: kind, body: body, screen: screen || '', context: context || {}, user_id: NB.me && NB.me.user_id });
+  };
+})();
+/* starting PINs live on the server only */
+WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin; } };
