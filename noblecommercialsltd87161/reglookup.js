@@ -59,12 +59,12 @@
       '<div class="rl-g">' +
       row('Colour', esc(r.colour)) + row('First registered', esc(r.first)) + row('Fuel', esc(r.fuel)) +
       row('Gross weight', r.weight.toLocaleString('en-GB') + ' kg') +
-      row('Road tax', r.inFleet ? esc(r.tax + ' until ' + WS.dateUK(r.taxDue)) : '<span class="muted">Arrives with the DVLA link</span>') +
-      row('Annual test', r.inFleet ? '<b>Valid until ' + esc(WS.dateUK(r.testDue)) + '</b>' : '<span class="muted">Arrives with the DVSA link</span>') +
+      row('Road tax', r.inFleet ? esc(r.tax + ' until ' + WS.dateUK(r.taxDue)) : '<span class="muted">From the DVLA</span>') +
+      row('Annual test', r.inFleet ? '<b>Valid until ' + esc(WS.dateUK(r.testDue)) + '</b>' : '<span class="muted">From the DVSA</span>') +
       (r.nextPmi ? row('Next PMI', esc(WS.dateUK(r.nextPmi))) : '') +
       '</div>' +
       /* no invented test results: the history is only shown once the workshop's own DVSA link is on */
-      '<div class="rl-l">MOT history</div><div class="rl-mot muted sm" style="padding:2px 0 8px">MOT history arrives with the DVSA link.</div>' +
+      '<div class="rl-l">MOT history</div><div class="rl-mot muted sm" style="padding:2px 0 8px">MOT history shows here from the DVSA.</div>' +
       '</div>';
   };
 })();

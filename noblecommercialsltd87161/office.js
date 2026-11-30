@@ -754,6 +754,10 @@
           v.dvla = { checkedAt: r.dvla.checkedAt || '', taxStatus: v.taxStatus || '', taxDue: v.taxDue || '', euroStatus: v.euroStatus || '', motExpiry: v.annualTest || '' };
           v.notes = 'Added on Book in with the DVLA details: fill in the model and the inspection dates on Vehicles.';
         }
+        if (r.dvsa && r.dvsa.ok && WS.dvsaFields) {   // the annual test date and model from the DVSA
+          var df = WS.dvsaFields(r.dvsa);
+          Object.assign(v, df, { model: v.model || df.model || '' });
+        }
         WS.state.vehicles.push(v); WS.save();
         op.value = lop.value; O.bookinDraft.op = op.value; O.bookinDraft.veh = v.id;
         fillVeh(); veh.value = v.id; checkDue();
@@ -770,11 +774,15 @@
       box.innerHTML = '<div class="reglook rl-wait"><span class="rl-spin"></span>Checking ' + esc(r.reg) + '...</div>';
       look.disabled = true;
       /* the live DVLA check (kept 24 hours), then what this system already has on the vehicle */
-      (WS.dvlaLookup ? WS.dvlaLookup(r.reg) : new Promise(function (ok) { setTimeout(ok, 900); })).then(function () {
+      (WS.vehicleChecks ? WS.vehicleChecks(r.reg) : WS.dvlaLookup ? WS.dvlaLookup(r.reg) : new Promise(function (ok) { setTimeout(ok, 900); })).then(function () {
         look.disabled = false;
         if (!$('bLookRes')) return;
         O.bookinDraft.looked = r.reg;
         r = WS.regLookup(r.reg) || r;
+        if (r.inFleet && r.dvsa && WS.applyDvsa && WS.applyDvsa(r.vehicle, r.dvsa)) {   // the DVSA's annual test date, when ours is missing or older
+          WS.save();
+          WS.toast(r.reg + ': annual test date set to ' + WS.dateUK(r.vehicle.annualTest) + ' from the DVSA.', 'ok');
+        }
         showLook(r);
         if (r.inFleet) WS.toast(r.reg + ' found: ' + r.make + ' ' + r.model + ', ' + WS.shortName(r.operator ? r.operator.name : '') + '.', 'ok');
       });
@@ -897,6 +905,10 @@
         if (fill && fill.reg === rg.replace(/[^A-Z0-9]/g, '')) {
           ['colour', 'fuel', 'year', 'firstReg', 'weightKg', 'euroStatus', 'taxDue', 'taxStatus'].forEach(function (k) { if (fill.fields[k]) v[k] = fill.fields[k]; });
           if (!v.make && fill.fields.make) v.make = fill.fields.make;
+        }
+        var mfill = O._dvsaFill;   // the DVSA's annual test date was put in the form; say where it came from
+        if (mfill && mfill.reg === rg.replace(/[^A-Z0-9]/g, '') && v.annualTest === mfill.fields.annualTest) {
+          v.annualTestSource = 'DVSA'; v.annualTestNote = mfill.fields.annualTestNote;
         }
         WS.state.vehicles.push(v);
         WS.save();

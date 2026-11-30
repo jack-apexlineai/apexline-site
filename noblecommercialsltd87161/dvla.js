@@ -2,7 +2,7 @@
    dvla function asks the DVLA Vehicle Enquiry Service. The key stays on the server. Each answer is kept for 24 hours,
    on the server and on this device, so looking the same reg up again is instant and free.
    The DVLA holds tax, make, colour, year, fuel, weight and Euro status. Lorry annual tests (MOT) and their history
-   come from the DVSA instead: that arrives when the DVSA link is switched on. */
+   come from the DVSA instead: see dvsa.js. */
 (function () {
   var esc = WS.esc, O = WS.O, $ = WS.$;
   var TTL = 24 * 3600 * 1000, KEY = 'noble:dvla:';
@@ -88,7 +88,7 @@
     if (!res) return '';
     var row = function (k, val, cls) { return val ? '<div class="rl-k">' + esc(k) + '</div><div class="rl-v' + (cls ? ' ' + cls : '') + '">' + val + '</div>' : ''; };
     if (!res.ok) {
-      var msg = res.code === 'not_found' ? 'The DVLA has no vehicle with that registration. Check the reg: a trailer number or fleet number is not a registration.'
+      var msg = res.code === 'not_found' ? 'The DVLA has no vehicle with that registration. Trailers are not registered with the DVLA, and a fleet number is not a registration.'
         : (res.reason || 'The DVLA lookup is not answering right now.');
       return '<div class="rl-dvla ' + (res.code === 'not_found' || res.code === 'bad_reg' ? 'warn' : 'bad') + '">' + esc(msg) + '</div>';
     }
@@ -96,7 +96,7 @@
     var tax = x.taxStatus ? esc(x.taxStatus) + (x.taxDueDate ? (x.taxStatus === 'Taxed' ? ' until ' : ', due ') + esc(dv(x.taxDueDate)) : '') : '';
     var taxCls = x.taxStatus && x.taxStatus !== 'Taxed' ? 'bad' : x.taxDueDate && x.taxDueDate < WS.isoAdd(T, 30) ? 'warn' : '';
     var mot = x.motExpiryDate ? (x.motStatus ? esc(x.motStatus) + ', ' : '') + 'expires ' + esc(dv(x.motExpiryDate))
-      : x.motStatus && /no details/i.test(x.motStatus) ? '<span class="muted">Not held by the DVLA. Lorry annual tests come from the DVSA link.</span>'
+      : x.motStatus && /no details/i.test(x.motStatus) ? '<span class="muted">Not held by the DVLA: see the DVSA below.</span>'
       : x.motStatus ? esc(x.motStatus) : '';
     var motCls = x.motExpiryDate && x.motExpiryDate < T ? 'bad' : x.motExpiryDate && x.motExpiryDate < WS.isoAdd(T, 30) ? 'warn' : '';
     var when = res.checkedAt ? new Date(res.checkedAt) : null;
@@ -111,7 +111,7 @@
       (x.markedForExport ? row('Export', 'Marked for export', 'warn') : '') +
       '</div>' + mismatch;
   };
-  var MOTNOTE = '<div class="rl-l">MOT history</div><div class="rl-mot muted sm" style="padding:2px 0 8px">MOT history arrives when the DVSA link is switched on.</div>';
+  var MOTNOTE = '';   // the MOT part comes from the DVSA (dvsa.js)
 
   var html0 = WS.regLookupHtml;
   WS.regLookupHtml = function (r) {
