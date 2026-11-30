@@ -42,7 +42,7 @@
   O.vehicleFile = function (id) {
     var r = vf0.apply(this, arguments);
     var mb = document.querySelector('.modal .mb');
-    if (!mb || $('tfhVeh')) return r;
+    if (!window.NB || !mb || $('tfhVeh')) return r;   // no Truckfile history outside the live system
     mb.insertAdjacentHTML('beforeend', '<div class="card tight" id="tfhVeh" style="margin-top:14px"><div class="ch"><h2>Truckfile history</h2><div class="sp"><span class="muted sm" id="tfhVehN"></span></div></div>' +
       '<div id="tfhVehB" class="muted sm">' + (online() ? 'Loading...' : 'Needs signal to load.') + '</div></div>');
     if (!online()) return r;
@@ -68,7 +68,7 @@
   W.customers = function () {
     if (wc0) wc0.apply(this, arguments);
     var id = O.customerId;
-    if (!id || $('tfhCust')) return;
+    if (!window.NB || !id || $('tfhCust')) return;
     var anchor = $('cBack') ? $('cBack').closest('.phead') : null;
     if (!anchor) return;
     var wrap = anchor.parentNode;

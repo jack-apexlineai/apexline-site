@@ -7,7 +7,7 @@
    signed sheet always keeps the wording it was signed against. */
 (function () {
   var $ = WS.$, esc = WS.esc, O = WS.O, pill = O.pill;
-  function st() { return WS.state.settings; }
+  function st() { return (WS.state && WS.state.settings) || {}; }
   function me() { return (WS.me && WS.me()) || {}; }
   function canEdit() { var u = me(); return !!(u.owner || (u.perms && u.perms.users)); }
   function who() { return me().first || 'Office'; }
