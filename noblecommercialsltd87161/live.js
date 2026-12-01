@@ -267,6 +267,9 @@
     Object.keys(NB.base).forEach(function (c) {
       if (PER.indexOf(c) < 0 && c !== 'fitters') return;   // whole records are never removed this way
       var have = cur[c] || {};
+      // safety net: a list that has gone from several records to none on this screen is a fault here, not the office
+      // deleting everything, so nothing is deleted from the server
+      if (!Object.keys(have).length && Object.keys(NB.base[c]).length > 2) { console.warn('not deleting every ' + c); return; }
       Object.keys(NB.base[c]).forEach(function (id) {
         if (have[id] === undefined && NB.canWrite(c, id)) { enqueue({ coll: c, id: id, op: 'delete', at: now }); delete NB.base[c][id]; n++; }
       });
@@ -365,7 +368,9 @@
       var keep = s.settings.fitters;
       if (c === 'settings') {
         var money = pick(s.settings, MONEY_SETTINGS);
-        refill(s.settings, Object.assign(withDefaults(data || {}), money));
+        var nd = Object.assign(withDefaults(data || {}), money);
+        delete nd.fitters;   // the fitters list is its own records: never merged over (that emptied it in place)
+        refill(s.settings, nd);
       } else Object.assign(s.settings, data || {});
       s.settings.fitters = keep;
       if (s.settings.inspectionTemplate) s.template = s.settings.inspectionTemplate;
