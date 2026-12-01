@@ -527,6 +527,10 @@ WS.seed = function () {
   daveSheet.brake.service = 61; daveSheet.brake.secondary = 34; daveSheet.brake.parking = 22;
   daveSheet.sign = { inspector: { name: '', at: '', sig: '' }, declare: { name: '', at: '', sig: '' } };
   daveSheet.lockedAt = '';
+  // fully filled in for the sales demo: odometer typed, tacho plaque, every tyre and pad, so it signs off in one tap
+  daveSheet.header.odometer = (+vIn(6).odometer || 412000) + 1240;
+  daveSheet.header.tachoCal = WS.iso(new Date(new Date().getFullYear() - 1, 2, 14)); daveSheet.header.tachoNext = WS.iso(new Date(new Date().getFullYear() + 1, 2, 14));
+  daveSheet.axles = [{ t: 'steer', ns: [8.2], os: [8.4], pns: 9, pos: 9.5 }, { t: 'twin', ns: [6.8, 7.1], os: [7.0, 6.6], pns: 8, pos: 8.5 }];
   jobs.push(newJob({ vehicle: vIn(6), type: 'PMI', date: T, bay: 'Bay 1', fitterId: f1.id, status: 'in_progress',
     estHours: 1.5, order: 0, inspection: daveSheet,
     clockOns: [{ fitterId: f1.id, start: ago(105), end: '' }],

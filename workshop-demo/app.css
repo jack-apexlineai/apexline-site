@@ -1536,3 +1536,10 @@ input.in[type=date]::-webkit-date-and-time-value,input.in[type=time]::-webkit-da
 .ax-na{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);font-weight:600}
 .ax-na input{width:16px;height:16px}
 input.brlow{border-color:var(--bad);background:var(--bad-l);color:var(--bad);font-weight:700}
+/* fitter app: toasts at the top centre, never over the signature box or the Complete button at the bottom */
+.toasts.ftoasts{top:calc(env(safe-area-inset-top,0px) + 10px);bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:min(440px,calc(100vw - 24px))}
+/* demo top bar: fits from phone to laptop (it ran off the side at 768 to 1024). Labels drop to icons as it narrows; phones wrap to two rows */
+@media(max-width:1200px){.dbar .desc{display:none}.dbar .who .nm{display:none}}
+@media(max-width:1024px){.dbar .outbtn span{display:none}.dbar .outbtn{padding:4px 8px}}
+@media(max-width:900px){.dbar .dgrp button.phonebtn span{display:none}.dbar .dgrp .xl{display:none}}
+@media(max-width:600px){.dbar{flex-wrap:wrap;row-gap:6px}}
