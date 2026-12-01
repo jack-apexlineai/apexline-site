@@ -252,7 +252,7 @@
         '<div class="muted sm" style="margin-top:5px">' + WS.hhmm(p.actual) + ' of ' + WS.hrs(p.est) +
         (p.state === 'over' && !fin ? ' <b style="color:var(--bad)">over by ' + WS.hhmm(p.over) + '</b>' : '') + '</div>' : '') +
       '<div class="r2"><span class="pill ' + (fin ? 'ok' : WS.statusCls(j.status)) + '">' + esc(fin ? 'Complete' : WS.statusLabel(j.status)) + '</span>' +
-      (j.bay ? '<span class="muted sm">' + esc(j.bay) + '</span>' : '<span class="muted sm">no bay yet</span>') +
+      (j.bay ? '<span class="muted sm">' + esc(j.bay) + '</span>' : '') +   // bays are optional (Noble does not use them)
       (j.priority === 'high' ? '<span class="chip bad">urgent</span>' : '') +
       (j.fitterId === me.id ? '' : '<span class="pill">spare job</span>') + '</div></div>';
   }
