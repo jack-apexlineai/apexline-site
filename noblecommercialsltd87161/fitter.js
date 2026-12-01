@@ -196,7 +196,7 @@
       (!open && nextJob(list) ? '<div class="card tight upnext"><div class="muted sm">Up next</div>' +
         '<div class="inline" style="margin-top:4px"><span class="rg" style="font-size:18px;font-weight:800">' + esc((WS.vehicle(nextJob(list).vehicleId) || {}).reg || nextJob(list).type) + '</span>' +
         '<span class="chip">' + esc(nextJob(list).type) + '</span>' +
-        '<button class="btn right" id="fNextOn">' + esc(startLabel(nextJob(list))) + '</button></div></div>' : '') +
+        '<button class="btn right" id="fNextOn" data-next="' + esc(nextJob(list).id) + '">' + esc(startLabel(nextJob(list))) + '</button></div></div>' : '') +
       (done.length ? '<h3 style="margin:6px 0 10px" class="muted">Finished today</h3>' + done.map(jobRow).join('') +
         (list.length ? '<h3 style="margin:20px 0 10px" class="muted">Still to do</h3>' : '') : '') +
       (list.length ? list.map(jobRow).join('') : '<div class="card"><div class="empty">Nothing left on your list today.</div></div>');
@@ -302,7 +302,7 @@
     if (!c || String(c.start).slice(0, 10) >= WS.day(0)) return '';
     var d = String(c.start).slice(0, 10), st = String(c.start).slice(11, 16);
     return '<div class="flagbox" id="fOvn" style="margin-bottom:14px"><b>Your clock on ' + esc((WS.vehicle(j.vehicleId) || {}).reg || j.no) + ' is still running from ' + esc(WS.dayName(d)) + ' at ' + esc(st) + '.</b>' +
-      '<div class="muted sm" style="margin:4px 0 8px">Put in the time you stopped that day, so the hours on the job are right.</div>' +
+      '<div class="muted sm" style="margin:4px 0 8px">Put in the time you stopped (after midnight is fine), so the hours on the job are right.</div>' +
       '<div class="inline" style="gap:8px;flex-wrap:wrap"><input class="in" type="time" id="fOvnT" value="' + esc(st > '17:00' ? st : '17:00') + '" style="max-width:140px">' +
       '<button type="button" class="btn sm" id="fOvnGo">Stop it then</button></div></div>';
   }
@@ -310,8 +310,9 @@
     var b = $('fOvnGo'); if (!b) return;
     b.onclick = function () {
       var j = openJob(), c = myOpenClock(j); if (!c) { render(); return; }
-      var t = $('fOvnT').value || '17:00', end = String(c.start).slice(0, 10) + 'T' + t + ':00';
-      if (end <= String(c.start)) { WS.toast('That is before it started (' + String(c.start).slice(11, 16) + ').', 'bad'); return; }
+      var t = $('fOvnT').value || '17:00', d0 = String(c.start).slice(0, 10), end = d0 + 'T' + t + ':00';
+      if (end <= String(c.start)) end = WS.iso(new Date(WS.parse(d0).getTime() + 864e5)) + 'T' + t + ':00';   // earlier than the start: after midnight, the next morning
+      if (new Date(end).getTime() > Date.now()) { WS.toast('That time has not happened yet.', 'bad'); return; }
       c.end = end;
       WS.audit(j, me.name, 'Clock left running: stopped at ' + t + ' on ' + WS.dateShort(String(c.start).slice(0, 10)));
       WS.save(); WS.toast('Stopped at ' + t + '.', 'ok'); render();
@@ -386,7 +387,8 @@
     wireDay();
     if ($('fMySig')) $('fMySig').onclick = mySignature;
     var nx = $('fNextOn');
-    if (nx) nx.onclick = function () { var j = nextJob(); if (j) { jobId = j.id; clockOn(j); } };
+    // the job this button showed, so a double tap never starts it and then the one after
+    if (nx) nx.onclick = function () { var j = WS.job(nx.dataset.next); if (j) { jobId = j.id; clockOn(j); } };
     document.querySelectorAll('[data-job]').forEach(function (c) {
       c.onclick = function () { jobId = c.dataset.job; view = 'job'; render(); };
     });
@@ -421,14 +423,16 @@
       '<span class="chip">' + esc(j.type) + '</span>' +
       '<span class="pill ' + WS.statusCls(j.status) + ' right">' + esc(WS.statusLabel(j.status)) + '</span></div>' +
       '<div class="muted sm" style="margin-top:5px">' + esc(v.make + ' ' + v.model) + ' · ' + esc(o.name || '') + '</div>' +
-      '<div class="muted sm">' + esc(j.bay || 'no bay yet') + ' · job ' + esc(j.no) + '</div>' +
+      '<div class="muted sm">' + (j.bay ? esc(j.bay) + ' · ' : '') + 'job ' + esc(j.no) + '</div>' +   // bays are optional
       (j.notes ? '<div style="margin-top:12px;padding:11px 12px;background:var(--soft);border-radius:10px;font-size:13.5px">' + esc(j.notes) + '</div>' : '') +
       '<div class="sep"></div>' +
       '<div class="inline"><div><div class="muted sm">Time on this job</div>' +
       '<div class="bigtimer" ' + (running ? 'data-tjob="' + j.id + '"' : '') + '>' + (running ? WS.hms(h * 3600000) : WS.hhmm(h)) + '</div></div>' +
       '<div class="right">' + (running
         ? '<button class="btn alt lg" id="jOff">Pause</button>'
-        : '<button class="btn lg" id="jOn">' + esc(startLabel(j)) + '</button>') + '</div></div>' +
+        : parked(j) ? '' : '<button class="btn lg" id="jOn">' + esc(startLabel(j)) + '</button>') + '</div></div>' +
+      (parked(j) ? '<div class="flagbox" style="margin-top:12px"><b>' + (j.status === 'hold' ? 'The office has put this job on hold' : 'The office has marked this one not coming in') + '.</b> ' +
+        esc(((j.held || j.cancelled || {}).reason) || '') + ' Do not start it: ask the office if it is in front of you.</div>' : '') +
       '<div class="bar" style="margin-top:12px"><i class="' + (prog.state === 'over' ? 'bad' : prog.state === 'close' ? 'warn' : 'ok') + '" ' +
       'style="width:' + Math.min(100, prog.est ? prog.actual / (prog.est * 1.2) * 100 : 0) + '%"></i><u style="left:83.3%"></u></div>' +
       '<div class="muted sm" style="margin-top:6px">You are allowed <b>' + WS.hrs(prog.est) + '</b> for this one' +
@@ -759,7 +763,9 @@
   /* clock ons are stamped to the second, so a job just started reads 00:00:00 and counts up
      (the minute stamps used elsewhere would start it part way through the minute) */
   function clockStamp() { var d = new Date(); return WS.stampOf(d).slice(0, -2) + String(d.getSeconds()).padStart(2, '0'); }
+  function parked(j) { return !!j && (j.status === 'hold' || j.status === 'cancelled'); }
   function clockOn(j) {
+    if (parked(j)) { WS.toast('The office has taken this job off the calendar. Ask them before you start it.', 'bad'); render(); return; }
     if ((j.clockOns || []).some(function (c) { return c.fitterId === me.id && !c.end; })) { render(); return; }   // already on it (a double tap)
     var mf = myFitter();
     if (mf) {   // starting a job ends lunch or waiting, and puts them on site for the day if they had not clocked on

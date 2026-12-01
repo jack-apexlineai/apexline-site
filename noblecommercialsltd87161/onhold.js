@@ -123,7 +123,13 @@
     var jc0 = O.jobCard;
     O.jobCard = function (id) {
       var r = jc0.apply(this, arguments), j = WS.job(id), mf = document.querySelector('.modal .mf');
-      if (!j || !mf || j.status === 'done' || j.status === 'qc' || (j.clockOns || []).some(function (c) { return !c.end; })) return r;
+      if (!j || !mf || j.status === 'done' || j.status === 'qc') return r;
+      var on = (j.clockOns || []).filter(function (c) { return !c.end; })[0];
+      if (on) {   // a fitter is clocked on to it: say why there is no Hold, Rebook or Not coming in
+        var fo = WS.fitter(on.fitterId), mbx = document.querySelector('.modal .mb');
+        if (mbx) mbx.insertAdjacentHTML('afterbegin', '<div class="hint" style="margin-bottom:10px">' + WS.esc(fo ? fo.name : 'A fitter') + ' is clocked on to this job. Put on hold, Rebook and Not coming in are here once they stop the clock.</div>');
+        return r;
+      }
       var btns = '';
       if (j.status === 'cancelled') btns = '<button class="btn alt" id="jUndoNc">Undo not coming in</button>';
       else {
