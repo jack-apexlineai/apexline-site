@@ -699,6 +699,7 @@
       (okLabel ? '<button class="btn" data-ok>' + esc(okLabel) + '</button>' : '') +
       '</div></div>';
     document.body.appendChild(mask);
+    document.body.classList.add('modal-open');   // the Due in 2 days pop up steps aside while a box is open
     mask.querySelector('.x').onclick = O.closeModal;
     mask.querySelector('[data-close]').onclick = O.closeModal;
     if (okLabel) mask.querySelector('[data-ok]').onclick = function () { if (onOk) onOk(mask); };
@@ -715,6 +716,7 @@
     window.print();
   };
   O.closeModal = function () {
+    document.body.classList.remove('modal-open');
     document.body.classList.remove('print-modal');
     document.querySelectorAll('.mask').forEach(function (m) { m.remove(); });
     document.removeEventListener('keydown', escClose);

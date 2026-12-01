@@ -1656,3 +1656,6 @@ html[data-theme="dark"] .dpill.dp-maint{color:#b1a8f2}
 /* cards side by side never push the page wider than the screen (the customer page on a phone) */
 .grid > .card,.grid > div{min-width:0}
 .card .tablewrap{max-width:100%}
+
+/* the Due in 2 days pop up never sits over a box's buttons: it steps aside while one is open */
+body.modal-open .upops, body:has(> .mask) .upops{display:none !important}
