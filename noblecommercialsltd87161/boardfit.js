@@ -35,7 +35,8 @@
         var on = list.filter(function (j) { return (j.clockOns || []).some(function (c) { return c.fitterId === f.id && !c.end; }); })[0];
         return '<div class="bay" data-fit="' + esc(f.id) + '"><div class="bh"><div class="t">' + esc(f.name) + '</div>' +
           '<span class="right">' + O.chip(WS.hrs(hrs) + ' of ' + WS.hrs(cap), hrs > cap ? 'bad' : hrs >= cap - 0.5 ? 'warn' : 'ok') + '</span></div>' +
-          '<div class="muted sm" style="margin:-4px 0 8px">' + (on ? 'On ' + esc((WS.vehicle(on.vehicleId) || {}).reg || on.no) + ' now' : list.length ? 'Not clocked on' : 'Nothing planned today') + '</div>' +
+          (function () { var ds = WS.dayStatusOf ? WS.dayStatusOf(f) : null;   // where they are: on a job, lunch, waiting on parts, maintenance, on site, off
+            return '<div class="muted sm" style="margin:-4px 0 8px">' + (ds ? '<span class="dstat ' + esc(ds.cls || '') + '">' + esc(ds.label) + '</span>' : on ? 'On ' + esc((WS.vehicle(on.vehicleId) || {}).reg || on.no) + ' now' : 'Not clocked on') + (list.length ? '' : ' · nothing planned') + '</div>'; })() +
           list.map(card).join('') + (list.length ? '' : '<div class="fe">Free today.</div>') + '</div>';
       }).join('') + '</div>';
   }
