@@ -33,6 +33,9 @@
     var n = $('jNotes'), j = jobId && WS.job(jobId);
     return !!(n && j && n.value !== (j.fitterNotes || ''));
   }
+  /* notes typed and not saved yet are kept on the device, so a reload or a flat battery does not lose them */
+  function noteDraft(j) { try { var d = localStorage.getItem('noble:note:' + j.id); return d != null && d !== (j.fitterNotes || '') ? d : null; } catch (e) { return null; } }
+  function setDraft(id, v) { try { if (v == null) localStorage.removeItem('noble:note:' + id); else localStorage.setItem('noble:note:' + id, v); } catch (e) { } }
   function signOut() {
     // a clock left running overnight puts hours on the job, the pay and the efficiency that nobody worked
     var o = me && openJob();
@@ -56,7 +59,7 @@
   function render() {
     // notes typed but not saved (the phone's swipe back, a tap elsewhere) are kept
     var nb = $('jNotes'), nj = nb && WS.job(nb.dataset.job);
-    if (nj && me && nb.value !== (nj.fitterNotes || '')) { nj.fitterNotes = nb.value; WS.audit(nj, me.name, 'Notes updated'); WS.save(); }
+    if (nj && me && nb.value !== (nj.fitterNotes || '')) { nj.fitterNotes = nb.value; setDraft(nj.id, null); WS.audit(nj, me.name, 'Notes updated'); WS.save(); }
     syncHistory();
     var v = $('fview');
     // signed out if the office suspends or removes them
@@ -270,7 +273,12 @@
       '<div class="muted sm" style="margin:4px 0 8px">Put in the time you went home that day.</div>' +
       '<div class="inline" style="gap:8px;flex-wrap:wrap"><input class="in" type="time" id="fDayOffT" value="17:00" style="max-width:140px">' +
       '<button type="button" class="btn sm" id="fDayOffGo" data-date="' + esc(left.date) + '">Clocked off then</button></div></div>';
-    var e = myDay(), st = WS.dayStatusOf(f), a = WS.dayActive(e);
+    var e = myDay();
+    if ((!e || !e.on) && open) {   // on a job but never clocked on for the day: on site from when that job started
+      var oc = (open.clockOns || []).filter(function (c) { return c.fitterId === me.id && !c.end; })[0];
+      e = dayOn(oc && String(oc.start).slice(0, 10) === today() ? oc.start : clockStamp()); saveDay(f);
+    }
+    var st = WS.dayStatusOf(f), a = WS.dayActive(e);
     if (!e || !e.on || e.off) return '<div class="card daycard"><div class="inline"><div><div class="b" style="font-size:16px">' + (e && e.off ? 'Clocked off at ' + esc(String(e.off).slice(11, 16)) : 'Not clocked on yet') + '</div>' +
       '<div class="muted sm">' + (e && e.off ? 'Back in? Clock on again.' : 'Clock on when you get here, before your first job.') + '</div></div></div>' +
       '<button type="button" class="btn block lg dayon" id="fDayOn">Clock on (on site)</button></div>';
@@ -470,7 +478,7 @@
       '<div class="card" hidden><h2>Photos</h2><div class="sep" style="margin:10px 0"></div>' + photos + '</div>' +
 
       '<div class="card"><h2>Notes</h2><div class="sep" style="margin:10px 0"></div>' +
-      '<div class="inline" style="align-items:flex-start"><textarea class="in" id="jNotes" data-job="' + j.id + '" placeholder="What you found, what you did">' + esc(j.fitterNotes || '') + '</textarea>' +
+      '<div class="inline" style="align-items:flex-start"><textarea class="in" id="jNotes" data-job="' + j.id + '" placeholder="What you found, what you did">' + esc(noteDraft(j) != null ? noteDraft(j) : (j.fitterNotes || '')) + '</textarea>' +
       (WS.speechOk() ? '<button class="mic" id="jMic" title="Speak the note" aria-label="Speak the note">🎤</button>' : '') + '</div>' +
       '<button class="btn alt block" id="jSaveNotes" style="margin-top:10px">Save notes</button></div>' +
 
@@ -751,7 +759,7 @@
     var saveNotes = function (quiet) {
       var nv = $('jNotes') ? $('jNotes').value : '';
       if (nv === (j.fitterNotes || '')) { if (!quiet) WS.toast('Notes saved.', 'ok'); return; }   // already saved as you left the box
-      j.fitterNotes = nv;
+      j.fitterNotes = nv; setDraft(j.id, null);
       WS.audit(j, me.name, 'Notes updated');
       if (quiet) quietAt = Date.now();
       WS.save();
@@ -759,6 +767,8 @@
     };
     $('jSaveNotes').onclick = function () { saveNotes(false); };
     $('jNotes').onchange = function () { saveNotes(true); };   // saved when you leave the box, so nothing typed is lost
+    $('jNotes').oninput = function () { setDraft(j.id, this.value); };
+    if (noteDraft(j) != null) saveNotes(true);   // a draft from before a reload: save it now
     var ph = $('jPhoto');
     if (ph) ph.onchange = function () {
       readPhoto(ph.files[0], function (url) {
