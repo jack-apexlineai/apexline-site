@@ -27,8 +27,8 @@
     return !!(n && j && n.value !== (j.fitterNotes || ''));
   }
   /* notes typed and not saved yet are kept on the device, so a reload or a flat battery does not lose them */
-  function noteDraft(j) { try { var d = localStorage.getItem('noble:note:' + j.id); return d != null && d !== (j.fitterNotes || '') ? d : null; } catch (e) { return null; } }
-  function setDraft(id, v) { try { if (v == null) localStorage.removeItem('noble:note:' + id); else localStorage.setItem('noble:note:' + id, v); } catch (e) { } }
+  function noteDraft(j) { try { var d = localStorage.getItem('ws:note:' + j.id); return d != null && d !== (j.fitterNotes || '') ? d : null; } catch (e) { return null; } }
+  function setDraft(id, v) { try { if (v == null) localStorage.removeItem('ws:note:' + id); else localStorage.setItem('ws:note:' + id, v); } catch (e) { } }
   function signOut() {
     var o = me && openJob();   // a clock left running overnight puts hours on the job that nobody worked
     if (o && !confirm('You are still clocked on to ' + ((WS.vehicle(o.vehicleId) || {}).reg || o.no) + '. Sign out and leave the clock running?')) return;
