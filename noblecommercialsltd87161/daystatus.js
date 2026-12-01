@@ -26,6 +26,7 @@
   };
   function lastFree(e) {
     var t = e.on;
+    (e.away || []).forEach(function (g) { if (g.to > t) t = g.to; });
     (e.st || []).forEach(function (p) { if (p.end && p.end > t) t = p.end; });
     return t;
   }
@@ -36,6 +37,8 @@
     var end = e.off ? ms(e.off) : (d === WS.day(0) ? Date.now() : ms(d + 'T23:59:00'));
     out.on = e.on; out.off = e.off || '';
     out.onSite = Math.max(0, (end - ms(e.on)) / 3600000);
+    (e.away || []).forEach(function (g) { var a = ms(g.from), b = ms(g.to); if (b > a) out.onSite -= (b - a) / 3600000; });   // clocked off and back on: the gap is not on site
+    out.onSite = Math.max(0, out.onSite);
     (e.st || []).forEach(function (p) {
       var a = ms(p.start), b = p.end ? ms(p.end) : end;
       if (b > a && out[p.k] != null) out[p.k] += (b - a) / 3600000;
