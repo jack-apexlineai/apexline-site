@@ -437,7 +437,7 @@
       return [
         { n: 'Ben Lukey', r: 'Managing Director', c: '#E5007E', k: 'sales', s: sales('ben'), kpi: null },
         { n: bde, r: 'Account manager', c: '#7A3FF2', k: 'sales', s: sales('sam'), com: true },
-        { n: 'Tyler Grant', r: 'Account manager', c: '#009EE2', k: 'sales', s: sales('tyler'), com: true },
+        { n: 'Tyler Sampson', r: 'Account manager', c: '#009EE2', k: 'sales', s: sales('tyler'), com: true },
         { n: 'Ellie Ward', r: 'Office admin', c: '#0E9F6E', k: 'admin', a: { msgs: 64, reply: 7, orders: 18, etas: 22, wtn: 11 } },
         { n: 'Jess Moore', r: 'Accounts', c: '#2563EB', k: 'fin', f: { inv: 31, chased: 9, cash: 6480, over: 1150, bills: 14 } }
       ];

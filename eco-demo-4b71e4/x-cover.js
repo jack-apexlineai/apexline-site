@@ -22,7 +22,7 @@
       return {
         team: [
           { id: 'ben', n: 'Ben Lukey', r: 'Managing Director', c: '#E5007E', st: 'in' },
-          { id: 'tyler', n: 'Tyler Grant', r: 'Account manager', c: '#009EE2', st: 'in', acc: TYLER_ACC, leads: true },
+          { id: 'tyler', n: 'Tyler Sampson', r: 'Account manager', c: '#009EE2', st: 'in', acc: TYLER_ACC, leads: true },
           { id: 'sam', n: CS.bde ? CS.bde() : 'Sam', r: 'Account manager', c: '#7A3FF2', st: 'in' },
           { id: 'ellie', n: 'Ellie Ward', r: 'Office admin', c: '#0E9F6E', st: 'in' },
           { id: 'jess', n: 'Jess Moore', r: 'Accounts', c: '#2563EB', st: 'call' }

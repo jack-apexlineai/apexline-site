@@ -16,7 +16,7 @@
     var WD_YEAR = 253;
     var PEOPLE = [
       { id: 'ben', n: 'Ben Lukey', r: 'Managing Director', c: '#E5007E', pay: 72000, takes: true },
-      { id: 'tyler', n: 'Tyler Grant', r: 'Account manager', c: '#009EE2', pay: 38500, takes: true },
+      { id: 'tyler', n: 'Tyler Sampson', r: 'Account manager', c: '#009EE2', pay: 38500, takes: true },
       { id: 'sam', n: 'Sam', r: 'Account manager', c: '#7A3FF2', pay: 36000, takes: true },
       { id: 'ellie', n: 'Ellie Ward', r: 'Office admin', c: '#0E9F6E', pay: 30500, takes: true },
       { id: 'jess', n: 'Jess Moore', r: 'Accounts', c: '#2563EB', pay: 33000, takes: false }

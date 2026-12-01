@@ -1,5 +1,5 @@
 /* Staff logins, the week planner and the full order history (Jack, 1 Dec).
-   - Sign in as Ben (b.lukey, 1234) or Tyler (t.grant, 2468), or switch from the name at the bottom of the menu. Tyler sees his
+   - Sign in as Ben (b.lukey, 1234) or Tyler (t.sampson, 2468), or switch from the name at the bottom of the menu. Tyler sees his
      work and the team's, never the MD-only money pages (Money, Bill check, Trends, Team, Profit per person) or the margin totals.
    - Week planner (a tab on Orders): every job as a card by day, or by time slot on one day. Drag a card to move it: a confirm
      says who will be told, then Moved, with Undo for a few seconds. Past or delivered jobs are locked and need Ben's override.
@@ -19,7 +19,7 @@
     function tm(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
 
     /* ---------- who is signed in ---------- */
-    var STAFF = { ben: { n: 'Ben Lukey', r: 'Managing Director', c: '#E5007E', ini: 'BL' }, tyler: { n: 'Tyler Grant', r: 'Account manager', c: '#009EE2', ini: 'TG' } };
+    var STAFF = { ben: { n: 'Ben Lukey', r: 'Managing Director', c: '#E5007E', ini: 'BL' }, tyler: { n: 'Tyler Sampson', r: 'Account manager', c: '#009EE2', ini: 'TS' } };
     var MDONLY = ['money', 'bills', 'trends', 'team', 'profit'];
     function as() { try { var q = new URLSearchParams(location.search).get('as'); if (q && STAFF[q]) sessionStorage.setItem('eco-as', q); return sessionStorage.getItem('eco-as') || 'ben'; } catch (e) { return 'ben'; } }
     function apply() {

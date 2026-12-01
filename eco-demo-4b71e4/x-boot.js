@@ -46,7 +46,7 @@
     }
     /* sign in first: the Eco-Cycle logo, username b.lukey and a 4 digit PIN (1234 in the demo), then the start-up screen.
        In the real build each person has their own login and PIN, checked on the server. ?pin=0 skips this screen. */
-    var PIN = '1234', USER = (window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler') ? 't.grant' : 'b.lukey';
+    var PIN = '1234', USER = (window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler') ? 't.sampson' : 'b.lukey';
     function signin(then) {
       if (new URLSearchParams(location.search).get('pin') === '0') { then(); return; }
       var old = document.getElementById('xsign'); if (old && old.parentNode) old.parentNode.removeChild(old);
@@ -63,8 +63,8 @@
       function go(e) {
         if (e) e.preventDefault(); if (done) return;
         var u = String(user.value || '').trim().toLowerCase();
-        var USERS = { 'b.lukey': ['1234', 'ben'], 't.grant': ['2468', 'tyler'] };
-        if (!USERS[u]) { err.textContent = 'No one with that username. Try b.lukey, or t.grant for Tyler.'; user.focus(); return; }
+        var USERS = { 'b.lukey': ['1234', 'ben'], 't.sampson': ['2468', 'tyler'] };
+        if (!USERS[u]) { err.textContent = 'No one with that username. Try b.lukey, or t.sampson for Tyler.'; user.focus(); return; }
         PIN = USERS[u][0]; var who = USERS[u][1];
         if (pin.value.length < 4) { err.textContent = 'Enter your 4 digit PIN.'; pin.focus(); return; }
         if (pin.value !== PIN) { err.textContent = 'That PIN is not right. Try again.'; pin.value = ''; paint(); w.querySelector('.xs-card').classList.remove('shake'); void w.offsetWidth; w.querySelector('.xs-card').classList.add('shake'); pin.focus(); return; }
