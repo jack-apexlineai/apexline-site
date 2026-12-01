@@ -65,36 +65,37 @@ WS.stampOf = function (d) {
 };
 
 /* ---------------- inspection template (DVSA Guide to Maintaining Roadworthiness) ---------------- */
+/* every check numbered to the DVSA HGV inspection manual (MOT inspection manual: HGVs, Feb 2026: IM numbers, lorries and trailers) */
 WS.INSPECTION_TEMPLATE = [
   { id: 'cab', name: 'Cab and inside', items: [
-    'Seat belts and anchorages', 'Seat condition and security', 'Steering wheel and column',
-    'Mirrors, glass and visibility', 'Windscreen washers and wipers', 'Horn',
-    'Driving controls and pedals', 'Warning lights and gauges', 'Speed limiter function',
-    'Tachograph seal and calibration date', 'Heater and demister', 'Cab doors, steps and security',
-    'Fire extinguisher and first aid kit'] },
+    'IM3: Seat belts and anchorages', 'IM18: Seat condition and security', 'IM30: Steering wheel and column',
+    'IM22/23: Mirrors, glass and visibility', 'IM25: Windscreen washers and wipers', 'IM27: Horn',
+    'IM28: Driving controls and pedals', 'IM28: Warning lights and gauges', 'IM33: Speed limiter function',
+    'IM26: Tachograph seal and calibration date', 'Heater and demister (workshop check)', 'IM15/16/17: Cab security, doors and steps',
+    'Fire extinguisher and first aid kit (workshop check)'] },
   { id: 'chassis', name: 'Chassis and body', items: [
-    'Chassis members and cross members', 'Body security and mountings', 'Spray suppression',
-    'Markings, plates and reflective markings', 'Fuel tank, cap and lines', 'Battery security and condition',
-    'Trailer coupling and fifth wheel', 'Landing legs and support legs', 'Skip or hook gear rams, pins and hoses',
-    'Hydraulic oil level and leaks'] },
+    'IM41: Chassis members and cross members', 'IM19: Body security and mountings', 'IM14: Spray suppression',
+    'IM62: Markings, plates and reflective markings', 'IM45: Fuel tank, cap and lines', 'IM42: Battery security and condition',
+    'IM11: Trailer coupling and fifth wheel', 'IM13/19: Landing legs and support legs', 'IM19: Skip or hook gear rams, pins and hoses',
+    'IM44: Hydraulic oil level and leaks'] },
   { id: 'brakes', name: 'Brakes', items: [
-    'Service brake operation', 'Parking brake operation', 'Air build up time', 'Air system leaks',
-    'Brake pipes, hoses and couplings', 'Brake chambers and slack adjusters', 'ABS and EBS warning operation',
-    'Brake linings, pads and discs', 'Load sensing valve'] },
+    'IM38: Service brake operation', 'IM36: Parking brake operation', 'IM34: Air build up time', 'IM59: Air system leaks',
+    'IM59: Brake pipes, hoses and couplings', 'IM59: Brake chambers and slack adjusters', 'IM38: ABS and EBS warning operation',
+    'IM59: Brake linings, pads and discs', 'IM59: Load sensing valve'] },
   { id: 'steer', name: 'Steering and suspension', items: [
-    'Steering play and operation', 'Steering linkage and joints', 'Power steering system and fluid',
-    'Springs, leaves and hangers', 'Air bags, valves and lines', 'Shock absorbers',
-    'Anti roll bar and links', 'Axles, U bolts and mountings', 'King pins and wheel bearings'] },
+    'IM30: Steering play and operation', 'IM54: Steering linkage and joints', 'IM54: Power steering system and fluid',
+    'IM48: Springs, leaves and hangers', 'IM48: Air bags, valves and lines', 'IM48: Shock absorbers',
+    'IM48: Anti roll bar and links', 'IM48/53: Axles, U bolts and mountings', 'IM53: King pins and wheel bearings'] },
   { id: 'wheels', name: 'Wheels and tyres', items: [
-    'Tyre condition and damage', 'Tread depth', 'Tyre pressures', 'Wheel and rim condition',
-    'Wheel nut security and indicators', 'Wheel re torque recorded', 'Spare wheel carrier'] },
+    'IM8: Tyre condition and damage', 'IM8: Tread depth', 'IM8: Tyre pressures (workshop check)', 'IM6: Wheel and rim condition',
+    'IM6: Wheel nut security and indicators', 'IM6: Wheel re torque recorded', 'IM10: Spare wheel carrier'] },
   { id: 'lights', name: 'Lights and electrics', items: [
-    'Headlamps and aim', 'Side and rear lamps', 'Indicators and repeaters', 'Stop lamps',
-    'Hazard warning', 'Fog lamps', 'Reversing lamp and alarm', 'Number plate lamp',
-    'Reflectors and marker lamps', 'Wiring, looms and connections'] },
+    'IM63/67: Headlamps and aim', 'IM63: Side and rear lamps', 'IM66: Indicators and repeaters', 'IM63: Stop lamps',
+    'IM66: Hazard warning', 'IM63: Fog lamps', 'IM63/27: Reversing lamp and alarm', 'IM63: Number plate lamp',
+    'IM62: Reflectors and marker lamps', 'IM42: Wiring, looms and connections'] },
   { id: 'exhaust', name: 'Exhaust and emissions', items: [
-    'Exhaust system condition and leaks', 'Excessive smoke', 'AdBlue system and level',
-    'DPF warning and regeneration', 'Engine oil leaks', 'Coolant leaks and level'] }
+    'IM46: Exhaust system condition and leaks', 'IM5: Excessive smoke', 'IM5: AdBlue system and level',
+    'IM5: DPF warning and regeneration', 'IM44: Engine oil leaks', 'Coolant leaks and level (workshop check)'] }
 ];
 
 /* ---------------- driver daily walkaround (DVSA driver defect reporting) ---------------- */
@@ -200,6 +201,7 @@ WS.seed = function () {
       'Tyres': 0.75, 'Roadside callout': 2.5, 'Collection / delivery': 1,
       'Vehicle swap': 0.75, 'Workshop duties': 1
     },
+    sundries: 12.5,   // on every invoice (Settings, Rates)
     overheads: { rent: 3200, utilities: 650, vans: 900, insurance: 420, other: 380 },   // sample monthly overheads for Business
     xero: {
       connected: false, key: '', tenant: '', tenantName: '',
@@ -410,7 +412,7 @@ WS.seed = function () {
         items: sec.items.map(function (nm, i) {
           var state = 'S';
           if (withDefect && sec.id === 'lights' && i === 2) state = 'D';
-          if (nm === 'Spare wheel carrier' || nm === 'Trailer coupling and fifth wheel') state = 'N/A';
+          if (/spare wheel carrier|fifth wheel/i.test(nm)) state = 'N/A';
           return {
             name: nm, state: state,
             note: state === 'D' ? 'Nearside front indicator intermittent, loose connector at the lamp.' : '',
@@ -911,6 +913,17 @@ WS.seed = function () {
     stock: stock,
     pos: pos,
     bills: bills,
+    prices: [
+      { id: 'pr_si2', section: 'Safety inspection', name: '2 axle', price: 150, unit: 'each' }, { id: 'pr_si3', section: 'Safety inspection', name: '3 axle', price: 170, unit: 'each' },
+      { id: 'pr_si4', section: 'Safety inspection', name: '4 axle', price: 190, unit: 'each' }, { id: 'pr_sit', section: 'Safety inspection', name: 'Trailer', price: 135, unit: 'each' },
+      { id: 'pr_mot', section: 'MOT inspection', name: '2, 3, 4 axle', price: 175, unit: 'each' }, { id: 'pr_mott2', section: 'MOT inspection', name: 'Trailer 2 axle', price: 115, unit: 'each' },
+      { id: 'pr_mott3', section: 'MOT inspection', name: 'Trailer 3 axle +', price: 135, unit: 'each' },
+      { id: 'pr_call', section: 'Breakdown service', name: 'Call out inc 1st hour', price: 120, unit: 'each' },
+      { id: 'pr_bt', section: 'Other services', name: 'Brake test', price: 25, unit: 'axle' }, { id: 'pr_hla', section: 'Other services', name: 'Headlight alignment', price: 35, unit: 'each' },
+      { id: 'pr_sc', section: 'Other services', name: 'Steam clean (chassis and cab)', price: 130, unit: 'each' }, { id: 'pr_oil', section: 'Other services', name: 'Engine oil', price: 5.4, unit: 'litre' },
+      { id: 'pr_od', section: 'Other services', name: 'Oil disposal', price: 11.5, unit: 'each' }
+    ],
+    customer_prices: [{ id: 'cp1', priceId: 'pr_si2', operatorId: 'o4', price: 140 }],
     checks: checks,
     campaigns: campaigns,
     library: library,

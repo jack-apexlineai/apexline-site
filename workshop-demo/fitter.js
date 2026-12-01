@@ -822,24 +822,37 @@
       return '<option value="' + s.id + '">' + esc(s.name + ' · bin ' + s.bin + ' · ' + s.qty + ' left') + '</option>';
     }).join('');
     sheet('Add a part',
-      '<label class="f"><span class="lb">Off the shelf</span><select class="in" id="pSel"><option value="">Pick a part</option>' + opts + '</select></label>' +
+      '<label class="f"><span class="lb">Find it</span><input class="in" id="pFind" placeholder="Type a name or part number, like H7 bulb" autocomplete="off"></label>' +
+      '<div id="pList" class="aplist"></div>' +
+      '<select class="in" id="pSel" hidden><option value="">Pick a part</option>' + opts + '</select>' +
       '<div id="pFlag"></div>' +
-      '<label class="f"><span class="lb">Or type it</span><input class="in" id="pName" placeholder="Part name"></label>' +
-      '<label class="f"><span class="lb">How many</span><input class="in" id="pQty" type="number" value="1" min="1"></label>',
+      '<label class="f"><span class="lb">Or type a part that is not on the shelf</span><input class="in" id="pName" placeholder="Part name"></label>' +
+      '<label class="f"><span class="lb">Part number (if you have it)</span><input class="in" id="pNo"></label>' +
+      '<label class="f"><span class="lb">How many</span><input class="in" id="pQty" type="number" value="1" min="0.01" step="any"></label>',
       'Add', function () {
         var sel = $('pSel'), typed = $('pName').value.trim();
         var item = WS.stockItem(sel.value);
         var name = typed || (item ? item.name : '');
         if (!name) { WS.toast('Pick or type a part.', 'bad'); return false; }
-        var qty = +$('pQty').value || 1;
-        var cost = !typed && item ? item.cost : 0;
-        if (!typed && item) item.qty = Math.max(0, item.qty - qty);
+        var qty = parseFloat($('pQty').value); if (!(qty > 0)) { WS.toast('How many is more than 0.', 'bad'); return false; }
+        var fromShelf = !typed && item;
+        if (fromShelf) item.qty = Math.max(0, item.qty - qty);
         j.parts = j.parts || [];
-        j.parts.push({ name: name, partNo: !typed && item ? item.partNo : '', qty: qty, cost: cost });
+        var part = { name: name, partNo: fromShelf ? item.partNo : $('pNo').value.trim(), qty: qty, cost: fromShelf ? item.cost : 0 };
+        if (!fromShelf) part.noCost = true;   // the office puts the price on at QC
+        j.parts.push(part);
         WS.audit(j, me.name, 'Used ' + qty + ' x ' + name);
         WS.save();
         render();
       });
+    var find = $('pFind');
+    if (find) find.oninput = function () {
+      var words = String(find.value).toLowerCase().split(/\s+/).filter(Boolean);
+      var hits = words.length ? WS.state.stock.filter(function (s) { var t = ((s.name || '') + ' ' + (s.partNo || '')).toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); }).slice(0, 10) : [];
+      $('pList').innerHTML = hits.map(function (s) { return '<button type="button" class="apitem" data-pfind="' + s.id + '"><b>' + esc(s.name) + '</b> <span class="muted sm">' + esc((s.partNo ? s.partNo + ' · ' : '') + 'bin ' + s.bin + ' · ' + s.qty + ' left') + '</span></button>'; }).join('') +
+        (words.length && !hits.length ? '<div class="muted sm" style="padding:6px 2px">Not on the shelf. Type it below and the office will price it.</div>' : '');
+      document.querySelectorAll('[data-pfind]').forEach(function (b) { b.onclick = function () { $('pSel').value = b.dataset.pfind; $('pName').value = ''; $('pSel').onchange(); $('pList').innerHTML = '<div class="note sm">Picked ' + esc(WS.stockItem(b.dataset.pfind).name) + '.</div>'; }; });
+    };
     var sel = $('pSel');
     if (sel) sel.onchange = function () {
       var f = $('pFlag'); f.innerHTML = '';

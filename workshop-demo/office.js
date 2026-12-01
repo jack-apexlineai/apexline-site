@@ -173,7 +173,7 @@
         return '<div class="fcol' + (c.full ? ' isfull' : '') + '" data-drop="' + c.f.id + '" data-fitter="' + c.f.id + '">' +
           '<div class="fh"><div class="n">' +
           '<div class="av">' + esc(O.initials(c.f.name)) + '</div>' +
-          '<div style="min-width:0"><div class="nm">' + esc(c.f.name) + '</div><div class="ro">' + esc(c.f.role) + '</div></div>' +
+          '<div style="min-width:0"><div class="nm">' + esc(c.f.name) + '</div><div class="ro">' + esc(c.f.role) + '</div>' + (WS.dayPill ? WS.dayPill(c.f) : '') + '</div>' +
           '<div class="sp"><div class="hh ' + cls + '">' + WS.hrs(c.planned) + '</div><div class="ro">of ' + c.f.dayHours + 'h</div></div>' +
           '</div><div class="capr"><div class="cap"><i class="' + barCls + '" style="width:' + Math.min(100, c.planned / c.f.dayHours * 100) + '%"></i></div>' +
           (c.plan.length ? '<button class="clr" data-clear="' + c.f.id + '" title="Take the jobs that have not started off this day">Clear</button>' : '') + '</div></div>' +
@@ -511,8 +511,8 @@
           '<div class="av">' + esc(O.initials(c.f.name)) + '</div>' +
           '<div style="min-width:0"><div class="nm">' + esc(c.f.name) + '</div>' +
           '<div class="st"><span class="bl"></span>' +
-          (c.live ? 'On ' + esc(lv ? lv.reg : c.live.type) + ' · ' + esc(c.live.type) : c.plan.length ? 'Not clocked on' : 'Nothing planned') +
-          '</div></div>' +
+          (c.live ? 'On ' + esc(lv ? lv.reg : c.live.type) + ' · ' + esc(c.live.type) : WS.dayStatusOf && WS.dayStatusOf(c.f).k !== 'off' ? 'Clocked on, no job running' : c.plan.length ? 'Not clocked on' : 'Nothing planned') +
+          '</div>' + (WS.dayPill ? WS.dayPill(c.f) : '') + '</div>' +
           '<div class="sp"><div class="big" ' + (c.live ? 'data-timer="' + c.live.id + '"' : '') + '>' +
           (c.live ? '00:00:00' : WS.hrs(c.worked)) + '</div>' +
           '<div class="ro muted sm">' + (c.live ? 'on this job' : 'clocked today') + '</div></div>' +

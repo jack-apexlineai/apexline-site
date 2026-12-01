@@ -1619,3 +1619,35 @@ html[data-theme="dark"] .bz-viz{--bz-s1:#3987e5;--bz-s2:#d95926;--bz-s3:#199e70}
 .bz-fig .tablewrap{margin-top:6px}
 .bz-h3{margin:12px 0 2px;font-size:14px}
 .bz-tipbox{position:fixed;z-index:95;display:none;max-width:280px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:var(--pop);padding:8px 11px;font-size:13px;line-height:1.4;pointer-events:none}
+/* printing with a box open (a report, an invoice, a sheet): only the box prints, never the screen behind it */
+@media print{
+  body.print-modal > :not(.mask), body:has(> .mask) > :not(.mask){display:none !important}
+  body.print-modal .mask, body:has(> .mask) .mask{position:static !important;inset:auto !important;background:none !important;padding:0 !important;display:block !important;overflow:visible !important}
+  body.print-modal .modal, body:has(> .mask) .modal{position:static !important;width:auto !important;max-width:none !important;max-height:none !important;overflow:visible !important;transform:none !important;box-shadow:none !important;border:0 !important;margin:0 !important}
+  body.print-modal .modal .mb, body:has(> .mask) .modal .mb{overflow:visible !important;max-height:none !important}
+}
+/* the top of an inspection report */
+.rh{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.rh-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:10px}
+.rh-t{font-size:17px;font-weight:800}
+.rh-no{font-weight:800;font-size:15px;white-space:nowrap}
+.rh-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}
+.rh-c.rh-w{grid-column:span 1}
+@media(max-width:560px){.rh-g{grid-template-columns:repeat(2,minmax(0,1fr))}.rh-c.rh-w{grid-column:span 2}}
+@media print{.rh{border-color:#ccc}.rh-g{grid-template-columns:repeat(3,1fr)}}
+/* a fitter's status in their column header (Live view, Day planner): a colour and a label */
+.dpill{display:inline-flex;align-items:center;gap:6px;margin-top:5px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.5;border:1px solid transparent;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dpill i{width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:currentColor}
+.dpill.dp-lunch{background:var(--soft);color:var(--ink);border-color:var(--line)}
+.dpill.dp-parts{background:var(--warn-l);color:var(--warn);border-color:var(--warn)}
+.dpill.dp-maint{background:rgba(98,80,214,.12);color:#5443c4;border-color:rgba(98,80,214,.45)}
+html[data-theme="dark"] .dpill.dp-maint{color:#b1a8f2}
+.dpill.dp-other{background:var(--soft);color:var(--muted);border-color:var(--line)}
+.dpill.dp-onsite{background:var(--bad-l);color:var(--bad);border-color:var(--bad)}
+.dpill.dp-off{background:none;color:var(--muted);border-color:var(--line)}
+/* add a part: what was found as you type */
+.aplist{display:flex;flex-direction:column;gap:4px;max-height:240px;overflow:auto;margin:-4px 0 6px}
+.apitem{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;text-align:left;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer;font:inherit}
+.apitem:hover,.apitem:focus{background:var(--hover)}
+.bq-h{margin:14px 0 6px;font-size:14px}
+.bq-t .in{padding:6px 8px}

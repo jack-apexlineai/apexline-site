@@ -707,7 +707,15 @@
     return mask;
   };
   function escClose(e) { if (e.key === 'Escape') O.closeModal(); }
+  /* print the box that is open (a report or an invoice) and nothing behind it */
+  O.printModal = function () {
+    document.body.classList.add('print-modal');
+    var off = function () { document.body.classList.remove('print-modal'); window.removeEventListener('afterprint', off); };
+    window.addEventListener('afterprint', off);
+    window.print();
+  };
   O.closeModal = function () {
+    document.body.classList.remove('print-modal');
     document.querySelectorAll('.mask').forEach(function (m) { m.remove(); });
     document.removeEventListener('keydown', escClose);
   };

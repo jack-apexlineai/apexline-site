@@ -7,6 +7,21 @@
   var pill = O.pill, chip = O.chip, stat = O.stat, kpi = O.kpi, head = O.head, empty = O.empty;
 
   /* ============================ inspection sheet (read only) ============================ */
+  /* the top of every inspection report, on screen and printed: who, what, when (the DVSA expects these on the record) */
+  O.reportHead = function (j, ins) {
+    var v = WS.vehicle(j.vehicleId) || {}, o = WS.operator(j.operatorId) || {}, h = ins.header || {}, st = WS.state.settings;
+    var tacho = h.tachoNA ? 'No tachograph (N/A)' : h.tachoCal ? WS.dateUK(h.tachoCal) + (h.tachoNext ? ', next due ' + WS.dateUK(h.tachoNext) : '') : v.tachoCal ? WS.dateUK(v.tachoCal) : 'Not recorded';
+    var cell = function (k, val, wide) { return '<div class="rh-c' + (wide ? ' rh-w' : '') + '"><div class="muted sm">' + esc(k) + '</div><div class="b">' + val + '</div></div>'; };
+    return '<div class="rh"><div class="rh-top"><div><div class="rh-t">' + esc(ins.formName || 'Safety inspection') + ' report</div><div class="muted sm">' + esc(st.name || '') + (st.address ? ' · ' + esc(st.address) : '') + '</div></div>' +
+      '<div class="rh-no">' + esc(j.no || '') + '</div></div><div class="rh-g">' +
+      cell('Customer', esc(h.operator || o.name || '') + (o.address ? '<div class="muted sm" style="font-weight:400;white-space:pre-line">' + esc(o.address) + '</div>' : ''), true) +
+      cell('Vehicle', '<span class="reg">' + esc(v.reg || '') + '</span>' + '<div class="muted sm" style="font-weight:400">' + esc(((v.make || '') + ' ' + (v.model || '')).trim() || v.type || '') + '</div>') +
+      cell('Mileage', h.odometer ? (+h.odometer).toLocaleString('en-GB') + ' km' : 'Not recorded') +
+      cell('Tacho calibration', esc(tacho)) +
+      cell('Inspection date', esc(h.date ? WS.dateUK(h.date) : 'Not recorded')) +
+      cell('Job number', esc(j.no || '')) +
+      '</div></div>';
+  };
   O.sheetView = function (jobId) {
     var j = WS.job(jobId), v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId);
     var ins = j.inspection;
@@ -17,7 +32,7 @@
     }
     var defects = 0;
     ins.sections.forEach(function (s) { s.items.forEach(function (i) { if (i.state === 'D') defects++; }); });
-    var body =
+    var body = O.reportHead(j, ins) +
       (ins.notRoadworthy
         ? '<div class="flagbox" style="margin-bottom:14px"><b>Signed off and locked: NOT roadworthy.</b> ' +
           'Inspected by ' + esc(ins.sign.inspector.name) + ' at ' + esc(WS.whenUK(ins.sign.inspector.at)) + '. ' +
@@ -27,14 +42,6 @@
           'Inspected by ' + esc(ins.sign.inspector.name) + ' at ' + esc(WS.whenUK(ins.sign.inspector.at)) + '. ' +
           'Declared roadworthy by ' + esc(ins.sign.declare.name) + ' at ' + esc(WS.whenUK(ins.sign.declare.at)) + '. ' +
           'This record cannot be altered and is kept for 15 months.</div>') +
-      '<div class="grid g3" style="margin-bottom:14px">' +
-      '<div><div class="muted sm">Operator</div><div class="b">' + esc(ins.header.operator || (o ? o.name : '')) + '</div></div>' +
-      '<div><div class="muted sm">Vehicle</div><div class="b">' + esc(v ? v.reg + ' · ' + v.make + ' ' + v.model : '') + '</div></div>' +
-      '<div><div class="muted sm">Odometer</div><div class="b">' + (ins.header.odometer || 0).toLocaleString('en-GB') + ' km</div></div>' +
-      '</div>' +
-      '<div class="hint" style="margin:-6px 0 14px"><b>Tacho calibration:</b> ' + (ins.header.tachoNA ? 'no tachograph on this vehicle (N/A)'
-        : ins.header.tachoCal || ins.header.tachoNext ? 'plaque date ' + esc(ins.header.tachoCal ? WS.dateUK(ins.header.tachoCal) : 'not recorded') + ', next due ' + esc(ins.header.tachoNext ? WS.dateUK(ins.header.tachoNext) : 'not recorded')
-        : 'not recorded on this sheet') + '</div>' +
       '<div class="grid g4" style="margin-bottom:14px">' +
       '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Service brake</div><div class="b" style="font-size:18px">' + ins.brake.service + '%</div></div>' +
       '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Secondary</div><div class="b" style="font-size:18px">' + ins.brake.secondary + '%</div></div>' +
@@ -58,20 +65,21 @@
       }).join('');
     O.modal('Safety inspection · ' + (v ? v.reg : ''), body, null, null, 'wide',
       '<button class="btn alt" id="shPrint">Print</button>');
-    $('shPrint').onclick = function () { window.print(); };
+    $('shPrint').onclick = function () { O.printModal(); };
   };
 
   /* ============================ invoices ============================ */
   O.createInvoice = function (j) {
     var q = WS.quoteJob(j), o = WS.operator(j.operatorId);
-    if (!q.hours && !(j.parts || []).length) { WS.toast('Nothing to invoice: no time clocked and no parts.', 'bad'); return; }
+    if (q.billed ? !(q.net > 0) : !q.hours && !(j.parts || []).length) { WS.toast('Nothing to invoice: no time clocked and no parts.', 'bad'); return; }
     var n = 4128 + WS.state.invoices.length;
     var inv = {
       id: WS.uid('i'), no: 'INV-' + n, jobId: j.id, vehicleId: j.vehicleId, operatorId: j.operatorId,
       date: WS.day(0), due: WS.day((o && o.terms) || 30),
       hours: q.hours, rate: q.rate, labour: q.labour, partsNet: q.partsNet,
       discount: q.discount, net: q.net, vat: q.vat, total: q.total, cost: q.cost,
-      xeroExported: '', xeroId: '', paid: '', parts: (j.parts || []).slice(), orderNo: j.orderNo || ''
+      xeroExported: '', xeroId: '', paid: '', parts: q.billed ? q.parts : (j.parts || []).slice(), orderNo: j.orderNo || '',
+      labourLines: q.billed ? q.labourLines : null, priceLines: q.billed ? q.priceLines : [], fixedNet: q.fixedNet || 0   // passed at QC: itemised
     };
     WS.state.invoices.push(inv);
     j.invoiceId = inv.id;
@@ -169,12 +177,14 @@
       'Description', '*Quantity', '*UnitAmount', '*AccountCode', '*TaxType', 'TrackingName1', 'TrackingOption1']];
     pend.forEach(function (i) {
       var o = WS.operator(i.operatorId) || {}, v = WS.vehicle(i.vehicleId) || {};
-      rows.push([o.name, o.email, i.no, v.reg, WS.dateUK(i.date), WS.dateUK(i.due),
-        'Labour ' + WS.hrsDec(i.hours) + ' hours (decimal) at ' + WS.money(i.rate), i.hours, i.rate, x.salesAccount, x.taxType, 'Vehicle', v.reg]);
+      function row(desc, qty, unit, acc) { rows.push([o.name, o.email, i.no, v.reg, WS.dateUK(i.date), WS.dateUK(i.due), desc, qty, unit, acc, x.taxType, 'Vehicle', v.reg]); }
+      if ((i.labourLines || []).length) i.labourLines.forEach(function (l) { row(l.desc + ', ' + WS.hrsDec(l.hours) + ' hours (decimal)', l.hours, l.rate, x.salesAccount); });
+      else if (i.labour || !(i.priceLines || []).length) row('Labour ' + WS.hrsDec(i.hours) + ' hours (decimal) at ' + WS.money(i.rate), i.hours, i.rate, x.salesAccount);
+      (i.priceLines || []).forEach(function (l) { row(l.name, l.qty, l.price, x.salesAccount); });
       (i.parts || []).forEach(function (p) {
         var rc = WS.rateFor(i.operatorId);
         rows.push([o.name, o.email, i.no, v.reg, WS.dateUK(i.date), WS.dateUK(i.due),
-          'Parts: ' + p.name, p.qty, Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100, x.partsAccount, x.taxType, 'Vehicle', v.reg]);
+          'Parts: ' + p.name + (p.partNo ? ' ' + p.partNo : ''), p.qty, p.sell != null ? p.sell : Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100, x.partsAccount, x.taxType, 'Vehicle', v.reg]);
       });
     });
     WS.download('xero-invoices-' + WS.day(0) + '.csv', WS.csv(rows));
@@ -199,7 +209,8 @@
       '<div style="display:flex;gap:30px;flex-wrap:wrap;margin-bottom:6px">' +
       '<div><div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em">Bill to</div>' +
       '<div style="font-weight:700;margin-top:4px">' + esc(o ? o.name : '') + '</div>' +
-      '<div class="muted" style="font-size:12.5px">' + esc(o ? o.contact : '') + '</div></div>' +
+      '<div class="muted" style="font-size:12.5px">' + esc(o ? o.contact : '') + '</div>' +
+      (o && o.address ? '<div class="muted" style="font-size:12.5px;white-space:pre-line">' + esc(o.address) + '</div>' : '') + '</div>' +
       '<div><div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em">Vehicle</div>' +
       '<div style="font-weight:700;margin-top:4px">' + esc(v ? v.reg : '') + '</div>' +
       '<div class="muted" style="font-size:12.5px">' + esc(v ? v.make + ' ' + v.model : '') + '</div></div>' +
@@ -207,10 +218,16 @@
       '<div style="font-weight:700;margin-top:4px">' + esc(j ? j.no : '') + '</div>' +
       '<div class="muted" style="font-size:12.5px">' + esc(j ? j.type : '') + '</div></div></div>' +
       '<table><thead><tr><th>Description</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit</th><th style="text-align:right">Amount</th></tr></thead><tbody>' +
-      '<tr><td>Workshop labour, ' + WS.dur(i.hours) + '<div class="muted" style="font-size:11px">Qty in hours (decimal)</div></td><td style="text-align:right">' + WS.hrsDec(i.hours) + '</td>' +
-      '<td style="text-align:right">' + WS.money(i.rate) + '</td><td style="text-align:right">' + WS.money(i.labour) + '</td></tr>' +
+      ((i.labourLines || []).length ? i.labourLines.map(function (l) {
+        return '<tr><td>' + esc(l.desc) + '<div class="muted" style="font-size:11px">Labour, ' + WS.hrsDec(l.hours) + ' hours (decimal)</div></td><td style="text-align:right">' + WS.hrsDec(l.hours) + '</td>' +
+          '<td style="text-align:right">' + WS.money(l.rate) + '</td><td style="text-align:right">' + WS.money(l.amount) + '</td></tr>';
+      }).join('') : i.labour || !(i.priceLines || []).length ? '<tr><td>Workshop labour, ' + WS.dur(i.hours) + '<div class="muted" style="font-size:11px">Qty in hours (decimal)</div></td><td style="text-align:right">' + WS.hrsDec(i.hours) + '</td>' +
+      '<td style="text-align:right">' + WS.money(i.rate) + '</td><td style="text-align:right">' + WS.money(i.labour) + '</td></tr>' : '') +
+      (i.priceLines || []).map(function (l) {
+        return '<tr><td>' + esc(l.name) + '</td><td style="text-align:right">' + l.qty + '</td><td style="text-align:right">' + WS.money(l.price) + '</td><td style="text-align:right">' + WS.money(l.price * l.qty) + '</td></tr>';
+      }).join('') +
       (i.parts || []).map(function (p) {
-        var unit = Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100;
+        var unit = p.sell != null ? p.sell : Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100;
         return '<tr><td>' + esc(p.name) + (p.partNo ? ' <span class="muted">' + esc(p.partNo) + '</span>' : '') + '</td>' +
           '<td style="text-align:right">' + p.qty + '</td><td style="text-align:right">' + WS.money(unit) + '</td>' +
           '<td style="text-align:right">' + WS.money(unit * p.qty) + '</td></tr>';
@@ -232,7 +249,7 @@
     }, 'wide', extra +
       (i.xeroExported ? '<span class="muted sm" style="align-self:center;margin-right:auto">Already sent to Xero ' +
         esc(WS.whenUK(i.xeroExported)) + (i.xeroId ? ' as ' + esc(i.xeroId) : '') + '</span>' : ''));
-    $('ivPrint').onclick = function () { window.print(); };
+    $('ivPrint').onclick = function () { O.printModal(); };
     var pd = $('ivPaid');
     if (pd) pd.onclick = function () {
       i.paid = WS.nowStamp(); WS.save(); O.closeModal(); O.render();
@@ -769,6 +786,7 @@
       '<div class="card"><div class="ch"><h2>Rates and the working day</h2></div>' +
       '<div class="row">' +
       '<label class="f"><span class="lb">Labour rate per hour</span><input class="in" id="sRate" type="number" value="' + st.labourRate + '"></label>' +
+      '<label class="f"><span class="lb">Sundries on every invoice £ (blank for none)</span><input class="in" id="sSund" type="number" min="0" step="0.01" value="' + (st.sundries > 0 ? st.sundries : '') + '" placeholder="None"></label>' +
       '<label class="f"><span class="lb">Parts markup %</span><input class="in" id="sMk" type="number" value="' + st.markup + '"></label>' +
       '<label class="f"><span class="lb">VAT %</span><input class="in" id="sVatP" type="number" value="' + st.vat + '"></label>' +
       '</div>' +
@@ -920,6 +938,7 @@
 
     $('sRates').onclick = function () {
       st.labourRate = parseFloat($('sRate').value) || st.labourRate;
+      st.sundries = parseFloat($('sSund').value) > 0 ? Math.round(parseFloat($('sSund').value) * 100) / 100 : '';
       st.markup = parseFloat($('sMk').value) || 0;
       st.vat = parseFloat($('sVatP').value) || 20;
       st.dayStart = parseFloat($('sStart').value) || 7.5;

@@ -64,7 +64,7 @@
       ' and signed off by our technician and control room.\n\nThanks,\n' + (WS.shortName ? WS.shortName(WS.state.settings.name) : WS.state.settings.name);
     WS.toast('Save the report as a PDF in the print box, then attach it to the email.', 'ok');
     setTimeout(function () {
-      window.print();
+      O.printModal();
       var subject = name + ' report: ' + reg;
       if (O.sendYourself) O.sendYourself(o, subject, body, null, 'Send the report to ' + (o.contact || o.name || 'the customer'));
       else location.href = 'mailto:' + encodeURIComponent(o.email || '') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
