@@ -861,6 +861,89 @@
       '<label class="f"><span class="lb">Tacho next due</span><input class="in" type="date" id="iTn" value="' + esc(h.tachoNext || v.tacho || '') + '"' + dis + '></label>' +
       '</div><label class="inline sm" style="gap:8px;margin-top:-4px"><input type="checkbox" id="iTna"' + (na ? ' checked' : '') + (locked ? ' disabled' : '') + '> No tachograph on this vehicle (N/A)</label>';
   }
+  /* tyre depths and brake pads, one row per axle (George's sketch: NS | OS, twins as two boxes with a slash).
+     Axle kinds: steer (single wheels), twin (drive or trailing, inner and outer), single (single wheels, not steering).
+     Kept on the sheet (i.axles) and the layout on the vehicle (v.axleLayout) so it is set next time.
+     Tread under 1mm is red (illegal on an HGV), under 3mm amber; pads under 2mm red, under 3mm amber. */
+  WS.AXLE_KINDS = [['steer', 'Steer'], ['twin', 'Twin'], ['single', 'Single']];   // Twin: drive or trailing, inner and outer
+  WS.axleDefault = function (v) {
+    if (v && Array.isArray(v.axleLayout) && v.axleLayout.length) return v.axleLayout.slice();
+    return WS.isTrailer && WS.isTrailer(v) ? ['single', 'single', 'single'] : ['steer', 'twin'];
+  };
+  WS.axleBlank = function (t) { return { t: t, ns: t === 'twin' ? ['', ''] : [''], os: t === 'twin' ? ['', ''] : [''], pns: '', pos: '' }; };
+  WS.treadCls = function (x) { if (x === '' || x == null || isNaN(+x)) return ''; return +x < 1 ? 'bad' : +x < 3 ? 'warn' : 'ok'; };
+  WS.padCls = function (x) { if (x === '' || x == null || isNaN(+x)) return ''; return +x < 2 ? 'bad' : +x < 3 ? 'warn' : 'ok'; };
+  WS.axleFlags = function (axles) {
+    var red = 0, amber = 0;
+    (axles || []).forEach(function (a) {
+      a.ns.concat(a.os).forEach(function (x) { var c = WS.treadCls(x); if (c === 'bad') red++; if (c === 'warn') amber++; });
+      [a.pns, a.pos].forEach(function (x) { var c = WS.padCls(x); if (c === 'bad') red++; if (c === 'warn') amber++; });
+    });
+    return { red: red, amber: amber };
+  };
+  function axleRows(i, locked) {
+    var dis = locked ? ' disabled' : '';
+    function box(ai, side, k, val, ph) {
+      return '<input class="in ax-in ' + WS.treadCls(val) + '" type="number" inputmode="decimal" step="0.1" min="0" max="30" data-ax="' + ai + '" data-side="' + side + '" data-k="' + k + '" value="' + esc(val) + '" placeholder="' + ph + '" aria-label="Axle ' + (ai + 1) + ' ' + side.toUpperCase() + ' ' + ph + ' mm"' + dis + '>';
+    }
+    function side(a, ai, s) {
+      if (a.t !== 'twin') return box(ai, s, 0, a[s][0], 'mm');
+      // outside first on the nearside, inside first on the offside, as you look at the back of the vehicle
+      return s === 'ns' ? box(ai, s, 0, a.ns[0], 'out') + '<span class="ax-sl">/</span>' + box(ai, s, 1, a.ns[1], 'in')
+        : box(ai, s, 0, a.os[0], 'in') + '<span class="ax-sl">/</span>' + box(ai, s, 1, a.os[1], 'out');
+    }
+    function pad(ai, k, val) {
+      return '<input class="in ax-in ' + WS.padCls(val) + '" type="number" inputmode="decimal" step="0.5" min="0" max="40" data-ax="' + ai + '" data-pad="' + k + '" value="' + esc(val) + '" placeholder="mm" aria-label="Axle ' + (ai + 1) + ' ' + (k === 'pns' ? 'NS' : 'OS') + ' brake pad mm"' + dis + '>';
+    }
+    return '<div class="ax-grid"><div class="ax-h"><span></span><span>Nearside (mm)</span><span>Offside (mm)</span></div>' +
+      i.axles.map(function (a, ai) {
+        return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b><select class="in ax-t" data-axt="' + ai + '"' + dis + ' aria-label="Axle ' + (ai + 1) + ' type">' +
+          WS.AXLE_KINDS.map(function (k) { return '<option value="' + k[0] + '"' + (a.t === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></div>' +
+          '<div class="ax-s">' + side(a, ai, 'ns') + '</div><div class="ax-s">' + side(a, ai, 'os') + '</div></div>';
+      }).join('') + '</div>' +
+      '<h3 style="margin:14px 0 6px">Brake pads</h3><div class="ax-grid"><div class="ax-h"><span></span><span>Nearside (mm)</span><span>Offside (mm)</span></div>' +
+      i.axles.map(function (a, ai) {
+        return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b></div><div class="ax-s">' + pad(ai, 'pns', a.pns) + '</div><div class="ax-s">' + pad(ai, 'pos', a.pos) + '</div></div>';
+      }).join('') + '</div>' +
+      (locked ? '' : '<div class="inline" style="gap:8px;margin-top:10px"><button type="button" class="btn alt sm" id="axAdd">+ Add axle</button>' +
+        (i.axles.length > 1 ? '<button type="button" class="btn alt sm" id="axDel">Remove last axle</button>' : '') + '</div>') +
+      '<div class="hint" style="margin-top:8px">Tread under 1mm is red (below the legal minimum), under 3mm amber. Pads under 2mm red, under 3mm amber.</div>';
+  }
+  function axleCard(i, v, locked) {
+    if (!i.axles) i.axles = WS.axleDefault(v).map(WS.axleBlank);
+    var f = WS.axleFlags(i.axles);
+    return '<div class="card"><div class="inline"><h2>Tyre depths and brake pads</h2>' +
+      (f.red ? '<span class="pill bad right">' + f.red + ' below the limit</span>' : f.amber ? '<span class="pill warn right">' + f.amber + ' getting low</span>' : '') + '</div>' +
+      '<div id="axBox" style="margin-top:8px">' + axleRows(i, locked) + '</div></div>';
+  }
+  function wireAxles(i, veh, save) {
+    var box = $('axBox'); if (!box) return;
+    function layout() { if (veh) veh.axleLayout = i.axles.map(function (a) { return a.t; }); }
+    function redraw() { box.innerHTML = axleRows(i, false); wire(); }
+    function wire() {
+      box.querySelectorAll('[data-ax]').forEach(function (el) {
+        el.onchange = function () {
+          var a = i.axles[+el.dataset.ax], v = el.value === '' ? '' : Math.round(+el.value * 10) / 10;
+          if (el.dataset.pad) { a[el.dataset.pad] = v; el.className = 'in ax-in ' + WS.padCls(v); }
+          else { a[el.dataset.side][+el.dataset.k] = v; el.className = 'in ax-in ' + WS.treadCls(v); }
+          save('Axle ' + (+el.dataset.ax + 1) + (el.dataset.pad ? ' brake pad ' : ' tread ') + (el.dataset.pad ? (el.dataset.pad === 'pns' ? 'NS' : 'OS') : el.dataset.side.toUpperCase()) + ' ' + (v === '' ? 'cleared' : v + 'mm'));
+        };
+      });
+      box.querySelectorAll('[data-axt]').forEach(function (el) {
+        el.onchange = function () {
+          var ai = +el.dataset.axt, old = i.axles[ai], n = WS.axleBlank(el.value);
+          n.pns = old.pns; n.pos = old.pos; n.ns[0] = old.ns[0]; n.os[0] = old.os[0];
+          i.axles[ai] = n; layout(); save('Axle ' + (ai + 1) + ' set to ' + el.options[el.selectedIndex].text); redraw();
+        };
+      });
+      if ($('axAdd')) $('axAdd').onclick = function () { i.axles.push(WS.axleBlank('twin')); layout(); save('Axle ' + i.axles.length + ' added'); redraw(); };
+      if ($('axDel')) $('axDel').onclick = function () {
+        if (!confirm('Remove axle ' + i.axles.length + ' and its readings?')) return;
+        i.axles.pop(); layout(); save('Axle ' + (i.axles.length + 1) + ' removed'); redraw();
+      };
+    }
+    wire();
+  }
   function sheetHtml() {
     var j = WS.job(jobId), i = j.inspection, v = WS.vehicle(j.vehicleId) || {};
     var locked = !!i.lockedAt;
@@ -951,6 +1034,7 @@
       (defects ? '<div class="inline" style="margin-top:10px"><span class="pill bad">' + defects + ' defect' + (defects > 1 ? 's' : '') + ' raised</span></div>' : '') +
       '</div>' +
 
+      axleCard(i, v, locked) +
       (i.brake ? '<div class="card"><h2>Brake performance</h2>' +
       '<div class="hint" style="margin:6px 0 12px">Recorded at every safety inspection.</div>' +
       '<div class="row">' +
@@ -1016,6 +1100,8 @@
       tachoToVehicle(); save('Tacho calibration ' + (this.value ? WS.dateShort(this.value) + ', next due ' + WS.dateShort(i.header.tachoNext) : 'cleared'));
     };
     $('iTn').onchange = function () { i.header.tachoNext = this.value; tachoToVehicle(); save('Tacho next due set to ' + (this.value ? WS.dateShort(this.value) : 'nothing')); };
+    if (veh && !veh.axleLayout && i.axles) { veh.axleLayout = i.axles.map(function (a) { return a.t; }); }
+    wireAxles(i, veh, save);
     $('iTna').onchange = function () {
       i.header.tachoNA = this.checked; $('iTc').disabled = $('iTn').disabled = this.checked;
       if (!this.checked) tachoToVehicle();

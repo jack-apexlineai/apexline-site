@@ -13,6 +13,42 @@
     if (ins.control && ins.control.name) return ins.control;
     return j.qc && j.qc.by ? { name: j.qc.by, at: j.qc.at, fromQc: true } : null;
   };
+  /* tyre depths and brake pads, one row per axle (George's sketch: NS | OS, twins as two boxes with a slash).
+     Axle kinds: steer (single wheels), twin (drive or trailing, inner and outer), single (single wheels, not steering).
+     Kept on the sheet (i.axles) and the layout on the vehicle (v.axleLayout) so it is set next time.
+     Tread under 1mm is red (illegal on an HGV), under 3mm amber; pads under 2mm red, under 3mm amber. */
+  WS.AXLE_KINDS = [['steer', 'Steer'], ['twin', 'Twin'], ['single', 'Single']];   // Twin: drive or trailing, inner and outer
+  WS.axleDefault = function (v) {
+    if (v && Array.isArray(v.axleLayout) && v.axleLayout.length) return v.axleLayout.slice();
+    return WS.isTrailer && WS.isTrailer(v) ? ['single', 'single', 'single'] : ['steer', 'twin'];
+  };
+  WS.axleBlank = function (t) { return { t: t, ns: t === 'twin' ? ['', ''] : [''], os: t === 'twin' ? ['', ''] : [''], pns: '', pos: '' }; };
+  WS.treadCls = function (x) { if (x === '' || x == null || isNaN(+x)) return ''; return +x < 1 ? 'bad' : +x < 3 ? 'warn' : 'ok'; };
+  WS.padCls = function (x) { if (x === '' || x == null || isNaN(+x)) return ''; return +x < 2 ? 'bad' : +x < 3 ? 'warn' : 'ok'; };
+  WS.axleFlags = function (axles) {
+    var red = 0, amber = 0;
+    (axles || []).forEach(function (a) {
+      a.ns.concat(a.os).forEach(function (x) { var c = WS.treadCls(x); if (c === 'bad') red++; if (c === 'warn') amber++; });
+      [a.pns, a.pos].forEach(function (x) { var c = WS.padCls(x); if (c === 'bad') red++; if (c === 'warn') amber++; });
+    });
+    return { red: red, amber: amber };
+  };
+  /* the tyre and brake pad grid on the report, read only */
+  function axleView(ins) {
+    if (!ins.axles || !ins.axles.length) return '';
+    var kind = {}; WS.AXLE_KINDS.forEach(function (k) { kind[k[0]] = k[1]; });
+    function val(x, cls) { return '<span class="ax-v ' + cls(x) + '">' + (x === '' || x == null ? '-' : esc(x)) + '</span>'; }
+    function side(a, s) { return a[s].map(function (x) { return val(x, WS.treadCls); }).join(' / '); }
+    var f = WS.axleFlags(ins.axles);
+    return '<h3 style="margin:16px 0 8px">Tyre depths and brake pads (mm)</h3>' +
+      (f.red ? '<div class="flagbox">' + f.red + ' reading' + (f.red > 1 ? 's' : '') + ' below the limit (tread under 1mm or pads under 2mm).</div>' : '') +
+      '<div class="tablewrap"><table class="tbl"><thead><tr><th>Axle</th><th>Tyres nearside</th><th>Tyres offside</th><th>Pads NS</th><th>Pads OS</th></tr></thead><tbody>' +
+      ins.axles.map(function (a, ai) {
+        return '<tr><td class="b">' + (ai + 1) + '<div class="muted sm">' + esc(kind[a.t] || a.t) + '</div></td><td>' + side(a, 'ns') + '</td><td>' + side(a, 'os') + '</td>' +
+          '<td>' + val(a.pns, WS.padCls) + '</td><td>' + val(a.pos, WS.padCls) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<div class="muted sm" style="margin-top:6px">Twins are shown outer / inner on the nearside and inner / outer on the offside. Red: tread under 1mm, pads under 2mm. Amber: under 3mm.</div>';
+  }
   function sigBox(title, s, extra) {
     return '<div class="rs-box"><div class="muted sm">' + esc(title) + '</div>' +
       (s && s.name ? (s.sig ? '<img class="rs-sig" src="' + esc(s.sig) + '" alt="Signature of ' + esc(s.name) + '">' : '<div class="rs-sig rs-typed">' + esc(s.name) + '</div>') +
@@ -61,6 +97,7 @@
       var mb = document.querySelector('.modal .mb'), mf = document.querySelector('.modal .mf');
       if (!ins || !mb || !mf || !ins.sign) return r;
       var c = WS.reportControl(j), signed = ins.sign.inspector && ins.sign.inspector.name;
+      mb.insertAdjacentHTML('beforeend', axleView(ins));
       mb.insertAdjacentHTML('beforeend', '<div class="rs-sigs"><h3 style="margin:16px 0 8px">Signed off</h3><div class="rs-row">' +
         sigBox('1. Technician', ins.sign.inspector) + sigBox('2. Control room', c, c && c.fromQc ? ' (QC sign-off)' : '') + '</div></div>');
       if (!signed) return r;
