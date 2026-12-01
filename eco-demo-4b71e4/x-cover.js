@@ -32,6 +32,16 @@
           on: { bigCustomer: true, complaint: true, bigJob: true, noShow: true, leaving: true, urgent: true, escalated: true } }
       };
     }
+    /* how Ben hears about it: he picks the channel in his settings (Jack, 1 Dec) */
+    var CH = { sms: { n: 'Text (SMS)', app: 'Messages', from: 'Eco-Cycle', cap: 'text message', sent: 'Texted Ben' },
+      whatsapp: { n: 'WhatsApp', app: 'WhatsApp', from: 'Eco-Cycle alerts', cap: 'WhatsApp message', sent: 'WhatsApped Ben' },
+      telegram: { n: 'Telegram', app: 'Telegram', from: 'Eco-Cycle bot', cap: 'Telegram message', sent: 'Sent Ben a Telegram' },
+      push: { n: 'App push', app: 'Eco-Cycle', from: 'Eco-Cycle', cap: 'app notification', sent: 'Pushed to Ben\'s phone' } };
+    function ch() { return CH[C().rules.how] || CH.sms; }
+    var CHI = { sms: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>',
+      whatsapp: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.6-.1 1.2z"/></svg>',
+      telegram: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M21.5 3.6 2.9 10.8c-1.3.5-1.2 1.2-.2 1.5l4.7 1.5 1.8 5.6c.2.7.4.9.9.9.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.9-1.3-1.5zM8.9 13.5l9.6-6c.5-.3.9-.1.5.2l-8 7.2-.3 3.6-1.8-5z"/></svg>',
+      push: '' };
     function C() { if (!CS.S.cover || !CS.S.cover.team) CS.S.cover = fresh(); return CS.S.cover; }
     function who(id) { return C().team.filter(function (p) { return p.id === id; })[0]; }
     function first(p) { return String(p.n).split(' ')[0]; }
@@ -72,9 +82,9 @@
       var c = C(), ben = who('ben');
       var p = { at: Date.now(), text: text, kind: kind || 'sms', held: quiet() };
       c.pings.unshift(p); c.pings = c.pings.slice(0, 20);
-      log('System', (p.held ? 'Held for the morning (quiet hours): ' : 'Texted Ben: ') + text);
+      p.how = C().rules.how; log('System', (p.held ? 'Held for the morning (quiet hours): ' : ch().sent + ': ') + text);
       if (!p.held) phone([p]);
-      toast(p.held ? 'Quiet hours: Ben\'s text is held for the morning' : 'Text sent to Ben\'s phone', 'mobile');
+      toast(p.held ? 'Quiet hours: Ben\'s ' + ch().cap + ' is held for the morning' : 'Sent to Ben\'s phone by ' + ch().n, 'mobile');
       return p;
     }
     var inc = CS.incoming;
@@ -90,7 +100,7 @@
           toast('New in <b>Pick up first</b>: ' + h((CS.party(t.party) || {}).name || '') + ', for ' + h(first(op)), 'users');
         }
         var ben = who('ben'), imp = ben && ben.st === 'out' ? important(t, text) : null;
-        if (imp) { var said = String(t.subject || text).replace(/\s+/g, ' ').trim(); ping(imp.why + ': ' + imp.name + (imp.sub ? ', ' + imp.sub : '') + '. "' + said.slice(0, 80) + (said.length > 80 ? '...' : '') + '" Log in to the planner to see it.'); }
+        if (imp) { var said = String(t.subject || text).replace(/\s+/g, ' ').trim(); ping(imp.why + ': ' + imp.name + (imp.sub ? ', ' + imp.sub : '') + '. "' + said.slice(0, 80) + (said.length > 80 ? '...' : '') + '" Tap to open it in Eco-Cycle.'); }
         save();
         if ((ui.view === 'cover' || ui.view === 'home') && !document.getElementById('layer').innerHTML) setTimeout(UI.render, 0);
       } catch (e) { if (window.console) console.error(e); }
@@ -140,7 +150,7 @@
       var t = CS.thread(q.tid), nm = t ? CS.party(t.party).name : 'A customer';
       log('System', 'Nobody picked up ' + nm + ' in ' + c.rules.esc + ' minutes. Sent to Ben');
       var ben = who('ben');
-      if (ben.st === 'out' && c.rules.on.escalated) ping('Nobody has picked up ' + nm + ' in ' + c.rules.esc + ' minutes: "' + q.text.slice(0, 60) + '..." Log in to the planner to see it.');
+      if (ben.st === 'out' && c.rules.on.escalated) ping('Nobody has picked up ' + nm + ' in ' + c.rules.esc + ' minutes: "' + q.text.slice(0, 60) + '..." Tap to open it in Eco-Cycle.');
       else toast('Nobody picked up ' + h(nm) + ' in ' + c.rules.esc + ' minutes. It is now on Ben\'s list.', 'alert');
       save(); UI.render();
     }
@@ -157,10 +167,11 @@
       var old = document.getElementById('cvPhone'); if (old) old.remove();
       var d = new Date(), tm = hm(d), day = (CS.dayDate ? CS.dayDate(0) : d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
       var el = document.createElement('div'); el.id = 'cvPhone'; el.className = 'cv-phone'; el.setAttribute('role', 'status'); el.setAttribute('aria-label', 'Ben\'s phone');
-      el.innerHTML = '<button class="cv-px" data-act="cvPhoneClose" aria-label="Close Ben\'s phone">' + ic('x') + '</button><div class="cv-ph"><div class="cv-notch"></div><div class="cv-lock"><small>' + h(day) + '</small><b>' + tm + '</b></div>' +
+      var hw = CH[C().rules.how] ? C().rules.how : 'sms', cc = CH[hw];
+      el.innerHTML = '<button class="cv-px" data-act="cvPhoneClose" aria-label="Close Ben\'s phone">' + ic('x') + '</button><div class="cv-ph ch-' + hw + '"><div class="cv-notch"></div><div class="cv-lock"><small>' + h(day) + '</small><b>' + tm + '</b></div>' +
         (list.length ? list : [{ at: Date.now(), text: 'No texts today. Ben only hears about what matters.' }]).slice(0, 4).map(function (p, i) {
-          return '<div class="cv-note' + (i === 0 ? ' new' : '') + '"><div class="cv-nh"><span class="cv-app">EC</span><b>Eco-Cycle</b><small>' + (Date.now() - p.at < 60000 ? 'now' : hm(p.at)) + '</small></div><p>' + h(p.text) + '</p></div>';
-        }).join('') + '<div class="cv-cap">Ben\'s phone · ' + (C().rules.how === 'push' ? 'app notification' : 'text message') + '</div></div>';
+          return '<div class="cv-note' + (i === 0 ? ' new' : '') + '"><div class="cv-nh"><span class="cv-app">' + (CHI[hw] || 'EC') + '</span><b>' + h(cc.app) + '</b><small>' + (Date.now() - p.at < 60000 ? 'now' : hm(p.at)) + '</small></div>' + (hw === 'push' ? '' : '<em class="cv-from">' + h(cc.from) + '</em>') + '<p>' + h(p.text) + '</p></div>';
+        }).join('') + '<div class="cv-cap">Ben\'s phone · ' + cc.cap + '</div></div>';
       document.body.appendChild(el);
       clearTimeout(window.__cvPh); window.__cvPh = setTimeout(function () { var x = document.getElementById('cvPhone'); if (x) x.classList.add('out'); setTimeout(function () { if (x && x.parentNode) x.remove(); }, 400); }, 25000);
     }
@@ -208,12 +219,12 @@
     function rulesCard() {
       var r = C().rules;
       function tg(k, l) { return '<label class="cv-tg"><input type="checkbox" data-cvr="' + k + '"' + (r.on[k] ? ' checked' : '') + '><span>' + l + '</span></label>'; }
-      return '<section class="card cv-rules" id="cvRules"><div class="hd"><h2>' + ic('mobile') + 'Ben\'s phone, when he\'s out</h2><span class="tag">' + (r.how === 'push' ? 'App push' : 'Text message') + '</span></div><div class="cv-rb">' +
+      return '<section class="card cv-rules" id="cvRules"><div class="hd"><h2>' + ic('mobile') + 'Ben\'s phone, when he\'s out</h2><span class="tag">' + h(ch().n) + '</span></div><div class="cv-rb">' +
         '<p class="muted">His email is never moved. While he\'s out, his phone only hears about these:</p>' +
         tg('bigCustomer', 'A big new customer or tender') + tg('bigJob', 'A job over <input class="cv-in" data-cvn="big" inputmode="numeric" value="' + r.big + '" aria-label="Job value in pounds">') + tg('complaint', 'A complaint') +
         tg('noShow', 'A partner failing to turn up') + tg('leaving', 'A customer threatening to leave') + tg('urgent', 'Anything marked urgent') + tg('escalated', 'Nobody picks up in <input class="cv-in sm" data-cvn="esc" inputmode="numeric" value="' + r.esc + '" aria-label="Minutes"> minutes') +
         '<div class="cv-qh"><span>Quiet hours</span><input class="cv-in" data-cvq="quietFrom" value="' + h(r.quietFrom) + '" aria-label="Quiet from"> to <input class="cv-in" data-cvq="quietTo" value="' + h(r.quietTo) + '" aria-label="Quiet to"><small>Anything in quiet hours waits for the morning.</small></div>' +
-        '<div class="cv-how">' + [['sms', 'Text message'], ['push', 'App push']].map(function (x) { return '<button class="pk' + (r.how === x[0] ? ' on' : '') + '" data-act="cvHow" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '<button class="btn sm" data-act="cvPhoneShow">' + ic('mobile') + 'Show Ben\'s phone</button></div></div></section>';
+        '<div class="cv-how"><span class="cv-howl">Send it by</span>' + [['sms', 'Text (SMS)'], ['whatsapp', 'WhatsApp'], ['telegram', 'Telegram']].map(function (x) { return '<button class="pk' + (r.how === x[0] ? ' on' : '') + '" data-act="cvHow" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '<button class="btn sm" data-act="cvPhoneShow">' + ic('mobile') + 'Show Ben\'s phone</button></div></div></section>';
     }
     UI.V.cover = function () {
       var c = C(), tab = ui.cvTab || 'queue', open = c.queue.filter(function (q) { return !q.by; }).sort(function (a, b) { return a.at - b.at; }), done = c.queue.filter(function (q) { return q.by; });
@@ -254,7 +265,21 @@
       }
     };
     A.cvOpen = function (el) { A.go({ dataset: { v: 'inbox' } }); A.openThread({ dataset: { id: el.dataset.id } }); };
-    A.cvHow = function (el) { C().rules.how = el.dataset.v; save(); UI.render(); };
+    A.cvHow = function (el) { C().rules.how = el.dataset.v; save(); log(first(who('ben')), 'Alerts to his phone by ' + ch().n); UI.render(); if (document.getElementById('cvSetRow')) A.settings(); else toast('Ben\'s alerts now come by ' + h(ch().n), 'mobile'); };
+    var set0 = A.settings;
+    if (set0) A.settings = function () {
+      var out = set0.apply(this, arguments);
+      try {
+        var isBen = !window.ECOSTAFF || window.ECOSTAFF.as() === 'ben', bd = document.querySelector('#layer .modal .mbd');
+        if (isBen && bd && !document.getElementById('cvSetRow')) {
+          var r = C().rules, row = document.createElement('div'); row.className = 'rowline'; row.id = 'cvSetRow';
+          row.innerHTML = '<div class="bd"><b>Alerts to your phone</b><small>When you\'re out of office: only what matters, never in quiet hours (' + h(r.quietFrom) + ' to ' + h(r.quietTo) + ')</small></div><div class="seg">' +
+            [['sms', 'Text'], ['whatsapp', 'WhatsApp'], ['telegram', 'Telegram']].map(function (x) { return '<button data-act="cvHow" data-v="' + x[0] + '" class="' + (r.how === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
+          var rows = bd.querySelectorAll('.rowline'); if (rows[1]) bd.insertBefore(row, rows[1]); else bd.appendChild(row);
+        }
+      } catch (e) {}
+      return out;
+    };
     document.addEventListener('change', function (e) {
       var t = e.target; if (!t) return;
       if (t.id === 'cvMe') { C().me = t.value; save(); }
@@ -283,6 +308,12 @@
         setTimeout(function () { CS.incoming(SCRIPT[1]); CS.save(); UI.render(); }, 1800);
         CS.save(); UI.render();
       };
+      /* the opening, c and d: Tyler is out and someone takes his work, then Ben is out and his phone pings in the channel he chose */
+      RN.coverTylerStep = function () { closeAll(); CS.S.cover = fresh(); save(); ui.cvTab = 'queue'; if (window.ECOSTAFF && window.ECOSTAFF.as() !== 'tyler') window.ECOSTAFF.set('tyler', true); A.go({ dataset: { v: 'cover' } }); };
+      RN.coverCraig = function () { closeAll(); if (who('tyler').st !== 'out') setOut('tyler', '14:00', 'Site visit', true); ui.cvTab = 'queue'; A.go({ dataset: { v: 'cover' } }); CS.incoming(SCRIPT[0]); CS.save(); UI.render(); };
+      RN.coverBenStep = function () { closeAll(); if (window.ECOSTAFF && window.ECOSTAFF.as() !== 'ben') window.ECOSTAFF.set('ben', true); if (who('tyler').st !== 'out') setOut('tyler', '14:00', 'Site visit', true); ui.cvTab = 'queue'; A.go({ dataset: { v: 'cover' } }); setTimeout(function () { var r = document.getElementById('cvRules'); if (r) r.scrollIntoView({ block: 'center' }); }, 120); };
+      RN.coverChannel = function (v) { C().rules.how = CH[v] ? v : 'whatsapp'; save(); A.settings(); };
+      RN.coverTender = function () { closeAll(); if (who('ben').st !== 'out') setOut('ben', '15:00', 'Partner meeting', true); ui.cvTab = 'queue'; A.go({ dataset: { v: 'cover' } }); CS.incoming(SCRIPT[1]); CS.save(); UI.render(); };
       RN.coverEscalate = function () { closeAll(); A.go({ dataset: { v: 'cover' } }); var q = C().queue.filter(function (x) { return !x.by && !x.esc; }).pop(); if (q) escalate(q, true); };
       RN.coverBack = function () { closeAll(); A.go({ dataset: { v: 'cover' } }); setBack('tyler'); };
       RN.coverLog = function () { closeAll(); ui.cvTab = 'log'; A.go({ dataset: { v: 'cover' } }); };

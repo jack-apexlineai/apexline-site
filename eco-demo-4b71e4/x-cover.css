@@ -77,4 +77,12 @@
 @media (max-width:1180px){.cv-people{grid-template-columns:repeat(3,minmax(0,1fr))}.cv-grid{grid-template-columns:1fr}}
 @media (max-width:640px){.cv-people{grid-template-columns:1fr 1fr}.cv-q{grid-template-columns:28px minmax(0,1fr)}.cv-qr{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center}.cv-phone{right:12px;top:70px;transform:scale(.85);transform-origin:top right}.cv-go{margin-left:0}}
 
-:root{--cover-css:20261203}
+/* the ping channel Ben picks */
+.cv-how{flex-wrap:wrap}.cv-howl{font-size:12px;font-weight:700;color:var(--mut,#6B6488);margin-right:2px;align-self:center}
+.cv-app svg{width:12px;height:12px}
+.cv-from{display:block;font-style:normal;font-weight:700;font-size:12.5px;margin-top:4px}
+.cv-from+p{margin-top:1px}
+.cv-ph.ch-sms .cv-app{background:#34C759}
+.cv-ph.ch-whatsapp .cv-app{background:#25D366}.cv-ph.ch-whatsapp .cv-note.new{box-shadow:inset 3px 0 0 #25D366}
+.cv-ph.ch-telegram .cv-app{background:#2AABEE}.cv-ph.ch-telegram .cv-note.new{box-shadow:inset 3px 0 0 #2AABEE}
+:root{--cover-css:20261204}
