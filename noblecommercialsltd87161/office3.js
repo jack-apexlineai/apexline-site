@@ -343,8 +343,29 @@
   };
 
   /* ============================ compliance planner ============================ */
+  /* Items the office has said it is not doing are kept on the vehicle itself:
+     v.compSkip[key] = { date, reason, note, at }. The skip only matches that one due date,
+     so when the vehicle's next date comes round it shows again on its own. */
+  WS.COMP_REASONS = ['Customer uses someone else', 'Vehicle sold', 'Not our job', 'Other'];
+  WS.compSkipped = function (i) {
+    var s = i.vehicle.compSkip && i.vehicle.compSkip[i.key];
+    return s && s.date === i.date ? s : null;
+  };
+  /* every due item, including off the road vehicles and the ones not being done */
+  if (!WS.dueItemsAll) {
+    WS.dueItemsAll = WS.dueItems;
+    /* what still needs doing: off the road vehicles and items marked not doing come out,
+       so the dashboard, Earned Recognition and the planner all count the same */
+    WS.dueItems = function (withinDays) {
+      return WS.dueItemsAll(withinDays).filter(function (i) { return !i.vehicle.vor && !WS.compSkipped(i); });
+    };
+  }
+
   S.compliance = function () {
-    var items = WS.dueItems(183);
+    var all = WS.dueItemsAll(183);
+    var items = all.filter(function (i) { return !i.vehicle.vor && !WS.compSkipped(i); });
+    var hidden = all.filter(function (i) { return !i.vehicle.vor && WS.compSkipped(i); });
+    var vorVeh = WS.state.vehicles.filter(function (v) { return v.vor; });
     var over = items.filter(function (i) { return i.st.days < 0; });
     var soon = items.filter(function (i) { return i.st.days >= 0 && i.st.days <= 14; });
     var months = [];
@@ -356,6 +377,7 @@
       return items.filter(function (i) { return i.date.slice(0, 7) === mo.key; }).length;
     });
     var max = Math.max.apply(null, counts.concat([1]));
+    var sum = 'style="cursor:pointer;font-weight:700;padding:4px 0"';
 
     return head('Compliance planner', 'Six months ahead for every vehicle, as the DVSA asks for',
       '<button class="btn alt sm" id="cExp">Export CSV</button>' +
@@ -363,8 +385,8 @@
       '<div class="grid g4" style="margin-bottom:16px">' +
       stat('Overdue now', over.length, over.length ? 'deal with these today' : 'nothing overdue', over.length ? 'bad' : 'ok') +
       stat('Due in 14 days', soon.length, 'book them in', soon.length ? 'warn' : 'ok') +
-      stat('Due in 6 months', items.length, 'across ' + WS.state.vehicles.length + ' vehicles') +
-      stat('Vehicles off the road', WS.state.vehicles.filter(function (v) { return v.vor; }).length, 'not earning', 'bad') +
+      stat('Due in 6 months', items.length, 'across ' + (WS.state.vehicles.length - vorVeh.length) + ' vehicles on the road') +
+      stat('Vehicles off the road', vorVeh.length, vorVeh.length ? 'left off this list' : 'all running', vorVeh.length ? 'bad' : 'ok') +
       '</div>' +
       '<div class="card"><div class="ch"><h2>The next six months</h2></div>' +
       '<div class="chart">' + months.map(function (mo, i) {
@@ -382,14 +404,67 @@
           '<div class="vc-mk">' + esc(i.kind) + ' <span class="muted">due ' + WS.dateShort(i.date) + '</span></div>' +
           '<div class="muted sm">' + esc((i.vehicle.make + ' ' + i.vehicle.model).trim()) + (o ? ' · ' + esc(o.name) : '') + '</div>' +
           '<div class="vc-act"><button class="btn sm" data-book="' + i.vehicle.id + '" data-kind="' + esc(i.kind) + '">Book in</button>' +
-          (O.vcalAct ? '<button class="btn alt sm" data-cmail="' + i.vehicle.id + '">Email or call</button>' : '') + '</div></div>';
+          (O.vcalAct ? '<button class="btn alt sm" data-cmail="' + i.vehicle.id + '">Email or call</button>' : '') +
+          '<button class="btn alt sm" data-cskip="' + i.vehicle.id + '" data-key="' + esc(i.key) + '">Not doing this one</button></div></div>';
       }).join('') + '</div>' +
-      (items.length > 60 ? '<div class="hint" style="margin-top:10px">Showing the first 60. Export the CSV for the lot.</div>' : '');
+      (items.length > 60 ? '<div class="hint" style="margin-top:10px">Showing the first 60. Export the CSV for the lot.</div>' : '') +
+      (hidden.length ? '<details class="card" id="cHidden" style="margin-top:16px"' + (O.compOpen === 'hidden' ? ' open' : '') + '><summary ' + sum + '>Hidden (' + hidden.length + ')</summary>' +
+        '<div class="hint" style="margin:6px 0 10px">Marked as not doing. Each one comes back when that vehicle\'s next date is due.</div>' +
+        '<ul class="feed">' + hidden.map(function (i) {
+          var s = WS.compSkipped(i);
+          return '<li><div><div class="t"><span class="rl-plate">' + esc(i.vehicle.reg) + '</span> ' + esc(i.kind) + ' <span class="muted">due ' + WS.dateShort(i.date) + '</span></div>' +
+            '<div class="s">' + esc(s.reason) + (s.note ? ': ' + esc(s.note) : '') + '</div></div>' +
+            '<button class="btn alt sm" style="margin-left:auto" data-cundo="' + i.vehicle.id + '" data-key="' + esc(i.key) + '">Undo</button></li>';
+        }).join('') + '</ul></details>' : '') +
+      (vorVeh.length ? '<details class="card" id="cVor" style="margin-top:16px"' + (O.compOpen === 'vor' ? ' open' : '') + '><summary ' + sum + '>Off the road (' + vorVeh.length + ')</summary>' +
+        '<div class="hint" style="margin:6px 0 10px">Not counted above. Put a vehicle back on the road from its file and its dates come straight back.</div>' +
+        '<ul class="feed">' + vorVeh.map(function (v) {
+          var due = all.filter(function (i) { return i.vehicle === v; });
+          return '<li><div><div class="t"><span class="rl-plate">' + esc(v.reg) + '</span> ' + esc((v.make + ' ' + v.model).trim()) + '</div>' +
+            '<div class="s">' + (due.length ? due.map(function (i) { return esc(i.kind) + ' ' + esc(i.st.short); }).join(' · ') : 'nothing due in six months') + '</div></div>' +
+            '<button class="btn alt sm" style="margin-left:auto" data-cveh="' + v.id + '">Open</button></li>';
+        }).join('') + '</ul></details>' : '');
+  };
+
+  O.compSkip = function (vid, key) {
+    var v = WS.vehicle(vid);
+    var it = v && WS.dueItemsAll(183).filter(function (i) { return i.vehicle === v && i.key === key; })[0];
+    if (!it) return;
+    O.modal('Not doing ' + v.reg + ' ' + it.kind,
+      '<div class="hint" style="margin-bottom:10px">Takes this one off the list and the counts. The next ' + esc(it.kind) + ' for ' + esc(v.reg) + ' still shows when it comes round.</div>' +
+      WS.COMP_REASONS.map(function (r, n) {
+        return '<label style="display:flex;gap:8px;align-items:center;padding:6px 0;cursor:pointer"><input type="radio" name="cskR" value="' + esc(r) + '"' + (n === 0 ? ' checked' : '') + '> ' + esc(r) + '</label>';
+      }).join('') +
+      '<label class="f" style="margin-top:8px"><span class="lb">Note (optional)</span><input class="in" id="cskNote" placeholder="Who does it now, say"></label>',
+      'Take it off', function (mask) {
+        var r = mask.querySelector('input[name="cskR"]:checked');
+        var note = mask.querySelector('#cskNote').value.trim();
+        if (r && r.value === 'Other' && !note) { WS.toast('Add a short note for Other.', 'bad'); return; }
+        v.compSkip = v.compSkip || {};
+        v.compSkip[key] = { date: it.date, reason: r ? r.value : 'Other', note: note, at: new Date().toISOString() };
+        WS.save(); O.closeModal(); O.render();
+        WS.toast(v.reg + ' ' + it.kind + ' taken off the list.', 'ok');
+      });
   };
 
   W.compliance = function () {
     var ca = $('cAll');
     if (ca) ca.onclick = function () { O.compFilter = ''; O.render(); };
+    ['cHidden', 'cVor'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.ontoggle = function () { O.compOpen = el.open ? (id === 'cHidden' ? 'hidden' : 'vor') : ''; };
+    });
+    document.querySelectorAll('[data-cskip]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); O.compSkip(b.dataset.cskip, b.dataset.key); }; });
+    document.querySelectorAll('[data-cundo]').forEach(function (b) {
+      b.onclick = function () {
+        var v = WS.vehicle(b.dataset.cundo);
+        if (!v || !v.compSkip) return;
+        delete v.compSkip[b.dataset.key];
+        WS.save(); O.render();
+        WS.toast(v.reg + ' back on the list.', 'ok');
+      };
+    });
+    document.querySelectorAll('[data-cveh]').forEach(function (b) { b.onclick = function () { O.vehicleFile(b.dataset.cveh); }; });
     document.querySelectorAll('[data-cmail]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); O.vcalAct(b.dataset.cmail); }; });
     document.querySelectorAll('[data-comp]').forEach(function (c) { c.onclick = function (e) { if (e.target.closest('button')) return; O.vehicleFile(c.dataset.comp); }; });
     document.querySelectorAll('[data-book]').forEach(function (b) {
@@ -421,16 +496,18 @@
       WS.toast('Reminder sent to ' + n + ' operator' + (n > 1 ? 's' : '') + ' by ' + WS.channels() + '.', 'ok');
     };
     $('cExp').onclick = function () {
-      var rows = [['Reg', 'Make', 'Model', 'Operator', 'Item', 'Due', 'Days']];
-      WS.dueItems(183).forEach(function (i) {
-        rows.push([i.vehicle.reg, i.vehicle.make, i.vehicle.model, (WS.operator(i.vehicle.operatorId) || {}).name || '', i.kind, i.date, i.st.days]);
+      var rows = [['Reg', 'Make', 'Model', 'Operator', 'Item', 'Due', 'Days', 'Status']];
+      WS.dueItemsAll(183).forEach(function (i) {
+        var s = WS.compSkipped(i);
+        rows.push([i.vehicle.reg, i.vehicle.make, i.vehicle.model, (WS.operator(i.vehicle.operatorId) || {}).name || '', i.kind, i.date, i.st.days,
+          i.vehicle.vor ? 'Off the road' : s ? 'Not doing: ' + s.reason + (s.note ? ' (' + s.note + ')' : '') : 'To do']);
       });
       WS.download('compliance-' + WS.day(0) + '.csv', WS.csv(rows));
       WS.toast('Compliance planner downloaded.', 'ok');
     };
   };
 
-  /* ============================ Earned Recognition ============================ */
+/* ============================ Earned Recognition ============================ */
   S.er = function () {
     var e = WS.erStats(), t = WS.state.settings.erTargets;
     function g(v, target, higher) {
