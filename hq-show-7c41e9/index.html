@@ -3162,13 +3162,13 @@ init();
 <script>
 /* HQ show copy: every number on screen shows as x, for showing HQ without real figures. */
 (function(){
-  var SKIP={SCRIPT:1,STYLE:1,NOSCRIPT:1,TEXTAREA:1};
+  var SKIP={SCRIPT:1,STYLE:1,NOSCRIPT:1,TEXTAREA:1,INPUT:1,SELECT:1,OPTION:1};
   function maskText(n){ if(/[0-9]/.test(n.nodeValue)) n.nodeValue=n.nodeValue.replace(/[0-9]/g,'x'); }
   function walk(root){
     if(!root) return;
     if(root.nodeType===3){ if(!(root.parentNode&&SKIP[root.parentNode.nodeName])) maskText(root); return; }
     if(root.nodeType!==1||SKIP[root.nodeName]) return;
-    if((root.nodeName==='INPUT')&&root.type!=='password'&&/[0-9]/.test(root.value||'')) root.value=root.value.replace(/[0-9]/g,'x');
+    if(root.nodeName==='INPUT'||root.nodeName==='SELECT') return;
     if(root.title&&/[0-9]/.test(root.title)) root.title=root.title.replace(/[0-9]/g,'x');
     for(var c=root.firstChild;c;c=c.nextSibling) walk(c);
   }
