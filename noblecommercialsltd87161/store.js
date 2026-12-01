@@ -679,7 +679,7 @@ WS.channels = function () {
    There is no real Xero link yet: it is being set up with ApexLine. Until it exists nothing can look connected,
    nothing can be pushed, and no invoice is ever marked as sent to Xero except by the CSV export.
    WS.XERO_LINK stays false until the real link (OAuth on the workshop's own server) is built and tested. */
-WS.XERO_LINK = false;
+WS.XERO_LINK = false;   // the real link (xero-live.js and the "xero" function) is built and switched off until Jack's Xero app is in
 WS.XERO_NOTE = 'Xero link: being set up with ApexLine. Use Export CSV for Xero in the meantime.';
 WS.xeroOk = function () { return false; };
 WS.xeroKeyLooksRight = function (k) { return /^[A-Za-z0-9._-]{24,}$/.test(String(k || '').trim()); };

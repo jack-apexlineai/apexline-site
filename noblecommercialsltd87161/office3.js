@@ -125,7 +125,7 @@
           '<td class="hide-sm">' + esc(o ? o.name : '') + '</td>' +
           '<td class="hide-sm"><span class="reg">' + esc(v ? v.reg : '') + '</span></td>' +
           '<td class="num hide-sm">' + WS.money(i.net) + '</td><td class="num b">' + WS.money(i.total) + '</td>' +
-          '<td class="hide-sm">' + (i.xeroExported ? pill('exported', 'ok') : pill('waiting', 'warn')) + '</td>' +
+          '<td class="hide-sm">' + (i.xeroId ? pill(i.paidBy === 'Xero' ? 'paid in Xero' : 'in Xero', 'ok') : i.xeroError ? pill('Xero problem', 'bad') : i.xeroExported ? pill('exported', 'ok') : pill('waiting', 'warn')) + '</td>' +
           '<td>' + (i.paid ? pill('paid', 'ok') : WS.daysBetween(i.due, WS.day(0)) > 0 ? pill('overdue', 'bad') : pill('due ' + WS.dateShort(i.due), '')) + '</td></tr>';
       }).join('') : '<tr><td colspan="7">' + empty('No invoices yet.') + '</td></tr>') +
       '</tbody></table></div>';
