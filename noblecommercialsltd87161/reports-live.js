@@ -86,6 +86,8 @@
     $('plItem').onchange = fill; fill();
   };
 
+  /* the Xero account code for a price list line on a job or invoice: the item's own code, else blank (the labour code is used) */
+  WS.xeroCodeFor = function (l) { var p = l && l.priceId && WS.priceItem ? WS.priceItem(l.priceId) : null; return (l && l.xeroCode) || (p && p.xeroCode) || ''; };
   O.priceListScreen = function () {
     var canEdit = WS.can('prices') || WS.can('money');
     var ops = WS.state.operators.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
@@ -97,7 +99,7 @@
         return '<div class="card"><div class="ch"><h2>' + esc(s) + '</h2></div><div class="tablewrap"><table class="tbl"><thead><tr><th>Item</th><th class="num">Price</th><th class="hide-sm">Customers on their own price</th>' + (canEdit ? '<th></th>' : '') + '</tr></thead><tbody>' +
           prices().filter(function (p) { return p.section === s; }).map(function (p) {
             var own = custPrices().filter(function (c) { return c.priceId === p.id; });
-            return '<tr><td class="b">' + esc(p.name) + (p.note ? '<div class="muted sm">' + esc(p.note) + '</div>' : '') + '</td>' +
+            return '<tr><td class="b">' + esc(p.name) + (p.note ? '<div class="muted sm">' + esc(p.note) + '</div>' : '') + (p.xeroCode ? '<div class="muted sm">Xero code ' + esc(p.xeroCode) + '</div>' : '') + '</td>' +
               '<td class="num b">' + (p.price == null ? 'POA' : WS.money(p.price) + '<span class="muted sm">' + esc(unitTxt(p.unit)) + '</span>') + '</td>' +
               '<td class="hide-sm">' + (own.length ? own.map(function (c) { var o = WS.operator(c.operatorId); return esc((o ? o.name : '?') + ' ' + WS.money(c.price)); }).join('<br>') : '<span class="muted">-</span>') + '</td>' +
               (canEdit ? '<td class="num"><button class="btn alt sm" data-pledit="' + esc(p.id) + '">Edit</button> <button class="btn alt sm" data-plown="' + esc(p.id) + '">Customer price</button></td>' : '') + '</tr>';
@@ -125,12 +127,14 @@
         '<label class="f"><span class="lb">Item</span><input class="in" id="peName" value="' + esc(p.name) + '"></label>' +
         '<div class="row"><label class="f"><span class="lb">Price £ (blank for POA)</span><input class="in" id="pePrice" type="number" step="0.01" min="0" value="' + (p.price == null ? '' : p.price) + '"></label>' +
         '<label class="f"><span class="lb">Per</span><select class="in" id="peUnit">' + ['each', 'hour', 'axle', 'litre', 'mile'].map(function (u) { return '<option' + (u === p.unit ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select></label></div>' +
-        '<label class="f"><span class="lb">Note</span><input class="in" id="peNote" value="' + esc(p.note || '') + '"></label>',
+        '<label class="f"><span class="lb">Note</span><input class="in" id="peNote" value="' + esc(p.note || '') + '"></label>' +
+        '<label class="f"><span class="lb">Xero account code <span class="muted sm">(optional: blank uses the labour code)</span></span><input class="in" id="peXero" maxlength="10" autocomplete="off" spellcheck="false" placeholder="like 210" value="' + esc(p.xeroCode || '') + '"></label>',
         'Save', function () {
           var nm = $('peName').value.trim(), sec = $('peSec').value.trim(), pv = $('pePrice').value.trim();
           if (!nm || !sec) { WS.toast('Put in the section and the item.', 'bad'); return; }
           var was = p.price;
           p.name = nm; p.section = sec; p.price = pv === '' ? null : r2(parseFloat(pv)); p.unit = $('peUnit').value; p.note = $('peNote').value.trim();
+          var xc = $('peXero').value.trim(); if (xc) p.xeroCode = xc; else delete p.xeroCode;   // its own line in Xero, so income shows per service
           p.changedBy = WS.ME; p.changedAt = WS.nowStamp();
           if (isNew) prices().push(p);
           else if (was !== p.price) { p.history = (p.history || []).concat([{ at: WS.nowStamp(), by: WS.ME, from: was, to: p.price }]); }

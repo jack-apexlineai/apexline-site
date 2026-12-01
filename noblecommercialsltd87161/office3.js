@@ -69,7 +69,8 @@
       hours: q.hours, rate: q.rate, labour: q.labour, partsNet: q.partsNet,
       discount: q.discount, net: q.net, vat: q.vat, total: q.total, cost: q.cost,
       xeroExported: '', xeroId: '', paid: '', parts: (j.parts || []).slice(),
-      priceLines: (j.priceLines || []).slice(), fixedNet: q.fixedNet || 0, orderNo: j.orderNo || ''
+      priceLines: (j.priceLines || []).map(function (l) { var c = WS.xeroCodeFor ? WS.xeroCodeFor(l) : ''; return c ? Object.assign({}, l, { xeroCode: c }) : Object.assign({}, l); }),   // each price list line keeps its own Xero code
+      fixedNet: q.fixedNet || 0, orderNo: j.orderNo || ''
     };
     WS.state.invoices.push(inv);
     j.invoiceId = inv.id;
@@ -155,7 +156,7 @@
       function row(desc, qty, unit, acc) { rows.push([o.name, o.email, i.no, v.reg, WS.dateUK(i.date), WS.dateUK(i.due), desc, qty, unit, acc, x.taxType, 'Vehicle', v.reg]); }
       /* one line per thing on the invoice, so Xero's total matches ours to the penny */
       if (i.labour) row('Workshop labour, ' + WS.hrsDec(i.hours) + ' hours (decimal)' + (i.outHours ? ', includes ' + WS.hrsDec(i.outHours) + ' out of hours' : ''), 1, i.labour, x.salesAccount);
-      (i.priceLines || []).forEach(function (l) { row(l.name, l.qty, l.price, x.salesAccount); });
+      (i.priceLines || []).forEach(function (l) { row(l.name, l.qty, l.price, l.xeroCode || (WS.xeroCodeFor && WS.xeroCodeFor(l)) || x.salesAccount); });
       if (i.discount) row('Contract discount', 1, -i.discount, x.salesAccount);
       (i.parts || []).forEach(function (p) {
         var rc = WS.rateFor(i.operatorId);
@@ -713,7 +714,7 @@
       '</div>' +
       '<div class="conn" style="margin-bottom:14px"><span class="bl"></span>' + esc(WS.XERO_NOTE) + '</div>' +
       '<div class="hint" style="margin-bottom:14px">The CSV export on Invoices uses these account codes and tax rate, one line per thing on the invoice, with the registration as a tracking category. ' +
-      'Import it in Xero under Business, Invoices, Import.</div>' +
+      'Import it in Xero under Business, Invoices, Import. Each price list item (a brake test, say) can have its own code on Money, Price list; ones without use the labour code.</div>' +
       '<div class="row">' +
       '<label class="f"><span class="lb">Labour account code</span><input class="in" id="xSales" value="' + esc(x.salesAccount) + '"></label>' +
       '<label class="f"><span class="lb">Parts account code</span><input class="in" id="xParts" value="' + esc(x.partsAccount) + '"></label>' +
