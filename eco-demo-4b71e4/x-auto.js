@@ -206,7 +206,7 @@
       var t = today(), now = new Date(), th = new Date(now.getTime() + 7 * 3600000), its = items(), rv = window.ECOMD.reviews().filter(function (r) { return r.st === 'waiting'; }).length;
       var el = document.createElement('div'); el.id = 'apPhone'; el.className = 'cv-phone ap-phone'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Ben\'s phone, in Thailand');
       el.innerHTML = '<button class="cv-px" data-act="apPhoneClose" aria-label="Close Ben\'s phone">' + ic('x') + '</button><div class="cv-ph ap-ph"><div class="cv-notch"></div>' +
-        '<div class="ap-sb"><span>Thailand ' + hm(th) + '</span><span>Liverpool ' + hm(now) + '</span></div>' +
+        '<div class="ap-sb"><span>Hua Hin ' + hm(th) + '</span><span>Liverpool ' + hm(now) + '</span></div>' +
         '<div class="ap-app"><div class="ap-ah"><img src="brand/eco-logo.svg" alt="Eco-Cycle"><span class="ap-badge">' + ic('sparkles') + 'Autopilot</span></div>' +
         '<div class="ap-ps"><small>Today so far</small><b>' + t.all + ' messages</b><div class="ap-pn"><span><b>' + t.auto + '</b>handled</span><span><b>' + t.tap + '</b>one tap</span><span><b>' + t.person + '</b>a person</span></div><em>' + t.pct + '% handled by Autopilot · saved about ' + t.hours + ' hours</em></div>' +
         '<div class="ap-pq"><small>Waiting for you</small>' + its.map(function (it) {
