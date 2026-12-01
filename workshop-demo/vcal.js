@@ -20,6 +20,17 @@
   }
   function setView(v) { O.vcal.view = v; try { localStorage.setItem(VIEW, v); } catch (e) { } }
 
+  /* ---------------- one customer at a time: Month, Week, List and the day planner link ---------------- */
+  var CUST = 'wsDemo:vcalCust';
+  O.vcal.cust = (function () { try { return sessionStorage.getItem(CUST) || ''; } catch (e) { return ''; } })();
+  function cust0() { if (O.vcal.cust && !WS.operator(O.vcal.cust)) setCust(''); return O.vcal.cust; }
+  function setCust(id) { O.vcal.cust = id || ''; try { if (id) sessionStorage.setItem(CUST, id); else sessionStorage.removeItem(CUST); } catch (e) { } }
+  O.vcalSetCust = setCust;
+  function opOfJob(j) { if (j.operatorId) return j.operatorId; var v = WS.vehicle(j.vehicleId); return v ? v.operatorId : ''; }
+  function dueOk(x) { var c = cust0(); return !c || (x.op ? x.op.id : x.v.operatorId) === c; }
+  function jobOk(j) { var c = cust0(); return !c || opOfJob(j) === c; }
+  O.vcalJobOk = jobOk;
+
   function chip(x, withDate) {
     return '<button type="button" class="vchip ' + (x.u || '') + (x.sched ? ' sch' : '') + '" data-vdrag="due" data-vveh="' + x.v.id + '" data-vdate="' + x.date + '" data-vkey="' + (x.key || '') + '" title="' + esc(x.v.reg + ' · ' + x.long + (x.sched ? ' booked for ' : ' due ') + WS.dateUK(x.date) + (x.op ? ' · ' + x.op.name : '')) + '">' +
       '<b>' + esc(x.v.reg) + '</b><span>' + esc(x.kind) + (x.sched ? ' · booked' : '') + (withDate ? ' · ' + esc(WS.dayLabel(x.date)) : '') + '</span></button>';
@@ -33,7 +44,7 @@
   }
   function bookedOn(iso) {
     /* every job booked for a vehicle on that day: from the office, the portal, Truckfile or a drag on this calendar */
-    return WS.state.jobs.filter(function (j) { return j.date === iso && j.vehicleId; });
+    return WS.state.jobs.filter(function (j) { return j.date === iso && j.vehicleId && jobOk(j); });
   }
 
   /* ---------------- the prompts ---------------- */
@@ -67,7 +78,7 @@
   function monthHtml() {
     var T = WS.day(0), m0 = O.vcal.month || WS.monthStart(T), m1 = WS.monthEnd(m0);
     var g0 = WS.weekStartOf(m0), g1 = WS.isoAdd(WS.weekStartOf(m1), 6);
-    var items = WS.dueBetween(g0, g1), byDay = {};
+    var items = WS.dueBetween(g0, g1).filter(dueOk), byDay = {};
     items.forEach(function (x) { (byDay[x.date] = byDay[x.date] || []).push(x); });
     var h = '<div class="vcal-grid" role="grid" aria-label="' + esc(WS.monthName(m0)) + '">' +
       DOW.map(function (d) { return '<div class="vc-dow" role="columnheader">' + d + '</div>'; }).join('');
@@ -102,7 +113,9 @@
     var v = WS.vehicle(j.vehicleId), lock = WS.jobLock ? WS.jobLock(j) : '', time = startOf(j);
     var st = j.status === 'done' ? 'Done' : j.status === 'qc' ? 'Finished, QC' : j.status === 'in_progress' ? 'In progress' : j.date < WS.day(0) ? 'Booked, not done' : 'Booked';
     var f = j.fitterId && WS.fitter ? WS.fitter(j.fitterId) : null;
-    return '<button type="button" class="vchip bk vwk' + (lock ? ' vlock' : '') + '" data-vdrag="job" data-vjob="' + j.id + '" data-vdate="' + j.date + '" title="' + esc(WS.bookingLine(j) + (lock ? ' · locked: ' + lock : '')) + '">' +
+    /* colour like the Truckfile week: green done, amber in progress, red booked or waiting */
+    var sc = j.status === 'done' || j.status === 'qc' ? ' st-done' : j.status === 'in_progress' ? ' st-prog' : ' st-wait';
+    return '<button type="button" class="vchip bk vwk' + sc + (lock ? ' vlock' : '') + '" data-vdrag="job" data-vjob="' + j.id + '" data-vdate="' + j.date + '" title="' + esc(WS.bookingLine(j) + (lock ? ' · locked: ' + lock : '')) + '">' +
       '<span class="wk1"><b>' + esc(vehId(v) || j.no) + '</b>' + (time ? '<em>' + esc(time) + '</em>' : '') + '</span>' +
       '<span class="wk2">' + esc(typeOf(j, v)) + '</span>' +
       '<span class="wk3">' + esc(j.no) + (j.orderNo ? ' · Order ' + esc(j.orderNo) : '') + '</span>' +
@@ -120,7 +133,7 @@
   }
   function weekHtml() {
     var T = WS.day(0), w0 = O.vcal.week || WS.weekStartOf(T), w1 = WS.isoAdd(w0, 6);
-    var items = WS.dueBetween(w0, w1), byDay = {};
+    var items = WS.dueBetween(w0, w1).filter(dueOk), byDay = {};
     items.forEach(function (x) { (byDay[x.date] = byDay[x.date] || []).push(x); });
     var h = '<div class="vcal-week">';
     for (var d = w0; d <= w1; d = WS.isoAdd(d, 1)) {
@@ -128,15 +141,15 @@
       h += '<div class="vw-col' + (d === T ? ' today' : '') + (cap.closed ? ' wkend' : '') + '" data-vday="' + d + '"><div class="vw-h"><button type="button" class="vc-dn wk" data-vplan="' + d + '" title="Open in the day planner">' + esc(WS.dayLabel(d)) + '</button>' +
         '<span>' + (cap.closed ? 'Closed' : WS.dur(cap.free) + ' free') + '</span></div>' +
         (list.length || bk.length ? bk.slice().sort(function (p, q) { return (startOf(p) || '99').localeCompare(startOf(q) || '99'); }).map(weekJob).join('') +
-          list.map(weekDue).join('') : '<div class="vw-none">Nothing due</div>') + '</div>';
+          list.map(weekDue).join('') : '<div class="vw-none">' + (cust0() ? 'Nothing for ' + esc(cust(cust0())) : 'Nothing due') + '</div>') + '</div>';
     }
     return h + '</div>';
   }
   function listHtml() {
-    var T = WS.day(0), end = WS.isoAdd(T, 90), items = WS.dueBetween(T, end, true), byDay = {};
+    var T = WS.day(0), end = WS.isoAdd(T, 90), items = WS.dueBetween(T, end, true).filter(dueOk), byDay = {};
     items.forEach(function (x) { (byDay[x.date] = byDay[x.date] || { due: [], jobs: [] }).due.push(x); });
     WS.state.jobs.forEach(function (j) {
-      if (!j.vehicleId || !j.date || j.date > end) return;
+      if (!j.vehicleId || !j.date || j.date > end || !jobOk(j)) return;
       if (j.date < T && (j.status === 'done' || j.date < WS.isoAdd(T, -14))) return;   // the past: only the last two weeks of unfinished bookings
       (byDay[j.date] = byDay[j.date] || { due: [], jobs: [] }).jobs.push(j);
     });
@@ -148,7 +161,7 @@
     }
     strip += '</div>';
     var days = Object.keys(byDay).sort();
-    if (!days.length) return strip + O.empty('Nothing due or booked in the next 90 days.');
+    if (!days.length) return strip + O.empty(cust0() ? 'Nothing due or booked for ' + cust(cust0()) + ' in the next 90 days.' : 'Nothing due or booked in the next 90 days.');
     var rows = days.map(function (dd) {
       var g = byDay[dd], st = WS.dueState(dd);
       return '<tr class="vl-day" data-vday="' + dd + '"><td colspan="4"><button type="button" class="vc-dn" data-vplan="' + dd + '">' + esc(WS.dayLabel(dd)) + '</button>' +
@@ -173,11 +186,65 @@
     return 'Overdue and the next 90 days';
   }
 
+  function custPicker() {
+    var c = cust0(), o = c ? WS.operator(c) : null;
+    return '<div class="vcf" id="vcCust"><button type="button" class="btn alt sm vcf-btn' + (o ? ' on' : '') + '" id="vcCustBtn" aria-haspopup="listbox" aria-expanded="false">' +
+      '<span class="vcf-l">Customer</span><b>' + esc(o ? WS.shortName(o.name) : 'All customers') + '</b><span class="vcf-c" aria-hidden="true">▾</span></button>' +
+      (o ? '<button type="button" class="vcf-x" id="vcCustX" aria-label="Show all customers" title="Show all customers">&times;</button>' : '') +
+      '<div class="vcf-pop" id="vcCustPop" hidden><input class="in" id="vcCustQ" type="search" placeholder="Search customers" autocomplete="off" spellcheck="false" aria-label="Search customers">' +
+      '<div class="vcf-list" id="vcCustList" role="listbox" aria-label="Customers"></div></div></div>';
+  }
+  function wirePicker() {
+    var btn = $('vcCustBtn'), pop = $('vcCustPop'), q = $('vcCustQ'), box = $('vcCustList');
+    if (!btn) return;
+    var T = WS.day(0), n = {}, hi = 0, rows = [];
+    WS.dueBetween(WS.isoAdd(T, -30), WS.isoAdd(T, 30), true).forEach(function (x) { var id = x.op ? x.op.id : x.v.operatorId; if (id) n[id] = (n[id] || 0) + 1; });
+    var ops = WS.state.operators.slice().sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || '')); });
+    function paint() {
+      var t = q.value.trim().toLowerCase();
+      rows = [{ id: '', name: 'All customers' }].concat(ops.filter(function (o) {
+        return !t || String(o.name || '').toLowerCase().indexOf(t) >= 0 || String(o.contact || '').toLowerCase().indexOf(t) >= 0;
+      }));
+      if (t) rows.shift();
+      if (hi >= rows.length) hi = rows.length - 1;
+      if (hi < 0) hi = 0;
+      box.innerHTML = rows.length ? rows.slice(0, 200).map(function (o, i) {
+        return '<button type="button" role="option" class="vcf-o' + (i === hi ? ' hi' : '') + (o.id === cust0() ? ' sel' : '') + '" data-vcust="' + esc(o.id) + '" aria-selected="' + (o.id === cust0()) + '">' +
+          '<span>' + esc(o.name) + '</span>' + (o.id && n[o.id] ? '<em>' + n[o.id] + ' due</em>' : '') + '</button>';
+      }).join('') : '<div class="vcf-none">No customer matches that.</div>';
+      box.querySelectorAll('[data-vcust]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); pick(b.dataset.vcust); }; });
+      var h = box.querySelector('.hi'); if (h && h.scrollIntoView) h.scrollIntoView({ block: 'nearest' });
+    }
+    function open(on) {
+      pop.hidden = !on; btn.setAttribute('aria-expanded', String(on));
+      if (on) { q.value = ''; hi = 0; paint(); setTimeout(function () { q.focus(); }, 0); document.addEventListener('pointerdown', away, true); }
+      else document.removeEventListener('pointerdown', away, true);
+    }
+    function away(e) { if (!e.target.closest || !e.target.closest('#vcCust')) open(false); }
+    function pick(id) { open(false); setCust(id); O.render(); }
+    btn.onclick = function (e) { e.stopPropagation(); open(pop.hidden); };
+    q.oninput = function () { hi = 0; paint(); };
+    q.onkeydown = function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); hi = Math.min(rows.length - 1, hi + 1); paint(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); hi = Math.max(0, hi - 1); paint(); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (rows[hi]) pick(rows[hi].id); }
+      else if (e.key === 'Escape') { e.preventDefault(); open(false); btn.focus(); }
+    };
+    if ($('vcCustX')) $('vcCustX').onclick = function (e) { e.stopPropagation(); setCust(''); O.render(); };
+  }
+  /* click an empty space on a day: Book in, with that date and the customer already filled */
+  function bookOn(d) {
+    if (d < WS.day(0)) { WS.toast(WS.dayLabel(d) + ' has gone. Pick today or a day ahead to book in.', 'bad'); return; }
+    O.bookinDraft = { date: d, op: cust0() || '' };
+    O.go('bookin');
+  }
+  O.vcalBookOn = bookOn;
+
   S.vcal = function () {
     var P = O.vcalPrompts(), v = view();
     var bookings = WS.portalBookings().filter(function (j) { return j.date >= WS.day(0); });
     return O.head('Vehicle calendar', 'Every PMI, MOT, brake test, tacho and LOLER date across the fleet',
-      '<button class="btn alt" id="vcPlan">Day planner</button>' + (O.canOverrideLog && O.canOverrideLog() ? '<button class="btn alt" id="vcOvLog">Override log</button>' : '') +
+      '<button class="btn alt" id="vcFind">Find a job</button><button class="btn alt" id="vcPlan">Day planner</button>' + (O.canOverrideLog && O.canOverrideLog() ? '<button class="btn alt" id="vcOvLog">Override log</button>' : '') +
       '<button class="btn" id="vcMail">Email customers with work due</button>') +
       '<div class="vprompts">' + P.lines.map(function (l) {
         return '<button type="button" class="vp ' + l.cls + '" data-vp="' + l.go + '"><span class="vp-k">' + esc(l.k) + '</span><span class="vp-t">' + esc(l.t) + '</span></button>';
@@ -188,20 +255,22 @@
       (bookings.length ? '<div class="card tight vbook"><div class="vops-h">Booked in by customers on the portal</div><ul>' + bookings.slice(0, 6).map(function (j) {
         return '<li data-vjob="' + j.id + '"><span class="vo-dot go"></span>' + esc(WS.bookingLine(j)) + '</li>';
       }).join('') + '</ul></div>' : '') +
-      '<div class="card vcal"><div class="vc-bar">' +
+      '<div class="card vcal"><div class="vc-bar">' + custPicker() +
       '<div class="seg" role="radiogroup" aria-label="View">' + [['month', 'Month'], ['week', 'Week'], ['list', 'List']].map(function (x) {
         return '<button type="button" role="radio" data-vview="' + x[0] + '" aria-checked="' + (v === x[0]) + '"' + (v === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>';
       }).join('') + '</div>' +
       '<div class="vc-nav">' + (v === 'list' ? '' : '<button type="button" class="btn alt sm" id="vcPrev" aria-label="Back">‹</button>') +
       '<b id="vcTitle">' + esc(navTitle()) + '</b>' +
       (v === 'list' ? '' : '<button type="button" class="btn alt sm" id="vcNext" aria-label="Forward">›</button><button type="button" class="btn alt sm" id="vcToday">Today</button>') + '</div>' +
-      '<div class="vc-key"><span><i class="bad"></i>Overdue</span><span><i class="warn"></i>Next 7 days</span><span><i></i>Later</span><span><i class="bk"></i>Booked</span><span class="vc-hint">Drag a booking or anything due onto another day</span></div></div>' +
+      '<div class="vc-key">' + (v === 'week' ? '<span><i class="st-done"></i>Done</span><span><i class="st-prog"></i>In progress</span><span><i class="st-wait"></i>Booked or waiting</span><span><i class="due"></i>Due, not booked</span><span><i class="lk"></i>Locked</span>'
+        : '<span><i class="bad"></i>Overdue</span><span><i class="warn"></i>Next 7 days</span><span><i></i>Later</span><span><i class="bk"></i>Booked</span>') + '<span class="vc-hint">Drag a booking or anything due onto another day. Click an empty space on a day to book in.</span></div></div>' +
       (v === 'month' ? monthHtml() : v === 'week' ? weekHtml() : listHtml()) + '</div>';
   };
 
   function dayModal(iso) {
-    var list = WS.dueBetween(iso, iso), bk = bookedOn(iso);
-    O.modal(WS.dayLabel(iso), '<div class="vday-list">' + list.map(function (x) { return chip(x); }).join('') + bk.map(bookedChip).join('') + '</div>');
+    var list = WS.dueBetween(iso, iso).filter(dueOk), bk = bookedOn(iso);
+    O.modal(WS.dayLabel(iso), '<div class="vday-list">' + list.map(function (x) { return chip(x); }).join('') + bk.map(bookedChip).join('') + '</div>',
+      iso >= WS.day(0) ? 'Book in on this day' : null, iso >= WS.day(0) ? function () { O.closeModal(); bookOn(iso); } : null);
     wireChips(document.querySelector('.modal'));
   }
   /* click a vehicle that is due: email the customer, call them, or open the vehicle */
@@ -215,8 +284,8 @@
     var joined = dueTx.length > 1 ? dueTx.slice(0, -1).join(', ') + ' and ' + dueTx[dueTx.length - 1] : (dueTx[0] || 'work');
     var first = String(op.contact || '').split(' ')[0] || 'there';
     var link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'portal#' + (op.id || '');
-    var body = 'Hi ' + first + ',\n\n' + v.reg + ' is due its ' + joined + '. Pick a day to send it in here: ' + link +
-      '\n\nOr just reply to this email and we will book it for you.\n\nThanks,\n' + WS.shortName(S2.name);
+    var body = 'Hi ' + first + ',\n\n' + v.reg + ' is due its ' + joined + '. ' + (window.NB ? 'Reply to this email or give us a call and we will book it in.' : 'Pick a day to send it in here: ' + link +
+      '\n\nOr just reply to this email and we will book it for you.') + '\n\nThanks,\n' + WS.shortName(S2.name);
     var m = O.modal(v.reg + ' · ' + (op.name || ''),
       '<div class="muted sm" style="margin-bottom:10px">Due: <b style="color:var(--ink)">' + esc(joined) + '</b></div>' +
       '<div class="vact"><div><b>' + esc(op.contact || '') + '</b><div class="muted sm">' + esc(op.email || '') + ' · ' + esc(op.phone || '') + '</div></div>' +
@@ -226,7 +295,8 @@
       (pmiDate ? '<div class="vact" style="margin-top:12px"><div><b>Inspection booked for ' + esc(WS.dayLabel(pmiDate)) + '</b><div class="muted sm">Every ' + (WS.pmiWeeksOf ? WS.pmiWeeksOf(v) : (v.pmiWeeks || 6)) + ' weeks. Move this one to fit the diary.</div></div>' +
         '<input class="in" type="date" id="vaMove" value="' + pmiDate + '" style="width:auto;padding:5px 8px"></div>' : '') +
       '<div class="inline" style="margin-top:4px"><button type="button" class="lnk" id="vaOpen">Open the vehicle file</button></div>',
-      'Send the email', function () {
+      window.NB && O.sendYourself ? 'Send it from my email' : 'Send the email', function () {
+        if (window.NB && O.sendYourself) { var tx = $('vaBody').value; O.closeModal(); O.sendYourself(op, v.reg + ' is due', tx); return; }
         WS.notify(op.contact + ', ' + op.name, 'Email', v.reg + ' is due', $('vaBody').value, 'message');
         WS.save();
         O.closeModal();
@@ -257,13 +327,16 @@
     wireChips();
     document.querySelectorAll('[data-vview]').forEach(function (b) { b.onclick = function () { setView(b.dataset.vview); O.render(); }; });
     document.querySelectorAll('[data-vmore]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); dayModal(b.dataset.vmore); }; });
-    // on a phone the chips are just marks: tap the day for its list
-    document.querySelectorAll('.vcal-grid .vc-day').forEach(function (c) {
-      c.onclick = function () {
-        if (window.innerWidth > 700) return;
-        if (c.querySelector('.vchip')) dayModal(c.dataset.vday);
+    /* an empty space on a day books in on that day; on a phone the chips are just marks, so a day with work opens its list */
+    document.querySelectorAll('.vcal-grid .vc-day, .vcal-week .vw-col').forEach(function (c) {
+      c.onclick = function (e) {
+        if (O.vdragJust && O.vdragJust()) return;
+        if (e.target.closest && e.target.closest('button, a, input, select, .vchip')) return;
+        if (c.classList.contains('vc-day') && window.innerWidth <= 700 && c.querySelector('.vchip')) { dayModal(c.dataset.vday); return; }
+        bookOn(c.dataset.vday);
       };
     });
+    wirePicker();
     var step = function (dir) {
       if (view() === 'month') { var d = WS.parse(O.vcal.month || WS.monthStart(T)); d.setMonth(d.getMonth() + dir); O.vcal.month = WS.monthStart(WS.iso(d)); }
       else O.vcal.week = WS.isoAdd(O.vcal.week || WS.weekStartOf(T), 7 * dir);
@@ -284,6 +357,7 @@
     });
     $('vcMail').onclick = O.vcalEmail;
     $('vcPlan').onclick = function () { O.openPlanner(WS.day(0)); };
+    $('vcFind').onclick = function () { O.findJob(); };
     if ($('vcOvLog')) $('vcOvLog').onclick = function () { O.overrideLog(); };
     document.querySelectorAll('[data-vplan]').forEach(function (b) {
       b.onclick = function (e) { e.stopPropagation(); if (O.vdragJust && O.vdragJust()) return; O.openPlanner(b.dataset.vplan); };
@@ -315,19 +389,32 @@
         op: op, n: list.length, vehicles: Object.keys(regs).length,
         subject: 'Work due on your vehicles',
         body: 'Hi ' + first + ',\n\nYour vehicle' + (parts.length > 1 ? 's ' : ' ') + joined + (parts.length > 1 ? ' are' : ' is') + ' due. ' +
-          'Pick a day to send ' + (parts.length > 1 ? 'them' : 'it') + ' in: ' + link + op.id + '\n\nThanks,\n' + WS.shortName(S2.name)
+          (window.NB ? 'Reply to this email or give us a call and we will book ' + (parts.length > 1 ? 'them' : 'it') + ' in.' : 'Pick a day to send ' + (parts.length > 1 ? 'them' : 'it') + ' in: ' + link + op.id) + '\n\nThanks,\n' + WS.shortName(S2.name)
       };
     }).sort(function (a, b) { return b.n - a.n; });
   };
   O.vcalEmail = function () {
-    var p = '14';
+    var p = '14', own = !!(window.NB && O.sendYourself);
     var m = O.modal('Email customers with work due',
-      '<div class="note" style="margin-bottom:14px"><b>Demo.</b> Nothing is sent from here. On the real system each customer gets one email from the workshop\'s own address.</div>' +
+      '<div class="note" style="margin-bottom:14px">' + (own ? esc(WS.COMING_EMAIL) + ' Press Open in my email on each one.' : '<b>Demo.</b> Nothing is sent from here. On the real system each customer gets one email from the workshop\'s own address.') + '</div>' +
       '<label class="f"><span class="lb">Work due in</span><select class="in" id="veP">' + PERIODS.map(function (x) { return '<option value="' + x[0] + '">' + esc(x[1]) + '</option>'; }).join('') + '</select></label>' +
-      '<div id="veList"></div>', 'Send', null, 'wide');
+      '<div id="veList"></div>', own ? null : 'Send', null, 'wide');
     var send = m.querySelector('[data-ok]');
     function paint() {
       var d = O.vcalDrafts(p);
+      if (own) {
+        $('veList').innerHTML = d.length ? '<div class="muted sm" style="margin-bottom:8px">' + d.length + ' email' + (d.length === 1 ? '' : 's') + ', one per customer.</div>' +
+          d.map(function (x, i) {
+            return '<div class="vemail"><div class="vem-h" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + esc(x.op.name) + '</b>' +
+              '<span class="muted sm">' + esc(x.op.contact) + ' · ' + esc(x.op.email) + '</span>' +
+              '<button type="button" class="btn sm" style="margin-left:auto" data-vemo="' + i + '">Open in my email</button></div>' +
+              '<pre class="vem-b">' + esc(x.body) + '</pre></div>';
+          }).join('') : O.empty('No customers have work due in that period.');
+        m.querySelectorAll('[data-vemo]').forEach(function (b) {
+          b.onclick = function () { var x = d[+b.dataset.vemo]; O.closeModal(); O.sendYourself(x.op, x.subject, x.body); };
+        });
+        return;
+      }
       $('veList').innerHTML = d.length ? '<div class="muted sm" style="margin-bottom:8px">' + d.length + ' email' + (d.length === 1 ? '' : 's') + ', one per customer. Untick any you do not want to send.</div>' +
         d.map(function (x, i) {
           return '<div class="vemail"><label class="vem-h"><input type="checkbox" data-vem="' + i + '" checked><b>' + esc(x.op.name) + '</b>' +

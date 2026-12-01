@@ -63,7 +63,7 @@
       date: WS.day(0), due: WS.day((o && o.terms) || 30),
       hours: q.hours, rate: q.rate, labour: q.labour, partsNet: q.partsNet,
       discount: q.discount, net: q.net, vat: q.vat, total: q.total, cost: q.cost,
-      xeroExported: '', xeroId: '', paid: '', parts: (j.parts || []).slice()
+      xeroExported: '', xeroId: '', paid: '', parts: (j.parts || []).slice(), orderNo: j.orderNo || ''
     };
     WS.state.invoices.push(inv);
     j.invoiceId = inv.id;
@@ -886,7 +886,7 @@
         '<label class="f"><span class="lb">Role</span><input class="in" id="fR" value="HGV technician"></label></div>' +
         '<div class="row"><label class="f"><span class="lb">4 digit PIN</span><input class="in" id="fP" maxlength="4"></label>' +
         '<label class="f"><span class="lb">Cost per hour</span><input class="in" id="fC" type="number" value="22"></label></div>' +
-        O.payFields({ payType: 'hour', payRate: 18 }),
+        O.payFields({ payType: 'hour' }),
         'Add them', function () {
           var nm = $('fN').value.trim();
           if (!nm) { WS.toast('Give them a name.', 'bad'); return; }

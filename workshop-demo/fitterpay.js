@@ -23,15 +23,16 @@
   function andList(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
 
   /* ---------------- pay rates ---------------- */
+  /* only the rate the office set: a fitter with no rate pays 0 here and shows "Add pay rate", never a made up number */
   WS.payOf = function (f) {
     var type = f && f.payType === 'day' ? 'day' : 'hour';
+    if (f && f.ownerUnpaid) return { type: type, rate: 0, missing: false, owner: true };   // the owner on the tools: not paid through Fitter pay
     var rate = parseFloat(f && f.payRate);
-    if (!(rate > 0)) rate = type === 'day' ? 150 : ((f && f.costRate) || 18);
-    return { type: type, rate: rate };
+    return { type: type, rate: rate > 0 ? rate : 0, missing: !(rate > 0) };
   };
   WS.payLabel = function (f) {
     var p = WS.payOf(f);
-    return WS.money(p.rate) + (p.type === 'day' ? ' a day' : ' an hour');
+    return p.owner ? 'Owner, not paid' : p.missing ? 'No pay rate yet' : WS.money(p.rate) + (p.type === 'day' ? ' a day' : ' an hour');
   };
 
   /* the two fields on the Settings edit and add a fitter boxes */
@@ -40,15 +41,14 @@
     return '<div class="row"><label class="f"><span class="lb">Paid by</span><select class="in" id="fPT">' +
       '<option value="hour"' + (p.type === 'hour' ? ' selected' : '') + '>The hour</option>' +
       '<option value="day"' + (p.type === 'day' ? ' selected' : '') + '>The day</option></select></label>' +
-      '<label class="f"><span class="lb">Pay rate £ (day or hour)</span><input class="in" id="fPR" type="number" step="0.01" min="0" value="' + f2(p.rate) + '"></label></div>';
+      '<label class="f"><span class="lb">Pay rate £ (day or hour)</span><input class="in" id="fPR" type="number" step="0.01" min="0" placeholder="Add pay rate" value="' + (p.missing ? '' : f2(p.rate)) + '"></label></div>';
   };
   O.payRead = function (f) {
     var t = $('fPT'), r = $('fPR');
     if (!t || !r) return;
     f.payType = t.value === 'day' ? 'day' : 'hour';
     var v = parseFloat(r.value);
-    if (v > 0) f.payRate = r2(v);
-    else if (!(f.payRate > 0)) f.payRate = WS.payOf(f).rate;
+    if (v > 0) f.payRate = r2(v);   // left empty: no rate yet, nothing made up
   };
 
   /* ---------------- periods ---------------- */
@@ -121,7 +121,7 @@
       var otHours = x && !x.none ? r2(x.otHours) : 0, otRate = x && !x.none ? r2(x.otRate) : 0;
       var otPay = r2(otHours * otRate), extra = x && !x.none ? r2(x.extra) : 0;
       return {
-        fitter: f, pay: pay, days: worked, hours: hours, labour: labour, basicHours: basicHours, over: over,
+        fitter: f, pay: pay, missing: pay.missing, days: worked, hours: hours, labour: labour, basicHours: basicHours, over: over,
         otRateSuggest: r2(hourly * otx), basic: basic, otHours: otHours, otRate: otRate, otPay: otPay,
         extra: extra, note: x && !x.none ? (x.note || '') : '', answered: !!x,
         total: r2(basic + otPay + extra)
@@ -143,7 +143,7 @@
       ['Fitter', 'Role', 'Paid by', 'Rate', 'Days worked', 'Hours clocked, hours (decimal)', 'Basic hours, hours (decimal)', 'Basic pay',
         'Overtime, hours (decimal)', 'Overtime rate', 'Overtime pay', 'Extras', 'Extras note', 'Total pay']];
     p.rows.forEach(function (r) {
-      rows.push([r.fitter.name, r.fitter.role, r.pay.type === 'day' ? 'Day rate' : 'Hourly', r2(r.pay.rate), r.days, r.hours,
+      rows.push([r.fitter.name, r.fitter.role, r.pay.owner ? 'Owner' : r.pay.type === 'day' ? 'Day rate' : 'Hourly', r.pay.owner ? 'Owner, not paid' : r.missing ? 'No pay rate' : r2(r.pay.rate), r.days, r.hours,
         r.basicHours, r.basic, r.otHours, r.otRate, r.otPay, r.extra, r.note, r.total]);
     });
     rows.push(['Total', '', '', '', t.days, t.hours, t.basicHours, t.basic, t.otHours, '', t.otPay, t.extra, '', t.total]);
@@ -153,7 +153,7 @@
   WS.payCsv = function (p) {
     return WS.csv(WS.payRows(p).map(function (row, i) {
       if (i < 4) return row;
-      return row.map(function (v, c) { return MONEY_COLS.indexOf(c) >= 0 && v !== '' ? f2(v) : v; });
+      return row.map(function (v, c) { return MONEY_COLS.indexOf(c) >= 0 && typeof v === 'number' ? f2(v) : v; });
     }));
   };
   function downloadCsv(p) {
@@ -219,6 +219,9 @@
       stat('Total to pay', WS.money0(t.total), 'before tax and NI', 'ok') +
       '</div>' +
 
+      (p.rows.some(function (r) { return r.missing; }) ? '<div class="flagbox" style="margin-bottom:12px">No pay rate yet for ' +
+        esc(andList(p.rows.filter(function (r) { return r.missing; }).map(function (r) { return r.fitter.name; }))) + ', so their basic pay shows as nothing. ' +
+        '<button type="button" class="lnk" data-fprate="1">Add pay rate</button></div>' : '') +
       '<div class="tablewrap scroller"><table class="tbl" id="fpTbl"><thead><tr><th>Fitter</th>' +
       '<th class="num hide-sm">Days</th><th class="num">Hours</th><th class="num hide-sm">Rate</th><th class="num hide-sm">Basic pay</th>' +
       '<th class="num hide-sm">Overtime</th><th class="num hide-sm">Extras</th><th class="num">Total</th><th class="hide-sm"></th></tr></thead><tbody>' +
@@ -234,7 +237,7 @@
           '<td class="num">' + (r.hours ? WS.hrs(r.hours) : '<span class="muted">-</span>') +
           (r.labour ? '<div class="muted sm" data-fplab="' + r.fitter.id + '">' + WS.hrs(r.labour) + ' on jobs · ' + pct(r.labour, r.hours) + '</div>' : '') +
           (r.hours && r.hours !== r.basicHours ? '<div class="muted sm hide-sm">' + WS.hrs(r.basicHours) + ' basic</div>' : '') + '</td>' +
-          '<td class="num hide-sm">' + WS.money(r.pay.rate) + '<div class="muted sm">' + (r.pay.type === 'day' ? 'a day' : 'an hour') + '</div></td>' +
+          '<td class="num hide-sm">' + (r.pay.owner ? '<span class="muted sm">Owner, not paid</span>' : r.missing ? '<button class="btn alt sm" data-fprate="1">Add pay rate</button>' : WS.money(r.pay.rate) + '<div class="muted sm">' + (r.pay.type === 'day' ? 'a day' : 'an hour') + '</div>') + '</td>' +
           '<td class="num hide-sm">' + money(r.basic) + '</td>' +
           '<td class="num hide-sm">' + otCell + '</td>' +
           '<td class="num hide-sm">' + money(r.extra) + (r.note ? '<div class="muted sm">' + esc(r.note) + '</div>' : '') + '</td>' +
@@ -283,6 +286,7 @@
       O.render();
     };
     $('fpRates').onclick = ratesModal;
+    document.querySelectorAll('[data-fprate]').forEach(function (b) { b.onclick = ratesModal; });
     $('fpCsv').onclick = function () { downloadCsv(current()); };
     var xb = $('fpXlsx');
     if (xb) xb.onclick = function () { downloadXlsx(current()); };
@@ -295,23 +299,25 @@
     });
   };
 
-  /* ---------------- pay rates ---------------- */
+  /* ---------------- pay rates (a fitter with no rate yet shows an empty box, never a made up number) ---------------- */
+  O.payRatesModal = function () { ratesModal(); };
   function ratesModal() {
     var fs = WS.state.settings.fitters;
     O.modal('Pay rates',
       '<div class="hint" style="margin-bottom:14px">Each fitter is paid by the day or by the hour, before tax. ' +
       'The rate goes on the spreadsheet for the accountant.</div>' +
-      fs.map(function (f) {
+      fs.filter(function (f) { return !f.ownerUnpaid; }).map(function (f) {
         var p = WS.payOf(f);
         return '<div class="row" style="align-items:flex-end">' +
           '<div style="flex:1 1 150px;padding-bottom:14px"><div class="b">' + esc(f.name) + '</div><div class="muted sm">' + esc(f.role) + '</div></div>' +
           '<label class="f" style="flex:1 1 120px"><span class="lb">Paid by</span><select class="in" data-prt="' + f.id + '">' +
           '<option value="hour"' + (p.type === 'hour' ? ' selected' : '') + '>The hour</option>' +
           '<option value="day"' + (p.type === 'day' ? ' selected' : '') + '>The day</option></select></label>' +
-          '<label class="f" style="flex:1 1 110px"><span class="lb">Rate £</span><input class="in" type="number" step="0.01" min="0" data-prr="' + f.id + '" value="' + f2(p.rate) + '"></label></div>';
+          '<label class="f" style="flex:1 1 110px"><span class="lb">Rate £</span><input class="in" type="number" step="0.01" min="0" data-prr="' + f.id + '" value="' + (+f.payRate > 0 ? f2(f.payRate) : '') + '" placeholder="Add pay rate"></label></div>';
       }).join(''),
       'Save the rates', function (mask) {
         var bad = [];
+        fs = fs.filter(function (f) { return !f.ownerUnpaid; });
         fs.forEach(function (f) {
           var v = parseFloat(mask.querySelector('[data-prr="' + f.id + '"]').value);
           if (!(v > 0)) bad.push(f.name);
@@ -359,7 +365,7 @@
       '<div id="fxFields"' + (yes ? '' : ' hidden') + '>' +
       '<div class="row">' +
       '<label class="f"><span class="lb">Overtime hours</span><input class="in" id="fxOtH" type="number" step="0.25" min="0" value="' + (yes ? (x.otHours || '') : (r.over ? Math.round(r.over * 4) / 4 : '')) + '" placeholder="0"></label>' +
-      '<label class="f"><span class="lb">Overtime rate per hour £</span><input class="in" id="fxOtR" type="number" step="0.01" min="0" value="' + f2(yes && x.otRate ? x.otRate : r.otRateSuggest) + '"></label></div>' +
+      '<label class="f"><span class="lb">Overtime rate per hour £</span><input class="in" id="fxOtR" type="number" step="0.01" min="0" value="' + (yes && x.otRate ? f2(x.otRate) : r.otRateSuggest ? f2(r.otRateSuggest) : '') + '"></label></div>' +
       '<div class="row">' +
       '<label class="f"><span class="lb">One off extra £ (minus for a deduction)</span><input class="in" id="fxEx" type="number" step="0.01" value="' + (yes && x.extra ? x.extra : '') + '" placeholder="0.00"></label>' +
       '<label class="f"><span class="lb">What it is for</span><input class="in" id="fxNote" value="' + esc(yes ? x.note || '' : '') + '" placeholder="Tool allowance, bonus, advance back"></label></div>' +
