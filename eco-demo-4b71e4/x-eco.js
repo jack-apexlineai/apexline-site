@@ -48,8 +48,7 @@
     }
     UI.V.home = function () {
       var html = orig.apply(this, arguments);
-      try { var k = html.indexOf('New order</button></div>', html.indexOf('<div class="xh2-head">')); if (k < 0) return html; k += 'New order</button></div>'.length; return html.slice(0, k) + flow() + html.slice(k); }
-      catch (e) { return html; }
+      return html;   /* the order flow band now opens the Live board (Jack, 1 Dec) */
     };
     /* the stopwatch: from opening an order to it being placed (partner booked, customer told, invoice raised), timed for real on screen */
     var A = UI.A, t0 = 0;
@@ -103,8 +102,9 @@
         n: { all: moves.length, done: moves.filter(function (x) { return x.st === 3; }).length, way: moves.filter(function (x) { return x.st === 2; }).length, wait: moves.filter(function (x) { return x.st === 0; }).length,
              skips: os.length, due: os.filter(function (x) { return x.due; }).length, parts: Object.keys(moves.reduce(function (a, x) { a[x.j.sup] = 1; return a; }, {})).length } };
     }
+    window.ECOBOARD = { data: function () { return boardData(); } };
     UI.V.board = function () {
-      var D = boardData(), N = D.n;
+      var D = boardData(), N = D.n, FL = flow();
       function k(n, l, s, cls) { return '<div class="card eb-k' + (cls ? ' ' + cls : '') + '"><b>' + n + '</b><span>' + l + '</span>' + (s ? '<small>' + s + '</small>' : '') + '</div>'; }
       var rows = D.moves.map(function (x) {
         var j = x.j, c = CS.cust(j.cust), su = CS.sup(j.sup), mg = j.sell - j.cost;
@@ -116,7 +116,7 @@
         return '<div class="eb-look">' + ic(l.ic) + '<span><b>' + h(l.t) + '</b><small>' + h(l.s) + '</small></span>' +
           (l.inv ? '<button class="btn sm" data-act="go" data-v="credit">' + l.b + '</button>' : '<button class="btn sm" data-act="openJob" data-id="' + h(l.id) + '">' + l.b + '</button>') + '</div>';
       }).join('') : '<div class="empty">' + ic('circle-check') + 'Nothing needs a look.</div>';
-      return '<div class="eb-kpis">' + k(N.all, 'Jobs today', N.done + ' done · ' + N.way + ' on the way') + k(N.wait, 'Waiting on a partner', N.wait ? 'chase is written' : 'all confirmed', N.wait ? 'warn' : '') +
+      return FL + '<div class="eb-kpis">' + k(N.all, 'Jobs today', N.done + ' done · ' + N.way + ' on the way') + k(N.wait, 'Waiting on a partner', N.wait ? 'chase is written' : 'all confirmed', N.wait ? 'warn' : '') +
         k(N.skips, 'Skips and units out', N.due ? N.due + ' past their hire' : 'none overdue', N.due ? 'bad' : '') + k(N.parts, 'Partners working today', 'across the country') + k(money(D.marg), 'Margin on today\'s deliveries', 'cost and price on every job', 'hero') + '</div>' +
         '<div class="eb-grid"><section class="card eb-mapc"><div class="eb-mh"><h2>' + ic('map-pin') + 'Today, across the country</h2><span class="eb-leg"><i style="background:' + COL[0] + '"></i>Waiting on partner<i style="background:' + COL[1] + '"></i>Confirmed<i style="background:' + COL[2] + '"></i>On the way<i style="background:' + COL[3] + '"></i>Done<i class="sq"></i>Skip out</span></div>' +
         '<div id="ecoMap" class="eb-map" role="img" aria-label="Map of today\'s jobs and skips on site"></div><small class="eb-note">Pins are the sites. Status comes from the partner: their WhatsApp, email or their driver\'s tap on a link. Live lorry positions need the partner\'s tracker feed.</small></section>' +
@@ -151,6 +151,23 @@
     if (window.MutationObserver) new MutationObserver(function () { if (ui.view === 'board') drawMap(); }).observe(document.getElementById('view'), { childList: true });
     setInterval(function () { if (ui.view === 'board' && !document.getElementById('layer').innerHTML && !document.activeElement.closest('#view input')) { var el = document.getElementById('ecoMap'); if (el) { UI.render(); } } }, 60000);   /* statuses follow the clock, once a minute */
 
+    /* ---------- Duty of care: each supplier's own transfer note template, used when reading their notes (Jack, 1 Dec) ---------- */
+    var TPL = [['s1', 'v3', 9, 26, ''], ['s2', 'v2', 10, 84, ''], ['s14', 'v1', 9, 190, ''], ['s7', 'v4', 11, 300, ''], ['s3', 'v2', 9, 1500, 'New layout spotted on their last note. Check the 2 fields it was unsure of.'], ['s10', 'v1', 8, 2900, '']];
+    var FIELDS = [['Waste description', 'Waste', 'Mixed construction and demolition'], ['EWC code', 'EWC', '17 09 04'], ['Container', 'Container', '8 yard skip'], ['Weight', 'Tonnes', '2.38 t'], ['Collected from', 'Site and postcode', 'Callands phase 2, WA5 9TS'], ['Carrier', 'Carrier and CBDU', 'their name and licence'], ['Taken to', 'Receiving site and permit', 'their tip and permit'], ['Date and time', 'Date', 'Mon 7 Dec, 10:42'], ['Signed', 'Both signatures', 'driver and site']];
+    var pw = UI.V.paperwork;
+    if (pw) UI.V.paperwork = function () {
+      var rows = TPL.map(function (t) { var su = CS.sup(t[0]); if (!su) return '';
+        return '<div class="tp-r' + (t[4] ? ' warn' : '') + '"><span class="tp-i">' + ic('certificate') + '</span><span class="tp-b"><b>' + h(su.name) + '</b><small>' + (t[4] ? h(t[4]) : 'Their transfer note, template ' + t[1] + ', ' + t[2] + ' fields mapped. Last note read ' + (t[3] < 60 ? t[3] + ' min' : Math.round(t[3] / 60) + ' hours') + ' ago') + '</small></span><button class="btn sm" data-act="tplOpen" data-id="' + t[0] + '">' + (t[4] ? 'Check it' : 'See the template') + '</button></div>'; }).join('');
+      return '<section class="card tp-card"><div class="hd"><h2>' + ic('certificate') + 'Each supplier\'s own transfer note</h2><span class="muted">Their note, read with their template</span></div><p class="tp-p">Every supplier\'s waste transfer note looks different. The system keeps each one\'s template, so when a note comes in it knows exactly where the EWC code, the weight, the site and the signatures are on that supplier\'s paper. Nothing gets read into the wrong box.</p>' + rows + '</section>' + pw.apply(this, arguments);
+    };
+    A.tplOpen = function (el) {
+      var su = CS.sup(el.dataset.id), t = TPL.filter(function (x) { return x[0] === el.dataset.id; })[0] || [];
+      document.getElementById('layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal wide" role="dialog" aria-label="Transfer note template"><div class="mhd"><h2>' + ic('certificate') + h(su.name) + ', transfer note template ' + (t[1] || '') + '</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div><div class="mbd">' +
+        '<p style="margin:0 0 10px;font-size:13.5px">Where each box sits on ' + h(su.name) + '\'s note, and what it is read into. Built from their first note, checked by a person, used on every note after.</p><div class="tw"><table class="t"><thead><tr><th>Their box</th><th>Read into</th><th>Example</th></tr></thead><tbody>' +
+        FIELDS.map(function (f, i) { var unsure = t[4] && (i === 3 || i === 6); return '<tr' + (unsure ? ' class="tp-uns"' : '') + '><td>' + h(f[0]) + '</td><td>' + h(f[1]) + '</td><td>' + (unsure ? '<span class="tag amber">Check: moved on their new layout</span>' : h(f[2])) + '</td></tr>'; }).join('') +
+        '</tbody></table></div><small class="muted">Sample template in the demo. Live, it is built from each supplier\'s real notes the first time one comes in, and a person checks it.</small></div><div class="mft"><button class="btn pri" data-act="close">Done</button></div></div>';
+    };
+
     /* presenter guide steps for Ben's call */
     var BUNDLE = 'Morning Ben, starting the Crosby job Monday 7am, L23 5SE: 3 loads of muck away, 40 ton of type 1 back in and a 12 yard skip please', BUNDLE_WHO = 'c10';
     function addRuns(tries) {
@@ -170,7 +187,7 @@
         }, 120);
       };
       R.ecoBoard = function () { closeAll(); A.go({ dataset: { v: 'board' } }); };
-      R.ecoFlow = function () { closeAll(); A.go({ dataset: { v: 'home' } }); var f = document.getElementById('ecoFlow'); if (f) f.scrollIntoView({ block: 'start' }); window.scrollTo(0, 0); };
+      R.ecoFlow = function () { closeAll(); A.go({ dataset: { v: 'board' } }); var f = document.getElementById('ecoFlow'); if (f) f.scrollIntoView({ block: 'start' }); window.scrollTo(0, 0); };
       G.acts = Object.keys(R);
     }
     addRuns(0);

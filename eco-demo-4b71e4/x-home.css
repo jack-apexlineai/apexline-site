@@ -65,3 +65,13 @@
 @media (max-width:1099px){.xh2-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.xh2-mid,.xh2-low{grid-template-columns:1fr}}
 @media (max-width:620px){.xh2-head h2{font-size:30px}.xh2-kpis{gap:10px}.xh2-k{padding:14px}.xh2-k b{font-size:26px}.xh2-figs b{font-size:21px}.xh2-chart{height:170px}.xh2-new{width:100%}}
 @media (prefers-reduced-motion:reduce){.xh2-ring .fg,.xh2-live i{animation:none}}
+/* Eco-Cycle Home, decluttered (1 Dec): eight numbers, then revenue and Needs a look */
+.xh2-kpis.k8{grid-template-columns:repeat(4,minmax(0,1fr))}
+.xh2-kpis.k8 .xh2-k b{font-size:30px}
+.xh2-kpis.k8 .xh2-k b i{font-style:normal;font-size:18px;color:var(--muted);font-weight:700}
+.xh2-look{padding:18px 18px 12px;display:flex;flex-direction:column}
+.xh2-looks{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.xh2-lk{display:grid;grid-template-columns:20px minmax(0,1fr) 16px;gap:10px;align-items:center;width:100%;text-align:left;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit;cursor:pointer}
+.xh2-lk:hover{border-color:var(--brand-m)}
+.xh2-lk>.ic:first-child{color:var(--bad)}
+.xh2-lk b{display:block;font-size:13px} .xh2-lk small{display:block;font-size:12px;color:var(--muted)}

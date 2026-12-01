@@ -21,7 +21,10 @@
       var paid = window.ECOPAIDIN ? window.ECOPAIDIN() : cur.l.filter(function (o) { return o.pay === 'paid'; }).reduce(function (a, o) { return a + o.sell; }, 0);
       var booked0 = all.filter(function (o) { return o.src === 'j' && o.job && o.job.log && o.job.log.some(function (l) { return now - new Date(l.at) < 86400000 && /booked|placed/i.test(l.t); }); }).length;
       var t1card = t1.filter(function (m) { var c = CS.cust(m.j.cust); return c && /card/i.test(c.terms || '') && !CS.S.invoices.some(function (i) { return i.status === 'paid' && (i.jobs || []).indexOf(m.j.id) >= 0; }); }).length;
-      return { f: f, cur: cur, prev: prev, all: all, t0: t0, t0d: t0d, t1: t1, t1w: t1w, t1o: t1o, t1sw: t1sw, unpaid: unpaid, owed: owed, wk: wk, wkRev: wkRev, paid: paid, booked0: booked0 || t0.length, t1card: t1card, now: now };
+      var td = all.filter(function (o) { return o.off === 0; }), tdRev = td.reduce(function (a, o) { return a + o.sell; }, 0);
+      var overdue = unpaid.filter(function (i) { return i.due < 0; }).reduce(function (a, i) { return a + (i.amount || 0); }, 0);
+      var qw = CS.S.quotes.filter(function (q) { return q.status === 'sent'; }), qwVal = qw.reduce(function (a, q) { return a + (q.sell || 0); }, 0);
+      return { td: td, tdRev: tdRev, overdue: overdue, qw: qw, qwVal: qwVal, f: f, cur: cur, prev: prev, all: all, t0: t0, t0d: t0d, t1: t1, t1w: t1w, t1o: t1o, t1sw: t1sw, unpaid: unpaid, owed: owed, wk: wk, wkRev: wkRev, paid: paid, booked0: booked0 || t0.length, t1card: t1card, now: now };
     }
     function chart(F) {
       var now = F.now, dom = now.getDate(), len = mlen(now), W = 760, Hh = 230, L = 8, R = 8, T = 14, B = 8;
@@ -41,6 +44,13 @@
       var r = 62, c = 2 * Math.PI * r, p = total ? done / total : 0;
       return '<div class="xh2-ring"><svg viewBox="0 0 160 160" aria-hidden="true"><circle class="bg" cx="80" cy="80" r="' + r + '"/><circle class="fg" cx="80" cy="80" r="' + r + '" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + (c * (1 - p)).toFixed(1) + '" style="--c:' + c.toFixed(1) + '"/></svg><div class="xh2-rt"><b>' + done + '<i>/' + total + '</i></b><span>jobs done</span></div></div>';
     }
+    function looks() {
+      var D = window.ECOBOARD ? window.ECOBOARD.data() : null; if (!D) return '<div class="empty">Loading</div>';
+      if (!D.looks.length) return '<div class="empty">' + ic('circle-check') + 'Nothing needs a look.</div>';
+      return '<div class="xh2-looks">' + D.looks.slice(0, 6).map(function (l) {
+        return '<button class="xh2-lk" ' + (l.inv ? 'data-act="go" data-v="credit"' : 'data-act="openJob" data-id="' + h(l.id) + '"') + '>' + ic(l.ic) + '<span><b>' + h(l.t) + '</b><small>' + h(l.s) + '</small></span>' + ic('chevron-right') + '</button>';
+      }).join('') + (D.looks.length > 6 ? '<small class="xh2-note">and ' + (D.looks.length - 6) + ' more on the Live board</small>' : '') + '</div>';
+    }
     UI.V.home = function () {
       var F = figures(), now = F.now, hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
       var dayTxt = now.toLocaleDateString('en-GB', { weekday: 'long' }) + ' ' + ord(now.getDate()) + ' ' + now.toLocaleDateString('en-GB', { month: 'long' });
@@ -49,18 +59,19 @@
       var latest = F.all.filter(function (o) { return o.off <= 7; }).sort(function (x1, y1) { return (+String(y1.id).replace(/\D/g, '')) - (+String(x1.id).replace(/\D/g, '')); }).slice(0, 5);
       function kpi(n, label, sub, cls, act) { return '<button class="card xh2-k" ' + act + '><b>' + n + '</b><span>' + label + '</span><small class="' + (cls || '') + '">' + sub + '</small></button>'; }
       return '<div class="xh2-head"><div><small class="xh2-date">' + h(dayTxt) + '</small><h2 id="greet">' + greet + ', Ben</h2>' + (needs ? '<button class="xh2-needs" data-act="go" data-v="inbox">' + ic('inbox') + needs + ' message' + (needs === 1 ? ' needs' : 's need') + ' you</button>' : '') + '</div><button class="btn pri xh2-new" data-act="newOrder">' + ic('plus') + 'New order</button></div>' +
-        '<div class="xh2-kpis">' +
-        kpi(F.t0.length, 'Jobs today', F.t0d + ' done', '', 'data-act="jobTab" data-v="live"') +
-        kpi(F.t1o.length, 'Orders tomorrow', (F.t1w ? F.t1w + ' waiting on a supplier' : 'All confirmed') + (F.t1sw ? ', plus ' + F.t1sw + ' swap' + (F.t1sw === 1 ? '' : 's') + ' and collections' : ''), F.t1w ? 'bad' : 'ok', 'data-act="xh2Dia" data-v="1"') +
-        kpi(money(F.owed, true), 'Unpaid', F.unpaid.length + ' invoice' + (F.unpaid.length === 1 ? '' : 's'), '', 'data-act="go" data-v="credit"') +
-        kpi(money(F.wkRev, true), 'Revenue: booked this week', F.wk.length + ' orders since Monday', '', 'data-act="xh2Dia" data-v="week"') + '</div>' +
+        '<div class="xh2-kpis k8">' +
+        kpi(money(F.tdRev), 'Revenue today', F.td.length + ' order' + (F.td.length === 1 ? '' : 's') + ' booked for today', '', 'data-act="xh2Dia" data-v="0"') +
+        kpi(money(F.wkRev), 'Revenue this week', F.wk.length + ' orders since Monday', '', 'data-act="xh2Dia" data-v="week"') +
+        kpi(money(F.cur.s.rev), 'Revenue this month', F.prev ? (dr >= 0 ? '+' : '-') + money(Math.abs(dr)) + ' vs this point in ' + h(F.prev.long) : F.cur.s.n + ' orders', F.prev ? (dr >= 0 ? 'ok' : 'bad') : '', 'data-act="go" data-v="trends"') +
+        kpi(money(F.cur.s.margin), 'Margin this month', (F.cur.s.rev ? Math.round(F.cur.s.margin / F.cur.s.rev * 100) : 0) + '% average', '', 'data-act="go" data-v="trends"') +
+        kpi(F.t0d + '<i>/' + F.t0.length + '</i>', 'Jobs done today', (F.t0.length - F.t0d) + ' still to go', '', 'data-act="go" data-v="board"') +
+        kpi(money(F.owed), 'Owed to you', F.overdue ? money(F.overdue) + ' overdue' : 'Nothing overdue', F.overdue ? 'bad' : 'ok', 'data-act="go" data-v="credit"') +
+        kpi(F.qw.length, 'Quotes waiting', F.qw.length ? money(F.qwVal) + ' waiting for a yes' : 'None out', '', 'data-act="go" data-v="quotes"') +
+        kpi(needs, 'Messages need you', needs ? 'Every reply already drafted' : 'All answered', '', 'data-act="go" data-v="inbox"') + '</div>' +
         '<div class="xh2-mid"><section class="card xh2-rev" id="homeChart"><div class="xh2-rh"><h3>Revenue</h3><span class="xh2-pill">' + ic('calendar') + 'This month</span></div>' +
-        '<div class="xh2-figs"><div><b>' + money(F.cur.s.rev, true) + '</b><span>booked this month · ' + F.cur.s.n + ' orders</span></div>' +
-        (F.prev ? '<div><b class="' + (dr >= 0 ? 'up' : 'down') + '">' + (dr >= 0 ? '+' : '-') + money(Math.abs(dr), true) + '</b><span>vs this point in ' + h(F.prev.long) + '</span></div>' : '') +
+        '<div class="xh2-figs">' +
         '<div><b>' + money(F.paid, true) + '</b><span>paid in this month</span></div><div><b>' + money(avg, true) + '</b><span>average order</span></div></div>' + chart(F) + '</section>' +
-        '<section class="card xh2-road" id="homeDay"><div class="xh2-rh"><h3>Today on the road</h3><button class="xh2-live" data-act="jobTab" data-v="live"><i></i>Live jobs</button></div>' + ring(F.t0d, F.t0.length) +
-        '<div class="xh2-rows"><button data-act="jobTab" data-v="live"><span>Still to do</span><b>' + (F.t0.length - F.t0d) + '</b></button><button data-act="xh2Dia" data-v="0"><span>Booked for today</span><b>' + F.t0.length + '</b></button></div>' +
-        '<small class="xh2-note">Times are the supplier\'s window. Not vehicle tracking.</small></section></div>' +
+        '<section class="card xh2-look" id="homeDay"><div class="xh2-rh"><h3>Needs a look</h3><button class="xh2-link" data-act="go" data-v="board">Live board</button></div>' + looks() + '</section></div>' +
         '<div class="xh2-low"><section class="card xh2-list"><div class="xh2-rh"><h3>Tomorrow</h3><button class="xh2-link" data-act="xh2Dia" data-v="1">Open tomorrow</button></div>' +
         '<div class="xh2-rows"><div><span>Orders</span><b>' + F.t1o.length + '</b></div><div><span>Swaps and collections</span><b>' + F.t1sw + '</b></div><div><span>Waiting on a supplier</span><b class="' + (F.t1w ? 'bad' : '') + '">' + F.t1w + '</b></div><div><span>Not paid (card customers)</span><b>' + F.t1card + '</b></div></div></section>' +
         '<section class="card xh2-list"><div class="xh2-rh"><h3>Latest orders</h3><button class="xh2-link" data-act="go" data-v="history">All orders</button></div>' +

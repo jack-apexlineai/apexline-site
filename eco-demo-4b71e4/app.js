@@ -487,17 +487,17 @@
     var s = CS.sup(id); var rates = [];
     s.services.forEach(function (k) { var r = s.rates[k];
       if (r == null) return;   // a supplier brought in from a spreadsheet has no prices until their price sheet is uploaded
-      if (k === 'skip') Object.keys(r).forEach(function (z) { rates.push([z + (z >= 20 ? ' yard RoRo' : ' yard skip'), money(r[z]), money(CS.sell('skip', r[z]))]); });
-      else if (typeof r === 'number') rates.push([S.services[k].name + ' (per load)', money(r), money(CS.sell(k, r))]);
-      else if (r.week != null) rates.push([S.services[k].name + ' (per ' + (k === 'fencing' ? 'panel per week' : 'week') + ', delivery ' + money(r.del) + ')', money(r.week, k === 'fencing'), money(CS.sell(k, r.week), k === 'fencing')]);
-      else if (r.hour) rates.push([S.services[k].name + ' (per hour, min ' + r.min + ')', money(r.hour), money(CS.sell(k, r.hour))]);
-      else if (r.m3) rates.push([S.services[k].name + ' (per m3)', money(r.m3), money(CS.sell(k, r.m3))]);
+      if (k === 'skip') Object.keys(r).forEach(function (z) { rates.push([z + (z >= 20 ? ' yard RoRo' : ' yard skip'), money(r[z]), money(CS.sell('skip', r[z])), 'skip', z, r[z]]); });
+      else if (typeof r === 'number') rates.push([S.services[k].name + ' (per load)', money(r), money(CS.sell(k, r)), k, '', r]);
+      else if (r.week != null) rates.push([S.services[k].name + ' (per ' + (k === 'fencing' ? 'panel per week' : 'week') + ', delivery ' + money(r.del) + ')', money(r.week, k === 'fencing'), money(CS.sell(k, r.week), k === 'fencing'), k, 'week', r.week]);
+      else if (r.hour) rates.push([S.services[k].name + ' (per hour, min ' + r.min + ')', money(r.hour), money(CS.sell(k, r.hour)), k, 'hour', r.hour]);
+      else if (r.m3) rates.push([S.services[k].name + ' (per m3)', money(r.m3), money(CS.sell(k, r.m3)), k, 'm3', r.m3]);
     });
     var jobs = S.jobs.filter(function (j) { return j.sup === id; });
     drawer(h(s.name), h(s.contact) + ' · ' + h(s.base) + ' · ' + h(s.phone),
       '<div class="grid g3"><div class="card kpi"><small>On time</small><b>' + s.onTime + '%</b></div><div class="card kpi"><small>Confirms in</small><b>~' + s.resp + 'm</b></div><div class="card kpi"><small>WTNs back</small><b>' + (s.wtn ? s.wtn + '%' : 'n/a') + '</b></div></div>' +
       '<div class="sec"><h3>Covers</h3><div class="chips">' + coverText(s).split(', ').map(function (a) { return '<span class="tag">' + h(a) + '</span>'; }).join(' ') + '</div></div>' +
-      '<div class="sec"><h3>Rate card and your price</h3><div class="tw"><table class="t"><thead><tr><th>Item</th><th class="r">Their rate</th><th class="r">Your price</th></tr></thead><tbody>' + (rates.length ? rates.map(function (r) { return '<tr><td>' + h(r[0]) + '</td><td class="r num">' + r[1] + '</td><td class="r num"><b>' + r[2] + '</b></td></tr>'; }).join('') : '<tr><td colspan="3" class="muted">No prices on file yet. Upload their price sheet and they show here.</td></tr>') + '</tbody></table></div></div>' +
+      '<div class="sec"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">Rate card and your price</h3><button class="btn sm" data-act="hbPrices" data-id="' + s.id + '">' + ic('download') + 'Upload price sheet</button></div><small class="muted" style="display:block;margin:-2px 0 8px">Tap any rate to change it. Your price follows your markup.</small><div class="tw"><table class="t"><thead><tr><th>Item</th><th class="r">Their rate</th><th class="r">Your price</th></tr></thead><tbody>' + (rates.length ? rates.map(function (r) { return '<tr><td>' + h(r[0]) + '</td><td class="r num"><span class="rate-in">£<input inputmode="decimal" data-rate="' + s.id + '|' + r[3] + '|' + r[4] + '" value="' + r[5] + '" aria-label="' + h(r[0]) + ' rate"></span></td><td class="r num"><b data-sellfor="' + s.id + '|' + r[3] + '|' + r[4] + '">' + r[2] + '</b></td></tr>'; }).join('') : '<tr><td colspan="3" class="muted">No prices on file yet. Upload their price sheet and they show here.</td></tr>') + '</tbody></table></div></div>' +
       '<div class="sec"><h3>Licence</h3><dl class="kv"><dt>Carrier number</dt><dd>' + h(s.cbdu) + '</dd><dt>Expires</dt><dd>' + (s.licExp != null ? CS.fmtDay(s.licExp) : 'n/a') + ' ' + licTag(s) + '</dd></dl></div>' +
       supDocs(s) +
       '<div class="sec"><h3>Live jobs with them</h3>' + (jobs.filter(function (j) { return j.status !== 'done'; }).map(function (j) { return '<div class="rowline"><div class="bd"><b>' + j.id + ', ' + h(CS.jobDesc(j)) + '</b><small>' + h(CS.cust(j.cust).name) + ' · ' + CS.fmtDay(j.day) + '</small></div>' + stTag(j.status) + '</div>'; }).join('') || '<span class="muted">None right now.</span>') + '</div>',

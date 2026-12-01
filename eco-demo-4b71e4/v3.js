@@ -439,7 +439,7 @@
     var f = fnd(), pc = f.pc.trim(), it = X2.itemOf({ svc: f.svc, size: f.size });
     if (pc.length < 2) return '<div class="card"><div class="empty">' + ic('map-pin') + 'Type a postcode, or just the first half, like WA5.</div></div>';
     var r0 = CS.lookup(pc, it), held = window.ECOOB ? window.ECOOB.findHeld(r0.held) : '', r = r0.map(function (x) { x.c = card(x.sup); return x; });
-    if (!r.length) return '<div class="card"><div class="empty">' + ic('alert') + 'No supplier on file ' + (held ? 'who can be booked ' : '') + 'covers ' + h(CS.outward(pc)) + ' for ' + h(CS.svc(f.svc).name.toLowerCase()) + '. <button class="btn sm" data-act="addSup" style="margin-left:8px">' + ic('plus') + 'Add a supplier</button></div></div>' + held;
+    if (!r.length) return '<div class="card"><div class="empty">' + ic('alert') + 'No supplier on file ' + (held ? 'who can be booked ' : '') + 'covers ' + h(CS.outward(pc)) + ' for ' + h(CS.svc(f.svc).name.toLowerCase()) + '.</div><div class="wf-cta"><button class="btn pri" data-act="webFind">' + ic('search') + 'Search for suppliers near ' + h(CS.outward(pc)) + '</button><small>Searches the web, reads their reviews and ranks the best local firms for this job.</small><button class="btn sm" data-act="addSup">' + ic('plus') + 'Add one you know</button></div><div id="wfOut">' + (window.ECOWF ? window.ECOWF.html(pc) : '') + '</div></div>' + held;
     var best = r[0].sup.id;
     if (f.sort === 'price') r.sort(function (a, b) { return a.cost - b.cost; });
     if (f.sort === 'reliable') r.sort(function (a, b) { return b.c.score - a.c.score; });

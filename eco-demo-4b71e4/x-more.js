@@ -361,13 +361,13 @@
       toast('Digital waste report downloaded, ' + plural(dwtRows().length, 'record') + '.', 'download');
     };
     A.xmDefra = function () {
-      modal('Send to Defra', ic('shield-check') + ' Send to Defra', '<p style="margin:0 0 10px;font-size:14px;line-height:1.45">' + plural(dwtRows().length, 'waste record') + ' ready, in the format Defra\'s digital waste tracking service asks for.</p>' +
-        '<ul class="xm-done"><li>' + ic('circle-check') + '<span>Download the report and upload it to Defra\'s service, ready now</span></li><li>' + ic('clock') + '<span>Straight from here to Defra, one button, switched on when digital waste tracking applies to brokers</span></li></ul>' +
-        '<p class="muted" style="font-size:12.5px;margin:10px 0 0">ApexLine is registered with Defra as a software provider for digital waste tracking.</p>',
+      modal('Digital waste tracking report', ic('shield-check') + ' Digital waste tracking report', '<p style="margin:0 0 10px;font-size:14px;line-height:1.45">' + plural(dwtRows().length, 'waste record') + ' ready, in Defra\'s digital waste tracking format, built from your waste transfer notes.</p>' +
+        '<ul class="xm-done"><li>' + ic('circle-check') + '<span>Download the report and upload it to Defra\'s service, ready now</span></li><li>' + ic('clock') + '<span>Sending it straight to Defra\'s service from here, once digital waste tracking applies to brokers</span></li></ul>' +
+        '<p class="muted" style="font-size:12.5px;margin:10px 0 0">You broker, so there is no tip of your own: every figure comes from the transfer notes your suppliers send back, read with each supplier\'s own template.</p>',
         '<button class="btn" data-act="close">Close</button><span class="sp"></span><button class="btn pri" data-act="xmDwt">' + ic('download') + 'Download the report</button>');
     };
     if (V.reports) { var rep0 = V.reports; V.reports = function () {
-      return '<div class="card xm-dwt"><div><b>' + ic('shield-check') + 'Digital waste tracking</b><small>Every load you broker, ready for Defra\'s digital waste tracking.</small></div><span class="sp"></span><button class="btn" data-act="xmDwt" id="xmDwtBtn">' + ic('download') + 'Download digital waste report</button><button class="btn pri" data-act="xmDefra">' + ic('shield-check') + 'Send to Defra</button></div>' + rep0.apply(this, arguments);
+      return '<div class="card xm-dwt"><div><b>' + ic('shield-check') + 'Digital waste tracking</b><small>Every load you broker, in Defra\'s digital waste tracking format, built from your suppliers\' waste transfer notes.</small></div><span class="sp"></span><button class="btn" data-act="xmDwt" id="xmDwtBtn">' + ic('download') + 'Download digital waste report</button><button class="btn pri" data-act="xmDefra">' + ic('shield-check') + 'Defra tracking report</button></div>' + rep0.apply(this, arguments);
     }; }
 
     /* ---------- add a supplier: everything the office needs to send them work ---------- */
