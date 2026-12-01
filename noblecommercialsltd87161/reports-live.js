@@ -237,7 +237,7 @@
     return { labour: (src.labour + src.fixed) * k, parts: src.partsNet * k - partsCost(src.parts), invoiced: !!inv };
   }
   function days(from, to) { var out = []; for (var d = from; d <= to && out.length < 400; d = WS.isoAdd(d, 1)) out.push(d); return out; }
-  function hasRate(f) { return +f.payRate > 0; }
+  function hasRate(f) { return +f.payRate > 0 || !!f.ownerUnpaid; }   // the owner on the tools counts at no pay cost
 
   O.profitData = function (kind) {
     var p = periodDates(kind), st = WS.state, set = st.settings, F = set.fitters, D = days(p.from, p.to);
@@ -334,7 +334,7 @@
         return '<tr><td class="b">' + esc(r.f.name) + '<div class="muted sm">' + esc(r.f.role || '') + '</div></td><td class="num">' + r.jobsN + '</td>' +
           '<td class="num">' + WS.hrs(r.hours) + (r.over ? '<div class="muted sm">' + WS.hrs(r.over) + ' over</div>' : '') + '</td>' +
           '<td class="num">' + WS.money(r.labour) + '</td><td class="num">' + WS.money(r.parts) + '</td>' +
-          '<td class="num">' + (r.payMissing ? '<button type="button" class="btn alt sm" data-pfrate="' + r.f.id + '">Add pay rate</button>' : WS.money(r.pay) + (r.extras ? '<div class="muted sm">incl. ' + WS.money(r.extras) + ' added</div>' : '')) + '</td>' +
+          '<td class="num">' + (r.f.ownerUnpaid ? '<span class="muted sm">Owner, not paid</span>' : r.payMissing ? '<button type="button" class="btn alt sm" data-pfrate="' + r.f.id + '">Add pay rate</button>' : WS.money(r.pay) + (r.extras ? '<div class="muted sm">incl. ' + WS.money(r.extras) + ' added</div>' : '')) + '</td>' +
           '<td class="num b"' + (r.payMissing ? '' : ' style="color:' + (r.profit >= 0 ? 'var(--ok)' : 'var(--bad)') + '"') + '>' + (r.payMissing ? '<span class="muted">-</span>' : WS.money(r.profit)) + '</td>' +
           '<td class="num hide-sm">' + (r.notInv ? WS.money(r.notInv) : '-') + '</td></tr>';
       }).join('') : '<tr><td colspan="8">' + empty('No fitters yet.') + '</td></tr>') + '</tbody></table></div>' +
@@ -354,7 +354,7 @@
     $('pfCsv').onclick = function () {
       var d = O.profitData(O.profitPeriod);
       var rows = [['Profit per fitter', d.from, d.to], [], ['Fitter', 'Jobs', 'Hours (decimal)', 'Overtime hours (decimal)', 'Labour billed', 'Parts margin', 'Pay', 'Profit', 'Not invoiced yet']];
-      d.rows.forEach(function (r) { rows.push([r.f.name, r.jobsN, r2(r.hours), r2(r.over), r.labour, r.parts, r.payMissing ? 'No pay rate' : r.pay, r.payMissing ? '' : r.profit, r.notInv]); });
+      d.rows.forEach(function (r) { rows.push([r.f.name, r.jobsN, r2(r.hours), r2(r.over), r.labour, r.parts, r.f.ownerUnpaid ? 'Owner, not paid' : r.payMissing ? 'No pay rate' : r.pay, r.payMissing ? '' : r.profit, r.notInv]); });
       if (d.days.length > 1) {
         rows.push([], ['Day by day', 'Fitter', 'Labour billed', 'Parts margin', 'Pay', 'Profit']);
         d.days.forEach(function (x) { d.rows.forEach(function (r) { var c = r.day[x]; if (c && (c.billed || c.pay)) rows.push([x, r.f.name, r2(c.labour), r2(c.parts), r.payMissing ? 'No pay rate' : r2(c.pay), r.payMissing ? '' : c.profit]); }); });
