@@ -10,12 +10,14 @@
 <link rel="manifest" href="fitter.webmanifest">
 <link rel="apple-touch-icon" href="brand/noble-badge.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Noble Fitter">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css?v=44">
-<link rel="stylesheet" href="live.css?v=18">
+<link rel="stylesheet" href="live.css?v=20">
 </head>
 <body>
 <div id="app" hidden>
@@ -38,7 +40,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="live.js?v=9"></script>
 <script>
-NB.start('fitter', ['forms.js?v=2', 'fitter.js?v=27']);
+NB.start('fitter', ['forms.js?v=2', 'fitter.js?v=28']);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
 </script>
 </body>

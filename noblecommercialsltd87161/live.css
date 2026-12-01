@@ -192,3 +192,9 @@ input.in[type=date]::-webkit-date-and-time-value,input.in[type=time]::-webkit-da
 .bf-tog{margin:0 0 12px}
 .bf-tog button{padding:6px 12px;font-size:13px}
 .bf-board .jcard.bf-fin{opacity:.72}
+
+/* fitter app: very long words (a model name with no spaces, a pasted note) wrap instead of widening the screen */
+#fview,#fview .card,#fview .fjob,.mask .modal{overflow-wrap:anywhere;word-break:break-word}
+#fview .inline>*,#fview .r1>*,#fview .r2>*{min-width:0}
+#fview textarea.in{max-width:100%}
+.tc-row{align-items:flex-end}

@@ -910,7 +910,7 @@
   function tachoNA(i, v) { var h = i.header || {}; return h.tachoNA != null ? !!h.tachoNA : !!(WS.isTrailer && WS.isTrailer(v)); }
   function tachoHtml(i, v, locked) {
     var h = i.header, na = tachoNA(i, v), dis = locked || na ? ' disabled' : '';
-    return '<div class="row">' +
+    return '<div class="row tc-row">' +
       '<label class="f"><span class="lb">Tacho calibration date (from the plaque)</span><input class="in" type="date" id="iTc" value="' + esc(h.tachoCal || v.tachoCal || '') + '"' + dis + '></label>' +
       '<label class="f"><span class="lb">Tacho next due</span><input class="in" type="date" id="iTn" value="' + esc(h.tachoNext || v.tacho || '') + '"' + dis + '></label>' +
       '</div><label class="inline sm" style="gap:8px;margin-top:-4px"><input type="checkbox" id="iTna"' + (na ? ' checked' : '') + (locked ? ' disabled' : '') + '> No tachograph on this vehicle (N/A)</label>';
