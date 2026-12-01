@@ -27,11 +27,11 @@
     var h = c0.apply(this, arguments);
     if (!O.customerId || !canUsers()) return h;
     return h + '<div class="card" id="cpCard"><div class="ch"><h2>Customer portal</h2></div>' +
-      '<div class="hint" style="margin-bottom:10px">Logins for this firm. Each one sees only this firm\'s lorries, jobs, extra work and invoices, and can book in and report problems. Portal address: <b>' + esc(O.portalUrl()) + '</b></div>' +
+      '<div class="hint" style="margin-bottom:10px">One login for this firm. It sees only this firm\'s lorries, jobs, extra work and invoices, and can book in and report problems. Portal address: <b>' + esc(O.portalUrl()) + '</b></div>' +
       '<div id="cpList"><div class="muted sm">Loading...</div></div>' +
-      '<div class="row" style="margin-top:10px"><label class="f"><span class="lb">Their name</span><input class="in" id="cpName" placeholder="Who it is for, like Tess Ray"></label>' +
-      '<label class="f"><span class="lb">Username</span><input class="in" id="cpUser" autocapitalize="none" spellcheck="false" placeholder="like acme.tess"></label></div>' +
-      '<button class="btn" id="cpAdd">Add a login</button></div>';
+      '<div id="cpNew" hidden><div class="row" style="margin-top:10px"><label class="f"><span class="lb">Who looks after it at their end (optional)</span><input class="in" id="cpName" placeholder="like Tess Ray"></label>' +
+      '<label class="f"><span class="lb">Username</span><input class="in" id="cpUser" autocapitalize="none" spellcheck="false" placeholder="like acme.haulage"></label></div>' +
+      '<button class="btn" id="cpAdd">Make their portal login</button></div></div>';
   };
   function paintLogins(o) {
     var box = $('cpList'); if (!box) return;
@@ -44,7 +44,8 @@
           return '<tr><td><b>' + esc(l.username) + '</b><div class="muted sm">' + esc(l.name || '') + '</div></td><td>' + st + '</td><td class="hide-sm">' + esc(l.last_login ? WS.whenUK(l.last_login) : 'never') + '</td>' +
             '<td class="num"><button class="btn alt sm" data-cpr="' + esc(l.login_id) + '" data-cpu="' + esc(l.username) + '">New PIN</button> ' +
             '<button class="btn alt sm" data-cpo="' + esc(l.login_id) + '" data-on="' + (l.active ? '0' : '1') + '">' + (l.active ? 'Switch off' : 'Switch on') + '</button></td></tr>';
-        }).join('') + '</tbody></table></div>' : '<div class="muted sm">No logins yet.</div>';
+        }).join('') + '</tbody></table></div>' : '<div class="muted sm">No portal login yet.</div>';
+      if ($('cpNew')) $('cpNew').hidden = r.logins.length > 0;   // one login per customer firm
       box.querySelectorAll('[data-cpr]').forEach(function (b) {
         b.onclick = function () {
           if (!confirm('Give ' + b.dataset.cpu + ' a new starting PIN? Their old PIN stops working.')) return;
@@ -74,11 +75,11 @@
     var o = O.customerId && WS.operator(O.customerId);
     if (!o || !$('cpCard')) return;
     paintLogins(o);
+    $('cpUser').value = String(o.name || '').toLowerCase().replace(/\b(ltd|limited|plc|llp|uk|the)\b/g, '').replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 40);
     $('cpName').oninput = function () {
       var u = $('cpUser');
       if (u.dataset.touched) return;
-      var n = this.value.trim().toLowerCase().split(/\s+/)[0] || '';
-      u.value = (String(o.name || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) + (n ? '.' + n.replace(/[^a-z0-9]/g, '') : '')).slice(0, 40);
+      u.value = String(o.name || '').toLowerCase().replace(/\b(ltd|limited|plc|llp|uk|the)\b/g, '').replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 40);
     };
     $('cpUser').oninput = function () { this.dataset.touched = '1'; };
     $('cpAdd').onclick = function () {
