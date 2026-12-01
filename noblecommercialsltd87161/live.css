@@ -167,3 +167,10 @@ body.paylock .payzone td:not(:first-child) *, body.paylock .payzone input{pointe
 .row>.f,.row>label.f,.row>div.f{min-width:0}
 input.in[type=date],input.in[type=time],input.in[type=datetime-local],input.in[type=month]{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;min-height:44px;text-align:left}
 input.in[type=date]::-webkit-date-and-time-value,input.in[type=time]::-webkit-date-and-time-value{text-align:left;margin:0}
+
+/* inspection report: two signatures (reportsign.js) */
+.rs-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.rs-box{border:1px solid var(--line);border-radius:12px;padding:10px 12px;break-inside:avoid}
+.rs-sig{display:block;height:56px;max-width:100%;object-fit:contain;margin:6px 0;background:#fff;border-radius:6px}
+.rs-typed{font-style:italic;font-size:20px;line-height:56px;color:var(--ink)}
+.rs-none{line-height:56px;color:var(--muted);font-size:13px}
