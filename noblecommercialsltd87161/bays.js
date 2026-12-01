@@ -15,7 +15,7 @@
   function motBays() { return st().motBays || (st().motBays = bays().filter(function (b) { return /mot/i.test(b); })); }
   function me() { return (WS.me && WS.me()) || {}; }
   function canEdit() { var u = me(); return !!(u.owner || (u.perms && u.perms.users)); }
-  function openJobsIn(b) { return WS.state.jobs.filter(function (j) { return j.bay === b && j.status !== 'done'; }); }
+  function openJobsIn(b) { return WS.state.jobs.filter(function (j) { return j.bay === b && j.status !== 'done' && j.status !== 'hold' && j.status !== 'cancelled'; }); }
   function who() { return me().first || 'Office'; }
 
   /* every bay a job can go in, plus the van for roadside work */

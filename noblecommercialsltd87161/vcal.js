@@ -124,7 +124,7 @@
   }
   function weekDue(x) {
     var ty = (WS.DUE_JOB && WS.DUE_JOB[x.key]) || x.kind;
-    var bj = WS.state.jobs.filter(function (j) { return j.vehicleId === x.v.id && j.status !== 'done' && (j.type === ty || (x.key === 'annualTest' && /MOT/.test(j.type))); })[0];
+    var bj = WS.state.jobs.filter(function (j) { return j.vehicleId === x.v.id && j.status !== 'done' && j.status !== 'hold' && j.status !== 'cancelled' && (j.type === ty || (x.key === 'annualTest' && /MOT/.test(j.type))); })[0];
     return '<button type="button" class="vchip vwk ' + (x.u || '') + (x.sched ? ' sch' : '') + '" data-vdrag="due" data-vveh="' + x.v.id + '" data-vdate="' + x.date + '" data-vkey="' + (x.key || '') + '" title="' + esc(x.v.reg + ' · ' + x.long + ' due ' + WS.dateUK(x.date) + (x.op ? ' · ' + x.op.name : '')) + '">' +
       '<span class="wk1"><b>' + esc(vehId(x.v)) + '</b></span>' +
       '<span class="wk2">' + esc(x.kind) + ' due</span>' +
