@@ -115,3 +115,9 @@ body.paylock .payzone td:not(:first-child) *, body.paylock .payzone input{pointe
 .hold-strip summary{cursor:pointer;padding:4px 2px}
 .hold-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--line)}
 .hold-r .m{flex:1 1 220px;min-width:0}
+/* inspection report: two signatures (reportsign.js) */
+.rs-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.rs-box{border:1px solid var(--line);border-radius:12px;padding:10px 12px;break-inside:avoid}
+.rs-sig{display:block;height:56px;max-width:100%;object-fit:contain;margin:6px 0;background:#fff;border-radius:6px}
+.rs-typed{font-style:italic;font-size:20px;line-height:56px;color:var(--ink)}
+.rs-none{line-height:56px;color:var(--muted);font-size:13px}
