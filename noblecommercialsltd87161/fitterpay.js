@@ -1,7 +1,8 @@
 /* Fitter pay: hours off the clock, each fitter's day or hourly rate, overtime and
    extras, and one spreadsheet for the accountant. Pick a period, answer the overtime
    and extras question for each fitter, say who gets it, send.
-   Sending is simulated in the demo. In the real system it goes through the email service.
+   Live: nothing is sent by the system yet. The last step downloads the spreadsheet and opens the user's own
+   email to the accountant, ready to attach and send. Sending straight from the system comes with the email set-up.
    Loaded before office3.js, which boots the app. */
 (function () {
   var $ = WS.$, esc = WS.esc, O = WS.O;
@@ -182,7 +183,7 @@
   function savedTo() {
     var a = null;
     try { a = JSON.parse(localStorage.getItem(TO_KEY) || 'null'); } catch (e) { }
-    return Array.isArray(a) && a.length ? a.slice(0, 3) : [DEFAULT_TO];
+    return Array.isArray(a) && a.length ? a.slice(0, 3) : window.NB ? [] : [DEFAULT_TO];   // live: no made up accountant address
   }
   function saveTo(list) { try { localStorage.setItem(TO_KEY, JSON.stringify(list.slice(0, 3))); } catch (e) { } }
   function emailOk(e) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e); }
@@ -433,7 +434,7 @@
       labels.map(function (l, n) {
         return '<label class="f"><span class="lb">' + esc(l) + (n ? ' (optional)' : '') + '</span>' +
           '<input class="in" type="email" data-to="' + n + '" autocomplete="off" value="' + esc(list[n] || '') + '"' +
-          (n ? '' : ' placeholder="' + DEFAULT_TO + '"') + '></label>';
+          (n ? '' : ' placeholder="' + (window.NB ? 'Your accountant\'s email' : DEFAULT_TO) + '"') + '></label>';
       }).join('');
     var mask = O.modal('Send fitter pay', body, 'Next: check and send', function () {
       var to = [], bad = '';
@@ -472,7 +473,16 @@
     var extra = '<button class="btn alt" id="rvBack">Back</button>' +
       '<button class="btn alt" id="rvCsv">Download spreadsheet</button>' +
       (OFFER_XLSX ? '<button class="btn alt" id="rvXlsx">Excel</button>' : '');
-    var mask = O.modal('Send fitter pay', body, 'Send to accountant', function () {
+    var mask = O.modal('Send fitter pay', body, window.NB ? 'Download and open my email' : 'Send to accountant', function () {
+      if (window.NB) {
+        downloadCsv(p);
+        var a = document.createElement('a');
+        a.href = (WS.mailto || function (t, s, b) { return 'mailto:' + t + '?subject=' + encodeURIComponent(s) + '&body=' + encodeURIComponent(b); })(to.join(','),
+          WS.state.settings.name + ': fitter pay, ' + periodLabel(p), 'Hi,\n\nFitter pay for ' + periodLabel(p) + ' is attached (' + file + ').\n\nThanks,\n' + WS.shortName(WS.state.settings.name));
+        document.body.appendChild(a); a.click(); a.remove();
+        sent(p, to, file);
+        return;
+      }
       var b = mask.querySelector('[data-ok]');
       b.disabled = true; b.textContent = 'Sending...';
       setTimeout(function () { sent(p, to, file); }, 700);
@@ -491,13 +501,13 @@
     WS.save();
     O.closeModal();
     if (O.screen === 'money' || O.screen === 'fitterpay') O.render();
-    var msg = 'Sent to ' + andList(to) + ' with ' + file + ' attached.';
-    O.modal('Sent',
+    var msg = window.NB ? 'Spreadsheet downloaded and your email opened to ' + andList(to) + '. Attach ' + file + ' and press send.' : 'Sent to ' + andList(to) + ' with ' + file + ' attached.';
+    O.modal(window.NB ? 'Ready to send' : 'Sent',
       stepsBar(4) +
       '<div class="note" id="fpDone"><b>' + esc(msg) + '</b></div>' +
       '<div class="hint" style="margin-top:12px">' + plural(p.rows.length, 'fitter', 'fitters') + ', ' + WS.money(p.totals.total) + ' in total for ' +
       esc(periodLabel(p)) + '. It is in the Sent list on this screen.</div>' +
-      '<div class="hint" style="margin-top:8px">Logged here. Sending by email switches on with your email set-up: until then download the spreadsheet and send it yourself.</div>');
+      '<div class="hint" style="margin-top:8px">' + (window.NB ? 'Sending straight from the system is coming. Until then it goes from your own email.' : 'Logged here. Sending by email switches on with your email set-up: until then download the spreadsheet and send it yourself.') + '</div>');
     WS.toast(msg, 'ok');
   }
 })();

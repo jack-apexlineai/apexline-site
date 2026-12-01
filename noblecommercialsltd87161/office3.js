@@ -309,7 +309,7 @@
         made++;
       });
       WS.save(); O.render();
-      WS.toast(made + ' purchase order' + (made > 1 ? 's' : '') + ' raised and sent to the suppliers.', 'ok');
+      WS.toast(made + ' purchase order' + (made > 1 ? 's' : '') + (window.NB ? ' raised. Send each one to the supplier yourself: supplier emails from the system are coming.' : ' raised and sent to the suppliers.'), 'ok');
     };
     $('stExp').onclick = function () {
       var rows = [['Part', 'Number', 'Bin', 'In stock', 'Minimum', 'On order', 'Cost', 'Value', 'Supplier']];
@@ -403,7 +403,8 @@
       };
     });
     var rm = $('cRemind');
-    if (rm) rm.onclick = function () {
+    if (rm && window.NB && O.vcalEmail) rm.onclick = function () { O.vcalEmail(); };   // one email per customer, sent from your own email
+    else if (rm) rm.onclick = function () {
       var soon = WS.dueItems(14);
       var byOp = {};
       soon.forEach(function (i) { (byOp[i.vehicle.operatorId] = byOp[i.vehicle.operatorId] || []).push(i); });
@@ -710,12 +711,13 @@
       }).join('') + '</tbody></table></div></div>' +
 
       '<div class="card"><div class="ch"><h2>How customers hear from you</h2></div>' +
+      (window.NB ? '<div class="hint">' + esc(WS.COMING_EMAIL || 'Coming: messages sent straight from your own email address.') + '</div></div>' :
       '<div class="hint" style="margin-bottom:12px">Pick the ways the system tells operators about ready vehicles, extra work and compliance dates.</div>' +
       '<div class="seg">' +
       '<button class="nb' + (st.notify.whatsapp ? ' on' : '') + '" data-nb="whatsapp">WhatsApp</button>' +
       '<button class="nb' + (st.notify.sms ? ' on' : '') + '" data-nb="sms">Text message</button>' +
       '<button class="nb' + (st.notify.email ? ' on' : '') + '" data-nb="email">Email</button>' +
-      '</div></div>' +
+      '</div></div>') +
 
 
 
@@ -873,12 +875,6 @@
       };
     });
 
-    if ($('sReset')) $('sReset').onclick = function () {
-      if (!confirm('Reset the demo back to the sample data?')) return;
-      WS.reset();
-      WS.resetLooks();
-      location.reload();
-    };
   };
 
   /* off we go */

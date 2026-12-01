@@ -1,5 +1,6 @@
-/* Shared state, theme, toasts and formatting for the workshop demo.
-   Everything lives in this browser. Nothing is sent anywhere. */
+/* Shared state, theme, toasts and formatting for the workshop system.
+   Noble live: live.js loads after this file and replaces load, save, reset and the top bar, so the state is the
+   workshop's own database (synced, offline queue) and there is no demo reset or sample data. */
 
 var WS = window.WS || {};
 WS.KEY = 'noble:state';
@@ -28,6 +29,7 @@ WS.load = function () {
 };
 
 WS.reset = function (quiet) {
+  if (window.NB) { WS.toast('This is the live system: there is no reset.', 'bad'); return WS.state; }   // never on live
   var s = WS.seed();
   s.v = WS.SEED_V;
   s.seedDay = WS.day(0);
@@ -930,6 +932,7 @@ WS.listen = function (onText, onEnd) {
 
 /* ---------- demo banner ---------- */
 WS.banner = function (extraHtml) {
+  if (window.NB) return null;   // live: live.js draws its own bar, never the demo one
   var b = WS.el('div', 'dbar');
   // left: the demo only controls in their own small group. right: the app's own controls, then the theme
   b.innerHTML = '<span class="dgrp" role="group" aria-label="Demo controls"><span class="dlab"><span class="dot"></span>Demo</span>' +

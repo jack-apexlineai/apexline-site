@@ -35,7 +35,7 @@
     if (WS.wording) return WS.wording('pmi', { first: first, reg: v.reg, date: WS.parse(date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) });
     return 'Hi ' + first + ',\n\n' + v.reg + ' is due its safety inspection on ' +
       WS.parse(date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) +
-      '. It is booked in with us for that day. If you need to move it, just reply or change it on your portal.\n\nThanks,\n' + WS.shortName(S2.name);
+      '. It is booked in with us for that day. If you need to move it, just reply' + (window.NB ? '' : ' or change it on your portal') + '.\n\nThanks,\n' + WS.shortName(S2.name);
   }
 
   function schedHtml(v) {
@@ -51,10 +51,11 @@
         return '<div class="sched-row"><span class="muted sm" style="width:58px">' + (s.k === 0 ? 'Next' : 'Then') + '</span>' +
           '<input class="in" type="date" data-vsk="' + s.k + '" value="' + s.date + '" style="width:auto;padding:5px 8px">' +
           (s.k === 0 && st ? WS.O.pill(st.short, st.cls) : s.moved ? '<span class="chip">moved</span>' : '') +
-          (on ? '<span class="muted sm right">email ' + esc(WS.dateShort(addDays(s.date, -7))) + '</span>' : '') + '</div>';
+          (on ? '<span class="muted sm right">' + (window.NB ? 'remind ' : 'email ') + esc(WS.dateShort(addDays(s.date, -7))) + '</span>' : '') + '</div>';
       }).join('') + '</div>' : '<div class="muted sm">Set the next inspection date to start the schedule.</div>') +
       '<label class="inline sm" style="gap:8px;margin-top:10px"><input type="checkbox" id="vsR"' + (on ? ' checked' : '') + '> Email ' +
-      esc(op.contact || 'the customer') + ' ' + (WS.reminderDays ? WS.reminderDays() : 7) + ' days before each one (' + esc(op.email || '') + ')</label>' +
+      esc(op.contact || 'the customer') + ' ' + (WS.reminderDays ? WS.reminderDays() : 7) + ' days before each one (' + esc(op.email || '') + ')' +
+      (window.NB ? '. Automatic sending is coming: for now it shows on the vehicle calendar for you to send.' : '') + '</label>' +
       (on && list.length ? ' <button type="button" class="lnk sm" id="vsPrev">See the email</button>' : '') +
       '</div>';
   }
@@ -79,6 +80,7 @@
     var pv = $('vsPrev');
     if (pv) pv.onclick = function () {
       var op = WS.operator(v.operatorId) || {}, s = WS.pmiSchedule(v, 1)[0];
+      if (window.NB && O.sendYourself) { O.sendYourself(op, v.reg + ' inspection ' + WS.dateShort(s.date), emailText(v, op, s.date)); return; }
       WS.toast('Sent ' + WS.dateShort(addDays(s.date, -7)) + ' to ' + op.email + ': ' + emailText(v, op, s.date).split('\n\n')[1], 'ok');
     };
   }
@@ -112,8 +114,9 @@
   if (vc0) S.vcal = function () {
     var html = vc0.apply(this, arguments), T = WS.day(0);
     var list = WS.autoReminders(T, addDays(T, 13));
-    var card = '<div class="card tight vbook" id="autoRem"><div class="vops-h">Automatic reminders, next 14 days</div>' +
-      '<div class="muted sm" style="margin:-2px 0 8px">Each customer gets an email from you ' + (WS.reminderDays ? WS.reminderDays() : 7) + ' days before their inspection. Nothing to press.</div>' +
+    var card = '<div class="card tight vbook" id="autoRem"><div class="vops-h">' + (window.NB ? 'Inspection reminders, next 14 days' : 'Automatic reminders, next 14 days') + '</div>' +
+      '<div class="muted sm" style="margin:-2px 0 8px">' + (window.NB ? 'Coming: these go by themselves from your own email address, ' + (WS.reminderDays ? WS.reminderDays() : 7) + ' days before each inspection. Until then, press one to send it from your email.'
+        : 'Each customer gets an email from you ' + (WS.reminderDays ? WS.reminderDays() : 7) + ' days before their inspection. Nothing to press.') + '</div>' +
       (list.length ? '<ul>' + list.slice(0, 8).map(function (x) {
         return '<li data-vveh="' + x.v.id + '"><span class="vo-dot go"></span><b>' + esc(WS.dateShort(x.send)) + '</b> &nbsp;' +
           esc(x.op.contact + ', ' + WS.shortName(x.op.name)) + ' · ' + esc(x.v.reg) + ' inspection ' + esc(WS.dateShort(x.date)) + '</li>';

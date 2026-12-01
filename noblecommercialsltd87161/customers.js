@@ -67,7 +67,7 @@
     };
     return '<div class="phead"><div><button type="button" class="btn alt sm" id="cBack" style="margin-bottom:10px">‹ All customers</button>' +
       '<h1>' + esc(o.name) + '</h1><div class="sub">' + esc(o.contact) + ' · ' + esc(o.phone) + ' · ' + esc(o.email) + ' · ' + o.terms + ' day terms</div></div>' +
-      '<div class="sp"><button class="btn" id="cAsCust" data-as="' + id + '">View as customer</button></div></div>' +
+      (window.NB ? '</div>' : '<div class="sp"><button class="btn" id="cAsCust" data-as="' + id + '">View as customer</button></div></div>') +
       '<div class="cfigs">' +
       fig('Invoiced this year', WS.money0(f.invoiced)) + fig('Paid this year', WS.money0(f.paid)) +
       fig('Owed', WS.owedText(f), WS.lateText(f)) + fig('Pending, not invoiced', f.pendingN ? WS.money0(f.pending) : 'None', f.pendingN ? f.pendingN + ' finished job' + (f.pendingN === 1 ? '' : 's') + ', before VAT' : '') +
@@ -89,8 +89,8 @@
         var v = WS.vehicle(a.vehicleId);
         return '<li><b>' + esc(v ? v.reg : '') + '</b> ' + esc(a.title) + '<span>' + WS.money0(WS.approvalTotals(a).net) + ' + VAT, extra work waiting on their OK</span></li>';
       }).join('') + '</ul>' : O.empty('No estimates waiting.')) +
-      '<h3 style="margin:14px 0 6px">Bookings from the portal</h3>' +
-      (books.length ? '<ul class="clist">' + books.map(function (j) { return '<li data-cjob="' + j.id + '">' + esc(WS.bookingLine(j)) + '</li>'; }).join('') + '</ul>' : O.empty('No upcoming bookings.')) + '</div></div>' +
+      (window.NB ? '' : '<h3 style="margin:14px 0 6px">Bookings from the portal</h3>' +
+      (books.length ? '<ul class="clist">' + books.map(function (j) { return '<li data-cjob="' + j.id + '">' + esc(WS.bookingLine(j)) + '</li>'; }).join('') + '</ul>' : O.empty('No upcoming bookings.'))) + '</div></div>' +
       '<div class="card"><div class="ch"><h2>Invoices</h2><div class="sp"><span class="muted sm">' + inv.length + '</span></div></div><div class="tablewrap"><table class="tbl"><thead><tr><th>Invoice</th><th>Date</th><th class="num">Total</th><th>Paid</th></tr></thead><tbody>' +
       inv.map(function (i) {
         var over = !i.paid && i.due < T ? WS.daysBetween(i.due, T) : 0;

@@ -698,11 +698,11 @@
         j.status = 'waiting_auth';
         WS.audit(j, me.name, 'Found extra work and sent it for authorisation: ' + title);
         var t = WS.approvalTotals(a);
-        WS.notify((o.contact ? o.contact + ', ' + o.name : 'the operator'), WS.channels(), 'Extra work needs your OK',
+        if (!window.NB) WS.notify((o.contact ? o.contact + ', ' + o.name : 'the operator'), WS.channels(), 'Extra work needs your OK',
           'We have found something on ' + (v.reg || 'your vehicle') + ': ' + title + '. ' + WS.money(t.total) +
           ' inc VAT. Photos and the price are on your portal.', 'approval');
         WS.save();
-        WS.toast('Sent. The office has it and the customer has been messaged.', 'ok');
+        WS.toast(window.NB ? 'Sent to the office. They will get the customer\'s OK.' : 'Sent. The office has it and the customer has been messaged.', 'ok');
         render();
       });
     function calc() {

@@ -68,9 +68,9 @@
       '<span class="si-cells" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span></label>' +
       '<div class="si-err" id="siErr" role="alert"></div>' +
       '<button class="btn block lg" id="siGo" type="submit">Sign in</button>' +
-      '<div class="si-hint" id="siHint">Demo PIN <b class="mono">' + WS.SIGNIN_PIN + '</b></div>' +
+      (window.NB ? '' : '<div class="si-hint" id="siHint">Demo PIN <b class="mono">' + WS.SIGNIN_PIN + '</b></div>') +
       '</form>' +
-      '<div class="si-foot">' + esc(O.shortName ? O.shortName(S.name) : S.name) + ' · sample data</div>';
+      '<div class="si-foot">' + esc(O.shortName ? O.shortName(S.name) : S.name) + (window.NB ? '' : ' · sample data') + '</div>';
     document.body.appendChild(wrap);
 
     var form = $('siForm'), user = $('siUser'), pin = $('siPin'), err = $('siErr'), cells = wrap.querySelectorAll('.si-cells i');
@@ -83,7 +83,7 @@
       wrap.querySelector('.si-pin').classList.toggle('pw', m === 'password');
       pin.maxLength = m === 'password' ? 64 : 4;
       pin.setAttribute('inputmode', m === 'password' ? 'text' : 'numeric');
-      $('siHint').hidden = !(u2 && m === 'pin' && u2.pin === WS.SIGNIN_PIN);
+      if ($('siHint')) $('siHint').hidden = !(u2 && m === 'pin' && u2.pin === WS.SIGNIN_PIN);
     }
     function paintCells() {
       var n = pin.value.length;
@@ -513,22 +513,25 @@
   WS.reminderText = function (x) {
     var first = String((x.op && x.op.contact) || '').split(' ')[0] || 'there';
     return 'Hi ' + first + ',\n\nA reminder that ' + x.v.reg + ' ' + whenTx(x.days) + ' for its ' + x.kind + ' (' + WS.dateUK(x.date) + '). ' +
-      'Let us know when you can send it in, or book a day on your customer portal.\n\nThanks,\n' + WS.shortName(WS.state.settings.name);
+      'Let us know when you can send it in' + (window.NB ? '' : ', or book a day on your customer portal') + '.\n\nThanks,\n' + WS.shortName(WS.state.settings.name);
   };
   O.sendReminder = function (vid, key) {
     var x = WS.dueSoonUnactioned().filter(function (i) { return i.v.id === vid && i.key === key; })[0];
     var v = WS.vehicle(vid);
     if (!x) { WS.toast((v ? v.reg : 'That vehicle') + ' is already sorted.', 'ok'); return; }
     var m = O.modal('Reminder to ' + (x.op ? x.op.name : 'the customer'),
-      '<div class="note" style="margin-bottom:12px">Logged here. Sending from your own email address switches on with your email set-up.</div>' +
+      '<div class="note" style="margin-bottom:12px">' + (window.NB ? 'Next you can send it from your own email or WhatsApp. Automatic sending is coming.' : 'Logged here. Sending from your own email address switches on with your email set-up.') + '</div>' +
       '<div class="muted sm" style="margin-bottom:6px">To ' + esc(x.op ? x.op.contact + ', ' + x.op.email : '') + '</div>' +
-      '<pre class="vem-b" id="remBody">' + esc(WS.reminderText(x)) + '</pre>', 'Send reminder', function () {
+      '<pre class="vem-b" id="remBody">' + esc(WS.reminderText(x)) + '</pre>', window.NB ? 'Next: send it' : 'Send reminder', function () {
         WS.state.reminders = WS.state.reminders || {};
         WS.state.reminders[WS.remKey(x.v, x.key)] = WS.nowStamp();
+        if (window.NB && O.sendYourself) { WS.save(); O.closeModal(); O.sendYourself(x.op, x.v.reg + ' ' + x.kind + ' reminder', WS.reminderText(x)); }
+        else {
         WS.notify(x.op ? x.op.contact + ', ' + x.op.name : 'Customer', 'Email', x.v.reg + ' ' + x.kind + ' reminder', WS.reminderText(x), 'reminder');
         WS.save();
         O.closeModal();
         WS.toast('Reminder for ' + x.v.reg + ' drafted and kept in Alerts. Sending switches on with your email set-up.', 'ok');
+        }
         var c = document.querySelector('[data-up="' + WS.remKey(x.v, x.key) + '"]');
         if (c) c.remove();
       });

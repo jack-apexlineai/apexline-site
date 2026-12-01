@@ -204,6 +204,7 @@
           WS.wording ? WS.wording('chase', { first: String(o.contact || '').split(' ')[0] || 'there', invoice: i.no, amount: WS.money(i.total), when: d > 0 ? 'is now ' + n(d, 'day', 'days') + ' overdue.' : 'is due on ' + WS.dateShort(i.due) + '.' })
             : 'Invoice ' + i.no + ' for ' + WS.money(i.total) + (d > 0 ? ' is now ' + n(d, 'day', 'days') + ' overdue.' : ' is due on ' + WS.dateShort(i.due) + '.') + ' Could you let us know when it will be paid?', 'invoice');
         WS.save();
+        if (window.NB && O.sendYourself) { O.render(); O.sendYourself(o, 'Reminder: invoice ' + i.no, WS.state.notifications && WS.state.notifications[0] ? WS.state.notifications[0].body : '', null, 'Chase ' + i.no); return; }
         WS.toast('Chase logged on ' + i.no + ' for ' + (o.name || 'the customer') + '. Reminder emails switch on with your email set-up; until then ring or email them yourself.', 'ok');
         O.render();
       };

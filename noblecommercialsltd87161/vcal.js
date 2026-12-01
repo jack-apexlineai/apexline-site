@@ -281,8 +281,8 @@
     var joined = dueTx.length > 1 ? dueTx.slice(0, -1).join(', ') + ' and ' + dueTx[dueTx.length - 1] : (dueTx[0] || 'work');
     var first = String(op.contact || '').split(' ')[0] || 'there';
     var link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'portal#' + (op.id || '');
-    var body = 'Hi ' + first + ',\n\n' + v.reg + ' is due its ' + joined + '. Pick a day to send it in here: ' + link +
-      '\n\nOr just reply to this email and we will book it for you.\n\nThanks,\n' + WS.shortName(S2.name);
+    var body = 'Hi ' + first + ',\n\n' + v.reg + ' is due its ' + joined + '. ' + (window.NB ? 'Reply to this email or give us a call and we will book it in.' : 'Pick a day to send it in here: ' + link +
+      '\n\nOr just reply to this email and we will book it for you.') + '\n\nThanks,\n' + WS.shortName(S2.name);
     var m = O.modal(v.reg + ' · ' + (op.name || ''),
       '<div class="muted sm" style="margin-bottom:10px">Due: <b style="color:var(--ink)">' + esc(joined) + '</b></div>' +
       '<div class="vact"><div><b>' + esc(op.contact || '') + '</b><div class="muted sm">' + esc(op.email || '') + ' · ' + esc(op.phone || '') + '</div></div>' +
@@ -292,7 +292,8 @@
       (pmiDate ? '<div class="vact" style="margin-top:12px"><div><b>Inspection booked for ' + esc(WS.dayLabel(pmiDate)) + '</b><div class="muted sm">Every ' + (WS.pmiWeeksOf ? WS.pmiWeeksOf(v) : (v.pmiWeeks || 6)) + ' weeks. Move this one to fit the diary.</div></div>' +
         '<input class="in" type="date" id="vaMove" value="' + pmiDate + '" style="width:auto;padding:5px 8px"></div>' : '') +
       '<div class="inline" style="margin-top:4px"><button type="button" class="lnk" id="vaOpen">Open the vehicle file</button></div>',
-      'Send the email', function () {
+      window.NB && O.sendYourself ? 'Send it from my email' : 'Send the email', function () {
+        if (window.NB && O.sendYourself) { var tx = $('vaBody').value; O.closeModal(); O.sendYourself(op, v.reg + ' is due', tx); return; }
         WS.notify(op.contact + ', ' + op.name, 'Email', v.reg + ' is due', $('vaBody').value, 'message');
         WS.save();
         O.closeModal();
@@ -385,19 +386,32 @@
         op: op, n: list.length, vehicles: Object.keys(regs).length,
         subject: 'Work due on your vehicles',
         body: 'Hi ' + first + ',\n\nYour vehicle' + (parts.length > 1 ? 's ' : ' ') + joined + (parts.length > 1 ? ' are' : ' is') + ' due. ' +
-          'Pick a day to send ' + (parts.length > 1 ? 'them' : 'it') + ' in: ' + link + op.id + '\n\nThanks,\n' + WS.shortName(S2.name)
+          (window.NB ? 'Reply to this email or give us a call and we will book ' + (parts.length > 1 ? 'them' : 'it') + ' in.' : 'Pick a day to send ' + (parts.length > 1 ? 'them' : 'it') + ' in: ' + link + op.id) + '\n\nThanks,\n' + WS.shortName(S2.name)
       };
     }).sort(function (a, b) { return b.n - a.n; });
   };
   O.vcalEmail = function () {
-    var p = '14';
+    var p = '14', own = !!(window.NB && O.sendYourself);
     var m = O.modal('Email customers with work due',
-      '<div class="note" style="margin-bottom:14px"><b>Demo.</b> Nothing is sent from here. On the real system each customer gets one email from the workshop\'s own address.</div>' +
+      '<div class="note" style="margin-bottom:14px">' + (own ? esc(WS.COMING_EMAIL) + ' Press Open in my email on each one.' : '<b>Demo.</b> Nothing is sent from here. On the real system each customer gets one email from the workshop\'s own address.') + '</div>' +
       '<label class="f"><span class="lb">Work due in</span><select class="in" id="veP">' + PERIODS.map(function (x) { return '<option value="' + x[0] + '">' + esc(x[1]) + '</option>'; }).join('') + '</select></label>' +
-      '<div id="veList"></div>', 'Send', null, 'wide');
+      '<div id="veList"></div>', own ? null : 'Send', null, 'wide');
     var send = m.querySelector('[data-ok]');
     function paint() {
       var d = O.vcalDrafts(p);
+      if (own) {
+        $('veList').innerHTML = d.length ? '<div class="muted sm" style="margin-bottom:8px">' + d.length + ' email' + (d.length === 1 ? '' : 's') + ', one per customer.</div>' +
+          d.map(function (x, i) {
+            return '<div class="vemail"><div class="vem-h" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>' + esc(x.op.name) + '</b>' +
+              '<span class="muted sm">' + esc(x.op.contact) + ' · ' + esc(x.op.email) + '</span>' +
+              '<button type="button" class="btn sm" style="margin-left:auto" data-vemo="' + i + '">Open in my email</button></div>' +
+              '<pre class="vem-b">' + esc(x.body) + '</pre></div>';
+          }).join('') : O.empty('No customers have work due in that period.');
+        m.querySelectorAll('[data-vemo]').forEach(function (b) {
+          b.onclick = function () { var x = d[+b.dataset.vemo]; O.closeModal(); O.sendYourself(x.op, x.subject, x.body); };
+        });
+        return;
+      }
       $('veList').innerHTML = d.length ? '<div class="muted sm" style="margin-bottom:8px">' + d.length + ' email' + (d.length === 1 ? '' : 's') + ', one per customer. Untick any you do not want to send.</div>' +
         d.map(function (x, i) {
           return '<div class="vemail"><label class="vem-h"><input type="checkbox" data-vem="' + i + '" checked><b>' + esc(x.op.name) + '</b>' +

@@ -249,10 +249,14 @@
           j.status = 'done';
           WS.audit(j, j.qc.by, 'QC signed off');
           var vv = WS.vehicle(j.vehicleId), oo = WS.operator(j.operatorId);
-          if (vv && oo) {
-            WS.notify(oo.contact + ', ' + oo.name, WS.channels(), 'Vehicle ready',
-              vv.reg + ' has passed ' + (j.type === 'PMI' ? 'its safety inspection' : 'its ' + j.type.toLowerCase()) + ' and is ready for collection.', 'ready');
+          var readyTx = vv ? vv.reg + ' has passed ' + (j.type === 'PMI' ? 'its safety inspection' : 'its ' + j.type.toLowerCase()) + ' and is ready for collection.' : '';
+          if (vv && oo && window.NB && O.sendYourself) {
+            WS.save(); O.closeModal(); O.render();
+            WS.toast('QC passed.', 'ok');
+            O.sendYourself(oo, vv.reg + ' is ready', 'Hi ' + (String(oo.contact || '').split(' ')[0] || 'there') + ',\n\n' + readyTx + '\n\nThanks,\n' + WS.shortName(WS.state.settings.name), null, 'Tell ' + (oo.contact || oo.name) + ' it is ready');
+            return;
           }
+          if (vv && oo) WS.notify(oo.contact + ', ' + oo.name, WS.channels(), 'Vehicle ready', readyTx, 'ready');
           WS.save(); O.closeModal(); O.render();
           WS.toast('QC passed. The operator has been told it is ready.', 'ok');
         });
@@ -348,9 +352,15 @@
         j.status = 'waiting_auth';
         WS.audit(j, who, 'Raised extra work for authorisation: ' + title);
         var t = WS.approvalTotals(a);
-        WS.notify((o ? o.contact + ', ' + o.name : 'the operator'), WS.channels(), 'Extra work needs your OK',
-          'We have found something on ' + (v ? v.reg : 'your vehicle') + ' that needs your authorisation: ' + title +
-          '. ' + WS.money(t.total) + ' inc VAT. Photos and the full price are on your portal.', 'approval');
+        var askTx = 'We have found something on ' + (v ? v.reg : 'your vehicle') + ' that needs your authorisation: ' + title + '. ' + WS.money(t.total) + ' inc VAT.';
+        if (window.NB && O.sendYourself) {
+          WS.save(); O.closeModal(); O.go('approvals');
+          WS.toast('Logged on the job. Now ask ' + (o ? o.contact || o.name : 'the operator') + ' for their OK.', 'ok');
+          O.sendYourself(o, 'Extra work needs your OK' + (v ? ': ' + v.reg : ''), 'Hi ' + (String((o && o.contact) || '').split(' ')[0] || 'there') + ',\n\n' + askTx +
+            ' Can you let us know if we can go ahead?\n\nThanks,\n' + WS.shortName(WS.state.settings.name), null, 'Ask ' + (o ? o.contact || o.name : 'the operator') + ' for their OK');
+          return;
+        }
+        WS.notify((o ? o.contact + ', ' + o.name : 'the operator'), WS.channels(), 'Extra work needs your OK', askTx + ' Photos and the full price are on your portal.', 'approval');
         WS.save();
         O.closeModal();
         O.go('approvals');
@@ -388,7 +398,7 @@
     var waiting = open.reduce(function (s2, a) { return s2 + WS.approvalTotals(a).total; }, 0);
 
     return head('Authorisations', 'Extra work the fitters have found that the customer has to say yes to',
-      '<button class="btn alt sm" id="aPortal">Open the customer portal</button>') +
+      (window.NB ? '' : '<button class="btn alt sm" id="aPortal">Open the customer portal</button>')) +
       '<div class="grid g3" style="margin-bottom:16px">' +
       stat('Waiting on a reply', open.length, open.length ? 'jobs are stopped' : 'nothing pending', open.length ? 'warn' : 'ok') +
       stat('Value held up', WS.money0(waiting), 'inc VAT', waiting ? 'warn' : '') +
@@ -427,7 +437,7 @@
                 '<button class="btn alt sm" data-chase="' + a.id + '" data-by="WhatsApp">WhatsApp</button>' +
                 '<button class="btn alt sm" data-chase="' + a.id + '" data-by="text">Text</button>' +
                 '<button class="btn alt sm" data-chase="' + a.id + '" data-by="phone">Call</button>' +
-                '<button class="btn alt sm right" data-aview="' + a.id + '">See what they see</button>';
+                (window.NB ? '' : '<button class="btn alt sm right" data-aview="' + a.id + '">See what they see</button>');
             })()
             : '<span class="muted sm">' + esc(a.status) + ' by ' + esc(a.decidedBy || (o ? o.contact : '')) + ' at ' + esc(WS.whenUK(a.decidedAt)) + '</span>') +
           '</div></div>';
@@ -624,7 +634,15 @@
       O.closeModal(); O.go('bookin');
     }, 'wide', extra);
     var sd = $('qSend');
-    if (sd) sd.onclick = function () {
+    if (sd && window.NB && O.sendYourself) sd.onclick = function () {
+      var vq = WS.vehicle(q.vehicleId);
+      O.closeModal();
+      O.sendYourself(o, 'Quote ' + q.no + (vq ? ' for ' + vq.reg : ''), 'Hi ' + (String(o.contact || '').split(' ')[0] || 'there') + ',\n\nHere is our quote ' + q.no + (vq ? ' for ' + vq.reg : '') + ': ' +
+        q.title + ', ' + WS.money(t.total) + ' inc VAT.\n\nLet us know if you would like us to go ahead.\n\nThanks,\n' + WS.shortName(WS.state.settings.name), function () {
+          q.status = 'Sent'; q.sentAt = WS.nowStamp(); WS.save(); O.render();
+        }, 'Send quote ' + q.no);
+    }
+    else if (sd) sd.onclick = function () {
       q.status = 'Sent'; q.sentAt = WS.nowStamp();
       WS.notify(o.contact + ', ' + o.name, WS.channels(), 'Quote ' + q.no, q.title + ' · ' + WS.money(t.total) + ' inc VAT.', 'quote');
       WS.save(); O.closeModal(); O.render();
