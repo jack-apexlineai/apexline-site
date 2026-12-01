@@ -919,7 +919,7 @@
      Axle kinds: steer (single wheels), twin (drive or trailing, inner and outer), single (single wheels, not steering).
      Kept on the sheet (i.axles) and the layout on the vehicle (v.axleLayout) so it is set next time.
      Tread under 1mm is red (illegal on an HGV), under 3mm amber; pads under 2mm red, under 3mm amber. */
-  WS.AXLE_KINDS = [['steer', 'Steer'], ['twin', 'Twin'], ['single', 'Single']];   // Twin: drive or trailing, inner and outer
+  WS.AXLE_KINDS = [['steer', 'Steer'], ['twin', 'Twin'], ['single', 'Single'], ['rearsteer', 'Rear steer'], ['lift', 'Lift or tag']];   // Twin: drive or trailing, inner and outer; the rest single wheels
   WS.axleDefault = function (v) {
     if (v && Array.isArray(v.axleLayout) && v.axleLayout.length) return v.axleLayout.slice();
     return WS.isTrailer && WS.isTrailer(v) ? ['single', 'single', 'single'] : ['steer', 'twin'];
