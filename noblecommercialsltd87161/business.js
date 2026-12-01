@@ -26,23 +26,26 @@
   function pct(a, b) { return b ? Math.round(a / b * 1000) / 10 : null; }
   function change(now, was) { if (now == null || was == null) return null; if (!was) return now ? null : 0; return Math.round((now - was) / Math.abs(was) * 1000) / 10; }
 
-  var B = O.biz = O.biz || { tab: 'pl', per: 'month', from: '', to: '' };
+  var B = O.biz = O.biz || { tab: 'pl', per: '', from: '', to: '' };
+  // in the first week of a month this month has hardly started: open on last month
+  if (!B.per) B.per = +WS.day(0).slice(8, 10) <= 7 ? 'lastmonth' : 'month';
 
   /* ---------------- periods ---------------- */
-  var PERIODS = [['week', 'This week'], ['month', 'This month'], ['quarter', 'This quarter'], ['year', 'This year'], ['custom', 'Pick dates']];
+  var PERIODS = [['week', 'This week'], ['month', 'This month'], ['lastmonth', 'Last month'], ['quarter', 'This quarter'], ['year', 'This year'], ['custom', 'Pick dates']];
   WS.bizRange = function (kind, from, to) {
     var T = WS.day(0), d = WS.parse(T), y = d.getFullYear(), m = d.getMonth();
     if (kind === 'week') { var dow = (d.getDay() + 6) % 7; return { from: WS.day(-dow), to: WS.day(-dow + 6) }; }
     if (kind === 'quarter') { var q = Math.floor(m / 3) * 3; return { from: iso(new Date(y, q, 1)), to: iso(new Date(y, q + 3, 0)) }; }
     if (kind === 'year') return { from: iso(new Date(y, 0, 1)), to: iso(new Date(y, 11, 31)) };
+    if (kind === 'lastmonth') return { from: iso(new Date(y, m - 1, 1)), to: iso(new Date(y, m, 0)) };
     if (kind === 'custom' && from && to) return from <= to ? { from: from, to: to } : { from: to, to: from };
     return { from: iso(new Date(y, m, 1)), to: iso(new Date(y, m + 1, 0)) };
   };
   /* the period before, cut to the same point when this one is still running (so a half month is not set against a whole one) */
   WS.bizPrev = function (kind, r) {
     var T = WS.day(0), f = WS.parse(r.from), pf, pt;
-    if (kind === 'month' || kind === 'quarter' || kind === 'year') {
-      var back = kind === 'month' ? 1 : kind === 'quarter' ? 3 : 12;
+    if (kind === 'month' || kind === 'lastmonth' || kind === 'quarter' || kind === 'year') {
+      var back = kind === 'month' || kind === 'lastmonth' ? 1 : kind === 'quarter' ? 3 : 12;
       pf = iso(new Date(f.getFullYear(), f.getMonth() - back, 1));
       pt = add(r.from, -1);
     } else { var len = WS.daysBetween(r.from, r.to) + 1; pf = add(r.from, -len); pt = add(r.from, -1); }
