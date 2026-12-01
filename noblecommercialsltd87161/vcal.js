@@ -113,7 +113,9 @@
     var v = WS.vehicle(j.vehicleId), lock = WS.jobLock ? WS.jobLock(j) : '', time = startOf(j);
     var st = j.status === 'done' ? 'Done' : j.status === 'qc' ? 'Finished, QC' : j.status === 'in_progress' ? 'In progress' : j.date < WS.day(0) ? 'Booked, not done' : 'Booked';
     var f = j.fitterId && WS.fitter ? WS.fitter(j.fitterId) : null;
-    return '<button type="button" class="vchip bk vwk' + (lock ? ' vlock' : '') + '" data-vdrag="job" data-vjob="' + j.id + '" data-vdate="' + j.date + '" title="' + esc(WS.bookingLine(j) + (lock ? ' · locked: ' + lock : '')) + '">' +
+    /* colour like the Truckfile week: green done, amber in progress, red booked or waiting */
+    var sc = j.status === 'done' || j.status === 'qc' ? ' st-done' : j.status === 'in_progress' ? ' st-prog' : ' st-wait';
+    return '<button type="button" class="vchip bk vwk' + sc + (lock ? ' vlock' : '') + '" data-vdrag="job" data-vjob="' + j.id + '" data-vdate="' + j.date + '" title="' + esc(WS.bookingLine(j) + (lock ? ' · locked: ' + lock : '')) + '">' +
       '<span class="wk1"><b>' + esc(vehId(v) || j.no) + '</b>' + (time ? '<em>' + esc(time) + '</em>' : '') + '</span>' +
       '<span class="wk2">' + esc(typeOf(j, v)) + '</span>' +
       '<span class="wk3">' + esc(j.no) + (j.orderNo ? ' · Order ' + esc(j.orderNo) : '') + '</span>' +
@@ -260,7 +262,8 @@
       '<div class="vc-nav">' + (v === 'list' ? '' : '<button type="button" class="btn alt sm" id="vcPrev" aria-label="Back">‹</button>') +
       '<b id="vcTitle">' + esc(navTitle()) + '</b>' +
       (v === 'list' ? '' : '<button type="button" class="btn alt sm" id="vcNext" aria-label="Forward">›</button><button type="button" class="btn alt sm" id="vcToday">Today</button>') + '</div>' +
-      '<div class="vc-key"><span><i class="bad"></i>Overdue</span><span><i class="warn"></i>Next 7 days</span><span><i></i>Later</span><span><i class="bk"></i>Booked</span><span class="vc-hint">Drag a booking or anything due onto another day. Click an empty space on a day to book in.</span></div></div>' +
+      '<div class="vc-key">' + (v === 'week' ? '<span><i class="st-done"></i>Done</span><span><i class="st-prog"></i>In progress</span><span><i class="st-wait"></i>Booked or waiting</span><span><i class="due"></i>Due, not booked</span><span><i class="lk"></i>Locked</span>'
+        : '<span><i class="bad"></i>Overdue</span><span><i class="warn"></i>Next 7 days</span><span><i></i>Later</span><span><i class="bk"></i>Booked</span>') + '<span class="vc-hint">Drag a booking or anything due onto another day. Click an empty space on a day to book in.</span></div></div>' +
       (v === 'month' ? monthHtml() : v === 'week' ? weekHtml() : listHtml()) + '</div>';
   };
 

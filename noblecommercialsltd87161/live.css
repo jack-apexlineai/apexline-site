@@ -118,3 +118,19 @@ body.vdragging,body.vdragging *{cursor:grabbing !important}
   .vcal-grid .vc-day,.vcal-week .vw-col{cursor:pointer}
   .vcal-grid .vc-day:hover,.vcal-week .vw-col:hover{background:var(--brand-l)}
 }
+
+/* ---------- Week view: status colours like the Truckfile week (green done, amber in progress, red booked or waiting) ---------- */
+.vcal-week .vchip.vwk.bk{border-width:1px;border-style:solid;border-left-width:4px}
+.vcal-week .vchip.vwk.st-done{background:var(--ok-l);border-color:var(--ok)}
+.vcal-week .vchip.vwk.st-prog{background:var(--warn-l);border-color:var(--warn)}
+.vcal-week .vchip.vwk.st-wait{background:var(--bad-l);border-color:var(--bad)}
+.vcal-week .vchip.vwk:not(.bk){background:var(--card);border:1px dashed var(--line)}
+.vcal-week .vchip.vwk:not(.bk) .wk1 b{color:var(--ink)}
+.vcal-week .vchip.vwk.vlock{opacity:.88;background-image:repeating-linear-gradient(135deg,transparent 0 7px,rgba(127,127,127,.10) 7px 9px)}
+.vc-key i.st-done{background:var(--ok-l);border:1px solid var(--ok);border-left-width:3px}
+.vc-key i.st-prog{background:var(--warn-l);border:1px solid var(--warn);border-left-width:3px}
+.vc-key i.st-wait{background:var(--bad-l);border:1px solid var(--bad);border-left-width:3px}
+.vc-key i.due{background:var(--card);border:1px dashed var(--muted)}
+.vc-key i.lk{background:repeating-linear-gradient(135deg,var(--soft) 0 3px,rgba(127,127,127,.35) 3px 4px);border:1px solid var(--line)}
+.vcal-week .vchip.vwk.bad:not(.bk) .wk2{color:var(--bad)}
+.vcal-week .vchip.vwk.warn:not(.bk) .wk2{color:var(--warn)}
