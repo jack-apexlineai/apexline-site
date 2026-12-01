@@ -422,4 +422,27 @@
 @media (max-width:900px){.ap-g{grid-template-columns:1fr}.ap-trw{margin-left:0}}
 @media (max-width:560px){.ap-m{grid-template-columns:1fr 1fr}.ap-lg{grid-template-columns:40px 1fr}.ap-lg .tag{display:none}.ap-phone .ap-ph{width:270px;height:540px}}
 @media (prefers-color-scheme:dark){.ap-today{background:linear-gradient(120deg,rgba(140,110,240,.16),rgba(236,72,153,.1))}}
-:root{--eco-css:20261208}
+/* Usability: first 2 minutes, Show me, How do I, Who's in taps, Remind, empty states */
+.ez-coach{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:260;width:min(420px,calc(100vw - 32px));background:#1E1448;color:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 20px 60px rgba(20,10,60,.45);animation:ezin .35s cubic-bezier(.2,.9,.3,1.15)}
+.ez-coach p{margin:6px 0 12px;font-size:15px;line-height:1.45}
+.ez-ch{display:flex;align-items:center;justify-content:space-between}.ez-ch small{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#7FD3F7}
+.ez-ch .iconbtn{color:#fff;background:transparent}
+.ez-cb{display:flex;align-items:center;gap:8px}.ez-cb .btn:not(.pri){background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}
+.ez-dots{display:flex;gap:5px;margin-right:auto}.ez-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.3)}.ez-dots i.on{background:#E5007E}
+.ez-hl{outline:3px solid #E5007E !important;outline-offset:4px;border-radius:12px;animation:ezpulse 1.6s ease-in-out infinite;position:relative;z-index:5}
+@keyframes ezpulse{50%{outline-color:rgba(229,0,126,.35)}}
+@keyframes ezin{from{opacity:0;transform:translate(-50%,16px)}}
+.cv-who.ez-me{cursor:pointer;border-radius:999px;transition:box-shadow .15s}.cv-who.ez-me:hover,.cv-who.ez-me:focus{box-shadow:0 0 0 2px #6C4BD8}
+.ez-take{margin-left:auto}
+.ez-rem{margin-left:8px;padding:3px 9px;font-size:11.5px}
+.ez-out .ez-q{margin:0 0 10px;font-size:14.5px}.ez-times{display:flex;flex-wrap:wrap;gap:8px}.ez-times .btn{min-width:84px;justify-content:center}.ez-s{font-size:12.5px;margin:12px 0 0}
+.ez-next{display:block;margin-top:8px;font-size:13.5px;color:var(--ink2,#3B3556)}.ez-next .btn{margin-left:6px}
+.ez-none{padding:12px 14px;font-size:13px;color:var(--mut,#6B6488)}
+#sres button.ez-first{background:rgba(108,75,216,.08)}
+.ez-how{margin-top:16px;border-top:1px solid var(--line,#E7E3F3);padding-top:12px}.ez-how h3,.ez-keys h3{display:flex;align-items:center;gap:6px;font-size:14px;margin:0 0 8px}
+.ez-hq{display:flex;flex-wrap:wrap;gap:6px}
+.ez-ha{margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--bg2,#F3F1FA)}.ez-ha ol{margin:6px 0 10px;padding-left:20px;font-size:13.5px;line-height:1.5}
+.ez-keys{margin-top:16px;border-top:1px solid var(--line,#E7E3F3);padding-top:12px}.ez-keys>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;font-size:13px}
+.ez-keys kbd{display:inline-block;min-width:26px;text-align:center;margin-right:8px;padding:2px 6px;border-radius:6px;border:1px solid var(--line2,#D9D3EC);background:var(--panel,#fff);font:700 12px/1.4 inherit;font-family:inherit}
+@media (max-width:560px){.ez-keys>div{grid-template-columns:1fr}.ez-coach{bottom:84px}}
+:root{--eco-css:20261209}

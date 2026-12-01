@@ -119,8 +119,11 @@
       draw(); setTimeout(function () { var p = $('#qoPc'); if (p) p.focus(); }, 0);
     }
     function pk(act, v, on, label, x) { return '<button type="button" class="pk' + (on ? ' on' : '') + '" data-act="' + act + '" data-v="' + h(v) + '"' + (x || '') + '>' + label + '</button>'; }
+    /* a half-done order survives a reload */
+    function persist() { try { if (Q) sessionStorage.setItem('eco-qo', JSON.stringify({ at: Date.now(), q: Q })); else sessionStorage.removeItem('eco-qo'); } catch (e) {} }
     function draw() {
-      var b = $('#qoB'), f = $('#qoF'); if (!b || !Q) return;
+      var b = $('#qoB'), f = $('#qoF'); if (!b || !Q) { persist(); return; }
+      setTimeout(persist, 0);
       if (!Q.cust) {
         var list = Q.hits.map(function (x, i) {
           var c = x.c, s = c.sites[x.site] || c.sites[0];
@@ -188,7 +191,7 @@
       if (it.weeks) pre.qty = it.weeks; if (it.panels) pre.qty = it.panels; if (it.hours) pre.qty = it.hours; if (it.m3) pre.qty = it.m3;
       if (c) { pre.cust = c.id; pre.site = Q.site; pre.cname = c.contact; pre.cphone = c.phone; }
       else { pre.cust = 'new'; pre.site = 'other'; pre.pc = r.pc.toUpperCase(); pre.newName = Q.name.trim(); pre.cname = Q.name.trim(); pre.cphone = Q.phone; pre.pay = 'link'; }
-      Q = null;
+      Q = null; persist();
       window.ECOSW.hold = true;
       try { V2.x.order(pre); } finally { window.ECOSW.hold = false; }
       A.ordPlace();
@@ -196,7 +199,7 @@
 
     /* ---------- actions ---------- */
     var full = A.newOrder;
-    A.newOrderFull = function (el) { Q = null; return full.apply(this, arguments); };
+    A.newOrderFull = function (el) { Q = null; persist(); return full.apply(this, arguments); };
     A.newOrder = function (el) { try { if (A.closeSide) A.closeSide(); } catch (e) {} open(el && el.dataset ? { cust: el.dataset.cust } : null); };
     A.qoPick = function (el) { arm(); pickCust(el.dataset.id, Number(el.dataset.site) || 0); };
     A.qoNew = function () { if (Q && !Q.text.trim()) return; newCust(); };
@@ -210,10 +213,12 @@
     A.qoFull = function () {
       var q = Q, pre = null;
       if (q && q.cust && q.cust !== 'new') { var c = CS.cust(q.cust); pre = { cust: c.id, site: q.site, cname: c.contact, cphone: c.phone, day: q.day, time: q.time, pay: payOf(c) }; if (q.item) { pre.svc = q.item.svc; pre.size = q.item.size || 8; pre.qty = q.item.qty || ''; } }
-      Q = null;
+      Q = null; persist();
       if (pre) { window.ECOSW.hold = true; try { V2.x.order(pre); } finally { window.ECOSW.hold = false; } } else full();
     };
-    var close0 = A.close; if (close0) A.close = function () { Q = null; return close0.apply(this, arguments); };
+    var close0 = A.close; if (close0) A.close = function () { Q = null; persist(); return close0.apply(this, arguments); };
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && Q) { Q = null; persist(); } });
+    try { var sv = JSON.parse(sessionStorage.getItem('eco-qo') || 'null'); if (sv && sv.q && Date.now() - sv.at < 15 * 60000 && !document.querySelector('#layer .modal')) setTimeout(function () { open(); var keep = Q; Object.keys(sv.q).forEach(function (k) { keep[k] = sv.q[k]; }); keep.armed = false; var i = $('#qoQ'); if (i) i.value = keep.text || ''; draw(); }, 900); } catch (e) {}
 
     /* the guide: the full form fill stays for the phone order, plus the 5 second order */
     var G = window.ECOG;

@@ -109,7 +109,7 @@
       var sent = window.ECOMD.reviews().filter(function (r) { return r.from === 'nicola' || r.from === 'jess'; }).slice(0, 4);
       var ask = card('Sent to Ben', 'send', (sent.length ? sent.map(function (r) { return '<div class="fin-row"><span><b>' + h(r.title) + '</b><small>' + h(r.kind) + '</small></span><span class="tag ' + (r.st === 'approved' ? 'ok' : r.st === 'declined' ? 'bad' : 'amber') + '">' + (r.st === 'waiting' ? 'Waiting for Ben' : r.st === 'approved' ? 'Approved' : 'Declined') + '</span></div>'; }).join('') : '<p class="fin-l">Nothing waiting for Ben.</p>') +
         '<div class="fin-acts"><button class="btn sm" data-act="finAsk" data-k="limit" data-id="c3">' + ic('lock') + 'Credit limit rise</button><button class="btn sm" data-act="finAsk" data-k="writeoff">' + ic('x') + 'Write-off</button><button class="btn sm" data-act="finAsk" data-k="refund">' + ic('receipt') + 'Refund</button></div>');
-      return '<div class="fin">' + head + hero + '<div class="fin-g">' + chase + '<div class="fin-col">' + age + cf + '</div>' + bc + cc + me2 + '<div class="fin-col">' + xc + ask + '</div></div></div>';
+      return '<div class="fin">' + head + (window.ECOCOVER ? window.ECOCOVER.strip(false) : '') + hero + '<div class="fin-g">' + chase + '<div class="fin-col">' + age + cf + '</div>' + bc + cc + me2 + '<div class="fin-col">' + xc + ask + '</div></div></div>';
     }
 
     /* ---------- actions ---------- */
@@ -158,7 +158,7 @@
         var c = CS.cust(id); if (!c) return '';
         var all = V3.all().filter(function (o) { return o.cust === id; }), next = all.filter(function (o) { return o.off >= 0; }).sort(function (a, b) { return a.off - b.off; })[0];
         var m30 = all.filter(function (o) { return o.off >= -29 && o.off <= 0; }), rev = m30.reduce(function (a, o) { return a + o.sell; }, 0), cr = CS.credit(id, 0);
-        return '<button class="fin-pc" data-act="openCust" data-id="' + id + '"><b>' + h(c.name) + '</b><small>' + h(c.contact) + '</small><span>' + money(rev) + ' <i>last 30 days</i></span><span>' + (next ? (next.off === 0 ? 'Today' : next.off === 1 ? 'Tomorrow' : CS.fmtDay(next.off)) + ': ' + h(CS.jobDesc(next)) : 'Nothing booked') + '</span>' + (cr.overdue ? '<span class="warn">' + money(cr.overdue) + ' overdue</span>' : '') + '</button>';
+        return '<div class="fin-pc" role="button" tabindex="0" data-act="openCust" data-id="' + id + '"><b>' + h(c.name) + '</b><small>' + h(c.contact) + '</small><span>' + money(rev) + ' <i>last 30 days</i></span><span>' + (next ? (next.off === 0 ? 'Today' : next.off === 1 ? 'Tomorrow' : CS.fmtDay(next.off)) + ': ' + h(CS.jobDesc(next)) : 'Nothing booked') + '</span>' + (cr.overdue ? '<span class="warn">' + money(cr.overdue) + ' overdue <button class="btn sm ez-rem" data-act="ezRemind" data-id="' + id + '">Remind</button></span>' : '') + '</div>';
       }).join('') + '</div></section>';
     }
     A.tyScope = function (el) { ui.tyAll = el.dataset.v === 'all'; UI.render(); };
@@ -166,7 +166,10 @@
     UI.V.home = function () {
       if (me() === 'nicola') return finHome();
       var out = home0.apply(this, arguments);
-      if (me() === 'tyler') out = bar() + (mineOn() ? portfolio() : '') + out;
+      if (me() === 'tyler') {   /* greeting and Who's in first, then his customers */
+        var add = bar() + (mineOn() ? portfolio() : ''), si = out.indexOf('<div class="cv-strip'), se = si >= 0 ? out.indexOf('</div>', si) : -1;
+        out = se >= 0 ? out.slice(0, se + 6) + add + out.slice(se + 6) : add + out;
+      }
       return out;
     };
     var ord0 = UI.V.orders;

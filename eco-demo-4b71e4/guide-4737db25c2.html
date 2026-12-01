@@ -317,7 +317,7 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
       shows: "An order email read and answered with the price, partner cost and profit. When she says yes, the order opens filled in from her email, and one tap books the partner, raises the invoice and sends the confirmation.",
       watch: ["The invoice is made in this system. Pushing it to his accounts is a link we set up (Xero or Sage). Ask what he uses, don't name others.", "Nothing is really sent in the demo.", "To run it from the top again use the button above. It resets the whole demo, so do that in rehearsal, not mid-call."] },
 
-    { id: "bundle", sec: "demo", t: "A whole site in one WhatsApp, three answers", act: "ecoBundle", mins: 1,
+    { id: "bundle", sec: "demo", t: "A whole site in one WhatsApp, three answers", act: "ecoBundle", mins: 0.75,
       land: "One message, three services, two partners. Date, price, send.",
       do: ["Send a test WhatsApp is open, sent as Chris Hughes at Marsh Lane Builders, with the message typed in. Read it out. Press send.",
            "Chris's message opens. On the right: 12 yard skip, 2 x 20t loads of Type 1 and 3 loads of muck away, Monday 7am, his price, the cost, the profit.",
@@ -332,7 +332,7 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
       shows: "One WhatsApp becomes three priced lines with a partner on each, the profit, the customer reply and the partner bookings. Three answers and it is booked.",
       watch: ["The demo reads messages with simple rules. Live, an AI model reads each message against Eco-Cycle's own partners and rates. If his message trips it up, say so: live it's trained on his real messages.", "Nothing sends without a person tapping it."] },
 
-    { id: "board", sec: "demo", t: "Every job, every skip, on one map", act: "ecoBoard", mins: 1,
+    { id: "board", sec: "demo", t: "Every job, every skip, on one map", act: "ecoBoard", mins: 0.75,
       land: "Nothing falls through the cracks. Every job, every skip out, the margin on each, and what needs a look.",
       do: ["The Live board is open on the order flow: New in, Quoted, Sent to partner, Confirmed, On site, Invoiced, Paid this month. Tap any number. Then the row below: jobs today, waiting on a partner, skips out, partners working, gross profit on today's deliveries.",
            "Point at the map: every job today by status, every skip out as a square, red if it's past its hire. Hover a pin, click one to open the job.",
@@ -345,7 +345,7 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
       shows: "A live board: today's jobs on a UK map by status, skips and units out with days on hire, partner depots, the jobs list with window, partner, status and margin, and a Needs a look list of everything slipping: unconfirmed partners, skips past their hire, missing transfer notes, late invoices.",
       watch: ["Pins are the sites, not lorries. Status comes from what the partner sends (WhatsApp, email, or their driver tapping a link). Live lorry dots need the partner's tracker feed. Never say it tracks their lorries.", "Statuses move with the clock in the demo. Sample data."] },
 
-    { id: "partners", sec: "demo", t: "Nobody covers it? It finds the best local firm", act: "ecoNoCover", mins: 1,
+    { id: "partners", sec: "demo", t: "Nobody covers it? It finds the best local firm", act: "ecoNoCover", mins: 0.75,
       land: "A postcode with no partner. One press: the best local firms, ranked from their reviews.",
       extra: [{ l: "Search now", act: "ecoWebFind" }, { l: "Open a partner's scorecard", act: "scorecard" }, { l: "Show documents in date and expired", act: "obDocs" }],
       do: ["Find a supplier is open on <b>GU22</b>, an 8 yard skip. It says nobody in the network covers it.",
@@ -360,7 +360,7 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
       shows: "Find a supplier with no cover: a web search that reads reviews and ranks local firms by rating, number of reviews, how recent, services and distance, with the common themes good and bad, a few reviews flag, a drafted quote email, call, and add to network.",
       watch: ["The firms and reviews in the demo are made up. Live it searches public listings and reviews; which source we use and its cost is confirmed in the build. Don't say it reads Google reviews today.", "Adding them sends the onboarding link. They are not bookable until approved."] },
 
-    { id: "money", sec: "demo", t: "Invoiced, chased, paid", act: "creditctl", mins: 0.75,
+    { id: "money", sec: "demo", t: "Invoiced, chased, paid", act: "creditctl", mins: 0.5,
       land: "Invoiced the same day. Chased without anyone remembering to.",
       extra: [{ l: "Show the chasing list", act: "chasing" }, { l: "A booking held on credit", act: "credit" }, { l: "Profit per person", act: "ecoProfit" }],
       do: ["Credit control is open. Point at limit, owed, not due, 1 to 30 days late, over 30.",
@@ -369,6 +369,20 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
             "Put someone on stop and nobody books for them by accident. Your call every time, it just won't let it slip through."],
       shows: "Every account with its limit and aged debt, statements, one tap chases, on stop, and new orders held when an account is over its limit.",
       watch: ["It warns and holds. It never refuses a customer by itself.", "Never mention cash flow, invoice finance or anything you know about his accounts."] },
+
+    { id: "notraining", sec: "demo", t: "Built so your team needs no training", act: "easyFirst", mins: 1,
+      land: "A new starter signs in, gets four tips pointing at the right things, and puts an order through in seconds.",
+      extra: [{ l: "New starter places an order", act: "ezStarterOrder" }, { l: "How do I...? and the keys", act: "ezHelp" }],
+      do: ["Signed in as Tyler for the first time. <b>Your first 2 minutes</b> shows at the bottom: four tips, each pointing at the thing on screen. Press <b>Next</b> through two of them.",
+           "Press <b>New starter places an order</b> above: three letters, Enter, Enter. Read out the seconds.",
+           "If he asks how people learn the rest: press <b>How do I...?</b> above. The twenty things staff ask, each with the steps and a Show me. The keys are underneath for power users like him."],
+      say: ["The bit nobody thinks about when they buy a system. Who's going to learn it?",
+            "First time anyone signs in, it shows them four things. That's the training.",
+            "A new starter, day one. Three letters, Enter, Enter. Done.",
+            "Stuck? They ask it. How do I chase a payment? It tells them, then shows them.",
+            "No training days. Your team just uses it."],
+      shows: "First login per person (Ben, Tyler, Nicola): four tips pointing at the screen, skippable, never shown again. Every empty screen says what to do next. How do I...? answers twenty staff questions with a Show me. Undo on anything that sends or changes something. Keys for power users. A half-done order survives a reload.",
+      watch: ["Don't call it training material. It's built in, there's nothing to read.", "Never say it replaces staff. It means new people are useful on day one."] },
 
     { id: "reinforce", sec: "ask", t: "Stop. The question", act: "ecoFlow", mins: 1,
       do: ["Keep sharing. The demo goes back to Home.", "Ask, then silence. Write his answer word for word."],

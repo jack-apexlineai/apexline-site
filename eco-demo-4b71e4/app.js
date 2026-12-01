@@ -818,7 +818,7 @@
   function search(q) {
     var box = $('#sres'); q = q.trim().toLowerCase(); if (!q) { box.hidden = true; return; }
     var r = [];
-    S.customers.forEach(function (c) { if ((c.name + ' ' + c.contact + ' ' + c.sites.map(function (s) { return s.name + ' ' + s.pc; }).join(' ')).toLowerCase().indexOf(q) >= 0) r.push(['cust', c.id, c.name, 'Customer · ' + c.contact, 'user']); });
+    S.customers.forEach(function (c) { if ((c.name + ' ' + c.contact + ' ' + (c.phone || '') + ' ' + c.sites.map(function (s) { return s.name + ' ' + s.pc; }).join(' ')).toLowerCase().indexOf(q) >= 0) r.push(['cust', c.id, c.name, 'Customer · ' + c.contact, 'user']); });
     S.suppliers.forEach(function (s) { if ((s.name + ' ' + s.areas.join(' ')).toLowerCase().indexOf(q) >= 0) r.push(['sup', s.id, s.name, 'Supplier · ' + s.base, 'warehouse']); });
     S.jobs.forEach(function (j) { var c = CS.cust(j.cust), s = CS.jobSite(j); if ((j.id + ' ' + c.name + ' ' + s.pc + ' ' + s.name).toLowerCase().indexOf(q) >= 0) r.push(['job', j.id, j.id + ', ' + CS.jobDesc(j), c.name + ' · ' + s.pc, 'truck']); });
     S.quotes.forEach(function (x) { if ((x.id + ' ' + x.desc).toLowerCase().indexOf(q) >= 0) r.push(['quote', x.id, x.id, x.desc, 'file-text']); });
