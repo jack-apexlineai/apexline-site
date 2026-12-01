@@ -287,7 +287,7 @@
   }
   Q.answer = answer;   /* Skipper (x-skipper.js) answers with the same rules */
   function askBody(q) {
-    var a = q ? answer(q) : null;
+    var a = q ? (Q.answer || answer)(q) : null;
     return '<div class="askin"><span class="spark">' + ic('sparkles') + '</span><input id="askQ" placeholder="Ask about prices, money, skips, paperwork..." value="' + h(q || '') + '" autocomplete="off"><button class="btn pri" data-act="askGo">Ask</button></div>' +
       '<div class="chips" style="margin:10px 0 4px">' + ASK_SUGG.map(function (s) { return '<button class="pk sm" data-act="askSugg" data-v="' + h(s) + '">' + h(s) + '</button>'; }).join('') + '</div>' +
       (a ? '<div class="askans"><p>' + h(a.t) + '</p>' + (a.rows.length ? '<table class="dt"><tbody>' + a.rows.map(function (r) { return '<tr><td><b>' + h(r[0]) + '</b><small>' + h(r[1]) + '</small></td><td class="r">' + h(r[2]) + '</td></tr>'; }).join('') + '</tbody></table>' : '') +

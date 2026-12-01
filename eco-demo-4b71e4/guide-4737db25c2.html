@@ -481,6 +481,17 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
       say: ['Same system on your phone. Nothing to install.'],
       shows: 'The office system at phone size, for when he is out on site.',
       watch: ['It is the same web page at phone size, not an app from an app store. Do not call it an app he downloads.'] }
+    ,{ id: 'whomoved', b: 'Who moved it? Answered in 5 seconds', t: 'Who booked it, who moved it, and why', act: 'ecoPlanner', mins: 1.5,
+      extra: [{ l: 'Ask: who booked ECO-29061 and who moved it?', act: 'ecoWhoMoved' }, { l: 'Open ECO-29061\'s history', act: 'ecoJob29061' }],
+      do: ['The Week planner is open: every job by day. Point at <b>ECO-29061</b> on Wednesday, outlined in amber.', 'Say Craig has just rung: where\'s my skip? Press <b>Ask: who booked ECO-29061 and who moved it?</b> above. Read the answer out.', 'Press <b>Open ECO-29061\'s history</b>: booked by Tyler from a phone call, the recording, moved by Ellie. Tap the call to show the transcript.', 'Drag ECO-29061 back to Tuesday. Read the confirm: the partner and the customer will be told. Press <b>Move it</b>. Point at <b>Undo</b> on the message.', 'Drag a job on Monday or one already delivered: it is locked and needs Ben\'s override.'],
+      say: ['Every booking, every move, every price change, who did it, when, and where it came from. Phone, email, WhatsApp, portal.', 'Customer rings, where\'s my skip? Five seconds: Tyler booked it off the phone for Tuesday, Ellie moved it to Wednesday by mistake. And here\'s the call.', 'Drag it back, the partner and the customer are told. And nobody can move something that\'s already gone out without you.'],
+      shows: 'A week planner with every job as a card (customer, site, service, partner, time), drag to another day or time slot with a confirm, Moved and Undo, locked past and delivered jobs needing the MD override, a full history on every order with the source and call recording, and the assistant answering who did what.',
+      watch: ['The call recording and transcript are samples. Live, call recording needs his phone system (or ours) to record and link calls; check his setup before promising it.', 'Nobody is really told in the demo.'] }
+    ,{ id: 'tyler', b: 'Tyler\'s login (staff view)', t: 'What Tyler sees when he signs in', act: 'ecoAsTyler', mins: 1,
+      extra: [{ l: 'Back to Ben', act: 'ecoAsBen' }],
+      do: ['The demo is now signed in as Tyler, account manager. Point at Good morning, Tyler and the blue chip at the top.', 'Point at the menu: no Money, Bill check, Trends, Team or Profit per person, and no margin totals.', 'Press <b>Back to Ben</b> above when done. (Tapping the name at the bottom of the menu switches too.)'],
+      say: ['Every one of your team signs in as themselves. Tyler sees his work and the team\'s. He doesn\'t see what you make.', 'And everything he does is in the history with his name on it.'],
+      watch: ['Leave it on Ben before going back to the run.', 'Tyler signs in as t.grant, PIN 2468, in the demo. Live, every person has their own login.'] }
   ];
   var RUN = STEPS.length - 1;
 

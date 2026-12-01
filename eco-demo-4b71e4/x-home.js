@@ -58,7 +58,7 @@
       var needs = CS.S.threads.filter(function (t) { return !t.done && CS.needsYou(t); }).length;
       var latest = F.all.filter(function (o) { return o.off <= 7; }).sort(function (x1, y1) { return (+String(y1.id).replace(/\D/g, '')) - (+String(x1.id).replace(/\D/g, '')); }).slice(0, 5);
       function kpi(n, label, sub, cls, act) { return '<button class="card xh2-k" ' + act + '><b>' + n + '</b><span>' + label + '</span><small class="' + (cls || '') + '">' + sub + '</small></button>'; }
-      return '<div class="xh2-head"><div><small class="xh2-date">' + h(dayTxt) + '</small><h2 id="greet">' + greet + ', Ben</h2>' + (needs ? '<button class="xh2-needs" data-act="go" data-v="inbox">' + ic('inbox') + needs + ' message' + (needs === 1 ? ' needs' : 's need') + ' you</button>' : '') + '</div><button class="btn pri xh2-new" data-act="newOrder">' + ic('plus') + 'New order</button></div>' +
+      return '<div class="xh2-head"><div><small class="xh2-date">' + h(dayTxt) + '</small><h2 id="greet">' + greet + ', ' + (window.ECOSTAFF ? window.ECOSTAFF.first() : 'Ben') + '</h2>' + (needs ? '<button class="xh2-needs" data-act="go" data-v="inbox">' + ic('inbox') + needs + ' message' + (needs === 1 ? ' needs' : 's need') + ' you</button>' : '') + '</div><button class="btn pri xh2-new" data-act="newOrder">' + ic('plus') + 'New order</button></div>' +
         '<div class="xh2-kpis k8">' +
         kpi(money(F.tdRev), 'Revenue today', F.td.length + ' order' + (F.td.length === 1 ? '' : 's') + ' booked for today', '', 'data-act="xh2Dia" data-v="0"') +
         kpi(money(F.wkRev), 'Revenue this week', F.wk.length + ' orders since Monday', '', 'data-act="xh2Dia" data-v="week"') +

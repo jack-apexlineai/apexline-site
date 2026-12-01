@@ -144,7 +144,7 @@
     /* the rest of today and tomorrow, so the day looks like Eco-Cycle's */
     job('ECO-29059', 'c6', 1, 'muck', null, 2, 's2', 640, 780, 'confirmed', 0, 'pending', { eta: '8 to 10' }),
     job('ECO-29060', 'c6', 0, 'aggregates', null, 2, 's2', 720, 900, 'confirmed', 0, null, { eta: '10 to 12', prod: 't1', aform: 'loose' }),
-    job('ECO-29061', 'c1', 1, 'skip', 12, 1, 's1', 265, 350, 'confirmed', 0, 'pending', { eta: '7 to 8:30' }),
+    job('ECO-29061', 'c1', 1, 'skip', 12, 1, 's1', 265, 350, 'confirmed', 1, 'pending', { eta: '7 to 8:30' }),   /* booked for today, moved to tomorrow by mistake: the audit story (x-staff.js) */
     job('ECO-29062', 'c1', 0, 'concrete', null, 1, 's5', 743, 860, 'confirmed', 0, null, { eta: '8 to 10', m3: 6, mix: 'C30', ctype: 'readymix' }),
     job('ECO-29063', 'c2', 0, 'skip', 8, 1, 's3', 210, 280, 'booked', 0, 'pending', { eta: '12 to 2', bookedMins: 140 }),
     job('ECO-29064', 'c5', 0, 'skip', 6, 1, 's7', 280, 375, 'confirmed', 0, 'pending', { eta: '10 to 12', permit: true }),
