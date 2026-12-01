@@ -4,6 +4,7 @@
   var $ = WS.$, esc = WS.esc;
   var me = null, view = 'jobs', jobId = null, pinBuf = '', pickFitter = null, openSec = {};
   var newPin = null;   // set while someone is choosing their own PIN on first sign in
+  var quietAt = 0;     // a save that must not redraw the screen (notes saved as you leave the box: your next tap still lands)
   function signedIn(f) {
     me = f;
     try { localStorage.setItem('noble:fitter', f.id); } catch (e) { }
@@ -19,7 +20,7 @@
     $('app').hidden = false;
     try { me = WS.fitter(localStorage.getItem('noble:fitter')) || null; } catch (e) { }
     WS.watch();
-    WS.onChange(function () { if ((view === 'jobs' || (view === 'job' && (!vs || vs.stage === 'idle' || vs.stage === 'done'))) && !typing()) render(); });
+    WS.onChange(function () { if (Date.now() - quietAt < 900) return; if ((view === 'jobs' || (view === 'job' && (!vs || vs.stage === 'idle' || vs.stage === 'done'))) && !typing()) render(); });
     $('fOut').onclick = signOut;
     setInterval(tick, 1000);
     render();
@@ -237,7 +238,7 @@
     if (a && a.k === k && !note) { render(); return; }   // already on it (a double tap)
     endStatus(e, at);
     var j = pauseJob(WS.DAY_KINDS[k].toLowerCase());
-    e.st.push({ k: k, start: at, end: '', note: note || '' });
+    e.st.push({ k: k, start: at, end: '', note: note || '', job: j ? j.id : '' });
     saveDay(f);
     WS.toast(WS.DAY_KINDS[k] + (j ? '. ' + ((WS.vehicle(j.vehicleId) || {}).reg || 'The job') + ' is paused.' : '.'), 'ok');
     render();
@@ -245,7 +246,8 @@
   function backToWork() {
     if (tooSoon()) return;
     var f = myFitter(), e = myDay(); if (!e) return;
-    if (endStatus(e, clockStamp())) { saveDay(f); WS.toast('Back to work.', 'ok'); }
+    var a = endStatus(e, clockStamp());
+    if (a) { e.resume = a.job || ''; saveDay(f); WS.toast('Back to work.', 'ok'); }
     render();
   }
   function dayOff() {
@@ -258,6 +260,7 @@
     saveDay(f);
     WS.toast('Clocked off. See you tomorrow.', 'ok');
     render();
+    if (window.NB && confirm('Sign out of this iPad or phone now? (Do, if someone else uses it.)')) NB.signOut();
   }
   function dayCard(open) {
     var f = myFitter(); if (!f) return '';
@@ -277,12 +280,18 @@
       '<div class="b daynow ' + esc(st.cls || '') + '">' + esc(st.label) + '</div></div>' +
       '<button type="button" class="btn alt sm right" id="fDayOff">Clock off</button></div>' +
       (a ? '<button type="button" class="btn block lg" id="fDayBack" style="margin-top:10px">Back to work</button>' : '') +
+      (function () {   // after lunch or waiting: carry on with the job that was paused, in one tap
+        var rj = !a && e.resume && WS.job(e.resume);
+        if (!rj || st.k === 'job' || /^(done|qc|hold|cancelled)$/.test(rj.status)) return '';
+        return '<button type="button" class="btn block lg" id="fDayResume" data-resume="' + esc(rj.id) + '" style="margin-top:10px">Carry on with ' + esc((WS.vehicle(rj.vehicleId) || {}).reg || rj.no) + '</button>';
+      })() +
       '<div class="daybtns">' + btn('lunch', 'Lunch') + btn('parts', 'Waiting on parts') + btn('maint', 'Workshop maintenance') + btn('other', 'Other') + '</div></div>';
   }
   function wireDay() {
     if ($('fDayOn')) $('fDayOn').onclick = function () { dayOn(clockStamp()); saveDay(myFitter()); WS.toast('Clocked on. Morning ' + me.name.split(' ')[0] + '.', 'ok'); render(); };
     if ($('fDayOff')) $('fDayOff').onclick = dayOff;
     if ($('fDayBack')) $('fDayBack').onclick = backToWork;
+    if ($('fDayResume')) $('fDayResume').onclick = function (ev) { ev.stopPropagation(); var j = WS.job(this.dataset.resume); if (j) { jobId = j.id; clockOn(j); } };
     document.querySelectorAll('[data-dayk]').forEach(function (b) {
       b.onclick = function () {
         var k = b.dataset.dayk;
@@ -741,11 +750,12 @@
     wireMic('jNotes', 'jMic');
     var saveNotes = function (quiet) {
       var nv = $('jNotes') ? $('jNotes').value : '';
-      if (nv === (j.fitterNotes || '')) { if (!quiet) WS.toast('Notes saved.', 'ok'); return; }
+      if (nv === (j.fitterNotes || '')) { if (!quiet) WS.toast('Notes saved.', 'ok'); return; }   // already saved as you left the box
       j.fitterNotes = nv;
       WS.audit(j, me.name, 'Notes updated');
+      if (quiet) quietAt = Date.now();
       WS.save();
-      if (!quiet) WS.toast('Notes saved.', 'ok');
+      WS.toast('Notes saved.', 'ok');
     };
     $('jSaveNotes').onclick = function () { saveNotes(false); };
     $('jNotes').onchange = function () { saveNotes(true); };   // saved when you leave the box, so nothing typed is lost
@@ -779,7 +789,7 @@
     var mf = myFitter();
     if (mf) {   // starting a job ends lunch or waiting, and puts them on site for the day if they had not clocked on
       var de = WS.dayEntry(mf, today()), was = !de || !de.on || de.off;
-      de = dayOn(clockStamp()); endStatus(de, clockStamp());
+      de = dayOn(clockStamp()); endStatus(de, clockStamp()); de.resume = '';
       mf.dayLog = mf.dayLog.slice(-62);
       if (was) WS.toast('Clocked on for the day too.', '');
     }
@@ -793,6 +803,7 @@
     j.clockOns.push({ fitterId: me.id, start: clockStamp(), end: '' });
     if (!j.fitterId) j.fitterId = me.id;
     if (j.status === 'booked' || j.status === 'in_bay') j.status = 'in_progress';
+    else if (j.status === 'waiting_parts') { j.status = 'in_progress'; WS.audit(j, me.name, 'Back on it (parts here)'); }
     WS.audit(j, me.name, 'Clocked on');
     WS.save();
     WS.toast('Started ' + (WS.vehicle(j.vehicleId) || {}).reg + '. The office can see it live.', 'ok');
@@ -863,6 +874,8 @@
       'Send it to the office', function () {
         var e = readWorkForm('x');
         if (!e.concern) { WS.toast('Put in the concern first.', 'bad'); return false; }
+        if (e.labour !== '' && (!/^\d+(\.\d+)?$/.test(e.labour) || +e.labour > 24)) { WS.toast('Labour is hours, a number from 0 to 24.', 'bad'); return false; }
+        if (e.parts[0] && e.parts[0].qty !== '' && (!/^\d+$/.test(e.parts[0].qty) || +e.parts[0].qty < 1 || +e.parts[0].qty > 999)) { WS.toast('How many is a whole number, 1 or more.', 'bad'); return false; }
         var title = e.concern + (e.location ? ', ' + e.location : '');
         var parts = [], sp = stockFor(e), p0 = e.parts[0];
         if (p0) parts.push({ name: sp ? sp.name : (p0.desc || p0.partNo), qty: parseFloat(p0.qty) || 1, cost: sp ? sp.cost : 0 });
@@ -945,7 +958,7 @@
         if (kind === 'vor') {
           var v = WS.vehicle(j.vehicleId);
           v.vor = true;
-          v.notes = note;
+          v.notes = (v.notes ? v.notes + '\n' : '') + WS.dateShort(WS.day(0)) + ' ' + me.name + ': ' + note;   // added, never wiping what was there
           j.status = 'waiting_parts';
         } else if (kind === 'waiting_parts') {
           j.status = 'waiting_parts';
@@ -966,7 +979,8 @@
     if (WS.formFor(j) && (!j.inspection || !j.inspection.lockedAt)) {
       var mf = myFitter();
       if (j.inspection && !sheetGaps(j.inspection) && mf && mf.sig) {
-        // the sheet is filled in: Job done signs it as him (inspected and roadworthy), locks it and sends it to QC
+        // the sheet is filled in: Job done signs it as them (inspected and roadworthy), locks it and sends it to QC
+        if (!confirm('You are signing this sheet as the inspector AND declaring the vehicle roadworthy. Sign it off and lock it?')) return;
         var at = WS.nowStamp(), i = j.inspection;
         if (!i.sign.inspector.sig) i.sign.inspector = { name: me.name, at: at, sig: mf.sig };
         if (!i.sign.declare.sig) i.sign.declare = { name: me.name, at: at, sig: mf.sig };
@@ -982,6 +996,8 @@
       render();
       return;
     }
+    var waitingOk = WS.state.approvals.filter(function (a) { return a.jobId === j.id && (a.status === 'Sent' || a.status === 'Waiting'); });
+    if (waitingOk.length && !confirm('Extra work on this job is still waiting for the customer\'s OK (' + waitingOk.map(function (a) { return a.title; }).join(', ') + '). Send it to QC anyway?')) return;
     var undone = (j.tasks || []).filter(function (t) { return !t.done; });
     if (undone.length && !confirm(undone.length + ' not ticked yet:\n' + undone.slice(0, 8).map(function (t) { return '- ' + t.text; }).join('\n') + (undone.length > 8 ? '\n...' : '') + '\n\nAll done? They get ticked and it goes to QC.')) return;
     if (undone.length) { undone.forEach(function (t) { t.done = true; }); WS.audit(j, me.name, 'Ticked ' + undone.length + ' left at Job done'); }
@@ -1402,7 +1418,7 @@
         var cv = document.querySelector('[data-sig="' + b.dataset.sigclear + '"]');
         var c = cv.getContext('2d');
         c.clearRect(0, 0, cv.width, cv.height);
-        cv.dataset.drawn = '';
+        cv.dataset.drawn = ''; cv.__len = 0;
         cv.parentNode.querySelector('.ph').style.display = '';
       };
     });
@@ -1578,8 +1594,7 @@
       drawing = true;
       moved = false;
       last = pos(e);
-      down = last;
-      cv.dataset.drawn = '1';
+      down = last; cv.__len = cv.__len || 0;
       var ph = cv.parentNode.querySelector('.ph');
       if (ph) ph.style.display = 'none';
     }
@@ -1588,6 +1603,8 @@
       e.preventDefault();
       var p = pos(e);
       if (Math.abs(p.x - down.x) + Math.abs(p.y - down.y) > 4) moved = true;
+      cv.__len = (cv.__len || 0) + Math.abs(p.x - last.x) + Math.abs(p.y - last.y);
+      if (cv.__len > 80) cv.dataset.drawn = '1';   // a real signature, not a dot or a tap
       c.beginPath();
       c.moveTo(last.x, last.y);
       c.lineTo(p.x, p.y);
