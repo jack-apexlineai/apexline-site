@@ -107,6 +107,7 @@ var WS = window.WS || {};
     if (/\b8x[24]\b|4 axle/i.test(t)) return 4;
     if (/\b6x[24]\b|3 axle|tri[- ]?axle/i.test(t)) return 3;
     if (WS.isTrailer && WS.isTrailer(v)) return /2 axle|tandem/i.test(t) ? 2 : /single axle|1 axle/i.test(t) ? 1 : 3;
+    if (/tractor/i.test(t) || w > 36) return 3;   // an artic tractor unit (a 44t is the train weight): usually a 6x2
     if (w >= 30) return 4;
     if (w >= 23) return 3;
     return 2;
