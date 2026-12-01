@@ -127,7 +127,7 @@
     var T = WS.day(0);
     WS.dayPlan(me.id, T);
     return WS.state.jobs.filter(function (j) {
-      return j.date === T && (j.fitterId === me.id || !j.fitterId) && j.status !== 'done' && j.status !== 'qc';
+      return j.date === T && j.fitterId === me.id && j.status !== 'done' && j.status !== 'qc';
     }).sort(function (a, b) {
       var mine = function (j) { return j.fitterId === me.id ? 0 : 1; };
       if (mine(a) !== mine(b)) return mine(a) - mine(b);
