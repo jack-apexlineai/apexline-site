@@ -1501,3 +1501,16 @@ body.ask-open .toasts{right:calc(min(430px,100vw) + 18px)}
 .row>.f,.row>label.f,.row>div.f{min-width:0}
 input.in[type=date],input.in[type=time],input.in[type=datetime-local],input.in[type=month]{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;min-height:44px;text-align:left}
 input.in[type=date]::-webkit-date-and-time-value,input.in[type=time]::-webkit-date-and-time-value{text-align:left;margin:0}
+
+/* tyre depths and brake pads, one row per axle (fitter.js, office sheet view) */
+.ax-grid{display:grid;gap:6px}
+.ax-h,.ax-r{display:grid;grid-template-columns:minmax(80px,30%) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
+.ax-h span{font-size:12px;color:var(--muted);font-weight:600}
+.ax-n{display:flex;flex-direction:column;gap:4px;min-width:0}
+.ax-n .ax-t{padding:5px 6px;font-size:12px;min-height:0}
+.ax-s{display:flex;align-items:center;gap:4px;min-width:0}
+.ax-s .ax-in{padding:9px 4px;text-align:center;min-width:0;flex:1 1 0}
+.ax-sl{color:var(--muted);font-weight:700}
+.ax-in.bad,.ax-v.bad{border-color:var(--bad);background:var(--bad-l);color:var(--bad);font-weight:700}
+.ax-in.warn,.ax-v.warn{border-color:var(--warn);background:var(--warn-l);font-weight:700}
+.ax-v{display:inline-block;min-width:34px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:2px 6px;font-variant-numeric:tabular-nums}
