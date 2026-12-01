@@ -382,6 +382,25 @@ button.chip{cursor:pointer}
 .clbar{height:6px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin:2px 0 4px}
 .clbar i{display:block;height:100%;background:#34D399}
 .cltrack{display:flex;gap:3px;margin:10px 0 2px}
+.clc[data-client]{cursor:pointer;transition:border-color .15s}
+.clc[data-client]:hover,.clc[data-client]:focus-visible{border-color:rgba(92,200,245,.45);border-left-color:var(--st)}
+.clck{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+#td .td-name{display:block;font-family:var(--head);font-size:18px;font-weight:700;margin-top:2px;overflow-wrap:anywhere}
+#td .td-h .grow{flex:1;min-width:0}
+#td .tdret{margin:-4px 0 8px}
+.clkbar{height:6px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin:10px 0 2px}
+.clkbar i{display:block;height:100%;background:var(--good)}
+.ckr{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card2);margin-bottom:6px}
+.ckr label{display:flex;gap:10px;align-items:flex-start;flex:1 1 220px;min-width:0;cursor:pointer;font-size:14px;line-height:1.4}
+.ckr input{width:20px;height:20px;margin:0;padding:0;flex:none;accent-color:var(--good);cursor:pointer}
+.ckr .ckt{overflow-wrap:anywhere;font-weight:600}
+.ckr.done .ckt{color:var(--muted);text-decoration:line-through;font-weight:500}
+.ckr .ckm{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-left:30px}
+.clkadd{margin-top:8px}
+.clkadd input[type=date]{flex:1;min-width:130px;padding:8px 10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{background:transparent;color:var(--muted);border-radius:0;padding:8px 12px;font-size:13px;font-weight:600}
+.seg button.on{background:rgba(92,200,245,.14);color:#fff}
 .cltrack i{flex:1;height:4px;border-radius:3px;background:rgba(255,255,255,.1)}
 .cltrack i.on{background:var(--st)}
 .clna{margin:12px 0 4px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--st)}
@@ -438,6 +457,7 @@ button.chip{cursor:pointer}
 #td .td-meta label.chk{flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-family:inherit;font-size:14px;color:var(--text)}
 #td .td-meta label.chk input{width:18px;height:18px;padding:0;accent-color:var(--accent)}
 #td .td-meta .full{grid-column:1 / -1}
+#td #clNew{width:100%}
 @media (max-width:700px){.pgrid,.pkey{display:none}.pagenda{display:block}}
 
 /* pipeline board (Notion): drag cards between status columns on a laptop, tap a card for Move to on a phone */
@@ -951,7 +971,7 @@ async function addTask(row){
 }
 
 /* task cards: tick button, click or tap opens the detail card, hover previews it on a laptop */
-const TD = { kind: "task", id: null, pinned: false, hoverT: 0, leaveT: 0, editDesc: false };
+const TD = { kind: "task", id: null, pinned: false, hoverT: 0, leaveT: 0, editDesc: false, back: null };
 document.addEventListener("click", async e => {
   const ck = e.target.closest(".tc [data-act=tick]");
   if (ck) { e.stopPropagation(); const t = S.tasks.find(x => x.id === ck.closest(".tc").dataset.id); if (t) await toggleDone(t); return; }
@@ -963,6 +983,8 @@ document.addEventListener("click", async e => {
   if (ap) { e.stopPropagation(); const box = ap.closest("[data-addp]") || ap.parentElement; box.innerHTML = `<span class="muted small">Add as</span>${PIPE_IN.map(s => `<button class="ghost sm" data-pipeto="${s}" data-pid="${ap.dataset.addpipe}">${s}</button>`).join("")}`; return; }
   const pt = e.target.closest("[data-pipeto]");
   if (pt) { e.stopPropagation(); const x = S.deals.find(y => y.id === pt.dataset.pid); if (x) { pt.disabled = true; await addToPipeline(x, pt.dataset.pipeto); } return; }
+  const cc = e.target.closest(".clc[data-client]");
+  if (cc && !e.target.closest("#td") && !e.target.closest("a, button, input, select, textarea")) { openCard("client", cc.dataset.client, cc, true); return; }
   const dd = e.target.closest("[data-deal]");
   if (dd && !e.target.closest("#td")) { if (e.target.closest("a")) return; openCard("deal", dd.dataset.deal, dd.matches(".dc, .dcrow") ? dd : null, true); return; }
   if (!e.target.isConnected) return; // the card redrew itself under this click (e.g. Edit), so it was inside
@@ -970,6 +992,7 @@ document.addEventListener("click", async e => {
 });
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && TD.id) return closeTask();
+  if (e.key === "Enter" && e.target.matches && e.target.matches(".clc[data-client]")) return openCard("client", e.target.dataset.client, e.target, true);
   const tc = e.target.closest && e.target.closest(".tc, .dc");
   if (tc && e.key === "Enter" && e.target === tc) openCard(tc.classList.contains("dc") ? "deal" : "task", tc.dataset.id || tc.dataset.deal, tc, true);
 });
@@ -988,11 +1011,11 @@ document.addEventListener("mouseout", e => {
 });
 $("#td").addEventListener("focusin", () => { TD.pinned = true; });
 $("#tdBack").onclick = () => closeTask();
-function openCard(kind, id, anchor, pin){
-  if (kind === "pay" ? !payRef(id) : !(kind === "deal" ? S.deals : S.tasks).some(x => x.id === id)) return;
+function openCard(kind, id, anchor, pin, back = null){
+  if (kind === "pay" ? !payRef(id) : !(kind === "deal" || kind === "client" ? S.deals : S.tasks).some(x => x.id === id)) return;
   const same = TD.id === id && TD.kind === kind;
   if (!same) TD.editDesc = false;
-  TD.pinned = (same && TD.pinned) || !!pin; TD.id = id; TD.kind = kind;
+  TD.pinned = (same && TD.pinned) || !!pin; TD.id = id; TD.kind = kind; TD.back = back; // back: the client whose checklist this card was opened from
   document.querySelectorAll(".tc.open, .dc.open").forEach(x => x.classList.remove("open"));
   if (anchor) anchor.classList.add("open");
   drawCard();
@@ -1009,9 +1032,13 @@ function openCard(kind, id, anchor, pin){
   } else if (!sheet) { td.style.left = Math.max(12, innerWidth - Math.min(390, innerWidth - 24) - 24) + "px"; td.style.top = "24px"; }
 }
 const openTask = (id, anchor, pin) => openCard("task", id, anchor, pin);
-function drawCard(){ return TD.kind === "deal" ? drawDeal() : TD.kind === "pay" ? drawPay() : drawTask(); }
+function drawCard(){ return TD.kind === "client" ? drawClient() : TD.kind === "deal" ? drawDeal() : TD.kind === "pay" ? drawPay() : drawTask(); }
+/* a task or CRM card opened from a client checklist gets a way back to it */
+const backBtn = () => TD.back && S.deals.some(d => d.id === TD.back) ? `<div class="tdret"><button class="x sm" id="tdRet">‹ Back to the checklist</button></div>` : "";
+const clAnchor = id => document.querySelector(`.clc[data-client="${id}"]`); // the live card (the page redraws after every tick)
+function wireBack(){ const b = $("#tdRet"); if (b) b.onclick = () => openCard("client", TD.back, clAnchor(TD.back), true); }
 function closeTask(){
-  TD.id = null; TD.pinned = false; TD.editDesc = false; clearTimeout(TD.hoverT); clearTimeout(TD.leaveT);
+  TD.id = null; TD.pinned = false; TD.editDesc = false; TD.back = null; clearTimeout(TD.hoverT); clearTimeout(TD.leaveT);
   const td = $("#td"); if (!td) return; td.classList.add("hide"); td.innerHTML = ""; $("#tdBack").classList.add("hide");
   document.querySelectorAll(".tc.open, .dc.open").forEach(x => x.classList.remove("open"));
 }
@@ -1026,7 +1053,7 @@ function drawTask(){
   const t = S.tasks.find(x => x.id === TD.id); if (!t) return closeTask();
   const notes = notesFor(t.id);
   const td = $("#td");
-  td.innerHTML = `<div class="grab"></div>
+  td.innerHTML = `<div class="grab"></div>${backBtn()}
     <div class="td-h"><input class="td-title" id="tdTitle" value="${esc(t.title)}" aria-label="Task title"><button class="x" id="tdClose" aria-label="Close">✕</button></div>
     <div>${statusChip(t)} ${dueChip(t)} ${t.source === "claude" ? '<span class="chip violet">Claude</span>' : ""}</div>
     <div class="td-meta">
@@ -1041,7 +1068,7 @@ function drawTask(){
     <div id="tdNotes">${notes.map(n => `<div class="note">${esc(n.body)}<time>${new Date(n.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time><button class="x" data-dnote="${n.id}" aria-label="Delete note">✕</button></div>`).join("") || '<p class="muted small" style="margin:0 0 8px">No notes yet.</p>'}</div>
     <textarea id="tdNote" placeholder="Add a note (call answers, next step, anything)"></textarea>
     <div class="td-f"><button id="tdNoteSave">Save note</button><span style="flex:1"></span><button class="ghost" id="tdDone">${t.status === "done" ? "Not done" : "Mark done"}</button><button class="ghost" id="tdDel" aria-label="Delete task">Delete</button></div>`;
-  $("#tdClose").onclick = closeTask;
+  $("#tdClose").onclick = closeTask; wireBack();
   const save = async v => { await setTask(t, v); rerender(); drawTask(); };
   $("#tdTitle").addEventListener("change", e => { const v = e.target.value.trim(); if (v) save({ title: v }); });
   $("#tdTitle").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
@@ -1666,9 +1693,25 @@ function clientGroup(x){
   if (st === "Warm" && (Number(x.value) > 0 || Number(x.monthly) > 0)) return "warm";
   return null;
 }
-function clientTasks(x){
-  const keys = [x.contact, x.company].filter(Boolean).map(k => String(k).split(/[\s(,]/)[0].toLowerCase()).filter(k => k.length > 2);
-  return S.tasks.filter(t => t.status !== "done" && !isPost(t) && keys.some(k => (t.title || "").toLowerCase().includes(k))).sort((a, b) => String(a.due || "9999").localeCompare(String(b.due || "9999")) || String(a.due_time || "99").localeCompare(String(b.due_time || "99")));
+/* Which tasks belong to a client (1 Dec): a task linked by deal_id always does. Unlinked tasks fall back to the name match:
+   the first word of the contact or company as a whole word, skipping filler words and any name two client cards share. */
+const CL_SKIP = new Set(["the", "and", "ltd", "limited", "group", "services", "commercial", "waste", "skip", "hire", "management", "recycling", "uk", "london", "mr", "mrs"]);
+function clientKeys(x){
+  const first = v => String(v || "").trim().split(/[\s(,&]+/)[0].toLowerCase().replace(/[^a-z0-9'-]/g, "");
+  return [x.contact, x.company].map(first).filter(k => k.length > 2 && !CL_SKIP.has(k));
+}
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function clientTasks(x, opts = {}){
+  const others = S.deals.filter(d => d.id !== x.id && clientGroup(d)).flatMap(clientKeys);
+  const res = clientKeys(x).filter(k => !others.includes(k)).map(k => new RegExp("(^|[^a-z0-9])" + reEsc(k) + "($|[^a-z0-9])", "i"));
+  const mine = t => t.deal_id ? t.deal_id === x.id : res.some(r => r.test(t.title || ""));
+  return S.tasks.filter(t => !isPost(t) && (opts.all || t.status !== "done") && mine(t)).sort((a, b) => String(a.due || "9999").localeCompare(String(b.due || "9999")) || String(a.due_time || "99").localeCompare(String(b.due_time || "99")) || (a.sort || 0) - (b.sort || 0));
+}
+/* before or after go-live (or the call, for a lead): the task's own phase, else its date against the go-live date, else the follow-up date */
+function clientPhase(t, x){
+  if (t.phase === "before" || t.phase === "after") return t.phase;
+  const split = x.live_on || x.next_date;
+  return split && t.due && t.due > split ? "after" : "before";
 }
 /* money per client (Jack, 24 Nov): build value, cash collected from paid invoices, still to come, monthly and a year of it, and where it is on the road to live */
 const CL_STEPS = ["Lead", "Demo", "Proposal", "Deposit", "Building", "Live"];
@@ -1700,17 +1743,18 @@ function clientMoneyHtml(x){
     <div class="muted small">Stage: <b style="color:var(--st)">${m.label}</b></div>`;
 }
 function clientCard(x){
-  const st = dealStatus(x), ts = clientTasks(x).slice(0, 3);
+  const st = dealStatus(x), all = clientTasks(x, { all: true }), ts = all.filter(t => t.status !== "done").slice(0, 3), nDone = all.filter(t => t.status === "done").length;
   /* Next action (Jack, 24 Nov): the first line of the deal's next step is the headline, the rest is detail */
   const lines = String(x.next_step || "").split(/\n+/), na = lines[0].trim(), nx = lines.slice(1).join(" ").trim();
-  return `<div class="card clc" style="--st:${STC[st] || "#6B7A93"}">
-    <div class="clh" data-deal="${x.id}"><div class="grow"><b class="cln">${esc(x.company)}</b><div class="muted small">${esc([x.contact, x.role].filter(Boolean).join(", ")) || "&nbsp;"}</div></div><span class="chip" style="border-color:var(--st);color:var(--st)">${esc(x.stage && SIGNED_STAGES.includes(x.stage) ? x.stage : st)}</span></div>
-    <div class="clna"><div class="eyebrow">Next action</div><div class="na">${na ? esc(na) : '<span class="muted">No next action set. Tap the name to add one.</span>'}</div>
+  return `<div class="card clc" data-client="${x.id}" tabindex="0" style="--st:${STC[st] || "#6B7A93"}">
+    <div class="clh"><div class="grow"><b class="cln">${esc(x.company)}</b><div class="muted small">${esc([x.contact, x.role].filter(Boolean).join(", ")) || "&nbsp;"}</div></div><span class="chip" style="border-color:var(--st);color:var(--st)">${esc(x.stage && SIGNED_STAGES.includes(x.stage) ? x.stage : st)}</span></div>
+    <div class="clna"><div class="eyebrow">Next action</div><div class="na">${na ? esc(na) : '<span class="muted">No next action set. Open the card, then the CRM card, to add one.</span>'}</div>
       <div class="meta">${x.next_date ? fuChip(x) : '<span class="chip warn">No date</span>'}${x.who_acts ? `<span class="chip">${esc(x.who_acts === "Waiting on them" ? "Waiting on them" : x.who_acts + " acts")}</span>` : ""}</div></div>
     ${clientMoneyHtml(x)}
     <div class="meta" style="margin:10px 0">${x.product ? `<span class="chip">${esc(x.product)}</span>` : ""}${x.live_on ? `<span class="chip violet">Live ${fmtDay(x.live_on)}</span>` : ""}</div>
     <div class="small clnx">${esc(nx.slice(0, 260))}${nx.length > 260 ? "…" : ""}</div>
     ${ts.length ? `<div class="eyebrow" style="margin:12px 0 4px">Next for them</div>${ts.map(t => taskCard(t, { compact: true })).join("")}` : ""}
+    <div class="clck"><span class="chip ${all.length && nDone === all.length ? "good" : ""}">Checklist ${nDone} of ${all.length} done</span><span class="muted small">Tap the card to open it</span></div>
     <div class="muted small" style="margin-top:10px">${sinceTxt(x)}${x.notion_url ? ` · <a href="${esc(x.notion_url)}" target="_blank" rel="noopener">Notion</a>` : ""}</div>
   </div>`;
 }
@@ -1731,9 +1775,48 @@ function renderClients(el){
   <div id="clBody">${CLV.show === "arch"
     ? (sec("Archived", arch, "didn't buy, kept for later") || '<div class="empty">Nothing archived. A lead that says no moves here, never deleted.</div>')
     : sec("Clients, live and building", won, "monthly is their rent") + sec("Hot leads and booked calls", hot, "closest to cash") + sec("Warm", warm, "keep them moving")}</div>
-  <div class="muted small" style="margin-top:6px">Each client's full brief (who, money, what's built, files, timeline) is in Clients/&lt;Name - Company&gt;/CLAUDE.md on the Mac. Tap a client to open their CRM card.</div>`;
+  <div class="muted small" style="margin-top:6px">Each client's full brief (who, money, what's built, files, timeline) is in Clients/&lt;Name - Company&gt;/CLAUDE.md on the Mac. Tap a client card for their checklist; the CRM card opens from there.</div>`;
   $("#clAct").onclick = () => { CLV.show = "active"; renderClients(el); };
   $("#clArc").onclick = () => { CLV.show = "arch"; renderClients(el); };
+}
+
+/* client checklist (Jack, 1 Dec): tap a client card for every open and done task for them, ticked off in place.
+   Grouped before and after go-live (or the call, for a lead). New items are linked by deal_id. The CRM card is one button away. */
+const CLK = { phase: "before" };
+function drawClient(){
+  const x = S.deals.find(d => d.id === TD.id); if (!x) return closeTask();
+  const list = clientTasks(x, { all: true }), done = list.filter(t => t.status === "done").length;
+  const grp = ph => list.filter(t => clientPhase(t, x) === ph);
+  const row = t => `<div class="ckr${t.status === "done" ? " done" : ""}"><label><input type="checkbox" data-cltick="${t.id}" ${t.status === "done" ? "checked" : ""} aria-label="${t.status === "done" ? "Mark not done" : "Mark done"}: ${esc(t.title)}"><span class="ckt">${esc(t.title)}</span></label><div class="ckm">${t.status === "done" ? "" : dueChip(t)}${t.status !== "done" && t.status !== "todo" ? statusChip(t) : ""}${t.source === "claude" ? '<span class="chip violet">Claude</span>' : ""}<button class="x sm" data-clopen="${t.id}" aria-label="Open task">Open</button></div></div>`;
+  const sec = (ph, title) => { const g = grp(ph), n = g.filter(t => t.status === "done").length; return `<h4>${title} <span>${n} of ${g.length}</span></h4>${g.map(row).join("") || '<p class="muted small" style="margin:0 0 8px">Nothing here yet.</p>'}`; };
+  const live = x.live_on ? "Go-live " + fmtDay(x.live_on) : x.next_date ? "Next " + fmtDay(x.next_date) : "";
+  const td = $("#td");
+  td.innerHTML = `<div class="grab"></div>
+    <div class="td-h"><div class="grow"><div class="eyebrow">Checklist</div><b class="td-name">${esc(x.company)}</b></div><button class="x" id="tdClose" aria-label="Close">✕</button></div>
+    <div class="muted small">${esc([x.contact, x.role].filter(Boolean).join(", "))}</div>
+    <div style="margin-top:8px"><span class="chip ${list.length && done === list.length ? "good" : ""}">${done} of ${list.length} done</span>${live ? ` <span class="chip">${live}</span>` : ""}</div>
+    <div class="clkbar" title="${done} of ${list.length} done"><i style="width:${list.length ? Math.round(done / list.length * 100) : 0}%"></i></div>
+    <div class="btnrow"><button class="btn" id="clCrm">Open CRM card</button></div>
+    ${sec("before", "Before go-live / call")}
+    ${sec("after", "After")}
+    <h4>Add an item</h4>
+    <input id="clNew" placeholder="What needs doing for ${esc(x.contact ? String(x.contact).split(" ")[0] : x.company)}" aria-label="New checklist item">
+    <div class="row clkadd"><div class="seg" role="group" aria-label="When">${[["before", "Before"], ["after", "After"]].map(([v, l]) => `<button class="${CLK.phase === v ? "on" : ""}" data-clph="${v}" type="button">${l}</button>`).join("")}</div><input id="clDue" type="date" aria-label="Due date"><button id="clAdd">Add</button></div>`;
+  $("#tdClose").onclick = closeTask;
+  $("#clCrm").onclick = () => openCard("deal", x.id, clAnchor(x.id), true, x.id);
+  td.querySelectorAll("[data-cltick]").forEach(b => b.onchange = async () => { const t = S.tasks.find(y => y.id === b.dataset.cltick); if (!t) return; b.disabled = true; await toggleDone(t); if (TD.kind === "client") drawClient(); });
+  td.querySelectorAll("[data-clopen]").forEach(b => b.onclick = () => openCard("task", b.dataset.clopen, clAnchor(x.id), true, x.id));
+  td.querySelectorAll("[data-clph]").forEach(b => b.onclick = () => { CLK.phase = b.dataset.clph; td.querySelectorAll("[data-clph]").forEach(y => y.classList.toggle("on", y === b)); });
+  const add = async () => {
+    const title = $("#clNew").value.trim(); if (!title) return toast("Type the item first");
+    const proj = (list.find(t => t.deal_id === x.id) || list[0] || {}).project;
+    $("#clAdd").disabled = true;
+    try { await addTask({ title, project: PROJECTS.includes(proj) ? proj : "ApexLine", status: "todo", source: "jack", due: $("#clDue").value || null, deal_id: x.id, phase: CLK.phase }); }
+    finally { const b = $("#clAdd"); if (b) b.disabled = false; }
+    rerender(); if (TD.kind === "client") { drawClient(); $("#clNew").focus(); }
+  };
+  $("#clAdd").onclick = add;
+  $("#clNew").addEventListener("keydown", e => { if (e.key === "Enter") add(); });
 }
 
 /* ---------- TASKS ---------- */
@@ -2275,7 +2358,7 @@ function drawDeal(){
   const calls = S.calls.filter(c => c.deal_id === x.id);
   const assets = S.assets.filter(a => a.deal_id === x.id);
   const td = $("#td");
-  td.innerHTML = `<div class="grab"></div>
+  td.innerHTML = `<div class="grab"></div>${backBtn()}
     <div class="td-h"><input class="td-title" id="tdTitle" value="${esc(x.company)}" aria-label="Company"><button class="x" id="tdClose" aria-label="Close">✕</button></div>
     <div class="muted small">${esc([x.contact, x.role].filter(Boolean).join(", "))}${x.vertical ? `<br>${esc(x.vertical)}` : ""}</div>
     <div style="margin-top:8px"><span class="chip" style="color:${STC[st]};border-color:${STC[st]}66">${esc(st)}</span> ${fuChip(x)} <span class="chip">${sinceTxt(x)}</span>${x.channel ? ` <span class="chip">${esc(x.channel)}</span>` : ""}</div>
@@ -2298,7 +2381,7 @@ function drawDeal(){
     <div class="td-f" style="margin-top:8px"><button id="tlSave">Add to timeline</button></div>
     <ul class="tl" id="dTl" style="margin-top:14px">${tl.map(t => `<li class="${t.direction === "in" ? "in" : t.direction === "note" ? "note" : ""}"><span class="when">${fmtDay(String(t.at).slice(0, 10))} · ${esc(t.channel || "")} ${t.direction === "in" ? "in" : t.direction === "out" ? "out" : ""}</span><div>${esc(t.summary)}</div>${t.their_words ? `<span class="words">${esc(t.their_words)}</span>` : ""}${t.outcome ? `<span class="out">${esc(t.outcome)}</span>` : ""}</li>`).join("") || '<li class="note"><span class="muted small">Nothing logged yet.</span></li>'}</ul>
     <div class="td-f"><span style="flex:1"></span><button class="ghost" id="dDel">Delete deal</button></div>`;
-  $("#tdClose").onclick = closeTask;
+  $("#tdClose").onclick = closeTask; wireBack();
   $("#tdTitle").addEventListener("change", e => { const v = e.target.value.trim(); if (v) setDeal(x, { company: v }); });
   $("#tdTitle").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
   $("#dStatus").onchange = e => {
