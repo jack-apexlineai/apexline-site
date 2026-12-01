@@ -48,6 +48,28 @@
   if (WS.O && WS.O.WIRE) {
     var O = WS.O, W = O.WIRE, boot0 = O.boot;
     O.boot = function () {
+      /* Settings, owner only: pay hourly fitters from the app's Clock on to Clock off (off unless the owner turns it on) */
+      var se0 = O.SCREENS.settings, sw0 = W.settings;
+      function owner() { var u = WS.me && WS.me(); return !!(u && u.owner); }
+      if (se0) O.SCREENS.settings = function () {
+        var h = se0.apply(this, arguments);
+        if (!owner()) return h;
+        var on = WS.state.settings.payFromAppClock !== false;   // on in the demo unless switched off
+        return h + '<div class="card" id="dsPayCard"><div class="ch"><h2>Fitters\' day and pay</h2></div>' +
+          '<label class="inline" style="gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="dsPayApp"' + (on ? ' checked' : '') + ' style="width:20px;height:20px;margin-top:2px">' +
+          '<span><b>Pay hourly fitters from app clock on to clock off (less lunch)</b><div class="muted sm">Off: Fitter pay and efficiency count the gate clock, or the job clocks, exactly as before. ' +
+          'On: on a day with no gate clock, the time from Clock on to Clock off in the fitter app counts as at work, less the lunch they recorded (or half an hour on a day over 6 hours). Only you see this.</div></span></label></div>';
+      };
+      if (sw0) W.settings = function () {
+        var r = sw0.apply(this, arguments), cb = WS.$('dsPayApp');
+        if (cb) cb.onchange = function () {
+          if (!owner()) return;
+          WS.state.settings.payFromAppClock = this.checked;
+          WS.save();
+          WS.toast(this.checked ? 'Pay and efficiency now use the app clock on to clock off on days with no gate clock.' : 'Pay and efficiency are back to the gate clock and job clocks only.', 'ok');
+        };
+        return r;
+      };
       /* Timesheets: the week split the same way as the fitter's day */
       var S = O.SCREENS, ts0 = S.timesheets;
       if (ts0) S.timesheets = function () {
