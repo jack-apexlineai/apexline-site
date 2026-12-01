@@ -1,0 +1,73 @@
+/* Workshop board by fitter (1 Dec). Fitter names across the top, each
+   column the jobs planned to that fitter today in running order, with their status and planned hours against the day.
+   Drag a job onto a fitter to give it to them (or onto Not given out to take it off them). By bay is still there, one
+   tap away, for workshops that use bays; the choice is kept on this device. Installed as the app starts. */
+(function () {
+  var $ = WS.$, esc = WS.esc, O = WS.O, S = O.SCREENS, W = O.WIRE;
+  var DEFAULT = 'fitter', KEY = 'wsDemo:boardBy';
+  function by() { var v = ''; try { v = localStorage.getItem(KEY) || ''; } catch (e) { } return v === 'bay' || v === 'fitter' ? v : DEFAULT; }
+  function setBy(v) { try { localStorage.setItem(KEY, v); } catch (e) { } }
+  WS.boardByFitter = function () { return by() === 'fitter'; };
+  function fitters() {
+    return (WS.state.settings.fitters || []).filter(function (f) { return !f.inactive && f.status !== 'off' && (f.role || '') !== 'Driver'; });
+  }
+  function live(j) { return j.status !== 'hold' && j.status !== 'cancelled'; }
+  function card(j) {
+    var v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId), p = WS.jobProgress(j);
+    var fin = j.status === 'qc' || j.status === 'done', running = (j.clockOns || []).some(function (c) { return !c.end; });
+    return '<div class="jcard' + (fin ? ' bf-fin' : '') + '" data-job="' + j.id + '">' +
+      '<div class="r1"><span class="rg">' + esc(v ? v.reg : j.type) + '</span>' + O.chip(j.type, 'go') + '</div>' +
+      '<div class="op">' + esc(o ? o.name : 'Internal') + '</div>' +
+      '<div class="r2">' + (fin ? '<span class="pill ok">Complete</span>' : O.pill(running ? 'On it now' : WS.statusLabel(j.status), running ? 'go' : WS.statusCls(j.status))) +
+      '<span class="muted sm">' + (j._planStart != null ? esc(WS.clockHM(j._planStart)) + ' · ' : '') + esc(WS.hrs(j.estHours || 0)) + '</span>' +
+      (j.status === 'qc' ? O.chip('QC to pass', 'warn') : p.state === 'over' ? O.chip('over time', 'bad') : '') + '</div></div>';
+  }
+  function boardHtml() {
+    var T = WS.day(0), today = WS.jobsOn(T).filter(live), F = fitters();
+    var ids = F.map(function (f) { return f.id; });
+    var none = today.filter(function (j) { return (!j.fitterId || ids.indexOf(j.fitterId) < 0) && j.status !== 'done'; });
+    return '<div class="board bf-board">' +
+      '<div class="bay unassigned" data-fit=""><div class="bh"><div class="t">Not given out</div><span class="right">' + O.chip(none.length + ' jobs') + '</span></div>' +
+      none.map(card).join('') + (none.length ? '' : '<div class="fe">Every job has a fitter.</div>') + '</div>' +
+      F.map(function (f) {
+        var list = WS.dayPlan(f.id, T).filter(live);
+        var hrs = list.reduce(function (s, j) { return s + (+j.estHours || 0); }, 0), cap = +f.dayHours || WS.state.settings.dayHours || 8;
+        var on = list.filter(function (j) { return (j.clockOns || []).some(function (c) { return c.fitterId === f.id && !c.end; }); })[0];
+        return '<div class="bay" data-fit="' + esc(f.id) + '"><div class="bh"><div class="t">' + esc(f.name) + '</div>' +
+          '<span class="right">' + O.chip(WS.hrs(hrs) + ' of ' + WS.hrs(cap), hrs > cap ? 'bad' : hrs >= cap - 0.5 ? 'warn' : 'ok') + '</span></div>' +
+          '<div class="muted sm" style="margin:-4px 0 8px">' + (on ? 'On ' + esc((WS.vehicle(on.vehicleId) || {}).reg || on.no) + ' now' : list.length ? 'Not clocked on' : 'Nothing planned today') + '</div>' +
+          list.map(card).join('') + (list.length ? '' : '<div class="fe">Free today.</div>') + '</div>';
+      }).join('') + '</div>';
+  }
+  function give(jobId, fid) {
+    var j = WS.job(jobId); if (!j || (j.fitterId || '') === fid) return;
+    var f = WS.fitter(fid);
+    j.fitterId = fid;
+    j.order = fid ? WS.dayPlan(fid, j.date || WS.day(0)).length : 99;
+    WS.audit(j, (WS.me && WS.me() ? WS.me().first : 'Office'), f ? 'Given to ' + f.name + ' on the board' : 'Taken off the fitter on the board');
+    WS.save(); O.render();
+    WS.toast(f ? (WS.vehicle(j.vehicleId) || {}).reg + ' given to ' + f.name + '.' : 'Back to Not given out.', 'ok');
+  }
+  function install() {
+    var s0 = S.board, w0 = W.board;
+    S.board = function () {
+      var h = s0.apply(this, arguments);
+      var tog = '<div class="seg bf-tog" role="group" aria-label="Board by"><button type="button" data-bfby="fitter"' + (by() === 'fitter' ? ' class="on"' : '') + '>By fitter</button>' +
+        '<button type="button" data-bfby="bay"' + (by() === 'bay' ? ' class="on"' : '') + '>By bay</button></div>';
+      var at = h.indexOf('<div class="board">');
+      if (by() !== 'fitter') return at > 0 ? h.slice(0, at) + tog + h.slice(at) : h;
+      var head = at > 0 ? h.slice(0, at) : h;
+      head = head.replace('drag a vehicle into a bay', 'drag a job onto a fitter to give it to them');
+      return head + tog + boardHtml();
+    };
+    W.board = function () {
+      document.querySelectorAll('[data-bfby]').forEach(function (b) { b.onclick = function () { setBy(b.dataset.bfby); O.render(); }; });
+      if (by() !== 'fitter') return w0 ? w0.apply(this, arguments) : null;
+      if ($('bdFind')) $('bdFind').onclick = function () { O.findJob(); };
+      O.dragDrop('.jcard', '.bay', function (jobId, z) { give(jobId, z.dataset.fit || ''); }, function (jobId) { O.jobCard(jobId); });
+      O.wireGo();
+    };
+  }
+  var boot0 = O.boot;
+  O.boot = function () { install(); return boot0.apply(this, arguments); };
+})();

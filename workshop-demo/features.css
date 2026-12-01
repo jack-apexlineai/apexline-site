@@ -121,3 +121,8 @@ body.paylock .payzone td:not(:first-child) *, body.paylock .payzone input{pointe
 .rs-sig{display:block;height:56px;max-width:100%;object-fit:contain;margin:6px 0;background:#fff;border-radius:6px}
 .rs-typed{font-style:italic;font-size:20px;line-height:56px;color:var(--ink)}
 .rs-none{line-height:56px;color:var(--muted);font-size:13px}
+
+/* workshop board by fitter (boardfit.js) */
+.bf-tog{margin:0 0 12px}
+.bf-tog button{padding:6px 12px;font-size:13px}
+.bf-board .jcard.bf-fin{opacity:.72}

@@ -1514,3 +1514,9 @@ input.in[type=date]::-webkit-date-and-time-value,input.in[type=time]::-webkit-da
 .ax-in.bad,.ax-v.bad{border-color:var(--bad);background:var(--bad-l);color:var(--bad);font-weight:700}
 .ax-in.warn,.ax-v.warn{border-color:var(--warn);background:var(--warn-l);font-weight:700}
 .ax-v{display:inline-block;min-width:34px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:2px 6px;font-variant-numeric:tabular-nums}
+
+/* fitter app: very long words (a model name with no spaces, a pasted note) wrap instead of widening the screen */
+#fview,#fview .card,#fview .fjob,.mask .modal{overflow-wrap:anywhere;word-break:break-word}
+#fview .inline>*,#fview .r1>*,#fview .r2>*{min-width:0}
+#fview textarea.in{max-width:100%}
+.tc-row{align-items:flex-end}
