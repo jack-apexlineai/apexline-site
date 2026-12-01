@@ -161,3 +161,9 @@ body.paylock .payzone td:not(:first-child) *, body.paylock .payzone input{pointe
 .hold-strip summary{cursor:pointer;padding:4px 2px}
 .hold-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--line)}
 .hold-r .m{flex:1 1 220px;min-width:0}
+
+/* date and time boxes fit their card on every phone (iPhone Safari gives them a fixed minimum width otherwise) */
+.in{box-sizing:border-box;max-width:100%;min-width:0}
+.row>.f,.row>label.f,.row>div.f{min-width:0}
+input.in[type=date],input.in[type=time],input.in[type=datetime-local],input.in[type=month]{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;min-height:44px;text-align:left}
+input.in[type=date]::-webkit-date-and-time-value,input.in[type=time]::-webkit-date-and-time-value{text-align:left;margin:0}
