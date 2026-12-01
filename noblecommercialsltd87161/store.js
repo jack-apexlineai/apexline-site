@@ -673,19 +673,18 @@ WS.channels = function () {
   return out.length ? out.join(' and ') : 'email';
 };
 
-/* ---------- Xero (simulated) ---------- */
-WS.xeroOk = function () { var x = WS.state.settings.xero || {}; return !!(x.connected && x.key); };
+/* ---------- Xero ----------
+   There is no real Xero link yet: it is being set up with ApexLine. Until it exists nothing can look connected,
+   nothing can be pushed, and no invoice is ever marked as sent to Xero except by the CSV export.
+   WS.XERO_LINK stays false until the real link (OAuth on the workshop's own server) is built and tested. */
+WS.XERO_LINK = false;
+WS.XERO_NOTE = 'Xero link: being set up with ApexLine. Use Export CSV for Xero in the meantime.';
+WS.xeroOk = function () { return false; };
 WS.xeroKeyLooksRight = function (k) { return /^[A-Za-z0-9._-]{24,}$/.test(String(k || '').trim()); };
-WS.xeroPush = function (list) {
-  var x = WS.state.settings.xero, n = 0;
-  list.forEach(function (inv) {
-    if (inv.xeroExported) return;
-    inv.xeroExported = WS.nowStamp();
-    inv.xeroId = 'XI-' + (90000 + Math.floor(Math.random() * 9000));
-    n++;
-  });
-  x.lastSync = WS.nowStamp();
-  return n;
+WS.xeroPush = function () {
+  /* guard: with no real link this must never mark an invoice as sent */
+  if (WS.toast) WS.toast(WS.XERO_NOTE, 'bad');
+  return 0;
 };
 
 /* ---------- toasts ---------- */

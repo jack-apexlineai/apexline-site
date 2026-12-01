@@ -72,7 +72,7 @@
     j.invoiceId = inv.id;
     WS.audit(j, 'Office', 'Invoice ' + inv.no + ' raised for ' + WS.money(inv.total));
     var sent = false;
-    if (WS.xeroOk() && WS.state.settings.xero.autoSend) {
+    if (WS.XERO_LINK && WS.xeroOk() && WS.state.settings.xero.autoSend) {
       WS.xeroPush([inv]);
       sent = true;
     }
@@ -92,20 +92,13 @@
     var x = st.settings.xero;
 
     return head('Invoices out', list.length + ' invoices · ' + ready.length + ' jobs ready to bill',
-      (WS.xeroOk()
-        ? '<button class="btn" id="iXero">Send ' + pend.length + ' to Xero</button>'
-        : '<button class="btn alt" id="iCsv">Export CSV for Xero</button><button class="btn" data-go="settings">Connect Xero</button>')) +
+      '<button class="btn" id="iCsv">Export CSV for Xero</button>') +
 
-      '<div class="conn ' + (WS.xeroOk() ? 'on' : '') + '" style="margin-bottom:16px"><span class="bl"></span>' +
-      (WS.xeroOk()
-        ? '<b>Xero connected</b> to ' + esc(x.tenantName || 'your organisation') + '. New invoices go across on their own' +
-          (x.lastSync ? ', last sync ' + esc(WS.whenUK(x.lastSync)) : '') + '.'
-        : '<b>Xero is not connected.</b> Paste your API key in Settings and invoices will post themselves.') +
-      '<span class="sp">' + (WS.xeroOk() ? chip('live', 'ok') : '<button class="btn alt sm" data-go="settings">Set it up</button>') + '</span></div>' +
+      '<div class="conn" style="margin-bottom:16px"><span class="bl"></span>' + esc(WS.XERO_NOTE) + '</div>' +
 
       '<div class="grid g4" style="margin-bottom:16px">' +
       stat('Ready to bill', ready.length, ready.length ? 'finished and not invoiced' : 'all billed', ready.length ? 'warn' : 'ok') +
-      stat('Not yet in Xero', pend.length, pend.length ? 'waiting to go across' : 'all synced', pend.length ? 'warn' : 'ok') +
+      stat('Not exported for Xero', pend.length, pend.length ? 'in the next CSV export' : 'all exported', pend.length ? 'warn' : 'ok') +
       stat('Owed to you', WS.money0(owed), unpaid.length + ' unpaid invoices', owed > 8000 ? 'bad' : '') +
       stat('Invoiced this month', WS.money0(list.filter(function (i) {
         return WS.parse(i.date).getMonth() === new Date().getMonth();
@@ -132,7 +125,7 @@
           '<td class="hide-sm">' + esc(o ? o.name : '') + '</td>' +
           '<td class="hide-sm"><span class="reg">' + esc(v ? v.reg : '') + '</span></td>' +
           '<td class="num hide-sm">' + WS.money(i.net) + '</td><td class="num b">' + WS.money(i.total) + '</td>' +
-          '<td class="hide-sm">' + (i.xeroExported ? pill('sent', 'ok') : pill('waiting', 'warn')) + '</td>' +
+          '<td class="hide-sm">' + (i.xeroExported ? pill('exported', 'ok') : pill('waiting', 'warn')) + '</td>' +
           '<td>' + (i.paid ? pill('paid', 'ok') : WS.daysBetween(i.due, WS.day(0)) > 0 ? pill('overdue', 'bad') : pill('due ' + WS.dateShort(i.due), '')) + '</td></tr>';
       }).join('') : '<tr><td colspan="7">' + empty('No invoices yet.') + '</td></tr>') +
       '</tbody></table></div>';
@@ -145,14 +138,6 @@
     });
     var cs = $('iCsv');
     if (cs) cs.onclick = exportXero;
-    var xb = $('iXero');
-    if (xb) xb.onclick = function () {
-      var pend = WS.state.invoices.filter(function (i) { return !i.xeroExported; });
-      if (!pend.length) { WS.toast('Everything is already in Xero.', 'ok'); return; }
-      var n = WS.xeroPush(pend);
-      WS.save(); O.render();
-      WS.toast(n + ' invoice' + (n > 1 ? 's' : '') + ' posted into Xero as drafts.', 'ok');
-    };
     O.wireGo();
   };
 
@@ -229,12 +214,9 @@
 
     var extra = '<button class="btn alt" id="ivPrint">Print or save PDF</button>';
     if (!i.paid) extra += '<button class="btn alt" id="ivPaid">Mark as paid</button>';
-    O.modal(i.no, body, i.xeroExported ? null : (WS.xeroOk() ? 'Send to Xero' : 'Export for Xero'), function () {
-      if (WS.xeroOk()) { WS.xeroPush([i]); WS.save(); O.closeModal(); O.render(); WS.toast(i.no + ' posted into Xero.', 'ok'); }
-      else { O.closeModal(); exportXero(); }
-    }, 'wide', extra +
-      (i.xeroExported ? '<span class="muted sm" style="align-self:center;margin-right:auto">Already sent to Xero ' +
-        esc(WS.whenUK(i.xeroExported)) + (i.xeroId ? ' as ' + esc(i.xeroId) : '') + '</span>' : ''));
+    O.modal(i.no, body, i.xeroExported ? null : 'Export CSV for Xero', function () { O.closeModal(); exportXero(); }, 'wide', extra +
+      (i.xeroExported ? '<span class="muted sm" style="align-self:center;margin-right:auto">Exported for Xero ' +
+        esc(WS.whenUK(i.xeroExported)) + '</span>' : ''));
     $('ivPrint').onclick = function () { window.print(); };
     var pd = $('ivPaid');
     if (pd) pd.onclick = function () {
@@ -646,26 +628,17 @@
       (O.importCard ? O.importCard() : '') +
 
       '<div class="card"><div class="ch"><h2>Accounts: Xero</h2>' +
-      '<div class="sp">' + (WS.xeroOk() ? pill('connected', 'ok') : pill('not connected', 'warn')) + '</div></div>' +
-      '<div class="hint" style="margin-bottom:14px">Paste the API key from your Xero app. Once it is in, every invoice you raise ' +
-      'posts itself into Xero as a draft, against the right account code and tax rate, with the registration on it as a tracking category. ' +
-      'Nothing is sent until you say so.</div>' +
-      '<div class="row">' +
-      '<label class="f"><span class="lb">Xero API key</span><input class="in" id="xKey" type="password" placeholder="paste the key here" value="' + esc(x.key) + '"></label>' +
-      '<label class="f"><span class="lb">Organisation</span><input class="in" id="xTen" placeholder="' + esc(st.name) + '" value="' + esc(x.tenantName) + '"></label>' +
       '</div>' +
+      '<div class="conn" style="margin-bottom:14px"><span class="bl"></span>' + esc(WS.XERO_NOTE) + '</div>' +
+      '<div class="hint" style="margin-bottom:14px">The CSV export on Invoices uses these account codes and tax rate, one line per thing on the invoice, with the registration as a tracking category. ' +
+      'Import it in Xero under Business, Invoices, Import.</div>' +
       '<div class="row">' +
       '<label class="f"><span class="lb">Labour account code</span><input class="in" id="xSales" value="' + esc(x.salesAccount) + '"></label>' +
       '<label class="f"><span class="lb">Parts account code</span><input class="in" id="xParts" value="' + esc(x.partsAccount) + '"></label>' +
       '<label class="f"><span class="lb">Tax rate</span><select class="in" id="xTax">' +
       O.opts(['OUTPUT2', 'OUTPUT', 'ZERORATEDOUTPUT', 'NONE'], x.taxType) + '</select></label>' +
       '</div>' +
-      '<label class="inline" style="margin:4px 0 14px"><input type="checkbox" id="xAuto"' + (x.autoSend ? ' checked' : '') + '> ' +
-      '<span>Push every new invoice straight into Xero</span></label>' +
-      '<div class="inline">' +
-      '<button class="btn" id="xConn">' + (WS.xeroOk() ? 'Re-check the connection' : 'Connect to Xero') + '</button>' +
-      (WS.xeroOk() ? '<button class="btn alt" id="xOff">Disconnect</button>' : '') +
-      '</div>' +
+      '<div class="inline"><button class="btn alt" id="xSave">Save the account codes</button></div>' +
       '<div id="xMsg" style="margin-top:12px"></div></div>' +
 
       '<div class="card"><div class="ch"><h2>The workshop</h2></div>' +
@@ -759,34 +732,14 @@
     if (O.wireSettingsExtra) O.wireSettingsExtra();
     if (O.wireImportCard) O.wireImportCard();
 
-    $('xConn').onclick = function () {
-      var key = $('xKey').value.trim();
-      var msg = $('xMsg');
-      if (!key) { msg.innerHTML = '<div class="flagbox">Paste the API key from your Xero app first.</div>'; return; }
-      if (!WS.xeroKeyLooksRight(key)) {
-        msg.innerHTML = '<div class="flagbox">That does not look like a Xero key. They are at least 24 characters, letters and numbers.</div>';
-        return;
-      }
-      msg.innerHTML = '<div class="conn"><span class="bl"></span>Checking the key with Xero...</div>';
-      setTimeout(function () {
-        st.xero.key = key;
-        st.xero.tenantName = $('xTen').value.trim() || st.name;
-        st.xero.salesAccount = $('xSales').value;
-        st.xero.partsAccount = $('xParts').value;
-        st.xero.taxType = $('xTax').value;
-        st.xero.autoSend = $('xAuto').checked;
-        st.xero.connected = true;
-        st.xero.lastSync = WS.nowStamp();
-        WS.save();
-        O.render();
-        WS.toast('Xero connected. New invoices will post themselves.', 'ok');
-      }, 900);
-    };
-    var off = $('xOff');
-    if (off) off.onclick = function () {
-      st.xero.connected = false; st.xero.key = '';
-      WS.save(); O.render();
-      WS.toast('Xero disconnected. Invoices go back to CSV export.');
+    /* only the account codes and tax rate are saved here: there is no Connect, key or auto-send until the real Xero link exists */
+    $('xSave').onclick = function () {
+      var sa = $('xSales').value.trim(), pa = $('xParts').value.trim();
+      if (!sa || !pa) { $('xMsg').innerHTML = '<div class="flagbox">Both account codes are needed for the CSV export.</div>'; return; }
+      st.xero.salesAccount = sa; st.xero.partsAccount = pa; st.xero.taxType = $('xTax').value;
+      st.xero.connected = false; st.xero.autoSend = false;
+      WS.save(); $('xMsg').innerHTML = '';
+      WS.toast('Account codes saved. The next CSV export uses them.', 'ok');
     };
 
     var lg = $('sLogo');

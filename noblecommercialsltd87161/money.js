@@ -257,7 +257,7 @@
       }).join('') : '<tr><td colspan="5">' + empty('No bills here.') + '</td></tr>') +
       '</tbody></table></div>' +
       '<div class="note" style="margin-top:14px"><b>Where these come from.</b> Supplier invoices for parts, tyres, oil, test fees and subcontract work. ' +
-      'On the live system they come in from Xero, or you add them here, so what you owe sits next to what you are owed.</div>';
+      'Add them here, so what you owe sits next to what you are owed.</div>';
   }
 
   function wireBills() {
