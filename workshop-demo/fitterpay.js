@@ -37,11 +37,12 @@
 
   /* the two fields on the Settings edit and add a fitter boxes */
   O.payFields = function (f) {
+    if (WS.isOwner && !WS.isOwner()) return '';   // pay is the owner's alone
     var p = WS.payOf(f);
-    return '<div class="row"><label class="f"><span class="lb">Paid by</span><select class="in" id="fPT">' +
+    return '<div class="row"><label class="f"><span class="lb">Paid by</span><select class="in payv" id="fPT">' +
       '<option value="hour"' + (p.type === 'hour' ? ' selected' : '') + '>The hour</option>' +
       '<option value="day"' + (p.type === 'day' ? ' selected' : '') + '>The day</option></select></label>' +
-      '<label class="f"><span class="lb">Pay rate £ (day or hour)</span><input class="in" id="fPR" type="number" step="0.01" min="0" placeholder="Add pay rate" value="' + (p.missing ? '' : f2(p.rate)) + '"></label></div>';
+      '<label class="f"><span class="lb">Pay rate £ (day or hour)</span><input class="in payv" id="fPR" type="number" step="0.01" min="0" placeholder="Add pay rate" value="' + (p.missing ? '' : f2(p.rate)) + '"></label></div>';
   };
   O.payRead = function (f) {
     var t = $('fPT'), r = $('fPR');
@@ -300,7 +301,10 @@
   };
 
   /* ---------------- pay rates (a fitter with no rate yet shows an empty box, never a made up number) ---------------- */
-  O.payRatesModal = function () { ratesModal(); };
+  O.payRatesModal = function () {
+    if (WS.isOwner && !WS.isOwner()) { WS.toast('Pay rates are only for the owner.', 'bad'); return; }
+    (O.payUnlock || function (fn) { fn(); })(function () { ratesModal(); var mb = document.querySelector('.modal .mb'); if (mb) mb.classList.add('payzone'); });
+  };
   function ratesModal() {
     var fs = WS.state.settings.fitters;
     O.modal('Pay rates',

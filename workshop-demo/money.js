@@ -11,7 +11,8 @@
   var VIEWS = [
     ['overview', 'Overview'],
     ['invoices', 'Invoices out (receivables)'],
-    ['profit', 'Profit per fitter'],
+    ['efficiency', 'Efficiency per fitter'],
+    ['profit', 'Profit and pay per fitter'],
     ['bills', 'Bills in (payables)'],
     ['pay', 'Fitter and staff pay']
   ];
@@ -29,15 +30,22 @@
   function n(k, one, many) { return k + ' ' + (k === 1 ? one : many); }
 
   /* ---------------- which view ---------------- */
-  function seeView(x) { return x[0] !== 'profit' || !WS.can || WS.can('money'); }   // Profit per fitter: See money only
+  /* pay and profit per fitter: the owner only. Efficiency: the owner and See efficiency. The rest: See money. */
+  function owner() { return WS.isOwner ? WS.isOwner() : true; }
+  function seeView(x) {
+    if (x[0] === 'pay' || x[0] === 'profit') return owner();
+    if (x[0] === 'efficiency') return owner() || (WS.can && WS.can('efficiency'));
+    return owner() || !WS.can || WS.can('money');
+  }
   function okView(v) { return VIEWS.some(function (x) { return x[0] === v && seeView(x); }); }
+  function firstView() { var f = VIEWS.filter(seeView)[0]; return f ? f[0] : 'overview'; }
   O.getMoneyView = function () {
     var v = '';
     try { v = localStorage.getItem(VKEY) || ''; } catch (e) { }
-    return okView(v) ? v : (okView(O._moneyView) ? O._moneyView : 'overview');
+    return okView(v) ? v : (okView(O._moneyView) ? O._moneyView : firstView());
   };
   O.setMoneyView = function (v) {
-    if (!okView(v)) v = 'overview';
+    if (!okView(v)) v = firstView();
     O._moneyView = v;
     try { localStorage.setItem(VKEY, v); } catch (e) { }
   };
@@ -45,7 +53,7 @@
   function bar(v) {
     return '<div class="card tight mbar">' +
       '<div style="min-width:0"><div class="b">Money</div>' +
-      '<div class="muted sm">Money in, money out, what is owed both ways and what the fitters are paid</div></div>' +
+      '<div class="muted sm">Money in, money out, what is owed both ways' + (owner() ? ' and what the fitters are paid' : '') + '</div></div>' +
       '<label class="mpick"><span class="lb">View</span><select class="in" id="mView" aria-label="View">' +
       VIEWS.filter(seeView).map(function (x) {
         return '<option value="' + x[0] + '"' + (x[0] === v ? ' selected' : '') + '>' + esc(x[1]) + '</option>';
@@ -54,12 +62,15 @@
 
   S.money = function () {
     var v = O.getMoneyView();
-    var inner = v === 'invoices' ? S.invoices() : v === 'profit' && O.profitScreen ? O.profitScreen() : v === 'bills' ? billsScreen() : v === 'pay' ? S.fitterpay() : overview();
+    if (!okView(v)) return bar(v) + '<div class="card">' + empty('Nothing here for you.') + '</div>';
+    var inner = v === 'invoices' ? S.invoices() : v === 'efficiency' ? O.effScreen() : v === 'profit' && O.profitScreen ? O.profitScreen() : v === 'bills' ? billsScreen() : v === 'pay' ? S.fitterpay() : overview();
+    if (v === 'pay' || v === 'profit') inner = O.payBar() + '<div class="payzone">' + inner + '</div>';   // blurred until the owner shows it
     return bar(v) + '<div class="mview" data-mview="' + v + '">' + inner + '</div>';
   };
 
   W.money = function () {
     var v = O.getMoneyView();
+    if (!okView(v)) return;
     $('mView').onchange = function () {
       O.setMoneyView(this.value);
       window.scrollTo(0, 0);
@@ -68,6 +79,7 @@
     if (v === 'invoices') W.invoices();
     else if (v === 'pay') W.fitterpay();
     else if (v === 'profit' && O.wireProfit) O.wireProfit();
+    else if (v === 'efficiency') O.wireEff();
     else if (v === 'bills') wireBills();
     else wireOverview();
   };
@@ -83,20 +95,20 @@
     var owedUsLate = owedUs.filter(overdue);
     var owedBy = bl.filter(function (b) { return !b.paid; }).sort(byDue);
     var owedByLate = owedBy.filter(overdue);
-    var pp = WS.payPeriod('month'), fp = WS.fitterPay(pp[0], pp[1]);
+    var own = owner(), pp = WS.payPeriod('month'), fp = WS.fitterPay(pp[0], pp[1]);
     var month = WS.today().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
     var inNet = sum(invM, 'net'), outNet = sum(billM, 'net'), pay = fp.totals.total;
 
     return head('Money overview', month + ' so far. Click any box to open the detail.') +
 
-      '<div class="grid g3" style="margin-bottom:12px">' +
+      '<div class="grid ' + (own ? 'g3' : 'g2') + '" style="margin-bottom:12px">' +
       stat('Money in this month', WS.money0(sum(invM, 'total')),
         'invoiced inc VAT · ' + WS.money0(sum(paidIn, 'total')) + ' paid in', 'ok', 'invoices') +
       stat('Money out this month', WS.money0(sum(billM, 'total')),
         'supplier bills inc VAT · ' + WS.money0(sum(paidOut, 'total')) + ' paid out', '', 'bills') +
-      stat('Fitter pay this month', WS.money0(pay),
-        'month so far, before tax and NI', '', 'fitterpay') +
+      (own ? stat('Fitter pay this month', WS.money0(pay),
+        'month so far, before tax and NI', 'payv', 'fitterpay') : '') +
       '</div>' +
       '<div class="grid g2" style="margin-bottom:16px">' +
       stat('Owed to us', WS.money0(sum(owedUs, 'total')),
@@ -111,7 +123,7 @@
       '<div class="tablewrap"><table class="tbl" id="mSum"><tbody>' +
       '<tr><td>Invoiced to customers<div class="muted sm">' + n(invM.length, 'invoice', 'invoices') + ', before VAT</div></td><td class="num b">' + WS.money(inNet) + '</td></tr>' +
       '<tr><td>Supplier bills<div class="muted sm">' + n(billM.length, 'bill', 'bills') + ' for parts, tyres, oil, tests and subcontract, before VAT</div></td><td class="num b">' + WS.money(outNet) + '</td></tr>' +
-      '<tr><td>Fitter pay<div class="muted sm">' + n(fp.rows.length, 'fitter', 'fitters') + ', before tax and NI</div></td><td class="num b">' + WS.money(pay) + '</td></tr>' +
+      (own ? '<tr><td>Fitter pay<div class="muted sm">' + n(fp.rows.length, 'fitter', 'fitters') + ', before tax and NI</div></td><td class="num b">' + WS.payV(WS.money(pay)) + '</td></tr>' : '') +
       '</tbody></table></div></div>' +
 
       '<div class="grid g2 m1">' +

@@ -3,7 +3,7 @@
 
 var WS = window.WS || {};
 WS.KEY = 'wsDemo:state';
-WS.SEED_V = 31;
+WS.SEED_V = 32;
 
 /* ---------- state ---------- */
 WS.state = null;
@@ -352,14 +352,14 @@ WS.audit = function (job, who, what) {
 WS.ROLES = ['Director', 'Office', 'Accounts', 'Fitter', 'Driver'];
 WS.PERMS = [
   ['money', 'See money and invoices'], ['xero', 'Send to Xero'], ['quotes', 'Approve quotes'],
-  ['prices', 'Edit prices and labour rates'], ['bookin', 'Book in jobs'], ['pay', 'Run fitter pay'],
+  ['prices', 'Edit prices and labour rates'], ['bookin', 'Book in jobs'], ['efficiency', 'See efficiency'],
   ['users', 'Manage users'], ['fitterOnly', 'Fitter app only'], ['driverOnly', 'Driver app only']
 ];
 WS.rolePerms = function (role) {
   var on = {
-    Director: ['money', 'xero', 'quotes', 'prices', 'bookin', 'pay', 'users'],
+    Director: ['money', 'xero', 'quotes', 'prices', 'bookin', 'efficiency', 'users'],
     Office: ['quotes', 'bookin'],
-    Accounts: ['money', 'xero', 'pay'],
+    Accounts: ['money', 'xero'],
     Fitter: ['fitterOnly'],
     Driver: ['driverOnly']
   }[role] || [];
@@ -383,7 +383,7 @@ WS.ensureUsers = function (s) {
     s.users = [
       { id: 'u1', first: 'Alex', last: 'Morgan', username: 'a.morgan', role: 'Director', title: 'Owner', owner: true, signIn: 'pin', pin: '1234', status: 'active', perms: WS.rolePerms('Director'), addedBy: '', addedAt: seedAt },
       { id: 'u2', first: 'Office', last: 'Admin', username: 'office', role: 'Office', title: 'Office and accounts', shared: true, signIn: 'pin', pin: '1234', status: 'active',
-        perms: (function () { var p = WS.rolePerms('Office'); p.money = p.xero = p.pay = true; return p; })(), addedBy: 'a.morgan', addedAt: seedAt }
+        perms: (function () { var p = WS.rolePerms('Office'); p.money = p.xero = p.efficiency = true; return p; })(), addedBy: 'a.morgan', addedAt: seedAt }
     ];
   }
   s.settings.fitters.forEach(function (f) {
