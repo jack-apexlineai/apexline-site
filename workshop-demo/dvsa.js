@@ -99,7 +99,7 @@
   /* the short version: Book in and New vehicle */
   WS.motShortHtml = function (res, v) {
     if (!res) return '';
-    if (!res.ok) return '<div class="rl-l">MOT · DVSA</div><div class="rl-dvla ' + (res.code === 'not_found' || res.code === 'bad_reg' ? 'warn' : 'bad') + '">' +
+    if (!res.ok) return '<div class="rl-l">MOT · DVSA</div><div class="rl-dvla ' + (res.code === 'not_found' || res.code === 'bad_reg' || res.code === 'demo' ? 'warn' : 'bad') + '">' +
       esc(res.code === 'not_found' ? 'The DVSA has no MOT record for that registration. A new vehicle has none until its first test.' : (res.reason || 'The DVSA MOT history is not answering right now.')) + '</div>';
     var t0 = (res.tests || [])[0];
     return '<div class="rl-l">MOT · DVSA</div><div class="rl-g">' + expiryRow(res, v) + '</div>' +

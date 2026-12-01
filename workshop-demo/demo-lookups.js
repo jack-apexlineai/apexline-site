@@ -1,7 +1,7 @@
-/* DEMO ONLY: sample DVLA and DVSA answers for the lookup screens, worked out from the reg in this browser.
-   Nothing here calls the DVLA, the DVSA or any server. A vehicle already in the sample fleet answers with its own
-   details; any other UK reg gets believable sample details. ZZ99ZZZ is "not found" and DOWN1 "not answering",
-   so every message can be shown. On a live system the workshop's own server asks the real services. */
+/* DEMO: the lookup screens. A reg in the sample fleet answers from the sample fleet. Any other reg is looked up for
+   real at the DVLA, through ApexLine's own rate limited lookup (never a client's system), so a prospect can type their
+   own reg and see their own vehicle. Nothing is ever invented: past the demo's daily limit, or if the DVLA is down, it
+   says so. MOT history comes from the DVSA on a live system; in the demo it shows for sample fleet vehicles only. */
 (function () {
   var esc = WS.esc;
   function key(reg) { return String(reg || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
@@ -13,10 +13,22 @@
   var COLOURS = ['WHITE', 'BLUE', 'RED', 'GREEN', 'YELLOW', 'SILVER'];
   function plateYear(k) { var m = /^[A-Z]{2}(\d{2})[A-Z]{3}$/.exec(k); if (!m) return 0; var n = +m[1]; return n === 0 || n === 50 ? 0 : n < 50 ? 2000 + n : 1950 + n; }
 
+  /* the real DVLA answer, through ApexLine's demo lookup (20 a day per visitor, a daily cap for the whole demo) */
+  var PROXY = 'https://iyxsehwyvriujaixnwow.supabase.co/functions/v1/demo-dvla';
+  function realDvla(k) {
+    var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, 12000);
+    return fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reg: k }), signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        clearTimeout(t);
+        if (d && d.ok && d.vehicle) return d;
+        if (d && (d.code === 'not_found' || d.code === 'bad_reg')) return d;
+        return { ok: false, code: 'limit', reason: (d && d.code === 'limit' && d.reason) || 'Lookup limit reached on the demo, or the DVLA is not answering. On your own system there is no limit.' };
+      }, function () { clearTimeout(t); return { ok: false, code: 'limit', reason: 'The lookup is not answering right now. Try again in a minute.' }; });
+  }
   window.DEMO_LOOKUP = {
     dvla: function (k) {
-      if (k === 'DOWN1') return wait({ ok: false, code: 'down', reason: 'The DVLA is not answering right now. Try again in a minute: you can still book it in by hand.' });
-      if (k === 'ZZ99ZZZ' || TRAILER.test(k)) return wait({ ok: false, code: 'not_found', reg: k, reason: 'The DVLA has no vehicle with that registration.' });
+      if (!mine(k)) return realDvla(k);   // a real vehicle: the real DVLA
       var v = mine(k), h = hash(k), mk = MAKES[h % MAKES.length], yr = (v && v.year) || plateYear(k) || 2017 + (h % 6);
       var T = WS.parse(WS.day(0));
       return wait({ ok: true, reg: k, sample: true, checkedAt: new Date().toISOString(), vehicle: {
@@ -26,8 +38,7 @@
         euroStatus: yr >= 2014 ? 'EURO VI' : 'EURO V', revenueWeight: [18000, 26000, 32000][h % 3] } });
     },
     dvsa: function (k) {
-      if (k === 'DOWN1') return wait({ ok: false, code: 'down', reason: 'The DVSA is not answering right now. Try again in a minute.' });
-      if (k === 'ZZ99ZZZ') return wait({ ok: false, code: 'not_found', reg: k, reason: 'The DVSA has no MOT record for that registration.' });
+      if (!mine(k)) return wait({ ok: false, code: 'demo', reg: k, reason: 'MOT history appears here on your live system.' });
       var v = mine(k), h = hash(k), yr = (v && v.year) || plateYear(k) || 2017 + (h % 6);
       var expiry = (v && v.annualTest) || WS.day(40 + (h % 200));
       var e = WS.parse(expiry), tests = [], odo = Math.max(1, new Date().getFullYear() - yr) * (52000 + (h % 20000));
@@ -78,12 +89,4 @@
     return hi + 1;
   };
 
-  /* say clearly on every answer that it is a sample */
-  window.addEventListener('load', function () {
-    var NOTE = '<div class="hint" style="margin:4px 0">Sample answer: this demo never calls the DVLA or DVSA.</div>';
-    ['dvlaHtml', 'motShortHtml', 'motFullHtml'].forEach(function (fn) {
-      var f0 = WS[fn]; if (!f0) return;
-      WS[fn] = function (res) { var h = f0.apply(this, arguments); return res && res.sample ? h + NOTE : h; };
-    });
-  });
 })();

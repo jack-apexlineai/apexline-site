@@ -105,7 +105,7 @@
     var when = res.checkedAt ? new Date(res.checkedAt) : null;
     var mismatch = v && x.motExpiryDate && v.annualTest && v.annualTest !== x.motExpiryDate
       ? '<div class="rl-dvla warn">Your record says the annual test is due ' + esc(WS.dateUK(v.annualTest)) + '; the DVLA says ' + esc(dv(x.motExpiryDate)) + '.</div>' : '';
-    return '<div class="rl-l">From the DVLA' + (when ? '<span class="muted sm"> · checked ' + esc(when.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '</span>' : '') + '</div>' +
+    return '<div class="rl-l">' + (res.sample ? 'Sample vehicle in the demo fleet' : 'From the DVLA') + (!res.sample && when ? '<span class="muted sm"> · checked ' + esc(when.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '</span>' : '') + '</div>' +
       '<div class="rl-g">' +
       row('Make', esc(makeName(x.make))) + row('Colour', esc(title(x.colour))) +
       row('Year made', esc(x.yearOfManufacture || '')) + row('First registered', x.monthOfFirstRegistration ? esc(WS.parse(x.monthOfFirstRegistration + '-01').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })) : '') +
