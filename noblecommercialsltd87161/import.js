@@ -58,7 +58,7 @@
           if (p.mobile) u.mobile = p.mobile;
           if (p.language) u.lang = p.language;
           if (p.position === 'Fitter') {
-            var f = { id: WS.newId('f'), name: p.first + ' ' + p.last, role: u.title, costRate: 22, payType: 'hour', payRate: 18,
+            var f = { id: WS.newId('f'), name: p.first + ' ' + p.last, role: u.title, costRate: 22, payType: 'hour',
               dayHours: s.settings.dayHours || 8, skills: Object.keys(s.settings.standardTimes || {}) };
             WS.setStartPin(f, p.pin);
             s.settings.fitters.push(f);
