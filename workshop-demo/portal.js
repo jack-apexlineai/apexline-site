@@ -488,8 +488,9 @@
         '<div class="money">' +
         '<div><span>Extra labour, ' + WS.hrs(a.estHours) + ' at ' + WS.money(t.rate) + '</span><b>' + WS.money(t.labour) + '</b></div>' +
         (a.parts.length ? '<div><span>' + esc(a.parts.map(function (p) { return p.qty + ' x ' + p.name; }).join(', ')) + '</span><b>' + WS.money(t.parts) + '</b></div>' : '') +
+        '<div><span>Price before VAT</span><b>' + WS.money(t.net) + '</b></div>' +
         '<div><span>VAT</span><b>' + WS.money(t.vat) + '</b></div>' +
-        '<div class="g"><span>Total</span><span>' + WS.money(t.total) + '</span></div></div>' +
+        '<div class="g"><span>Price with VAT</span><span>' + WS.money(t.total) + '</span></div></div>' +
         (open ? '<div class="big2" style="margin-top:14px">' +
           '<button class="bad" data-no="' + a.id + '">No, leave it</button>' +
           '<button class="ok" data-yes="' + a.id + '">Yes, do the work</button></div>'
