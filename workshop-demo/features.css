@@ -110,3 +110,8 @@ body.paylock .payzone td:not(:first-child) *, body.paylock .payzone input{pointe
 /* defects on a booking, each with its own time (defects.js) */
 .dfx{margin:2px 0 14px}
 .dfx-r{display:grid;grid-template-columns:minmax(0,1fr) 88px auto;gap:8px;margin-bottom:6px;align-items:center}
+/* On hold and Not coming in, at the top of the vehicle calendar (onhold.js) */
+.hold-strip{display:grid;gap:8px;margin-bottom:12px}
+.hold-strip summary{cursor:pointer;padding:4px 2px}
+.hold-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--line)}
+.hold-r .m{flex:1 1 220px;min-width:0}

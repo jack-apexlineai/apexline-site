@@ -177,7 +177,7 @@
         var n = WS.daysBetween(T, d);
         if (n < 0 || n > 2) return;
         if (rem[WS.remKey(v, k.key)]) return;
-        if (st.jobs.some(function (j) { return j.vehicleId === v.id && j.status !== 'done' && j.date <= d; })) return;
+        if (st.jobs.some(function (j) { return j.vehicleId === v.id && j.status !== 'done' && j.status !== 'hold' && j.status !== 'cancelled' && j.date && j.date <= d; })) return;
         out.push({ v: v, key: k.key, kind: k.label, date: d, days: n, op: WS.operator(v.operatorId) });
       });
     });
