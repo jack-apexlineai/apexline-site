@@ -834,6 +834,10 @@
         }
         j.notes = (j.notes ? j.notes + '\n' : '') + me.name + ': ' + note;
         WS.audit(j, me.name, 'Reported ' + titles[kind].toLowerCase() + ': ' + note);
+        // the clock stops while it waits, so the hours are only the time worked
+        var ran = false;
+        (j.clockOns || []).forEach(function (c) { if (c.fitterId === me.id && !c.end) { c.end = clockStamp(); ran = true; } });
+        if (ran) WS.audit(j, me.name, 'Clocked off (' + titles[kind].toLowerCase() + ')');
         WS.save();
         WS.toast('Sent to the office.', 'ok');
         render();
@@ -1295,6 +1299,11 @@
     var gap = sheetGaps(i);
     if (gap) return gap;
     if (!i.sign.inspector.sig || !i.sign.declare.sig) return 'Both signatures are needed.';
+    // readings below the legal limit, and booked defects not ticked, are asked about before it is signed roadworthy
+    var fl = WS.axleFlags ? WS.axleFlags(i.axles) : { red: 0 };
+    if (fl.red && !confirm(fl.red + ' tyre or brake pad reading' + (fl.red > 1 ? 's are' : ' is') + ' below the limit (red on the sheet). Sign it off anyway?')) return 'Not signed off: check the red readings first.';
+    var openD = (j.tasks || []).filter(function (t) { return t.bd && !t.done; });
+    if (openD.length && !confirm(openD.length + ' booked defect' + (openD.length > 1 ? 's are' : ' is') + ' not ticked:\n' + openD.map(function (t) { return '- ' + t.text; }).join('\n') + '\n\nAll fixed? They get ticked when it locks.')) return 'Not signed off: tick the defects you have fixed first.';
     i.lockedAt = WS.nowStamp();
     j.defects = [];
     i.sections.forEach(function (s) {
@@ -1420,8 +1429,16 @@
     var close = function () { mask.remove(); document.body.style.overflow = ''; };
     mask.querySelector('.x').onclick = close;
     mask.querySelector('[data-close]').onclick = close;
-    mask.onclick = function (e) { if (e.target === mask) close(); };
-    if ($('shOk')) $('shOk').onclick = function () { if (onOk() !== false) close(); };
+    // a tap outside a form never throws away what was typed in it (only Cancel or the cross does)
+    mask.onclick = function (e) { if (e.target === mask && !okLabel) close(); };
+    var ok = mask.querySelector('#shOk'), busy = false, closed = false;
+    if (ok) ok.onclick = function () {
+      if (busy || closed) return;   // a double tap sends it once
+      busy = true;
+      var r;
+      try { r = onOk(); } finally { busy = false; }
+      if (r !== false) { closed = true; close(); }
+    };
   }
 
   /* ---------------- running timers ---------------- */

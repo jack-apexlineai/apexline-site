@@ -340,9 +340,23 @@
     return true;
   }
   /* the screens hold on to records (an open job card), so a newer copy is written into the same object */
+  /* ...and the objects inside it too (an open inspection sheet, its sections and items, the brake figures), so a screen
+     holding on to any part of it keeps writing to the live copy. Replacing them lost what a fitter typed next on an open
+     sheet whenever the office touched the same job. */
+  function sameKind(a, b) { return !!a && !!b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b); }
+  function mergeIn(t, d) {
+    if (Array.isArray(t)) {
+      for (var i = 0; i < d.length; i++) { if (i < t.length && sameKind(t[i], d[i])) mergeIn(t[i], d[i]); else t[i] = d[i]; }
+      t.length = d.length;
+      return t;
+    }
+    Object.keys(t).forEach(function (k) { if (!(k in d)) delete t[k]; });
+    Object.keys(d).forEach(function (k) { if (sameKind(t[k], d[k])) mergeIn(t[k], d[k]); else t[k] = d[k]; });
+    return t;
+  }
   function refill(obj, data) {
-    Object.keys(obj).forEach(function (k) { if (k.charAt(0) !== '_' || k === '_seq') delete obj[k]; });
-    Object.assign(obj, data);
+    Object.keys(obj).forEach(function (k) { if ((k.charAt(0) !== '_' || k === '_seq') && !(k in data)) delete obj[k]; });
+    Object.keys(data).forEach(function (k) { if (sameKind(obj[k], data[k])) mergeIn(obj[k], data[k]); else obj[k] = data[k]; });
     return obj;
   }
   function putInState(c, id, data) {
