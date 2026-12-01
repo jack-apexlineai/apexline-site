@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="x-boot.css?v=58">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <link rel="stylesheet" href="x-eco.css?v=2">
+<link rel="stylesheet" href="x-cover.css?v=1">
 <script>/* dark cover from the first frame, so the start-up screen comes before the dashboard is seen (x-boot.js lifts it) */if(!/[?&]boot=0/.test(location.search))document.documentElement.classList.add("xb-pre");</script>
 <style>html.xb-pre body::before{content:"";position:fixed;inset:0;z-index:199;background:#130C2B}html.xb-pre #walk,html.xb-pre .toasts,html.xb-pre .fab{visibility:hidden}</style>
 <script>try{var s=JSON.parse(localStorage.getItem('eco-4b-v1')||'null');var p=new URLSearchParams(location.search).get('theme');document.documentElement.setAttribute('data-theme',p||(s&&s.settings&&s.settings.theme)||'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}</script>
@@ -94,5 +95,6 @@
 <script src="x-onboard.js?v=58"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="x-eco.js?v=2"></script>
+<script src="x-cover.js?v=1"></script>
 </body>
 </html>

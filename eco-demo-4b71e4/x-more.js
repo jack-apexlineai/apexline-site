@@ -426,17 +426,20 @@
     })();
     function teamData() {
       var js = S().jobs, qs = S().quotes, wk = function (d) { return d != null && d <= 0 && d >= -6; };
+      var TY = ['c1', 'c6', 'c10'];   /* Tyler looks after these accounts (see x-cover.js) */
+      function own(x) { return TY.indexOf(x.cust) >= 0 ? 'tyler' : x.owner; }
       function sales(o) {
-        var won = qs.filter(function (x) { return x.owner === o && x.status === 'won'; }), sent = qs.filter(function (x) { return x.owner === o && (x.status === 'sent' || x.status === 'won' || x.status === 'lost'); });
-        var mine = js.filter(function (j) { return j.owner === o && wk(j.day); }), rev = mine.reduce(function (a, j) { return a + (j.sell || 0); }, 0), gp = mine.reduce(function (a, j) { return a + (j.sell || 0) - (j.cost || 0); }, 0);
+        var won = qs.filter(function (x) { return own(x) === o && x.status === 'won'; }), sent = qs.filter(function (x) { return own(x) === o && (x.status === 'sent' || x.status === 'won' || x.status === 'lost'); });
+        var mine = js.filter(function (j) { return own(j) === o && wk(j.day); }), rev = mine.reduce(function (a, j) { return a + (j.sell || 0); }, 0), gp = mine.reduce(function (a, j) { return a + (j.sell || 0) - (j.cost || 0); }, 0);
         return { orders: mine.length, rev: rev, gp: gp, sent: sent.length, won: won.length, rate: sent.length ? Math.round(won.length / sent.length * 100) : 0 };
       }
       var bde = CS.bde();
       return [
         { n: 'Ben Lukey', r: 'Managing Director', c: '#E5007E', k: 'sales', s: sales('ben'), kpi: null },
         { n: bde, r: 'Account manager', c: '#7A3FF2', k: 'sales', s: sales('sam'), com: true },
+        { n: 'Tyler Grant', r: 'Account manager', c: '#009EE2', k: 'sales', s: sales('tyler'), com: true },
         { n: 'Ellie Ward', r: 'Office admin', c: '#0E9F6E', k: 'admin', a: { msgs: 64, reply: 7, orders: 18, etas: 22, wtn: 11 } },
-        { n: 'Kate Moss', r: 'Accounts', c: '#2563EB', k: 'fin', f: { inv: 31, chased: 9, cash: 6480, over: 1150, bills: 14 } }
+        { n: 'Jess Moore', r: 'Accounts', c: '#2563EB', k: 'fin', f: { inv: 31, chased: 9, cash: 6480, over: 1150, bills: 14 } }
       ];
     }
     var COMM = 10;

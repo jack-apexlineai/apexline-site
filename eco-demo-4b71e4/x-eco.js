@@ -9,6 +9,9 @@
     function money(n) { return '£' + Math.round(n).toLocaleString('en-GB'); }
     function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
 
+    /* money in this month: every order whose payment landed between the 1st and yesterday, whenever the order was */
+    function paidIn() { var f = -(CS.dayDate(0).getDate() - 1); return V3.all().filter(function (o) { if (o.pay !== 'paid' || o.payDays == null) return false; var d = Math.min(-1, o.off + o.payDays); return d >= f && d <= -1; }).reduce(function (a, o) { return a + o.sell; }, 0); }
+    window.ECOPAIDIN = paidIn;
     var CH = { phone: ['Phone', 'phone'], wa: ['WhatsApp', 'whatsapp'], email: ['Email', 'mail'], web: ['Website', 'world'], portal: ['Portal', 'user'] };
     function stages() {
       var S = CS.S, today = 0;
@@ -19,7 +22,7 @@
       var conf = S.jobs.filter(function (j) { return j.status === 'confirmed' && j.day >= today; });
       var onsite = S.jobs.filter(function (j) { return j.status === 'onhire' || j.status === 'exchange' || j.status === 'collection'; });
       var unpaid = S.invoices.filter(function (i) { return i.status !== 'paid'; }), late = unpaid.filter(function (i) { return i.due < 0; });
-      var cur = V3.forecast().cur, paid = cur.l.filter(function (o) { return o.pay === 'paid'; }).reduce(function (a, o) { return a + o.sell; }, 0);
+      var paid = paidIn();
       function sum(l, k) { return l.reduce(function (a, x) { return a + (x[k] || 0); }, 0); }
       return [
         { k: 'in', n: inT.length, t: 'New in', s: inT.length ? Object.keys(byCh).map(function (c) { return (CH[c] || [c])[0] + ' ' + byCh[c]; }).join(' · ') : 'Nothing waiting', act: 'data-act="go" data-v="inbox"', live: true },

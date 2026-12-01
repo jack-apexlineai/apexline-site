@@ -18,7 +18,7 @@
       var t1o = V3.all().filter(function (o) { return o.off === 1; }), t1sw = t1.filter(function (m) { return m.what !== 'Delivery'; }).length;
       var unpaid = CS.S.invoices.filter(function (i) { return i.status !== 'paid'; }), owed = unpaid.reduce(function (a, i) { return a + (i.amount || 0); }, 0);
       var wk = all.filter(function (o) { return o.off >= -dow && o.off <= 6 - dow; }), wkRev = wk.reduce(function (a, o) { return a + o.sell; }, 0);
-      var paid = cur.l.filter(function (o) { return o.pay === 'paid'; }).reduce(function (a, o) { return a + o.sell; }, 0);
+      var paid = window.ECOPAIDIN ? window.ECOPAIDIN() : cur.l.filter(function (o) { return o.pay === 'paid'; }).reduce(function (a, o) { return a + o.sell; }, 0);
       var booked0 = all.filter(function (o) { return o.src === 'j' && o.job && o.job.log && o.job.log.some(function (l) { return now - new Date(l.at) < 86400000 && /booked|placed/i.test(l.t); }); }).length;
       var t1card = t1.filter(function (m) { var c = CS.cust(m.j.cust); return c && /card/i.test(c.terms || '') && !CS.S.invoices.some(function (i) { return i.status === 'paid' && (i.jobs || []).indexOf(m.j.id) >= 0; }); }).length;
       return { f: f, cur: cur, prev: prev, all: all, t0: t0, t0d: t0d, t1: t1, t1w: t1w, t1o: t1o, t1sw: t1sw, unpaid: unpaid, owed: owed, wk: wk, wkRev: wkRev, paid: paid, booked0: booked0 || t0.length, t1card: t1card, now: now };
@@ -57,7 +57,7 @@
         '<div class="xh2-mid"><section class="card xh2-rev" id="homeChart"><div class="xh2-rh"><h3>Revenue</h3><span class="xh2-pill">' + ic('calendar') + 'This month</span></div>' +
         '<div class="xh2-figs"><div><b>' + money(F.cur.s.rev, true) + '</b><span>booked this month · ' + F.cur.s.n + ' orders</span></div>' +
         (F.prev ? '<div><b class="' + (dr >= 0 ? 'up' : 'down') + '">' + (dr >= 0 ? '+' : '-') + money(Math.abs(dr), true) + '</b><span>vs this point in ' + h(F.prev.long) + '</span></div>' : '') +
-        '<div><b>' + money(F.paid, true) + '</b><span>paid</span></div><div><b>' + money(avg, true) + '</b><span>average order</span></div></div>' + chart(F) + '</section>' +
+        '<div><b>' + money(F.paid, true) + '</b><span>paid in this month</span></div><div><b>' + money(avg, true) + '</b><span>average order</span></div></div>' + chart(F) + '</section>' +
         '<section class="card xh2-road" id="homeDay"><div class="xh2-rh"><h3>Today on the road</h3><button class="xh2-live" data-act="jobTab" data-v="live"><i></i>Live jobs</button></div>' + ring(F.t0d, F.t0.length) +
         '<div class="xh2-rows"><button data-act="jobTab" data-v="live"><span>Still to do</span><b>' + (F.t0.length - F.t0d) + '</b></button><button data-act="xh2Dia" data-v="0"><span>Booked for today</span><b>' + F.t0.length + '</b></button></div>' +
         '<small class="xh2-note">Times are the supplier\'s window. Not vehicle tracking.</small></section></div>' +
