@@ -37,7 +37,7 @@ var WS = window.WS || {};
     sec('steer', 'Steering and suspension', ['IM30: Steering play and operation', 'IM54: Steering linkage and joints', 'IM54: Power steering system and fluid',
       'IM48: Springs, leaves and hangers', 'IM48: Air bags, valves and lines', 'IM48: Shock absorbers', 'IM48: Anti roll bar and links',
       'IM48/53: Axles, U bolts and mountings', 'IM53: King pins and wheel bearings']),
-    sec('wheels', 'Wheels and tyres', ['IM8: Tyre condition and damage', 'IM8: Tread depth', 'IM7: Size and type of tyres', 'IM8: Tyre pressures (workshop check)',
+    sec('wheels', 'Wheels and tyres', ['IM8: Tyre condition and damage', 'IM8: Tread depth', 'IM7: Size and type of tyres', 'Tyre pressures (workshop check)',
       'IM6: Wheel and rim condition', 'IM6: Wheel nut security and indicators', 'IM6: Wheel re torque recorded', 'IM10: Spare wheel carrier']),
     sec('lights', 'Lights and electrics', ['IM63: Headlamps', 'IM67: Aim of headlamps', 'IM63: Side and rear lamps', 'IM66: Indicators and repeaters', 'IM63: Stop lamps',
       'IM66: Hazard warning', 'IM63: Fog lamps', 'IM63/27: Reversing lamp and alarm', 'IM63: Number plate lamp', 'IM62: Reflectors and marker lamps', 'IM42: Wiring, looms and connections']),
@@ -50,7 +50,7 @@ var WS = window.WS || {};
     sec('tbrakes', 'Trailer brakes', ['IM59: Brake system components, pipes and hoses', 'IM59: Brake chambers, slack adjusters and actuators',
       'IM59: Brake linings, drums and discs', 'IM12: Parking brake and emergency brake', 'IM38: EBS and ABS operation and warning', 'IM59: Air leaks', 'IM12: Coupling heads and seals'], true),
     sec('taxles', 'Trailer axles', ['IM53: Axles, stub axles and wheel bearings', 'IM48: Suspension mountings, U bolts and bushes'], true),
-    sec('twheels', 'Trailer wheels and tyres', ['IM8: Tyre condition and tread depth', 'IM7: Size and type of tyres', 'IM8: Tyre pressures (workshop check)', 'IM6: Wheel nut security and indicators'], true),
+    sec('twheels', 'Trailer wheels and tyres', ['IM8: Tyre condition and tread depth', 'IM7: Size and type of tyres', 'Tyre pressures (workshop check)', 'IM6: Wheel nut security and indicators'], true),
     sec('tlights', 'Trailer lights and electrics', ['IM63/66: Rear lamps, stop lamps and indicators', 'IM63: Side marker and end outline lamps',
       'IM62: Reflectors and rear markings', 'IM42: Electrical connections and suzies'], true)
   ];
@@ -99,6 +99,22 @@ var WS = window.WS || {};
   ];
 
   WS.form = function (id) { return WS.FORMS.filter(function (f) { return f.id === id; })[0] || null; };
+  /* how many axles a vehicle has, from its type, class or weight (a 32t rigid is an 8x4, four axles; 24 to 28t a six
+     wheeler, three; a trailer three unless it says two). Used to start the inspection sheet and to price the service. */
+  WS.expectedAxles = WS.expectedAxles || function (v) {
+    if (!v) return 2;
+    var t = String(v.type || '') + ' ' + String(v.class || '') + ' ' + String(v.model || ''), m = /(\d+(?:\.\d+)?)\s*t\b/i.exec(t), w = m ? +m[1] : (+v.weightKg ? +v.weightKg / 1000 : 0);
+    if (/\b8x[24]\b|4 axle/i.test(t)) return 4;
+    if (/\b6x[24]\b|3 axle|tri[- ]?axle/i.test(t)) return 3;
+    if (WS.isTrailer && WS.isTrailer(v)) return /2 axle|tandem/i.test(t) ? 2 : /single axle|1 axle/i.test(t) ? 1 : 3;
+    if (w >= 30) return 4;
+    if (w >= 23) return 3;
+    return 2;
+  };
+  WS.axleLayoutFor = WS.axleLayoutFor || function (v) {
+    if (WS.isTrailer && WS.isTrailer(v)) { var n = WS.expectedAxles(v), out = []; for (var i = 0; i < n; i++) out.push('single'); return out; }
+    return { 4: ['steer', 'steer', 'twin', 'twin'], 3: ['steer', 'twin', 'twin'] }[WS.expectedAxles(v)] || ['steer', 'twin'];
+  };
   WS.isTrailer = function (v) { return !!v && (/trailer/i.test(v.class || '') || /trailer/i.test(v.type || '')); };
   /* the sheet for a job: the one picked on the job card, else by job type and whether it is a trailer */
   WS.formFor = function (j) {

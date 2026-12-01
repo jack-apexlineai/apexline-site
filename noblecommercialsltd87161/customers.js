@@ -68,7 +68,7 @@
       return '<tr class="click" data-cjob="' + j.id + '"><td><span class="reg">' + esc(v ? v.reg : '') + '</span></td><td>' + esc(j.type) + '</td><td>' + esc(WS.dayName(j.date)) + '</td><td>' + esc(WS.statusLabel(j.status)) + '</td></tr>';
     };
     return '<div class="phead"><div><button type="button" class="btn alt sm" id="cBack" style="margin-bottom:10px">‹ All customers</button>' +
-      '<h1>' + esc(o.name) + '</h1><div class="sub">' + esc([o.contact, o.phone, o.email || 'no email address yet', (o.terms || WS.state.settings.paymentTerms || 30) + ' day terms'].filter(Boolean).join(' · ')) + '</div>' +
+      '<h1>' + esc(o.name) + '</h1><div class="sub">' + esc([o.contact, o.phone, o.email || 'no email address yet', termsOf(o) + ' day terms'].filter(Boolean).join(' · ')) + '</div>' +
       (o.address ? '<div class="sub">' + esc(o.address) + '</div>' : '') + '</div>' +
       '<div class="sp">' + (canEditCust() ? '<button class="btn alt" id="cEdit">Edit details</button>' : '') + (window.NB ? '' : '<button class="btn" id="cAsCust" data-as="' + id + '">View as customer</button>') + '</div></div>' +
       '<div class="cfigs">' +
@@ -104,6 +104,7 @@
   }
 
   /* ---------------- add and edit a customer, their rates and their own service prices ---------------- */
+  function termsOf(o) { var s = WS.state.settings; return o && o.terms != null && o.terms !== '' ? +o.terms : s.paymentTerms != null && s.paymentTerms !== '' ? +s.paymentTerms : 30; }
   function canEditCust() { return WS.can ? WS.can('money') || WS.can('bookin') || (WS.me && WS.me() && WS.me().owner) : true; }
   function canPrice() { return WS.can ? WS.can('money') || WS.can('prices') || (WS.me && WS.me() && WS.me().owner) : true; }
   function std() { return WS.state.settings; }
@@ -118,7 +119,7 @@
       '<div class="cfig"><div class="k">Hourly rate</div><div class="v">' + WS.money(rate != null ? rate : s.labourRate) + '</div><div class="f">' + (rate != null && rate !== +s.labourRate ? 'their own rate (standard ' + WS.money(s.labourRate) + ')' : 'the standard rate') + '</div></div>' +
       '<div class="cfig"><div class="k">Parts markup</div><div class="v">' + (o.markup != null ? o.markup : s.markup) + '%</div><div class="f">' + (o.markup != null && +o.markup !== +s.markup ? 'their own' : 'standard') + '</div></div>' +
       '<div class="cfig"><div class="k">Contract discount</div><div class="v">' + (o.discount || 0) + '%</div><div class="f">off every invoice</div></div>' +
-      '<div class="cfig"><div class="k">Payment terms</div><div class="v">' + (o.terms || s.paymentTerms || 30) + ' days</div></div></div>' +
+      '<div class="cfig"><div class="k">Payment terms</div><div class="v">' + termsOf(o) + ' days</div></div></div>' +
       (mine.length ? '<div class="tablewrap"><table class="tbl fitsm"><thead><tr><th>Their own prices</th><th class="num">Standard</th><th class="num">Theirs</th></tr></thead><tbody>' +
         mine.map(function (p) { return '<tr><td>' + esc(p.section + ': ' + p.name) + '</td><td class="num">' + WS.money(p.price) + '</td><td class="num b">' + WS.money(own(p.id).price) + '</td></tr>'; }).join('') + '</tbody></table></div>'
         : '<div class="hint">They pay the standard price list. Set their own price for a service (a 2 axle inspection, a brake test) with Set their prices.</div>') +
@@ -137,12 +138,12 @@
       '<div class="row"><label class="f"><span class="lb">Hourly rate £ (blank: standard ' + WS.money(s.labourRate) + ')</span><input class="in" id="cfRate" type="number" min="0" step="0.01" value="' + esc(rate) + '" placeholder="' + s.labourRate + '"></label>' +
       '<label class="f"><span class="lb">Parts markup %</span><input class="in" id="cfMk" type="number" min="0" step="0.5" value="' + (o.markup != null ? o.markup : s.markup) + '"></label></div>' +
       '<div class="row"><label class="f"><span class="lb">Contract discount %</span><input class="in" id="cfDisc" type="number" min="0" max="100" step="0.5" value="' + (o.discount || 0) + '"></label>' +
-      '<label class="f"><span class="lb">Payment terms (days)</span><input class="in" id="cfTerms" type="number" min="0" value="' + (o.terms || s.paymentTerms || 30) + '"></label></div>',
+      '<label class="f"><span class="lb">Payment terms (days)</span><input class="in" id="cfTerms" type="number" min="0" value="' + termsOf(o) + '"></label></div>',
       isNew ? 'Add the customer' : 'Save', function () {
         var nm = $('cfName').value.trim(), em = $('cfEm').value.trim(), rr = String($('cfRate').value).trim();
         if (!nm) { WS.toast('Put the business name in.', 'bad'); return; }
-        if (isNew && WS.state.operators.some(function (x) { return String(x.name).trim().toLowerCase() === nm.toLowerCase(); })) { WS.toast(nm + ' is already a customer.', 'bad'); return; }
-        if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { WS.toast('That email address does not look right.', 'bad'); return; }
+        if (WS.state.operators.some(function (x) { return x !== o && String(x.name || '').trim().toLowerCase() === nm.toLowerCase(); })) { WS.toast(nm + ' is already a customer.', 'bad'); return; }
+        if (em && !/^[^@\s]+@([A-Za-z0-9-]+\.)+[A-Za-z]{2,}$/.test(em)) { WS.toast('That email address does not look right.', 'bad'); return; }
         if (rr !== '' && !(parseFloat(rr) > 0)) { WS.toast('The hourly rate is an amount, or blank for the standard rate.', 'bad'); return; }
         var mk = parseFloat($('cfMk').value), disc = parseFloat($('cfDisc').value) || 0, terms = parseInt($('cfTerms').value, 10);
         if (!(mk >= 0) || disc < 0 || disc > 100 || !(terms >= 0)) { WS.toast('Check the markup, discount and terms.', 'bad'); return; }

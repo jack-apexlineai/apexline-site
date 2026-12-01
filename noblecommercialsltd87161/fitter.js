@@ -843,7 +843,7 @@
       return '<option value="' + s.id + '">' + esc(s.name + ' · bin ' + s.bin + ' · ' + s.qty + ' left') + '</option>';
     }).join('');
     sheet('Add a part',
-      '<label class="f"><span class="lb">Find it</span><input class="in" id="pFind" placeholder="Type a name or part number, like H7 bulb" autocomplete="off"></label>' +
+      '<label class="f"><span class="lb">Find it</span><input class="in" id="pFind" placeholder="Type a name or part number, like bulb or filter" autocomplete="off"></label>' +
       '<div id="pList" class="aplist"></div>' +
       '<select class="in" id="pSel" hidden><option value="">Pick a part</option>' + opts + '</select>' +
       '<div id="pFlag"></div>' +
@@ -1092,7 +1092,7 @@
   WS.AXLE_KINDS = [['steer', 'Steer'], ['twin', 'Twin'], ['single', 'Single'], ['rearsteer', 'Rear steer'], ['lift', 'Lift or tag']];   // Twin: drive or trailing, inner and outer; the rest single wheels
   WS.axleDefault = function (v) {
     if (v && Array.isArray(v.axleLayout) && v.axleLayout.length) return v.axleLayout.slice();
-    return WS.isTrailer && WS.isTrailer(v) ? ['single', 'single', 'single'] : ['steer', 'twin'];
+    return WS.axleLayoutFor ? WS.axleLayoutFor(v) : WS.isTrailer && WS.isTrailer(v) ? ['single', 'single', 'single'] : ['steer', 'twin'];
   };
   WS.axleBlank = function (t) { return { t: t, ns: t === 'twin' ? ['', ''] : [''], os: t === 'twin' ? ['', ''] : [''], pns: '', pos: '' }; };
   WS.treadCls = function (x) { if (x === '' || x == null || isNaN(+x)) return ''; return +x < 1 ? 'bad' : +x < 3 ? 'warn' : 'ok'; };

@@ -284,7 +284,7 @@ WS.rateFor = function (operatorId) {
     rate: o.labourRate != null ? o.labourRate : S.labourRate,
     markup: o.markup != null ? o.markup : S.markup,
     discount: o.discount || 0,
-    terms: o.terms || S.paymentTerms || 30
+    terms: o.terms != null && o.terms !== '' ? +o.terms : S.paymentTerms != null && S.paymentTerms !== '' ? +S.paymentTerms : 30
   };
 };
 
@@ -543,11 +543,11 @@ WS.quoteJob = function (job) {
   var fixedOnly = (job.priceLines || []).length && !job.chargeLabour;
   var labour = fixedOnly ? 0 : Math.round(hours * rc.rate * 100) / 100;
   var partsNet = 0;
-  (job.parts || []).forEach(function (p) { partsNet += p.cost * p.qty * (1 + rc.markup / 100); });
+  (job.parts || []).forEach(function (p) { partsNet += Math.round(Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100 * p.qty * 100) / 100; });
   partsNet = Math.round(partsNet * 100) / 100;
   /* fixed price items from the price list (the customer's own price where they have one) */
   var fixedNet = 0;
-  (job.priceLines || []).forEach(function (l) { fixedNet += (+l.price || 0) * (+l.qty || 0); });
+  (job.priceLines || []).forEach(function (l) { fixedNet += Math.round((+l.price || 0) * (+l.qty || 0) * 100) / 100; });
   fixedNet = Math.round(fixedNet * 100) / 100;
   var gross = Math.round((labour + partsNet + fixedNet) * 100) / 100;
   var discount = Math.round(gross * rc.discount) / 100;

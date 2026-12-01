@@ -617,7 +617,7 @@
       '<div class="card"><div class="ch"><h2>Jobs a month</h2></div>' +
       colChart({ w: chartW(true), h: 180, title: 'Jobs invoiced by month', labels: labels, tipLabels: longs, kind: 'n', partial: part,
         tipExtra: function (i) { return M[i].avg == null ? '' : ', average job ' + WS.money(M[i].avg); },
-        series: [{ name: 'Jobs', cls: 's1', values: M.map(function (m) { return m.n ? m.jobs : null; }) }] }) +
+        series: [{ name: 'Jobs', cls: 's1', values: M.map(function (m) { return m.jobs; }) }] }) +
       '<div class="bz-src">Jobs invoiced in the month (each Xero invoice counts as one).</div></div></div>';
   }
 
