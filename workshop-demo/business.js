@@ -21,8 +21,34 @@
   function iso(d) { return WS.iso(d); }
   function add(d, n) { return WS.isoAdd(d, n); }
   function money(n) { return n == null ? '-' : WS.money(n); }
-  function invs() { return (WS.state.invoices || []).filter(function (i) { return i && !i.void && !i.cancelled; }); }
-  function opName(id) { var o = id && WS.operator(id); return o ? o.name : 'No customer'; }
+  /* the invoices to count: the system's own, plus every sales invoice read from Xero (xero_sales, when the Xero read is
+     switched on; ones the system sent to Xero itself are never in it, so nothing counts twice). A Xero one is shaped like
+     ours: lines on the labour account are labour, on the parts account parts, the rest grouped by price list section
+     (from the item's Xero code) or by account code. Xero does not hold what parts cost, so it is worked back from the
+     parts markup and marked as an estimate. Money in is each payment on its date. */
+  function payOf(i) { return i.paid ? [{ date: String(i.paid).slice(0, 10), amount: +i.total || 0 }] : []; }
+  function fromXero(x) {
+    var xs = ((WS.state.settings || {}).xero) || {}, lab = String(xs.salesAccount || '200'), prt = String(xs.partsAccount || '310');
+    var sec = {}; (WS.state.prices || []).forEach(function (pi) { if (pi.xeroCode) sec[String(pi.xeroCode)] = pi.section; });
+    var labour = 0, parts = 0, groups = {};
+    (x.lines || []).forEach(function (l) {
+      var a = String(l.account || ''), n = +l.net || 0;
+      if (a === prt) parts += n; else if (a === lab || !a) labour += n; else { var g = sec[a] || ('Xero account ' + a); groups[g] = (groups[g] || 0) + n; }
+    });
+    var mk = (WS.rateFor && x.operatorId ? WS.rateFor(x.operatorId).markup : null); if (mk == null) mk = +((WS.state.settings || {}).markup) || 0;
+    var pays = (x.payments && x.payments.length) ? x.payments.map(function (q) { return { date: q.date, amount: +q.amount || 0 }; }) : (x.paid ? [{ date: x.paid, amount: +x.total || 0 }] : []);
+    return { id: 'xs_' + x.id, no: x.no, operatorId: x.operatorId || '', contactName: x.contactName || '', jobId: '', date: x.date, due: x.due, paid: x.paid || '', net: +x.net || 0, total: +x.total || 0,
+      labour: r2(labour), partsNet: r2(parts), discount: 0, hours: 0, parts: [], fixedNet: r2(Object.keys(groups).reduce(function (t, k) { return t + groups[k]; }, 0)),
+      priceLines: Object.keys(groups).map(function (k) { return { name: k, price: r2(groups[k]), qty: 1 }; }),
+      partsCostEst: parts ? r2(parts / (1 + mk / 100)) : 0, payments: pays, fromXero: true };
+  }
+  function invs() {
+    var own = (WS.state.invoices || []).filter(function (i) { return i && !i.void && !i.cancelled; });
+    var xs = WS.canBusiness() ? (WS.state.xero_sales || []).filter(function (x) { return x && x.id && (x.status === 'AUTHORISED' || x.status === 'PAID'); }).map(fromXero) : [];
+    return own.concat(xs);
+  }
+  function opName(id) { if (String(id).indexOf('xero:') === 0) return String(id).slice(5) + ' (in Xero, not matched to a customer)'; var o = id && WS.operator(id); return o ? o.name : 'No customer'; }
+  function custKey(i) { return i.operatorId || (i.fromXero && i.contactName ? 'xero:' + i.contactName : ''); }
   function pct(a, b) { return b ? Math.round(a / b * 1000) / 10 : null; }
   function change(now, was) { if (now == null || was == null) return null; if (!was) return now ? null : 0; return Math.round((now - was) / Math.abs(was) * 1000) / 10; }
 
@@ -56,17 +82,17 @@
 
   /* ---------------- where each figure comes from ---------------- */
   var SRC = {
-    revenue: 'Invoices raised in the system in the period, before VAT, after any discount.',
+    revenue: 'Invoices raised in the system, and sales invoices read from Xero, in the period, before VAT, after any discount.',
     labour: 'The labour lines on those invoices.',
     parts: 'The parts on those invoices, at the price charged.',
     services: 'Price list items on those invoices (inspections, brake tests and so on).',
     discount: 'Customer discounts on those invoices.',
-    partsCost: 'The cost price of each part on those invoices.',
+    partsCost: 'The cost price of each part on those invoices (on Xero invoices, worked back from your parts markup: an estimate).',
     labourCost: 'Fitter pay for the period, worked out exactly as Money, Fitter and staff pay does.',
     overheads: 'Your monthly overheads typed in below, spread over the days in the period.',
     gross: 'Revenue less the cost of parts and fitter pay.',
     net: 'Gross profit less overheads. An estimate: overheads are your typed monthly figures.',
-    paidIn: 'Invoices marked paid, on the date they were paid, with VAT (the money that reached the bank).',
+    paidIn: 'Invoices marked paid, and payments on Xero invoices, on the date paid, with VAT (the money that reached the bank).',
     payOut: 'Fitter pay for the week worked, from Fitter pay.',
     billsOut: 'Bills in marked paid, on the date paid, with VAT.',
     ohOut: 'Your monthly overheads, a week\'s worth (12 months over 52 weeks).',
@@ -102,21 +128,22 @@
   }
 
   WS.bizPL = function (from, to) {
-    var list = invIn(from, to), o = { from: from, to: to, n: list.length, labour: 0, parts: 0, services: {}, servicesTotal: 0, discount: 0, revenue: 0, partsCost: 0, partsNoCost: 0, hours: 0 };
+    var list = invIn(from, to), o = { from: from, to: to, n: list.length, xeroN: 0, labour: 0, parts: 0, services: {}, servicesTotal: 0, discount: 0, revenue: 0, partsCost: 0, partsEst: 0, partsNoCost: 0, hours: 0 };
     list.forEach(function (i) {
       o.labour += +i.labour || 0; o.parts += +i.partsNet || 0; o.discount += +i.discount || 0; o.revenue += +i.net || 0; o.hours += +i.hours || 0;
       var fx = 0;
       (i.priceLines || []).forEach(function (l) { var k = String(l.name || 'Price list items').split(':')[0].trim() || 'Price list items', v = (+l.price || 0) * (+l.qty || 0); o.services[k] = (o.services[k] || 0) + v; fx += v; });
       o.servicesTotal += +i.fixedNet || fx;
       (i.parts || []).forEach(function (p) { var c = +p.cost; if (c > 0) o.partsCost += c * (+p.qty || 1); else o.partsNoCost++; });
+      if (i.fromXero) { o.xeroN++; o.partsCost += i.partsCostEst || 0; o.partsEst += i.partsCostEst || 0; }
     });
-    ['labour', 'parts', 'discount', 'revenue', 'partsCost', 'servicesTotal', 'hours'].forEach(function (k) { o[k] = r2(o[k]); });
+    ['labour', 'parts', 'discount', 'revenue', 'partsCost', 'partsEst', 'servicesTotal', 'hours'].forEach(function (k) { o[k] = r2(o[k]); });
     Object.keys(o.services).forEach(function (k) { o.services[k] = r2(o.services[k]); });
     var lc = labourCost(from, to), oh = overheadsFor(from, to);
     o.labourCost = lc.total; o.labourNeeds = lc.needs; o.labourPartial = !!lc.partial;
     o.overheads = oh.total; o.overheadNeeds = oh.needs;
     o.needs = [];
-    if (!o.n) o.needs.push('invoices: none raised in the system for these dates' + (WS.xeroOk && WS.xeroOk() ? '' : ' (invoices made in Xero come in once the Xero link is switched on)'));
+    if (!o.n) o.needs.push('invoices: none raised in the system for these dates' + ((WS.state.xero_sales || []).length ? ' or in Xero' : ' (invoices made in Xero come in once reading sales from Xero is switched on)'));
     if (o.partsNoCost) o.needs.push('a cost price on ' + o.partsNoCost + ' part' + (o.partsNoCost === 1 ? '' : 's') + ' sold (left out of the cost of parts)');
     if (lc.needs) o.needs.push(lc.needs);
     if (oh.needs) o.needs.push(oh.needs);
@@ -129,22 +156,23 @@
   /* customers: the ranking for the period */
   WS.bizCustomers = function (from, to, pf, pt) {
     var rows = {}, prev = {};
-    function row(id) { return rows[id] || (rows[id] = { id: id, revenue: 0, jobs: {}, partsCost: 0, hours: 0, prev: 0 }); }
+    function row(id) { return rows[id] || (rows[id] = { id: id, revenue: 0, jobs: {}, partsCost: 0, work: 0, prev: 0 }); }
     invIn(from, to).forEach(function (i) {
-      var r = row(i.operatorId || ''); r.revenue += +i.net || 0; r.jobs[i.jobId || i.id] = 1; r.hours += +i.hours || 0;
+      var r = row(custKey(i)); r.revenue += +i.net || 0; r.jobs[i.jobId || i.id] = 1; r.work += (+i.labour || 0) + (+i.fixedNet || 0);
       (i.parts || []).forEach(function (p) { if (+p.cost > 0) r.partsCost += +p.cost * (+p.qty || 1); });
+      r.partsCost += i.partsCostEst || 0;
     });
-    if (pf) invIn(pf, pt).forEach(function (i) { prev[i.operatorId || ''] = (prev[i.operatorId || ''] || 0) + (+i.net || 0); });
+    if (pf) invIn(pf, pt).forEach(function (i) { prev[custKey(i)] = (prev[custKey(i)] || 0) + (+i.net || 0); });
     Object.keys(prev).forEach(function (id) { row(id).prev = prev[id]; });
-    var lc = labourCost(from, to), allH = Object.keys(rows).reduce(function (s, k) { return s + rows[k].hours; }, 0);
+    var lc = labourCost(from, to), allH = Object.keys(rows).reduce(function (s, k) { return s + rows[k].work; }, 0);
     var owed = {};
-    invs().filter(function (i) { return !i.paid; }).forEach(function (i) { owed[i.operatorId || ''] = (owed[i.operatorId || ''] || 0) + (+i.total || 0); });
+    invs().filter(function (i) { return !i.paid && !i.fromXero; }).forEach(function (i) { owed[i.operatorId || ''] = (owed[i.operatorId || ''] || 0) + (+i.total || 0); });
     (WS.xeroOwed ? WS.xeroOwed() : []).forEach(function (x) { if (x.operatorId) owed[x.operatorId] = (owed[x.operatorId] || 0) + (+x.total || 0); });
     var last = {};
     WS.state.jobs.forEach(function (j) { if ((j.status === 'done' || j.status === 'qc') && j.operatorId && j.date && (!last[j.operatorId] || j.date > last[j.operatorId])) last[j.operatorId] = j.date; });
     invs().forEach(function (i) { var d = String(i.date || '').slice(0, 10); if (i.operatorId && d && (!last[i.operatorId] || d > last[i.operatorId])) last[i.operatorId] = d; });
     var list = Object.keys(rows).map(function (id) {
-      var r = rows[id], n = Object.keys(r.jobs).length, share = lc.total != null && allH > 0 ? lc.total * r.hours / allH : null;
+      var r = rows[id], n = Object.keys(r.jobs).length, share = lc.total != null && allH > 0 ? lc.total * r.work / allH : null;
       var cost = r.partsCost + (share || 0);
       return { id: id, name: opName(id), revenue: r2(r.revenue), prev: r2(r.prev), change: change(r2(r.revenue), r2(r.prev)), jobs: n, avg: n ? r2(r.revenue / n) : null,
         margin: r.revenue > 0 ? pct(r.revenue - cost, r.revenue) : null, marginKind: share != null ? 'after parts and labour' : 'after parts only',
@@ -157,16 +185,17 @@
   function monday(d) { var x = WS.parse(d), dow = (x.getDay() + 6) % 7; return add(d, -dow); }
   WS.bizCash = function () {
     var T = WS.day(0), wk0 = monday(T), weeks = [], ohM = overheadsMonthly(), ohW = ohM == null ? null : r2(ohM * 12 / 52), own = owner();
-    var paidInv = invs().filter(function (i) { return i.paid; }), bills = (WS.state.bills || []).filter(function (b) { return b && b.paid; });
+    var pays = [], bills = (WS.state.bills || []).filter(function (b) { return b && b.paid; });
+    invs().forEach(function (i) { (i.fromXero ? i.payments : payOf(i)).forEach(function (q) { if (q.date && q.amount) pays.push(q); }); });
     for (var k = 11; k >= 0; k--) {
       var f = add(wk0, -7 * k), t = add(f, 6), tt = t > T ? T : t;
-      var inn = r2(paidInv.filter(function (i) { var d = String(i.paid).slice(0, 10); return d >= f && d <= t; }).reduce(function (s, i) { return s + (+i.total || 0); }, 0));
+      var inn = r2(pays.filter(function (q) { return q.date >= f && q.date <= t; }).reduce(function (s, q) { return s + q.amount; }, 0));
       var bo = r2(bills.filter(function (b) { var d = String(b.paid).slice(0, 10); return d >= f && d <= t; }).reduce(function (s, b) { return s + (+b.total || 0); }, 0));
       var pay = own && WS.fitterPay ? r2(WS.fitterPay(f, tt).totals.total) : null;
       var out = r2(bo + (pay || 0) + (ohW || 0));
       weeks.push({ from: f, to: t, inn: inn, pay: pay, bills: bo, oh: ohW, out: out, net: r2(inn - out) });
     }
-    var owedList = invs().filter(function (i) { return !i.paid; }).map(function (i) { return { no: i.no, operatorId: i.operatorId, due: String(i.due || i.date || '').slice(0, 10), total: +i.total || 0, xero: false }; })
+    var owedList = invs().filter(function (i) { return !i.paid && !i.fromXero; }).map(function (i) { return { no: i.no, operatorId: i.operatorId, due: String(i.due || i.date || '').slice(0, 10), total: +i.total || 0, xero: false }; })
       .concat((WS.xeroOwed ? WS.xeroOwed() : []).map(function (x) { return { no: x.no, operatorId: x.operatorId, name: x.contactName, due: x.due, total: +x.total || 0, xero: true }; }));
     var AGE = [['Not due yet', -1e9, 0], ['1 to 30 days late', 1, 30], ['31 to 60 days late', 31, 60], ['61 to 90 days late', 61, 90], ['Over 90 days late', 91, 1e9]];
     var ageing = AGE.map(function (a) {
@@ -186,7 +215,7 @@
     }
     var overdueNow = r2(owedList.filter(function (x) { return x.due && x.due < T; }).reduce(function (s, x) { return s + x.total; }, 0));
     var needs = [];
-    if (!paidInv.length) needs.push('invoices marked paid: none yet, so money in shows nothing' + (WS.xeroOk && WS.xeroOk() ? '' : ' (paid status from Xero comes in once the Xero link is switched on)'));
+    if (!pays.length) needs.push('invoices marked paid: none yet, so money in shows nothing' + ((WS.state.xero_sales || []).length ? '' : ' (payments from Xero come in once reading sales from Xero is switched on)'));
     if (!own) needs.push('the owner signed in: fitter pay is the owner\'s alone, so money out leaves it out');
     if (ohW == null) needs.push('your monthly overheads (type them in on Profit and loss)');
     return { weeks: weeks, ageing: ageing, owedTotal: r2(owedList.reduce(function (s, x) { return s + x.total; }, 0)), overdueNow: overdueNow, ahead: ahead, avgPay: avgPay, needs: needs };
@@ -280,7 +309,7 @@
     Object.keys(a.services).sort().forEach(function (k) { rows.push([k, a.services[k], b.services[k] || 0, SRC.services, '']); });
     if (a.discount || b.discount) rows.push(['Less discounts', -a.discount, -b.discount, SRC.discount, '']);
     rows.push(['Revenue', a.revenue, b.revenue, SRC.revenue, 'tot']);
-    rows.push(['Less cost of parts', -a.partsCost, -b.partsCost, SRC.partsCost, '']);
+    rows.push(['Less cost of parts', -a.partsCost, -b.partsCost, a.partsEst ? SRC.partsCost + ' ' + WS.money(a.partsEst) + ' of it is estimated, from ' + a.xeroN + ' Xero invoice' + (a.xeroN === 1 ? '' : 's') + '.' : SRC.partsCost, '']);
     rows.push(['Less fitter pay', a.labourCost == null ? null : -a.labourCost, b.labourCost == null ? null : -b.labourCost, SRC.labourCost, '', a.labourNeeds]);
     rows.push(['Gross profit', a.gross, b.gross, SRC.gross, 'tot']);
     rows.push(['Less overheads', a.overheads == null ? null : -a.overheads, b.overheads == null ? null : -b.overheads, SRC.overheads, '', a.overheadNeeds]);
