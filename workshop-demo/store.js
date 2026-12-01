@@ -3,7 +3,7 @@
 
 var WS = window.WS || {};
 WS.KEY = 'wsDemo:state';
-WS.SEED_V = 38;
+WS.SEED_V = 39;
 
 /* ---------- state ---------- */
 WS.state = null;
@@ -282,7 +282,7 @@ WS.rateFor = function (operatorId) {
     rate: o.labourRate != null ? o.labourRate : S.labourRate,
     markup: o.markup != null ? o.markup : S.markup,
     discount: o.discount || 0,
-    terms: o.terms || 30
+    terms: o.terms != null && o.terms !== '' ? +o.terms : 30
   };
 };
 
@@ -472,7 +472,7 @@ WS.quoteJob = function (job) {
   var hours = Math.round(WS.hoursOn(job) * 100) / 100;
   var labour = Math.round(hours * rc.rate * 100) / 100;
   var partsNet = 0;
-  (job.parts || []).forEach(function (p) { partsNet += p.cost * p.qty * (1 + rc.markup / 100); });
+  (job.parts || []).forEach(function (p) { partsNet += Math.round(Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100 * p.qty * 100) / 100; });
   partsNet = Math.round(partsNet * 100) / 100;
   var gross = Math.round((labour + partsNet) * 100) / 100;
   var discount = Math.round(gross * rc.discount) / 100;

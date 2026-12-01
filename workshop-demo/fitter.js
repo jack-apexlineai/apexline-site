@@ -822,7 +822,7 @@
       return '<option value="' + s.id + '">' + esc(s.name + ' · bin ' + s.bin + ' · ' + s.qty + ' left') + '</option>';
     }).join('');
     sheet('Add a part',
-      '<label class="f"><span class="lb">Find it</span><input class="in" id="pFind" placeholder="Type a name or part number, like H7 bulb" autocomplete="off"></label>' +
+      '<label class="f"><span class="lb">Find it</span><input class="in" id="pFind" placeholder="Type a name or part number, like bulb or filter" autocomplete="off"></label>' +
       '<div id="pList" class="aplist"></div>' +
       '<select class="in" id="pSel" hidden><option value="">Pick a part</option>' + opts + '</select>' +
       '<div id="pFlag"></div>' +
@@ -1069,7 +1069,25 @@
   WS.AXLE_KINDS = [['steer', 'Steer'], ['twin', 'Twin'], ['single', 'Single'], ['rearsteer', 'Rear steer'], ['lift', 'Lift or tag']];   // Twin: drive or trailing, inner and outer; the rest single wheels
   WS.axleDefault = function (v) {
     if (v && Array.isArray(v.axleLayout) && v.axleLayout.length) return v.axleLayout.slice();
-    return WS.isTrailer && WS.isTrailer(v) ? ['single', 'single', 'single'] : ['steer', 'twin'];
+    return WS.axleLayoutFor ? WS.axleLayoutFor(v) : WS.isTrailer && WS.isTrailer(v) ? ['single', 'single', 'single'] : ['steer', 'twin'];
+  };
+
+  /* how many axles a vehicle has, from its type, class or weight (a 32t rigid is an 8x4, four axles; 24 to 28t a six
+     wheeler, three; a trailer three unless it says two). Used to start the inspection sheet and to price the service. */
+  WS.expectedAxles = WS.expectedAxles || function (v) {
+    if (!v) return 2;
+    var t = String(v.type || '') + ' ' + String(v.class || '') + ' ' + String(v.model || ''), m = /(\d+(?:\.\d+)?)\s*t\b/i.exec(t), w = m ? +m[1] : (+v.weightKg ? +v.weightKg / 1000 : 0);
+    if (/\b8x[24]\b|4 axle/i.test(t)) return 4;
+    if (/\b6x[24]\b|3 axle|tri[- ]?axle/i.test(t)) return 3;
+    if (WS.isTrailer && WS.isTrailer(v)) return /2 axle|tandem/i.test(t) ? 2 : /single axle|1 axle/i.test(t) ? 1 : 3;
+    if (/tractor/i.test(t) || w > 36) return 3;   // an artic tractor unit (a 44t is the train weight): usually a 6x2
+    if (w >= 30) return 4;
+    if (w >= 23) return 3;
+    return 2;
+  };
+  WS.axleLayoutFor = WS.axleLayoutFor || function (v) {
+    if (WS.isTrailer && WS.isTrailer(v)) { var n = WS.expectedAxles(v), out = []; for (var i = 0; i < n; i++) out.push('single'); return out; }
+    return { 4: ['steer', 'steer', 'twin', 'twin'], 3: ['steer', 'twin', 'twin'] }[WS.expectedAxles(v)] || ['steer', 'twin'];
   };
   WS.axleBlank = function (t) { return { t: t, ns: t === 'twin' ? ['', ''] : [''], os: t === 'twin' ? ['', ''] : [''], pns: '', pos: '' }; };
   WS.treadCls = function (x) { if (x === '' || x == null || isNaN(+x)) return ''; return +x < 1 ? 'bad' : +x < 3 ? 'warn' : 'ok'; };

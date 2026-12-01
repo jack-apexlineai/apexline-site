@@ -75,7 +75,7 @@
     var n = 4128 + WS.state.invoices.length;
     var inv = {
       id: WS.uid('i'), no: 'INV-' + n, jobId: j.id, vehicleId: j.vehicleId, operatorId: j.operatorId,
-      date: WS.day(0), due: WS.day((o && o.terms) || 30),
+      date: WS.day(0), due: WS.day(WS.rateFor(j.operatorId).terms),
       hours: q.hours, rate: q.rate, labour: q.labour, partsNet: q.partsNet,
       discount: q.discount, net: q.net, vat: q.vat, total: q.total, cost: q.cost,
       xeroExported: '', xeroId: '', paid: '', parts: q.billed ? q.parts : (j.parts || []).slice(), orderNo: j.orderNo || '',
@@ -91,7 +91,8 @@
     }
     WS.save();
     O.closeModal();
-    O.go('invoices');
+    O.render();
+    O.invoiceView(inv.id);   // the new invoice opens where you are, not on Money
     WS.toast(inv.no + ' raised for ' + WS.money(inv.total) + (sent ? ' and pushed into Xero.' : '.'), 'ok');
   };
 
@@ -233,7 +234,7 @@
           '<td style="text-align:right">' + WS.money(unit * p.qty) + '</td></tr>';
       }).join('') + '</tbody></table>' +
       '<div class="tot">' +
-      (i.discount ? '<div><span>Contract discount</span><span>-' + WS.money(i.discount) + '</span></div>' : '') +
+      (i.discount ? '<div><span>Subtotal</span><span>' + WS.money(Math.round((i.net + i.discount) * 100) / 100) + '</span></div><div><span>Contract discount</span><span>-' + WS.money(i.discount) + '</span></div>' : '') +
       '<div><span>Net</span><span>' + WS.money(i.net) + '</span></div>' +
       '<div><span>VAT at ' + st.vat + '%</span><span>' + WS.money(i.vat) + '</span></div>' +
       '<div class="g"><span>Total due</span><span>' + WS.money(i.total) + '</span></div></div>' +

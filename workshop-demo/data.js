@@ -87,7 +87,7 @@ WS.INSPECTION_TEMPLATE = [
     'IM48: Springs, leaves and hangers', 'IM48: Air bags, valves and lines', 'IM48: Shock absorbers',
     'IM48: Anti roll bar and links', 'IM48/53: Axles, U bolts and mountings', 'IM53: King pins and wheel bearings'] },
   { id: 'wheels', name: 'Wheels and tyres', items: [
-    'IM8: Tyre condition and damage', 'IM8: Tread depth', 'IM8: Tyre pressures (workshop check)', 'IM6: Wheel and rim condition',
+    'IM8: Tyre condition and damage', 'IM8: Tread depth', 'Tyre pressures (workshop check)', 'IM6: Wheel and rim condition',
     'IM6: Wheel nut security and indicators', 'IM6: Wheel re torque recorded', 'IM10: Spare wheel carrier'] },
   { id: 'lights', name: 'Lights and electrics', items: [
     'IM63/67: Headlamps and aim', 'IM63: Side and rear lamps', 'IM66: Indicators and repeaters', 'IM63: Stop lamps',
@@ -605,7 +605,7 @@ WS.seed = function () {
   // fully filled in for the sales demo: odometer typed, tacho plaque, every tyre and pad, so it signs off in one tap
   daveSheet.header.odometer = (+vIn(6).odometer || 412000) + 1240;
   daveSheet.header.tachoCal = WS.iso(new Date(new Date().getFullYear() - 1, 2, 14)); daveSheet.header.tachoNext = WS.iso(new Date(new Date().getFullYear() + 1, 2, 14));
-  daveSheet.axles = [{ t: 'steer', ns: [8.2], os: [8.4], pns: 9, pos: 9.5 }, { t: 'twin', ns: [6.8, 7.1], os: [7.0, 6.6], pns: 8, pos: 8.5 }];
+  daveSheet.axles = [{ t: 'steer', ns: [8.2], os: [8.4], pns: 9, pos: 9.5 }, { t: 'twin', ns: [6.8, 7.1], os: [7.0, 6.6], pns: 8, pos: 8.5 }, { t: 'lift', ns: [7.9], os: [8.1], pns: 7, pos: 7.5 }];   // a 6x2 tractor unit
   jobs.push(newJob({ vehicle: vIn(6), type: 'PMI', date: T, bay: 'Bay 1', fitterId: f1.id, status: 'in_progress',
     estHours: 1.5, order: 0, inspection: daveSheet,
     clockOns: [{ fitterId: f1.id, start: ago(105), end: '' }],
