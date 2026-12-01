@@ -64,7 +64,7 @@
       });
       var fit = (set.fitters || []).map(function (f) {
         var o = Object.assign({}, f); delete o.pin;
-        if (!WS.can('pay') && !money) ['payType', 'payRate', 'costRate', 'otRate', 'holidayRate', 'sickPay'].forEach(function (k) { delete o[k]; });
+        if (!(window.NB && NB.isOwner && NB.isOwner())) ['payType', 'payRate', 'costRate', 'otRate', 'holidayRate', 'sickPay'].forEach(function (k) { delete o[k]; });
         return o;
       });
       if (fit.length) { add('Fitters', sheetRows(fit)); about.push(['Fitters', fit.length]); }

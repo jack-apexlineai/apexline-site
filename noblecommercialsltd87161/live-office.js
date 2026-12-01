@@ -5,11 +5,13 @@
   O.signIn = function (done) { done(!!NB.fresh); };
   O.signOut = function () { NB.signOut(); };
   var MONEY = ['money', 'reports', 'invoices', 'bills', 'credit', 'fitterpay', 'payroll', 'profit', 'prices'];
-  function canMoney() { var u = WS.me && WS.me(); return !!(u && (u.owner || (u.perms && (u.perms.money || u.perms.pay)))); }
-  if (O.NAV && !canMoney()) O.NAV = O.NAV.filter(function (n) { return MONEY.indexOf(n.id) < 0; });
+  function canMoney() { var u = WS.me && WS.me(); return !!(u && (u.owner || (u.perms && u.perms.money))); }
+  function canEff() { var u = WS.me && WS.me(); return !!(u && (u.owner || (u.perms && u.perms.efficiency))); }
+  function canScreen(s) { return MONEY.indexOf(s) < 0 || canMoney() || (s === 'money' && canEff()); }   // See efficiency alone opens Money on Efficiency
+  if (O.NAV && !canMoney()) O.NAV = O.NAV.filter(function (n) { return canScreen(n.id); });
   var go0 = O.go;
   O.go = function (s) {
-    if (MONEY.indexOf(s) >= 0 && !canMoney()) { WS.toast('Money is only for people with See money ticked.', 'bad'); s = 'home'; }
+    if (!canScreen(s)) { WS.toast('Money is only for people with See money ticked.', 'bad'); s = 'home'; }
     if (s === 'checks' && WS.DRIVER_CHECKS === false) s = 'home';   // driver checks are hidden on this system
     O.trail = (O.trail || []).concat([s + ' ' + new Date().toTimeString().slice(0, 5)]).slice(-10);   // for problem reports
     return go0.call(O, s);

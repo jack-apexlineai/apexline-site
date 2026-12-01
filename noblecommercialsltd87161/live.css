@@ -139,3 +139,15 @@ body.vdragging,body.vdragging *{cursor:grabbing !important}
 .dbar .navback{display:inline-flex;align-items:center;gap:3px;padding:3px 9px 3px 5px;margin-right:4px;font-weight:700}
 .dbar .navback:disabled{opacity:.38;cursor:default}
 .dbar .navback:disabled:hover{background:var(--in-bg)}
+
+/* pay: the owner's alone, blurred until he types his PIN (paylock.js) */
+body.paylock .payv,
+body.paylock .payzone td:not(:first-child), body.paylock .payzone .stat .v, body.paylock .payzone .stat .f,
+body.paylock .payzone .hint, body.paylock .payzone .flagbox, body.paylock .payzone .note,
+body.paylock .payzone input, body.paylock .payzone select{filter:blur(7px);user-select:none;-webkit-user-select:none}
+body.paylock .payv, body.paylock .payzone{cursor:pointer}
+body.paylock .payzone td:not(:first-child) *, body.paylock .payzone input{pointer-events:none}
+.paybar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;background:var(--warn-l);border:1px solid var(--warn);border-radius:12px;padding:10px 13px;margin-bottom:12px;font-size:13.5px}
+.paybar.on{background:var(--ok-l);border-color:var(--ok)}
+.paypin{position:fixed;inset:0;background:rgba(10,14,22,.55);display:grid;place-items:center;z-index:300;padding:16px}
+.paypin-c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;width:100%;max-width:340px;box-shadow:0 20px 50px rgba(0,0,0,.3)}

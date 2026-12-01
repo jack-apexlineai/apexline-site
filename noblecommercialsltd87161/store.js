@@ -354,14 +354,14 @@ WS.audit = function (job, who, what) {
 WS.ROLES = ['Director', 'Office', 'Accounts', 'Fitter', 'Driver'];
 WS.PERMS = [
   ['money', 'See money and invoices'], ['xero', 'Send to Xero'], ['quotes', 'Approve quotes'],
-  ['prices', 'Edit prices and labour rates'], ['bookin', 'Book in jobs'], ['pay', 'Run fitter pay'],
+  ['prices', 'Edit prices and labour rates'], ['bookin', 'Book in jobs'], ['efficiency', 'See efficiency'],
   ['users', 'Manage users'], ['fitterOnly', 'Fitter app only'], ['driverOnly', 'Driver app only']
 ];
 WS.rolePerms = function (role) {
   var on = {
-    Director: ['money', 'xero', 'quotes', 'prices', 'bookin', 'pay', 'users'],
+    Director: ['money', 'xero', 'quotes', 'prices', 'bookin', 'efficiency', 'users'],
     Office: ['quotes', 'bookin'],
-    Accounts: ['money', 'xero', 'pay'],
+    Accounts: ['money', 'xero'],
     Fitter: ['fitterOnly'],
     Driver: ['driverOnly']
   }[role] || [];

@@ -86,7 +86,8 @@
   }
   /* what this sign in may change: the same rule the database applies, so nothing is queued that would be refused */
   var MONEY_C = ['invoices', 'bills', 'settings_money', 'prices', 'customer_prices', 'credit', 'chases', 'debts'];
-  var PAY_C = ['fitter_pay', 'payExtras', 'paySent', 'dayClocks'];
+  var PAY_C = ['dayClocks'];
+  var OWNER_PAY = ['fitter_pay', 'payExtras', 'paySent'];   // money about people: the owner only (the database says the same)
   var FITTER_C = ['jobs', 'approvals', 'checks', 'vehicles', 'stock', 'notifications', 'followUps', 'pos', 'quotes'];
   function myUser() { return WS.state && NB.me ? (WS.state.users || []).filter(function (u) { return u.id === NB.me.user_id; })[0] : null; }
   NB.canWrite = function (c, id) {
@@ -94,10 +95,26 @@
     var p = u.perms || {}, own = !!u.owner;
     if (c === 'overrides') return false;   // only the server writes the override log
     if (MONEY_C.indexOf(c) >= 0) return own || !!p.money;
+    if (OWNER_PAY.indexOf(c) >= 0) return own;
     if (PAY_C.indexOf(c) >= 0) return own || !!p.pay || !!p.money;
     if (c === 'users' || c === 'settings') return own || !!p.users;
     if (u.role === 'Fitter' || u.role === 'Driver' || p.fitterOnly) return FITTER_C.indexOf(c) >= 0 || (c === 'fitters' && id === u.fitterId);
     return true;
+  };
+  NB.isOwner = function () { var u = myUser(); return !!(u && u.owner); };
+  /* pay rates, pay sent and pay extras are the owner's alone: anyone else's device keeps none of it, even from before */
+  NB.payPurge = function () {
+    if (!WS.state || !NB.me || NB.isOwner()) return false;
+    var hit = false;
+    ((WS.state.settings || {}).fitters || []).forEach(function (f) {
+      PAY_FIELDS.forEach(function (k) { if (k in f) { delete f[k]; hit = true; } });
+    });
+    if ((WS.state.paySent || []).length) { WS.state.paySent = []; hit = true; }
+    if (Object.keys(WS.state.payExtras || {}).length) { WS.state.payExtras = {}; hit = true; }
+    OWNER_PAY.forEach(function (c) { if (NB.base[c]) { delete NB.base[c]; hit = true; } });
+    for (var i = NB.outbox.length - 1; i >= 0; i--) if (OWNER_PAY.indexOf(NB.outbox[i].coll) >= 0) { NB.outbox.splice(i, 1); hit = true; }
+    if (hit) rebuildPending();
+    return hit;
   };
   /* the state as the database stores it: { coll: { id: data } } */
   function split(s) {
@@ -413,6 +430,7 @@
   WS.watch = function () { };
   var save0 = WS.save;
   WS.save = function () {
+    NB.payPurge();      // a new fitter added by the office carries no pay rate on their device
     save0();            // bumps the revision, keeps users in step, tells the screens
     NB.diff();
   };
@@ -652,6 +670,7 @@
 
     function open(fresh) {
       NB.fresh = fresh;
+      if (NB.payPurge()) { kset('state', WS.state); saveQueue(); }
       WS.ME = NB.me.username;
       try { sessionStorage.setItem('noble:who', NB.me.username); } catch (e) { }
       if (kind === 'fitter') { try { localStorage.setItem('noble:fitter', NB.me.fitter_id); } catch (e) { } }

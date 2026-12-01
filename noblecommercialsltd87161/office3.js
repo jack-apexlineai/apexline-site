@@ -557,7 +557,7 @@
     var types = Object.keys(byType).sort(function (a, b) { return byType[b] - byType[a]; });
     var maxT = Math.max.apply(null, types.map(function (t) { return byType[t]; }).concat([1]));
 
-    var p = WS.payroll(0);
+    var p = WS.payroll(0), own = WS.isOwner ? WS.isOwner() : true;   // wage cost per fitter: the owner only, blurred until he shows it
     var recov = p.rows.reduce(function (s, r) { return s + r.total; }, 0);
     var sold = p.rows.reduce(function (s, r) { return s + r.value; }, 0);
 
@@ -589,17 +589,17 @@
       }).join('') + '</div></div>' +
       '<div class="card"><div class="ch"><h2>Fitter productivity this week</h2></div>' +
       '<div class="tablewrap"><table class="tbl"><thead><tr><th>Fitter</th><th class="num">Hours clocked</th>' +
-      '<th class="num">Labour sold</th><th class="num">Wage cost</th><th class="num">Contribution</th><th class="num">Recovery</th></tr></thead><tbody>' +
+      '<th class="num">Labour sold</th>' + (own ? '<th class="num">Wage cost</th><th class="num">Contribution</th>' : '') + '<th class="num">Recovery</th></tr></thead><tbody>' +
       p.rows.map(function (r) {
         var contrib = r.value - r.cost;
         return '<tr><td>' + esc(r.fitter.name) + '</td>' +
           '<td class="num">' + WS.hrs(r.total) + '</td>' +
           '<td class="num">' + WS.money(r.value) + '</td>' +
-          '<td class="num">' + WS.money(r.cost) + '</td>' +
-          '<td class="num b" style="color:' + (contrib > 0 ? 'var(--ok)' : 'var(--bad)') + '">' + WS.money(contrib) + '</td>' +
+          (own ? '<td class="num">' + WS.payV(WS.money(r.cost)) + '</td>' +
+          '<td class="num b" style="color:' + (contrib > 0 ? 'var(--ok)' : 'var(--bad)') + '">' + WS.payV(WS.money(contrib)) + '</td>' : '') +
           '<td class="num">' + pill(r.util + '%', r.util >= 85 ? 'ok' : r.util >= 70 ? 'warn' : 'bad') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
-      '<div class="hint" style="margin-top:10px">Contribution is what each fitter brought in after their own wages. It is the number Truckfile and AssetMinder will not show you.</div>' +
+      '<div class="hint" style="margin-top:10px">' + (own ? 'Contribution is what each fitter brought in after their own wages. It is the number Truckfile and AssetMinder will not show you. Wages are blurred: click one and type your PIN to see them.' : 'Recovery is the clocked time that got sold. Efficiency per fitter is on Money.') + '</div>' +
       '</div>';
   };
 
@@ -610,8 +610,9 @@
       var byOp = {};
       st.invoices.forEach(function (i) { byOp[i.operatorId] = (byOp[i.operatorId] || 0) + i.net; });
       Object.keys(byOp).forEach(function (k) { rows.push([(WS.operator(k) || {}).name || '', byOp[k]]); });
-      rows.push([]); rows.push(['Fitter', 'Hours (decimal)', 'Labour sold', 'Wage cost', 'Contribution', 'Recovery %']);
-      p.rows.forEach(function (r) { rows.push([r.fitter.name, r.total, r.value, r.cost, r.value - r.cost, r.util]); });
+      var own = WS.isOwner ? WS.isOwner() : true;
+      rows.push([]); rows.push(own ? ['Fitter', 'Hours (decimal)', 'Labour sold', 'Wage cost', 'Contribution', 'Recovery %'] : ['Fitter', 'Hours (decimal)', 'Labour sold', 'Recovery %']);
+      p.rows.forEach(function (r) { rows.push(own ? [r.fitter.name, r.total, r.value, r.cost, r.value - r.cost, r.util] : [r.fitter.name, r.total, r.value, r.util]); });
       WS.download('workshop-report-' + WS.day(0) + '.csv', WS.csv(rows));
       WS.toast('Report downloaded.', 'ok');
     };
@@ -619,7 +620,7 @@
 
   /* ============================ settings ============================ */
   S.settings = function () {
-    var st = WS.state.settings, x = st.xero;
+    var st = WS.state.settings, x = st.xero, own = WS.isOwner ? WS.isOwner() : true;   // cost and pay columns: the owner only
     return head('Settings', 'Everything the system needs to know about the workshop') +
 
       O.appearanceCard() +
@@ -685,12 +686,12 @@
 
       '<div class="card"><div class="ch"><h2>Fitters</h2><div class="sp"><button class="btn alt sm" id="fAdd">Add a fitter</button></div></div>' +
       '<div class="tablewrap"><table class="tbl"><thead><tr><th>Name</th><th class="hide-sm">Role</th>' + (window.NB ? '' : '<th>PIN</th>') +
-      '<th class="num hide-sm">Cost per hour</th><th class="num">Pay</th><th class="num">Day</th><th></th></tr></thead><tbody>' +
+      (own ? '<th class="num hide-sm">Cost per hour</th><th class="num">Pay</th>' : '') + '<th class="num">Day</th><th></th></tr></thead><tbody>' +
       st.fitters.map(function (f) {
         return '<tr><td>' + esc(f.name) + '</td><td class="hide-sm muted sm">' + esc(f.role) + '</td>' +
           (window.NB ? '' : '<td class="mono">' + esc(f.pin) + '</td>') +
-          '<td class="num hide-sm">' + WS.money(f.costRate) + '</td>' +
-          '<td class="num">' + esc(WS.payLabel(f)) + '</td>' +
+          (own ? '<td class="num hide-sm">' + WS.payV(WS.money(f.costRate)) + '</td>' +
+          '<td class="num">' + WS.payV(esc(WS.payLabel(f))) + '</td>' : '') +
           '<td class="num">' + WS.dur(f.dayHours) + '</td>' +
           '<td class="num"><button class="btn alt sm" data-fed="' + f.id + '">Edit</button></td></tr>';
       }).join('') + '</tbody></table></div></div>' +
@@ -816,13 +817,13 @@
           '<div class="row"><label class="f"><span class="lb">Name</span><input class="in" id="fN" value="' + esc(f.name) + '"></label>' +
           '<label class="f"><span class="lb">Role</span><input class="in" id="fR" value="' + esc(f.role) + '"></label></div>' +
           '<div class="row"><label class="f"><span class="lb">4 digit PIN</span><input class="in" id="fP" maxlength="4" value="' + esc(f.pin) + '"></label>' +
-          '<label class="f"><span class="lb">Cost per hour</span><input class="in" id="fC" type="number" value="' + f.costRate + '"></label>' +
+          (WS.isOwner && !WS.isOwner() ? '' : '<label class="f"><span class="lb">Cost per hour</span><input class="in payv" id="fC" type="number" value="' + (f.costRate == null ? '' : f.costRate) + '"></label>') +
           '<label class="f"><span class="lb">Hours in a day</span><input class="in" id="fH" type="number" step="0.5" value="' + f.dayHours + '"></label></div>' +
           O.payFields(f),
           'Save', function () {
             f.name = $('fN').value || f.name; f.role = $('fR').value;
             f.pin = ($('fP').value || f.pin).replace(/\D/g, '').slice(0, 4) || f.pin;
-            f.costRate = parseFloat($('fC').value) || f.costRate;
+            if ($('fC')) f.costRate = parseFloat($('fC').value) || f.costRate;
             f.dayHours = parseFloat($('fH').value) || f.dayHours;
             O.payRead(f);
             WS.save(); O.closeModal(); O.render();
@@ -835,14 +836,14 @@
         '<div class="row"><label class="f"><span class="lb">Name</span><input class="in" id="fN"></label>' +
         '<label class="f"><span class="lb">Role</span><input class="in" id="fR" value="HGV technician"></label></div>' +
         '<div class="row"><label class="f"><span class="lb">4 digit PIN</span><input class="in" id="fP" maxlength="4"></label>' +
-        '<label class="f"><span class="lb">Cost per hour</span><input class="in" id="fC" type="number" value="22"></label></div>' +
+        (WS.isOwner && !WS.isOwner() ? '' : '<label class="f"><span class="lb">Cost per hour</span><input class="in payv" id="fC" type="number" value="22"></label>') + '</div>' +
         O.payFields({ payType: 'hour' }),
         'Add them', function () {
           var nm = $('fN').value.trim();
           if (!nm) { WS.toast('Give them a name.', 'bad'); return; }
           st.fitters.push({
             id: WS.uid('f'), name: nm, role: $('fR').value, pin: ($('fP').value || '9999').replace(/\D/g, '').slice(0, 4),
-            costRate: parseFloat($('fC').value) || 22, dayHours: st.dayHours, skills: Object.keys(st.standardTimes)
+            costRate: ($('fC') && parseFloat($('fC').value)) || 22, dayHours: st.dayHours, skills: Object.keys(st.standardTimes)
           });
           O.payRead(st.fitters[st.fitters.length - 1]);
           WS.save(); O.closeModal(); O.render();
