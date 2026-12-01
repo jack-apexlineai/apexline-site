@@ -27,6 +27,9 @@
       '<div><div class="muted sm">Vehicle</div><div class="b">' + esc(v ? v.reg + ' · ' + v.make + ' ' + v.model : '') + '</div></div>' +
       '<div><div class="muted sm">Odometer</div><div class="b">' + (ins.header.odometer || 0).toLocaleString('en-GB') + ' km</div></div>' +
       '</div>' +
+      '<div class="hint" style="margin:-6px 0 14px"><b>Tacho calibration:</b> ' + (ins.header.tachoNA ? 'no tachograph on this vehicle (N/A)'
+        : ins.header.tachoCal || ins.header.tachoNext ? 'plaque date ' + esc(ins.header.tachoCal ? WS.dateUK(ins.header.tachoCal) : 'not recorded') + ', next due ' + esc(ins.header.tachoNext ? WS.dateUK(ins.header.tachoNext) : 'not recorded')
+        : 'not recorded on this sheet') + '</div>' +
       (ins.brake ? '<div class="grid g4" style="margin-bottom:14px">' +
       '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Service brake</div><div class="b" style="font-size:18px">' + ins.brake.service + '%</div></div>' +
       '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Secondary</div><div class="b" style="font-size:18px">' + ins.brake.secondary + '%</div></div>' +

@@ -847,6 +847,20 @@
     WS.save();
   }
 
+  /* tacho calibration: the date on the plaque by the door, and the next one due two years on (still editable).
+     It goes on the sheet and on the vehicle (v.tachoCal, and v.tacho is the next due date the Compliance planner uses). */
+  WS.tachoNext = function (d) {
+    var p = String(d || '').split('-'); if (p.length !== 3) return '';
+    var n = new Date(+p[0] + 2, +p[1] - 1, +p[2]); return WS.iso(n);
+  };
+  function tachoNA(i, v) { var h = i.header || {}; return h.tachoNA != null ? !!h.tachoNA : !!(WS.isTrailer && WS.isTrailer(v)); }
+  function tachoHtml(i, v, locked) {
+    var h = i.header, na = tachoNA(i, v), dis = locked || na ? ' disabled' : '';
+    return '<div class="row">' +
+      '<label class="f"><span class="lb">Tacho calibration date (from the plaque)</span><input class="in" type="date" id="iTc" value="' + esc(h.tachoCal || v.tachoCal || '') + '"' + dis + '></label>' +
+      '<label class="f"><span class="lb">Tacho next due</span><input class="in" type="date" id="iTn" value="' + esc(h.tachoNext || v.tacho || '') + '"' + dis + '></label>' +
+      '</div><label class="inline sm" style="gap:8px;margin-top:-4px"><input type="checkbox" id="iTna"' + (na ? ' checked' : '') + (locked ? ' disabled' : '') + '> No tachograph on this vehicle (N/A)</label>';
+  }
   function sheetHtml() {
     var j = WS.job(jobId), i = j.inspection, v = WS.vehicle(j.vehicleId) || {};
     var locked = !!i.lockedAt;
@@ -928,7 +942,7 @@
       '</div><div class="row">' +
       '<label class="f"><span class="lb">Odometer (km)</span><input class="in" type="number" id="iOdo" value="' + (i.header.odometer || 0) + '"' + (locked ? ' disabled' : '') + '></label>' +
       '<label class="f"><span class="lb">Inspector</span><input class="in" id="iInsp" value="' + esc(i.header.inspector) + '"' + (locked ? ' disabled' : '') + '></label>' +
-      '</div></div>' +
+      '</div>' + tachoHtml(i, v, locked) + '</div>' +
 
       '<div class="card"><div class="inline"><h2>Checks</h2>' +
       (!locked && done < total ? '<button type="button" class="btn alt sm right" id="sAllS">Mark the rest serviceable</button>' : '') + '</div>' +
@@ -990,6 +1004,23 @@
     $('iDate').onchange = function () { i.header.date = this.value; save('Inspection header updated'); };
     $('iOdo').onchange = function () { i.header.odometer = +this.value || 0; save('Odometer recorded'); };
     $('iInsp').onchange = function () { i.header.inspector = this.value; save('Inspection header updated'); };
+    var veh = WS.vehicle(j.vehicleId);
+    function tachoToVehicle() {
+      if (!veh || i.header.tachoNA) return;
+      if (i.header.tachoCal) veh.tachoCal = i.header.tachoCal;
+      if (i.header.tachoNext) veh.tacho = i.header.tachoNext;
+    }
+    $('iTc').onchange = function () {
+      i.header.tachoCal = this.value;
+      if (this.value) { i.header.tachoNext = WS.tachoNext(this.value); $('iTn').value = i.header.tachoNext; }
+      tachoToVehicle(); save('Tacho calibration ' + (this.value ? WS.dateShort(this.value) + ', next due ' + WS.dateShort(i.header.tachoNext) : 'cleared'));
+    };
+    $('iTn').onchange = function () { i.header.tachoNext = this.value; tachoToVehicle(); save('Tacho next due set to ' + (this.value ? WS.dateShort(this.value) : 'nothing')); };
+    $('iTna').onchange = function () {
+      i.header.tachoNA = this.checked; $('iTc').disabled = $('iTn').disabled = this.checked;
+      if (!this.checked) tachoToVehicle();
+      save(this.checked ? 'Tacho: not fitted (N/A)' : 'Tacho: fitted');
+    };
 
     if ($('sAllS')) $('sAllS').onclick = function () {
       var n = 0;
