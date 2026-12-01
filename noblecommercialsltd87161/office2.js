@@ -5,6 +5,36 @@
   var S = O.SCREENS, W = O.WIRE;
   var pill = O.pill, chip = O.chip, stat = O.stat, head = O.head, empty = O.empty;
 
+  /* ============================ find a job: reg, job number, order number or customer ============================ */
+  O.findJob = function (q0) {
+    O.modal('Find a job', '<input class="in" id="fjQ" type="search" autocomplete="off" spellcheck="false" placeholder="Reg, job number, order number or customer" aria-label="Find a job">' +
+      '<div id="fjRes" class="fj-res" style="margin-top:10px"></div>', null, null, 'wide');
+    var inp = $('fjQ'), res = $('fjRes');
+    function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+    function paint() {
+      var t = norm(inp.value);
+      if (t.length < 2) { res.innerHTML = '<div class="muted sm">Type at least two letters or numbers.</div>'; return; }
+      var hits = WS.state.jobs.filter(function (j) {
+        var v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId || (v && v.operatorId));
+        return [j.no, j.orderNo, v && v.reg, v && v.fleetNo, o && o.name].some(function (x) { return norm(x).indexOf(t) >= 0; });
+      }).sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
+      res.innerHTML = hits.length ? '<div class="tablewrap"><table class="tbl"><thead><tr><th>Job</th><th>Vehicle</th><th class="hide-sm">Customer</th><th>Date</th></tr></thead><tbody>' +
+        hits.slice(0, 50).map(function (j) {
+          var v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId || (v && v.operatorId));
+          return '<tr class="click" data-fj="' + j.id + '"><td><b>' + esc(j.no) + '</b>' + (j.orderNo ? '<div class="muted sm">Order ' + esc(j.orderNo) + '</div>' : '') + '</td>' +
+            '<td><span class="reg">' + esc(v ? v.reg || v.fleetNo || '' : '') + '</span><div class="muted sm">' + esc(j.type) + '</div></td>' +
+            '<td class="hide-sm">' + esc(o ? o.name : '') + '</td><td>' + esc(j.date ? WS.dateUK(j.date) : '') + '<div class="muted sm">' + esc(WS.statusLabel(j.status)) + '</div></td></tr>';
+        }).join('') + '</tbody></table></div>' + (hits.length > 50 ? '<div class="muted sm" style="margin-top:6px">Showing the latest 50 of ' + hits.length + '. Type more to narrow it down.</div>' : '')
+        : '<div class="muted sm">No job matches that.</div>';
+      res.querySelectorAll('[data-fj]').forEach(function (r) { r.onclick = function () { O.closeModal(); O.jobCard(r.dataset.fj); }; });
+    }
+    inp.oninput = paint;
+    inp.onkeydown = function (e) { if (e.key === 'Enter') { var r = res.querySelector('[data-fj]'); if (r) r.click(); } };
+    if (q0) inp.value = q0;
+    paint();
+    setTimeout(function () { inp.focus(); }, 30);
+  };
+
   /* ============================ job card ============================ */
   O.jobCard = function (id) {
     var j = WS.job(id);
@@ -31,6 +61,7 @@
       (j.odometer ? '<div class="muted sm">Odometer at this job: <b style="color:var(--ink)">' + Number(j.odometer).toLocaleString('en-GB') + '</b></div>' : '') +
       '<div class="muted sm" style="margin-top:8px">Operator</div><div class="b">' + esc(o ? o.name : 'Internal') + '</div></div>' +
       '<div><div class="muted sm">Job</div><div class="b">' + esc(j.no + ' · ' + j.type) + '</div>' +
+      (j.orderNo ? '<div class="muted sm">Order number <b style="color:var(--ink)">' + esc(j.orderNo) + '</b></div>' : '') +
       '<div style="margin-top:6px">' + pill(WS.statusLabel(j.status), WS.statusCls(j.status)) +
       (j.priority === 'high' ? ' ' + chip('urgent', 'bad') : '') +
       (j.source !== 'Office' ? ' ' + chip('from ' + j.source.toLowerCase(), 'warn') : '') + '</div>' +
@@ -44,6 +75,8 @@
       '<option value="">No bay</option>' + O.opts(WS.bayOptions().concat(j.bay && !WS.isBay(j.bay) ? [j.bay] : []), j.bay) + '</select></label>' +
       '<label class="f" style="margin:0"><span class="lb">Standard time</span><input class="in" id="jEst" type="number" step="0.25" min="0.25" value="' + j.estHours + '"' + (open ? '' : ' disabled') + '></label>' +
       '<label class="f" style="margin:0"><span class="lb">Date</span><input class="in" id="jDate" type="date" value="' + j.date + '"' + (open ? '' : ' disabled') + '></label>' +
+      '</div><div class="row" style="margin-top:10px">' +
+      '<label class="f" style="margin:0"><span class="lb">Order number <span class="muted sm">(optional)</span></span><input class="in" id="jOrd" maxlength="40" autocomplete="off" spellcheck="false" placeholder="The customer\'s order or PO number" value="' + esc(j.orderNo || '') + '"' + (j.invoiceId ? ' disabled title="Already invoiced"' : '') + '></label>' +
       '</div></div>' +
 
       '<div class="grid g3" style="margin-bottom:16px">' +
@@ -138,6 +171,13 @@
       O.createInvoice(j);
     }, 'wide', actions);
 
+    var jo = $('jOrd');
+    if (jo && !jo.disabled) jo.onchange = function () {
+      var nv = this.value.trim(); if (nv === (j.orderNo || '')) return;
+      j.orderNo = nv;
+      WS.audit(j, (WS.me && WS.me() ? WS.me().first : 'Office'), nv ? 'Order number set to ' + nv : 'Order number removed');
+      WS.save(); WS.toast(nv ? 'Order number ' + nv + ' saved on ' + j.no + '.' : 'Order number removed from ' + j.no + '.', 'ok');
+    };
     if (open) {
       m.querySelectorAll('[data-task]').forEach(function (t) {
         t.onclick = function () {

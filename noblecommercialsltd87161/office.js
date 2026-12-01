@@ -585,7 +585,7 @@
     var un = today.filter(function (j) { return !WS.isBay(j.bay) && j.status !== 'done'; });
     var van = today.filter(function (j) { return j.bay === 'Mobile van' && j.status !== 'done'; });
     return head('Workshop board', WS.dayName(T) + ' · drag a vehicle into a bay',
-      '<button class="btn alt" data-go="planner">Day planner</button><button class="btn" data-go="bookin">Book in</button>') +
+      '<button class="btn alt" id="bdFind">Find a job</button><button class="btn alt" data-go="planner">Day planner</button><button class="btn" data-go="bookin">Book in</button>') +
       '<div class="board">' +
       '<div class="bay unassigned" data-bay=""><div class="bh"><div class="t">Waiting to go in</div>' +
       '<span class="right">' + chip(un.length + ' jobs') + '</span></div>' +
@@ -613,6 +613,7 @@
   }
 
   W.board = function () {
+    if ($('bdFind')) $('bdFind').onclick = function () { O.findJob(); };
     O.dragDrop('.jcard', '.bay',
       function (jobId, z) { assignBay(jobId, z.dataset.bay); },
       function (jobId) { O.jobCard(jobId); });
@@ -659,6 +660,9 @@
       O.opts(WS.bayOptions(), d.bay) + '</select></label>' +
       '<label class="f"><span class="lb">Priority</span><select class="in" id="bPri">' +
       '<option value="normal">Normal</option><option value="high">Urgent</option></select></label>' +
+      '</div>' +
+      '<div class="row">' +
+      '<label class="f"><span class="lb">Order number <span class="muted sm">(optional)</span></span><input class="in" id="bOrd" maxlength="40" autocomplete="off" spellcheck="false" placeholder="The customer\'s order or PO number" value="' + esc(d.orderNo || '') + '"></label>' +
       '</div>' +
       '<div class="row">' +
       '<label class="f"><span class="lb">Booking</span><select class="in" id="bRep">' +
@@ -711,6 +715,7 @@
       O.bookinDraft.veh = veh.value; checkDue();
     };
     type.onchange = function () { est.value = WS.stdTime(type.value); };
+    $('bOrd').oninput = function () { O.bookinDraft.orderNo = this.value; };
     fillVeh();
 
     /* type a reg, Look up: the lorry fills itself (DVLA and DVSA on the real system) */
@@ -826,7 +831,7 @@
         priority: $('bPri').value, source: 'Office',
         status: $('bBay').value ? 'in_bay' : 'booked',
         tasks: (WS.tasksFor ? WS.tasksFor(t) : (WS.JOB_TASKS[t] || [])).map(function (x, i) { return { id: 't' + i, text: x, done: false }; }),
-        notes: $('bNotes').value, parts: [], clockOns: [], photos: [],
+        notes: $('bNotes').value, orderNo: $('bOrd').value.trim(), parts: [], clockOns: [], photos: [],
         inspection: null, defects: [], qc: null, invoiceId: '',
         createdAt: WS.nowStamp(),
         audit: [{ at: WS.nowStamp(), who: 'Office', what: 'Job card created' }]

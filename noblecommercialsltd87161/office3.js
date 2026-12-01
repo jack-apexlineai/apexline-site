@@ -66,7 +66,7 @@
       hours: q.hours, rate: q.rate, labour: q.labour, partsNet: q.partsNet,
       discount: q.discount, net: q.net, vat: q.vat, total: q.total, cost: q.cost,
       xeroExported: '', xeroId: '', paid: '', parts: (j.parts || []).slice(),
-      priceLines: (j.priceLines || []).slice(), fixedNet: q.fixedNet || 0
+      priceLines: (j.priceLines || []).slice(), fixedNet: q.fixedNet || 0, orderNo: j.orderNo || ''
     };
     WS.state.invoices.push(inv);
     j.invoiceId = inv.id;

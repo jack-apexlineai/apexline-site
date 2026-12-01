@@ -242,7 +242,7 @@
     var P = O.vcalPrompts(), v = view();
     var bookings = WS.portalBookings().filter(function (j) { return j.date >= WS.day(0); });
     return O.head('Vehicle calendar', 'Every PMI, MOT, brake test, tacho and LOLER date across the fleet',
-      '<button class="btn alt" id="vcPlan">Day planner</button>' + (O.canOverrideLog && O.canOverrideLog() ? '<button class="btn alt" id="vcOvLog">Override log</button>' : '') +
+      '<button class="btn alt" id="vcFind">Find a job</button><button class="btn alt" id="vcPlan">Day planner</button>' + (O.canOverrideLog && O.canOverrideLog() ? '<button class="btn alt" id="vcOvLog">Override log</button>' : '') +
       '<button class="btn" id="vcMail">Email customers with work due</button>') +
       '<div class="vprompts">' + P.lines.map(function (l) {
         return '<button type="button" class="vp ' + l.cls + '" data-vp="' + l.go + '"><span class="vp-k">' + esc(l.k) + '</span><span class="vp-t">' + esc(l.t) + '</span></button>';
@@ -353,6 +353,7 @@
     });
     $('vcMail').onclick = O.vcalEmail;
     $('vcPlan').onclick = function () { O.openPlanner(WS.day(0)); };
+    $('vcFind').onclick = function () { O.findJob(); };
     if ($('vcOvLog')) $('vcOvLog').onclick = function () { O.overrideLog(); };
     document.querySelectorAll('[data-vplan]').forEach(function (b) {
       b.onclick = function (e) { e.stopPropagation(); if (O.vdragJust && O.vdragJust()) return; O.openPlanner(b.dataset.vplan); };
