@@ -12,7 +12,7 @@
     var alerts = [];
     if (auth) alerts.push({ t: auth + ' job' + (auth > 1 ? 's' : '') + ' waiting on the customer to authorise extra work', go: 'approvals', cls: 'warn' });
     var dc = st.checks.filter(function (c) { return c.date === T && c.defects.length && !c.jobId; }).length;
-    if (dc) alerts.push({ t: dc + ' driver defect report' + (dc > 1 ? 's' : '') + ' from this morning with no job card yet', go: 'checks', cls: 'bad' });
+    if (dc && WS.DRIVER_CHECKS !== false) alerts.push({ t: dc + ' driver defect report' + (dc > 1 ? 's' : '') + ' from this morning with no job card yet', go: 'checks', cls: 'bad' });
     var ls = WS.lowStock().length;
     if (ls) alerts.push({ t: ls + ' part' + (ls > 1 ? 's are' : ' is') + ' at or below the minimum stock level', go: 'stock', cls: 'warn' });
     var od = WS.dueItems(-1).length;
@@ -1018,7 +1018,7 @@
         return '<tr><td>' + esc(d.name) + '</td><td class="num muted sm">uploaded ' + WS.dateUK(d.at) + '</td></tr>';
       }).join('') : '<tr><td>' + empty('No documents uploaded.') + '</td></tr>') + '</tbody></table></div>' +
 
-      (checks.length ? '<h3 style="margin:18px 0 8px">Last driver checks</h3><ul class="feed">' +
+      (checks.length && WS.DRIVER_CHECKS !== false ? '<h3 style="margin:18px 0 8px">Last driver checks</h3><ul class="feed">' +
         checks.map(function (c) {
           var dr = WS.driver(c.driverId);
           return '<li><div class="ic ' + (c.defects.length ? 'bad' : 'ok') + '">' + (c.defects.length ? '!' : '✓') + '</div>' +

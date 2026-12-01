@@ -679,6 +679,9 @@ WS.channels = function () {
    There is no real Xero link yet: it is being set up with ApexLine. Until it exists nothing can look connected,
    nothing can be pushed, and no invoice is ever marked as sent to Xero except by the CSV export.
    WS.XERO_LINK stays false until the real link (OAuth on the workshop's own server) is built and tested. */
+/* George's drivers are his customers' drivers: they do their walkaround checks with their own firms (17 Nov call), so the
+   driver check parts are hidden on his system. The code stays, so it can come back (say on a customer portal). */
+WS.DRIVER_CHECKS = false;
 WS.XERO_LINK = false;   // the real link (xero-live.js and the "xero" function) is built and switched off until Jack's Xero app is in
 WS.XERO_NOTE = 'Xero link: being set up with ApexLine. Use Export CSV for Xero in the meantime.';
 WS.xeroOk = function () { return false; };

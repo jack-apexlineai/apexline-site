@@ -263,7 +263,7 @@
     L.push(d.money
       ? { k: 'money', s: 'ok', go: 'invoices', parts: [{ n: d.money, money: true }, ' ready to invoice across ', { n: d.readyJobs }, ' ' + pl(d.readyJobs, 'job.', 'jobs.')] }
       : { k: 'money', s: 'ok', go: 'invoices', parts: ['Everything finished is invoiced.'] });
-    L.push(d.defects
+    if (WS.DRIVER_CHECKS !== false) L.push(d.defects
       ? { k: 'defects', s: d.noCard ? 'bad' : 'warn', urgent: !!d.noCard, go: 'checks', parts: [{ n: d.defects }, ' driver defect ' + pl(d.defects, 'report', 'reports') + ' in today' + (d.noCard ? ', ' : '.')].concat(d.noCard ? [{ n: d.noCard }, ' with no job card.'] : []) }
       : { k: 'defects', s: 'ok', go: 'checks', parts: ['No driver defects reported today.'] });
     // urgent first, otherwise in the order above

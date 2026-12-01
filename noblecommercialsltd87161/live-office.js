@@ -10,6 +10,7 @@
   var go0 = O.go;
   O.go = function (s) {
     if (MONEY.indexOf(s) >= 0 && !canMoney()) { WS.toast('Money is only for people with See money ticked.', 'bad'); s = 'home'; }
+    if (s === 'checks' && WS.DRIVER_CHECKS === false) s = 'home';   // driver checks are hidden on this system
     O.trail = (O.trail || []).concat([s + ' ' + new Date().toTimeString().slice(0, 5)]).slice(-10);   // for problem reports
     return go0.call(O, s);
   };

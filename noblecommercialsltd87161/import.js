@@ -303,7 +303,7 @@
   function fitterTitle(t) { t = String(t || '').trim(); return !t || /^fitter$/i.test(t) ? '' : t.charAt(0).toUpperCase() + t.slice(1); }
 
   APXI.setup({
-    rootId: 'apxiRoot', kinds: KINDS, order: ['people', 'drivers', 'vehicles', 'customers', 'parts'], kind: 'people',
+    rootId: 'apxiRoot', kinds: KINDS, order: ['people', 'drivers', 'vehicles', 'customers', 'parts'].filter(function (k) { return k !== 'drivers' || WS.DRIVER_CHECKS !== false; }), kind: 'people',
     google: GOOGLE_TEMPLATES, printTitle: 'Sign in details',
     note: 'The file is read on this computer. Nothing is saved until you press Add.',
     toast: function (msg, tone) { WS.toast(msg, tone === 'bad' ? 'bad' : 'ok'); }
@@ -312,7 +312,7 @@
 
   /* ---------------- the screen, and the way in from Settings ---------------- */
   S.importer = function () {
-    return O.head('Import from a spreadsheet', 'Bring your people, drivers, vehicles, customers and parts in. Download the template, fill it in, upload it.',
+    return O.head('Import from a spreadsheet', 'Bring your people, ' + (WS.DRIVER_CHECKS === false ? '' : 'drivers, ') + 'vehicles, customers and parts in. Download the template, fill it in, upload it.',
       '<button type="button" class="btn alt sm" data-go="settings">Back to Settings</button>') +
       '<div class="apxi" id="apxiRoot">' + APXI.html() + '</div>';
   };
@@ -326,7 +326,7 @@
   O.importCard = function () {
     return '<div class="card imp-card" id="importCard"><div class="ch"><h2>Import from a spreadsheet</h2></div>' +
       '<div class="hint" style="margin-bottom:12px">Bring it in from a spreadsheet instead of typing it. Download the template, fill it in, upload it. You check everything before it is added.</div>' +
-      '<div class="inline">' + ['people', 'drivers', 'vehicles', 'customers', 'parts'].map(function (k) {
+      '<div class="inline">' + ['people', 'drivers', 'vehicles', 'customers', 'parts'].filter(function (k) { return k !== 'drivers' || WS.DRIVER_CHECKS !== false; }).map(function (k) {
         return '<button type="button" class="btn alt" data-import="' + k + '">' + esc(KINDS[k].label) + '</button>';
       }).join('') + '</div></div>';
   };

@@ -10,7 +10,7 @@
   var $ = WS.$, esc = WS.esc, O = WS.O;
   var SECT = [
     ['planner', 'Day planner'], ['live', 'Live view'], ['board', 'Workshop board'], ['bookin', 'Book in'],
-    ['approvals', 'Authorisations'], ['checks', 'Driver checks'], ['vehicles', 'Vehicles'], ['money', 'Money'],
+    ['approvals', 'Authorisations'], WS.DRIVER_CHECKS === false ? ['compliance', 'Compliance planner'] : ['checks', 'Driver checks'], ['vehicles', 'Vehicles'], ['money', 'Money'],
     ['stock', 'Parts and stock'], ['vcal', 'Vehicle calendar']
   ];
   O.WHEEL_SECT = SECT;
@@ -131,6 +131,7 @@
       case 'approvals': return n ? n + ' waiting on the customer' : 'Nothing waiting';
       case 'checks': return n ? n + ' ' + pl('defect') + ' with no job card' : 'All dealt with';
       case 'vehicles': return (WS.state.vehicles || []).length + ' on file';
+      case 'compliance': return 'PMIs, MOTs and tests due';
       case 'money': return n ? n + ' ready to invoice' : 'All invoiced';
       case 'stock': return n ? n + ' low on stock' : 'Stock levels fine';
       case 'timesheets': return 'Hours off the clock';

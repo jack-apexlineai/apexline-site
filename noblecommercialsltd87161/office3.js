@@ -440,12 +440,12 @@
     return head('Earned Recognition', 'The numbers the DVSA looks at, worked out from your own records',
       '<button class="btn alt sm" id="erExp">Export the quarterly report</button>') +
       '<div class="note" style="margin-bottom:16px">Earned Recognition means the DVSA checks your data instead of stopping your vehicles. ' +
-      'These four figures are what they want to see, reported every four weeks. The system works them out as the work happens.</div>' +
+      (WS.DRIVER_CHECKS === false ? 'These figures are' : 'These four figures are') + ' what they want to see, reported every four weeks. The system works them out as the work happens.</div>' +
       '<div class="kpi" style="margin-bottom:18px">' +
       kpi('PMIs done on time', e.pmiOnTime + '%', 'target ' + t.pmiOnTime + '% · ' + e.pmiCount + ' inspections', g(e.pmiOnTime, t.pmiOnTime), e.pmiOnTime) +
       kpi('Defects per inspection', e.defectsPerPmi, 'target under ' + t.defectsPerPmi, g(e.defectsPerPmi, t.defectsPerPmi, false), Math.min(100, e.defectsPerPmi / t.defectsPerPmi * 100)) +
       kpi('MOT first time pass', e.motFirstTime + '%', 'target ' + t.motFirstTime + '%', g(e.motFirstTime, t.motFirstTime), e.motFirstTime) +
-      kpi('Driver checks done', e.driverChecks + '%', e.checksToday + ' of ' + e.driverCount + ' drivers today', g(e.driverChecks, t.driverChecks), e.driverChecks) +
+      (WS.DRIVER_CHECKS === false ? '' : kpi('Driver checks done', e.driverChecks + '%', e.checksToday + ' of ' + e.driverCount + ' drivers today', g(e.driverChecks, t.driverChecks), e.driverChecks)) +
       '</div>' +
       '<div class="grid g2">' +
       '<div class="card"><div class="ch"><h2>What would fail an audit today</h2></div>' +
@@ -456,7 +456,7 @@
        ['Brake performance at every PMI', 'The sheet will not sign off without the three figures', true],
        ['Records cannot be altered after sign off', 'Locked, with who signed and when', true],
        ['Forward planner at least 6 months', 'The compliance planner runs six months out', true],
-       ['Driver defect reports kept and actioned', 'Every check is stored and turns into a job card', true]].map(function (x) {
+       ['Driver defect reports kept and actioned', 'Every check is stored and turns into a job card', true]].filter(function (x) { return WS.DRIVER_CHECKS !== false || !/^Driver/.test(x[0]); }).map(function (x) {
         return '<li><div class="ic ok">✓</div><div><div class="t">' + esc(x[0]) + '</div><div class="s">' + esc(x[1]) + '</div></div></li>';
       }).join('') + '</ul></div>' +
       '<div class="card"><div class="ch"><h2>Four week submission</h2></div>' +
@@ -465,7 +465,7 @@
       '<tr><td>Vehicles on the licence</td><td class="num b">' + WS.state.vehicles.length + '</td></tr>' +
       '<tr><td>Safety inspections in the period</td><td class="num b">' + e.pmiCount + '</td></tr>' +
       '<tr><td>Inspections on time</td><td class="num b">' + e.pmiOnTime + '%</td></tr>' +
-      '<tr><td>Driver defect reports</td><td class="num b">' + WS.state.checks.filter(function (c) { return c.defects.length; }).length + '</td></tr>' +
+      (WS.DRIVER_CHECKS === false ? '' : '<tr><td>Driver defect reports</td><td class="num b">' + WS.state.checks.filter(function (c) { return c.defects.length; }).length + '</td></tr>') +
       '<tr><td>Vehicles off the road now</td><td class="num b">' + WS.state.vehicles.filter(function (v) { return v.vor; }).length + '</td></tr>' +
       '</tbody></table></div></div></div>';
   };
@@ -478,8 +478,8 @@
         ['PMIs done on time %', e.pmiOnTime, WS.state.settings.erTargets.pmiOnTime],
         ['Defects per inspection', e.defectsPerPmi, WS.state.settings.erTargets.defectsPerPmi],
         ['MOT first time pass %', e.motFirstTime, WS.state.settings.erTargets.motFirstTime],
-        ['Driver checks completed %', e.driverChecks, WS.state.settings.erTargets.driverChecks],
-        [], ['Vehicle', 'Operator', 'Last PMI', 'Next PMI', 'Annual test', 'Status']];
+      ].concat(WS.DRIVER_CHECKS === false ? [] : [['Driver checks completed %', e.driverChecks, WS.state.settings.erTargets.driverChecks]]).concat([
+        [], ['Vehicle', 'Operator', 'Last PMI', 'Next PMI', 'Annual test', 'Status']]);
       WS.state.vehicles.forEach(function (v) {
         rows.push([v.reg, (WS.operator(v.operatorId) || {}).name || '', v.lastPmi, v.nextPmi, v.annualTest, v.vor ? 'VOR' : 'In service']);
       });

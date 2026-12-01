@@ -25,7 +25,7 @@
     { g: 'Work' },
     { id: 'bookin', name: 'Book in', icon: '＋' },
     { id: 'approvals', name: 'Authorisations', icon: '!' },
-    { id: 'checks', name: 'Driver checks', icon: '☑' },
+    WS.DRIVER_CHECKS === false ? null : { id: 'checks', name: 'Driver checks', icon: '☑' },
     { id: 'quotes', name: 'Quotes', icon: '✎' },
     { g: 'Fleet' },
     { id: 'vehicles', name: 'Vehicles', icon: '▣' },
@@ -38,6 +38,7 @@
     { id: 'timesheets', name: 'Timesheets', icon: '◷' },
     { id: 'reports', name: 'Reports', icon: '◈' }
   ];
+  O.NAV = O.NAV.filter(Boolean);
 
   /* ---------------- boot ---------------- */
   O.boot = function () {
@@ -120,6 +121,7 @@
     return WS.state.approvals.filter(function (a) { return a.status === 'Sent' || a.status === 'Draft'; }).length;
   }
   function newChecks() {
+    if (WS.DRIVER_CHECKS === false) return 0;
     return WS.state.checks.filter(function (c) { return c.date === WS.day(0) && c.defects.length && !c.jobId; }).length;
   }
   function paintBell() {
