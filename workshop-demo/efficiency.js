@@ -62,6 +62,11 @@
       var r = rows[x.fitter.id]; if (!r) return;
       r.atWork = x.hours; r.onJobs = x.labour;
     });
+    /* the day statuses from the fitter app: lunch (not idle, and not in at work), waiting on parts, workshop maintenance */
+    if (WS.daySplit) F.forEach(function (f) {
+      var r = rows[f.id]; r.lunch = 0; r.parts = 0; r.maint = 0; r.other = 0;
+      for (var d = p.from; d <= p.to; d = WS.isoAdd(d, 1)) { var sp = WS.daySplit(f, d); r.lunch += sp.lunch; r.parts += sp.parts; r.maint += sp.maint; r.other += sp.other; }
+    });
     var list = F.map(function (f) {
       var r = rows[f.id];
       r.billed = r2(r.billed); r.std = r2(r.std); r.tookOnDone = r2(r.tookOnDone);
@@ -96,7 +101,7 @@
       '</div>' +
       '<div class="card"><div class="tablewrap"><table class="tbl" id="efTbl"><thead><tr><th>Fitter</th><th class="num">Jobs finished</th>' +
       '<th class="num hide-sm">At work</th><th class="num">On jobs</th><th class="num">Productive</th>' +
-      '<th class="num">Hours billed</th><th class="num">Efficiency</th><th class="num hide-sm">Against standard</th></tr></thead><tbody>' +
+      '<th class="num">Hours billed</th><th class="num">Efficiency</th><th class="num hide-sm">Against standard</th><th class="num hide-sm">Lunch</th><th class="num hide-sm">Waiting parts</th><th class="num hide-sm">Maintenance</th></tr></thead><tbody>' +
       (d.rows.length ? d.rows.map(function (r) {
         return '<tr><td class="b">' + esc(r.f.name) + '<div class="muted sm">' + esc(r.f.role || '') + '</div></td>' +
           '<td class="num">' + r.doneN + (r.jobsN > r.doneN ? '<div class="muted sm">' + (r.jobsN - r.doneN) + ' still going</div>' : '') + '</td>' +
@@ -105,12 +110,14 @@
           '<td class="num">' + pcPill(r.productive, 85, 70) + '</td>' +
           '<td class="num">' + (r.billed ? WS.hrs(r.billed) : '-') + '</td>' +
           '<td class="num">' + pcPill(r.efficiency, 100, 85) + '</td>' +
-          '<td class="num hide-sm">' + (r.vsStd == null ? '<span class="muted">-</span>' : pcPill(r.vsStd, 100, 85) + '<div class="muted sm">' + WS.hrs(r.std) + ' standard, took ' + WS.hrs(r.tookOnDone) + '</div>') + '</td></tr>';
-      }).join('') : '<tr><td colspan="8">' + empty('No fitters yet.') + '</td></tr>') + '</tbody></table></div>' +
+          '<td class="num hide-sm">' + (r.vsStd == null ? '<span class="muted">-</span>' : pcPill(r.vsStd, 100, 85) + '<div class="muted sm">' + WS.hrs(r.std) + ' standard, took ' + WS.hrs(r.tookOnDone) + '</div>') + '</td>' +
+          '<td class="num hide-sm">' + (r.lunch ? WS.hrs(r.lunch) : '-') + '</td><td class="num hide-sm">' + (r.parts ? WS.hrs(r.parts) : '-') + '</td><td class="num hide-sm">' + (r.maint ? WS.hrs(r.maint) : '-') + '</td></tr>';
+      }).join('') : '<tr><td colspan="11">' + empty('No fitters yet.') + '</td></tr>') + '</tbody></table></div>' +
       '<div class="hint" style="margin-top:10px">At work is the gate clock (in to out, less half an hour for lunch on a day over 6 hours), or their job clock ons if those add up to more. ' +
       'Productive is time on jobs out of time at work. Hours billed is the labour sold on their jobs, fixed price items included, in hours at that customer\'s labour rate, taken from the invoice once there is one. ' +
       'Efficiency is hours billed out of hours on jobs: over 100% means they beat the time that was charged. ' +
-      'Against standard is the standard or estimated time for the jobs they finished, out of the time they took. Shared jobs are split by clocked time.</div></div>';
+      'Against standard is the standard or estimated time for the jobs they finished, out of the time they took. Shared jobs are split by clocked time. ' +
+      'Lunch, waiting on parts and workshop maintenance come from the fitter app; lunch is not part of at work, so it never counts as idle.</div></div>';
   };
 
   O.wireEff = function () {
@@ -120,8 +127,8 @@
     if ($('efTo')) $('efTo').onchange = function () { O.effTo = this.value; O.render(); };
     $('efCsv').onclick = function () {
       var d = O.effData(O.effPeriod);
-      var rows = [['Efficiency per fitter', d.from, d.to], [], ['Fitter', 'Jobs finished', 'At work (hours, decimal)', 'On jobs (hours, decimal)', 'Productive %', 'Hours billed (decimal)', 'Efficiency %', 'Standard hours (decimal)', 'Took on finished jobs (hours, decimal)', 'Against standard %']];
-      d.rows.forEach(function (r) { rows.push([r.f.name, r.doneN, r2(r.atWork), r2(r.onJobs), r.productive == null ? '' : r.productive, r.billed, r.efficiency == null ? '' : r.efficiency, r.std, r.tookOnDone, r.vsStd == null ? '' : r.vsStd]); });
+      var rows = [['Efficiency per fitter', d.from, d.to], [], ['Fitter', 'Jobs finished', 'At work (hours, decimal)', 'On jobs (hours, decimal)', 'Productive %', 'Hours billed (decimal)', 'Efficiency %', 'Standard hours (decimal)', 'Took on finished jobs (hours, decimal)', 'Against standard %', 'Lunch (hours, decimal)', 'Waiting on parts (hours, decimal)', 'Workshop maintenance (hours, decimal)']];
+      d.rows.forEach(function (r) { rows.push([r.f.name, r.doneN, r2(r.atWork), r2(r.onJobs), r.productive == null ? '' : r.productive, r.billed, r.efficiency == null ? '' : r.efficiency, r.std, r.tookOnDone, r.vsStd == null ? '' : r.vsStd, r2(r.lunch), r2(r.parts), r2(r.maint)]); });
       WS.download('efficiency-per-fitter-' + d.from + '-to-' + d.to + '.csv', WS.csv(rows));
     };
   };

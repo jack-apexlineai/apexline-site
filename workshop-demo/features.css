@@ -126,3 +126,14 @@ body.paylock .payzone td:not(:first-child) *, body.paylock .payzone input{pointe
 .bf-tog{margin:0 0 12px}
 .bf-tog button{padding:6px 12px;font-size:13px}
 .bf-board .jcard.bf-fin{opacity:.72}
+
+/* the fitter's day: clock on, lunch, waiting on parts, workshop maintenance (fitter.js, daystatus.js) */
+.daycard{border-color:var(--brand);margin-bottom:14px}
+.daycard .dayon{margin-top:12px;min-height:56px;font-size:17px}
+.daynow{font-size:17px;margin-top:2px}
+.daynow.warn{color:var(--warn)}
+.daybtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.daybtns .daybtn{min-height:52px;font-size:15px;white-space:normal;line-height:1.2}
+.dstat{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700}
+.dstat.warn{color:var(--warn)}
+.dstat.go{color:var(--ok)}

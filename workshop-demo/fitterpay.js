@@ -98,6 +98,13 @@
       (st.dayClocks || []).forEach(function (c) {
         if (c.fitterId === f.id && c.date >= from && c.date <= to) gate[c.date] = (gate[c.date] || 0) + gateHours(c);
       });
+      /* no gate clock that day: the fitter's own Clock on and Clock off in their app, less the lunch they recorded
+         (or half an hour on a day over 6 hours when they did not record one) */
+      if (WS.daySplit) days.forEach(function (dd) {
+        if (gate[dd] != null) return;
+        var sp = WS.daySplit(f, dd); if (!sp.onSite) return;
+        gate[dd] = sp.lunch ? Math.max(0, sp.onSite - sp.lunch) : sp.onSite > 6 ? sp.onSite - 0.5 : sp.onSite;
+      });
       st.jobs.forEach(function (j) {
         (j.clockOns || []).forEach(function (c) {
           var dd = String(c.start).slice(0, 10);

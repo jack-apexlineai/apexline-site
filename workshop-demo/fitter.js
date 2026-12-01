@@ -170,6 +170,7 @@
     return '<div class="phead" style="margin-bottom:14px"><div><h1>My day</h1>' +
       '<div class="sub">' + esc(WS.dayName(WS.day(0))) + ' · ' + list.length + ' to do' + (done.length ? ', ' + done.length + ' finished' : '') + '</div></div>' +
       '<div class="sp"><button type="button" class="btn alt sm" id="fMySig">' + ((myFitter() || {}).sig ? 'My signature' : 'Add my signature') + '</button></div></div>' +
+      dayCard(open) +
       overnight(open) +
       (open ? '<div class="card tight" style="border-color:var(--brand);margin-bottom:14px">' +
         '<div class="muted sm">Working on</div>' +
@@ -183,6 +184,99 @@
       (done.length ? '<h3 style="margin:20px 0 10px" class="muted">Finished today</h3>' + done.map(jobRow).join('') : '');
   }
 
+  /* ---------------- the fitter's day: on site, lunch, waiting on parts, workshop maintenance ---------------- */
+  function today() { return WS.day(0); }
+  function myDay() { return WS.dayEntry(myFitter(), today()); }
+  function saveDay(f) {
+    f.dayLog = (f.dayLog || []).filter(function (e) { return e && e.date; }).slice(-62);
+    WS.save();
+  }
+  function pauseJob(why) {
+    var j = openJob(); if (!j) return null;
+    j.clockOns.forEach(function (c) { if (c.fitterId === me.id && !c.end) c.end = clockStamp(); });
+    WS.audit(j, me.name, 'Clocked off (' + why + ')');
+    return j;
+  }
+  function endStatus(e, at) { var a = WS.dayActive(e); if (a) a.end = at; return a; }
+  function dayOn(at) {
+    var f = myFitter(); if (!f) return null;
+    f.dayLog = f.dayLog || [];
+    var e = WS.dayEntry(f, today());
+    if (e && e.on && !e.off) return e;
+    if (e && e.off) { e.off = ''; return e; }   // back on site later the same day
+    e = { date: today(), on: at || clockStamp(), off: '', st: [] };
+    f.dayLog.push(e);
+    return e;
+  }
+  function dayStatus(k, note) {
+    var at = clockStamp(), f = myFitter(), e = dayOn(at);
+    var a = WS.dayActive(e);
+    if (a && a.k === k && !note) { render(); return; }   // already on it (a double tap)
+    endStatus(e, at);
+    var j = pauseJob(WS.DAY_KINDS[k].toLowerCase());
+    e.st.push({ k: k, start: at, end: '', note: note || '' });
+    saveDay(f);
+    WS.toast(WS.DAY_KINDS[k] + (j ? '. ' + ((WS.vehicle(j.vehicleId) || {}).reg || 'The job') + ' is paused.' : '.'), 'ok');
+    render();
+  }
+  function backToWork() {
+    var f = myFitter(), e = myDay(); if (!e) return;
+    if (endStatus(e, clockStamp())) { saveDay(f); WS.toast('Back to work.', 'ok'); }
+    render();
+  }
+  function dayOff() {
+    var f = myFitter(), e = myDay(); if (!e || e.off) return;
+    var j = openJob();
+    if (!confirm('Clock off for the day' + (j ? ' and stop the clock on ' + ((WS.vehicle(j.vehicleId) || {}).reg || j.no) : '') + '?')) return;
+    var at = clockStamp();
+    endStatus(e, at); pauseJob('clocked off for the day');
+    e.off = at;
+    saveDay(f);
+    WS.toast('Clocked off. See you tomorrow.', 'ok');
+    render();
+  }
+  function dayCard(open) {
+    var f = myFitter(); if (!f) return '';
+    // an earlier day left on: put in the time they went home
+    var left = (f.dayLog || []).filter(function (e) { return e.date < today() && e.on && !e.off; }).pop();
+    if (left) return '<div class="flagbox" style="margin-bottom:14px"><b>You did not clock off on ' + esc(WS.dayName(left.date)) + '.</b>' +
+      '<div class="muted sm" style="margin:4px 0 8px">Put in the time you went home that day.</div>' +
+      '<div class="inline" style="gap:8px;flex-wrap:wrap"><input class="in" type="time" id="fDayOffT" value="17:00" style="max-width:140px">' +
+      '<button type="button" class="btn sm" id="fDayOffGo" data-date="' + esc(left.date) + '">Clocked off then</button></div></div>';
+    var e = myDay(), st = WS.dayStatusOf(f), a = WS.dayActive(e);
+    if (!e || !e.on || e.off) return '<div class="card daycard"><div class="inline"><div><div class="b" style="font-size:16px">' + (e && e.off ? 'Clocked off at ' + esc(String(e.off).slice(11, 16)) : 'Not clocked on yet') + '</div>' +
+      '<div class="muted sm">' + (e && e.off ? 'Back in? Clock on again.' : 'Clock on when you get here, before your first job.') + '</div></div></div>' +
+      '<button type="button" class="btn block lg dayon" id="fDayOn">Clock on (on site)</button></div>';
+    var btn = function (k, txt) { return '<button type="button" class="btn ' + (a && a.k === k ? '' : 'alt ') + 'daybtn" data-dayk="' + k + '">' + txt + '</button>'; };
+    return '<div class="card daycard"><div class="inline" style="align-items:flex-start;gap:10px"><div style="min-width:0">' +
+      '<div class="muted sm">On site since ' + esc(String(e.on).slice(11, 16)) + '</div>' +
+      '<div class="b daynow ' + esc(st.cls || '') + '">' + esc(st.label) + '</div></div>' +
+      '<button type="button" class="btn alt sm right" id="fDayOff">Clock off</button></div>' +
+      (a ? '<button type="button" class="btn block lg" id="fDayBack" style="margin-top:10px">Back to work</button>' : '') +
+      '<div class="daybtns">' + btn('lunch', 'Lunch') + btn('parts', 'Waiting on parts') + btn('maint', 'Workshop maintenance') + btn('other', 'Other') + '</div></div>';
+  }
+  function wireDay() {
+    if ($('fDayOn')) $('fDayOn').onclick = function () { dayOn(clockStamp()); saveDay(myFitter()); WS.toast('Clocked on. Morning ' + me.name.split(' ')[0] + '.', 'ok'); render(); };
+    if ($('fDayOff')) $('fDayOff').onclick = dayOff;
+    if ($('fDayBack')) $('fDayBack').onclick = backToWork;
+    document.querySelectorAll('[data-dayk]').forEach(function (b) {
+      b.onclick = function () {
+        var k = b.dataset.dayk;
+        if (k !== 'other') { dayStatus(k); return; }
+        sheet('Other', '<label class="f"><span class="lb">What are you doing</span><input class="in" id="dayNote" maxlength="80" placeholder="Like: collecting a part, cleaning the bay"></label>', 'Start', function () {
+          var n = $('dayNote').value.trim();
+          if (!n) { WS.toast('Put a few words in.', 'bad'); return false; }
+          dayStatus('other', n);
+        });
+      };
+    });
+    if ($('fDayOffGo')) $('fDayOffGo').onclick = function () {
+      var d = this.dataset.date, f = myFitter(), e = WS.dayEntry(f, d), t = $('fDayOffT').value || '17:00', at = d + 'T' + t + ':00';
+      if (!e) { render(); return; }
+      if (at <= e.on) { WS.toast('That is before you clocked on (' + String(e.on).slice(11, 16) + ').', 'bad'); return; }
+      endStatus(e, at); e.off = at; saveDay(f); WS.toast('Saved: clocked off at ' + t + '.', 'ok'); render();
+    };
+  }
   /* a clock left running from an earlier day: say so and stop it at the time they really finished */
   function myOpenClock(j) { return j ? (j.clockOns || []).filter(function (c) { return c.fitterId === me.id && !c.end; })[0] : null; }
   function overnight(j) {
@@ -260,6 +354,7 @@
   }
   function wireJobs() {
     wireOvernight();
+    wireDay();
     if ($('fMySig')) $('fMySig').onclick = mySignature;
     var nx = $('fNextOn');
     if (nx) nx.onclick = function () { var j = nextJob(); if (j) { jobId = j.id; clockOn(j); } };
@@ -634,6 +729,13 @@
 
   function clockOn(j) {
     if ((j.clockOns || []).some(function (c) { return c.fitterId === me.id && !c.end; })) { render(); return; }   // already on it (a double tap)
+    var mf = myFitter();
+    if (mf) {   // starting a job ends lunch or waiting, and puts them on site for the day if they had not clocked on
+      var de = WS.dayEntry(mf, today()), was = !de || !de.on || de.off;
+      de = dayOn(clockStamp()); endStatus(de, clockStamp());
+      mf.dayLog = mf.dayLog.slice(-62);
+      if (was) WS.toast('Clocked on for the day too.', '');
+    }
     var prev = openJob();
     if (prev && prev.id !== j.id) {
       prev.clockOns.forEach(function (c) { if (c.fitterId === me.id && !c.end) c.end = WS.nowStamp(); });
