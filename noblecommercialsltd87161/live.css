@@ -214,3 +214,5 @@ input.in[type=date]::-webkit-date-and-time-value,input.in[type=time]::-webkit-da
 .ax-na{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);font-weight:600}
 .ax-na input{width:16px;height:16px}
 input.brlow{border-color:var(--bad);background:var(--bad-l);color:var(--bad);font-weight:700}
+/* fitter app: toasts at the top centre, never over the signature box or the Complete button at the bottom */
+.toasts.ftoasts{top:calc(env(safe-area-inset-top,0px) + 10px);bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:min(440px,calc(100vw - 24px))}

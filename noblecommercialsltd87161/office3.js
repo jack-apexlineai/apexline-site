@@ -18,10 +18,15 @@
     var defects = 0, advis = 0;
     ins.sections.forEach(function (s) { s.items.forEach(function (i) { if (i.state === 'D') defects++; if (i.state === 'A') advis++; }); });
     var body =
-      '<div class="note" style="margin-bottom:14px"><b>Signed off and locked.</b> ' +
-      'Inspected by ' + esc(ins.sign.inspector.name) + ' at ' + esc(WS.whenUK(ins.sign.inspector.at)) + '. ' +
-      'Declared roadworthy by ' + esc(ins.sign.declare.name) + ' at ' + esc(WS.whenUK(ins.sign.declare.at)) + '. ' +
-      'This record cannot be altered and is kept for 15 months.</div>' +
+      (ins.notRoadworthy
+        ? '<div class="flagbox" style="margin-bottom:14px"><b>Signed off and locked: NOT roadworthy.</b> ' +
+          'Inspected by ' + esc(ins.sign.inspector.name) + ' at ' + esc(WS.whenUK(ins.sign.inspector.at)) + '. ' +
+          '<b>Defects outstanding: ' + esc((ins.notRoadworthy.defects || []).join(', ')) + '. The vehicle was off the road.</b> Signed by ' + esc(ins.sign.declare.name) + ' at ' + esc(WS.whenUK(ins.sign.declare.at)) + '. ' +
+          'This record cannot be altered and is kept for 15 months.</div>'
+        : '<div class="note" style="margin-bottom:14px"><b>Signed off and locked.</b> ' +
+          'Inspected by ' + esc(ins.sign.inspector.name) + ' at ' + esc(WS.whenUK(ins.sign.inspector.at)) + '. ' +
+          'Declared roadworthy by ' + esc(ins.sign.declare.name) + ' at ' + esc(WS.whenUK(ins.sign.declare.at)) + '. ' +
+          'This record cannot be altered and is kept for 15 months.</div>') +
       '<div class="grid g3" style="margin-bottom:14px">' +
       '<div><div class="muted sm">Operator</div><div class="b">' + esc(ins.header.operator || (o ? o.name : '')) + '</div></div>' +
       '<div><div class="muted sm">Vehicle</div><div class="b">' + esc(v ? v.reg + ' · ' + v.make + ' ' + v.model : '') + '</div></div>' +
