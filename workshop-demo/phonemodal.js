@@ -130,7 +130,7 @@
   function pKey(e) { if (e.key === 'Escape') O.closePortal(); }
   /* opts.site: start on a mock-up of the workshop's own website, whose Customer login button
      leads to the portal sign in (prefilled for the demo). Otherwise straight into the portal. */
-  var SITE = 'noblecommercials.com', PORTAL = 'portal.noblecommercials.com';
+  var SITE = 'example.co.uk', PORTAL = 'portal.example.co.uk';
   function siteHtml() {
     var S = WS.state.settings;
     return '<div class="mocksite" id="mockSite"><span class="ms-tag">Mock-up of your website</span>' +

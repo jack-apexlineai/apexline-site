@@ -163,29 +163,25 @@ WS.seed = function () {
   var int = function (lo, hi) { return lo + Math.floor(r() * (hi - lo + 1)); };
   var T = WS.day(0);
 
-  /* Branding is Noble Commercial Truck Services' own (badge, red, name, address, phone and email
-     from noblecommercials.com, 17 Nov 2026). Earlier it was London Environmental Group's, from their public website
-     londonenvironmentalgroup.co.uk: the name as their header and page title show it, their
-     text logo (League Spartan, recreated as outlines in brand/), and the slate accent from
-     their site's stylesheet. The name is the display name: change it in Settings > The
-     workshop if the workshop trades as something else. Address, phone, email, VAT, company
-     number, O licence and bank are placeholders, not from any real company record. */
+  /* A made-up sample workshop for the demo: name, address, phone, email, VAT, company number, O licence and bank are
+     all placeholders, not any real company (phone numbers in the 01632 960 range are reserved for drama, the email
+     and web address use example.co.uk). The name is the display name: change it in Settings > The workshop. */
   var settings = {
-    name: 'Noble Commercial Truck Services Ltd',
-    initials: 'NCT',
+    name: 'Northgate Commercial Repairs Ltd',
+    initials: 'NCR',
     brand: '#C03028',
-    logo: 'brand/noble-badge.png',
-    logoStack: 'brand/noble-badge.png',
+    logo: '',
+    logoStack: '',
     logoMono: false,
-    logoName: 'Noble Commercial Truck Services Ltd',
-    address: 'Unit 2, Horton Depot, Stanwell Road, Colnbrook, Slough SL3 9PE',
-    phone: '01753 689268',
-    email: 'service@noblecommercials.com',
-    web: 'noblecommercials.com',
-    vatNo: 'GB 418 2290 71',
+    logoName: 'Northgate Commercial Repairs Ltd',
+    address: 'Unit 4, Northgate Trade Park, Anytown AB1 2CD',
+    phone: '01632 960418',
+    email: 'workshop@example.co.uk',
+    web: 'example.co.uk',
+    vatNo: 'GB 000 0000 00',
     companyNo: '00000000',
-    opLicence: 'OK2214788',
-    bank: 'Lloyds 30-96-24 · 41880237',
+    opLicence: 'OK0000000',
+    bank: 'Sample Bank 00-00-00 · 00000000',
     labourRate: 78,
     markup: 25,
     vat: 20,
@@ -209,7 +205,7 @@ WS.seed = function () {
       salesAccount: '200', partsAccount: '310', taxType: 'OUTPUT2',
       autoSend: true, lastSync: ''
     },
-    notify: { sms: true, email: true, whatsapp: true, fromName: 'London Environmental Group' },
+    notify: { sms: true, email: true, whatsapp: true, fromName: 'Northgate Commercial Repairs' },
     erTargets: { pmiOnTime: 95, defectsPerPmi: 2.5, motFirstTime: 90, driverChecks: 95 },
     overtimeAfter: 8,
     overtimeRate: 1.5

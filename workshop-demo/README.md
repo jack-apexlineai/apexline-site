@@ -1,10 +1,11 @@
 # Workshop demo
 
-A clickable demo of an HGV and commercial vehicle workshop system, built for George at
-London Environmental Group to try on his phone and his laptop and tell us what is wrong with it.
+A clickable demo of an HGV and commercial vehicle workshop system, for prospects to try on their phone and
+laptop. Unbranded: the workshop is a made-up one, Northgate Commercial Repairs Ltd.
 
-It is a demo, not the real system. There is no backend, no Google, no live Xero connection and no
-real data. Everything runs in the browser and is made up.
+It is a demo, not the real system. There is no backend, no live Xero connection and no real customer data:
+everything runs in the browser on made-up sample data. The one real call is Book in > Look up: a reg that is not in
+the sample fleet is checked at the real DVLA (through ApexLine's rate limited demo-dvla lookup, 20 a day per visitor).
 
 ## Where it is
 
@@ -17,14 +18,14 @@ real data. Everything runs in the browser and is made up.
 
 Cloudflare drops the `.html`, so `/workshop-demo/fitter.html` redirects to `/workshop-demo/fitter`.
 
-The office opens on a sign in: **g.noble** (George) or **office** (a shared office and accounts login), PIN **1234**.
+The office opens on a sign in: **a.morgan** (Alex, the owner) or **office** (a shared office and accounts login), PIN **1234**.
 
 Every page is `noindex` and nothing on the site links to them.
 
 ## Start-up briefing
 
 Signing in to the office plays a short start-up: the logo resolves on a dark screen, "Good morning,
-George." by UK time, then the day builds line by line from the live data (jobs on today and fitters
+Alex." by UK time, then the day builds line by line from the live data (jobs on today and fitters
 clocked on, vehicles off the road, overdue compliance, customers waiting to authorise, money ready to
 invoice, today's driver defects). About 7 seconds. Any click or key skips it; reduced motion skips it.
 In Wheel menu style it ends with the wheel nuts flying into the menu.
@@ -34,13 +35,12 @@ The start-up is silent. **Settings > Appearance** has **Play start-up**. **Sign 
 The menu style is **Wheel** by default, so every sign in ends with the wheel nuts flying out into the
 menu. **Sidebar** is still there in **Settings > Appearance > Menu style**. Reset demo goes back to Wheel.
 
-## Before this goes to a customer
+## The sample workshop
 
-The workshop is branded as **London Environmental Group Ltd**, from their public website
-(londonenvironmentalgroup.co.uk): the name as their site shows it, their text logo in League Spartan
-(recreated as outlines in `brand/`, their site has no image logo) and the slate accent `#6D7882` from
-their stylesheet. The **Display name** in **Settings > The workshop** is one setting: change it if the
-workshop trades under another name. The rest are placeholders. Correct these first:
+The workshop is **Northgate Commercial Repairs Ltd**, made up for the demo, with a text logo (NCR) and the red
+accent `#C03028`. Name, address, phone (01632 960 range, reserved for drama), email and web (example.co.uk), VAT,
+company number, O licence and bank are all placeholders. To brand it for a prospect, change the **Display name**
+and logo in **Settings > The workshop**, and these:
 
 - address, phone, email
 - VAT number, company number, O licence number
@@ -154,7 +154,7 @@ puts the vehicle off the road and lands on the workshop board straight away.
 Sign in as one of the operators and approve or decline the extra work, with the photo and the
 price in front of you. Also their vehicles, compliance dates, inspection records and invoices.
 
-## The flow worth showing George
+## The flow worth showing a prospect
 
 Fitter finds a problem → sends it with a photo → customer approves on their phone →
 the fitter is told to carry on → the time lands on the invoice → the invoice posts into Xero.
@@ -164,7 +164,7 @@ None of that exists in Truckfile or AssetMinder.
 
 | Who | PIN |
 |---|---|
-| George Noble, g.noble, office | 1234 |
+| Alex Morgan, a.morgan, owner | 1234 |
 | Office Admin, office, shared office login | 1234 |
 | Dave Mitchell, foreman | 1111 |
 | Marek Nowak | 2222 |

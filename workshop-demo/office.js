@@ -5,7 +5,7 @@
   var S = O.SCREENS, W = O.WIRE;
   var pill = O.pill, chip = O.chip, stat = O.stat, vehLine = O.vehLine, head = O.head, empty = O.empty;
 
-  /* what needs George: Home's Needs you list and the bell panel share it */
+  /* what needs the owner: Home's Needs you list and the bell panel share it */
   O.needsAlerts = function () {
     var T = WS.day(0), st = WS.state;
     var auth = st.approvals.filter(function (a) { return a.status === 'Sent'; }).length;

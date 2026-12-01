@@ -3,7 +3,7 @@
 
 var WS = window.WS || {};
 WS.KEY = 'wsDemo:state';
-WS.SEED_V = 30;
+WS.SEED_V = 31;
 
 /* ---------- state ---------- */
 WS.state = null;
@@ -348,7 +348,7 @@ WS.audit = function (job, who, what) {
 /* ---------- team and permissions ----------
    Everyone who can sign in. Fitters are linked to their fitter record, whose PIN the
    fitter app checks. The office signs in as one of the office users (startup.js);
-   until then WS.ME is the owner, g.noble. */
+   until then WS.ME is the owner, a.morgan. */
 WS.ROLES = ['Director', 'Office', 'Accounts', 'Fitter', 'Driver'];
 WS.PERMS = [
   ['money', 'See money and invoices'], ['xero', 'Send to Xero'], ['quotes', 'Approve quotes'],
@@ -374,16 +374,16 @@ WS.username = function (first, last, users, skipId) {
   while ((users || []).some(function (x) { return x.username === u && x.id !== skipId && x.status !== 'removed'; })) u = base + n++;
   return u;
 };
-WS.ME = 'g.noble';
+WS.ME = 'a.morgan';
 WS.ensureUsers = function (s) {
   if (!s || !s.settings) return false;
   var changed = false, seedAt = WS.at ? WS.at(WS.day(-21), 9, 0) : '';
   if (!s.users) {
     changed = true;
     s.users = [
-      { id: 'u1', first: 'George', last: 'Noble', username: 'g.noble', role: 'Director', title: 'Owner', owner: true, signIn: 'pin', pin: '1234', status: 'active', perms: WS.rolePerms('Director'), addedBy: '', addedAt: seedAt },
+      { id: 'u1', first: 'Alex', last: 'Morgan', username: 'a.morgan', role: 'Director', title: 'Owner', owner: true, signIn: 'pin', pin: '1234', status: 'active', perms: WS.rolePerms('Director'), addedBy: '', addedAt: seedAt },
       { id: 'u2', first: 'Office', last: 'Admin', username: 'office', role: 'Office', title: 'Office and accounts', shared: true, signIn: 'pin', pin: '1234', status: 'active',
-        perms: (function () { var p = WS.rolePerms('Office'); p.money = p.xero = p.pay = true; return p; })(), addedBy: 'g.noble', addedAt: seedAt }
+        perms: (function () { var p = WS.rolePerms('Office'); p.money = p.xero = p.pay = true; return p; })(), addedBy: 'a.morgan', addedAt: seedAt }
     ];
   }
   s.settings.fitters.forEach(function (f) {
@@ -392,7 +392,7 @@ WS.ensureUsers = function (s) {
     var parts = String(f.name).trim().split(/\s+/), first = parts[0] || '', last = parts.slice(1).join(' ') || first;
     s.users.push({
       id: 'u' + f.id, first: first, last: last, username: WS.username(first, last, s.users), role: 'Fitter', title: f.role || 'Fitter',
-      signIn: 'pin', status: 'active', perms: WS.rolePerms('Fitter'), fitterId: f.id, addedBy: 'g.noble', addedAt: seedAt
+      signIn: 'pin', status: 'active', perms: WS.rolePerms('Fitter'), fitterId: f.id, addedBy: 'a.morgan', addedAt: seedAt
     });
   });
   return changed;

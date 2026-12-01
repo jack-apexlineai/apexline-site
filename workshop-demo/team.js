@@ -8,7 +8,7 @@
   function stamp(by, at, what) { return (what || 'Added') + ' by ' + by + ', ' + WS.whenUK(at); }
   function auditLine(u) {
     var bits = [];
-    bits.push(u.owner ? 'Account owner' : stamp(u.addedBy || 'g.noble', u.addedAt));
+    bits.push(u.owner ? 'Account owner' : stamp(u.addedBy || 'a.morgan', u.addedAt));
     if (u.changedAt) bits.push(stamp(u.changedBy, u.changedAt, 'Changed'));
     if (u.status === 'suspended' && u.suspendedAt) bits.push(stamp(u.suspendedBy, u.suspendedAt, 'Suspended'));
     return bits.join(' · ');
@@ -102,7 +102,7 @@
       'Add user', function () {
         var first = $('uFirst').value.trim(), last = $('uLast').value.trim(), un = $('uName').value.trim().toLowerCase();
         if (!first || !last) { WS.toast('Put in their first name and surname.', 'bad'); return; }
-        if (!/^[a-z0-9.]{3,}$/.test(un)) { WS.toast('Usernames are letters, numbers and dots, like g.noble.', 'bad'); return; }
+        if (!/^[a-z0-9.]{3,}$/.test(un)) { WS.toast('Usernames are letters, numbers and dots, like a.morgan.', 'bad'); return; }
         if (users().some(function (u) { return u.username === un; })) { WS.toast(un + ' is already taken.', 'bad'); return; }
         var sec = readSecret(m, true);
         if (!sec) return;

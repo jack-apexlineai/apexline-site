@@ -5,7 +5,7 @@
      planned" on the new day so the day planner can put it on a fitter.
    - Every drop shows a message with Undo.
    - Done, finished (QC), started and past jobs are locked, and nothing moves into the past. The owner and the
-     office can override with their own PIN, checked on the server like sign in; every override is logged for George.
+     office can override with their own PIN, checked on the server like sign in; every override is logged for the owner.
    Changes go through the normal save, so they reach the database, the other office screens and the fitters' phones. */
 (function () {
   var $ = WS.$, esc = WS.esc, O = WS.O, S = O.SCREENS, W = O.WIRE;
@@ -105,7 +105,7 @@
     });
   }
 
-  /* DEMO: the PIN is checked against the signed-in person's demo PIN in this browser (George and Office: 1234);
+  /* DEMO: the PIN is checked against the signed-in person's demo PIN in this browser (the owner and Office: 1234);
      on a live system the server checks it and keeps the log */
   function demoCheck(pin, j, to) {
     return new Promise(function (ok) { setTimeout(ok, 350); }).then(function () {
@@ -123,7 +123,7 @@
     var v = WS.vehicle(j.vehicleId);
     var m = O.modal('Override a locked job',
       '<div class="note" style="margin-bottom:12px"><b>' + esc((v ? v.reg + ' · ' : '') + j.no + ' · ' + j.type) + '</b> is locked: ' + esc(why) + '.<br>' +
-      'Moving it from ' + esc(WS.dayLabel(j.date)) + ' to ' + esc(WS.dayLabel(to)) + ' is logged with your name for George.</div>' +
+      'Moving it from ' + esc(WS.dayLabel(j.date)) + ' to ' + esc(WS.dayLabel(to)) + ' is logged with your name for the owner.</div>' +
       '<label class="f"><span class="lb">Your own PIN</span><input class="in" id="ovPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" style="max-width:140px;letter-spacing:.3em"></label>' +
       '<div class="si-err" id="ovErr" role="alert" style="color:var(--bad);min-height:18px"></div>',
       'Override and move', function () {
@@ -282,7 +282,7 @@
     root.addEventListener('pointerdown', down);
   };
 
-  /* ---------------- the override log, for George ---------------- */
+  /* ---------------- the override log, for the owner ---------------- */
   O.overrideLog = function () {
     var list = (WS.state.overrides || []).slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
     O.modal('Override log', list.length

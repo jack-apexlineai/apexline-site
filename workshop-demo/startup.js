@@ -1,6 +1,6 @@
 /* Office sign-in and the start-up briefing.
    1. Sign in. The office opens on who you are: username and a 4 digit PIN
-      (George g.noble and the shared office account are 1234 in the demo). Kept for the browser session in
+      (Alex a.morgan and the shared office account are 1234 in the demo). Kept for the browser session in
       sessionStorage. Sign out in the top bar comes back here.
    2. The start-up briefing. On sign in, and from Settings > Appearance, the workshop's logo
       resolves on a dark screen, the greeting comes up by UK time, then the day builds line by
@@ -50,7 +50,7 @@
 
     var S = WS.state.settings;
     var quick = allUsers().filter(function (x) { return x.status === 'active' && officeUser(x); }).slice(0, 3);
-    var start = findUser('g.noble') && findUser('g.noble').status === 'active' ? 'g.noble' : (quick[0] ? quick[0].username : '');
+    var start = findUser('a.morgan') && findUser('a.morgan').status === 'active' ? 'a.morgan' : (quick[0] ? quick[0].username : '');
     var wrap = WS.el('div', 'signin');
     wrap.id = 'wsSignin';
     wrap.innerHTML =

@@ -102,7 +102,7 @@
   }
   function typeOf(j, v) {
     if (j.tfType) {
-      var t = j.tfType.replace(/^(Safety Inspection|Legal|Maintenance)\s*-\s*/i, '').replace(/^Noble Commercials\s*-\s*/i, '').replace(/\s*\(Generic\)/i, '').replace(/TRAILER/g, 'Trailer').trim();
+      var t = j.tfType.replace(/^(Safety Inspection|Legal|Maintenance)\s*-\s*/i, '').replace(/\s*\(Generic\)/i, '').replace(/TRAILER/g, 'Trailer').trim();
       return t || j.type;
     }
     if (j.type === 'PMI' && WS.isTrailer && WS.isTrailer(v)) return 'Trailer safety';
