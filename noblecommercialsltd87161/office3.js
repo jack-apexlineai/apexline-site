@@ -234,7 +234,7 @@
       '<div><span>VAT at ' + st.vat + '%</span><span>' + WS.money(i.vat) + '</span></div>' +
       '<div class="g"><span>Total due</span><span>' + WS.money(i.total) + '</span></div></div>' +
       '<div class="muted" style="font-size:11.5px;margin-top:22px;border-top:1px solid #E4E8EF;padding-top:12px">' +
-      'Payment within ' + rc.terms + ' days' + (st.bank ? ' to ' + esc(st.bank) : '') + '. ' +
+      (+rc.terms > 0 ? 'Payment within ' + rc.terms + ' days' : 'Payment due on receipt') + (st.bank ? ' to ' + esc(st.bank) : '') + '. ' +
       'Inspection records for this vehicle are kept for 15 months and are available on request.' + (st.invoiceFooter ? '<br>' + esc(st.invoiceFooter) : '') + '</div></div>';
 
     var extra = '<button class="btn alt" id="ivPrint">Print or save PDF</button>';
