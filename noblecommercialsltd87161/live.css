@@ -134,3 +134,8 @@ body.vdragging,body.vdragging *{cursor:grabbing !important}
 .vc-key i.lk{background:repeating-linear-gradient(135deg,var(--soft) 0 3px,rgba(127,127,127,.35) 3px 4px);border:1px solid var(--line)}
 .vcal-week .vchip.vwk.bad:not(.bk) .wk2{color:var(--bad)}
 .vcal-week .vchip.vwk.warn:not(.bk) .wk2{color:var(--warn)}
+
+/* ---------- Back, at the start of the top bar ---------- */
+.dbar .navback{display:inline-flex;align-items:center;gap:3px;padding:3px 9px 3px 5px;margin-right:4px;font-weight:700}
+.dbar .navback:disabled{opacity:.38;cursor:default}
+.dbar .navback:disabled:hover{background:var(--in-bg)}

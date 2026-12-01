@@ -27,7 +27,21 @@
 
   function signOut() { NB.signOut(); }
 
+  /* the phone's swipe back and the browser's Back go up a level: sheet to job card, job card to My jobs */
+  var navDepth = 0, navSkip = 0;
+  function depthOf(v) { return v === 'sheet' ? 2 : v === 'job' ? 1 : 0; }
+  function syncHistory() {
+    if (!me) return;
+    var d = depthOf(view);
+    while (navDepth < d) { navDepth++; try { history.pushState({ fv: navDepth }, ''); } catch (e) { } }
+    if (navDepth > d) { navSkip += 1; var n = navDepth - d; navDepth = d; try { history.go(-n); } catch (e) { navSkip = 0; } }
+  }
+  window.addEventListener('popstate', function () {
+    if (navSkip > 0) { navSkip--; return; }
+    if (navDepth > 0 && me) { navDepth--; view = navDepth === 1 ? 'job' : 'jobs'; render(); }
+  });
   function render() {
+    syncHistory();
     var v = $('fview');
     // signed out if the office suspends or removes them
     if (me && !WS.loginFitters().some(function (f) { return f.id === me.id; })) {
