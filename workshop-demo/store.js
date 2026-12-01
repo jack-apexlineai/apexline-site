@@ -3,7 +3,7 @@
 
 var WS = window.WS || {};
 WS.KEY = 'wsDemo:state';
-WS.SEED_V = 34;
+WS.SEED_V = 35;
 
 /* ---------- state ---------- */
 WS.state = null;

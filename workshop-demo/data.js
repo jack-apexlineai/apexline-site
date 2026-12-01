@@ -441,28 +441,37 @@ WS.seed = function () {
     return t[type] != null ? t[type] : 1;
   }
 
-  for (var hd = -70; hd <= -1; hd++) {
+  for (var hd = -91; hd <= -1; hd++) {   // 13 weeks, so the 12 weeks on Business, Cashflow are all trading weeks
     var dow0 = WS.parse(WS.day(hd)).getDay();
     if (dow0 === 0) continue;
-    var count0 = dow0 === 6 ? 1 : int(2, 4);
+    // a busy, growing shop: about 5 jobs a weekday ten weeks ago, about 7 now (Business shows the trend), mostly
+    // repairs and services, so the fitters bill most of the hours they are paid for
+    var count0 = dow0 === 6 ? 1 : int(5, 6) + Math.max(0, Math.round((hd + 70) / 70 * 2));
+    var fNext = {};   // when each fitter is next free that day, so nobody's clocks overlap
     for (var hi = 0; hi < count0; hi++) {
       var hv = vehicles[int(0, vehicles.length - 1)];
-      var htype = pick(types);
+      var hroll = hd < -70 ? r() * 0.5 : r(), htype = hroll < 0.3 ? 'Repair' : hroll < 0.5 ? 'Service' : hroll < 0.75 ? 'PMI' : hroll < 0.85 ? 'MOT prep' : hroll < 0.9 ? 'LOLER' : hroll < 0.95 ? 'Defect' : 'Tyres';
       // the apprentice gets less of the heavy work, the mobile man is mostly out
       var hf = settings.fitters[htype === 'LOLER' || htype === 'MOT prep' ? int(0, 2) : int(0, 3)];
-      var hest = std(htype);
+      var hest = htype === 'Repair' ? pick([3, 4, 5, 6, 7]) : htype === 'Service' ? 3 : std(htype);   // repairs run from a few hours to most of a day
       var hours0 = hest * tendency(hf.id, htype) * (0.88 + r() * 0.24);
       hours0 = Math.round(hours0 * 4) / 4;
       if (hours0 < 0.25) hours0 = 0.25;
       var hDefect = r() < .4;
       var hdate = WS.day(hd);
-      var hstart = 8 + (hi * 2);
-      if (hstart > 15) hstart = 15;
+      var hstart = fNext[hf.id] || 8;
+      if (hstart + hours0 > 16.5) {   // that fitter's day is full: the least busy one takes it
+        hf = settings.fitters.slice(0, 4).sort(function (a, b) { return (fNext[a.id] || 8) - (fNext[b.id] || 8); })[0];
+        hstart = fNext[hf.id] || 8;
+        if (hstart + hours0 > 16.5) continue;
+      }
+      fNext[hf.id] = hstart + hours0 + 0.25;
+      var hstartM = Math.round((hstart % 1) * 60 / 15) * 15; hstart = Math.floor(hstart);
       var hjob = newJob({
         vehicle: hv, type: htype, date: hdate, bay: settings.bays[int(0, 3)], fitterId: hf.id,
         status: 'done', tasksDone: true, estHours: hest, order: hi,
-        parts: htype === 'PMI' || htype === 'Service' ? someParts(int(1, 3)) : someParts(int(0, 2)),
-        clockOns: [clockOn(hf.id, hdate, hstart, 0, hours0)],
+        parts: htype === 'PMI' || htype === 'Service' ? someParts(int(0, 2)) : someParts(r() < 0.35 ? 1 : 0),
+        clockOns: [clockOn(hf.id, hdate, hstart, hstartM, hours0)],
         inspection: htype === 'PMI' ? filledInspection(hv, hf, hdate, hDefect) : null,
         qc: { by: 'Dave Mitchell', at: WS.at(hdate, 16, 10), note: 'Checked and road tested.' },
         audit: [
@@ -483,7 +492,7 @@ WS.seed = function () {
   /* invoice most of the finished work, and mark the older half as already sent to Xero */
   var done = jobs.filter(function (j) { return j.status === 'done'; });
   done.forEach(function (j, i) {
-    if (i % 5 === 4) return;
+    if (i % 10 === 9) return;   // a few finished jobs not invoiced yet
     invn++;
     var op = operators.filter(function (o) { return o.id === j.operatorId; })[0] || {};
     var rate = op.labourRate || settings.labourRate;
@@ -496,7 +505,8 @@ WS.seed = function () {
     var disc = Math.round(gross * (op.discount || 0)) / 100;
     var net = Math.round((gross - disc) * 100) / 100;
     var vat = Math.round(net * settings.vat) / 100;
-    var paid = i < done.length * 0.45;
+    // customers pay 10 to 32 days after the invoice, and one in twelve is a slow payer still outstanding
+    var payDays = int(10, 32), paid = i % 12 !== 5 && WS.daysBetween(j.date, T) > payDays;
     var inv = {
       id: 'i' + invn, no: 'INV-' + invn, jobId: j.id, vehicleId: j.vehicleId, operatorId: j.operatorId,
       date: j.date, due: WS.day(WS.daysBetween(T, j.date) + (op.terms || 30)),
@@ -506,7 +516,7 @@ WS.seed = function () {
       cost: Math.round((j.parts.reduce(function (s, p) { return s + p.cost * p.qty; }, 0) + hrs * 24) * 100) / 100,
       xeroExported: i < done.length * 0.6 ? WS.at(j.date, 17, 0) : '',
       xeroId: i < done.length * 0.6 ? 'XI-' + (90210 + i) : '',
-      paid: paid ? WS.at(WS.day(WS.daysBetween(T, j.date) + int(8, 26)), 11, 0) : '',
+      paid: paid ? WS.at(WS.day(WS.daysBetween(T, j.date) + payDays), 11, 0) : '',
       parts: j.parts.slice()
     };
     invoices.push(inv);
@@ -764,7 +774,7 @@ WS.seed = function () {
   function stampAdd(dayStr, h, m, addMins) {
     return WS.stampOf(new Date(new Date(WS.at(dayStr, h, m)).getTime() + addMins * 60000));
   }
-  for (var cd = -70; cd <= 0; cd++) {
+  for (var cd = -91; cd <= 0; cd++) {
     var cday = WS.day(cd), cdow = WS.parse(cday).getDay();
     if (cdow === 0) continue;
     settings.fitters.forEach(function (f) {
