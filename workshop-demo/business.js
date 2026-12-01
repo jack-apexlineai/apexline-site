@@ -52,7 +52,7 @@
   function pct(a, b) { return b ? Math.round(a / b * 1000) / 10 : null; }
   function change(now, was) { if (now == null || was == null) return null; if (!was) return now ? null : 0; return Math.round((now - was) / Math.abs(was) * 1000) / 10; }
 
-  var B = O.biz = O.biz || { tab: 'pl', per: '', from: '', to: '' };
+  var B = O.biz = O.biz || { tab: 'ov', per: '', from: '', to: '' };
   // in the first week of a month this month has hardly started: open on last month
   if (!B.per) B.per = +WS.day(0).slice(8, 10) <= 7 ? 'lastmonth' : 'month';
 
@@ -275,7 +275,7 @@
   };
 
   /* ---------------- the screen ---------------- */
-  var TABS = [['pl', 'Profit and loss'], ['cust', 'Customers'], ['cash', 'Cashflow'], ['fc', 'Forecast']];
+  var TABS = [['ov', 'Overview'], ['pl', 'Profit and loss'], ['cust', 'Customers'], ['cash', 'Cashflow'], ['fc', 'Forecast']];
   function needsBox(list) {
     if (!list || !list.length) return '';
     return '<div class="bz-needs"><b>Needs:</b><ul>' + list.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></div>';
@@ -405,10 +405,271 @@
       '<div class="bz-src" style="margin-top:8px">' + esc(SRC.doneNotInv) + ' Not in the forecast above: it is money already earned.</div></div></div>';
   }
 
+  /* ---------------- months: trends, customers coming back, recurring revenue ---------------- */
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function ymOf(d) { return String(d || '').slice(0, 7); }
+  function ymAdd(ym, n) { var d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+  function ymFrom(ym) { return ym + '-01'; }
+  function ymTo(ym) { return iso(new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0)); }
+  function ymLabel(ym, long) { return MON[+ym.slice(5, 7) - 1] + (long ? ' ' + ym.slice(0, 4) : ''); }
+  function keysOf(o) { return Object.keys(o); }
+  /* who bought what in each month: { 'YYYY-MM': { customerKey: net } } */
+  function spendByMonth() {
+    var by = {};
+    invs().forEach(function (i) { var m = ymOf(i.date), k = custKey(i); if (!m || !k) return; var b = by[m] || (by[m] = {}); b[k] = (b[k] || 0) + (+i.net || 0); });
+    return by;
+  }
+  function activeIn(by, m0, m1) { var s = {}; for (var m = m0; m <= m1; m = ymAdd(m, 1)) keysOf(by[m] || {}).forEach(function (k) { s[k] = 1; }); return s; }
+
+  /* the headline figures for any dates (the Overview tiles) */
+  WS.bizStats = function (from, to) {
+    var list = invIn(from, to), o = { from: from, to: to, n: list.length, revenue: 0, partsCost: 0, partsEst: 0, partsSold: 0, partsNoCost: 0, jobs: {}, cust: {} };
+    list.forEach(function (i) {
+      o.revenue += +i.net || 0; o.partsSold += +i.partsNet || 0; o.jobs[i.jobId || i.id] = 1; var k = custKey(i); if (k) o.cust[k] = 1;
+      (i.parts || []).forEach(function (p) { if (+p.cost > 0) o.partsCost += +p.cost * (+p.qty || 1); else o.partsNoCost++; });
+      if (i.fromXero) { o.partsCost += i.partsCostEst || 0; o.partsEst += i.partsCostEst || 0; }
+    });
+    var lc = labourCost(from, to), by = spendByMonth(), before = activeIn(by, ymAdd(ymOf(from), -12), ymAdd(ymOf(from), -1));
+    var act = keysOf(o.cust), rep = act.filter(function (k) { return before[k]; }).length;
+    o.revenue = r2(o.revenue); o.partsCost = r2(o.partsCost); o.partsEst = r2(o.partsEst); o.partsSold = r2(o.partsSold);
+    o.jobsN = keysOf(o.jobs).length; o.avg = o.jobsN ? r2(o.revenue / o.jobsN) : null;
+    o.labourCost = lc.total; o.labourNeeds = lc.needs;
+    o.gross = o.n && lc.total != null ? r2(o.revenue - o.partsCost - lc.total) : null;
+    o.margin = o.gross != null ? pct(o.gross, o.revenue) : null;
+    o.partsPct = o.revenue > 0 ? pct(o.partsCost, o.revenue) : null;
+    o.active = act.length; o.repeat = rep; o.repeatPct = act.length ? pct(rep, act.length) : null;
+    delete o.jobs; delete o.cust;
+    return o;
+  };
+
+  /* month by month for the trend charts: the last n months, this one so far */
+  WS.bizMonths = function (n) {
+    n = n || 12;
+    var cur = ymOf(WS.day(0)), by = spendByMonth(), out = [];
+    for (var k = n - 1; k >= 0; k--) {
+      var m = ymAdd(cur, -k), s = WS.bizStats(ymFrom(m), ymTo(m));
+      var now = by[m] || {}, prior3 = activeIn(by, ymAdd(m, -3), ymAdd(m, -1)), prior12 = activeIn(by, ymAdd(m, -12), ymAdd(m, -1));
+      var act = keysOf(now), base = keysOf(prior3);
+      // lost this month: their last work was 3 months ago, nothing since (each customer counted once, the month they go)
+      var lost = keysOf(by[ymAdd(m, -3)] || {}).filter(function (c) { return !(by[ymAdd(m, -2)] || {})[c] && !(by[ymAdd(m, -1)] || {})[c] && !now[c]; }).length;
+      out.push({ ym: m, label: ymLabel(m), long: ymLabel(m, true), running: m === cur, revenue: s.revenue, gross: s.gross, margin: s.margin, partsCost: s.partsCost, partsPct: s.partsPct, partsEst: s.partsEst,
+        jobs: s.jobsN, avg: s.avg, n: s.n, active: act.length, repeat: act.filter(function (c) { return prior12[c]; }).length, newC: act.filter(function (c) { return !prior12[c]; }).length, lost: lost,
+        // a month still running has had too little time for customers to come back: no figure until it is over
+        retention: base.length && m !== cur ? pct(base.filter(function (c) { return now[c]; }).length, base.length) : null, retBase: base.length, labourNeeds: s.labourNeeds });
+    }
+    return out;
+  };
+
+  /* regulars who have gone quiet: work on 3 or more days in the last 6 months, nothing for 6 weeks or more, nothing booked */
+  WS.bizSlipping = function () {
+    var T = WS.day(0), since = add(T, -183), seen = {}, spend = {}, names = {};
+    function visit(k, d) { if (!k || !d) return; (seen[k] = seen[k] || {})[d] = 1; }
+    invs().forEach(function (i) { var k = custKey(i), d = String(i.date || '').slice(0, 10); if (k && i.contactName) names[k] = i.contactName; visit(k, d); if (d >= since) spend[k] = (spend[k] || 0) + (+i.net || 0); });
+    WS.state.jobs.forEach(function (j) { if ((j.status === 'done' || j.status === 'qc') && j.operatorId && j.date && j.date <= T) visit(j.operatorId, j.date); });
+    var booked = {}; WS.state.jobs.forEach(function (j) { if (j.operatorId && j.date >= T && !/^(done|cancelled)$/.test(j.status || '')) booked[j.operatorId] = 1; });
+    return keysOf(seen).map(function (k) {
+      var ds = keysOf(seen[k]).sort(), recent = ds.filter(function (d) { return d >= since; }), last = ds[ds.length - 1];
+      var gaps = []; for (var x = 1; x < recent.length; x++) gaps.push(WS.daysBetween(recent[x - 1], recent[x]));
+      return { id: k, name: opName(k), last: last, days: WS.daysBetween(last, T), visits: recent.length, gap: gaps.length ? Math.round(gaps.reduce(function (s, g) { return s + g; }, 0) / gaps.length) : null,
+        spend: r2(spend[k] || 0), booked: !!booked[k], matched: !!WS.operator(k) };
+    }).filter(function (c) { return c.visits >= 3 && c.days >= 42 && !c.booked; })
+      .sort(function (a, b) { return b.spend - a.spend; });
+  };
+
+  /* recurring revenue: each regular customer's monthly spend over the last 6 whole months, recent months counting more */
+  WS.bizRecurring = function () {
+    var cur = ymOf(WS.day(0)), by = spendByMonth(), months = [], slip = {};
+    for (var k = 6; k >= 1; k--) months.push(ymAdd(cur, -k));
+    WS.bizSlipping().forEach(function (c) { slip[c.id] = 1; });
+    var dataMonths = months.filter(function (m) { return keysOf(by[m] || {}).length; }).length;
+    var who = {}; months.forEach(function (m) { keysOf(by[m] || {}).forEach(function (c) { who[c] = 1; }); });
+    var regs = keysOf(who).map(function (c) {
+      var s = months.map(function (m) { return +((by[m] || {})[c] || 0); }), inMonths = s.filter(function (v) { return v > 0; }).length;
+      var avg6 = s.reduce(function (t, v) { return t + v; }, 0) / 6, avg3 = (s[3] + s[4] + s[5]) / 3;
+      var w = s.reduce(function (t, v, i) { return t + v * (i + 1); }, 0) / 21;   // weights 1 to 6, the latest month counts six times the oldest
+      return { id: c, name: opName(c), months: inMonths, avg6: r2(avg6), avg3: r2(avg3), likely: r2(w), low: slip[c] ? 0 : r2(Math.min(avg3, avg6)), high: r2(Math.max(avg3, avg6)), slipping: !!slip[c] };
+    }).filter(function (r) { return r.months >= 3; }).sort(function (a, b) { return b.likely - a.likely; });
+    var sum = function (k) { return r2(regs.reduce(function (t, r) { return t + r[k]; }, 0)); };
+    var next = [1, 2, 3].map(function (i) { return ymLabel(ymAdd(cur, i), true); });
+    var needs = [];
+    if (dataMonths < 3) needs.push('at least 3 whole months of invoices (there ' + (dataMonths === 1 ? 'is 1' : 'are ' + dataMonths) + ' in the last 6)');
+    return { regulars: regs, monthly: { low: sum('low'), likely: sum('likely'), high: sum('high') }, months: months.map(function (m) { return ymLabel(m, true); }), next: next, dataMonths: dataMonths, needs: needs };
+  };
+
+  /* ---------------- charts: inline SVG, no libraries; every mark has a tooltip and the figures are in a table ---------------- */
+  function niceMax(v) { if (!(v > 0)) return 1; var p = Math.pow(10, Math.floor(Math.log(v) / Math.LN10)), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
+  function tick(v, kind) {
+    if (kind === 'pct') return Math.round(v) + '%';
+    if (kind === 'n') return String(Math.round(v));
+    var a = Math.abs(v), s = v < 0 ? '-' : '';
+    return s + '£' + (a >= 10000 ? Math.round(a / 1000) + 'K' : Math.round(a).toLocaleString('en-GB'));
+  }
+  function fmt(v, kind) { return v == null ? 'no figure' : kind === 'pct' ? v + '%' : kind === 'n' ? String(v) : WS.money(v); }
+  function chartW(half) {
+    var v = document.getElementById('view'), w = v && v.clientWidth ? v.clientWidth : 760;
+    var inner = Math.max(260, Math.min(1000, w - (w < 600 ? 62 : 84)));
+    return half && w >= 900 ? Math.floor((inner - 16) / 2) : inner;
+  }
+  function barPath(x, yb, yt, w) {
+    var h = Math.abs(yb - yt); if (h < 0.5) return '';
+    var r = Math.min(4, w / 2, h), up = yt < yb, e = up ? yt + r : yt - r;
+    return 'M' + x + ',' + yb + 'V' + e + 'Q' + x + ',' + yt + ' ' + (x + r) + ',' + yt + 'H' + (x + w - r) + 'Q' + (x + w) + ',' + yt + ' ' + (x + w) + ',' + e + 'V' + yb + 'Z';
+  }
+  function legend(series) {
+    if (series.length < 2) return '';
+    return '<div class="bz-leg">' + series.map(function (s) { return '<span><i class="bz-sw ' + s.cls + '"></i>' + esc(s.name) + '</span>'; }).join('') + '</div>';
+  }
+  function figures(labels, series, kinds) {
+    return '<details class="bz-fig"><summary>See the figures</summary><div class="tablewrap"><table class="tbl fitsm"><thead><tr><th></th>' + series.map(function (s) { return '<th class="num">' + esc(s.name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      labels.map(function (l, i) { return '<tr><td>' + esc(l) + '</td>' + series.map(function (s, k) { return '<td class="num">' + esc(fmt(s.values[i], (kinds || [])[k] || s.kind)) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div></details>';
+  }
+  /* columns: one or more series per month, grouped, from one baseline (below it for a loss) */
+  function colChart(o) {
+    var W = o.w, H = o.h || 190, L = 48, R = 6, T0 = 10, B0 = 24, n = o.labels.length, S = o.series;
+    var vals = []; S.forEach(function (s) { s.values.forEach(function (v) { if (v != null) vals.push(+v); }); });
+    var hi = niceMax(Math.max.apply(null, vals.concat([0]))), lo = Math.min.apply(null, vals.concat([0])); lo = lo < 0 ? -niceMax(-lo) : 0;
+    var y = function (v) { return T0 + (hi - v) / (hi - lo) * (H - T0 - B0); };
+    var slot = (W - L - R) / n, g = S.length, bw = Math.max(3, Math.min(24, (slot * 0.72 - 2 * (g - 1)) / g)), every = slot < 30 ? 2 : 1;
+    var out = '<svg class="bz-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.title) + '">';
+    var nt = Math.abs(hi - lo) >= 10000 && ((hi - lo) / 4) % 1000 ? 5 : 4;   // clean steps: 0, 10K, 20K rather than 13K, 25K
+    for (var t = 0; t <= nt; t++) { var v = lo + (hi - lo) * t / nt, yy = Math.round(y(v)) + 0.5; out += '<line class="bz-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '"/><text class="bz-ax" x="' + (L - 6) + '" y="' + (yy + 4) + '" text-anchor="end">' + esc(tick(v, o.kind)) + '</text>'; }
+    if (lo < 0) { var y0 = Math.round(y(0)) + 0.5; out += '<line class="bz-base" x1="' + L + '" x2="' + (W - R) + '" y1="' + y0 + '" y2="' + y0 + '"/>'; }
+    o.labels.forEach(function (lab, i) {
+      var x0 = L + i * slot + (slot - (bw * g + 2 * (g - 1))) / 2, part = o.partial && i === n - 1;
+      S.forEach(function (s, k) { var v = s.values[i]; if (v == null) return; out += '<path class="bz-bar ' + s.cls + (part ? ' bz-part' : '') + '" d="' + barPath(x0 + k * (bw + 2), y(0), y(+v), bw) + '"/>'; });
+      if (i % every === (n - 1) % every) out += '<text class="bz-ax" x="' + (L + i * slot + slot / 2) + '" y="' + (H - 7) + '" text-anchor="middle">' + esc(lab) + (part ? '*' : '') + '</text>';
+      out += '<rect class="bz-hit" x="' + (L + i * slot) + '" y="' + T0 + '" width="' + slot + '" height="' + (H - T0 - B0) + '" data-tip="' + esc((o.tipLabels ? o.tipLabels[i] : lab) + (part ? ' (so far)' : '') + ': ' + S.map(function (s) { return s.name + ' ' + fmt(s.values[i], o.kind); }).join(', ') + (o.tipExtra ? o.tipExtra(i) : '')) + '"/>';
+    });
+    return '<div class="bz-viz">' + legend(S) + out + '</svg>' + (o.partial ? '<div class="bz-note">* this month so far</div>' : '') + figures(o.tipLabels || o.labels, S.map(function (s) { return { name: s.name, values: s.values, kind: o.kind }; })) + '</div>';
+  }
+  /* a line, one series (a percentage over the months): gaps where there is no figure, the latest point labelled */
+  function lineChart(o) {
+    var W = o.w, H = o.h || 130, L = 48, R = 40, T0 = 12, B0 = 24, n = o.labels.length, vals = o.values;
+    var hi = o.max || 100, lo = 0, y = function (v) { return T0 + (hi - v) / (hi - lo) * (H - T0 - B0); };
+    var slot = (W - L - R) / n, x = function (i) { return L + i * slot + slot / 2; }, every = slot < 30 ? 2 : 1;
+    var out = '<svg class="bz-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.title) + '">';
+    [0, 50, 100].forEach(function (v) { var yy = Math.round(y(v)) + 0.5; out += '<line class="bz-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + yy + '" y2="' + yy + '"/><text class="bz-ax" x="' + (L - 6) + '" y="' + (yy + 4) + '" text-anchor="end">' + v + '%</text>'; });
+    var d = '', on = false, last = -1;
+    vals.forEach(function (v, i) { if (v == null) { on = false; return; } d += (on ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(Math.max(lo, Math.min(hi, v))).toFixed(1); on = true; last = i; });
+    if (d) out += '<path class="bz-line ' + (o.cls || 's1') + '" d="' + d + '"/>';
+    vals.forEach(function (v, i) { if (v != null && (i === last || vals[i - 1] == null && vals[i + 1] == null)) out += '<circle class="bz-dot ' + (o.cls || 's1') + '" cx="' + x(i).toFixed(1) + '" cy="' + y(Math.max(lo, Math.min(hi, v))).toFixed(1) + '" r="4"/>'; });
+    if (last >= 0) out += '<text class="bz-val" x="' + (x(last) + 8) + '" y="' + (y(vals[last]) + 4) + '">' + esc(vals[last] + '%') + '</text>';
+    o.labels.forEach(function (lab, i) {
+      if (i % every === (n - 1) % every) out += '<text class="bz-ax" x="' + x(i) + '" y="' + (H - 7) + '" text-anchor="middle">' + esc(lab) + (o.partial && i === n - 1 ? '*' : '') + '</text>';
+      out += '<rect class="bz-hit" x="' + (L + i * slot) + '" y="' + T0 + '" width="' + slot + '" height="' + (H - T0 - B0) + '" data-tip="' + esc((o.tipLabels ? o.tipLabels[i] : lab) + ': ' + o.name + ' ' + fmt(vals[i], 'pct') + (o.tipExtra ? o.tipExtra(i) : '')) + '"/>';
+    });
+    return '<div class="bz-viz">' + out + '</svg>' + figures(o.tipLabels || o.labels, [{ name: o.name, values: vals, kind: 'pct' }]) + '</div>';
+  }
+  /* bars across: the top customers, name above its bar */
+  function hbar(o) {
+    var W = o.w, rowH = 34, H = o.items.length * rowH + 4, max = niceMax(Math.max.apply(null, o.items.map(function (x) { return x.value; }).concat([0])));
+    var out = '<svg class="bz-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.title) + '">';
+    o.items.forEach(function (it, i) {
+      var y0 = i * rowH, bw = Math.max(2, (W - 4) * it.value / max), nm = String(it.label); if (nm.length > 44) nm = nm.slice(0, 42) + '…';
+      out += '<text class="bz-lab" x="0" y="' + (y0 + 13) + '">' + esc(nm) + '</text><text class="bz-val" x="' + W + '" y="' + (y0 + 13) + '" text-anchor="end">' + esc(WS.money(it.value)) + '</text>' +
+        '<path class="bz-bar s1" d="' + barH(0, y0 + 19, bw, 9) + '"/>' +
+        '<rect class="bz-hit" x="0" y="' + y0 + '" width="' + W + '" height="' + rowH + '" data-tip="' + esc(it.tip || (it.label + ': ' + WS.money(it.value))) + '"/>';
+    });
+    return '<div class="bz-viz">' + out + '</svg>' + figures(o.items.map(function (x) { return x.label; }), [{ name: o.name || 'Revenue', values: o.items.map(function (x) { return x.value; }), kind: 'gbp' }]) + '</div>';
+  }
+  function barH(x, y, w, h) { var r = Math.min(4, h / 2, w); return 'M' + x + ',' + y + 'H' + (x + w - r) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) + 'V' + (y + h - r) + 'Q' + (x + w) + ',' + (y + h) + ' ' + (x + w - r) + ',' + (y + h) + 'H' + x + 'Z'; }
+
+  /* ---------------- Overview ---------------- */
+  function ovPeriod() {
+    var T = WS.day(0), cur = ymOf(T), early = +T.slice(8, 10) <= 7, m = early ? ymAdd(cur, -1) : cur;
+    var a = { from: ymFrom(m), to: m === cur ? T : ymTo(m), label: early ? 'Last month' : 'This month so far', name: ymLabel(m, true) };
+    var pm = ymAdd(m, -1), b = { from: ymFrom(pm), to: ymTo(pm), name: ymLabel(pm, true) };
+    if (m === cur) { var p2 = add(b.from, WS.daysBetween(a.from, T)); if (p2 < b.to) b.to = p2; b.cut = true; }
+    return { a: a, b: b };
+  }
+  function tile(label, val, src, foot, need, cls) { return box(label, val, src, cls || '', foot, need); }
+  function ovView() {
+    var P = ovPeriod(), a = WS.bizStats(P.a.from, P.a.to), b = WS.bizStats(P.b.from, P.b.to), M = WS.bizMonths(12);
+    var on = ' on ' + P.b.name + (P.b.cut ? ' (same point)' : ''), noInv = a.n ? '' : 'invoices', needs = [];
+    if (!M.some(function (m) { return m.n; })) needs.push('invoices: none in the last 12 months' + ((WS.state.xero_sales || []).length ? '' : ' (invoices made in Xero come in once reading sales from Xero is switched on)'));
+    if (a.n && a.gross == null) needs.push(a.labourNeeds || 'fitter pay');
+    if (a.partsEst) needs.push('note: ' + WS.money(a.partsEst) + ' of the parts cost is estimated from your markup (Xero does not hold what parts cost)');
+    var labels = M.map(function (m) { return m.label; }), longs = M.map(function (m) { return m.long; }), part = M.length && M[M.length - 1].running;
+    var tipM = function (i) { var m = M[i]; return m.margin == null ? '' : ', margin ' + m.margin + '%'; };
+    return '<div class="muted sm" style="margin:-4px 0 12px">' + esc(P.a.label + ' (' + WS.dateUK(P.a.from) + ' to ' + WS.dateUK(P.a.to) + ') against ' + P.b.name + (P.b.cut ? ' to the same point' : '')) + '.</div>' + needsBox(needs) +
+      '<div class="grid g4 bz-grid">' +
+      tile('Revenue', money(a.revenue), SRC.revenue, chg(change(a.revenue, b.revenue)) + on, noInv) +
+      tile('Gross profit', money(a.gross), SRC.gross, chg(change(a.gross, b.gross)) + on, a.gross == null ? (noInv || a.labourNeeds) : '', a.gross < 0 ? 'bad' : 'ok') +
+      tile('Margin', a.margin == null ? '-' : a.margin + '%', 'Gross profit out of revenue.', b.margin == null ? '' : 'was ' + b.margin + '%' , a.margin == null ? (noInv || 'gross profit first') : '') +
+      tile('Parts spend', money(a.partsCost), 'Parts sold, at what they cost (Xero ones worked back from your markup).', a.partsPct == null ? '' : a.partsPct + '% of revenue · ' + chg(change(a.partsCost, b.partsCost), false) + on, noInv) +
+      tile('Jobs', String(a.jobsN), 'Jobs invoiced (each Xero invoice counts as one).', chg(change(a.jobsN, b.jobsN)) + on, noInv) +
+      tile('Average job', money(a.avg), 'Revenue out of jobs invoiced.', chg(change(a.avg, b.avg)) + on, noInv) +
+      tile('Active customers', String(a.active), 'Customers invoiced in the period.', chg(change(a.active, b.active)) + on, noInv) +
+      tile('Repeat customers', a.repeatPct == null ? '-' : a.repeatPct + '%', 'Customers this period who had work in the 12 months before.', a.repeat + ' of ' + a.active, noInv) +
+      '</div>' +
+      '<div class="card"><div class="ch"><h2>Revenue and gross profit, 12 months</h2></div>' +
+      colChart({ w: chartW(), h: 210, title: 'Revenue and gross profit by month', labels: labels, tipLabels: longs, kind: 'gbp', partial: part, tipExtra: tipM,
+        series: [{ name: 'Revenue', cls: 's1', values: M.map(function (m) { return m.n ? m.revenue : null; }) }, { name: 'Gross profit', cls: 's2', values: M.map(function (m) { return m.gross; }) }] }) +
+      '<h3 class="bz-h3">Margin</h3>' +
+      lineChart({ w: chartW(), h: 120, title: 'Margin by month', name: 'Margin', labels: labels, tipLabels: longs, partial: part, values: M.map(function (m) { return m.margin; }) }) +
+      '<div class="bz-src">Revenue: ' + esc(SRC.revenue) + ' Gross profit: ' + esc(SRC.gross) + ' Margin, on its own scale under the columns: gross profit out of revenue. Hover or tap a month for its figures.</div></div>' +
+      '<div class="grid g2 bz-two"><div class="card"><div class="ch"><h2>Parts spend, at cost</h2></div>' +
+      colChart({ w: chartW(true), h: 180, title: 'Parts spend at cost by month', labels: labels, tipLabels: longs, kind: 'gbp', partial: part,
+        tipExtra: function (i) { return M[i].partsPct == null ? '' : ', ' + M[i].partsPct + '% of revenue'; },
+        series: [{ name: 'Parts at cost', cls: 's1', values: M.map(function (m) { return m.n ? m.partsCost : null; }) }] }) +
+      '<div class="bz-src">What the parts sold cost you, by the month invoiced (Xero ones worked back from your markup). As a share of revenue: ' +
+      esc(M.filter(function (m) { return m.partsPct != null; }).slice(-3).map(function (m) { return m.label + ' ' + m.partsPct + '%'; }).join(', ') || 'no figures yet') + '.</div></div>' +
+      '<div class="card"><div class="ch"><h2>Jobs a month</h2></div>' +
+      colChart({ w: chartW(true), h: 180, title: 'Jobs invoiced by month', labels: labels, tipLabels: longs, kind: 'n', partial: part,
+        tipExtra: function (i) { return M[i].avg == null ? '' : ', average job ' + WS.money(M[i].avg); },
+        series: [{ name: 'Jobs', cls: 's1', values: M.map(function (m) { return m.n ? m.jobs : null; }) }] }) +
+      '<div class="bz-src">Jobs invoiced in the month (each Xero invoice counts as one).</div></div></div>';
+  }
+
+  /* ---------------- Customers: the extras (top, coming back, slipping) ---------------- */
+  function custExtras() {
+    var T = WS.day(0), lm = ymAdd(ymOf(T), -1), top = WS.bizCustomers(ymFrom(lm), ymTo(lm)).rows.filter(function (r) { return r.revenue > 0; }).slice(0, 8);
+    var M = WS.bizMonths(12), labels = M.map(function (m) { return m.label; }), longs = M.map(function (m) { return m.long; }), part = M.length && M[M.length - 1].running;
+    var last = M[M.length - 2] || {}, slip = WS.bizSlipping();
+    return '<div class="grid g2 bz-two"><div class="card"><div class="ch"><h2>Top customers, ' + esc(ymLabel(lm, true)) + '</h2></div>' +
+      (top.length ? hbar({ w: chartW(true), title: 'Top customers last month by revenue', items: top.map(function (r) { return { label: r.name, value: r.revenue, tip: r.name + ': ' + WS.money(r.revenue) + ', ' + r.jobs + ' job' + (r.jobs === 1 ? '' : 's') }; }) })
+        : needsBox(['invoices from ' + ymLabel(lm, true)])) +
+      '<div class="bz-src">Revenue before VAT from each customer\'s invoices last month, ours and Xero\'s.</div></div>' +
+      '<div class="card"><div class="ch"><h2>Coming back</h2></div>' +
+      '<div class="grid g2" style="margin-bottom:10px">' + box('Retention, ' + (last.long || ''), last.retention == null ? '-' : last.retention + '%', 'Customers with work in the 3 months before who came back that month.', last.retBase ? 'of ' + last.retBase + ' customers' : '', last.retention == null ? 'invoices from the months before' : '') +
+      box('Slipping', String(slip.length), 'Regulars (work on 3 or more days in the last 6 months) with nothing for 6 weeks or more and nothing booked.', slip.length ? 'listed below' : 'none', '') + '</div>' +
+      lineChart({ w: chartW(true), h: 120, title: 'Retention by month', name: 'Retention', labels: labels, tipLabels: longs, partial: part, values: M.map(function (m) { return m.retention; }),
+        tipExtra: function (i) { return M[i].retBase ? ' of ' + M[i].retBase : ''; } }) +
+      '<div class="bz-src">Each month: customers who had work in the 3 months before, and how many of them came back that month.</div></div></div>' +
+      '<div class="card"><div class="ch"><h2>Repeat, new and lost customers</h2></div>' +
+      colChart({ w: chartW(), h: 190, title: 'Repeat, new and lost customers by month', labels: labels, tipLabels: longs, kind: 'n', partial: part,
+        series: [{ name: 'Repeat', cls: 's1', values: M.map(function (m) { return m.repeat; }) }, { name: 'New', cls: 's2', values: M.map(function (m) { return m.newC; }) }, { name: 'Lost', cls: 's3', values: M.map(function (m) { return m.lost; }) }] }) +
+      '<div class="bz-src">Repeat: had work in the 12 months before. New: no work in the 12 months before. Lost: their last work was 3 months ago, nothing since (counted once, the month they go).</div></div>' +
+      '<div class="card"><div class="ch"><h2>Slipping regulars</h2><span class="muted sm right">' + slip.length + '</span></div>' +
+      (slip.length ? '<div class="tablewrap"><table class="tbl fitsm" id="bzSlip"><thead><tr><th>Customer</th><th class="num">Last work</th><th class="num hide-sm">Usually every</th><th class="num hide-sm">Last 6 months</th><th></th></tr></thead><tbody>' +
+        slip.map(function (c) {
+          return '<tr><td class="b">' + esc(c.name) + '<div class="only-sm muted sm">' + (c.gap ? 'usually every ' + c.gap + ' days, ' : '') + WS.money(c.spend) + ' in 6 months</div></td>' +
+            '<td class="num">' + c.days + ' days ago<div class="muted sm">' + esc(WS.dateUK(c.last)) + '</div></td><td class="num hide-sm">' + (c.gap ? c.gap + ' days' : '-') + '</td><td class="num hide-sm">' + WS.money(c.spend) + '</td>' +
+            '<td class="num">' + (c.matched ? '<button class="btn alt sm" data-bzcontact="' + esc(c.id) + '">Contact</button>' : '<span class="muted sm">Xero only</span>') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : empty('No regulars have gone quiet.')) +
+      '<div class="bz-src" style="margin-top:8px">Regulars with work on 3 or more days in the last 6 months, nothing for 6 weeks or more and nothing booked. Contact opens the usual send box: your own email or WhatsApp, nothing sends by itself.</div></div>';
+  }
+
+  /* ---------------- Forecast: recurring revenue with a range ---------------- */
+  function recurringCard() {
+    var R = WS.bizRecurring(), m = R.monthly;
+    return '<div class="card" id="bzRec"><div class="ch"><h2>Recurring revenue, the next 3 months</h2></div>' + needsBox(R.needs) +
+      (R.needs.length ? '' : '<div class="tablewrap"><table class="tbl fitsm"><thead><tr><th></th><th class="num">Low</th><th class="num">Likely</th><th class="num">High</th></tr></thead><tbody>' +
+        R.next.map(function (n) { return '<tr><td>' + esc(n) + '</td><td class="num">' + WS.money(m.low) + '</td><td class="num b">' + WS.money(m.likely) + '</td><td class="num">' + WS.money(m.high) + '</td></tr>'; }).join('') +
+        '<tr class="bz-tot"><td>3 months</td><td class="num">' + WS.money(m.low * 3) + '</td><td class="num">' + WS.money(m.likely * 3) + '</td><td class="num">' + WS.money(m.high * 3) + '</td></tr></tbody></table></div>' +
+        '<details class="bz-fig"><summary>The ' + R.regulars.length + ' regular customers behind it</summary><div class="tablewrap"><table class="tbl fitsm"><thead><tr><th>Customer</th><th class="num">Months with work</th><th class="num">Likely a month</th><th class="num hide-sm">Low</th><th class="num hide-sm">High</th></tr></thead><tbody>' +
+        R.regulars.map(function (r) { return '<tr><td>' + esc(r.name) + (r.slipping ? ' <span class="pill warn">slipping</span>' : '') + '</td><td class="num">' + r.months + ' of 6</td><td class="num">' + WS.money(r.likely) + '</td><td class="num hide-sm">' + WS.money(r.low) + '</td><td class="num hide-sm">' + WS.money(r.high) + '</td></tr>'; }).join('') +
+        '</tbody></table></div></details>') +
+      '<div class="bz-src" style="margin-top:8px"><b>How it is worked out:</b> a regular is a customer with work in at least 3 of the last 6 whole months (' + esc(R.months[0] + ' to ' + R.months[5]) + '). ' +
+      'Likely: each regular\'s average a month, with recent months counting more (the latest month six times the oldest), added up. ' +
+      'Low: each regular\'s lower of their 3 month and 6 month average, and nothing from any regular who is slipping. High: the higher of the two. ' +
+      'Before VAT. Customers who only come now and then are not in it, so this is the floor of what comes in, not all of it.</div></div>';
+  }
+
   S.business = function () {
     if (!WS.canBusiness()) return head('Business', '') + '<div class="card">' + empty('Business is for the owner and people with See money ticked.') + '</div>';
-    var t = TABS.some(function (x) { return x[0] === B.tab; }) ? B.tab : 'pl';
-    var inner = t === 'cust' ? custView() : t === 'cash' ? cashView() : t === 'fc' ? fcView() : plView();
+    var t = TABS.some(function (x) { return x[0] === B.tab; }) ? B.tab : 'ov';
+    var inner = t === 'ov' ? ovView() : t === 'cust' ? custView() + custExtras() : t === 'cash' ? cashView() : t === 'fc' ? recurringCard() + fcView() : plView();
     return head('Business', 'Profit, customers, cashflow and what is coming. Every figure says where it comes from.', '<button class="btn alt sm" id="bzCsv">Download</button>') +
       '<div class="bz-tabs" role="tablist">' + TABS.map(function (x) { return '<button type="button" role="tab" aria-selected="' + (x[0] === t) + '" class="btn ' + (x[0] === t ? '' : 'alt ') + 'sm" data-bzt="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="bz-body" data-bztab="' + t + '">' + inner + '</div>';
@@ -417,7 +678,11 @@
   /* ---------------- downloads ---------------- */
   function csvRows() {
     var t = B.tab, r = curRange(), p = WS.bizPrev(B.per, r), rows = [[(WS.state.settings || {}).name || 'Business'], []];
-    if (t === 'pl') {
+    if (t === 'ov') {
+      var M = WS.bizMonths(12);
+      rows.push(['Month by month, the last 12 months (this month so far)'], [], ['Month', 'Revenue', 'Gross profit', 'Margin %', 'Parts at cost', 'Parts % of revenue', 'Jobs', 'Average job', 'Active customers', 'Repeat', 'New', 'Lost', 'Retention %']);
+      M.forEach(function (m) { rows.push([m.long + (m.running ? ' (so far)' : ''), m.revenue, m.gross == null ? '' : m.gross, m.margin == null ? '' : m.margin, m.partsCost, m.partsPct == null ? '' : m.partsPct, m.jobs, m.avg == null ? '' : m.avg, m.active, m.repeat, m.newC, m.lost, m.retention == null ? '' : m.retention]); });
+    } else if (t === 'pl') {
       var e = soFar(r), a = WS.bizPL(e.from, e.to), b = WS.bizPL(p.from, p.to);
       rows.push(['Profit and loss', r.from, r.to, 'set against', p.from, p.to], [], ['Line', 'This period', 'Before', 'Where it comes from']);
       var L = [['Labour sold', a.labour, b.labour, SRC.labour], ['Parts sold', a.parts, b.parts, SRC.parts]];
@@ -481,9 +746,43 @@
       WS.toast('Overheads saved.', 'ok'); O.render();
     };
     $('bzCsv').onclick = function () {
-      var r = curRange(), nm = { pl: 'profit-and-loss', cust: 'customer-spend', cash: 'cashflow', fc: 'revenue-forecast' }[B.tab] || 'business';
+      var r = curRange(), nm = { ov: 'business-overview', pl: 'profit-and-loss', cust: 'customer-spend', cash: 'cashflow', fc: 'revenue-forecast' }[B.tab] || 'business';
       WS.download(nm + '-' + (B.tab === 'pl' || B.tab === 'cust' ? r.from + '-to-' + r.to : WS.day(0)) + '.csv', WS.csv(csvRows()));
     };
+    // chart tooltips: hover with a mouse, tap on a phone
+    var tipEl = $('bzTip'); if (!tipEl) { tipEl = WS.el('div', 'bz-tipbox'); tipEl.id = 'bzTip'; tipEl.setAttribute('role', 'status'); document.body.appendChild(tipEl); }
+    var hideTip = function () { tipEl.style.display = 'none'; document.querySelectorAll('.bz-hit.on').forEach(function (h) { h.classList.remove('on'); }); };
+    var showTip = function (h, ev) {
+      document.querySelectorAll('.bz-hit.on').forEach(function (x) { x.classList.remove('on'); }); h.classList.add('on');
+      tipEl.textContent = h.getAttribute('data-tip'); tipEl.style.display = 'block';
+      var r = h.getBoundingClientRect(), tw = tipEl.offsetWidth, x = (ev && ev.clientX) || (r.left + r.width / 2);
+      tipEl.style.left = Math.max(8, Math.min(window.innerWidth - tw - 8, x - tw / 2)) + 'px';
+      tipEl.style.top = Math.max(8, r.top - tipEl.offsetHeight - 8) + 'px';
+    };
+    hideTip();
+    document.querySelectorAll('.bz-viz .bz-hit').forEach(function (h) {
+      h.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') showTip(h, e); });
+      h.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') showTip(h, e); });
+      h.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') hideTip(); });
+      var kind = '';
+      h.addEventListener('pointerdown', function (e) { kind = e.pointerType; });
+      // a mouse click keeps it showing (hover already did); a finger tap shows it, a second tap hides it
+      h.addEventListener('click', function (e) { e.stopPropagation(); if (kind !== 'mouse' && h.classList.contains('on') && tipEl.style.display === 'block') hideTip(); else showTip(h, e); });
+    });
+    if (!O._bzTipWired) { O._bzTipWired = true; document.addEventListener('click', function () { var t0 = $('bzTip'); if (t0) t0.style.display = 'none'; }); window.addEventListener('scroll', function () { var t0 = $('bzTip'); if (t0) t0.style.display = 'none'; }, { passive: true }); }
+    // the charts are drawn to the screen's width: drawn again when it changes (a phone turned round)
+    if (!O._bzResize) { O._bzResize = true; var rw = window.innerWidth, rt = null; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (O.screen === 'business' && Math.abs(window.innerWidth - rw) > 40) { rw = window.innerWidth; O.render(); } }, 250); }); }
+    // a slipping regular: the usual send box (their own email or WhatsApp, nothing sends by itself)
+    document.querySelectorAll('[data-bzcontact]').forEach(function (b) {
+      b.onclick = function () {
+        var o = WS.operator(b.dataset.bzcontact); if (!o) return;
+        var c = WS.bizSlipping().filter(function (x) { return x.id === o.id; })[0] || {}, first = String(o.contact || '').split(' ')[0] || 'there';
+        var me0 = me() || {}, sign = ((me0.first || '') + ' ' + (me0.last || '')).trim();
+        var body = 'Hi ' + first + ',\n\nWe have not seen your vehicles in for a little while (the last was ' + (c.last ? WS.dateUK(c.last) : 'a few weeks ago') + '). Is there anything due that we can book in for you, inspections, repairs or servicing?\n\nThanks,\n' + (sign || (WS.state.settings.name || ''));
+        if (O.sendYourself) O.sendYourself(o, 'Anything we can book in?', body, null, 'Contact ' + (o.contact || o.name));
+        else location.href = 'mailto:' + encodeURIComponent(o.email || '') + '?subject=' + encodeURIComponent('Anything we can book in?') + '&body=' + encodeURIComponent(body);
+      };
+    });
   };
 
   /* in the menu, after Money (the screen shows only for the owner and See money) */

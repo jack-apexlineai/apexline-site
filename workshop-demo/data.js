@@ -220,6 +220,14 @@ WS.seed = function () {
     { id: 'o5', name: 'M4 Aggregates', contact: 'Dean Fletcher', phone: '020 7946 0890', email: 'dean@m4aggregates.co.uk', trade: 'Tipper work', portalPin: '7005', terms: 30, labourRate: 78, discount: 5, markup: 25, creditLimit: 10000 },
     { id: 'o6', name: 'Vale Plant Hire', contact: 'Ciaran Doyle', phone: '020 7946 0944', email: 'ciaran@valeplant.co.uk', trade: 'Plant hire', portalPin: '7006', terms: 30, labourRate: 78, discount: 0, markup: 25, creditLimit: 6000 }
   ];
+  /* smaller customers who come and go, so Business has repeat, new, lost and slipping customers to show (invoices only) */
+  [['o7', 'Kestrel Removals', 'Anna Price', 'Removals'], ['o8', 'Brookside Tippers', 'Mo Hussain', 'Tipper work'], ['o9', 'Ridgeway Logistics', 'Carl Benn', 'Haulage'],
+   ['o10', 'Greenline Grounds', 'Jo Marsh', 'Grounds maintenance'], ['o11', 'Fenwick Fuels', 'Ray Doyle', 'Fuel delivery'], ['o12', 'Oakmere Skips', 'Pete Lowe', 'Skip hire'],
+   ['o13', 'Harbour Freight', 'Lena Ford', 'Haulage'], ['o14', 'Swift Hook Loaders', 'Dan Akers', 'Hook loaders'], ['o15', 'Millbrook Demolition', 'Sean Kerr', 'Demolition'],
+   ['o16', 'Copse Lane Farms', 'Ruth Allen', 'Agriculture'], ['o17', 'Northfield Recycling', 'Imran Zaki', 'Recycling']].forEach(function (x, i) {
+    operators.push({ id: x[0], name: x[1], contact: x[2], phone: '01632 960' + String(110 + i), email: x[2].split(' ')[0].toLowerCase() + '@' + x[1].toLowerCase().replace(/[^a-z]/g, '') + '.example.co.uk',
+      trade: x[3], portalPin: String(7007 + i), terms: 30, labourRate: 78, discount: 0, markup: 25, creditLimit: 4000 });
+  });
 
   var suppliers = [
     { id: 's1', name: 'TruckParts Direct', phone: '0121 496 0110', email: 'sales@truckpartsdirect.co.uk', account: 'NOB-4471', lead: 1 },
@@ -488,6 +496,60 @@ WS.seed = function () {
       jobs.push(hjob);
     }
   }
+
+  /* the nine months before that: invoices only (no job cards, so the demo stays light), so Business shows a year of
+     trends. Their own random numbers, so nothing else in the sample data moves. A little busier each month. */
+  var ro = WS.rng(20251202), oint = function (lo, hi) { return lo + Math.floor(ro() * (hi - lo + 1)); };
+  var OLD_HRS = [1.5, 1.5, 2, 3, 3, 4, 5, 6];
+  for (var od = -364; od <= -92; od++) {
+    var odate = WS.day(od), odow = WS.parse(odate).getDay();
+    if (odow === 0 || odow === 6) continue;
+    var ocount = oint(4, 5) + Math.round((od + 364) / 273 * 1.5);
+    for (var oi = 0; oi < ocount; oi++) {
+      var ov = vehicles[Math.floor(ro() * vehicles.length)], oop = operators.filter(function (o) { return o.id === ov.operatorId; })[0] || {};
+      var orate = oop.labourRate || settings.labourRate, omk = oop.markup != null ? oop.markup : settings.markup;
+      var ohrs = OLD_HRS[Math.floor(ro() * OLD_HRS.length)], opart = ro() < 0.45 ? WS.PARTS[Math.floor(ro() * WS.PARTS.length)] : null, oqty = opart ? oint(1, 2) : 0;
+      var olab = Math.round(ohrs * orate * 100) / 100, opn = opart ? Math.round(opart.cost * oqty * (1 + omk / 100) * 100) / 100 : 0;
+      var odisc = Math.round((olab + opn) * (oop.discount || 0)) / 100, onet = Math.round((olab + opn - odisc) * 100) / 100, ovat = Math.round(onet * settings.vat) / 100;
+      var opay = oint(10, 32);
+      invn++;
+      invoices.push({
+        id: 'i' + invn, no: 'INV-' + invn, jobId: '', vehicleId: ov.id, operatorId: ov.operatorId,
+        date: odate, due: WS.day(od + (oop.terms || 30)), hours: ohrs, rate: orate, labour: olab, partsNet: opn, discount: odisc, net: onet, vat: ovat,
+        total: Math.round((onet + ovat) * 100) / 100, cost: Math.round(((opart ? opart.cost * oqty : 0) + ohrs * 24) * 100) / 100,
+        xeroExported: WS.at(odate, 17, 0), xeroId: 'XI-' + (70000 + invn), paid: WS.at(WS.day(od + opay), 11, 0),
+        parts: opart ? [{ name: opart.name, partNo: opart.partNo, qty: oqty, cost: opart.cost }] : []
+      });
+    }
+  }
+
+  /* the smaller customers: which months they had work in (0 is this month, -1 last month and so on) */
+  var MORE = {
+    o7: [-12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0], o8: [-12, -10, -9, -8, -6, -5, -4, -3, -2, -1], o9: [-11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0],
+    o10: [-12, -11, -10, -9, -8, -7, -6],              // lost: nothing since
+    o11: [-12, -11, -9, -8, -7, -5],                   // lost
+    o12: [-3, -2, -1, 0], o13: [-2, -1, 0], o14: [-1, 0],   // new
+    o15: [-11, -7, -4, -1], o16: [-10, -5, -2],         // now and then
+    o17: [-10, -9, -8, -7, -6, -5, -4, -3]              // a regular who has gone quiet (last work around 8 weeks ago)
+  };
+  var Tm = WS.parse(T);
+  Object.keys(MORE).forEach(function (oid) {
+    MORE[oid].forEach(function (k) {
+      var visits = oint(1, 2);
+      for (var vv = 0; vv < visits; vv++) {
+        var dd = new Date(Tm.getFullYear(), Tm.getMonth() + k, oint(2, 26)), ds = WS.iso(dd);
+        if (oid === 'o17' && k === -3) ds = WS.day(-58);
+        if (ds >= T) ds = WS.day(-1);
+        if (ds < WS.day(-370)) continue;
+        var dsn = WS.daysBetween(T, ds), mh = OLD_HRS[Math.floor(ro() * OLD_HRS.length)], ml = Math.round(mh * 78 * 100) / 100, mp = ro() < 0.4 ? WS.PARTS[Math.floor(ro() * WS.PARTS.length)] : null;
+        var mpn = mp ? Math.round(mp.cost * 1.25 * 100) / 100 : 0, mnet = Math.round((ml + mpn) * 100) / 100, mvat = Math.round(mnet * settings.vat) / 100, mpay = oint(10, 32);
+        invn++;
+        invoices.push({ id: 'i' + invn, no: 'INV-' + invn, jobId: '', vehicleId: '', operatorId: oid, date: ds, due: WS.day(dsn + 30), hours: mh, rate: 78, labour: ml, partsNet: mpn, discount: 0, net: mnet, vat: mvat,
+          total: Math.round((mnet + mvat) * 100) / 100, cost: Math.round(((mp ? mp.cost : 0) + mh * 24) * 100) / 100, xeroExported: WS.at(ds, 17, 0), xeroId: 'XI-' + (70000 + invn),
+          paid: dsn + mpay < 0 ? WS.at(WS.day(dsn + mpay), 11, 0) : '', parts: mp ? [{ name: mp.name, partNo: mp.partNo, qty: 1, cost: mp.cost }] : [] });
+      }
+    });
+  });
 
   /* invoice most of the finished work, and mark the older half as already sent to Xero */
   var done = jobs.filter(function (j) { return j.status === 'done'; });
@@ -773,6 +835,15 @@ WS.seed = function () {
   var nowMs = Date.now();
   function stampAdd(dayStr, h, m, addMins) {
     return WS.stampOf(new Date(new Date(WS.at(dayStr, h, m)).getTime() + addMins * 60000));
+  }
+  for (var cdo = -364; cdo <= -92; cdo++) {   // the older months: a normal day for each fitter, so pay and margin are there
+    var cdayo = WS.day(cdo), cdowo = WS.parse(cdayo).getDay();
+    if (cdowo === 0 || cdowo === 6) continue;
+    settings.fitters.slice(0, 4).forEach(function (f) {
+      if (ro() < 0.04) return;   // a day off
+      var smo = 5 * oint(3, 8);
+      dayClocks.push({ fitterId: f.id, date: cdayo, start: WS.at(cdayo, 7, smo), end: stampAdd(cdayo, 7, smo, 510 - 5 * oint(0, 3)) });
+    });
   }
   for (var cd = -91; cd <= 0; cd++) {
     var cday = WS.day(cd), cdow = WS.parse(cday).getDay();
