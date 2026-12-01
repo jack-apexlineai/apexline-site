@@ -91,7 +91,7 @@
     var paidIn = inv.filter(function (i) { return i.paid && inMonth(i.paid); });
     var billM = bl.filter(function (b) { return inMonth(b.date); });
     var paidOut = bl.filter(function (b) { return b.paid && inMonth(b.paid); });
-    var owedUs = inv.filter(function (i) { return !i.paid; }).sort(byDue);
+    var owedUs = inv.filter(function (i) { return !i.paid; }).concat((WS.xeroOwed ? WS.xeroOwed() : [])).sort(byDue);   // with what is unpaid in Xero
     var owedUsLate = owedUs.filter(overdue);
     var owedBy = bl.filter(function (b) { return !b.paid; }).sort(byDue);
     var owedByLate = owedBy.filter(overdue);
@@ -131,6 +131,7 @@
       (owedUs.length ? '<div class="tablewrap"><table class="tbl"><tbody>' +
         owedUs.slice(0, 6).map(function (i) {
           var o = WS.operator(i.operatorId);
+          if (i.fromXero) return '<tr><td>' + esc(WS.owedName(i)) + '<div class="muted sm">' + esc(i.no) + WS.fromXeroPill(i) + '</div></td><td class="num b">' + WS.money(i.total) + '<div>' + dueTag(i) + '</div></td></tr>';
           return '<tr class="click" data-minv="' + i.id + '"><td>' + esc(o ? o.name : '') + '<div class="muted sm">' + esc(i.no) + '</div></td>' +
             '<td class="num b">' + WS.money(i.total) + '<div>' + dueTag(i) + '</div></td></tr>';
         }).join('') + '</tbody></table></div>' : empty('Every invoice is paid.')) +
