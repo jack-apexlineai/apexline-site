@@ -38,14 +38,14 @@
     if (!ins.axles || !ins.axles.length) return '';
     var kind = {}; WS.AXLE_KINDS.forEach(function (k) { kind[k[0]] = k[1]; });
     function val(x, cls) { return '<span class="ax-v ' + cls(x) + '">' + (x === '' || x == null ? '-' : esc(x)) + '</span>'; }
-    function side(a, s) { return a[s].map(function (x) { return val(x, WS.treadCls); }).join(' / '); }
+    function side(a, s) { return a.na ? '<span class="muted">N/A</span>' : a[s].map(function (x) { return val(x, WS.treadCls); }).join(' / '); }
     var f = WS.axleFlags(ins.axles);
     return '<h3 style="margin:16px 0 8px">Tyre depths and brake pads (mm)</h3>' +
       (f.red ? '<div class="flagbox">' + f.red + ' reading' + (f.red > 1 ? 's' : '') + ' below the limit (tread under 1mm or pads under 2mm).</div>' : '') +
       '<div class="tablewrap"><table class="tbl"><thead><tr><th>Axle</th><th>Tyres nearside</th><th>Tyres offside</th><th>Pads NS</th><th>Pads OS</th></tr></thead><tbody>' +
       ins.axles.map(function (a, ai) {
         return '<tr><td class="b">' + (ai + 1) + '<div class="muted sm">' + esc(kind[a.t] || a.t) + '</div></td><td>' + side(a, 'ns') + '</td><td>' + side(a, 'os') + '</td>' +
-          '<td>' + val(a.pns, WS.padCls) + '</td><td>' + val(a.pos, WS.padCls) + '</td></tr>';
+          (a.na || ins.padsNA ? '<td colspan="2" class="muted">' + (a.na ? 'N/A' : 'Drum brakes') + '</td></tr>' : '<td>' + val(a.pns, WS.padCls) + '</td><td>' + val(a.pos, WS.padCls) + '</td></tr>');
       }).join('') + '</tbody></table></div>' +
       '<div class="muted sm" style="margin-top:6px">Twins are shown outer / inner on the nearside and inner / outer on the offside. Red: tread under 1mm, pads under 2mm. Amber: under 3mm.</div>';
   }
@@ -97,6 +97,7 @@
       var mb = document.querySelector('.modal .mb'), mf = document.querySelector('.modal .mf');
       if (!ins || !mb || !mf || !ins.sign) return r;
       var c = WS.reportControl(j), signed = ins.sign.inspector && ins.sign.inspector.name;
+      if (ins.brake && ins.brake.lowReason) mb.insertAdjacentHTML('beforeend', '<div class="flagbox" style="margin-top:12px"><b>Brakes below the legal minimum, signed off with a reason:</b> ' + esc(ins.brake.lowReason) + ' (' + esc(ins.brake.lowBy || '') + ', ' + esc(WS.whenUK(ins.brake.lowAt)) + ')</div>');
       mb.insertAdjacentHTML('beforeend', axleView(ins));
       mb.insertAdjacentHTML('beforeend', '<div class="rs-sigs"><h3 style="margin:16px 0 8px">Signed off</h3><div class="rs-row">' +
         sigBox('1. Technician', ins.sign.inspector) + sigBox('2. Control room', c, c && c.fromQc ? ' (QC sign-off)' : '') + '</div></div>');
