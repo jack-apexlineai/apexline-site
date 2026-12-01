@@ -9,6 +9,13 @@
     function money(n) { return '£' + Math.round(n).toLocaleString('en-GB'); }
     function plural(n, one, many) { return n === 1 ? one : many; }
     function lines() {
+      if (window.ECOMD && window.ECOSTAFF && window.ECOSTAFF.as() === 'ben') {   /* the MD gets the business, not the inbox */
+        var M = window.ECOMD.figures(), d0 = M.prev ? M.cur.s.rev - M.prev.st.rev : 0, rv = window.ECOMD.reviews().filter(function (r) { return r.st === 'waiting'; }).length;
+        return [['trending-up', '<b>' + money(M.cur.s.rev) + '</b> in ' + M.cur.long + ' so far, <b>' + money(Math.abs(d0)) + '</b> ' + (d0 >= 0 ? 'ahead of' : 'behind') + ' ' + (M.prev ? M.prev.long : 'last month') + '.'],
+          ['target', 'Heading for <b>' + money(M.f.est) + '</b> against a target of ' + money(M.target) + '.'],
+          ['pound', '<b>' + money(M.overdue) + '</b> overdue. The chases are written.'],
+          ['check', '<b>' + rv + '</b> ' + plural(rv, 'thing', 'things') + ' from the team for your review.']];
+      }
       var st = CS.stats(), f = V3.forecast(), cur = f.cur, prev = f.prev, moves = X2.movesOn(0), done = moves.filter(function (m) { return X2.track(m.j, 0, m.what)[2] >= 3; }).length;
       var needs = CS.S.threads.filter(function (t) { return !t.done && CS.needsYou(t); }).length, dr = prev ? cur.s.rev - prev.st.rev : 0, out = [];
       out.push(['inbox', needs ? '<b>' + needs + '</b> ' + plural(needs, 'message needs', 'messages need') + ' you. Every reply is already written.' : 'Nothing in the inbox needs you.']);

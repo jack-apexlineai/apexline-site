@@ -290,7 +290,7 @@
       G.acts = Object.keys(RN);
     }
     addRuns(0);
-    window.ECOCOVER = { state: C, fresh: fresh, take: take, setOut: setOut, setBack: setBack, escalate: escalate, important: important, script: SCRIPT };
+    window.ECOCOVER = { strip: strip, state: C, fresh: fresh, take: take, setOut: setOut, setBack: setBack, escalate: escalate, important: important, script: SCRIPT };
     if (ui.view === 'home' || ui.view === 'cover') UI.render();
   }
   start(0);
