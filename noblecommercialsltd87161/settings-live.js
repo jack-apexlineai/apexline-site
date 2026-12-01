@@ -237,6 +237,7 @@
       '<label class="f"><span class="lb">Next invoice number</span><input class="in" id="ivNext" type="number" min="1" value="' + next + '"' + ro() + '></label>' +
       '<label class="f"><span class="lb">Payment terms (days), unless the customer has their own</span><input class="in" id="ivTerms" type="number" min="0" value="' + (s.paymentTerms || 30) + '"' + ro() + '></label></div>' +
       '<label class="f"><span class="lb">Footer on every invoice</span><textarea class="in" id="ivFoot" rows="2"' + ro() + '>' + esc(s.invoiceFooter || '') + '</textarea></label>' +
+      '<div class="row"><label class="f"><span class="lb">Sundries on every invoice (£ before VAT, blank for none)</span><input class="in" id="ivSund" type="number" min="0" step="0.01" value="' + (s.sundries > 0 ? s.sundries : '') + '" placeholder="None"' + ro() + '></label></div>' +
       '<div class="sep"></div><h3 style="margin:6px 0 8px">Out of hours labour</h3>' +
       '<div class="row"><label class="f"><span class="lb">Out of hours rate per hour (£)</span><input class="in" id="ivOoh" type="number" step="0.01" value="' + (s.labourRateOut || '') + '"' + ro() + '></label>' +
       '<label class="f"><span class="lb">Normal hours from</span><input class="in" id="ivFrom" type="time" value="' + (s.normalFrom || '07:00') + '"' + ro() + '></label>' +
@@ -252,6 +253,9 @@
       s.invoicePrefix = $('ivPre').value.trim() || 'INV-'; s.invoiceStart = want;
       s.paymentTerms = Math.max(0, parseInt($('ivTerms').value, 10) || 30);
       s.invoiceFooter = $('ivFoot').value.trim();
+      var sd = String($('ivSund').value).trim();
+      if (sd !== '' && !(parseFloat(sd) >= 0)) { WS.toast('Sundries is an amount in pounds, or blank for none.', 'bad'); return; }
+      s.sundries = sd === '' || !(parseFloat(sd) > 0) ? '' : Math.round(parseFloat(sd) * 100) / 100;
       s.labourRateOut = parseFloat($('ivOoh').value) || null; s.normalFrom = $('ivFrom').value || '07:00'; s.normalTo = $('ivTo').value || '17:00';
       s.chargeOutOfHours = $('ivOohOn').checked && !!s.labourRateOut;
       saved('Invoice settings saved.');

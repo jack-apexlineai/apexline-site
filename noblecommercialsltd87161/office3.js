@@ -67,15 +67,16 @@
   /* ============================ invoices ============================ */
   O.createInvoice = function (j) {
     var q = WS.quoteJob(j), o = WS.operator(j.operatorId);
-    if (!q.hours && !(j.parts || []).length && !(j.priceLines || []).length) { WS.toast('Nothing to invoice: no time clocked, no parts and nothing from the price list.', 'bad'); return; }
+    if (q.billed ? !(q.net > 0) : !q.hours && !(j.parts || []).length && !(j.priceLines || []).length) { WS.toast('Nothing to invoice: no time clocked, no parts and nothing from the price list.', 'bad'); return; }
     var n = WS.nextNo(WS.state.invoices, (WS.state.settings.invoiceStart || 1001) - 1), pre = WS.state.settings.invoicePrefix || 'INV-';
     var inv = {
       id: WS.uid('i'), no: pre + n, jobId: j.id, vehicleId: j.vehicleId, operatorId: j.operatorId,
       date: WS.day(0), due: WS.day((o && o.terms) || WS.state.settings.paymentTerms || 30), outHours: q.outHours || 0, outRate: q.outRate || null,
       hours: q.hours, rate: q.rate, labour: q.labour, partsNet: q.partsNet,
       discount: q.discount, net: q.net, vat: q.vat, total: q.total, cost: q.cost,
-      xeroExported: '', xeroId: '', paid: '', parts: (j.parts || []).slice(),
-      priceLines: (j.priceLines || []).map(function (l) { var c = WS.xeroCodeFor ? WS.xeroCodeFor(l) : ''; return c ? Object.assign({}, l, { xeroCode: c }) : Object.assign({}, l); }),   // each price list line keeps its own Xero code
+      xeroExported: '', xeroId: '', paid: '', parts: q.billed ? q.parts : (j.parts || []).slice(),
+      labourLines: q.billed ? q.labourLines : null,   // passed at QC: one labour line per defect
+      priceLines: (q.billed ? q.priceLines : (j.priceLines || [])).map(function (l) { var c = WS.xeroCodeFor ? WS.xeroCodeFor(l) : ''; return c ? Object.assign({}, l, { xeroCode: c }) : Object.assign({}, l); }),   // each price list line keeps its own Xero code
       fixedNet: q.fixedNet || 0, orderNo: j.orderNo || ''
     };
     WS.state.invoices.push(inv);
@@ -161,13 +162,14 @@
       var o = WS.operator(i.operatorId) || {}, v = WS.vehicle(i.vehicleId) || {};
       function row(desc, qty, unit, acc) { rows.push([o.name, o.email, i.no, v.reg, WS.dateUK(i.date), WS.dateUK(i.due), desc, qty, unit, acc, x.taxType, 'Vehicle', v.reg]); }
       /* one line per thing on the invoice, so Xero's total matches ours to the penny */
-      if (i.labour) row('Workshop labour, ' + WS.hrsDec(i.hours) + ' hours (decimal)' + (i.outHours ? ', includes ' + WS.hrsDec(i.outHours) + ' out of hours' : ''), 1, i.labour, x.salesAccount);
+      if ((i.labourLines || []).length) i.labourLines.forEach(function (l) { row(l.desc + ', ' + WS.hrsDec(l.hours) + ' hours (decimal)', l.hours, l.rate, x.salesAccount); });
+      else if (i.labour) row('Workshop labour, ' + WS.hrsDec(i.hours) + ' hours (decimal)' + (i.outHours ? ', includes ' + WS.hrsDec(i.outHours) + ' out of hours' : ''), 1, i.labour, x.salesAccount);
       (i.priceLines || []).forEach(function (l) { row(l.name, l.qty, l.price, l.xeroCode || (WS.xeroCodeFor && WS.xeroCodeFor(l)) || x.salesAccount); });
       if (i.discount) row('Contract discount', 1, -i.discount, x.salesAccount);
       (i.parts || []).forEach(function (p) {
         var rc = WS.rateFor(i.operatorId);
         rows.push([o.name, o.email, i.no, v.reg, WS.dateUK(i.date), WS.dateUK(i.due),
-          'Parts: ' + p.name, p.qty, Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100, x.partsAccount, x.taxType, 'Vehicle', v.reg]);
+          'Parts: ' + p.name + (p.partNo ? ' ' + p.partNo : ''), p.qty, p.sell != null ? p.sell : Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100, x.partsAccount, x.taxType, 'Vehicle', v.reg]);
       });
     });
     WS.download('xero-invoices-' + WS.day(0) + '.csv', WS.csv(rows));
@@ -200,7 +202,11 @@
       '<div style="font-weight:700;margin-top:4px">' + esc(j ? j.no : '') + '</div>' +
       '<div class="muted" style="font-size:12.5px">' + esc(j ? j.type : '') + '</div></div></div>' +
       '<table><thead><tr><th>Description</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit</th><th style="text-align:right">Amount</th></tr></thead><tbody>' +
-      ((i.hours && i.labour) || !(i.priceLines || []).length ? '<tr><td>Workshop labour, ' + WS.dur(i.hours) + '<div class="muted" style="font-size:11px">Qty in hours (decimal)</div></td><td style="text-align:right">' + WS.hrsDec(i.hours) + '</td>' +
+      ((i.labourLines || []).length ? i.labourLines.map(function (l) {
+        return '<tr><td>' + esc(l.desc) + '<div class="muted" style="font-size:11px">Labour, ' + WS.hrsDec(l.hours) + ' hours (decimal)</div></td><td style="text-align:right">' + WS.hrsDec(l.hours) + '</td>' +
+          '<td style="text-align:right">' + WS.money(l.rate) + '</td><td style="text-align:right">' + WS.money(l.amount) + '</td></tr>';
+      }).join('') :
+      (i.hours && i.labour) || !(i.priceLines || []).length ? '<tr><td>Workshop labour, ' + WS.dur(i.hours) + '<div class="muted" style="font-size:11px">Qty in hours (decimal)</div></td><td style="text-align:right">' + WS.hrsDec(i.hours) + '</td>' +
       '<td style="text-align:right">' + WS.money(i.rate) + '</td><td style="text-align:right">' + WS.money(i.labour) + '</td></tr>' : '') +
       (i.outHours ? '<tr><td colspan="4" class="muted" style="font-size:11px">Includes ' + WS.dur(i.outHours) + ' out of hours at ' + WS.money(i.outRate) + ' an hour</td></tr>' : '') +
       (i.priceLines || []).map(function (l) {
@@ -208,7 +214,7 @@
           '<td style="text-align:right">' + WS.money(l.price * l.qty) + '</td></tr>';
       }).join('') +
       (i.parts || []).map(function (p) {
-        var unit = Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100;
+        var unit = p.sell != null ? p.sell : Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100;
         return '<tr><td>' + esc(p.name) + (p.partNo ? ' <span class="muted">' + esc(p.partNo) + '</span>' : '') + '</td>' +
           '<td style="text-align:right">' + p.qty + '</td><td style="text-align:right">' + WS.money(unit) + '</td>' +
           '<td style="text-align:right">' + WS.money(unit * p.qty) + '</td></tr>';
