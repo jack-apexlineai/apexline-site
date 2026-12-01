@@ -200,6 +200,7 @@ WS.seed = function () {
       'Tyres': 0.75, 'Roadside callout': 2.5, 'Collection / delivery': 1,
       'Vehicle swap': 0.75, 'Workshop duties': 1
     },
+    overheads: { rent: 3200, utilities: 650, vans: 900, insurance: 420, other: 380 },   // sample monthly overheads for Business
     xero: {
       connected: false, key: '', tenant: '', tenantName: '',
       salesAccount: '200', partsAccount: '310', taxType: 'OUTPUT2',
