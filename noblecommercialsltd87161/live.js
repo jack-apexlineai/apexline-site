@@ -516,10 +516,18 @@
       if (p.length !== 4) { err.textContent = 'Your PIN is 4 numbers.'; pin.focus(); return; }
       if (!navigator.onLine) { err.textContent = 'You need signal to sign in the first time on this phone.'; return; }
       busy = true; go.disabled = true; go.textContent = 'Signing in...';
+      // no signal, a slow network or a server hiccup gives a plain message, never "Failed to fetch" or a spinner for ever
+      var ctl = window.AbortController ? new AbortController() : null, tmr = setTimeout(function () { if (ctl) ctl.abort(); }, 20000);
       fetch(NB.URL + '/functions/v1/staff-login', {
         method: 'POST', headers: { 'Content-Type': 'application/json', apikey: NB.KEY },
-        body: JSON.stringify({ username: un, pin: p })
-      }).then(function (r) { return r.json(); }).then(function (r) {
+        body: JSON.stringify({ username: un, pin: p }), signal: ctl ? ctl.signal : undefined
+      }).then(function (r) {
+        clearTimeout(tmr);
+        return r.json().catch(function () { throw new Error('Sign in is not working right now. Try again in a minute.'); });
+      }, function (e) {
+        clearTimeout(tmr);
+        throw new Error(e && e.name === 'AbortError' ? 'No answer from the system. Check your signal and try again.' : 'No signal. Check your signal and try again.');
+      }).then(function (r) {
         if (!r.ok) throw new Error(r.reason || 'That PIN is not right.');
         return NB.sb.auth.verifyOtp({ token_hash: r.token_hash, type: 'magiclink' }).then(function (v) {
           if (v.error) throw new Error('Sign in is not working right now. Try again in a minute.');
@@ -712,11 +720,15 @@
       if (o.length !== 4 || a.length !== 4) { e2.textContent = 'PINs are 4 numbers.'; return; }
       if (a !== b) { e2.textContent = 'The two new PINs do not match.'; $('cpN1').value = $('cpN2').value = ''; $('cpN1').focus(); return; }
       if (!navigator.onLine) { e2.textContent = 'You need signal to change your PIN.'; return; }
+      var sb = f.querySelector('[type=submit]');
+      if (sb.disabled) return;   // a double tap sends it once
+      sb.disabled = true;
       NB.sb.rpc('change_my_pin', { p_old: o, p_new: a }).then(function (r) {
         var d = r && r.data;
         if (d && d.ok) { wrap.remove(); WS.toast('Your new PIN is saved. Use it next time you sign in.', 'ok'); return; }
-        e2.textContent = (d && d.reason) || 'That did not save. Try again.';
-      });
+        sb.disabled = false;
+        e2.textContent = (d && d.reason) || (r && r.error ? 'No signal. Check your signal and try again.' : 'That did not save. Try again.');
+      }, function () { sb.disabled = false; e2.textContent = 'No signal. Check your signal and try again.'; });
     };
   };
 

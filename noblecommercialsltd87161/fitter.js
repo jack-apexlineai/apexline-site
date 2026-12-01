@@ -19,13 +19,25 @@
     $('app').hidden = false;
     try { me = WS.fitter(localStorage.getItem('noble:fitter')) || null; } catch (e) { }
     WS.watch();
-    WS.onChange(function () { if (view === 'jobs' || (view === 'job' && (!vs || vs.stage === 'idle' || vs.stage === 'done'))) render(); });
+    WS.onChange(function () { if ((view === 'jobs' || (view === 'job' && (!vs || vs.stage === 'idle' || vs.stage === 'done'))) && !typing()) render(); });
     $('fOut').onclick = signOut;
     setInterval(tick, 1000);
     render();
   })();
 
-  function signOut() { NB.signOut(); }
+  /* the fitter is typing on the screen (or has notes not saved yet): a live update from the office waits */
+  function typing() {
+    var a = document.activeElement, v = $('fview');
+    if (a && v && v.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
+    var n = $('jNotes'), j = jobId && WS.job(jobId);
+    return !!(n && j && n.value !== (j.fitterNotes || ''));
+  }
+  function signOut() {
+    // a clock left running overnight puts hours on the job, the pay and the efficiency that nobody worked
+    var o = me && openJob();
+    if (o && !confirm('You are still clocked on to ' + ((WS.vehicle(o.vehicleId) || {}).reg || o.no) + '. Sign out and leave the clock running?')) return;
+    NB.signOut();
+  }
 
   /* the phone's swipe back and the browser's Back go up a level: sheet to job card, job card to My jobs */
   var navDepth = 0, navSkip = 0;
@@ -41,6 +53,9 @@
     if (navDepth > 0 && me) { navDepth--; view = navDepth === 1 ? 'job' : 'jobs'; render(); }
   });
   function render() {
+    // notes typed but not saved (the phone's swipe back, a tap elsewhere) are kept
+    var nb = $('jNotes'), nj = nb && WS.job(nb.dataset.job);
+    if (nj && me && nb.value !== (nj.fitterNotes || '')) { nj.fitterNotes = nb.value; WS.audit(nj, me.name, 'Notes updated'); WS.save(); }
     syncHistory();
     var v = $('fview');
     // signed out if the office suspends or removes them
@@ -172,6 +187,7 @@
     return '<div class="phead" style="margin-bottom:14px"><div><h1>My day</h1>' +
       '<div class="sub">' + esc(WS.dayName(WS.day(0))) + ' · ' + list.length + ' to do' + (done.length ? ', ' + done.length + ' finished' : '') + '</div></div>' +
       '<div class="sp"><button type="button" class="btn alt sm" id="fMySig">' + ((myFitter() || {}).sig ? 'My signature' : 'Add my signature') + '</button></div></div>' +
+      overnight(open) +
       (open ? '<div class="card tight" style="border-color:var(--brand);margin-bottom:14px">' +
         '<div class="muted sm">Working on</div>' +
         '<div class="inline" style="margin-top:4px"><span class="rg" style="font-size:18px;font-weight:800">' + esc((WS.vehicle(open.vehicleId) || {}).reg) + '</span>' +
@@ -185,6 +201,28 @@
       (list.length ? list.map(jobRow).join('') : '<div class="card"><div class="empty">Nothing left on your list today.</div></div>');
   }
 
+  /* a clock left running from an earlier day: say so and stop it at the time they really finished */
+  function myOpenClock(j) { return j ? (j.clockOns || []).filter(function (c) { return c.fitterId === me.id && !c.end; })[0] : null; }
+  function overnight(j) {
+    var c = myOpenClock(j);
+    if (!c || String(c.start).slice(0, 10) >= WS.day(0)) return '';
+    var d = String(c.start).slice(0, 10), st = String(c.start).slice(11, 16);
+    return '<div class="flagbox" id="fOvn" style="margin-bottom:14px"><b>Your clock on ' + esc((WS.vehicle(j.vehicleId) || {}).reg || j.no) + ' is still running from ' + esc(WS.dayName(d)) + ' at ' + esc(st) + '.</b>' +
+      '<div class="muted sm" style="margin:4px 0 8px">Put in the time you stopped that day, so the hours on the job are right.</div>' +
+      '<div class="inline" style="gap:8px;flex-wrap:wrap"><input class="in" type="time" id="fOvnT" value="' + esc(st > '17:00' ? st : '17:00') + '" style="max-width:140px">' +
+      '<button type="button" class="btn sm" id="fOvnGo">Stop it then</button></div></div>';
+  }
+  function wireOvernight() {
+    var b = $('fOvnGo'); if (!b) return;
+    b.onclick = function () {
+      var j = openJob(), c = myOpenClock(j); if (!c) { render(); return; }
+      var t = $('fOvnT').value || '17:00', end = String(c.start).slice(0, 10) + 'T' + t + ':00';
+      if (end <= String(c.start)) { WS.toast('That is before it started (' + String(c.start).slice(11, 16) + ').', 'bad'); return; }
+      c.end = end;
+      WS.audit(j, me.name, 'Clock left running: stopped at ' + t + ' on ' + WS.dateShort(String(c.start).slice(0, 10)));
+      WS.save(); WS.toast('Stopped at ' + t + '.', 'ok'); render();
+    };
+  }
   function jobRow(j) {
     var v = WS.vehicle(j.vehicleId) || {}, o = WS.operator(j.operatorId) || {};
     var running = (j.clockOns || []).filter(function (c) { return !c.end; })[0];
@@ -250,6 +288,7 @@
     if (cv) initPad(cv);
   }
   function wireJobs() {
+    wireOvernight();
     if ($('fMySig')) $('fMySig').onclick = mySignature;
     var nx = $('fNextOn');
     if (nx) nx.onclick = function () { var j = nextJob(); if (j) { jobId = j.id; clockOn(j); } };
@@ -317,7 +356,7 @@
       '<div class="card" hidden><h2>Photos</h2><div class="sep" style="margin:10px 0"></div>' + photos + '</div>' +
 
       '<div class="card"><h2>Notes</h2><div class="sep" style="margin:10px 0"></div>' +
-      '<div class="inline" style="align-items:flex-start"><textarea class="in" id="jNotes" placeholder="What you found, what you did">' + esc(j.fitterNotes || '') + '</textarea>' +
+      '<div class="inline" style="align-items:flex-start"><textarea class="in" id="jNotes" data-job="' + j.id + '" placeholder="What you found, what you did">' + esc(j.fitterNotes || '') + '</textarea>' +
       (WS.speechOk() ? '<button class="mic" id="jMic" title="Speak the note" aria-label="Speak the note">🎤</button>' : '') + '</div>' +
       '<button class="btn alt block" id="jSaveNotes" style="margin-top:10px">Save notes</button></div>' +
 
@@ -583,6 +622,8 @@
     });
     document.querySelectorAll('[data-rmpart]').forEach(function (b) {
       b.onclick = function () {
+        var p0 = j.parts[+b.dataset.rmpart];
+        if (!p0 || !confirm('Take ' + p0.name + ' off this job?')) return;
         var p = j.parts.splice(+b.dataset.rmpart, 1)[0];
         WS.audit(j, me.name, 'Removed part: ' + p.name);
         WS.save();
@@ -593,12 +634,16 @@
     if ($('jExtra')) $('jExtra').onclick = function () { raiseExtra(j); };
     if ($('jLib')) $('jLib').onclick = function () { library(j); };
     wireMic('jNotes', 'jMic');
-    $('jSaveNotes').onclick = function () {
-      j.fitterNotes = $('jNotes').value;
+    var saveNotes = function (quiet) {
+      var nv = $('jNotes') ? $('jNotes').value : '';
+      if (nv === (j.fitterNotes || '')) { if (!quiet) WS.toast('Notes saved.', 'ok'); return; }
+      j.fitterNotes = nv;
       WS.audit(j, me.name, 'Notes updated');
       WS.save();
-      WS.toast('Notes saved.', 'ok');
+      if (!quiet) WS.toast('Notes saved.', 'ok');
     };
+    $('jSaveNotes').onclick = function () { saveNotes(false); };
+    $('jNotes').onchange = function () { saveNotes(true); };   // saved when you leave the box, so nothing typed is lost
     var ph = $('jPhoto');
     if (ph) ph.onchange = function () {
       readPhoto(ph.files[0], function (url) {
@@ -620,6 +665,7 @@
      (the minute stamps used elsewhere would start it part way through the minute) */
   function clockStamp() { var d = new Date(); return WS.stampOf(d).slice(0, -2) + String(d.getSeconds()).padStart(2, '0'); }
   function clockOn(j) {
+    if ((j.clockOns || []).some(function (c) { return c.fitterId === me.id && !c.end; })) { render(); return; }   // already on it (a double tap)
     var prev = openJob();
     if (prev && prev.id !== j.id) {
       prev.clockOns.forEach(function (c) { if (c.fitterId === me.id && !c.end) c.end = clockStamp(); });
@@ -637,6 +683,7 @@
   }
 
   function clockOff(j) {
+    if (!(j.clockOns || []).some(function (c) { return c.fitterId === me.id && !c.end; })) { render(); return; }   // already paused (a double tap)
     j.clockOns.forEach(function (c) { if (c.fitterId === me.id && !c.end) c.end = clockStamp(); });
     WS.audit(j, me.name, 'Clocked off');
     WS.save();
@@ -813,8 +860,11 @@
       render();
       return;
     }
-    var undone = (j.tasks || []).filter(function (t) { return !t.done; }).length;
-    if (undone) (j.tasks || []).forEach(function (t) { t.done = true; });
+    var undone = (j.tasks || []).filter(function (t) { return !t.done; });
+    if (undone.length && !confirm(undone.length + ' not ticked yet:\n' + undone.slice(0, 8).map(function (t) { return '- ' + t.text; }).join('\n') + (undone.length > 8 ? '\n...' : '') + '\n\nAll done? They get ticked and it goes to QC.')) return;
+    if (undone.length) { undone.forEach(function (t) { t.done = true; }); WS.audit(j, me.name, 'Ticked ' + undone.length + ' left at Job done'); }
+    if (j.status === 'qc' || j.status === 'done') { view = 'jobs'; render(); return; }   // a double tap
+    j.clockOns = j.clockOns || [];
     j.clockOns.forEach(function (c) { if (c.fitterId === me.id && !c.end) c.end = clockStamp(); });
     j.status = 'qc';
     WS.audit(j, me.name, 'Job marked done, sent to QC');
