@@ -93,3 +93,28 @@ body.vdragging,body.vdragging *{cursor:grabbing !important}
 @media (max-width:1180px) and (min-width:701px){
   .vcal-week{grid-template-columns:repeat(7,minmax(150px,1fr));overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
 }
+
+/* ---------- vehicle calendar: customer filter, click a day to book in ---------- */
+.vcf{position:relative;display:inline-flex;align-items:center;gap:4px}
+.vcf-btn{display:inline-flex;align-items:center;gap:6px;max-width:300px}
+.vcf-btn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.vcf-btn .vcf-l{color:var(--muted);font-weight:600}
+.vcf-btn.on{border-color:var(--brand-ink);box-shadow:inset 0 0 0 1px var(--brand-ink)}
+.vcf-c{font-size:10px;color:var(--muted)}
+.vcf-x{border:0;background:transparent;color:var(--muted);font-size:20px;line-height:1;padding:2px 6px;border-radius:8px;cursor:pointer}
+.vcf-x:hover{color:var(--ink);background:var(--soft)}
+.vcf-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:40;width:min(340px,86vw);background:var(--card,var(--bg));border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:8px}
+.vcf-pop[hidden]{display:none}
+.vcf-list{max-height:320px;overflow-y:auto;margin-top:6px;display:flex;flex-direction:column;gap:1px}
+.vcf-o{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;border:0;background:transparent;color:var(--ink);padding:8px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px}
+.vcf-o span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.vcf-o em{font-style:normal;font-size:11.5px;color:var(--muted);flex:0 0 auto}
+.vcf-o.hi,.vcf-o:hover{background:var(--soft)}
+.vcf-o.sel{font-weight:700}
+.vcf-none{padding:10px;color:var(--muted);font-size:13px}
+.vfnote{margin-bottom:14px}
+.pjob.vfdim{opacity:.35}
+@media (hover:hover){
+  .vcal-grid .vc-day,.vcal-week .vw-col{cursor:pointer}
+  .vcal-grid .vc-day:hover,.vcal-week .vw-col:hover{background:var(--brand-l)}
+}

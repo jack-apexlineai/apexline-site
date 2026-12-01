@@ -26,7 +26,11 @@
     return '';
   };
 
-  O.openPlanner = function (iso) { O.planDay = WS.daysBetween(WS.day(0), iso); O.suggest = null; O.go('planner'); };
+  /* from the calendar: the planner keeps the calendar's customer filter (their jobs stand out) until you leave the planner */
+  O.openPlanner = function (iso) { O.planDay = WS.daysBetween(WS.day(0), iso); O.suggest = null; O.vcal.fromCal = true; O.go('planner'); };
+  var go0 = O.go;
+  O.go = WS.go = function (s) { if (s !== 'planner' && O.vcal) O.vcal.fromCal = false; return go0.apply(this, arguments); };
+  function planCust() { var c = O.vcal && O.vcal.fromCal && O.vcal.cust; return c && WS.operator(c) ? WS.operator(c) : null; }
 
   /* ---------------- a message with Undo ---------------- */
   function undoToast(msg, undo) {
@@ -288,12 +292,20 @@
   /* ---------------- the day planner links back ---------------- */
   var sp0 = S.planner, wp0 = W.planner;
   S.planner = function () {
-    var h = sp0.apply(this, arguments);
-    return h.replace('<button class="btn" id="pAuto">', '<button class="btn alt sm" id="pVcal">Vehicle calendar</button><button class="btn" id="pAuto">');
+    var h = sp0.apply(this, arguments), o = planCust();
+    h = h.replace('<button class="btn" id="pAuto">', '<button class="btn alt sm" id="pVcal">Vehicle calendar</button><button class="btn" id="pAuto">');
+    if (o) {
+      var note = '<div class="note vfnote" id="pVcf">Showing <b>' + esc(WS.shortName(o.name)) + '</b> from the vehicle calendar: their jobs stand out, everyone else is faded. ' +
+        '<button type="button" class="lnk" id="pVcfAll">Show everyone</button></div>', at = h.indexOf('<div class="grid g4"');
+      h = at >= 0 ? h.slice(0, at) + note + h.slice(at) : note + h;
+    }
+    return h;
   };
   W.planner = function () {
     if (wp0) wp0.apply(this, arguments);
-    var b = $('pVcal');
+    var b = $('pVcal'), o = planCust();
+    if (o) document.querySelectorAll('.pjob[data-job]').forEach(function (el) { var j = WS.job(el.dataset.job); if (j && !O.vcalJobOk(j)) el.classList.add('vfdim'); });
+    if ($('pVcfAll')) $('pVcfAll').onclick = function () { O.vcalSetCust(''); O.render(); };
     if (b) b.onclick = function () {
       var d = WS.day(O.planDay || 0);
       O.vcal.month = WS.monthStart(d); O.vcal.week = WS.weekStartOf(d);
