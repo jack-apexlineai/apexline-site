@@ -18,7 +18,7 @@
   /* collections kept one record per item; everything else is kept whole under its own name */
   var PER = ['operators', 'suppliers', 'vehicles', 'drivers', 'jobs', 'invoices', 'quotes', 'approvals', 'stock',
     'pos', 'bills', 'checks', 'campaigns', 'library', 'notifications', 'users', 'followUps', 'paySent',
-    'prices', 'customer_prices', 'chases', 'forms', 'bookings', 'templates', 'pinRequests', 'overrides'];
+    'prices', 'customer_prices', 'chases', 'forms', 'bookings', 'templates', 'pinRequests', 'overrides', 'xero_owed'];
   var NEWEST_FIRST = { notifications: 1, paySent: 1, chases: 1, overrides: 1 };
   var SKIP = { v: 1, rev: 1, seedDay: 1, seededAt: 1, template: 1, walkaround: 1 };
   var MONEY_SETTINGS = ['bank', 'xero'];
@@ -93,7 +93,7 @@
   NB.canWrite = function (c, id) {
     var u = myUser(); if (!u) return false;
     var p = u.perms || {}, own = !!u.owner;
-    if (c === 'overrides') return false;   // only the server writes the override log
+    if (c === 'overrides' || c === 'xero_owed') return false;   // only the server writes the override log and what Xero says is owed
     if (MONEY_C.indexOf(c) >= 0) return own || !!p.money;
     if (OWNER_PAY.indexOf(c) >= 0) return own;
     if (PAY_C.indexOf(c) >= 0) return own || !!p.pay || !!p.money;

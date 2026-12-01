@@ -169,9 +169,9 @@
   O.agedDebtCard = function () {
     var T = WS.day(0), rows = {}, list = [];
     var bands = [['Not due', -1e9, 0], ['1 to 30', 1, 30], ['31 to 60', 31, 60], ['61 to 90', 61, 90], ['Over 90', 91, 1e9]];
-    WS.state.invoices.filter(function (i) { return !i.paid; }).forEach(function (i) {
-      var k = i.operatorId || '', d = WS.daysBetween(i.due || i.date, T);
-      if (!rows[k]) { rows[k] = { op: WS.operator(k), b: [0, 0, 0, 0, 0], tot: 0 }; list.push(rows[k]); }
+    WS.state.invoices.filter(function (i) { return !i.paid; }).concat((WS.xeroOwed ? WS.xeroOwed() : [])).forEach(function (i) {   // with what is unpaid in Xero
+      var k = i.operatorId || (i.fromXero ? 'xero:' + String(i.contactName).toLowerCase() : ''), d = WS.daysBetween(i.due || i.date, T);
+      if (!rows[k]) { rows[k] = { op: WS.operator(i.operatorId), name: i.fromXero && !i.operatorId ? i.contactName : '', b: [0, 0, 0, 0, 0], tot: 0 }; list.push(rows[k]); }
       var owed = r2((+i.total || 0) - (+i.paidPart || 0));
       bands.forEach(function (b, ix) { if (d >= b[1] && d <= b[2]) rows[k].b[ix] += owed; });
       rows[k].tot += owed;
@@ -183,7 +183,7 @@
         '<th class="num">Total</th><th class="num hide-sm">Credit limit</th></tr></thead><tbody>' +
         list.map(function (r) {
           var lim = r.op && r.op.creditLimit ? +r.op.creditLimit : 0;
-          return '<tr><td class="b">' + esc(r.op ? r.op.name : 'No customer') + (r.op && r.op.onStop ? ' ' + pill('On stop', 'bad') : '') + '</td>' +
+          return '<tr><td class="b">' + esc(r.op ? r.op.name : r.name || 'No customer') + (r.name ? ' ' + pill('not matched', 'warn') : '') + (r.op && r.op.onStop ? ' ' + pill('On stop', 'bad') : '') + '</td>' +
             r.b.map(function (v, i) { return '<td class="num"' + (v && i >= 3 ? ' style="color:var(--bad);font-weight:700"' : '') + '>' + (v ? WS.money(v) : '-') + '</td>'; }).join('') +
             '<td class="num b">' + WS.money(r.tot) + '</td><td class="num hide-sm">' + (lim ? WS.money0(lim) + (r.tot > lim ? ' ' + pill('over', 'bad') : '') : '-') + '</td></tr>';
         }).join('') +

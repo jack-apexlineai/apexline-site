@@ -21,7 +21,7 @@
       alerts.unshift({ t: WS.bookingLine(j), go: 'vcal', cls: 'go' });
     });
     if (O.followUpAlerts) O.followUpAlerts().forEach(function (a) { alerts.unshift(a); });
-    if (!WS.xeroOk()) alerts.push({ t: WS.XERO_NOTE || 'Use Export CSV for Xero on Invoices', go: 'money', cls: 'go' });
+    if (!WS.XERO_LINK && !WS.xeroOk()) alerts.push({ t: WS.XERO_NOTE || 'Use Export CSV for Xero on Invoices', go: 'money', cls: 'go' });
     return alerts;
   };
 

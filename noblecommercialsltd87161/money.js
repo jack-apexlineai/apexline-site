@@ -95,7 +95,7 @@
     var paidIn = inv.filter(function (i) { return i.paid && inMonth(i.paid); });
     var billM = bl.filter(function (b) { return inMonth(b.date); });
     var paidOut = bl.filter(function (b) { return b.paid && inMonth(b.paid); });
-    var owedUs = inv.filter(function (i) { return !i.paid; }).sort(byDue);
+    var owedUs = inv.filter(function (i) { return !i.paid; }).concat((WS.xeroOwed ? WS.xeroOwed() : [])).sort(byDue);   // with what is unpaid in Xero
     var owedUsLate = owedUs.filter(overdue);
     var owedBy = bl.filter(function (b) { return !b.paid; }).sort(byDue);
     var owedByLate = owedBy.filter(overdue);
@@ -135,6 +135,7 @@
       (owedUs.length ? '<div class="tablewrap"><table class="tbl"><tbody>' +
         owedUs.slice(0, 6).map(function (i) {
           var o = WS.operator(i.operatorId);
+          if (i.fromXero) return '<tr><td>' + esc(WS.owedName(i)) + '<div class="muted sm">' + esc(i.no) + WS.fromXeroPill(i) + '</div></td><td class="num b">' + WS.money(i.total) + '<div>' + dueTag(i) + '</div></td></tr>';
           return '<tr class="click" data-minv="' + i.id + '"><td>' + esc(o ? o.name : '') + '<div class="muted sm">' + esc(i.no) + '</div></td>' +
             '<td class="num b">' + WS.money(i.total) + '<div>' + dueTag(i) + '</div></td></tr>';
         }).join('') + '</tbody></table></div>' : empty('Every invoice is paid.')) +
@@ -161,13 +162,13 @@
   function daysLate(i) { return WS.daysBetween(i.due, WS.day(0)); }
   function lastChase(i) { var c = i.chases || []; return c.length ? c[c.length - 1] : null; }
   function creditScreen() {
-    var unpaid = WS.state.invoices.filter(function (i) { return !i.paid; }).sort(byDue);
+    var unpaid = WS.state.invoices.filter(function (i) { return !i.paid; }).concat((WS.xeroOwed ? WS.xeroOwed() : [])).sort(byDue);   // with what is unpaid in Xero
     var late = unpaid.filter(overdue);
     var chasedToday = unpaid.filter(function (i) { var c = lastChase(i); return c && String(c.at).slice(0, 10) === WS.day(0); });
     var by = {}, who = [];
     unpaid.forEach(function (i) {
-      var k = i.operatorId || '';
-      if (!by[k]) { by[k] = { op: WS.operator(k), owed: 0, late: 0, n: 0, oldest: 0 }; who.push(by[k]); }
+      var k = i.operatorId || (i.fromXero ? 'xero:' + String(i.contactName).toLowerCase() : '');
+      if (!by[k]) { by[k] = { op: WS.operator(i.operatorId), name: i.fromXero && !i.operatorId ? i.contactName : '', owed: 0, late: 0, n: 0, oldest: 0 }; who.push(by[k]); }
       by[k].owed += i.total; by[k].n++;
       if (overdue(i)) { by[k].late += i.total; by[k].oldest = Math.max(by[k].oldest, daysLate(i)); }
     });
@@ -184,7 +185,7 @@
       '<div class="card"><div class="ch"><h2>Who owes what</h2></div>' +
       (who.length ? '<div class="tablewrap"><table class="tbl fitsm" id="ccWho"><thead><tr><th>Customer</th><th class="num hide-sm">Invoices</th><th class="num">Owed</th><th class="num">Overdue</th><th class="num hide-sm">Oldest</th></tr></thead><tbody>' +
         who.map(function (w) {
-          return '<tr><td class="b">' + esc(w.op ? w.op.name : 'No customer') + '</td><td class="num hide-sm">' + w.n + '</td>' +
+          return '<tr><td class="b">' + esc(w.op ? w.op.name : w.name || 'No customer') + (w.name ? ' <span class="pill warn">not matched</span>' : '') + '</td><td class="num hide-sm">' + w.n + '</td>' +
             '<td class="num b">' + WS.money(r2(w.owed)) + '</td>' +
             '<td class="num"' + (w.late ? ' style="color:var(--bad);font-weight:700"' : '') + '>' + (w.late ? WS.money(r2(w.late)) : '-') + '</td>' +
             '<td class="num hide-sm">' + (w.oldest ? n(w.oldest, 'day', 'days') : '-') + '</td></tr>';
@@ -194,6 +195,10 @@
       (unpaid.length ? '<div class="tablewrap"><table class="tbl fitsm" id="ccInv"><thead><tr><th>Customer</th><th class="hide-sm">Invoice</th><th class="hide-sm">Due</th><th>Days overdue</th><th class="num">Amount</th><th></th></tr></thead><tbody>' +
         unpaid.map(function (i) {
           var o = WS.operator(i.operatorId), d = daysLate(i), c = lastChase(i);
+          if (i.fromXero) return '<tr><td class="b">' + esc(WS.owedName(i)) + '<div class="only-sm">' + esc(i.no) + WS.fromXeroPill(i) + '</div></td>' +
+            '<td class="hide-sm">' + esc(i.no) + WS.fromXeroPill(i) + '</td><td class="hide-sm">' + esc(WS.dateShort(i.due)) + '</td>' +
+            '<td>' + (d > 0 ? pill(n(d, 'day', 'days') + ' overdue', 'bad') : pill(d === 0 ? 'due today' : 'due in ' + n(-d, 'day', 'days'), d >= -7 ? 'warn' : '')) + '</td>' +
+            '<td class="num b">' + WS.money(i.total) + '</td><td class="num"><button class="btn sm" data-ccxchase="' + esc(i.id) + '">Chase</button></td></tr>';
           var link = '<button type="button" class="linkbtn" data-ccview="' + i.id + '" style="background:none;border:0;padding:0;font:inherit;font-weight:500;color:var(--brand-ink);cursor:pointer;text-decoration:underline;text-underline-offset:2px">' + esc(i.no) + '</button>';
           return '<tr data-cc="' + i.id + '"><td class="b">' + esc(o ? o.name : '') + '<div class="only-sm">' + link + '</div></td>' +
             '<td class="hide-sm">' + link + '</td>' +
@@ -202,9 +207,13 @@
             (c ? '<div class="muted sm" style="margin-top:4px">Reminder sent <span data-ago="' + esc(c.at) + '">' + esc(WS.agoText(c.at)) + '</span>' + ((i.chases || []).length > 1 ? ' (' + i.chases.length + ' sent)' : '') + '</div>' : '') + '</td>' +
             '<td class="num b">' + WS.money(i.total) + '</td>' +
             '<td class="num"><button class="btn sm" data-ccchase="' + i.id + '">Chase</button></td></tr>';
-        }).join('') + '</tbody></table></div>' : empty('Every invoice is paid.')) + '</div>';
+        }).join('') + '</tbody></table></div>' : empty('Every invoice is paid.')) + '</div>' +
+      (O.xeroUnmatchedCard ? O.xeroUnmatchedCard() : '');
   }
   function wireCredit() {
+    document.querySelectorAll('[data-ccxchase]').forEach(function (b) {
+      b.onclick = function () { var x = WS.xeroOwed().filter(function (y) { return y.id === b.dataset.ccxchase; })[0]; if (x) O.chaseXero(x); };
+    });
     document.querySelectorAll('[data-ccview]').forEach(function (b) { b.onclick = function () { O.invoiceView(b.dataset.ccview); }; });
     document.querySelectorAll('[data-ccchase]').forEach(function (b) {
       b.onclick = function () {

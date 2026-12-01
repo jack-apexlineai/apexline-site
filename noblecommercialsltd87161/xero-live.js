@@ -8,6 +8,7 @@
   if (!window.NB || !(WS.XERO_LINK || window.NB_XERO_TEST)) return;
   var $ = WS.$, esc = WS.esc, O = WS.O, S = O.SCREENS, W = O.WIRE;
   WS.XERO_LINK = true;
+  WS.XERO_NOTE = 'Xero is linked. Only people with See money or Send to Xero see its details.';   // the old "being set up" note is gone for good
   var X = { st: null, at: 0, busy: false };
   function can() { return WS.can ? WS.can('xero') || WS.can('money') : true; }
   function call(action, extra) {
@@ -113,6 +114,14 @@
     }
   }
   W.settings = function () { if (w0) w0.apply(this, arguments); wireCard(); };
+  /* Home: a nudge only when the link needs someone (not connected, or Xero wants it connected again) */
+  var na0 = O.needsAlerts;
+  if (na0) O.needsAlerts = function () {
+    var a = na0.apply(this, arguments);
+    if (can() && X.st && X.st.ok && !X.st.connected) a.push({ t: X.st.status === 'needs_reconnect' ? 'Xero needs connecting again: Settings, Accounts: Xero' : 'Xero is not connected: Settings, Accounts: Xero', go: 'settings', cls: 'warn' });
+    return a;
+  };
+  if (can()) refresh(false);
   installMoney();
   }
 

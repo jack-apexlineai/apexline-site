@@ -56,7 +56,9 @@
     var jobs = st.jobs.filter(function (j) { return j.operatorId === id; });
     var open = jobs.filter(function (j) { return WS.OPEN_STATUSES.indexOf(j.status) >= 0; }).sort(function (a, b) { return a.date.localeCompare(b.date); });
     var recent = jobs.filter(function (j) { return j.status === 'done'; }).sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 8);
-    var inv = st.invoices.filter(function (i) { return i.operatorId === id; }).sort(function (a, b) { return b.date.localeCompare(a.date); });
+    var inv = st.invoices.filter(function (i) { return i.operatorId === id; })
+      .concat((WS.xeroOwed ? WS.xeroOwed() : []).filter(function (x) { return x.operatorId === id; }))   // with what is unpaid in Xero
+      .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
     var ests = jobs.filter(function (j) { return j.estimate && WS.notStarted(j) && j.status !== 'done'; });
     var appr = st.approvals.filter(function (a) { return a.operatorId === id && a.status === 'Sent'; });
     var books = WS.portalBookings ? WS.portalBookings().filter(function (j) { return j.operatorId === id && j.date >= T; }) : [];
@@ -94,7 +96,7 @@
       '<div class="card"><div class="ch"><h2>Invoices</h2><div class="sp"><span class="muted sm">' + inv.length + '</span></div></div><div class="tablewrap"><table class="tbl"><thead><tr><th>Invoice</th><th>Date</th><th class="num">Total</th><th>Paid</th></tr></thead><tbody>' +
       inv.map(function (i) {
         var over = !i.paid && i.due < T ? WS.daysBetween(i.due, T) : 0;
-        return '<tr class="click" data-cinv="' + i.id + '"><td>' + esc(i.no) + '</td><td>' + esc(WS.dateShort(i.date)) + '</td><td class="num">' + WS.money(i.total) + '</td>' +
+        return '<tr' + (i.fromXero ? '' : ' class="click" data-cinv="' + i.id + '"') + '><td>' + esc(i.no) + (WS.fromXeroPill ? WS.fromXeroPill(i) : '') + '</td><td>' + esc(WS.dateShort(i.date)) + '</td><td class="num">' + WS.money(i.total) + '</td>' +
           '<td>' + esc(i.paid ? 'Paid ' + WS.dateShort(String(i.paid).slice(0, 10)) : over ? 'Unpaid, ' + over + ' day' + (over === 1 ? '' : 's') + ' past due' : 'Unpaid, due ' + WS.dateShort(i.due)) + '</td></tr>';
       }).join('') + '</tbody></table></div></div>';
   }
