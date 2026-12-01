@@ -279,3 +279,6 @@
 .cs-ol{margin:0 0 10px;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
 @media (max-width:1250px){.md-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.md-hero{grid-template-columns:1fr}.cs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px){.md-grid,.md-top{grid-template-columns:1fr}.md-hs{grid-template-columns:1fr 1fr}.md-big{font-size:36px}.md-head h2{font-size:26px}.cs-grid{grid-template-columns:1fr}.rv-grid{grid-template-columns:1fr}}
+
+/* sentinel: x-md.js checks this, so a browser holding an old copy of this file reloads it */
+:root{--eco-css:20261202}

@@ -11,8 +11,9 @@
     function lines() {
       if (window.ECOMD && window.ECOSTAFF && window.ECOSTAFF.as() === 'ben') {   /* the MD gets the business, not the inbox */
         var M = window.ECOMD.figures(), d0 = M.prev ? M.cur.s.rev - M.prev.st.rev : 0, rv = window.ECOMD.reviews().filter(function (r) { return r.st === 'waiting'; }).length;
-        return [['trending-up', '<b>' + money(M.cur.s.rev) + '</b> in ' + M.cur.long + ' so far, <b>' + money(Math.abs(d0)) + '</b> ' + (d0 >= 0 ? 'ahead of' : 'behind') + ' ' + (M.prev ? M.prev.long : 'last month') + '.'],
-          ['target', 'Heading for <b>' + money(M.f.est) + '</b> against a target of ' + money(M.target) + '.'],
+        var d3 = M.r30.rev - M.p30.rev;
+        return [['trending-up', '<b>' + money(M.r30.rev) + '</b> in the last 30 days, <b>' + money(Math.abs(d3)) + '</b> ' + (d3 >= 0 ? 'up on' : 'down on') + ' the 30 days before.'],
+          ['target', M.cur.long + ' heading for <b>' + money(M.monthEst) + '</b> at the current pace, target ' + money(M.target) + '.'],
           ['pound', '<b>' + money(M.overdue) + '</b> overdue. The chases are written.'],
           ['check', '<b>' + rv + '</b> ' + plural(rv, 'thing', 'things') + ' from the team for your review.']];
       }

@@ -24,7 +24,8 @@
       var L = UI.VIEWS, byK = {}; L.forEach(function (v) { byK[v.k] = v; });
       var out = [];
       ORDER.forEach(function (o) { var v = byK[o[0]]; if (!v) return; if (o[1]) v.g = o[1]; if (o[2]) v.n = o[2]; v.hide = false; out.push(v); delete byK[o[0]]; });
-      Object.keys(byK).forEach(function (k) { var v = byK[k]; if (HIDE[k]) v.hide = true; out.push(v); });
+      /* a page this list doesn't know goes in with the rest of its group, never on its own at the bottom (that drew a second WORK heading) */
+      Object.keys(byK).forEach(function (k) { var v = byK[k], at = -1; if (HIDE[k]) v.hide = true; out.forEach(function (x, i) { if (v.g && x.g === v.g) at = i; }); if (at >= 0) out.splice(at + 1, 0, v); else out.push(v); });
       L.length = 0; out.forEach(function (v) { L.push(v); });
     }
     arrange();

@@ -76,3 +76,5 @@
 @keyframes cvn{from{opacity:0;transform:translateY(-14px) scale(.96)}}
 @media (max-width:1180px){.cv-people{grid-template-columns:repeat(3,minmax(0,1fr))}.cv-grid{grid-template-columns:1fr}}
 @media (max-width:640px){.cv-people{grid-template-columns:1fr 1fr}.cv-q{grid-template-columns:28px minmax(0,1fr)}.cv-qr{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center}.cv-phone{right:12px;top:70px;transform:scale(.85);transform-origin:top right}.cv-go{margin-left:0}}
+
+:root{--cover-css:20261202}
