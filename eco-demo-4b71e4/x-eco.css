@@ -422,4 +422,4 @@
 @media (max-width:900px){.ap-g{grid-template-columns:1fr}.ap-trw{margin-left:0}}
 @media (max-width:560px){.ap-m{grid-template-columns:1fr 1fr}.ap-lg{grid-template-columns:40px 1fr}.ap-lg .tag{display:none}.ap-phone .ap-ph{width:270px;height:540px}}
 @media (prefers-color-scheme:dark){.ap-today{background:linear-gradient(120deg,rgba(140,110,240,.16),rgba(236,72,153,.1))}}
-:root{--eco-css:20261206}
+:root{--eco-css:20261207}
