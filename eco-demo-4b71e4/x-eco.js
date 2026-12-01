@@ -53,19 +53,25 @@
     /* the stopwatch: from opening an order to it being placed (partner booked, customer told, invoice raised), timed for real on screen */
     var A = UI.A, t0 = 0;
     ['newOrder'].forEach(function (k) { var f = A[k]; if (f) A[k] = function () { t0 = Date.now(); return f.apply(this, arguments); }; });
-    if (V2.x && V2.x.order) { var xo = V2.x.order; V2.x.order = function () { t0 = Date.now(); return xo.apply(this, arguments); }; }
+    if (V2.x && V2.x.order) { var xo = V2.x.order; V2.x.order = function () { if (!window.ECOSW.hold) t0 = Date.now(); return xo.apply(this, arguments); }; }
+    window.ECOSW = { hold: false, start: function () { t0 = Date.now(); } };   /* Quick order (x-quick.js) starts the clock when it opens */
     var place = A.ordPlace;
     if (place) A.ordPlace = function () {
       var before = CS.S.jobs.length, started = t0, out = place.apply(this, arguments), nj = CS.S.jobs.length > before ? CS.S.jobs[CS.S.jobs.length - 1] : null;
-      if (nj && started) { t0 = 0; stopwatch(Math.max(1, Math.round((Date.now() - started) / 1000)), nj); }
+      if (nj && started) {
+        t0 = 0; var ms = Math.max(100, Date.now() - started); window.ECOSW.last = ms; stopwatch(ms, nj);
+        /* the big number on the Order placed card */
+        var dc = document.querySelector('#layer .donecard'), s1 = ms / 1000;
+        if (dc && !dc.querySelector('.sw-big')) { var bg = document.createElement('div'); bg.className = 'sw-big'; bg.innerHTML = '<small>Order placed in</small><b>' + (s1 < 60 ? (Math.round(s1 * 10) / 10).toFixed(1) + ' seconds' : Math.floor(s1 / 60) + ' min ' + Math.round(s1 % 60) + ' s') + '</b>'; dc.insertBefore(bg, dc.firstChild); }
+      }
       return out;
     };
     function stopwatch(sec, j) {
       try {
         var old = document.getElementById('ecoSw'); if (old) old.remove();
-        var c = CS.cust(j.cust) || {}, su = CS.sup(j.sup) || {}, mm = Math.floor(sec / 60), ss = sec % 60;
+        var c = CS.cust(j.cust) || {}, su = CS.sup(j.sup) || {}, s1 = sec / 1000, mm = Math.floor(s1 / 60), ss = Math.round(s1 % 60), shown = s1 < 60 ? (Math.round(s1 * 10) / 10).toFixed(1) + '<i> seconds</i>' : mm + ':' + (ss < 10 ? '0' : '') + ss;
         var d = document.createElement('div'); d.id = 'ecoSw'; d.className = 'eco-sw'; d.setAttribute('role', 'status');
-        d.innerHTML = '<div class="sw-t"><small>Order in to booked</small><b>' + mm + ':' + (ss < 10 ? '0' : '') + ss + '</b></div><ul>' +
+        d.innerHTML = '<div class="sw-t"><small>Order placed in</small><b>' + shown + '</b></div><ul>' +
           '<li>' + ic('check') + h(su.name || 'Partner') + ' booked</li><li>' + ic('check') + h((c.first || c.name || 'Customer')) + ' sent the confirmation</li><li>' + ic('check') + 'Invoice raised</li></ul>' +
           '<button class="sw-x" data-act="ecoSwClose" aria-label="Close">' + ic('x') + '</button>';
         document.body.appendChild(d);
