@@ -21,7 +21,7 @@
     'prices', 'customer_prices', 'chases', 'forms', 'bookings', 'templates', 'pinRequests', 'overrides', 'xero_owed'];
   var NEWEST_FIRST = { notifications: 1, paySent: 1, chases: 1, overrides: 1 };
   var SKIP = { v: 1, rev: 1, seedDay: 1, seededAt: 1, template: 1, walkaround: 1 };
-  var MONEY_SETTINGS = ['bank', 'xero'];
+  var MONEY_SETTINGS = ['bank', 'xero', 'overheads'];   // overheads: typed in on Business, See money only
   var PAY_FIELDS = ['payType', 'payRate', 'costRate', 'otRate', 'holidayRate', 'sickPay'];
   var USER_SECRET = ['pin', 'secret', 'startPin'];
 
