@@ -58,7 +58,7 @@
     var place = A.ordPlace;
     if (place) A.ordPlace = function () {
       var before = CS.S.jobs.length, started = t0, out = place.apply(this, arguments), nj = CS.S.jobs.length > before ? CS.S.jobs[CS.S.jobs.length - 1] : null;
-      if (nj && started) {
+      if (nj && started && !window.ECOSW.hold) {
         t0 = 0; var ms = Math.max(100, Date.now() - started); window.ECOSW.last = ms; stopwatch(ms, nj);
         /* the big number on the Order placed card */
         var dc = document.querySelector('#layer .donecard'), s1 = ms / 1000;
