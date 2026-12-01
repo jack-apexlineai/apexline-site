@@ -1,6 +1,6 @@
 /* Pay is the owner's alone. Nobody else's device gets any pay data (the database refuses it and live.js clears
-   any old copy). Even for the owner, rates, wages and pay show blurred until he clicks one, or Show pay, and types
-   his own PIN (checked by the database, 5 wrong goes locks it for 15 minutes like signing in). It blurs again after
+   any old copy). Even for the owner, rates, wages and pay show blurred until the owner clicks one, or Show pay, and types
+   their own PIN (checked by the database, 5 wrong goes locks it for 15 minutes like signing in). It blurs again after
    2 minutes without touching it, on leaving the screen, or when the app goes into the background.
    WS.payV(html) wraps one figure; class "payv" blurs any element; a "payzone" blurs every figure inside it.
    Loaded early; the screen change hook goes in as the app starts. */
@@ -26,7 +26,7 @@
     if (!noRender && O.render && O.screen) O.render();
     if (quiet) WS.toast('Pay is hidden again.', 'ok');
   };
-  /* the owner types his own PIN; then fn runs */
+  /* the owner types their own PIN; then fn runs */
   O.payUnlock = function (fn) {
     if (WS.payOpen()) { touch(); if (fn) fn(); return; }
     if (!WS.isOwner()) { WS.toast('Pay is only for the owner.', 'bad'); return; }

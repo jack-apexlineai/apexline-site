@@ -676,14 +676,13 @@ WS.channels = function () {
 };
 
 /* ---------- Xero ----------
-   There is no real Xero link yet: it is being set up with ApexLine. Until it exists nothing can look connected,
-   nothing can be pushed, and no invoice is ever marked as sent to Xero except by the CSV export.
-   WS.XERO_LINK stays false until the real link (OAuth on the workshop's own server) is built and tested. */
+   The fallbacks below never look connected and never push. With WS.XERO_LINK true, xero-live.js and the "xero" function
+   on the workshop's own server take over (the real link, drafts by default); false puts these safe fallbacks back. */
 /* George's drivers are his customers' drivers: they do their walkaround checks with their own firms (17 Nov call), so the
    driver check parts are hidden on his system. The code stays, so it can come back (say on a customer portal). */
 WS.DRIVER_CHECKS = false;
-WS.XERO_LINK = false;
-WS.PORTAL_LIVE = false;   // the real customer portal (portal.html, portal-office.js, the portal_* server functions) is built and switched off until tested   // the real link (xero-live.js and the "xero" function) is built and switched off until Jack's Xero app is in
+WS.XERO_LINK = true;
+WS.PORTAL_LIVE = false;   // the real customer portal (portal.html, portal-office.js, the portal_* server functions) is built and switched off until tested
 WS.XERO_NOTE = 'Xero link: being set up with ApexLine. Use Export CSV for Xero in the meantime.';
 WS.xeroOk = function () { return false; };
 WS.xeroKeyLooksRight = function (k) { return /^[A-Za-z0-9._-]{24,}$/.test(String(k || '').trim()); };
