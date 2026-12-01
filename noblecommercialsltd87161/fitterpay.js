@@ -295,7 +295,8 @@
     });
   };
 
-  /* ---------------- pay rates ---------------- */
+  /* ---------------- pay rates (a fitter with no rate yet shows an empty box, never a made up number) ---------------- */
+  O.payRatesModal = function () { ratesModal(); };
   function ratesModal() {
     var fs = WS.state.settings.fitters;
     O.modal('Pay rates',
@@ -308,7 +309,7 @@
           '<label class="f" style="flex:1 1 120px"><span class="lb">Paid by</span><select class="in" data-prt="' + f.id + '">' +
           '<option value="hour"' + (p.type === 'hour' ? ' selected' : '') + '>The hour</option>' +
           '<option value="day"' + (p.type === 'day' ? ' selected' : '') + '>The day</option></select></label>' +
-          '<label class="f" style="flex:1 1 110px"><span class="lb">Rate £</span><input class="in" type="number" step="0.01" min="0" data-prr="' + f.id + '" value="' + f2(p.rate) + '"></label></div>';
+          '<label class="f" style="flex:1 1 110px"><span class="lb">Rate £</span><input class="in" type="number" step="0.01" min="0" data-prr="' + f.id + '" value="' + (+f.payRate > 0 ? f2(f.payRate) : '') + '" placeholder="Add pay rate"></label></div>';
       }).join(''),
       'Save the rates', function (mask) {
         var bad = [];

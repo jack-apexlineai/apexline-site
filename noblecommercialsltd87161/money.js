@@ -31,7 +31,8 @@
   function n(k, one, many) { return k + ' ' + (k === 1 ? one : many); }
 
   /* ---------------- which view ---------------- */
-  function okView(v) { return VIEWS.some(function (x) { return x[0] === v; }); }
+  function seeView(x) { return x[0] !== 'profit' || !WS.can || WS.can('money'); }   // Profit per fitter: See money only
+  function okView(v) { return VIEWS.some(function (x) { return x[0] === v && seeView(x); }); }
   O.getMoneyView = function () {
     var v = '';
     try { v = localStorage.getItem(VKEY) || ''; } catch (e) { }
@@ -48,7 +49,7 @@
       '<div style="min-width:0"><div class="b">Money</div>' +
       '<div class="muted sm">Money in, money out, what is owed both ways and what the fitters are paid</div></div>' +
       '<label class="mpick"><span class="lb">View</span><select class="in" id="mView" aria-label="View">' +
-      VIEWS.map(function (x) {
+      VIEWS.filter(seeView).map(function (x) {
         return '<option value="' + x[0] + '"' + (x[0] === v ? ' selected' : '') + '>' + esc(x[1]) + '</option>';
       }).join('') + '</select></label></div>';
   }
