@@ -250,7 +250,7 @@
     if (tooSoon('back')) return;
     var f = myFitter(), e = myDay(); if (!e) return;
     var a = endStatus(e, clockStamp());
-    if (a) { e.resume = a.job || ''; saveDay(f); WS.toast('Back to work.', 'ok'); }
+    if (a) { e.resume = a.job || ''; resumeAt = Date.now(); saveDay(f); WS.toast('Back to work.', 'ok'); }
     render();
   }
   function dayOff() {
@@ -299,7 +299,11 @@
     if ($('fDayOn')) $('fDayOn').onclick = function () { dayOn(clockStamp()); saveDay(myFitter()); WS.toast('Clocked on. Morning ' + me.name.split(' ')[0] + '.', 'ok'); render(); };
     if ($('fDayOff')) $('fDayOff').onclick = dayOff;
     if ($('fDayBack')) $('fDayBack').onclick = backToWork;
-    if ($('fDayResume')) $('fDayResume').onclick = function (ev) { ev.stopPropagation(); var j = WS.job(this.dataset.resume); if (j) { jobId = j.id; clockOn(j); } };
+    if ($('fDayResume')) $('fDayResume').onclick = function (ev) {
+      ev.stopPropagation();
+      if (Date.now() - resumeAt < 600) return;   // it appears in the spot Back to work was: a double tap on Back to work is not a Carry on
+      var j = WS.job(this.dataset.resume); if (j) { jobId = j.id; clockOn(j); }
+    };
     document.querySelectorAll('[data-dayk]').forEach(function (b) {
       b.onclick = function () {
         var k = b.dataset.dayk;
@@ -337,7 +341,7 @@
       if (end <= String(c.start)) end = WS.iso(new Date(WS.parse(d0).getTime() + 864e5)) + 'T' + t + ':00';   // earlier than the start: after midnight, the next morning
       if (new Date(end).getTime() > Date.now()) { WS.toast('That time has not happened yet.', 'bad'); return; }
       var hrs = (new Date(end).getTime() - new Date(c.start).getTime()) / 3600000;
-      if (hrs > 12 && !confirm('That makes ' + (Math.round(hrs * 10) / 10) + ' hours on this job, stopped at ' + t + ' on ' + WS.dayName(end.slice(0, 10)) + '. Is that right?')) return;
+      if (hrs > 12 && !confirm('That makes ' + (Math.round(hrs * 10) / 10) + ' hours on this job, stopped at ' + t + ' on ' + WS.dayName(end.slice(0, 10)).replace(/^(Today|Yesterday)$/, function (w) { return w.toLowerCase(); }) + '. Is that right?')) return;
       c.end = end;
       WS.audit(j, me.name, 'Clock left running: stopped at ' + t + ' on ' + WS.dateShort(String(c.start).slice(0, 10)));
       WS.save(); WS.toast('Stopped at ' + t + '.', 'ok'); render();
@@ -791,7 +795,7 @@
   /* clock ons are stamped to the second, so a job just started reads 00:00:00 and counts up
      (the minute stamps used elsewhere would start it part way through the minute) */
   function clockStamp() { var d = new Date(); return WS.stampOf(d).slice(0, -2) + String(d.getSeconds()).padStart(2, '0'); }
-  var lastFlip = {};
+  var lastFlip = {}, resumeAt = 0;
   /* a double or triple tap on the SAME button is ignored for a second; a different button always works
      (Start and Pause are the same button on screen, so they share one key per job) */
   function tooSoon(k) { k = k || 'x'; var n = Date.now(); if (n - (lastFlip[k] || 0) < 1000) return true; lastFlip[k] = n; return false; }
@@ -1434,6 +1438,7 @@
         if (raw !== '' && (isNaN(n) || n < 0 || n > 100)) { WS.toast('Brake figures are 0 to 100%.', 'bad'); this.value = i.brake[x[1]]; return; }
         i.brake[x[1]] = raw === '' ? '' : Math.round(n);   // 0 is kept as 0
         delete i.brake.lowReason;   // new figures: any reason given for low ones is asked again
+        delete whyDraft[j.id];
         save('Brake figures recorded');
         // in place, no redraw: a redraw as the box loses focus swallowed the next tap (Secondary, Parking, Complete)
         var m = brakeMins(i);
@@ -1535,13 +1540,15 @@
       (i.brake.lowReason ? '<div class="muted sm">Reason given: ' + esc(i.brake.lowReason) + '</div>' : '') + '</div>';
   }
   /* shown above the signatures: what is not rectified, and the brake reason, so nobody signs blind */
+  var whyDraft = {};   // the brake reason being typed, per job, kept across redraws
+  document.addEventListener('input', function (e) { if (e.target && e.target.id === 'bWhy' && jobId) whyDraft[jobId] = e.target.value; });
   function preSignHtml(j) {
     var i = j.inspection, out = '', open = openDefects(i), vv = WS.vehicle(j.vehicleId) || {}, low = brakeLow(i);
     if (open.length) out += '<div class="flagbox" style="margin-bottom:10px"><b>Not rectified:</b> ' + esc(open.join(', ')) + '. ' +
       (vv.vor ? '<b>The vehicle is off the road, so this sheet locks as NOT roadworthy.</b>' : 'Put who fixed it and when, or report the vehicle Off the road (then it locks as NOT roadworthy).') + '</div>';
     if (low.length) out += '<div class="flagbox" style="margin-bottom:10px"><b>Brakes below the minimum:</b> ' + esc(low.join(', ')) + '.' +
       (i.brake.lowReason ? '<div class="muted sm">Reason: ' + esc(i.brake.lowReason) + '</div>'
-        : '<label class="f" style="margin:8px 0 0"><span class="lb">Reason it is being signed off</span><textarea class="in" id="bWhy" rows="2" placeholder="For example: retested on the rollers, printout attached"></textarea></label>') + '</div>';
+        : '<label class="f" style="margin:8px 0 0"><span class="lb">Reason it is being signed off</span><textarea class="in" id="bWhy" rows="2" placeholder="For example: retested on the rollers, printout attached">' + esc(whyDraft[j.id] || '') + '</textarea></label>') + '</div>';
     return out;
   }
   function brakeLow(i) {
@@ -1626,7 +1633,7 @@
       i.axleNAReason = why0.trim(); WS.audit(j, me.name, 'No tyre readings (every axle N/A): ' + why0.trim());
     }
     var low = brakeLow(i);
-    var typed = $('bWhy') ? String($('bWhy').value || '').trim() : '';
+    var typed = String(($('bWhy') ? $('bWhy').value : '') || whyDraft[j.id] || '').trim();
     if (low.length && !i.brake.lowReason && typed) { i.brake.lowReason = typed; i.brake.lowBy = me.name; i.brake.lowAt = WS.nowStamp(); WS.audit(j, me.name, 'Brakes below the minimum (' + low.join(', ') + ') signed off: ' + typed); }
     if (low.length && !i.brake.lowReason) {
       var why = window.prompt('Brakes below the legal minimum: ' + low.join(', ') + '.\nWhy is it being signed off? (for example: retested on the rollers, printout attached)');
