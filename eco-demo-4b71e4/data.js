@@ -179,7 +179,7 @@
     { id: 'INV-52203', cust: 'c5', amount: 425, issued: -6, due: 24, status: 'unpaid', jobs: ['ECO-29036'] },
     { id: 'INV-52204', cust: 'c3', amount: 12340, issued: -42, due: -12, status: 'unpaid', jobs: [] },
     { id: 'INV-52205', cust: 'c4', amount: 2190, issued: -15, due: -15, status: 'paid', paidDay: -15, jobs: [] },
-    { id: 'INV-52206', cust: 'c6', amount: 1940, issued: -14, due: 16, status: 'unpaid', jobs: ['ECO-29032', 'ECO-29035', 'ECO-29034'] },
+    { id: 'INV-52206', cust: 'c6', amount: 1940, issued: -34, due: -4, status: 'unpaid', jobs: ['ECO-29032', 'ECO-29035', 'ECO-29034'] },
     { id: 'INV-52207', cust: 'c2', amount: 7704, issued: -25, due: 5, status: 'unpaid', jobs: [] },
     { id: 'INV-52208', cust: 'c7', amount: 9600, issued: -35, due: -5, status: 'unpaid', jobs: [] },
     { id: 'INV-52209', cust: 'c1', amount: 11850, issued: -10, due: 20, status: 'unpaid', jobs: [] },
