@@ -1495,3 +1495,9 @@ body.ask-open .toasts{right:calc(min(430px,100vw) + 18px)}
 .sched-row{display:flex;align-items:center;gap:10px}
 
 .vchip.sch{border-style:dashed;opacity:.92}
+
+/* date and time boxes fit their card on every phone (iPhone Safari gives them a fixed minimum width otherwise) */
+.in{box-sizing:border-box;max-width:100%;min-width:0}
+.row>.f,.row>label.f,.row>div.f{min-width:0}
+input.in[type=date],input.in[type=time],input.in[type=datetime-local],input.in[type=month]{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;min-height:44px;text-align:left}
+input.in[type=date]::-webkit-date-and-time-value,input.in[type=time]::-webkit-date-and-time-value{text-align:left;margin:0}
