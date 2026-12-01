@@ -24,6 +24,15 @@
     if (a) return { k: a.k, label: WS.DAY_KINDS[a.k] + (a.note ? ': ' + a.note : '') + ' since ' + String(a.start).slice(11, 16), since: a.start, cls: a.k === 'lunch' ? '' : 'warn' };
     return { k: 'onsite', label: 'On site, no job since ' + String(lastFree(e)).slice(11, 16), since: lastFree(e), cls: 'warn' };
   };
+  /* a coloured label for a fitter's column header (Live view, Day planner): where they are when not on a job */
+  var PILL = { lunch: 'Lunch', parts: 'Waiting parts', maint: 'Maintenance', other: 'Other', onsite: 'Idle, on site with no job', off: '' };
+  WS.dayPill = function (f) {
+    var ds = WS.dayStatusOf(f); if (!ds || ds.k === 'job') return '';
+    var e = WS.dayEntry(f, WS.day(0)), a = WS.dayActive(e);
+    if (ds.k === 'off') return e && e.off ? '<span class="dpill dp-off" data-dpill="off">Clocked off ' + WS.esc(String(e.off).slice(11, 16)) + '</span>' : '';
+    var since = ds.since ? ' since ' + String(ds.since).slice(11, 16) : '';
+    return '<span class="dpill dp-' + ds.k + '" data-dpill="' + ds.k + '" title="' + WS.esc(ds.label) + '"><i></i>' + WS.esc(PILL[ds.k] + (ds.k === 'other' && a && a.note ? ': ' + a.note : '') + since) + '</span>';
+  };
   function lastFree(e) {
     var t = e.on;
     (e.away || []).forEach(function (g) { if (g.to > t) t = g.to; });
@@ -92,17 +101,7 @@
             rows.map(function (x) { var t = x.t; return '<tr><td class="b">' + WS.esc(x.f.name) + '</td><td class="num">' + hr(t.onSite) + '</td><td class="num">' + hr(t.jobs) + '</td><td class="num">' + hr(t.lunch) + '</td><td class="num">' + hr(t.parts) + '</td><td class="num">' + hr(t.maint) + '</td><td class="num hide-sm">' + hr(t.other) + '</td><td class="num b">' + hr(t.free) + '</td></tr>'; }).join('') +
             '</tbody></table></div>' : O.empty('Nobody has clocked on in the fitter app this week yet.')) + '</div>';
       };
-      var wl0 = W.live;
-      if (wl0) W.live = function () {
-        var r = wl0.apply(this, arguments), F = WS.state.settings.fitters;
-        document.querySelectorAll('.live .lcol').forEach(function (col, i) {
-          var f = F[i], st = col.querySelector('.st'); if (!f || !st || col.classList.contains('on')) return;
-          var ds = WS.dayStatusOf(f);
-          st.innerHTML = '<span class="bl"></span>' + WS.esc(ds.label);
-          if (ds.k !== 'off') col.querySelector('.lhead').classList.add('ds-' + ds.k);
-        });
-        return r;
-      };
+      // Live view and Day planner draw each fitter's status in their own column header (office.js, WS.dayPill)
       return boot0.apply(this, arguments);
     };
   }

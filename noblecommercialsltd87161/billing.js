@@ -50,7 +50,7 @@
   /* every part used: from stock (cost known, sell at the markup), and the ones typed on the job card (priced from stock if it has them) */
   WS.partLines = function (j) {
     var mk = WS.rateFor(j.operatorId).markup || 0;
-    var out = (j.parts || []).map(function (p, k) { var c = p.cost === '' || p.cost == null ? '' : +p.cost;
+    var out = (j.parts || []).map(function (p, k) { var c = p.noCost || p.cost === '' || p.cost == null || !(+p.cost > 0) ? '' : +p.cost;
       return { key: 'part:' + k, name: p.name, partNo: p.partNo || '', qty: +p.qty || 1, cost: c, sell: p.sell != null && p.sell !== '' ? +p.sell : c === '' ? '' : r2(c * (1 + mk / 100)), on: true }; });
     (j.work || []).forEach(function (w) {
       (w.parts || []).forEach(function (p, k) {
@@ -201,6 +201,75 @@
       paintTotal(j);
     };
     paintTotal(j);
+  };
+
+
+  /* ---------------- add a part: type to find it (stock and the price list), or type one that is not in stock ---------------- */
+  WS.partSearch = function (q, withPrices) {
+    var words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return [];
+    var hit = function (txt) { txt = txt.toLowerCase(); return words.every(function (w) { return txt.indexOf(w) >= 0; }); };
+    var out = (WS.state.stock || []).filter(function (s) { return hit((s.name || '') + ' ' + (s.partNo || '') + ' ' + (s.supplier || '')); })
+      .map(function (s) { return { kind: 'stock', id: s.id, name: s.name, partNo: s.partNo || '', cost: +s.cost || 0, qty: s.qty, bin: s.bin || '', min: s.min }; });
+    if (withPrices) (WS.state.prices || []).filter(function (p) { return p.price != null && /other services/i.test(p.section || '') && !/hour/i.test(p.unit || '') && hit(p.name); })
+      .forEach(function (p) { out.push({ kind: 'price', id: p.id, name: p.name, partNo: '', sell: +p.price, unit: p.unit || 'each' }); });
+    return out.slice(0, 12);
+  };
+  O.addPart = function (j, after) {
+    var mk = WS.rateFor(j.operatorId).markup || 0, picked = null;
+    O.modal('Add a part to ' + j.no,
+      '<label class="f"><span class="lb">Find a part</span><input class="in" id="apFind" placeholder="Type a name or part number, like H7 bulb or 199722" autocomplete="off"></label>' +
+      '<div id="apList" class="aplist" role="listbox" aria-label="Parts found"></div>' +
+      '<div class="hint" id="apPicked" style="margin:6px 0 10px">Pick one from the list, or fill in a part that is not in stock below.</div>' +
+      '<div class="row"><label class="f"><span class="lb">Part name</span><input class="in" id="apName"></label>' +
+      '<label class="f"><span class="lb">Part number</span><input class="in" id="apNo"></label></div>' +
+      '<div class="row"><label class="f"><span class="lb">How many</span><input class="in" id="apQty" type="number" min="0.01" step="any" value="1"></label>' +
+      '<label class="f"><span class="lb">Cost each £</span><input class="in" id="apCost" type="number" min="0" step="0.01" placeholder="What it cost us"></label>' +
+      '<label class="f"><span class="lb">Sell each £</span><input class="in" id="apSell" type="number" min="0" step="0.01" placeholder="Blank: cost plus ' + mk + '%"></label></div>' +
+      '<div id="apFlag"></div>',
+      'Add it', function () {
+        var name = $('apName').value.trim(), qty = parseFloat($('apQty').value), cRaw = String($('apCost').value).trim(), sRaw = String($('apSell').value).trim();
+        if (!name) { WS.toast('Find a part, or type its name.', 'bad'); return; }
+        if (!(qty > 0)) { WS.toast('How many is more than 0.', 'bad'); return; }
+        if ((cRaw !== '' && !(parseFloat(cRaw) >= 0)) || (sRaw !== '' && !(parseFloat(sRaw) >= 0))) { WS.toast('Cost and sell are amounts in pounds.', 'bad'); return; }
+        var cost = cRaw === '' ? '' : Math.round(parseFloat(cRaw) * 100) / 100;
+        var sell = sRaw !== '' ? Math.round(parseFloat(sRaw) * 100) / 100 : cost !== '' ? Math.round(cost * (1 + mk / 100) * 100) / 100 : '';
+        var part = { name: name, partNo: $('apNo').value.trim(), qty: qty, cost: cost === '' ? 0 : cost };
+        if (cost === '') part.noCost = true;
+        if (sell !== '') part.sell = sell;
+        if (picked && picked.kind === 'stock') { var s = WS.stockItem(picked.id); if (s) s.qty = Math.max(0, s.qty - qty); }
+        j.parts = j.parts || []; j.parts.push(part);
+        WS.audit(j, 'Office', 'Added ' + qty + ' x ' + name + (sell !== '' ? ' at ' + WS.money(sell) + ' each' : ''));
+        WS.save(); O.closeModal();
+        WS.toast(name + ' added' + (picked && picked.kind === 'stock' ? ' and taken out of stock.' : '.'), 'ok');
+        if (after) after();
+      });
+    var list = [];
+    function paint() {
+      list = WS.partSearch($('apFind').value, true);
+      $('apList').innerHTML = list.length ? list.map(function (r, i) {
+        return '<button type="button" class="apitem" role="option" data-api="' + i + '"><b>' + esc(r.name) + '</b>' + (r.partNo ? ' <span class="muted">' + esc(r.partNo) + '</span>' : '') +
+          '<span class="muted sm">' + (r.kind === 'stock' ? esc((r.qty > 0 ? r.qty + ' in stock' : 'none in stock') + (r.bin ? ', bin ' + r.bin : '') + ', cost ' + WS.money(r.cost)) : esc('price list, ' + WS.money(r.sell) + (r.unit !== 'each' ? ' a ' + r.unit : ''))) + '</span></button>';
+      }).join('') : String($('apFind').value).trim() ? '<div class="muted sm" style="padding:6px 2px">Nothing in stock or on the price list called that. Fill it in below as a new part.</div>' : '';
+      document.querySelectorAll('[data-api]').forEach(function (b) {
+        b.onclick = function () {
+          var r = list[+b.dataset.api]; picked = r;
+          $('apName').value = r.name; $('apNo').value = r.partNo || '';
+          $('apCost').value = r.kind === 'stock' ? r.cost : ''; $('apSell').value = r.kind === 'price' ? r.sell : '';
+          $('apPicked').innerHTML = 'Picked: <b>' + esc(r.name) + '</b>' + (r.kind === 'stock' ? ', from stock.' : ', from the price list.');
+          var flag = $('apFlag'); flag.innerHTML = '';
+          if (r.kind === 'stock') {
+            if (r.qty <= 0) flag.innerHTML = '<div class="flagbox">None in stock. It will go on a purchase order.</div>';
+            else if (r.qty <= r.min) flag.innerHTML = '<div class="flagbox">Only ' + r.qty + ' left, minimum is ' + r.min + '.</div>';
+            var wf = WS.warrantyFlag ? WS.warrantyFlag(j.vehicleId, r.name) : null;
+            if (wf) flag.innerHTML += '<div class="note" style="margin-top:8px"><b>Warranty check.</b> One of these was fitted to this vehicle ' + wf.monthsAgo + ' months ago on ' + esc(wf.job.no) + ', inside the ' + wf.warranty + ' month warranty. Claim it before you charge for it.</div>';
+          }
+          $('apQty').focus();
+        };
+      });
+    }
+    $('apFind').oninput = paint;
+    $('apName').oninput = function () { if (picked && this.value !== picked.name) { picked = null; $('apPicked').textContent = 'A part that is not in stock.'; } };
+    setTimeout(function () { var f = $('apFind'); if (f) f.focus(); }, 50);
   };
 
   function install() {

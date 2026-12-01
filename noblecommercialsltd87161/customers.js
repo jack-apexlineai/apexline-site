@@ -43,7 +43,7 @@
       '<td class="num" data-tot="owed">' + esc(WS.owedText(T)) + (T.late30 ? '<div class="muted sm">' + WS.money0(T.late30) + ' over 30 days</div>' : '') + '</td>' +
       '<td class="num" data-tot="pending">' + WS.money0(T.pending) + '<div class="muted sm">' + T.pendingN + ' jobs</div></td>' +
       '<td class="num">' + esc(WS.estText(T)) + '</td><td></td><td></td></tr>';
-    return O.head('Customers', 'Every operator you bill, from the live figures. Money is inc VAT, pending work is before VAT.') +
+    return O.head('Customers', 'Every operator you bill, from the live figures. Money is inc VAT, pending work is before VAT.', canEditCust() ? '<button class="btn" id="cAdd">Add a customer</button>' : '') +
       '<div class="card"><div class="tablewrap"><table class="tbl ctbl"><thead><tr>' +
       '<th>Customer</th><th>Contact</th><th class="num">Vehicles</th><th class="num">Invoiced this year</th><th class="num">Paid</th>' +
       '<th class="num">Owed</th><th class="num">Pending, not invoiced</th><th class="num">Pending estimates</th><th>Next due</th><th>Last visit</th>' +
@@ -68,12 +68,14 @@
       return '<tr class="click" data-cjob="' + j.id + '"><td><span class="reg">' + esc(v ? v.reg : '') + '</span></td><td>' + esc(j.type) + '</td><td>' + esc(WS.dayName(j.date)) + '</td><td>' + esc(WS.statusLabel(j.status)) + '</td></tr>';
     };
     return '<div class="phead"><div><button type="button" class="btn alt sm" id="cBack" style="margin-bottom:10px">‹ All customers</button>' +
-      '<h1>' + esc(o.name) + '</h1><div class="sub">' + esc(o.contact) + ' · ' + esc(o.phone) + ' · ' + esc(o.email) + ' · ' + o.terms + ' day terms</div></div>' +
-      (window.NB ? '</div>' : '<div class="sp"><button class="btn" id="cAsCust" data-as="' + id + '">View as customer</button></div></div>') +
+      '<h1>' + esc(o.name) + '</h1><div class="sub">' + esc([o.contact, o.phone, o.email || 'no email address yet', (o.terms || WS.state.settings.paymentTerms || 30) + ' day terms'].filter(Boolean).join(' · ')) + '</div>' +
+      (o.address ? '<div class="sub">' + esc(o.address) + '</div>' : '') + '</div>' +
+      '<div class="sp">' + (canEditCust() ? '<button class="btn alt" id="cEdit">Edit details</button>' : '') + (window.NB ? '' : '<button class="btn" id="cAsCust" data-as="' + id + '">View as customer</button>') + '</div></div>' +
       '<div class="cfigs">' +
       fig('Invoiced this year', WS.money0(f.invoiced)) + fig('Paid this year', WS.money0(f.paid)) +
       fig('Owed', WS.owedText(f), WS.lateText(f)) + fig('Pending, not invoiced', f.pendingN ? WS.money0(f.pending) : 'None', f.pendingN ? f.pendingN + ' finished job' + (f.pendingN === 1 ? '' : 's') + ', before VAT' : '') +
       fig('Pending estimates', WS.estText(f)) + fig('Next due', nextText(f)) + '</div>' +
+      ratesCard(o) +
       '<div class="card"><div class="ch"><h2>Vehicles</h2><div class="sp"><span class="muted sm">' + vs.length + '</span></div></div><div class="tablewrap"><table class="tbl"><thead><tr><th>Reg</th><th class="hide-sm">Vehicle</th><th>Next PMI</th><th>MOT</th><th></th></tr></thead><tbody>' +
       vs.map(function (v) {
         return '<tr class="click" data-cveh="' + v.id + '"><td><span class="reg">' + esc(v.reg) + '</span></td><td class="hide-sm">' + esc((v.make + ' ' + v.model).trim() || v.type) + '</td>' +
@@ -101,7 +103,93 @@
       }).join('') + '</tbody></table></div></div>';
   }
 
+  /* ---------------- add and edit a customer, their rates and their own service prices ---------------- */
+  function canEditCust() { return WS.can ? WS.can('money') || WS.can('bookin') || (WS.me && WS.me() && WS.me().owner) : true; }
+  function canPrice() { return WS.can ? WS.can('money') || WS.can('prices') || (WS.me && WS.me() && WS.me().owner) : true; }
+  function std() { return WS.state.settings; }
+  function custPrices() { return WS.state.customer_prices || (WS.state.customer_prices = []); }
+  function svcItems() { return (WS.state.prices || []).filter(function (p) { return p.price != null && !/labour rates/i.test(p.section || ''); }); }
+  function ratesCard(o) {
+    var s = std(), own = function (pid) { return custPrices().filter(function (c) { return c.priceId === pid && c.operatorId === o.id; })[0]; };
+    var items = svcItems(), mine = items.filter(function (p) { return own(p.id); });
+    var rate = o.labourRate != null && o.labourRate !== '' ? +o.labourRate : null;
+    return '<div class="card" id="cRates"><div class="ch"><h2>Rates and prices</h2>' + (canPrice() ? '<div class="sp"><button class="btn alt sm" id="cPrices">Set their prices</button></div>' : '') + '</div>' +
+      '<div class="grid g4" style="margin-bottom:10px">' +
+      '<div class="cfig"><div class="k">Hourly rate</div><div class="v">' + WS.money(rate != null ? rate : s.labourRate) + '</div><div class="f">' + (rate != null && rate !== +s.labourRate ? 'their own rate (standard ' + WS.money(s.labourRate) + ')' : 'the standard rate') + '</div></div>' +
+      '<div class="cfig"><div class="k">Parts markup</div><div class="v">' + (o.markup != null ? o.markup : s.markup) + '%</div><div class="f">' + (o.markup != null && +o.markup !== +s.markup ? 'their own' : 'standard') + '</div></div>' +
+      '<div class="cfig"><div class="k">Contract discount</div><div class="v">' + (o.discount || 0) + '%</div><div class="f">off every invoice</div></div>' +
+      '<div class="cfig"><div class="k">Payment terms</div><div class="v">' + (o.terms || s.paymentTerms || 30) + ' days</div></div></div>' +
+      (mine.length ? '<div class="tablewrap"><table class="tbl fitsm"><thead><tr><th>Their own prices</th><th class="num">Standard</th><th class="num">Theirs</th></tr></thead><tbody>' +
+        mine.map(function (p) { return '<tr><td>' + esc(p.section + ': ' + p.name) + '</td><td class="num">' + WS.money(p.price) + '</td><td class="num b">' + WS.money(own(p.id).price) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+        : '<div class="hint">They pay the standard price list. Set their own price for a service (a 2 axle inspection, a brake test) with Set their prices.</div>') +
+      '<div class="hint" style="margin-top:8px">Pass QC and the invoice use these by themselves: their rate on defect labour, their price on each service.</div></div>';
+  }
+  /* the one form for a new customer and for editing one: name, contact, email, phone, address, terms, rates */
+  O.customerForm = function (o, done) {
+    var s = std(), isNew = !o; o = o || {};
+    var rate = o.labourRate != null && o.labourRate !== '' ? o.labourRate : '';
+    O.modal(isNew ? 'Add a customer' : 'Edit ' + o.name,
+      '<label class="f"><span class="lb">Business name</span><input class="in" id="cfName" value="' + esc(o.name || '') + '" autocomplete="off"></label>' +
+      '<div class="row"><label class="f"><span class="lb">Contact name</span><input class="in" id="cfCon" value="' + esc(o.contact || '') + '"></label>' +
+      '<label class="f"><span class="lb">Phone</span><input class="in" id="cfPh" type="tel" value="' + esc(o.phone || '') + '"></label></div>' +
+      '<label class="f"><span class="lb">Email (invoices and reports go here)</span><input class="in" id="cfEm" type="email" value="' + esc(o.email || '') + '"></label>' +
+      '<label class="f"><span class="lb">Address</span><textarea class="in" id="cfAddr" rows="2">' + esc(o.address || '') + '</textarea></label>' +
+      '<div class="row"><label class="f"><span class="lb">Hourly rate £ (blank: standard ' + WS.money(s.labourRate) + ')</span><input class="in" id="cfRate" type="number" min="0" step="0.01" value="' + esc(rate) + '" placeholder="' + s.labourRate + '"></label>' +
+      '<label class="f"><span class="lb">Parts markup %</span><input class="in" id="cfMk" type="number" min="0" step="0.5" value="' + (o.markup != null ? o.markup : s.markup) + '"></label></div>' +
+      '<div class="row"><label class="f"><span class="lb">Contract discount %</span><input class="in" id="cfDisc" type="number" min="0" max="100" step="0.5" value="' + (o.discount || 0) + '"></label>' +
+      '<label class="f"><span class="lb">Payment terms (days)</span><input class="in" id="cfTerms" type="number" min="0" value="' + (o.terms || s.paymentTerms || 30) + '"></label></div>',
+      isNew ? 'Add the customer' : 'Save', function () {
+        var nm = $('cfName').value.trim(), em = $('cfEm').value.trim(), rr = String($('cfRate').value).trim();
+        if (!nm) { WS.toast('Put the business name in.', 'bad'); return; }
+        if (isNew && WS.state.operators.some(function (x) { return String(x.name).trim().toLowerCase() === nm.toLowerCase(); })) { WS.toast(nm + ' is already a customer.', 'bad'); return; }
+        if (em && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { WS.toast('That email address does not look right.', 'bad'); return; }
+        if (rr !== '' && !(parseFloat(rr) > 0)) { WS.toast('The hourly rate is an amount, or blank for the standard rate.', 'bad'); return; }
+        var mk = parseFloat($('cfMk').value), disc = parseFloat($('cfDisc').value) || 0, terms = parseInt($('cfTerms').value, 10);
+        if (!(mk >= 0) || disc < 0 || disc > 100 || !(terms >= 0)) { WS.toast('Check the markup, discount and terms.', 'bad'); return; }
+        if (isNew) { o.id = WS.uid('o'); o.trade = ''; o.creditLimit = 5000; o.portalPin = String(7000 + WS.state.operators.length + 1); }
+        o.name = nm; o.contact = $('cfCon').value.trim(); o.phone = $('cfPh').value.trim(); o.email = em; o.address = $('cfAddr').value.trim();
+        if (rr === '') delete o.labourRate; else o.labourRate = Math.round(parseFloat(rr) * 100) / 100;
+        o.markup = mk; o.discount = disc; o.terms = terms;
+        if (isNew) WS.state.operators.push(o);
+        WS.save(); O.closeModal();
+        WS.toast(isNew ? nm + ' added.' : 'Saved.', 'ok');
+        if (done) done(o); else O.render();
+      });
+  };
+  O.addOperator = function () { O.customerForm(null, function (o) { O.bookinDraft = O.bookinDraft || {}; O.bookinDraft.op = o.id; O.render(); }); };   // Book in's quick add
+  function pricesForm(o) {
+    var own = function (pid) { return custPrices().filter(function (c) { return c.priceId === pid && c.operatorId === o.id; })[0]; };
+    var secs = []; svcItems().forEach(function (p) { if (secs.indexOf(p.section) < 0) secs.push(p.section); });
+    O.modal('Prices for ' + o.name,
+      '<div class="hint" style="margin-bottom:10px">Leave a box blank for the standard price. Pass QC and the invoice use their price by themselves.</div>' +
+      '<div class="tablewrap"><table class="tbl fitsm"><thead><tr><th>Service</th><th class="num">Standard</th><th class="num">Their price £</th></tr></thead><tbody>' +
+      secs.map(function (sec) {
+        return '<tr><td colspan="3" class="b" style="padding-top:12px">' + esc(sec) + '</td></tr>' + svcItems().filter(function (p) { return p.section === sec; }).map(function (p) {
+          var c = own(p.id);
+          return '<tr><td>' + esc(p.name) + (p.unit && p.unit !== 'each' ? ' <span class="muted sm">per ' + esc(p.unit) + '</span>' : '') + '</td><td class="num">' + WS.money(p.price) + '</td>' +
+            '<td class="num"><input class="in" type="number" min="0" step="0.01" data-cpp="' + esc(p.id) + '" value="' + (c ? c.price : '') + '" placeholder="' + p.price + '" style="width:100px" aria-label="' + esc(o.name + ' price for ' + p.section + ' ' + p.name) + '"></td></tr>';
+        }).join('');
+      }).join('') + '</tbody></table></div>',
+      'Save their prices', function () {
+        var bad = '';
+        document.querySelectorAll('[data-cpp]').forEach(function (i) { var v = String(i.value).trim(); if (v !== '' && !(parseFloat(v) >= 0)) bad = 'Prices are amounts in pounds, or blank for standard.'; });
+        if (bad) { WS.toast(bad, 'bad'); return; }
+        var list = custPrices(), n = 0;
+        document.querySelectorAll('[data-cpp]').forEach(function (i) {
+          var pid = i.dataset.cpp, v = String(i.value).trim(), c = own(pid);
+          if (v === '') { if (c) { list.splice(list.indexOf(c), 1); n++; } return; }
+          var pr = Math.round(parseFloat(v) * 100) / 100;
+          if (c) { if (+c.price !== pr) { c.price = pr; n++; } } else { list.push({ id: WS.uid('cp'), priceId: pid, operatorId: o.id, price: pr }); n++; }
+        });
+        WS.save(); O.closeModal(); O.render();
+        WS.toast(n ? 'Their prices saved.' : 'Nothing changed.', 'ok');
+      }, 'wide');
+  }
+
   W.customers = function () {
+    if ($('cAdd')) $('cAdd').onclick = function () { O.customerForm(null, function (o) { O.customerId = o.id; O.render(); window.scrollTo(0, 0); }); };
+    if ($('cEdit')) $('cEdit').onclick = function () { O.customerForm(WS.operator(O.customerId)); };
+    if ($('cPrices')) $('cPrices').onclick = function () { pricesForm(WS.operator(O.customerId)); };
     document.querySelectorAll('[data-cust]').forEach(function (r) { r.onclick = function () { O.customerId = r.dataset.cust; O.render(); window.scrollTo(0, 0); }; });
     var b = $('cBack');
     if (b) b.onclick = function () { O.customerId = ''; O.render(); };

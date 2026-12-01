@@ -20,19 +20,44 @@ var WS = window.WS || {};
     'IM26: Tachograph/speedometer operation and seals (including digital tachograph printer)',
     'IM27: Audible warning devices, horn, reverse alarm, handbrake alarm and warning devices, sentinel reversing aid',
     'IM28: Driving controls, warning lamps (incl ADAS)', 'IM30: Steering: check operation and play'];
+  CAB_IM.splice(6, 0, 'IM15: Cab security, mountings and tilt mechanism', 'IM16: Cab doors, hinges and catches');
   var CAB_TM = CAB_IM.map(function (x) { return x.replace(/^IM/, 'TM'); });
 
+  /* every other check numbered to the DVSA HGV inspection manual (MOT inspection manual: HGVs, last updated 19 Feb 2026,
+     which covers lorries and trailers: the same IM numbers). Two numbers where an item spans two IM sections.
+     A workshop check that is not an MOT item says so. */
+  var HGV_IM = [
+    sec('chassis', 'Chassis and body', ['IM41: Chassis members and cross members', 'IM43: Engine and transmission mountings', 'IM19: Body security and mountings, containers and crane support legs',
+      'IM20: Condition of body', 'IM9: Sideguards, rear under run and bumper bars', 'IM14: Spray suppression, wings and wheel arches', 'IM62: Markings, plates and reflective markings',
+      'IM45: Fuel tank, cap and lines', 'IM42: Battery security and condition', 'IM11: Trailer coupling and fifth wheel', 'IM12: Trailer air line and electrical connections',
+      'IM13/19: Landing legs and support legs', 'IM19: Skip or hook gear rams, pins and hoses', 'IM44: Hydraulic oil level and leaks', 'IM57: Transmission, prop shafts and couplings']),
+    sec('brakes', 'Brakes', ['IM38: Service brake operation', 'IM37: Service brake pedal', 'IM36: Parking brake operation (hand lever, mechanical and electronic)', 'IM39: Hand operated brake control valves',
+      'IM34: Air build up time, pressure and vacuum warning', 'IM59: Air system leaks', 'IM59: Brake pipes, hoses and couplings', 'IM59: Brake chambers and slack adjusters',
+      'IM38: ABS and EBS warning operation', 'IM59: Brake linings, pads and discs', 'IM59: Load sensing valve', 'IM58: Additional braking devices (retarder, exhaust brake)']),
+    sec('steer', 'Steering and suspension', ['IM30: Steering play and operation', 'IM54: Steering linkage and joints', 'IM54: Power steering system and fluid',
+      'IM48: Springs, leaves and hangers', 'IM48: Air bags, valves and lines', 'IM48: Shock absorbers', 'IM48: Anti roll bar and links',
+      'IM48/53: Axles, U bolts and mountings', 'IM53: King pins and wheel bearings']),
+    sec('wheels', 'Wheels and tyres', ['IM8: Tyre condition and damage', 'IM8: Tread depth', 'IM7: Size and type of tyres', 'IM8: Tyre pressures (workshop check)',
+      'IM6: Wheel and rim condition', 'IM6: Wheel nut security and indicators', 'IM6: Wheel re torque recorded', 'IM10: Spare wheel carrier']),
+    sec('lights', 'Lights and electrics', ['IM63: Headlamps', 'IM67: Aim of headlamps', 'IM63: Side and rear lamps', 'IM66: Indicators and repeaters', 'IM63: Stop lamps',
+      'IM66: Hazard warning', 'IM63: Fog lamps', 'IM63/27: Reversing lamp and alarm', 'IM63: Number plate lamp', 'IM62: Reflectors and marker lamps', 'IM42: Wiring, looms and connections']),
+    sec('exhaust', 'Exhaust and emissions', ['IM46: Exhaust system condition and leaks', 'IM5: Excessive smoke (exhaust emissions)', 'IM5: AdBlue system and level',
+      'IM5: DPF warning and regeneration', 'IM44: Engine oil leaks', 'Coolant leaks and level (workshop check)'])
+  ];
+  var HGV_TM = HGV_IM.map(function (x) { return sec(x.id, x.name, x.items.map(function (i) { return i.replace(/^IM/, 'TM'); })); });
+
   var TRAILER_STD = [
-    sec('tbrakes', 'Trailer brakes', ['Brake system components, pipes and hoses', 'Brake chambers, slack adjusters and actuators',
-      'Brake linings, drums and discs', 'Parking brake', 'EBS and ABS operation and warning', 'Air leaks', 'Coupling heads and seals'], true),
-    sec('twheels', 'Trailer wheels and tyres', ['Tyre condition and tread depth', 'Tyre pressures', 'Wheel nut security and indicators'], true),
-    sec('tlights', 'Trailer lights and electrics', ['Rear lamps, stop lamps and indicators', 'Side marker and end outline lamps',
-      'Reflectors and rear markings', 'Electrical connections and suzies'], true)
+    sec('tbrakes', 'Trailer brakes', ['IM59: Brake system components, pipes and hoses', 'IM59: Brake chambers, slack adjusters and actuators',
+      'IM59: Brake linings, drums and discs', 'IM12: Parking brake and emergency brake', 'IM38: EBS and ABS operation and warning', 'IM59: Air leaks', 'IM12: Coupling heads and seals'], true),
+    sec('taxles', 'Trailer axles', ['IM53: Axles, stub axles and wheel bearings', 'IM48: Suspension mountings, U bolts and bushes'], true),
+    sec('twheels', 'Trailer wheels and tyres', ['IM8: Tyre condition and tread depth', 'IM7: Size and type of tyres', 'IM8: Tyre pressures (workshop check)', 'IM6: Wheel nut security and indicators'], true),
+    sec('tlights', 'Trailer lights and electrics', ['IM63/66: Rear lamps, stop lamps and indicators', 'IM63: Side marker and end outline lamps',
+      'IM62: Reflectors and rear markings', 'IM42: Electrical connections and suzies'], true)
   ];
 
   WS.FORMS = [
     { id: 'hgv_smi', name: 'HGV safety inspection (SMI)', kind: 'pmi', types: ['PMI'], trailer: false, brake: true, retorque: true,
-      sections: [sec('cab', 'Cab interior', CAB_IM)].concat(['chassis', 'brakes', 'steer', 'wheels', 'lights', 'exhaust'].map(std).filter(Boolean)) },
+      sections: [sec('cab', 'Cab interior', CAB_IM)].concat(HGV_IM) },
     { id: 'trailer_smi', name: 'Trailer safety inspection', kind: 'pmi', types: ['PMI'], trailer: true, brake: true, retorque: true,
       sections: [
         sec('ground', 'Vehicle general at ground level', ['1: Manufacture plate, legal plate', '2/13: Landing legs', '3/10: Spare wheel and carrier',
@@ -44,7 +69,7 @@ var WS = window.WS || {};
           '17/48: Torsion bars, radius arms, balance beams, bushes', '18/48: Attachment of suspension units'])
       ].concat(TRAILER_STD) },
     { id: 'mot_hgv', name: 'MOT and HGV safety inspection', kind: 'mot', types: ['MOT inspection'], trailer: false, brake: true, retorque: false,
-      sections: [sec('cab', 'Cab interior', CAB_TM)].concat(['chassis', 'brakes', 'steer', 'wheels', 'lights', 'exhaust'].map(std).filter(Boolean)) },
+      sections: [sec('cab', 'Cab interior', CAB_TM)].concat(HGV_TM) },
     { id: 'mot_trailer', name: 'MOT and trailer safety inspection', kind: 'mot', types: ['MOT inspection'], trailer: true, brake: true, retorque: false,
       sections: [
         sec('legal', 'Legal', ['1/2: Ministry plate position detail']),

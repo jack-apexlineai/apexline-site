@@ -7,6 +7,21 @@
   var pill = O.pill, chip = O.chip, stat = O.stat, kpi = O.kpi, head = O.head, empty = O.empty;
 
   /* ============================ inspection sheet (read only) ============================ */
+  /* the top of every inspection report, on screen and printed: who, what, when (the DVSA expects these on the record) */
+  O.reportHead = function (j, ins) {
+    var v = WS.vehicle(j.vehicleId) || {}, o = WS.operator(j.operatorId) || {}, h = ins.header || {}, st = WS.state.settings;
+    var tacho = h.tachoNA ? 'No tachograph (N/A)' : h.tachoCal ? WS.dateUK(h.tachoCal) + (h.tachoNext ? ', next due ' + WS.dateUK(h.tachoNext) : '') : v.tachoCal ? WS.dateUK(v.tachoCal) : 'Not recorded';
+    var cell = function (k, val, wide) { return '<div class="rh-c' + (wide ? ' rh-w' : '') + '"><div class="muted sm">' + esc(k) + '</div><div class="b">' + val + '</div></div>'; };
+    return '<div class="rh"><div class="rh-top"><div><div class="rh-t">' + esc(ins.formName || 'Safety inspection') + ' report</div><div class="muted sm">' + esc(st.name || '') + (st.address ? ' · ' + esc(st.address) : '') + '</div></div>' +
+      '<div class="rh-no">' + esc(j.no || '') + '</div></div><div class="rh-g">' +
+      cell('Customer', esc(h.operator || o.name || '') + (o.address ? '<div class="muted sm" style="font-weight:400;white-space:pre-line">' + esc(o.address) + '</div>' : ''), true) +
+      cell('Vehicle', '<span class="reg">' + esc(v.reg || '') + '</span>' + '<div class="muted sm" style="font-weight:400">' + esc(((v.make || '') + ' ' + (v.model || '')).trim() || v.type || '') + '</div>') +
+      cell('Mileage', h.odometer ? (+h.odometer).toLocaleString('en-GB') + ' km' : 'Not recorded') +
+      cell('Tacho calibration', esc(tacho)) +
+      cell('Inspection date', esc(h.date ? WS.dateUK(h.date) : 'Not recorded')) +
+      cell('Job number', esc(j.no || '')) +
+      '</div></div>';
+  };
   O.sheetView = function (jobId) {
     var j = WS.job(jobId), v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId);
     var ins = j.inspection;
@@ -17,7 +32,7 @@
     }
     var defects = 0, advis = 0;
     ins.sections.forEach(function (s) { s.items.forEach(function (i) { if (i.state === 'D') defects++; if (i.state === 'A') advis++; }); });
-    var body =
+    var body = O.reportHead(j, ins) +
       (ins.notRoadworthy
         ? '<div class="flagbox" style="margin-bottom:14px"><b>Signed off and locked: NOT roadworthy.</b> ' +
           'Inspected by ' + esc(ins.sign.inspector.name) + ' at ' + esc(WS.whenUK(ins.sign.inspector.at)) + '. ' +
@@ -27,14 +42,6 @@
           'Inspected by ' + esc(ins.sign.inspector.name) + ' at ' + esc(WS.whenUK(ins.sign.inspector.at)) + '. ' +
           'Declared roadworthy by ' + esc(ins.sign.declare.name) + ' at ' + esc(WS.whenUK(ins.sign.declare.at)) + '. ' +
           'This record cannot be altered and is kept for 15 months.</div>') +
-      '<div class="grid g3" style="margin-bottom:14px">' +
-      '<div><div class="muted sm">Operator</div><div class="b">' + esc(ins.header.operator || (o ? o.name : '')) + '</div></div>' +
-      '<div><div class="muted sm">Vehicle</div><div class="b">' + esc(v ? v.reg + ' · ' + v.make + ' ' + v.model : '') + '</div></div>' +
-      '<div><div class="muted sm">Odometer</div><div class="b">' + (ins.header.odometer || 0).toLocaleString('en-GB') + ' km</div></div>' +
-      '</div>' +
-      '<div class="hint" style="margin:-6px 0 14px"><b>Tacho calibration:</b> ' + (ins.header.tachoNA ? 'no tachograph on this vehicle (N/A)'
-        : ins.header.tachoCal || ins.header.tachoNext ? 'plaque date ' + esc(ins.header.tachoCal ? WS.dateUK(ins.header.tachoCal) : 'not recorded') + ', next due ' + esc(ins.header.tachoNext ? WS.dateUK(ins.header.tachoNext) : 'not recorded')
-        : 'not recorded on this sheet') + '</div>' +
       (ins.brake ? '<div class="grid g4" style="margin-bottom:14px">' +
       '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Service brake</div><div class="b" style="font-size:18px">' + ins.brake.service + '%</div></div>' +
       '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Secondary</div><div class="b" style="font-size:18px">' + ins.brake.secondary + '%</div></div>' +
@@ -61,7 +68,7 @@
       }).join('');
     O.modal((ins.formName || 'Safety inspection') + ' · ' + (v ? v.reg : ''), body, null, null, 'wide',
       '<button class="btn alt" id="shPrint">Print</button>');
-    $('shPrint').onclick = function () { window.print(); };
+    $('shPrint').onclick = function () { O.printModal(); };
   };
 
   /* ============================ invoices ============================ */
@@ -194,7 +201,8 @@
       '<div style="display:flex;gap:30px;flex-wrap:wrap;margin-bottom:6px">' +
       '<div><div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em">Bill to</div>' +
       '<div style="font-weight:700;margin-top:4px">' + esc(o ? o.name : '') + '</div>' +
-      '<div class="muted" style="font-size:12.5px">' + esc(o ? o.contact : '') + '</div></div>' +
+      '<div class="muted" style="font-size:12.5px">' + esc(o ? o.contact : '') + '</div>' +
+      (o && o.address ? '<div class="muted" style="font-size:12.5px;white-space:pre-line">' + esc(o.address) + '</div>' : '') + '</div>' +
       '<div><div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em">Vehicle</div>' +
       '<div style="font-weight:700;margin-top:4px">' + esc(v ? v.reg : '') + '</div>' +
       '<div class="muted" style="font-size:12.5px">' + esc(v ? v.make + ' ' + v.model : '') + '</div></div>' +
@@ -233,7 +241,7 @@
     O.modal(i.no, body, i.xeroExported ? null : 'Export CSV for Xero', function () { O.closeModal(); exportXero(); }, 'wide', extra +
       (i.xeroExported ? '<span class="muted sm" style="align-self:center;margin-right:auto">Exported for Xero ' +
         esc(WS.whenUK(i.xeroExported)) + '</span>' : ''));
-    $('ivPrint').onclick = function () { window.print(); };
+    $('ivPrint').onclick = function () { O.printModal(); };
     var pd = $('ivPaid');
     if (pd) pd.onclick = function () {
       i.paid = WS.nowStamp(); WS.save(); O.closeModal(); O.render();
