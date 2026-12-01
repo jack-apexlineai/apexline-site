@@ -1,6 +1,6 @@
 /* Profit per person, like profit per lorry (Jack, 1 Dec).
    For each person who takes orders: the gross profit on the orders they booked, minus what they cost to employ for those days,
-   minus their share of the business costs. Accounts (Jess) takes no orders, so her cost is shared across the order takers.
+   minus their share of the business costs. Finance (Nicola) takes no orders, so her cost is shared across the order takers.
    Costs: any extra business cost, one-off or monthly, spread across the team or put on one person. Today, this week, this month, last month.
    The Team page shows each person's revenue and profit, and each person can add the stats they want to see.
    Sample figures for a broker turning over about £400k a month. */
@@ -19,7 +19,7 @@
       { id: 'tyler', n: 'Tyler Sampson', r: 'Account manager', c: '#009EE2', pay: 38500, takes: true },
       { id: 'sam', n: 'Sam', r: 'Account manager', c: '#7A3FF2', pay: 36000, takes: true },
       { id: 'ellie', n: 'Ellie Ward', r: 'Office admin', c: '#0E9F6E', pay: 30500, takes: true },
-      { id: 'jess', n: 'Jess Moore', r: 'Accounts', c: '#2563EB', pay: 33000, takes: false }
+      { id: 'jess', n: 'Nicola Dexter', r: 'Finance', c: '#2563EB', pay: 33000, takes: false }
     ];
     function person(id) { return PEOPLE.filter(function (p) { return p.id === id; })[0]; }
     function nm(p) { return p.id === 'sam' && CS.bde ? CS.bde() : p.n; }

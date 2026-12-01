@@ -19,33 +19,40 @@
     function tm(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
 
     /* ---------- who is signed in ---------- */
-    var STAFF = { ben: { n: 'Ben Lukey', r: 'Managing Director', c: '#E5007E', ini: 'BL' }, tyler: { n: 'Tyler Sampson', r: 'Account manager', c: '#009EE2', ini: 'TS' } };
+    var STAFF = { ben: { n: 'Ben Lukey', r: 'Managing Director', c: '#E5007E', ini: 'BL' }, tyler: { n: 'Tyler Sampson', r: 'Account manager', c: '#009EE2', ini: 'TS' }, nicola: { n: 'Nicola Dexter', r: 'Finance', c: '#2563EB', ini: 'ND' } };
+    var HIDE = { ben: [], tyler: ['money', 'bills', 'trends', 'team', 'profit'], nicola: ['sales', 'team', 'profit', 'trends'] }, ALLH = ['money', 'bills', 'trends', 'team', 'profit', 'sales'];
+    function hid(id) { return HIDE[id] || HIDE.tyler; }
     var MDONLY = ['money', 'bills', 'trends', 'team', 'profit'];
-    function as() { try { var q = new URLSearchParams(location.search).get('as'); if (q && STAFF[q]) sessionStorage.setItem('eco-as', q); return sessionStorage.getItem('eco-as') || 'ben'; } catch (e) { return 'ben'; } }
+    function as() { try { var q = new URLSearchParams(location.search).get('as'); if (q && STAFF[q]) sessionStorage.setItem('eco-as', q); var v = sessionStorage.getItem('eco-as'); return STAFF[v] ? v : 'ben'; } catch (e) { return 'ben'; } }
     function apply() {
       var me = as(), p = STAFF[me];
-      document.body.classList.toggle('as-staff', me !== 'ben');
-      UI.VIEWS.forEach(function (v) { if (MDONLY.indexOf(v.k) >= 0) v.hide = me !== 'ben'; });
+      document.body.classList.toggle('as-staff', me === 'tyler'); document.body.classList.toggle('as-fin', me === 'nicola');
+      UI.VIEWS.forEach(function (v) { if (ALLH.indexOf(v.k) >= 0) v.hide = hid(me).indexOf(v.k) >= 0; });
       var box = document.querySelector('.side .me');
       if (box) {
         var av = box.querySelector('.av'), who = box.querySelector('.who'); if (av) { av.textContent = p.ini; av.style.setProperty('--c', p.c); } if (who) who.innerHTML = '<b>' + h(p.n) + '</b><small>' + h(p.r) + '</small>';
-        if (who) { who.setAttribute('data-act', 'stSwitch'); who.setAttribute('role', 'button'); who.setAttribute('tabindex', '0'); who.title = me === 'ben' ? 'Switch to Tyler\'s view' : 'Switch back to Ben'; who.style.cursor = 'pointer'; }
+        if (who) { who.setAttribute('data-act', 'stSwitch'); who.setAttribute('role', 'button'); who.setAttribute('tabindex', '0'); who.title = 'Switch who is signed in'; who.style.cursor = 'pointer'; }
       }
       var top = document.querySelector('header.top'), chip = document.getElementById('stChip');
-      if (me !== 'ben') { if (!chip && top) { chip = document.createElement('button'); chip.id = 'stChip'; chip.className = 'st-chip'; chip.setAttribute('data-act', 'stSwitch'); top.insertBefore(chip, top.querySelector('.demo-badge')); } if (chip) chip.innerHTML = ic('user') + 'Signed in as ' + h(p.n.split(' ')[0]) + ' · staff view<b>Switch to Ben</b>'; }
+      if (me !== 'ben') { if (!chip && top) { chip = document.createElement('button'); chip.id = 'stChip'; chip.className = 'st-chip'; chip.setAttribute('data-act', 'stSwitch'); top.insertBefore(chip, top.querySelector('.demo-badge')); } if (chip) chip.innerHTML = ic('user') + '<span class="st-l">Signed in as </span>' + h(p.n.split(' ')[0]) + '<span class="st-l"> · ' + (me === 'nicola' ? 'finance' : 'staff') + ' view</span><b>Switch</b>'; }
       else if (chip) chip.remove();
     }
     window.ECOSTAFF = {
       as: as, first: function () { return STAFF[as()].n.split(' ')[0]; }, name: function () { return STAFF[as()].n; },
-      set: function (id, quiet) { try { sessionStorage.setItem('eco-as', id); } catch (e) {} if (MDONLY.indexOf(ui.view) >= 0 && id !== 'ben') ui.view = 'home'; apply(); UI.render(); if (!quiet) toast(id === 'ben' ? 'Signed in as Ben. Everything, including the money pages.' : 'Signed in as Tyler, account manager. His work and the team\'s. No MD-only money.', 'user'); }
+      set: function (id, quiet) { try { sessionStorage.setItem('eco-as', id); } catch (e) {} if (hid(id).indexOf(ui.view) >= 0) ui.view = 'home'; apply(); UI.render(); if (!quiet) toast(id === 'ben' ? 'Signed in as Ben. Everything, including the money pages.' : id === 'nicola' ? 'Signed in as Nicola, finance. The money, chases, bills and the close. No sales pipeline or commission.' : 'Signed in as Tyler, account manager. His customers first, the team\'s under All. No MD-only money.', 'user'); }
     };
-    A.stSwitch = function () { window.ECOSTAFF.set(as() === 'ben' ? 'tyler' : 'ben'); };
-    if (window.MutationObserver) new MutationObserver(function () { var me = as(); if (me !== 'ben' && MDONLY.indexOf(ui.view) >= 0) { ui.view = 'home'; UI.render(); } }).observe(document.getElementById('view'), { childList: true });
+    A.stSwitch = function () {
+      var cur = as();
+      document.getElementById('layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-label="Switch who is signed in"><div class="mhd"><h2>' + ic('users') + 'Switch who is signed in</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div><div class="mbd st-pick">' +
+        [['ben', 'Everything: the control room, money and the team'], ['tyler', 'His customers and orders, the team\'s under All. No MD money'], ['nicola', 'Finance: money in, chases, bills, credit, VAT and the close']].map(function (x) { var p = STAFF[x[0]]; return '<button class="st-opt' + (x[0] === cur ? ' on' : '') + '" data-act="stPick" data-v="' + x[0] + '"><span class="av" style="--c:' + p.c + '">' + p.ini + '</span><span><b>' + h(p.n) + '</b><small>' + h(p.r) + ' · ' + h(x[1]) + '</small></span></button>'; }).join('') + '</div></div>';
+    };
+    A.stPick = function (el) { try { A.close(); } catch (e) {} window.ECOSTAFF.set(el.dataset.v); A.go({ dataset: { v: 'home' } }); };
+    if (window.MutationObserver) new MutationObserver(function () { var me = as(); if (hid(me).indexOf(ui.view) >= 0) { ui.view = 'home'; UI.render(); } }).observe(document.getElementById('view'), { childList: true });
     apply();
     var ar = window.ECONAV.arrange; window.ECONAV.arrange = function () { ar.apply(this, arguments); apply(); };
 
     /* ---------- the history of every order ---------- */
-    var NAMES = { ben: 'Ben', tyler: 'Tyler', sam: 'Sam', ellie: 'Ellie', jess: 'Jess' };
+    var NAMES = { ben: 'Ben', tyler: 'Tyler', sam: 'Sam', ellie: 'Ellie', jess: 'Nicola', nicola: 'Nicola' };
     var SRC = { phone: ['Phone call', 'phone'], email: ['Email', 'mail'], wa: ['WhatsApp', 'whatsapp'], portal: ['Customer portal', 'user'], planner: ['Week planner', 'calendar'], order: ['New order', 'plus'] };
     function at(off, hh, mm) { var d = CS.dayDate(off); d.setHours(hh, mm, 0, 0); return d.getTime(); }
     function hist(j) {

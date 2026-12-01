@@ -16,7 +16,7 @@
     function toast(t, i) { var b = document.getElementById('toasts'); if (!b) return; var el = document.createElement('div'); el.className = 'toast'; el.innerHTML = ic(i || 'circle-check') + '<span>' + t + '</span>'; b.appendChild(el); setTimeout(function () { el.remove(); }, 4200); }
     function arrow(d) { return '<i class="md-ar ' + (d > 0.5 ? 'up' : d < -0.5 ? 'down' : 'flat') + '">' + (d > 0.5 ? '&#9650;' : d < -0.5 ? '&#9660;' : '&#9654;') + ' ' + Math.abs(Math.round(d)) + '%</i>'; }
     var isMD = function () { return window.ECOSTAFF.as() === 'ben'; };
-    var NAMES = { ben: 'Ben', tyler: 'Tyler', sam: 'Sam', ellie: 'Ellie', jess: 'Jess' };
+    var NAMES = { ben: 'Ben', tyler: 'Tyler', sam: 'Sam', ellie: 'Ellie', jess: 'Nicola', nicola: 'Nicola' };
 
     /* ---------- the figures ---------- */
     var SVCG = { skip: 'Skips and RoRos', grab: 'Grab and muck away', muck: 'Grab and muck away', aggregates: 'Aggregates', concrete: 'Concrete', welfare: 'Site hire', container: 'Site hire', toilet: 'Site hire' };
@@ -84,7 +84,7 @@
           { id: 'rv1', kind: 'Big quote to sign off', from: 'tyler', at: now - 25 * 60000, title: 'Brightwell Construction tender, Fulwood', why: 'Rates for nine months of muck away, Type 1 and skips across two phases. Bigger than anything I sign off.', nums: [['Value', '£40,000'], ['Margin', '21%'], ['Partners', 'Northway, Mersey Valley']], ref: ['go', 'quotes'], st: 'waiting', notes: [] },
           { id: 'rv2', kind: 'Discount request', from: 'sam', at: now - 52 * 60000, title: 'Corley Roofing want 8% off 4 loads of muck away', why: 'Lewis says a competitor quoted lower. He orders most weeks.', nums: [['Price', '£1,700 to £1,564'], ['Margin', '19% to 12%'], ['Their year', '£31k']], ref: ['openCust', 'c8'], st: 'waiting', notes: [] },
           { id: 'rv3', kind: 'New partner to approve', from: 'ellie', at: now - 95 * 60000, title: 'Heathmoor Skips, Woking', why: 'Covers GU22, where we have nobody. Licence checked on the register, insurance certificate checked by me.', nums: [['Reviews', '4.8 from 38'], ['8 yard', '£255'], ['Covers', 'GU21 to GU24']], ref: ['go', 'compliance'], st: 'waiting', notes: [] },
-          { id: 'rv4', kind: 'Credit limit rise', from: 'jess', at: now - 140 * 60000, title: 'Ledsham Developments: £90,000 to £120,000', why: 'Kippax phase 3 starts in January. Paid on time for 11 months.', nums: [['Owed now', '£57,530'], ['Paid on time', '11 of 11 months'], ['Margin a year', '£96k']], ref: ['go', 'credit'], st: 'waiting', notes: [] },
+          { id: 'rv4', kind: 'Credit limit rise', from: 'nicola', at: now - 140 * 60000, title: 'Ledsham Developments: £90,000 to £120,000', why: 'Kippax phase 3 starts in January. Paid on time for 11 months.', nums: [['Owed now', '£57,530'], ['Paid on time', '11 of 11 months'], ['Margin a year', '£96k']], ref: ['go', 'credit'], st: 'waiting', notes: [] },
           { id: 'rv5', kind: 'Credit note', from: 'tyler', at: now - 26 * 3600000, title: 'Whitlow Groundworks, permit charged twice', why: 'ECO-29041 had the council permit on the invoice twice.', nums: [['Credit', '£85'], ['Invoice', 'INV-52209']], ref: ['go', 'credit'], st: 'approved', by: 'ben', ans: Date.now() - 25 * 3600000, notes: [['ben', 'Yes, and say sorry from me.']] }
         ];
       }

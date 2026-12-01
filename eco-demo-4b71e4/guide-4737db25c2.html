@@ -225,6 +225,19 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
             "Anything he needs a yes on, one button sends it up to you. No chasing you round the yard for an answer."],
       watch: ["Leave it signed in as Tyler. The next step marks him out."] },
 
+    { id: "nicola", sec: "demo", t: "And this is Nicola's", act: "mdNicola", mins: 0.75,
+      land: "Finance signs in to the money: what's in, what's owed, and today's chases already written.",
+      extra: [{ l: "Send the top chase for me", act: "finChaseTop" }],
+      do: ["Signed in as Nicola. Point at the top: money in over the last 7 days and this month, owed, overdue.",
+           "Point at <b>Chase today</b>: each overdue customer with the chase already written by Autopilot, in her words, firmer the later it is.",
+           "Tap <b>Send</b> on the top one. It goes by email with the invoice attached, and Autopilot chases again in 3 days.",
+           "One sweep down: overdue by age, the cash for the next 4 weeks, partner bills to check, credit limits, the month end and VAT, Xero."],
+      say: ["And this is Nicola's. Same system, the money side.",
+            "Every overdue customer, with the chase already written. She reads it, one tap, gone. The invoice goes with it.",
+            "Anything bigger, a credit limit, a write-off, a refund, comes to you for a yes."],
+      shows: "Nicola's finance Home: money in over the last 7 days and this month, owed, overdue by age (30, 60, 90 days), today's chase list written by Autopilot with one-tap send, partner bills and the bill check, credit limits and on hold, the VAT and month-end checklist, the Xero sync and a 4 week cash forecast. Credit limit rises, write-offs and refunds go to Ben's For your review. She never sees the sales pipeline or commission.",
+      watch: ["Nicola is real at Eco-Cycle. Everything on her screen is sample data. Never suggest these are their numbers.", "Xero is shown connected. Live, it needs their Xero sign-in. Sage works the same way.", "Nothing is really sent in the demo."] },
+
     { id: "tylerout", sec: "demo", t: "Tyler's out. Watch his work get picked up", act: "coverTylerStep", mins: 1.25,
       land: "Tyler's customers don't wait for Tyler. First to take it owns it, nobody answers it twice.",
       extra: [{ l: "A customer messages Tyler", act: "coverCraig" }, { l: "What if nobody picks up", act: "coverEscalate" }, { l: "Who covered what", act: "coverLog" }],
@@ -237,7 +250,7 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
             "First one to take it owns it. Everyone else sees it's taken. Nothing answered twice, nothing missed. If nobody picks it up in 15 minutes, it comes to you."],
       shows: "One click out with a return time. Work messages for that person go to a shared Pick up first queue with a waiting timer, first to take it owns it, escalation to Ben after a set time, and a full log of who covered what.",
       watch: ["It routes messages that come in on Eco-Cycle's own WhatsApp number, shared inboxes and the website. It does not log into anyone's personal mailbox.",
-              "Ellie, Sam, Tyler and Jess are sample staff. Holly Barker is a customer in this demo, not staff."] },
+              "Ellie and Sam are sample staff, and every figure is sample data. Holly Barker is a customer in this demo, not staff."] },
 
     { id: "benout", sec: "demo", t: "You're out, Ben. Your phone pings, your way", act: "coverBenStep", mins: 1.25,
       land: "His email never moves. His phone only goes off for what he said matters, in the app he picked.",
@@ -302,7 +315,7 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
       shows: "An order email read and answered with the price, partner cost and profit. When she says yes, the order opens filled in from her email, and one tap books the partner, raises the invoice and sends the confirmation.",
       watch: ["The invoice is made in this system. Pushing it to his accounts is a link we set up (Xero or QuickBooks only). Ask what he uses, don't name others.", "Nothing is really sent in the demo.", "To run it from the top again use the button above. It resets the whole demo, so do that in rehearsal, not mid-call."] },
 
-    { id: "bundle", sec: "demo", t: "A whole site in one WhatsApp, three answers", act: "ecoBundle", mins: 1.5,
+    { id: "bundle", sec: "demo", t: "A whole site in one WhatsApp, three answers", act: "ecoBundle", mins: 1,
       land: "One message, three services, two partners. Date, price, send.",
       do: ["Send a test WhatsApp is open, sent as Chris Hughes at Marsh Lane Builders, with the message typed in. Read it out. Press send.",
            "Chris's message opens. On the right: 12 yard skip, 2 x 20t loads of Type 1 and 3 loads of muck away, Monday 7am, his price, the cost, the profit.",
@@ -345,7 +358,7 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
       shows: "Find a supplier with no cover: a web search that reads reviews and ranks local firms by rating, number of reviews, how recent, services and distance, with the common themes good and bad, a few reviews flag, a drafted quote email, call, and add to network.",
       watch: ["The firms and reviews in the demo are made up. Live it searches public listings and reviews; which source we use and its cost is confirmed in the build. Don't say it reads Google reviews today.", "Adding them sends the onboarding link. They are not bookable until approved."] },
 
-    { id: "money", sec: "demo", t: "Invoiced, chased, paid", act: "creditctl", mins: 1,
+    { id: "money", sec: "demo", t: "Invoiced, chased, paid", act: "creditctl", mins: 0.75,
       land: "Invoiced the same day. Chased without anyone remembering to.",
       extra: [{ l: "Show the chasing list", act: "chasing" }, { l: "A booking held on credit", act: "credit" }, { l: "Profit per person", act: "ecoProfit" }],
       do: ["Credit control is open. Point at limit, owed, not due, 1 to 30 days late, over 30.",

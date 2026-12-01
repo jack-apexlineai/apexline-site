@@ -9,6 +9,7 @@
     function money(n) { return '£' + Math.round(n).toLocaleString('en-GB'); }
     function plural(n, one, many) { return n === 1 ? one : many; }
     function lines() {
+      if (window.ECOFIN && window.ECOSTAFF && window.ECOSTAFF.as() === 'nicola') return window.ECOFIN.bootLines();
       if (window.ECOMD && window.ECOSTAFF && window.ECOSTAFF.as() === 'ben') {   /* the MD gets the business, not the inbox */
         var M = window.ECOMD.figures(), d0 = M.prev ? M.cur.s.rev - M.prev.st.rev : 0, rv = window.ECOMD.reviews().filter(function (r) { return r.st === 'waiting'; }).length;
         var d3 = M.r30.rev - M.p30.rev;
@@ -47,7 +48,7 @@
     }
     /* sign in first: the Eco-Cycle logo, username b.lukey and a 4 digit PIN (1234 in the demo), then the start-up screen.
        In the real build each person has their own login and PIN, checked on the server. ?pin=0 skips this screen. */
-    var PIN = '1234', USER = (window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler') ? 't.sampson' : 'b.lukey';
+    var PIN = '1234', AS0 = window.ECOSTAFF && window.ECOSTAFF.as(), USER = AS0 === 'tyler' ? 't.sampson' : AS0 === 'nicola' ? 'n.dexter' : 'b.lukey';
     function signin(then) {
       if (new URLSearchParams(location.search).get('pin') === '0') { then(); return; }
       var old = document.getElementById('xsign'); if (old && old.parentNode) old.parentNode.removeChild(old);
@@ -64,8 +65,8 @@
       function go(e) {
         if (e) e.preventDefault(); if (done) return;
         var u = String(user.value || '').trim().toLowerCase();
-        var USERS = { 'b.lukey': ['1234', 'ben'], 't.sampson': ['2468', 'tyler'] };
-        if (!USERS[u]) { err.textContent = 'No one with that username. Try b.lukey, or t.sampson for Tyler.'; user.focus(); return; }
+        var USERS = { 'b.lukey': ['1234', 'ben'], 't.sampson': ['2468', 'tyler'], 'n.dexter': ['1357', 'nicola'] };
+        if (!USERS[u]) { err.textContent = 'No one with that username. Try b.lukey, t.sampson for Tyler or n.dexter for Nicola.'; user.focus(); return; }
         PIN = USERS[u][0]; var who = USERS[u][1];
         if (pin.value.length < 4) { err.textContent = 'Enter your 4 digit PIN.'; pin.focus(); return; }
         if (pin.value !== PIN) { err.textContent = 'That PIN is not right. Try again.'; pin.value = ''; paint(); w.querySelector('.xs-card').classList.remove('shake'); void w.offsetWidth; w.querySelector('.xs-card').classList.add('shake'); pin.focus(); return; }
