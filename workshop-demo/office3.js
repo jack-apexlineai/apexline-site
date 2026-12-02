@@ -51,7 +51,7 @@
       (ins.retorque && ins.retorque.done ? '<div class="hint" style="margin-bottom:12px">Wheel re torque recorded at ' +
         (ins.retorque.km || 0).toLocaleString('en-GB') + ' km' + (ins.retorque.nm ? ' to ' + ins.retorque.nm + ' Nm' : '') + ' on ' + WS.dateUK(ins.retorque.at) + '.</div>' : '') +
       (defects ? '<div class="flagbox">' + defects + ' defect' + (defects > 1 ? 's' : '') + ' found and recorded below.</div>' : '') +
-      ins.sections.map(function (sec) {
+      ins.sections.filter(function (sec) { return sec.items.length; }).map(function (sec) {
         var bad = sec.items.filter(function (i) { return i.state === 'D'; }).length;
         return '<div class="isec"><div class="sh">' + esc(sec.name) +
           '<span class="cnt">' + (bad ? bad + ' defect' : 'all serviceable') + '</span></div>' +
@@ -59,7 +59,7 @@
             return '<div class="iitem"><div class="nm">' + esc(i.name) + '</div>' +
               pill(i.state === 'D' ? 'Defect' : i.state === 'N/A' ? 'N/A' : 'Serviceable', i.state === 'D' ? 'bad' : i.state === 'N/A' ? '' : 'ok') +
               (i.state === 'D' ? '<div class="dnote"><b>' + esc(i.note) + '</b>' +
-                (i.rectBy ? '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(i.rectBy) + ' on ' + WS.dateUK(i.rectAt) + '</div>' : '') + '</div>' : '') +
+                (i.rectBy ? (i.fix ? '<div style="margin-top:4px">' + esc(i.fix) + '</div>' : '') + '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(i.rectBy) + ' on ' + WS.dateUK(i.rectAt) + '</div>' : '') + '</div>' : '') +
               '</div>';
           }).join('') + '</div>';
       }).join('');
