@@ -165,7 +165,8 @@
           '<td class="num"><input class="in bqSell" type="number" min="0" step="0.01" value="' + (p.sell === '' ? '' : p.sell) + '" placeholder="needed" style="width:90px" aria-label="Sell each"></td>' +
           '<td class="num bqAmt"></td></tr>';
       }).join('') : '<tr><td colspan="5" class="muted">No parts used.</td></tr>') + '</tbody></table></div>' +
-      (sund ? '<label class="inline" style="gap:8px;margin-top:10px"><input type="checkbox" id="bqSund" checked> Sundries, ' + WS.money(sund) + '</label>' : '<div class="muted sm" style="margin-top:8px">No sundries line: set the figure in Settings, Invoices.</div>') +
+      (sund ? '<label class="inline" style="gap:8px;margin-top:10px"><input type="checkbox" id="bqSund"' + ((WS.operator(j.operatorId) || {}).noSundries ? '' : ' checked') + '> Sundries, ' + WS.money(sund) +
+        ((WS.operator(j.operatorId) || {}).noSundries ? ' <span class="muted sm">(off for this customer)</span>' : '') + '</label>' : '<div class="muted sm" style="margin-top:8px">No sundries line: set the figure in Settings, Invoices.</div>') +
       '<div class="money" id="bqTot" style="margin-top:12px"></div>' +
       '<div class="row" style="margin-top:10px"><label class="f"><span class="lb">Who is signing it off</span><input class="in" id="qBy" value="' + esc(me0) + '"></label>' +
       '<label class="f"><span class="lb">Note</span><input class="in" id="qNote" placeholder="Checked and road tested"></label></div>';

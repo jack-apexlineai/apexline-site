@@ -123,7 +123,8 @@
       (mine.length ? '<div class="tablewrap"><table class="tbl fitsm"><thead><tr><th>Their own prices</th><th class="num">Standard</th><th class="num">Theirs</th></tr></thead><tbody>' +
         mine.map(function (p) { return '<tr><td>' + esc(p.section + ': ' + p.name) + '</td><td class="num">' + WS.money(p.price) + '</td><td class="num b">' + WS.money(own(p.id).price) + '</td></tr>'; }).join('') + '</tbody></table></div>'
         : '<div class="hint">They pay the standard price list. Set their own price for a service (a 2 axle inspection, a brake test) with Set their prices.</div>') +
-      '<div class="hint" style="margin-top:8px">Pass QC and the invoice use these by themselves: their rate on defect labour, their price on each service.</div></div>';
+      '<div class="hint" style="margin-top:8px">Pass QC and the invoice use these by themselves: their rate on defect labour, their price on each service.' +
+      (o.noSundries ? ' <b id="cNoSund">No sundries on their invoices.</b>' : '') + '</div></div>';
   }
   /* the one form for a new customer and for editing one: name, contact, email, phone, address, terms, rates */
   O.customerForm = function (o, done) {
@@ -138,7 +139,10 @@
       '<div class="row"><label class="f"><span class="lb">Hourly rate £ (blank: standard ' + WS.money(s.labourRate) + ')</span><input class="in" id="cfRate" type="number" min="0" step="0.01" value="' + esc(rate) + '" placeholder="' + s.labourRate + '"></label>' +
       '<label class="f"><span class="lb">Parts markup %</span><input class="in" id="cfMk" type="number" min="0" step="0.5" value="' + (o.markup != null ? o.markup : s.markup) + '"></label></div>' +
       '<div class="row"><label class="f"><span class="lb">Contract discount %</span><input class="in" id="cfDisc" type="number" min="0" max="100" step="0.5" value="' + (o.discount || 0) + '"></label>' +
-      '<label class="f"><span class="lb">Payment terms (days)</span><input class="in" id="cfTerms" type="number" min="0" value="' + termsOf(o) + '"></label></div>',
+      '<label class="f"><span class="lb">Payment terms (days)</span><input class="in" id="cfTerms" type="number" min="0" value="' + termsOf(o) + '"></label></div>' +
+      // sundries (2 Dec: "not every customer gets charged this"): off here and Pass QC leaves it unticked for them
+      '<label class="inline" style="gap:10px;margin-top:12px;cursor:pointer;align-items:flex-start"><input type="checkbox" id="cfSund"' + (o.noSundries ? '' : ' checked') + ' style="width:20px;height:20px;margin-top:1px">' +
+      '<span><b>Charge sundries on their invoices</b><div class="muted sm">' + (WS.sundries && WS.sundries() ? WS.money(WS.sundries()) + ' before VAT on each invoice. Untick it for a customer who does not pay it.' : 'No sundries figure is set yet (Settings, Invoices).') + '</div></span></label>',
       isNew ? 'Add the customer' : 'Save', function () {
         var nm = $('cfName').value.trim(), em = $('cfEm').value.trim(), rr = String($('cfRate').value).trim();
         if (!nm) { WS.toast('Put the business name in.', 'bad'); return; }
@@ -151,6 +155,7 @@
         o.name = nm; o.contact = $('cfCon').value.trim(); o.phone = $('cfPh').value.trim(); o.email = em; o.address = $('cfAddr').value.trim();
         if (rr === '') delete o.labourRate; else o.labourRate = Math.round(parseFloat(rr) * 100) / 100;
         o.markup = mk; o.discount = disc; o.terms = terms;
+        if ($('cfSund').checked) delete o.noSundries; else o.noSundries = true;
         if (isNew) WS.state.operators.push(o);
         WS.save(); O.closeModal();
         WS.toast(isNew ? nm + ' added.' : 'Saved.', 'ok');
