@@ -40,9 +40,26 @@
     });
   }, 30000);
   WS.boardByFitter = function () { return by() === 'fitter'; };
+  /* 2 Dec: "grab that box and put him here": drag a fitter's name onto another fitter's column and it takes that place.
+     The order is kept on this computer; anyone not placed yet follows in the usual order. */
+  var OKEY = KEY.replace('boardBy', 'boardOrder');
+  function order() { try { var a = JSON.parse(localStorage.getItem(OKEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function fitters() {
-    return (WS.state.settings.fitters || []).filter(function (f) { return !f.inactive && f.status !== 'off' && (f.role || '') !== 'Driver'; });
+    var F = (WS.state.settings.fitters || []).filter(function (f) { return !f.inactive && f.status !== 'off' && (f.role || '') !== 'Driver'; });
+    var o = order();
+    if (!o.length) return F;
+    return F.map(function (f, i) { var at = o.indexOf(f.id); return { f: f, k: at < 0 ? 1000 + i : at }; })
+      .sort(function (a, b) { return a.k - b.k; }).map(function (x) { return x.f; });
   }
+  function moveCol(fid, toFid) {
+    var ids = fitters().map(function (f) { return f.id; }), from = ids.indexOf(fid), to = ids.indexOf(toFid);
+    if (from < 0 || to < 0 || from === to) return;
+    ids.splice(from, 1); ids.splice(to, 0, fid);   // it lands where the other one was
+    try { localStorage.setItem(OKEY, JSON.stringify(ids)); } catch (e) { }
+    O.render();
+    WS.toast((WS.fitter(fid) || {}).name + ' moved. The order is kept on this computer.', 'ok');
+  }
+  WS.boardMoveFitter = moveCol;
   function live(j) { return j.status !== 'hold' && j.status !== 'cancelled'; }
   function card(j) {
     var v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId), p = WS.jobProgress(j);
@@ -65,7 +82,7 @@
         var list = WS.dayPlan(f.id, T).filter(live);
         var hrs = list.reduce(function (s, j) { return s + (+j.estHours || 0); }, 0), cap = +f.dayHours || WS.state.settings.dayHours || 8;
         var on = list.filter(function (j) { return (j.clockOns || []).some(function (c) { return c.fitterId === f.id && !c.end; }); })[0];
-        return '<div class="bay" data-fit="' + esc(f.id) + '"><div class="bh"><div class="t">' + esc(f.name) + '</div>' +
+        return '<div class="bay" data-fit="' + esc(f.id) + '"><div class="bh" data-bfgrip="' + esc(f.id) + '" style="cursor:grab" title="Drag to move ' + esc(f.name) + '\'s column"><div class="t">' + esc(f.name) + '</div>' +
           '<span class="right">' + O.chip(WS.hrs(hrs) + ' of ' + WS.hrs(cap), hrs > cap ? 'bad' : hrs >= cap - 0.5 ? 'warn' : 'ok') + '</span></div>' +
           nowBox(f) + (list.length ? '' : '<div class="muted sm" style="margin:-4px 0 8px">Nothing planned today.</div>') +
           list.map(card).join('') + (list.length ? '' : '<div class="fe">Free today.</div>') + '</div>';
@@ -89,7 +106,7 @@
       var at = h.indexOf('<div class="board">');
       if (by() !== 'fitter') return at > 0 ? h.slice(0, at) + tog + h.slice(at) : h;
       var head = at > 0 ? h.slice(0, at) : h;
-      head = head.replace('drag a vehicle into a bay', 'drag a job onto a fitter to give it to them');
+      head = head.replace('drag a vehicle into a bay', 'drag a job onto a fitter to give it to them, drag a name to move that fitter');
       return head + tog + boardHtml();
     };
     W.board = function () {
@@ -97,6 +114,9 @@
       if (by() !== 'fitter') return w0 ? w0.apply(this, arguments) : null;
       if ($('bdFind')) $('bdFind').onclick = function () { O.findJob(); };
       O.dragDrop('.jcard', '.bay', function (jobId, z) { give(jobId, z.dataset.fit || ''); }, function (jobId) { O.jobCard(jobId); });
+      var grabbed = '';
+      document.querySelectorAll('.bf-board .bh[data-bfgrip]').forEach(function (h) { h.addEventListener('pointerdown', function () { grabbed = h.dataset.bfgrip; }); });
+      O.dragDrop('.bf-board .bh[data-bfgrip]', '.bf-board .bay', function (x, z) { var g = grabbed; grabbed = ''; if (g && z.dataset.fit) moveCol(g, z.dataset.fit); }, null);
       O.wireGo();
     };
   }

@@ -109,6 +109,7 @@
       }).join('') + '</div>' +
 
       (j.notes ? '<h3 style="margin:16px 0 6px">Notes</h3><div class="hint">' + esc(j.notes) + '</div>' : '') +
+      (j.fitterNotes ? '<h3 style="margin:16px 0 6px">Rectification</h3><div class="hint" id="jRect" style="white-space:pre-wrap">' + esc(j.fitterNotes) + '</div>' : '') +
 
       (j.defects && j.defects.length ? '<h3 style="margin:16px 0 8px">Defects found</h3>' +
         j.defects.map(function (d) {

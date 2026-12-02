@@ -59,7 +59,7 @@
   function render() {
     // notes typed but not saved (the phone's swipe back, a tap elsewhere) are kept
     var nb = $('jNotes'), nj = nb && WS.job(nb.dataset.job);
-    if (nj && me && nb.value !== (nj.fitterNotes || '')) { nj.fitterNotes = nb.value; setDraft(nj.id, null); WS.audit(nj, me.name, 'Notes updated'); WS.save(); }
+    if (nj && me && nb.value !== (nj.fitterNotes || '')) { nj.fitterNotes = nb.value; setDraft(nj.id, null); WS.audit(nj, me.name, 'Rectification updated'); WS.save(); }
     syncHistory();
     var v = $('fview');
     // signed out if the office suspends or removes them
@@ -547,7 +547,7 @@
       '<div class="muted sm">' + (j.bay ? esc(j.bay) + ' · ' : '') + 'job ' + esc(j.no) + '</div>' +   // bays are optional
       (running && running.assist ? '<div class="infor asst"><b>You are assisting on this job.</b> Your time goes on it. Tap Pause, or Done assisting on My jobs, when you finish.</div>' : '') +
       (bds.some(function (t) { return !t.sd; }) ? '<div class="infor"><b>In for:</b> ' + esc(bds.filter(function (t) { return !t.sd; }).map(function (t) { return t.desc || t.text; }).join(', ')) + '</div>' : '') +
-      (j.notes ? '<div style="margin-top:12px;padding:11px 12px;background:var(--soft);border-radius:10px;font-size:13.5px">' + esc(j.notes) + '</div>' : '') +
+      faultHtml(j) +
       '<div class="sep"></div>' +
       '<div class="inline"><div><div class="muted sm">Time on this job</div>' +
       '<div class="bigtimer" ' + (running ? 'data-tjob="' + j.id + '"' : '') + '>' + (running ? WS.hms(h * 3600000) : WS.hhmm(h)) + '</div></div>' +
@@ -579,10 +579,10 @@
 
       '<div class="card" hidden><h2>Photos</h2><div class="sep" style="margin:10px 0"></div>' + photos + '</div>' +
 
-      '<div class="card"><h2>Notes</h2><div class="sep" style="margin:10px 0"></div>' +
-      '<div class="inline" style="align-items:flex-start"><textarea class="in" id="jNotes" data-job="' + j.id + '" placeholder="What you found, what you did">' + esc(noteDraft(j) != null ? noteDraft(j) : (j.fitterNotes || '')) + '</textarea>' +
+      '<div class="card"><h2>Rectification</h2><div class="muted sm" style="margin-top:3px">What you found and what you did to fix it.</div><div class="sep" style="margin:10px 0"></div>' +
+      '<div class="inline" style="align-items:flex-start"><textarea class="in" id="jNotes" data-job="' + j.id + '" placeholder="What you found, what you did to fix it">' + esc(noteDraft(j) != null ? noteDraft(j) : (j.fitterNotes || '')) + '</textarea>' +
       (WS.speechOk() ? '<button class="mic" id="jMic" title="Speak the note" aria-label="Speak the note">🎤</button>' : '') + '</div>' +
-      '<button class="btn alt block" id="jSaveNotes" style="margin-top:10px">Save notes</button></div>' +
+      '<button class="btn alt block" id="jSaveNotes" style="margin-top:10px">Save</button></div>' +
 
       '<div class="card"><h2>Found something else wrong</h2><div class="sep" style="margin:10px 0"></div>' +
       (myAppr.length ? myAppr.map(function (a) {
@@ -780,8 +780,29 @@
     } catch (err) { }
   }
 
+  /* what the job is in for, said plainly at the top (2 Dec: "when they log on the job we want to see what the actual fault is,
+     so Fault: vehicle smoking"). A job brought across from the old system carries its description in the note. */
+  function faultHtml(j) {
+    if (!j.notes) return '';
+    var lines = String(j.notes).split('\n'), m = /^From Truckfile:\s*(.+?)(?:\s*\([^()]*\))?\s*$/i.exec(lines[0]);
+    var box = function (lab, txt) { return '<div class="jfault" style="margin-top:12px;padding:11px 12px;background:var(--soft);border-radius:10px;font-size:13.5px"><b>' + lab + ':</b> ' + esc(txt) + '</div>'; };
+    if (!m) return box('Note from the office', j.notes);
+    var rest = lines.slice(1).join('\n').trim();
+    return box(j.type === 'Repair' || j.type === 'Defect' ? 'Fault' : 'Booked for', m[1]) + (rest ? box('Note', rest) : '');
+  }
+
   /* the same fields, as a form: used for typed work, for editing a spoken card and for extra work */
   var formPhotos = {};
+  /* a write up can carry several parts (2 Dec: "they can only add one part... a cable tie or a nut, bolt"): the first line
+     keeps its boxes, every extra line has a cross to take it off. Extra work for authorisation still prices one part. */
+  function partRow(p) {
+    p = p || {};
+    return '<div class="wparts wpx" data-wpx>' +
+      '<input class="in" data-k="pno" list="wsStockList" value="' + esc(p.partNo || '') + '" placeholder="Part number" aria-label="Part number">' +
+      '<input class="in" data-k="pdesc" value="' + esc(p.desc || '') + '" placeholder="Description" aria-label="Part description">' +
+      '<input class="in" data-k="pqty" value="' + esc(p.qty || '') + '" placeholder="Qty" aria-label="Quantity">' +
+      '<button type="button" class="wprm" data-wprm aria-label="Take this part off" title="Take this part off">&times;</button></div>';
+  }
   function workFormHtml(e, px, nh) {
     e = e || {};
     var part = (e.parts || [])[0] || {};
@@ -797,7 +818,9 @@
       '<div class="f' + miss('parts') + '"><span class="lb">Parts</span><div class="wparts">' +
       '<input class="in" id="' + px + 'pno" list="wsStockList" value="' + esc(part.partNo || '') + '" placeholder="' + (ph('parts') || 'Part number') + '" aria-label="Part number">' +
       '<input class="in" id="' + px + 'pdesc" value="' + esc(part.desc || '') + '" placeholder="Description" aria-label="Part description">' +
-      '<input class="in" id="' + px + 'pqty" value="' + esc(part.qty || '') + '" placeholder="Qty" aria-label="Quantity"></div></div>' +
+      '<input class="in" id="' + px + 'pqty" value="' + esc(part.qty || '') + '" placeholder="Qty" aria-label="Quantity"></div>' +
+      (px === 'x' ? '' : '<div id="' + px + 'pmore">' + (e.parts || []).slice(1).map(partRow).join('') + '</div>' +
+        '<button type="button" class="btn alt sm wpadd" id="' + px + 'padd">+ Add another part</button>') + '</div>' +
       '<div class="row" style="gap:10px">' +
       '<label class="f' + miss('labour') + '"><span class="lb">Labour, hours</span><input class="in" id="' + px + 'labour" type="number" step="0.25" min="0" inputmode="decimal" value="' + esc(e.labour || '') + '" placeholder="' + (ph('labour') || 'Estimate') + '"></label>' +
       '<label class="f' + miss('odometer') + '"><span class="lb">Odometer</span><input class="in" id="' + px + 'odometer" type="number" inputmode="numeric" value="' + esc(e.odometer || '') + '" placeholder="' + (ph('odometer') || 'Off the dash') + '"></label></div>' +
@@ -825,6 +848,24 @@
       if (st && !pd.value) pd.value = st.name;
       if (onChange) onChange();
     });
+    var pm = $(px + 'pmore'), pa = $(px + 'padd');
+    function wireRow(row) {
+      var n = row.querySelector('[data-k="pno"]'), d = row.querySelector('[data-k="pdesc"]'), q = row.querySelector('[data-k="pqty"]');
+      n.addEventListener('change', function () {
+        var st = WS.state.stock.filter(function (x) { return x.partNo && x.partNo.toLowerCase() === n.value.trim().toLowerCase(); })[0];
+        if (st && !d.value) d.value = st.name;
+        if (onChange) onChange();
+      });
+      if (onChange) q.oninput = onChange;
+      row.querySelector('[data-wprm]').onclick = function () { row.remove(); if (onChange) onChange(); };
+    }
+    if (pm) pm.querySelectorAll('[data-wpx]').forEach(wireRow);
+    if (pa) pa.onclick = function () {
+      if (pm.querySelectorAll('[data-wpx]').length >= 19) { WS.toast('That is 20 parts on one write up. Put the rest on another one.', 'bad'); return; }
+      pm.insertAdjacentHTML('beforeend', partRow());
+      var row = pm.lastElementChild; wireRow(row);
+      row.querySelector('[data-k="pdesc"]').focus();
+    };
     var ff = $(px + 'file'), phs = $(px + 'phs');
     // tap a photo to take it off (asked first); the order on screen is the order kept
     if (phs) phs.onclick = function (ev) {
@@ -850,9 +891,15 @@
     var v = function (k) { var e = $(px + k); return e ? e.value.trim() : ''; };
     var on = $(px + 'urgency') && $(px + 'urgency').querySelector('.on');
     var part = { partNo: v('pno'), desc: v('pdesc'), qty: v('pqty') };
+    var parts = part.partNo || part.desc ? [part] : [], pm = $(px + 'pmore');
+    if (pm) pm.querySelectorAll('[data-wpx]').forEach(function (r) {
+      var g = function (k) { return r.querySelector('[data-k="' + k + '"]').value.trim(); };
+      var p = { partNo: g('pno'), desc: g('pdesc'), qty: g('pqty') };
+      if (p.partNo || p.desc) parts.push(p);
+    });
     return {
       concern: v('concern'), location: v('location'), cause: v('cause'), fix: v('fix'),
-      parts: part.partNo || part.desc ? [part] : [], labour: v('labour'), urgency: on ? on.dataset.u : '',
+      parts: parts, labour: v('labour'), urgency: on ? on.dataset.u : '',
       photos: (formPhotos[px] || []).slice(), odometer: v('odometer')
     };
   }
@@ -1036,7 +1083,7 @@
       var nv = $('jNotes') ? $('jNotes').value : '';
       if (nv === (j.fitterNotes || '')) { if (!quiet) WS.toast('Notes saved.', 'ok'); return; }   // already saved as you left the box
       j.fitterNotes = nv; setDraft(j.id, null);
-      WS.audit(j, me.name, 'Notes updated');
+      WS.audit(j, me.name, 'Rectification updated');
       if (quiet) quietAt = Date.now();
       WS.save();
       if (!quiet) WS.toast('Notes saved.', 'ok');

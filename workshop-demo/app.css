@@ -1709,3 +1709,6 @@ body.modal-open .upops, body:has(> .mask) .upops{display:none !important}
 
 /* a write up on the job card can be changed (fitter.js editWork) */
 .wedit{margin:-2px 0 14px}
+.wparts.wpx{grid-template-columns:1.3fr 1.3fr .7fr 38px;margin-top:6px}
+.wprm{border:1px solid var(--in-line);background:var(--in-bg);color:var(--ink);border-radius:10px;font-size:20px;line-height:1;cursor:pointer;padding:0;min-height:40px}
+.wpadd{margin-top:8px}
