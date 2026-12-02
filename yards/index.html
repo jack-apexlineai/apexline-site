@@ -23,7 +23,8 @@
 <meta name="twitter:image" content="https://apexlineai.com/yards/img/og.jpg">
 <meta name="theme-color" content="#0B0F1A">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230B0F1A'/%3E%3Cpath d='M6 26 L16 6 L26 26 M10.5 19 L21.5 19' stroke='%234DA8FF' stroke-width='2.5' stroke-linecap='square' stroke-linejoin='miter' fill='none'/%3E%3C/svg%3E">
-<link rel="preload" as="image" href="/yards/img/home.webp" fetchpriority="high">
+<link rel="preload" as="image" href="/yards/img/home.webp" media="(max-width:900px)" fetchpriority="high">
+<link rel="preload" as="image" href="/yards/vsl-poster.jpg" media="(min-width:901px)" fetchpriority="high">
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=clash-display@600&f[]=satoshi@700,500&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -112,6 +113,22 @@ nav .btn{margin-left:auto;padding:10px 16px;font-size:14px}
 .vtxt b{display:block;font-family:var(--display);font-weight:600;font-size:23px;line-height:1.15;margin:6px 0 6px}
 .vtxt small{display:block;font-family:var(--ui);font-weight:500;font-size:14px;line-height:1.45;color:var(--silver)}
 .vtxt .go{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-family:var(--ui);font-weight:700;font-size:14px;color:var(--accent)}
+.vposter{display:none}
+@media(min-width:901px){
+  .hgrid{--vw:clamp(290px,calc((100vh - 200px) * .5625),400px);grid-template-columns:minmax(0,1fr) var(--vw);grid-template-areas:"copy vid" "lead vid" "act vid";column-gap:64px}
+  .hero h1{font-size:clamp(36px,4.1vw,56px)}
+  .hvid{margin-top:0}
+  .vtile{position:relative;border-radius:40px;border:10px solid #0d1424;background:#05080f;box-shadow:0 0 0 1px var(--line2),0 40px 110px rgba(0,0,0,.6),0 0 0 7px rgba(77,168,255,.08)}
+  .vshot{aspect-ratio:9/16}
+  .vshot .vscreen,.vface{display:none}
+  .vshot .vposter{display:block;width:100%;height:100%;object-fit:cover}
+  .vshot:after{background:linear-gradient(180deg,rgba(6,10,20,.28) 0%,rgba(6,10,20,0) 26%,rgba(6,10,20,.12) 56%,rgba(6,10,20,.94) 100%)}
+  .vshot .ring{top:46%;width:104px;height:104px;margin:-52px 0 0 -52px}
+  .vshot .ring svg{width:40px;height:40px;margin-left:7px}
+  .vlen{top:14px;bottom:auto}
+  .vtxt{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:18px 20px 22px}
+  .vtxt small{color:#d6deea}
+}
 .vmodal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:24px;background:rgba(5,8,15,.94)}
 .vmodal[hidden]{display:none}
 .vmodal .vbox{width:min(calc(88vh * 9 / 16),calc(100vw - 48px));box-shadow:0 40px 120px rgba(0,0,0,.7)}
@@ -192,8 +209,9 @@ cite:before{content:"";display:inline-block;width:18px;height:2px;background:var
 footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);font-size:14px}
 
 @media(max-width:900px){
-  .hgrid{grid-template-columns:1fr;grid-template-rows:auto;grid-template-areas:"copy" "lead" "vid" "act"}
-  .hvid{margin-top:24px;width:100%;max-width:560px;justify-self:center}
+  .hgrid{grid-template-columns:1fr;grid-template-rows:auto;grid-template-areas:"copy" "vid" "lead" "act"}
+  .hvid{margin-top:22px;width:100%;max-width:560px;justify-self:center}
+  .hero .lead{margin-top:20px}
   .hact{display:flex;flex-direction:column;align-items:center;text-align:center}
   .hact .promise{text-align:left}
   .ticks{justify-content:center}
@@ -205,10 +223,10 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
 }
 @media(max-width:560px){
   section{padding:60px 0}
-  .hero{padding:30px 0 52px}
-  .pill{font-size:12px;margin-bottom:16px}
-  .hero .lead{margin-top:14px}
-  .hvid{max-width:none;margin-top:22px}
+  .hero{padding:20px 0 52px}
+  .pill{font-size:12px;margin-bottom:12px}
+  .hero .lead{margin-top:16px}
+  .hvid{max-width:none;margin-top:16px}
   .vtxt b{font-size:20px}
   .vshot{aspect-ratio:4/3}
   .vshot .ring{width:84px;height:84px;margin:-42px 0 0 -42px}
@@ -278,7 +296,7 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
   <!-- the video: one big thumbnail (a screen from the system, Jack in the corner, a large play button). Tap it and it plays, full screen on phones. -->
   <div class="hvid" id="video">
     <button class="vtile" id="vplay" type="button" aria-label="Play the short video">
-      <span class="vshot"><img class="vscreen" src="/yards/img/home.webp" alt="" width="1100" height="665" decoding="async"><span class="vchip" id="vEm">Watch this first</span><span class="ring"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg></span><span class="vface"><img src="/yards/vsl-poster.jpg" alt="" width="72" height="128" decoding="async"></span><span class="vlen">3 min</span></span>
+      <span class="vshot"><img class="vscreen" src="/yards/img/home.webp" alt="" width="1100" height="665" decoding="async"><img class="vposter" src="/yards/vsl-poster.jpg" alt="" width="720" height="1280" decoding="async"><span class="vchip" id="vEm">Watch this first</span><span class="ring"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg></span><span class="vface"><img src="/yards/vsl-poster.jpg" alt="" width="72" height="128" decoding="async"></span><span class="vlen">3 min</span></span>
       <span class="vtxt"><b id="vB">See it in a few minutes</b><small id="vSm">See how the last owner reacted when he saw the system I built him.</small><span class="go" id="vGo">Play the video <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
     </button>
   </div>
