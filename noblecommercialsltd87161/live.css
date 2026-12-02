@@ -378,3 +378,6 @@ body.modal-open .upops, body:has(> .mask) .upops{display:none !important}
 .bf-now.bad .bf-bar i{background:var(--bad)}
 .bf-hrs{font-size:14px}
 .bf-now.ok .bf-w{color:var(--ok)}.bf-now.warn .bf-w{color:var(--warn)}.bf-now.bad .bf-w{color:var(--bad)}
+
+/* a write up on the job card can be changed (fitter.js editWork) */
+.wedit{margin:-2px 0 14px}

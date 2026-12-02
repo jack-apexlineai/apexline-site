@@ -804,7 +804,7 @@
       '<div class="f' + miss('urgency') + '"><span class="lb">Urgency</span><div class="seg wurg" id="' + px + 'urgency">' +
       WS.URGENCY.map(function (u) { return '<button type="button" data-u="' + u[0] + '" title="' + esc(u[1]) + '"' + (u[0] === e.urgency ? ' class="on"' : '') + '>' + esc(u[0]) + '</button>'; }).join('') + '</div></div>' +
       '<div class="f' + miss('photos') + '"><span class="lb">Photos</span><div class="thumbs" id="' + px + 'phs">' +
-      formPhotos[px].map(function (p) { return '<img class="thumb" src="' + p + '" alt="work photo">'; }).join('') +
+      formPhotos[px].map(function (p) { return '<img class="thumb" src="' + p + '" alt="work photo, tap to take it off" data-fph="1">'; }).join('') +
       '<label class="addph">' + (nh && !formPhotos[px].length ? 'Not heard,<br>tap to add' : 'Add<br>photo') + '<input type="file" accept="image/*" capture="environment" id="' + px + 'file" hidden></label></div></div>' +
       '<datalist id="wsStockList">' + WS.state.stock.map(function (st) { return '<option value="' + esc(st.partNo || '') + '">' + esc(st.name) + '</option>'; }).join('') + '</datalist>' +
       '</div>';
@@ -825,14 +825,23 @@
       if (st && !pd.value) pd.value = st.name;
       if (onChange) onChange();
     });
-    var ff = $(px + 'file');
+    var ff = $(px + 'file'), phs = $(px + 'phs');
+    // tap a photo to take it off (asked first); the order on screen is the order kept
+    if (phs) phs.onclick = function (ev) {
+      var img = ev.target && ev.target.tagName === 'IMG' ? ev.target : null; if (!img) return;
+      var at = Array.prototype.indexOf.call(phs.querySelectorAll('img.thumb'), img);
+      if (at < 0 || !confirm('Take this photo off?')) return;
+      formPhotos[px].splice(at, 1); img.remove();
+      if (onChange) onChange();
+    };
     if (ff) ff.onchange = function () {
       readPhoto(ff.files[0], function (url) {
         if (!url) return;
         formPhotos[px].push(url);
         var img = document.createElement('img');
-        img.className = 'thumb'; img.src = url; img.alt = 'work photo';
+        img.className = 'thumb'; img.src = url; img.alt = 'work photo, tap to take it off';
         $(px + 'phs').insertBefore(img, $(px + 'phs').lastElementChild);
+        ff.value = '';
       });
     };
     ['labour', 'pqty'].forEach(function (k) { var e = $(px + k); if (e && onChange) e.oninput = onChange; });
@@ -872,6 +881,32 @@
     wireWorkForm('t');
   }
 
+  /* go back into a write up (George, 2 Dec): change any field, add a photo or take one off. It stays the same entry, with who
+     changed it and when, and the change goes on the job's history. */
+  function editWork(j, id) {
+    var w = (j.work || []).filter(function (x) { return x.id === id; })[0];
+    if (!w || j.status === 'done') { render(); return; }
+    sheet('Change this write up',
+      '<div class="hint" style="margin-bottom:12px">Change anything, add a photo, or tap a photo to take it off. Then Save.</div>' + workFormHtml(w, 'e'),
+      'Save changes', function () {
+        var e = readWorkForm('e');
+        if (!e.concern) { WS.toast('Put in the concern first.', 'bad'); return false; }
+        var keys = ['concern', 'location', 'cause', 'fix', 'parts', 'labour', 'urgency', 'photos', 'odometer'];
+        var was = JSON.stringify(keys.map(function (k) { return w[k] == null ? '' : w[k]; }));
+        if (was === JSON.stringify(keys.map(function (k) { return e[k] == null ? '' : e[k]; }))) { WS.toast('Nothing was changed.', ''); return; }
+        var photosWas = (w.photos || []).length;
+        keys.forEach(function (k) { w[k] = e[k]; });
+        w.editedBy = me.name; w.editedAt = WS.nowStamp();
+        if (e.odometer) j.odometer = +e.odometer;
+        var dp = (w.photos || []).length - photosWas;
+        WS.audit(j, me.name, 'Work changed: ' + (w.concern || 'work') + (w.location ? ', ' + w.location : '') + (dp > 0 ? ' (' + dp + ' photo' + (dp > 1 ? 's' : '') + ' added)' : dp < 0 ? ' (' + (-dp) + ' photo' + (dp < -1 ? 's' : '') + ' taken off)' : ''));
+        WS.save();
+        WS.toast('Saved. The office can see the change.', 'ok');
+        render();
+      });
+    wireWorkForm('e');
+  }
+
   function voiceHtml(j) {
     if (vs.jobId !== j.id) { vClear(); vs = { jobId: j.id, stage: 'idle', words: 0, filled: 0, f: null }; }
     var sc = voiceScript(j), words = sc.said.split(' ');
@@ -906,7 +941,9 @@
         '<div class="vacts"><button type="button" class="btn alt sm" id="vCancel">Cancel</button><button type="button" class="btn sm" id="vOk">Approve</button></div>';
     }
     var work = j.work || [];
-    if (work.length) h += '<div class="vlab" style="margin-top:14px">On this job card</div>' + work.map(WS.workHtml).join('');
+    if (work.length) h += '<div class="vlab" style="margin-top:14px">On this job card</div>' + work.map(function (w) {
+      return WS.workHtml(w) + (j.status !== 'done' && w.id ? '<button type="button" class="btn alt sm wedit" data-wedit="' + esc(w.id) + '">Change this or add a photo</button>' : '');
+    }).join('');
     h += '</div>';
     return h;
   }
@@ -920,6 +957,7 @@
   }
   function wireVoice(j) {
     if ($('vType')) $('vType').onclick = function () { typeWork(j); };
+    document.querySelectorAll('[data-wedit]').forEach(function (b) { b.onclick = function () { editWork(j, b.dataset.wedit); }; });
     if ($('vGo')) $('vGo').onclick = function () {
       vClear();
       var sc = voiceScript(j), n = sc.said.split(' ').length;
