@@ -830,6 +830,9 @@
       var shut = WS.isClosed && WS.isClosed(date);
       if (shut && !confirm(WS.dayLong(date) + ': ' + shut + '. Book it in anyway?')) return;
       var fit = $('bFit').value;
+      /* the same vehicle, the same kind of job, the same day, already booked: ask before making a second one */
+      var twin = v ? WS.state.jobs.filter(function (x) { return x.vehicleId === vId && x.type === t && x.date === date && x.status !== 'done' && x.status !== 'cancelled'; })[0] : null;
+      if (twin && !confirm(v.reg + ' already has a ' + t + ' booked for ' + WS.dayName(date) + ' (' + twin.no + '). Book another one?')) return;
       var n = WS.nextNo(WS.state.jobs, 1000);
       var j = {
         id: WS.uid('j'), no: 'JC' + n,
@@ -860,7 +863,7 @@
         WS.audit(j, 'Office', 'Booked on a schedule, every ' + v.pmiWeeks + ' weeks');
       }
       WS.save();
-      O.bookinDraft = {};
+      O.bookinDraft = {}; O.bookinSaved = true;   // it is a job card now: leaving this screen has nothing to discard
       WS.toast(j.no + ' created for ' + (v ? v.reg : t) + '.' + more, 'ok');
       O.go(fit ? 'planner' : 'board');
     };
@@ -894,6 +897,30 @@
       });
     setTimeout(function () { $('nOp').focus(); }, 60);
     return m;
+  };
+
+  /* add a vehicle from the Vehicles screen: whose it is first, then the usual New vehicle box with the reg already in it */
+  O.addVehicleAsk = function (reg) {
+    var ops = WS.state.operators.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+    O.modal('Add a vehicle', '<label class="f"><span class="lb">Whose vehicle is it?</span><select class="in" id="avOp"><option value="">Pick the customer</option>' +
+      O.opts(ops, O.vehFilter.op, 'id', 'name') + '</select></label>' +
+      '<div class="hint">Not on the list? Add them on Customers first, then come back.</div>', 'Next', function () {
+        var opId = $('avOp').value;
+        if (!opId) { WS.toast('Pick the customer first.', 'bad'); return; }
+        var n0 = WS.state.vehicles.length;
+        O.addVehicle(opId);
+        var r = $('nReg');
+        if (r && reg) { r.value = String(reg).toUpperCase(); r.dispatchEvent(new Event('input', { bubbles: true })); }
+        var okb = document.querySelector('.modal [data-ok]');
+        if (okb) okb.addEventListener('click', function () {
+          setTimeout(function () {   // once it is added, show it on the list
+            if (WS.state.vehicles.length <= n0 || O.screen !== 'vehicles') return;
+            var nv = WS.state.vehicles[WS.state.vehicles.length - 1];
+            O.vehFilter.q = nv.reg; O.vehFilter.op = ''; O.vehFilter.type = ''; O.vehFilter.vor = '';
+            O.render();
+          }, 0);
+        });
+      });
   };
 
   O.addVehicle = function (opId) {
@@ -956,7 +983,7 @@
     var types = st.vehicles.map(function (v) { return v.type; }).filter(function (t, i, a) { return a.indexOf(t) === i; });
 
     return head('Vehicles', list.length + ' of ' + st.vehicles.length + ' vehicles',
-      '<button class="btn alt sm" id="vExp">Export CSV</button>') +
+      '<button class="btn sm" id="vAdd">Add a vehicle</button><button class="btn alt sm" id="vExp">Export CSV</button>') +
       '<div class="card tight" style="margin-bottom:14px"><div class="row">' +
       '<input class="in" id="vQ" placeholder="Search reg, make or model" value="' + esc(f.q) + '">' +
       '<select class="in" id="vOp"><option value="">Every operator</option>' + O.opts(st.operators, f.op, 'id', 'name') + '</select>' +
@@ -975,7 +1002,12 @@
           '<div><span class="muted sm">Annual test</span><b>' + (v.annualTest ? WS.dateShort(v.annualTest) : '-') + '</b>' + (a && a.days <= 30 ? pill(a.short, a.cls) : '') + '</div>' +
           '<div><span class="muted sm">Odometer</span><b>' + (v.odometer ? v.odometer.toLocaleString('en-GB') + ' km' : '-') + '</b></div></div>' +
           '</button>';
-      }).join('') + '</div>' : empty('Nothing matches that.'));
+      }).join('') + '</div>' : (function () {
+        // nothing found: if a reg was typed, offer to add it (2 Dec: "when I type the registration in there's nowhere to add a new vehicle")
+        var q = String(f.q || '').trim().toUpperCase();
+        if (!/^[A-Z0-9 ]{2,10}$/.test(q) || f.type || f.vor) return empty('Nothing matches that.');
+        return '<div class="empty">No vehicle matches ' + esc(q) + '.<div style="margin-top:12px"><button class="btn" id="vAddQ" data-q="' + esc(q) + '">Add ' + esc(q) + ' as a new vehicle</button></div></div>';
+      })());
   };
 
   W.vehicles = function () {
@@ -985,6 +1017,8 @@
     $('vType').onchange = function () { O.vehFilter.type = this.value; O.render(); };
     $('vVor').onchange = function () { O.vehFilter.vor = this.value; O.render(); };
     document.querySelectorAll('[data-veh]').forEach(function (r) { r.onclick = function () { O.vehicleFile(r.dataset.veh); }; });
+    if ($('vAdd')) $('vAdd').onclick = function () { O.addVehicleAsk(''); };
+    if ($('vAddQ')) $('vAddQ').onclick = function () { O.addVehicleAsk(this.dataset.q); };
     $('vExp').onclick = function () {
       var rows = [['Reg', 'Make', 'Model', 'Type', 'Operator', 'Odometer', 'Next PMI', 'Annual test', 'Brake test', 'Tacho', 'LOLER', 'VOR']];
       WS.state.vehicles.forEach(function (v) {

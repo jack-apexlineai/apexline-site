@@ -25,7 +25,7 @@
   }
   /* Book in with something typed into it */
   function bookinDirty() {
-    if (O.screen !== 'bookin' || !bookinStart) return false;
+    if (O.screen !== 'bookin' || !bookinStart || O.bookinSaved) return false;   // just made into a job card: nothing to discard (2 Dec)
     return Object.keys(bookinStart).some(function (id) { var el = $(id); return el && String(el.value) !== bookinStart[id]; });
   }
   function okToLeave() {
@@ -85,7 +85,7 @@
     var wb0 = O.WIRE.bookin;
     O.WIRE.bookin = function () {
       var r = wb0 ? wb0.apply(this, arguments) : null;
-      bookinStart = {};
+      bookinStart = {}; O.bookinSaved = false;
       ['bReg', 'bOp', 'bVeh', 'bNotes', 'bOrd', 'bEst', 'bDate', 'bFit', 'bType'].forEach(function (id) { var el = $(id); if (el) bookinStart[id] = String(el.value); });
       return r;
     };
