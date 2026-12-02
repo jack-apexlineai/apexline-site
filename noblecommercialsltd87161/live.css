@@ -315,6 +315,9 @@ html[data-theme="dark"] .bz-viz{--bz-s1:#3987e5;--bz-s2:#d95926;--bz-s3:#199e70}
 .dpill.dp-parts{background:var(--warn-l);color:var(--warn);border-color:var(--warn)}
 .dpill.dp-maint{background:rgba(98,80,214,.12);color:#5443c4;border-color:rgba(98,80,214,.45)}
 html[data-theme="dark"] .dpill.dp-maint{color:#b1a8f2}
+.daybtns .daybtn[data-dayk="clinic"]{grid-column:1 / -1}
+.dpill.dp-clinic{background:rgba(13,148,136,.12);color:#0f766e;border-color:rgba(13,148,136,.45)}
+html[data-theme="dark"] .dpill.dp-clinic{color:#5eead4}
 .dpill.dp-other{background:var(--soft);color:var(--muted);border-color:var(--line)}
 .dpill.dp-onsite{background:var(--bad-l);color:var(--bad);border-color:var(--bad)}
 .dpill.dp-off{background:none;color:var(--muted);border-color:var(--line)}

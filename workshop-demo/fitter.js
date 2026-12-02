@@ -230,19 +230,26 @@
     if (tooSoon('day:' + k)) return;
     var at = clockStamp(), f = myFitter(), e = dayOn(at);
     var a = WS.dayActive(e);
-    if (a && a.k === k && !note) { render(); return; }   // already on it (a double tap)
+    if (a && a.k === k && (!note || (k === 'clinic' && a.note === note))) { render(); return; }   // already on it (a double tap)
     endStatus(e, at);
     var j = pauseJob(WS.DAY_KINDS[k].toLowerCase());
     e.st.push({ k: k, start: at, end: '', note: note || '', job: j ? j.id : '' });
+    if (k === 'clinic') e.at = note || '';   // where they are for the day: lunch and waiting there go back to the clinic after
     saveDay(f);
-    WS.toast(WS.DAY_KINDS[k] + (j ? '. ' + ((WS.vehicle(j.vehicleId) || {}).reg || 'The job') + ' is paused.' : '.'), 'ok');
+    WS.toast((k === 'clinic' ? 'At ' + note : WS.DAY_KINDS[k]) + (j ? '. ' + ((WS.vehicle(j.vehicleId) || {}).reg || 'The job') + ' is paused.' : '.'), 'ok');
     render();
   }
   function backToWork() {
     if (tooSoon('back')) return;
     var f = myFitter(), e = myDay(); if (!e) return;
-    var a = endStatus(e, clockStamp());
-    if (a) { e.resume = a.job || ''; resumeAt = Date.now(); saveDay(f); WS.toast('Back to work.', 'ok'); }
+    var at = clockStamp(), a = endStatus(e, at);
+    if (a) {
+      e.resume = a.job || ''; resumeAt = Date.now();
+      if (a.k === 'clinic') { e.at = ''; WS.toast('Back at the workshop.', 'ok'); }
+      else if (e.at) { e.st.push({ k: 'clinic', start: at, end: '', note: e.at, job: '' }); WS.toast('Back to work at ' + e.at + '.', 'ok'); }
+      else WS.toast('Back to work.', 'ok');
+      saveDay(f);
+    }
     render();
   }
   function dayOff() {
@@ -251,7 +258,7 @@
     if (!confirm('Clock off for the day' + (j ? ' and stop the clock on ' + ((WS.vehicle(j.vehicleId) || {}).reg || j.no) : '') + '?')) return;
     var at = clockStamp();
     endStatus(e, at); pauseJob('clocked off for the day');
-    e.off = at;
+    e.off = at; e.at = '';
     saveDay(f);
     WS.toast('Clocked off. See you tomorrow.', 'ok');
     render();
@@ -279,13 +286,13 @@
       '<div class="muted sm">On site since ' + esc(String(e.on).slice(11, 16)) + '</div>' +
       '<div class="b daynow ' + esc(st.cls || '') + '">' + esc(st.label) + '</div></div>' +
       '<button type="button" class="btn alt sm right" id="fDayOff">Clock off</button></div>' +
-      (a ? '<button type="button" class="btn block lg" id="fDayBack" style="margin-top:10px">Back to work</button>' : '') +
+      (a ? '<button type="button" class="btn block lg" id="fDayBack" style="margin-top:10px">' + (a.k === 'clinic' ? 'Back at the workshop' : 'Back to work') + '</button>' : '') +
       (function () {   // after lunch or waiting: carry on with the job that was paused, in one tap
-        var rj = !a && e.resume && WS.job(e.resume);
+        var rj = (!a || a.k === 'clinic') && e.resume && WS.job(e.resume);
         if (!rj || st.k === 'job' || /^(done|qc|hold|cancelled)$/.test(rj.status)) return '';
         return '<button type="button" class="btn block lg" id="fDayResume" data-resume="' + esc(rj.id) + '" style="margin-top:10px">Carry on with ' + esc((WS.vehicle(rj.vehicleId) || {}).reg || rj.no) + '</button>';
       })() +
-      '<div class="daybtns">' + btn('lunch', 'Lunch') + btn('parts', 'Waiting on parts') + btn('maint', 'Workshop maintenance') + btn('other', 'Other') + '</div></div>';
+      '<div class="daybtns">' + btn('lunch', 'Lunch') + btn('parts', 'Waiting on parts') + btn('maint', 'Workshop maintenance') + btn('other', 'Other') + btn('clinic', 'Clinic') + '</div></div>';
   }
   function wireDay() {
     if ($('fDayOn')) $('fDayOn').onclick = function () { dayOn(clockStamp()); saveDay(myFitter()); WS.toast('Clocked on. Morning ' + me.name.split(' ')[0] + '.', 'ok'); render(); };
@@ -299,6 +306,17 @@
     document.querySelectorAll('[data-dayk]').forEach(function (b) {
       b.onclick = function () {
         var k = b.dataset.dayk;
+        if (k === 'clinic') {
+          var sites = WS.clinicSites(), cur = WS.dayActive(myDay());
+          sheet('Clinic', '<label class="f"><span class="lb">Which site are you at</span><select class="in" id="dayClinic"><option value="">Pick the site</option>' +
+            sites.map(function (s) { return '<option' + (cur && cur.k === 'clinic' && cur.note === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></label>' +
+            '<label class="f"><span class="lb">Somewhere else</span><input class="in" id="dayClinicOther" maxlength="60" placeholder="Type the site if it is not on the list"></label>', 'Start', function () {
+            var o = $('dayClinicOther').value.trim(), s = o || $('dayClinic').value;
+            if (!s) { WS.toast('Pick the site you are at.', 'bad'); return false; }
+            dayStatus('clinic', s);
+          });
+          return;
+        }
         if (k !== 'other') { dayStatus(k); return; }
         sheet('Other', '<label class="f"><span class="lb">What are you doing</span><input class="in" id="dayNote" maxlength="80" placeholder="Like: collecting a part, cleaning the bay"></label>', 'Start', function () {
           var n = $('dayNote').value.trim();
@@ -785,7 +803,10 @@
     var mf = myFitter();
     if (mf) {   // starting a job ends lunch or waiting, and puts them on site for the day if they had not clocked on
       var de = WS.dayEntry(mf, today()), was = !de || !de.on || de.off;
-      de = dayOn(clockStamp()); endStatus(de, clockStamp()); de.resume = '';
+      de = dayOn(clockStamp());
+      var da = WS.dayActive(de);
+      if (!da || da.k !== 'clinic') endStatus(de, clockStamp());   // a job at a clinic keeps them at the clinic
+      de.resume = '';
       mf.dayLog = mf.dayLog.slice(-62);
       if (was) WS.toast('Clocked on for the day too.', '');
     }
