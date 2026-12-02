@@ -125,6 +125,26 @@ textarea.in{min-height:210px;font-weight:500;line-height:1.5;resize:vertical}
 .note{background:rgba(0,187,224,.1);border:1px solid rgba(0,187,224,.4);border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:12px}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:12px 18px;font-weight:700;z-index:80;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:92vw}
 footer{color:var(--muted);font-size:12.5px;text-align:center;margin-top:34px}
+/* guided tour (desktop) */
+.tbtn{border:1px solid var(--navy);background:#fff;color:var(--navy);border-radius:8px;padding:5px 12px;font-size:12px;font-weight:800}
+.tcard{position:fixed;right:20px;bottom:20px;width:390px;max-width:calc(100vw - 40px);background:#fff;border-radius:16px;box-shadow:0 18px 50px rgba(18,20,43,.35);z-index:90;overflow:hidden;border:1px solid var(--line)}
+.tcard .th{background:var(--navy);color:#fff;display:flex;align-items:center;gap:10px;padding:10px 14px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.tcard .th b{margin-left:auto;font-weight:700;opacity:.85;text-transform:none;letter-spacing:0;font-size:13px}
+.tcard .th button{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:8px;width:28px;height:28px;font-size:17px;line-height:1}
+.tcard .tb2{padding:14px 16px 6px}
+.tcard h3{margin:0 0 10px;font-size:19px;letter-spacing:-.01em}
+.tcard .tl{margin-bottom:10px}
+.tcard .tl b{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);filter:brightness(.8);margin-bottom:1px}
+.tcard .tl span{display:block;font-size:15px;line-height:1.4}
+.tcard .tl.ck span{font-weight:800}
+.tcard .tf{display:flex;gap:8px;padding:8px 16px 16px}
+.tcard .tf .btn{flex:1}
+.tcard .tf .btn[disabled]{opacity:.4;cursor:default}
+.tcard .tf #tNext{flex:2;font-size:16px;padding:11px 15px}
+.tour-hl{outline:3px solid var(--orange) !important;outline-offset:3px;border-radius:8px}
+.touring .mask{justify-content:flex-start;padding-left:5vw;padding-right:430px}
+.touring .toast{left:36%}
+@media(max-width:900px){.tbtn,.tcard{display:none}.touring .mask{justify-content:center;padding:4vh 14px}}
 @media(max-width:900px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.nx{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}
   nav.tabs{margin-left:0;width:100%}.tab{flex:1;text-align:center;padding:9px 8px}.top img{height:36px}.ttl b{font-size:16px}
   .day{min-height:74px;padding:5px}.chip span{display:none}.chip{padding:3px 5px;font-size:11px}.dow{padding:6px 4px;font-size:10px;text-align:center}
@@ -141,10 +161,11 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin-top:34px}
     <button class="tab" data-tab="calendar">Calendar</button>
     <button class="tab" data-tab="fleet">All lorries</button>
   </nav>
-  <div class="demo">Demo, sample lorries <button id="reset" type="button">Reset</button></div>
+  <div class="demo">Demo, sample lorries <button id="tourBtn" class="tbtn" type="button">Guided tour</button><button id="reset" type="button">Reset</button></div>
 </div></header>
 <main class="wrap" id="view"></main>
 <div id="modal"></div>
+<div id="tour"></div>
 <script>
 (function () {
   'use strict';
@@ -414,7 +435,7 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin-top:34px}
       TK.forEach(function (k) { var b = bk(M.v, k); if (M.sel[k] && b && b.s === 'asked') { b.s = 'booked'; b.date = d2; } });
       save(); closeModal(); render(); toast(M.v.reg + ' is booked in for ' + fmt(d2) + '.'); return;
     }
-    if (t.id === 'reset') { st = { drivers: {}, book: {} }; save(); filter = 'month'; calMonth = TODAY.slice(0, 7); closeModal(); render(); toast('Demo reset.'); return; }
+    if (t.id === 'reset') { T.on = false; tourDraw(true); st = { drivers: {}, book: {} }; save(); filter = 'month'; calMonth = TODAY.slice(0, 7); closeModal(); render(); toast('Demo reset.'); return; }
   });
   document.addEventListener('change', function (ev) {
     var t = ev.target;
@@ -426,8 +447,90 @@ footer{color:var(--muted);font-size:12.5px;text-align:center;margin-top:34px}
     if (ev.key === 'Escape' && M.kind) { closeModal(); render(); }
     if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('tr[data-lorry]')) { ev.preventDefault(); M.hist = 'all'; lorry(byId[ev.target.dataset.lorry]); }
   });
+  /* ---------------- guided tour (desktop): Next sets the screen up, and a box says what was clicked, what it does and why it helps ---------------- */
+  var T = { on: false, i: 0 }, v1 = byId.v1, v3 = byId.v3, TDRV = 'Craig Dunn';
+  function tState(n) {   // what has been done by step n, so Back and Next always land on the same screen
+    st = { drivers: {}, book: {} };
+    if (n >= 7) st.drivers.v1 = TDRV;
+    if (n >= 9) ['pmi', 'brake'].forEach(function (k) { st.book['v1:' + k] = { s: n >= 10 ? 'booked' : 'asked', at: TODAY, date: v1.due.pmi, driver: TDRV }; });
+    save();
+  }
+  function page(t) { closeModal(); tab = t; filter = 'month'; calMonth = v1.due.pmi.slice(0, 7); render(); window.scrollTo(0, 0); }
+  function bookV1() { page('calendar'); booking(v1, 'pmi'); }
+  var STEPS = [
+    { t: 'The wall chart', c: 'All lorries', hl: '#fleetTable thead',
+      d: 'Every lorry and every date on one screen. PMI, service, brake test, MOT, tacho and LOLER. Green is more than a month away, amber is inside a month, red is a week or less, or it has gone over.',
+      w: 'It is the chart on the wall, but it keeps itself up to date and you can see it from anywhere.', go: function () { page('fleet'); } },
+    { t: 'One lorry', c: 'A lorry, ' + v3.reg, hl: '#lNext',
+      d: 'All its next dates in one place. On this one the tacho has gone over by 3 days and the MOT is due in 6.',
+      w: 'You see what is about to bite on a lorry before it does.', go: function () { page('fleet'); M.hist = 'all'; lorry(v3); } },
+    { t: 'Its history', c: 'History, then Brake test', hl: '#lHist',
+      d: 'Everything that has been done to that lorry. Every PMI, brake test and MOT, with the result and the mileage.',
+      w: 'When DVSA or a customer asks, it is there in two clicks, not in a filing cabinet.', go: function () { page('fleet'); M.hist = 'brake'; lorry(v3); } },
+    { t: 'Book in what is due', c: 'Book in what is due', hl: '#bList',
+      d: 'Ticks everything that is due on that lorry, four jobs here, so they all go in together.',
+      w: 'One trip to the workshop, not four.', go: function () { page('fleet'); booking(v3, ''); } },
+    { t: 'The calendar', c: 'Calendar', hl: '#typeKey',
+      d: 'The same dates on a calendar, with a colour for each kind of job and the key along the top.',
+      w: 'You see the whole month at a glance and spot the heavy weeks early.', go: function () { page('calendar'); } },
+    { t: 'Click a job', c: v1.reg + ' on ' + fmt(v1.due.pmi), hl: '#bBoth',
+      d: function () { return 'The PMI is due ' + fmt(v1.due.pmi) + ' and the brake test is due ' + fmt(v1.due.brake) + ', so it ticks both for one visit.'; },
+      w: 'The lorry is only off the road once.', go: bookV1 },
+    { t: 'Pick the driver', c: 'Who is dropping it in', hl: '#bDriver',
+      d: 'Choose which driver is taking it to the workshop.',
+      w: 'The driver and the workshop both know who is bringing it.', go: function () { bookV1(); $('bDriver').value = TDRV; } },
+    { t: 'The email to the workshop', c: 'Create email to workshop', hl: '#eBody',
+      d: 'It writes the email for you. Both jobs, the date, and who is bringing it. You can change anything before it goes.',
+      w: 'No ringing round and no typing it all out.', go: function () { bookV1(); $('bDriver').value = TDRV; drawEmail(); } },
+    { t: 'Send it', c: 'Send to the workshop', hl: '.chip[data-open="v1:pmi"]',
+      d: 'It goes to your workshop, and the lorry shows as asked on the calendar until they come back to you.',
+      w: 'You can see what has been chased and what has not.', go: function () { page('calendar'); toast('Sent to the workshop. ' + v1.reg + ' shows as asked until they confirm.'); } },
+    { t: 'The workshop confirms', c: 'The workshop confirmed it', hl: '.chip[data-open="v1:pmi"]',
+      d: 'One click marks both jobs as booked, with a tick on the calendar.',
+      w: 'Nothing gets booked twice and nothing gets forgotten.', go: function () { page('calendar'); toast(v1.reg + ' is booked in for ' + fmt(v1.due.pmi) + '.'); } },
+    { t: 'The reminders', c: 'Planner', hl: '.rem',
+      d: 'What is overdue, what is due this week and what is due this month. You get told 30, 14 and 7 days before anything runs out.',
+      w: 'Nothing creeps up on you. When new lorries land, they go in here with the rest.', go: function () { page('planner'); } },
+    { t: 'That is the lot', c: 'Nothing, you have seen it all', hl: '',
+      d: 'Every lorry, every date and every booking in one place.',
+      w: 'Have a click about. Press Reset in the top corner to start again.', go: function () { page('planner'); } }
+  ];
+  function tHl(sel) {
+    document.querySelectorAll('.tour-hl').forEach(function (e) { e.classList.remove('tour-hl'); });
+    var e = sel ? document.querySelector(sel) : null;
+    if (e) { e.classList.add('tour-hl'); if (e.scrollIntoView) e.scrollIntoView({ block: 'center' }); }
+  }
+  function tourDraw(quiet) {
+    if (!T.on) { $('tour').innerHTML = ''; document.body.classList.remove('touring'); tHl(''); return; }
+    var s = STEPS[T.i], txt = function (x) { return typeof x === 'function' ? x() : x; };
+    document.body.classList.add('touring');
+    tState(T.i + 1); s.go();
+    $('tour').innerHTML = '<div class="tcard" role="dialog" aria-label="Guided tour" aria-live="polite"><div class="th"><span>Guided tour</span><b id="tCount">' + (T.i + 1) + ' of ' + STEPS.length + '</b>' +
+      '<button type="button" id="tEnd" aria-label="End the tour">&times;</button></div><div class="tb2"><h3 id="tTitle">' + esc(s.t) + '</h3>' +
+      '<div class="tl ck"><b>Click</b><span id="tClick">' + esc(s.c) + '</span></div><div class="tl"><b>What it does</b><span id="tDoes">' + esc(txt(s.d)) + '</span></div>' +
+      '<div class="tl"><b>Why it helps</b><span id="tWhy">' + esc(txt(s.w)) + '</span></div></div>' +
+      '<div class="tf"><button type="button" class="btn alt" id="tBack"' + (T.i ? '' : ' disabled') + '>Back</button><button type="button" class="btn" id="tNext">' + (T.i === STEPS.length - 1 ? 'Finish' : 'Next step') + '</button></div></div>';
+    tHl(s.hl);
+  }
+  function tourGo(d) {
+    if (!T.on) return;
+    if (d > 0 && T.i === STEPS.length - 1) { T.on = false; closeModal(); render(); tourDraw(); return; }
+    T.i = Math.max(0, Math.min(STEPS.length - 1, T.i + d)); tourDraw();
+  }
+  document.addEventListener('click', function (ev) {
+    var id = ev.target.id;
+    if (id === 'tourBtn') { T.on = true; T.i = 0; tourDraw(); }
+    else if (id === 'tNext') tourGo(1);
+    else if (id === 'tBack') tourGo(-1);
+    else if (id === 'tEnd') { T.on = false; closeModal(); render(); tourDraw(); }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (!T.on || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName || '')) return;
+    if (ev.key === 'ArrowRight') { ev.preventDefault(); tourGo(1); } else if (ev.key === 'ArrowLeft') { ev.preventDefault(); tourGo(-1); }
+  });
   render();
-  window.FLEETDEMO = { V: V, items: items, state: function () { return st; }, today: TODAY };
+  if (/[?&]tour=1(&|$)/.test(location.search) && window.innerWidth > 900) { T.on = true; T.i = 0; tourDraw(); }
+  window.FLEETDEMO = { V: V, items: items, state: function () { return st; }, today: TODAY, tour: function () { return T; } };
 })();
 </script>
 </body>
