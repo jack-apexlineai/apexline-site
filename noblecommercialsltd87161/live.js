@@ -271,6 +271,8 @@
       // deleting everything, so nothing is deleted from the server
       if (!Object.keys(have).length && Object.keys(NB.base[c]).length > 2) { console.warn('not deleting every ' + c); return; }
       Object.keys(NB.base[c]).forEach(function (id) {
+        // a key with nothing in it was left by a row that arrived without its data: tidy it up, never delete the record
+        if (NB.base[c][id] === undefined || NB.base[c][id] === null) { delete NB.base[c][id]; return; }
         if (have[id] === undefined && NB.canWrite(c, id)) { enqueue({ coll: c, id: id, op: 'delete', at: now }); delete NB.base[c][id]; n++; }
       });
     });
@@ -329,6 +331,9 @@
   /* ---------------------------------------------------------------- pulling */
   NB.since = null;
   function applyRow(row) {
+    // the live feed leaves a row's data out once the record is over 1MB (photos on a job card). A row with no data is
+    // never read as an empty record: that took the job off every screen and the next save then deleted it (JC15995, 2 Dec)
+    if (!row.deleted && (row.data === undefined || row.data === null)) return false;
     var c = row.coll, id = row.id, j = JSON.stringify(row.data), k = c + '|' + id, t = us(row.updated_at);
     if (NB.ver[k] && t && t < NB.ver[k]) return false;   // an older copy arriving late
     if (t) NB.ver[k] = t;
@@ -431,11 +436,27 @@
     }).catch(function () { NB.online = false; paintQueue(); });
   };
 
+  /* one record read straight from the database, for a row the live feed sent without its data */
+  var fetching = {};
+  function fetchRow(c, id) {
+    var k = c + '|' + id;
+    if (fetching[k]) { fetching[k] = 2; return; }
+    fetching[k] = 1;
+    NB.sb.from('records').select('coll,id,data,deleted,updated_at').eq('coll', c).eq('id', id).then(function (r) {
+      var again = fetching[k] === 2; delete fetching[k];
+      if (r.error) throw r.error;
+      var row = (r.data || []).filter(function (x) { return x.coll === c && String(x.id) === String(id); })[0];
+      if (row && applyRow(row)) { kset('base', NB.base); kset('ver', NB.ver); notifyScreens(); }
+      if (again) fetchRow(c, id);
+    }).catch(function () { delete fetching[k]; });
+  }
+
   function subscribe() {
     NB.channel = NB.sb.channel('records-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'records' }, function (p) {
         var r = p.new && p.new.coll ? p.new : null;
         if (!r) return;
+        if (!r.deleted && (r.data === undefined || r.data === null)) { fetchRow(r.coll, r.id); return; }   // too big for the live feed: read it straight from the database
         if (applyRow(r)) { kset('base', NB.base); kset('since', NB.since); kset('ver', NB.ver); notifyScreens(); }
       })
       .subscribe();
