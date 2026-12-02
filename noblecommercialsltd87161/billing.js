@@ -73,7 +73,12 @@
   /* each defect, with its hours: booked defects, work written up on the job card, and defects off the inspection sheet */
   WS.defectLines = function (j) {
     var out = [];
-    (j.tasks || []).forEach(function (t) { if (t.bd) out.push({ key: 'task:' + t.id, desc: t.desc || String(t.text || '').replace(/\s*\(\d+m\)\s*$/, ''), hours: +t.hours || 0, on: true }); });
+    (j.tasks || []).forEach(function (t) {
+      if (!t.bd) return;
+      var clocked = WS.taskHours ? Math.round(WS.taskHours(j, t.id) * 100) / 100 : 0, base = t.desc || String(t.text || '').replace(/\s*\(\d+m\)\s*$/, '');
+      out.push({ key: 'task:' + t.id, desc: base + (t.fix ? ': ' + t.fix : ''), hours: clocked > 0 ? clocked : +t.hours || 0, on: true,
+        note: 'booked ' + (+t.hours > 0 ? WS.dur(+t.hours) : 'no time') + ', clocked ' + (clocked > 0 ? WS.dur(clocked) : 'nothing') + ' on it' });
+    });
     (j.work || []).forEach(function (w) { out.push({ key: 'work:' + w.id, desc: [w.concern, w.fix].filter(Boolean).join(': ') || 'Work on the job card', hours: parseFloat(w.labour) || 0, on: true }); });
     (j.defects || []).forEach(function (d, k) { out.push({ key: 'sheet:' + k, desc: (d.item || 'Defect') + (d.note ? ': ' + d.note : ''), hours: 0, on: !!(d.rectBy && d.rectAt), sheet: true }); });
     return out;
@@ -144,7 +149,7 @@
       (sv.length ? '<div class="muted sm">Ticked from the job type (' + esc(j.type || '') + '), the services booked on the job and the vehicle: ' + WS.axleCount(j) + ' axle' + (WS.axleCount(j) === 1 ? '' : 's') + (WS.isTrailer(veh(j)) ? ', trailer' : '') + '. Time clocked on the service is not charged.</div>' : '') +
       '<h3 class="bq-h">Labour on defects</h3><div class="tablewrap"><table class="tbl fitsm bq-t" id="bqLab"><thead><tr><th>Work</th><th class="num">Hours</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>' +
       (dl.length ? dl.map(function (d) {
-        return '<tr data-lab="' + esc(d.key) + '"><td><label class="inline" style="gap:8px;align-items:flex-start"><input type="checkbox" class="bqOn"' + (d.on ? ' checked' : '') + '><input class="in bqDesc" value="' + esc(d.desc) + '" aria-label="What was done"></label></td>' +
+        return '<tr data-lab="' + esc(d.key) + '"><td><label class="inline" style="gap:8px;align-items:flex-start"><input type="checkbox" class="bqOn"' + (d.on ? ' checked' : '') + '><input class="in bqDesc" value="' + esc(d.desc) + '" aria-label="What was done"></label>' + (d.note ? '<div class="muted sm bqNote">' + esc(d.note) + '</div>' : '') + '</td>' +
           '<td class="num"><input class="in bqHrs" type="number" min="0" step="0.05" value="' + (d.hours || '') + '" placeholder="0" style="width:76px" aria-label="Hours"></td>' +
           '<td class="num">' + WS.money(rc.rate) + '</td><td class="num bqAmt"></td></tr>';
       }).join('') : '<tr><td colspan="4" class="muted">No defects on this job.</td></tr>') + '</tbody></table></div>' +

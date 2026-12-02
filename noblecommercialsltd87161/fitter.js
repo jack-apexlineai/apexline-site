@@ -450,9 +450,10 @@
     var h = WS.hoursOn(j), prog = WS.jobProgress(j);
     var myAppr = WS.state.approvals.filter(function (a) { return a.jobId === j.id; });
 
-    var tasks = (j.tasks || []).map(function (t) {
+    var tasks = (j.tasks || []).filter(function (t) { return !t.bd; }).map(function (t) {
       return '<div class="task' + (t.done ? ' on' : '') + '" data-task="' + t.id + '"><div class="bx">✓</div><div class="tx">' + esc(t.text) + '</div></div>';
-    }).join('') || '<div class="hint">No tasks on this one.</div>';
+    }).join('') || '<div class="hint">No checks on this one.</div>';
+    var bds = (j.tasks || []).filter(function (t) { return t.bd; });
 
     var parts = (j.parts || []).map(function (p, i) {
       return '<div class="inline" style="padding:9px 0;border-bottom:1px solid var(--line)"><span class="b">' + esc(p.name) + '</span>' +
@@ -471,6 +472,7 @@
       '<span class="pill ' + WS.statusCls(j.status) + ' right">' + esc(WS.statusLabel(j.status)) + '</span></div>' +
       '<div class="muted sm" style="margin-top:5px">' + esc(v.make + ' ' + v.model) + ' · ' + esc(o.name || '') + '</div>' +
       '<div class="muted sm">' + (j.bay ? esc(j.bay) + ' · ' : '') + 'job ' + esc(j.no) + '</div>' +   // bays are optional
+      (bds.length ? '<div class="infor"><b>In for:</b> ' + esc(bds.map(function (t) { return t.desc || t.text; }).join(', ')) + '</div>' : '') +
       (j.notes ? '<div style="margin-top:12px;padding:11px 12px;background:var(--soft);border-radius:10px;font-size:13.5px">' + esc(j.notes) + '</div>' : '') +
       '<div class="sep"></div>' +
       '<div class="inline"><div><div class="muted sm">Time on this job</div>' +
@@ -485,6 +487,8 @@
       '<div class="muted sm" style="margin-top:6px">You are allowed <b>' + WS.hrs(prog.est) + '</b> for this one' +
       (prog.state === 'over' ? ' · <b style="color:var(--bad)">over by ' + WS.hhmm(prog.over) + '</b>' : prog.actual ? ' · ' + WS.hhmm(Math.max(0, prog.est - prog.actual)) + ' left' : '') + '</div>' +
       '</div>' +
+
+      defectsHtml(j, running, bds) +
 
       voiceHtml(j) +
 
@@ -526,6 +530,83 @@
       (j.status === 'done' || j.status === 'qc' ? '<div class="card"><div class="inline">' +
         '<span class="pill ok">sent to QC</span><span class="muted sm">the office has it</span></div></div>'
         : '<div class="fbar"><button class="btn danger" id="jProb2">Problem</button><button class="btn" id="jDone">Job done</button></div>');
+  }
+
+  /* ---------------- the defects the vehicle is in for (from the owner's video, 2 Dec) ----------------
+     Each booked defect: what it is, the time clocked on it, Start on this one (the time from then goes against it), a
+     What you did box (kept as you type, even through a reload) and OK, this one is done. The generic checks stay in
+     Checks for this job. */
+  var FIXKEY = 'noble:fix:';
+  function fixDraft(j, t) { try { var d = localStorage.getItem(FIXKEY + j.id + ':' + t.id); if (d != null) return d; } catch (e) { } return t.fix || ''; }
+  function setFixDraft(j, tid, v) { try { if (v == null) localStorage.removeItem(FIXKEY + j.id + ':' + tid); else localStorage.setItem(FIXKEY + j.id + ':' + tid, v); } catch (e) { } }
+  function defectsHtml(j, running, bds) {
+    if (!bds.length) return '';
+    var cur = running && running.task, shut = parked(j) || j.status === 'done' || j.status === 'qc';
+    return '<div class="card" id="jDefects"><h2>Defects to fix</h2>' +
+      '<div class="hint" style="margin:4px 0 10px">What the vehicle is in for. Start on the one you are doing, so the time goes against it. Write what you did, then OK.</div>' +
+      bds.map(function (t) {
+        var on = cur === t.id, hrs = WS.taskHours ? WS.taskHours(j, t.id) : 0;
+        return '<div class="dfix' + (t.done ? ' done' : '') + (on ? ' on' : '') + '" data-dfix="' + t.id + '">' +
+          '<div class="inline" style="gap:8px;flex-wrap:wrap"><b class="dfix-n">' + esc(t.desc || t.text) + '</b>' +
+          (on ? '<span class="pill go">on this one now</span>' : '') + (t.done ? '<span class="pill ok right">done</span>' : '') + '</div>' +
+          '<div class="muted sm" style="margin-top:3px">' + (+t.hours > 0 ? 'Booked ' + esc(WS.dur(+t.hours)) + ' · ' : '') + 'clocked on it ' + '<span ' + (on ? 'data-tdef="' + t.id + '"' : '') + '>' + WS.hhmm(hrs) + '</span></div>' +
+          (t.done
+            ? '<div class="dfix-w">' + esc(t.fix || '') + '</div><div class="muted sm">' + esc((t.doneBy || '') + (t.doneAt ? ', ' + WS.dateShort(String(t.doneAt).slice(0, 10)) + ' ' + String(t.doneAt).slice(11, 16) : '')) + '</div>' +
+              (shut ? '' : '<button type="button" class="btn alt sm" data-dfreopen="' + t.id + '" style="margin-top:8px">Change what I wrote</button>')
+            : shut ? '' :
+              (on ? '' : '<button type="button" class="btn alt sm" data-dfstart="' + t.id + '" style="margin-top:8px">' + (running ? 'Switch to this one' : 'Start on this one') + '</button>') +
+              '<label class="f" style="margin:10px 0 8px"><span class="lb">What you did</span><span class="inline" style="align-items:flex-start;display:flex;gap:8px">' +
+              '<textarea class="in" rows="3" data-dfw="' + t.id + '" id="dfw_' + t.id + '" placeholder="Like: removed and replaced the leaf spring, extra time as the U bolt was seized, re torqued to manufacturer spec">' + esc(fixDraft(j, t)) + '</textarea>' +
+              (WS.speechOk() ? '<button type="button" class="mic" id="dfm_' + t.id + '" title="Speak it" aria-label="Speak what you did">🎤</button>' : '') + '</span></label>' +
+              '<button type="button" class="btn sm" data-dfok="' + t.id + '">OK, this one is done</button>') +
+          '</div>';
+      }).join('') + '</div>';
+  }
+  /* on to one defect: the stretch running now ends and a new one starts against it, so the job's total never changes */
+  function startDefect(j, tid) {
+    if (tooSoon('def:' + j.id)) return;
+    var c = (j.clockOns || []).filter(function (x) { return x.fitterId === me.id && !x.end; })[0], t = (j.tasks || []).filter(function (x) { return x.id === tid; })[0];
+    if (!c) { clockOn(j, tid); return; }
+    if (c.task === tid) return;
+    var at = clockStamp();
+    if (String(c.start) === at) c.task = tid;   // started this second: just say which one
+    else { c.end = at; j.clockOns.push({ fitterId: me.id, start: at, end: '', task: tid }); }
+    WS.audit(j, me.name, 'On defect: ' + (t ? t.desc || t.text : tid));
+    WS.save(); render();
+  }
+  function wireDefects(j) {
+    document.querySelectorAll('[data-dfstart]').forEach(function (b) { b.onclick = function () { startDefect(j, b.dataset.dfstart); }; });
+    document.querySelectorAll('[data-dfw]').forEach(function (a) {
+      a.oninput = function () { setFixDraft(j, a.dataset.dfw, a.value); };
+      wireMic('dfw_' + a.dataset.dfw, 'dfm_' + a.dataset.dfw);
+    });
+    document.querySelectorAll('[data-dfok]').forEach(function (b) {
+      b.onclick = function () {
+        var tid = b.dataset.dfok, t = (j.tasks || []).filter(function (x) { return x.id === tid; })[0], box = $('dfw_' + tid);
+        var txt = box ? box.value.trim() : '';
+        if (!t) return;
+        if (!txt) { WS.toast('Write what you did first (or tap the mic and say it).', 'bad'); if (box) box.focus(); return; }
+        t.fix = txt.slice(0, 2000); t.done = true; t.doneBy = me.name; t.doneAt = clockStamp();
+        setFixDraft(j, tid, null);
+        WS.audit(j, me.name, 'Defect done: ' + (t.desc || t.text) + '. ' + t.fix);
+        // the time on this one stops here; a last open defect picks the clock up, else it runs on the job
+        var c = (j.clockOns || []).filter(function (x) { return x.fitterId === me.id && !x.end && x.task === tid; })[0];
+        if (c) {
+          var at = clockStamp(), left = (j.tasks || []).filter(function (x) { return x.bd && !x.done; }), next = { fitterId: me.id, start: at, end: '' };
+          if (left.length === 1) next.task = left[0].id;
+          if (String(c.start) === at) { if (next.task) c.task = next.task; else delete c.task; } else { c.end = at; j.clockOns.push(next); }
+        }
+        WS.save(); WS.toast((t.desc || 'Defect') + ' done.', 'ok'); render();
+      };
+    });
+    document.querySelectorAll('[data-dfreopen]').forEach(function (b) {
+      b.onclick = function () {
+        var t = (j.tasks || []).filter(function (x) { return x.id === b.dataset.dfreopen; })[0]; if (!t) return;
+        t.done = false; setFixDraft(j, t.id, t.fix || '');
+        WS.audit(j, me.name, 'Reopened defect: ' + (t.desc || t.text));
+        WS.save(); render();
+      };
+    });
   }
 
   /* ---------------- the job card: one standard format, typed or spoken ----------------
@@ -779,6 +860,7 @@
     $('jAddPart').onclick = function () { addPart(j); };
     if ($('jExtra')) $('jExtra').onclick = function () { raiseExtra(j); };
     if ($('jLib')) $('jLib').onclick = function () { library(j); };
+    wireDefects(j);
     wireMic('jNotes', 'jMic');
     var saveNotes = function (quiet) {
       var nv = $('jNotes') ? $('jNotes').value : '';
@@ -818,7 +900,7 @@
      (Start and Pause are the same button on screen, so they share one key per job) */
   function tooSoon(k) { k = k || 'x'; var n = Date.now(); if (n - (lastFlip[k] || 0) < 1000) return true; lastFlip[k] = n; return false; }
   function parked(j) { return !!j && (j.status === 'hold' || j.status === 'cancelled'); }
-  function clockOn(j) {
+  function clockOn(j, taskId) {
     if (tooSoon('clock:' + j.id)) return;
     if (parked(j)) { WS.toast('The office has taken this job off the calendar. Ask them before you start it.', 'bad'); render(); return; }
     if ((j.clockOns || []).some(function (c) { return c.fitterId === me.id && !c.end; })) { render(); return; }   // already on it (a double tap)
@@ -839,7 +921,9 @@
       WS.toast('Paused ' + (WS.vehicle(prev.vehicleId) || {}).reg + '.', '');
     }
     j.clockOns = j.clockOns || [];
-    j.clockOns.push({ fitterId: me.id, start: clockStamp(), end: '' });
+    var openD = (j.tasks || []).filter(function (t) { return t.bd && !t.done; }), stretch = { fitterId: me.id, start: clockStamp(), end: '' };
+    if (taskId) stretch.task = taskId; else if (openD.length === 1) stretch.task = openD[0].id;   // one defect left: the time is on it
+    j.clockOns.push(stretch);
     if (!j.fitterId) j.fitterId = me.id;
     if (j.status === 'booked' || j.status === 'in_bay') j.status = 'in_progress';
     else if (j.status === 'waiting_parts') { j.status = 'in_progress'; WS.audit(j, me.name, 'Back on it (parts here)'); }
@@ -967,20 +1051,53 @@
   }
 
   /* the technical library, on the phone, where the fitter actually needs it */
+  /* Look something up (from the owner's video, 2 Dec): ask a technical question about the vehicle on the job and get an
+     answer (the workshop assistant, technical mode, told the make, model, type and weight), with the library underneath.
+     Safety critical figures always come with: check the manufacturer's data before you tighten anything. */
   function library(j) {
     var v = WS.vehicle(j.vehicleId) || {};
-    var mine = WS.state.library.filter(function (l) {
-      return l.applies === 'All' || l.applies === v.make || l.applies === v.type;
-    });
-    var rest = WS.state.library.filter(function (l) { return mine.indexOf(l) < 0; });
-    sheet('Technical library',
-      '<div class="hint" style="margin-bottom:12px">Torque settings, schedules and procedures. ' +
-      (v.make ? 'Showing what applies to this ' + esc(v.make) + ' first.' : '') + '</div>' +
-      mine.concat(rest).map(function (l) {
-        return '<div class="card tight" style="margin-bottom:10px"><div class="b">' + esc(l.title) + '</div>' +
-          '<div class="muted sm" style="margin:3px 0 7px">' + esc(l.kind) + ' · ' + esc(l.applies) + '</div>' +
-          '<div class="hint">' + esc(l.body) + '</div></div>';
-      }).join(''), null, null);
+    var lib = WS.state.library || [];
+    var mine = lib.filter(function (l) { return l.applies === 'All' || l.applies === v.make || l.applies === v.type; });
+    var rest = lib.filter(function (l) { return mine.indexOf(l) < 0; });
+    var what = [v.make, v.model, v.type].filter(Boolean).join(' ') || 'this vehicle';
+    sheet('Look something up',
+      '<label class="f"><span class="lb">Ask a question about ' + esc(what) + (v.reg ? ' (' + esc(v.reg) + ')' : '') + '</span>' +
+      '<span style="display:flex;gap:8px;align-items:flex-start"><textarea class="in" id="tqIn" rows="3" placeholder="Like: what are the front wheel nut torque settings?"></textarea>' +
+      (WS.speechOk() ? '<button type="button" class="mic" id="tqMic" title="Speak it" aria-label="Speak the question">🎤</button>' : '') + '</span></label>' +
+      '<button type="button" class="btn block" id="tqGo">Ask</button>' +
+      '<div id="tqOut" aria-live="polite"></div>' +
+      '<div class="hint" style="margin-top:10px"><b>Safety critical figures</b> (wheel nut and brake torques and the like): always check the manufacturer\'s data or the label on the vehicle before you tighten anything.</div>' +
+      '<h3 style="margin:16px 0 8px">The workshop\'s own library</h3>' +
+      (lib.length ? (v.make ? '<div class="hint" style="margin-bottom:10px">What applies to this ' + esc(v.make) + ' first.</div>' : '') +
+        mine.concat(rest).map(function (l) {
+          return '<div class="card tight" style="margin-bottom:10px"><div class="b">' + esc(l.title) + '</div>' +
+            '<div class="muted sm" style="margin:3px 0 7px">' + esc(l.kind) + ' · ' + esc(l.applies) + '</div>' +
+            '<div class="hint">' + esc(l.body) + '</div></div>';
+        }).join('')
+        : '<div class="hint">Nothing saved yet. The office can add torque settings, schedules and procedures under Technical library, and they show here.</div>'),
+      null, null);
+    wireMic('tqIn', 'tqMic');
+    var veh = { reg: v.reg || '', make: v.make || '', model: v.model || '', type: v.type || '', class: v.class || '', weightKg: v.weightKg || '', year: v.year || v.firstReg || '' };
+    var busy = false;
+    $('tqGo').onclick = function () {
+      var q = $('tqIn').value.trim();
+      if (!q) { WS.toast('Type or say the question first.', 'bad'); return; }
+      if (busy) return; busy = true;
+      $('tqGo').disabled = true;
+      $('tqOut').innerHTML = '<div class="tq-a muted">Looking it up...</div>';
+      function done(ans, err) {
+        busy = false; var b = $('tqGo'); if (b) b.disabled = false;
+        var o = $('tqOut'); if (!o) return;
+        o.innerHTML = ans ? '<div class="tq-a">' + esc(ans).replace(/\n/g, '<br>') + '</div><div class="flagbox" style="margin-top:8px">Check the manufacturer\'s data before you rely on a figure here.</div>'
+          : '<div class="flagbox">' + esc(err) + '</div>';
+      }
+    if (!window.NB || !NB.sb) { done(null, 'The assistant only answers on the live system.'); return; }
+    NB.sb.functions.invoke('assistant', { body: { text: q, mode: 'tech', vehicle: veh, screen: 'fitter technical lookup' } }).then(function (r) {
+      var d = r && r.data;
+      if (d && d.ok) done(d.reply);
+      else done(null, d && d.reason === 'not_set_up' ? 'The assistant is not switched on yet. Ask the office.' : (d && d.reason) || 'No answer just now. Try again in a minute.');
+    }).catch(function () { done(null, 'No answer: check the signal and try again.'); });
+    };
   }
 
   /* speak a note instead of typing it with oily hands */
@@ -1833,6 +1950,7 @@
     });
     /* a job's clock is all the time on it so far (every clock on, plus the one running), so the
        clock, the bar and "over by" always agree, here and on the office screens */
+    document.querySelectorAll('[data-tdef]').forEach(function (el) { var jj = WS.job(jobId); if (jj && WS.taskHours) el.textContent = WS.hhmm(WS.taskHours(jj, el.dataset.tdef)); });
     document.querySelectorAll('[data-tjob]').forEach(function (el) {
       var j = WS.job(el.dataset.tjob);
       if (j) el.textContent = WS.hms(WS.hoursOn(j) * 3600000);

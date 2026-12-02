@@ -113,7 +113,9 @@
     var stamp = Date.now().toString(36);
     j.tasks = clean(list).map(function (d, i) {
       var was = keep[d.desc.toLowerCase()];
-      return { id: was ? was.id : 'd' + stamp + i, text: label(d), desc: d.desc, hours: d.hours, bd: true, done: !!(was && was.done) };
+      var t = { id: was ? was.id : 'd' + stamp + i, text: label(d), desc: d.desc, hours: d.hours, bd: true, done: !!(was && was.done) };
+      if (was) ['fix', 'doneBy', 'doneAt'].forEach(function (k) { if (was[k]) t[k] = was[k]; });
+      return t;
     }).concat(others);
   }
 

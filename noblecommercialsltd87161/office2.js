@@ -104,7 +104,8 @@
       '<div class="card tight" style="padding:4px 14px">' +
       (j.tasks || []).map(function (t) {
         return '<div class="task' + (t.done ? ' on' : '') + '" data-task="' + t.id + '"' + (open ? '' : ' style="cursor:default"') + '>' +
-          '<div class="bx">✓</div><div class="tx">' + esc(t.text) + '</div></div>';
+          '<div class="bx">✓</div><div class="tx">' + esc(t.text) + (t.bd && t.fix ? '<div class="dfix-w">' + esc(t.fix) + '<span class="muted sm"> ' + esc((t.doneBy || '') + (t.doneAt ? ', ' + String(t.doneAt).slice(11, 16) : '')) + '</span></div>' : '') +
+          (t.bd && WS.taskHours && WS.taskHours(j, t.id) > 0 ? '<div class="muted sm">clocked on it ' + esc(WS.dur(WS.taskHours(j, t.id))) + '</div>' : '') + '</div></div>';
       }).join('') + '</div>' +
 
       (j.notes ? '<h3 style="margin:16px 0 6px">Notes</h3><div class="hint">' + esc(j.notes) + '</div>' : '') +
