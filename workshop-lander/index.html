@@ -23,7 +23,7 @@
 <meta name="twitter:image" content="https://apexlineai.com/workshop-lander/img/og.jpg">
 <meta name="theme-color" content="#0B0F1A">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230B0F1A'/%3E%3Cpath d='M6 26 L16 6 L26 26 M10.5 19 L21.5 19' stroke='%234DA8FF' stroke-width='2.5' stroke-linecap='square' stroke-linejoin='miter' fill='none'/%3E%3C/svg%3E">
-<link rel="preload" as="image" href="/workshop-lander/vsl-poster.jpg" fetchpriority="high">
+<link rel="preload" as="image" href="/workshop-lander/img/live.webp" fetchpriority="high">
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=clash-display@600&f[]=satoshi@700,500&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -68,10 +68,11 @@ nav .btn{margin-left:auto;padding:10px 16px;font-size:14px}
 /* hero */
 .hero{padding:48px 0 72px;overflow:hidden;position:relative}
 .hero:before{content:"";position:absolute;top:-260px;right:-200px;width:820px;height:820px;background:radial-gradient(circle,rgba(77,168,255,.15),transparent 60%);pointer-events:none}
-.hgrid{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 400px;column-gap:56px;row-gap:0;grid-template-areas:"copy copy" "act vid";align-items:start}
+.hgrid{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 460px;grid-template-rows:auto auto 1fr;column-gap:56px;row-gap:0;grid-template-areas:"copy copy" "lead vid" "act vid";align-items:start}
+.hlead{grid-area:lead}
 .hcopy{grid-area:copy;max-width:1000px}
 .hact{grid-area:act;align-self:start;margin-top:28px}
-.hvid{grid-area:vid;margin-top:28px}
+.hvid{grid-area:vid;margin-top:22px}
 .pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--accent-border);background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:6px 14px;font-family:var(--ui);font-weight:700;font-size:13px;margin-bottom:22px}
 .pill i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(0,212,170,.15)}
 .hero h1 .hl{color:var(--accent)}
@@ -94,14 +95,20 @@ nav .btn{margin-left:auto;padding:10px 16px;font-size:14px}
 .ring svg{width:36px;height:36px;margin-left:6px;color:#06101F}
 .vplay b{font-family:var(--ui);font-size:18px;text-shadow:0 2px 14px rgba(0,0,0,.8)}
 .vplay small{font-family:var(--ui);font-weight:500;font-size:14px;color:var(--text);opacity:.9;text-shadow:0 2px 12px rgba(0,0,0,.8)}
-.vtile{display:flex;gap:16px;align-items:center;width:100%;padding:12px 18px 12px 12px;border-radius:20px;border:1px solid var(--accent-border);background:linear-gradient(135deg,rgba(77,168,255,.13),rgba(255,255,255,.02));color:var(--text);text-align:left;font:inherit;cursor:pointer;box-shadow:0 24px 60px rgba(0,0,0,.45);transition:transform .2s,border-color .2s}
-.vtile:hover{transform:translateY(-2px);border-color:var(--accent)}
-.vthumb{position:relative;flex:0 0 92px;aspect-ratio:9/16;border-radius:12px;overflow:hidden;background:#05080f}
-.vthumb img{width:100%;height:100%;object-fit:cover;display:block}
-.vthumb .ring{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;box-shadow:0 0 0 6px rgba(77,168,255,.25);animation:vpulse 2.2s ease-out infinite}
-.vthumb .ring svg{width:18px;height:18px;margin-left:3px}
-@keyframes vpulse{0%{box-shadow:0 0 0 0 rgba(77,168,255,.55)}70%{box-shadow:0 0 0 14px rgba(77,168,255,0)}100%{box-shadow:0 0 0 0 rgba(77,168,255,0)}}
-.vtxt em{display:block;font-style:normal;font-family:var(--ui);font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.vtile{display:block;width:100%;padding:0;border-radius:22px;overflow:hidden;border:1px solid var(--accent-border);background:linear-gradient(160deg,rgba(77,168,255,.14),rgba(255,255,255,.02));color:var(--text);text-align:left;font:inherit;cursor:pointer;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 6px rgba(77,168,255,.07);transition:transform .2s,border-color .2s}
+.vtile:hover{transform:translateY(-3px);border-color:var(--accent)}
+.vshot{position:relative;display:block;aspect-ratio:16/10;overflow:hidden;background:#05080f}
+.vshot .vscreen{width:100%;height:100%;object-fit:cover;object-position:left top;display:block}
+.vshot:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,10,20,.30),rgba(6,10,20,.66));pointer-events:none}
+.vshot .ring{position:absolute;left:50%;top:50%;z-index:2;width:92px;height:92px;margin:-46px 0 0 -46px;animation:vpulse 2.2s ease-out infinite}
+.vshot .ring svg{width:36px;height:36px;margin-left:6px}
+.vtile:hover .ring{transform:scale(1.06)}
+.vchip{position:absolute;left:14px;top:14px;z-index:2;background:var(--accent);color:#06101F;font-family:var(--ui);font-weight:800;font-size:12px;letter-spacing:.12em;text-transform:uppercase;padding:7px 13px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.vface{position:absolute;left:14px;bottom:14px;z-index:2;width:66px;height:66px;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 8px 22px rgba(0,0,0,.55);background:#05080f}
+.vface img{width:100%;height:100%;object-fit:cover;object-position:50% 24%;display:block}
+.vlen{position:absolute;right:14px;bottom:14px;z-index:2;background:rgba(5,8,15,.86);color:#fff;font-family:var(--ui);font-weight:700;font-size:13px;padding:5px 10px;border-radius:8px}
+@keyframes vpulse{0%{box-shadow:0 0 0 0 rgba(77,168,255,.6),0 20px 50px rgba(0,0,0,.55)}70%{box-shadow:0 0 0 26px rgba(77,168,255,0),0 20px 50px rgba(0,0,0,.55)}100%{box-shadow:0 0 0 0 rgba(77,168,255,0),0 20px 50px rgba(0,0,0,.55)}}
+.vtxt{display:block;padding:16px 20px 18px}
 .vtxt b{display:block;font-family:var(--display);font-weight:600;font-size:23px;line-height:1.15;margin:6px 0 6px}
 .vtxt small{display:block;font-family:var(--ui);font-weight:500;font-size:14px;line-height:1.45;color:var(--silver)}
 .vtxt .go{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-family:var(--ui);font-weight:700;font-size:14px;color:var(--accent)}
@@ -188,8 +195,8 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
 .yardlink a:hover{color:var(--accent2)}
 
 @media(max-width:900px){
-  .hgrid{grid-template-columns:1fr;grid-template-areas:"copy" "vid" "act"}
-  .hvid{margin-top:26px;width:100%;max-width:460px;justify-self:center}
+  .hgrid{grid-template-columns:1fr;grid-template-rows:auto;grid-template-areas:"copy" "lead" "vid" "act"}
+  .hvid{margin-top:24px;width:100%;max-width:560px;justify-self:center}
   .hact{display:flex;flex-direction:column;align-items:center;text-align:center}
   .hact .promise{text-align:left}
   .ticks{justify-content:center}
@@ -206,7 +213,9 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
   .hero .lead{margin-top:14px}
   .hvid{max-width:none;margin-top:22px}
   .vtxt b{font-size:20px}
-  .vthumb{flex-basis:84px}
+  .vshot{aspect-ratio:4/3}
+  .vshot .ring{width:84px;height:84px;margin:-42px 0 0 -42px}
+  .vtxt{padding:14px 16px 16px}
   .vbox{border-radius:18px}
   .hact{margin-top:22px}
   .hact .btn,.cta-row .btn{width:100%}
@@ -227,7 +236,7 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
   .bigslots i{width:56px;height:48px;font-size:11px}
   .again{grid-template-columns:1fr}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.ring,.vtile{transition:none}.vthumb .ring{animation:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.ring,.vtile{transition:none}.vshot .ring{animation:none}}
 </style>
 </head>
 <body>
@@ -241,13 +250,15 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
   <div class="hcopy">
     <div class="pill"><i></i>For independent HGV and commercial vehicle workshops</div>
     <h1>You spent years building your workshop. <span class="hl">Get a system built round it.</span></h1>
-    <p class="lead">Still on whiteboards and paper job cards, even after paying for software? Every bay, every fitter and every job, live on one screen on your wall. Built your way, not bent round someone else's.</p>
   </div>
 
+  <p class="lead hlead">Still on whiteboards and paper job cards, even after paying for software? Every bay, every fitter and every job, live on one screen on your wall. Built your way, not bent round someone else's.</p>
+
+  <!-- the video: one big thumbnail (a screen from the system, Jack in the corner, a large play button). Tap it and it plays, full screen on phones. -->
   <div class="hvid" id="video">
     <button class="vtile" id="vplay" type="button" aria-label="Play the 2-minute video">
-      <span class="vthumb"><img src="/workshop-lander/vsl-poster.jpg" alt="" width="92" height="164" decoding="async"><span class="ring"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg></span></span>
-      <span class="vtxt"><em>Watch this first</em><b>See it in 2 minutes</b><small>Hear what a workshop owner said when he first saw his own system. Captions on, so sound off works.</small><span class="go">Play the video <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+      <span class="vshot"><img class="vscreen" src="/workshop-lander/img/live.webp" alt="" width="1100" height="502" decoding="async"><span class="vchip">Watch this first</span><span class="ring"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg></span><span class="vface"><img src="/workshop-lander/vsl-poster.jpg" alt="" width="72" height="128" decoding="async"></span><span class="vlen">2 min</span></span>
+      <span class="vtxt"><b>See it in 2 minutes</b><small>Hear what a workshop owner said when he first saw his own system. Captions on, so sound off works.</small><span class="go">Play the video <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
     </button>
   </div>
 
