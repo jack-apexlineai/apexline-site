@@ -201,9 +201,8 @@
     var j = WS.job(i.jobId), st = WS.state.settings;
     var rc = WS.rateFor(i.operatorId);
     var body = '<div class="inv">' +
-      '<div class="ih"><div>' + (st.logo ? WS.logoHtml('inv-logo') : '') + '<h2' + (WS.logoShowsName() ? ' class="vh"' : '') + '>' + esc(st.name) + '</h2>' +
-      '<div class="muted" style="font-size:12.5px;line-height:1.55;margin-top:6px">' + esc(st.address) + '<br>' +
-      esc(st.phone) + ' · ' + esc(st.email) + '<br>VAT ' + esc(st.vatNo) + ' · O licence ' + esc(st.opLicence) + '</div></div>' +
+      '<div class="ih"><div>' + (st.logo ? WS.logoHtml('inv-logo') : '') + '<h2 id="invName">' + esc(st.name) + '</h2>' +   // 2 Dec: the name in words on every invoice, then address, telephone, email
+      '<div class="muted" id="invFrom" style="font-size:12.5px;line-height:1.55;margin-top:6px">' + [st.address, st.phone ? 'Tel ' + st.phone : '', st.email].filter(Boolean).map(esc).join('<br>') + '<br>VAT ' + esc(st.vatNo) + ' · O licence ' + esc(st.opLicence) + '</div></div>' +
       '<div class="n"><div style="font-size:22px;font-weight:800">INVOICE</div>' +
       '<div style="font-size:14px;font-weight:700;margin-top:4px">' + esc(i.no) + '</div>' +
       '<div class="muted" style="font-size:12.5px;margin-top:6px">Date ' + WS.dateUK(i.date) + '<br>Due ' + WS.dateUK(i.due) + '</div></div></div>' +
@@ -220,9 +219,9 @@
       '<div class="muted" style="font-size:12.5px">' + esc(j ? j.type : '') + '</div></div></div>' +
       '<table><thead><tr><th>Description</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit</th><th style="text-align:right">Amount</th></tr></thead><tbody>' +
       ((i.labourLines || []).length ? i.labourLines.map(function (l) {
-        return '<tr><td>' + esc(l.desc) + '<div class="muted" style="font-size:11px">Labour, ' + WS.hrsDec(l.hours) + ' hours (decimal)</div></td><td style="text-align:right">' + WS.hrsDec(l.hours) + '</td>' +
+        return '<tr><td>' + esc(l.desc) + '<div class="muted" style="font-size:11px">Labour, ' + WS.dur(l.hours) + '</div></td><td style="text-align:right">' + WS.hrsDec(l.hours) + '</td>' +
           '<td style="text-align:right">' + WS.money(l.rate) + '</td><td style="text-align:right">' + WS.money(l.amount) + '</td></tr>';
-      }).join('') : i.labour || !(i.priceLines || []).length ? '<tr><td>Workshop labour, ' + WS.dur(i.hours) + '<div class="muted" style="font-size:11px">Qty in hours (decimal)</div></td><td style="text-align:right">' + WS.hrsDec(i.hours) + '</td>' +
+      }).join('') : i.labour || !(i.priceLines || []).length ? '<tr><td>Workshop labour, ' + WS.dur(i.hours) + '<div class="muted" style="font-size:11px">Qty is in hours</div></td><td style="text-align:right">' + WS.hrsDec(i.hours) + '</td>' +
       '<td style="text-align:right">' + WS.money(i.rate) + '</td><td style="text-align:right">' + WS.money(i.labour) + '</td></tr>' : '') +
       (i.priceLines || []).map(function (l) {
         return '<tr><td>' + esc(l.name) + '</td><td style="text-align:right">' + l.qty + '</td><td style="text-align:right">' + WS.money(l.price) + '</td><td style="text-align:right">' + WS.money(l.price * l.qty) + '</td></tr>';
