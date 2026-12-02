@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Vehicle compliance</title>
+<style>
+:root{--navy:#333174;--cyan:#00bbe0;--orange:#fd5700;--ink:#12142b;--muted:#6b7086;--line:#e3e5ee;--bg:#f3f4f8;--card:#fff;
+  --red:#c0392b;--red-l:#fdecea;--amber:#b7791f;--amber-l:#fdf3dc;--green:#1e8e4e;--green-l:#e6f5ec;--r:14px}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:1320px;margin:0 auto;padding:0 20px 60px}
+header.top{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.top-in{max-width:1320px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.top img{height:46px;width:auto;display:block}
+.ttl{border-left:3px solid var(--cyan);padding-left:16px;min-width:0}
+.ttl b{display:block;font-size:19px;letter-spacing:-.01em}
+.ttl span{color:var(--muted);font-size:13px}
+nav.tabs{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 18px;font-weight:700}
+.tab.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.demo{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:10px}
+.demo button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600}
+h1{font-size:26px;margin:26px 0 4px;letter-spacing:-.02em}
+.sub{color:var(--muted);margin-bottom:18px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;box-shadow:0 1px 2px rgba(18,20,43,.04)}
+.stat{text-align:left;border:1px solid var(--line);background:#fff;border-radius:var(--r);padding:16px 18px;border-left-width:5px}
+.stat .k{font-size:13px;font-weight:700;color:var(--muted)}
+.stat .v{font-size:34px;font-weight:800;line-height:1.1;margin:2px 0}
+.stat .f{font-size:13px;color:var(--muted)}
+.stat.red{border-left-color:var(--red)} .stat.red .v{color:var(--red)}
+.stat.amber{border-left-color:var(--amber)} .stat.amber .v{color:var(--amber)}
+.stat.green{border-left-color:var(--green)} .stat.green .v{color:var(--green)}
+.stat.on{outline:3px solid rgba(51,49,116,.25)}
+.rem{display:flex;gap:14px;align-items:flex-start;margin:14px 0}
+.rem .bell{flex:0 0 auto;width:38px;height:38px;border-radius:10px;background:rgba(0,187,224,.14);display:grid;place-items:center;font-size:18px}
+.rem ul{margin:6px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:4px 22px;font-size:13.5px}
+.rem li b{font-weight:700}
+h2{font-size:17px;margin:0}
+.rowhead{display:flex;align-items:center;gap:12px;margin:22px 0 10px;flex-wrap:wrap}
+.rowhead .right{margin-left:auto;color:var(--muted);font-size:13px;min-width:0}
+.card,.item,.stat{min-width:0}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.item{background:#fff;border:1px solid var(--line);border-left:5px solid var(--line);border-radius:var(--r);padding:14px 16px;text-align:left;display:block;width:100%}
+.item.red{border-left-color:var(--red)} .item.amber{border-left-color:var(--amber)} .item.green{border-left-color:var(--green)}
+.item .t{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.plate{background:#f7d417;border:1.5px solid #caa800;border-radius:6px;padding:2px 9px;font-weight:800;letter-spacing:.04em;font-size:15px;white-space:nowrap;color:#111}
+.pill{border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.pill.red{background:var(--red-l);color:var(--red)} .pill.amber{background:var(--amber-l);color:var(--amber)} .pill.green{background:var(--green-l);color:var(--green)}
+.pill.req{background:#fff;border:1.5px dashed var(--navy);color:var(--navy)} .pill.bkd{background:var(--navy);color:#fff}
+.item .w{font-weight:700;font-size:16px;margin-top:9px}
+.item .w span{color:var(--muted);font-weight:600}
+.item .m{color:var(--muted);font-size:13px;margin-top:2px}
+.item .a{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.btn{background:var(--navy);color:#fff;border:1px solid var(--navy);border-radius:10px;padding:9px 15px;font-weight:700}
+.btn.alt{background:#fff;color:var(--ink);border-color:var(--line)}
+.btn.sm{padding:7px 12px;font-size:13.5px}
+.btn:focus-visible,.tab:focus-visible,.chip:focus-visible,.item:focus-visible,tr:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.tdot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.tb{display:inline-flex;align-items:center;border-radius:6px;padding:1px 8px 1px 6px;font-size:12px;font-weight:700;color:#fff;white-space:nowrap}
+.key{display:flex;gap:8px 16px;flex-wrap:wrap;font-size:13px;color:var(--muted);align-items:center}
+.key b{color:var(--ink);font-weight:700}
+/* calendar */
+.calbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.calbar .mth{font-weight:800;font-size:18px;min-width:170px;text-align:center}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--line);gap:1px}
+.dow{background:#f8f9fc;padding:8px 10px;font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.day{background:#fff;min-height:112px;padding:8px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.day.out{background:#fafbfd} .day.out .n{color:#b4b8c9}
+.day.today{box-shadow:inset 0 0 0 2px var(--navy)}
+.day .n{font-weight:800;font-size:14px}
+.day .n small{font-size:10.5px;letter-spacing:.08em;color:var(--navy);margin-left:6px}
+.chip{display:flex;align-items:center;gap:6px;border:0;border-radius:7px;padding:4px 7px;font-size:12.5px;font-weight:700;color:#fff;text-align:left;width:100%;min-width:0}
+.chip span{font-weight:600;opacity:.92;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip b{white-space:nowrap}
+.chip.req{background:#fff !important;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--c)}
+.chip.req::after,.chip.bkd::after{margin-left:auto;font-size:11px;font-weight:800}
+.chip.req::after{content:"asked";color:var(--c)}
+.chip.bkd::after{content:"\2713 booked"}
+/* fleet matrix */
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+table{border-collapse:collapse;width:100%;min-width:900px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:13.5px;white-space:nowrap}
+th{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:#f8f9fc}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#f8f9fc}
+td.c{padding:6px 8px}
+.cell{display:block;border-radius:8px;padding:5px 9px;font-weight:700;font-size:13px}
+.cell small{display:block;font-weight:600;font-size:11.5px;opacity:.85}
+.cell.red{background:var(--red-l);color:var(--red)} .cell.amber{background:var(--amber-l);color:var(--amber)} .cell.green{background:var(--green-l);color:var(--green)}
+.cell.na{color:#b4b8c9;font-weight:600}
+/* modal */
+.mask{position:fixed;inset:0;background:rgba(18,20,43,.5);display:flex;align-items:flex-start;justify-content:center;padding:4vh 14px;overflow-y:auto;z-index:50}
+.modal{background:#fff;border-radius:18px;width:100%;max-width:780px;box-shadow:0 20px 60px rgba(18,20,43,.3)}
+.mh{display:flex;align-items:center;gap:12px;padding:18px 22px;border-bottom:1px solid var(--line)}
+.mh h3{margin:0;font-size:19px}
+.mh .x{margin-left:auto;border:0;background:#f0f1f6;border-radius:10px;width:36px;height:36px;font-size:20px;line-height:1}
+.mb{padding:18px 22px}
+.mf{padding:14px 22px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.nx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.nx .cell{padding:10px 12px}
+.nx .cell b{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;opacity:.8}
+.nx .cell i{font-style:normal;font-size:16px;font-weight:800;display:block}
+label.f{display:block;margin-top:12px;font-size:13px;font-weight:700;color:var(--muted)}
+.in{display:block;width:100%;margin-top:5px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;font-weight:600;color:var(--ink)}
+textarea.in{min-height:210px;font-weight:500;line-height:1.5;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ck{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;font-weight:700}
+.ck input{width:20px;height:20px;accent-color:var(--navy)}
+.ck .d{margin-left:auto;font-weight:600;color:var(--muted);font-size:13px}
+.seg{display:flex;gap:6px;margin-top:5px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-weight:700;font-size:13.5px}
+.seg button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.hist{margin-top:8px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.hrow{display:grid;grid-template-columns:96px 132px 1fr auto;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);font-size:13.5px}
+.hrow:last-child{border-bottom:0}
+.hrow .res{font-weight:700}
+.hrow .res.adv{color:var(--amber)} .hrow .res.ok{color:var(--green)}
+.hint{color:var(--muted);font-size:13px}
+.note{background:rgba(0,187,224,.1);border:1px solid rgba(0,187,224,.4);border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:12px}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:12px 18px;font-weight:700;z-index:80;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:92vw}
+footer{color:var(--muted);font-size:12.5px;text-align:center;margin-top:34px}
+@media(max-width:900px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.nx{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}
+  nav.tabs{margin-left:0;width:100%}.tab{flex:1;text-align:center;padding:9px 8px}.top img{height:36px}.ttl b{font-size:16px}
+  .day{min-height:74px;padding:5px}.chip span{display:none}.chip{padding:3px 5px;font-size:11px}.dow{padding:6px 4px;font-size:10px;text-align:center}
+  .hrow{grid-template-columns:84px 1fr;}.hrow .hm{grid-column:1 / -1}.mh,.mb,.mf{padding-left:16px;padding-right:16px}h1{font-size:22px}}
+@media(prefers-reduced-motion:no-preference){.toast{animation:up .18s ease-out}@keyframes up{from{opacity:0;transform:translate(-50%,8px)}}}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <img src="logo.svg" alt="Thames Valley Skip Hire" id="logo">
+  <div class="ttl"><b>Vehicle compliance</b><span id="today"></span></div>
+  <nav class="tabs" aria-label="Pages">
+    <button class="tab" data-tab="planner">Planner</button>
+    <button class="tab" data-tab="calendar">Calendar</button>
+    <button class="tab" data-tab="fleet">All lorries</button>
+  </nav>
+  <div class="demo">Demo, sample lorries <button id="reset" type="button">Reset</button></div>
+</div></header>
+<main class="wrap" id="view"></main>
+<div id="modal"></div>
+<script>
+(function () {
+  'use strict';
+  /* ---------------- who it is for (swap these to re-skin the demo) ---------------- */
+  var BRAND = { company: 'Thames Valley Skip Hire', contact: 'Lewis', workshop: 'Your workshop', workshopEmail: 'bookings@workshop.example' };
+  var TYPES = {
+    pmi:    { name: 'PMI',               short: 'PMI',     every: 42,  c: '#333174' },
+    service:{ name: 'Service',           short: 'Service', every: 84,  c: '#0092b3' },
+    brake:  { name: 'Brake test',        short: 'Brake',   every: 84,  c: '#c2338d' },
+    mot:    { name: 'MOT',               short: 'MOT',     every: 365, c: '#6d3fd0' },
+    tacho:  { name: 'Tacho calibration', short: 'Tacho',   every: 730, c: '#56607a' },
+    loler:  { name: 'LOLER',             short: 'LOLER',   every: 365, c: '#0f766e' }
+  };
+  var TK = Object.keys(TYPES);
+  var DRIVERS = ['Dan Whitlock', 'Lee Marsh', 'Craig Dunn', 'Sam Okafor', 'Tony Reyes', 'Pete Lawson', 'Mick Farrow', 'Gaz Holt'];
+  /* days from today until each thing is next due, per lorry (so the demo reads right on any day) */
+  var FLEET = [
+    ['BD21 LTE', 'DAF CF 8x4',        'Hook loader', 0, { pmi: 7,  brake: 12, service: 49, mot: 96,  tacho: 310, loler: 150 }],
+    ['KX20 VXL', 'DAF LF 18t',        'Skip loader', 1, { pmi: 3,  brake: 45, service: 3,  mot: 201, tacho: 88,  loler: 60 }],
+    ['WP20 MVW', 'Scania P360 8x4',   'Hook loader', 2, { pmi: 20, brake: 20, service: 62, mot: 6,   tacho: -3,  loler: 240 }],
+    ['MV21 XCC', 'Volvo FMX 8x4',     'Grab',        3, { pmi: 14, brake: 14, service: 56, mot: 150, tacho: 400, loler: 27 }],
+    ['SN20 OMM', 'DAF LF 18t',        'Skip loader', 4, { pmi: 17, brake: 59, service: 59, mot: 33,  tacho: 520, loler: 118 }],
+    ['FD19 REP', 'DAF LF 18t',        'Skip loader', 5, { pmi: 23, brake: 23, service: 65, mot: 280, tacho: 190, loler: 300 }],
+    ['LV21 OJT', 'Scania P280',       'Skip loader', 6, { pmi: 30, brake: 72, service: 30, mot: 122, tacho: 610, loler: 44 }],
+    ['FD21 MDY', 'DAF CF 8x4',        'Hook loader', 7, { pmi: 26, brake: 26, service: 68, mot: 318, tacho: 260, loler: 210 }],
+    ['BD22 AGU', 'Volvo FMX 8x4',     'Grab',        0, { pmi: 35, brake: 77, service: 77, mot: 64,  tacho: 455, loler: 96 }],
+    ['LV19 OCE', 'DAF LF 18t',        'Skip loader', 1, { pmi: 38, brake: 38, service: 80, mot: 175, tacho: 140, loler: 330 }],
+    ['KX18 VTG', 'Iveco Eurocargo 7.5t', 'Tipper',   2, { pmi: 10, brake: 52, service: 52, mot: 240, tacho: 75 }],
+    ['FD22 GJW', 'DAF LF 18t',        'Skip loader', 3, { pmi: 41, brake: 83, service: 41, mot: 292, tacho: 580, loler: 185 }],
+    ['WP17 BNL', 'Scania P360 8x4',   'Hook loader', 4, { pmi: 29, brake: 29, service: 71, mot: 47,  tacho: 222, loler: 268 }],
+    ['MV18 DOK', 'DAF LF 18t',        'Skip loader', 5, { pmi: 32, brake: 74, service: 74, mot: 340, tacho: 360, loler: 12 }]
+  ];
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+
+  /* ---------------- dates, on the UK clock ---------------- */
+  var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var MONL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function ukToday() {
+    var p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    return p.slice(0, 10);
+  }
+  function dt(iso) { var a = iso.split('-'); return new Date(Date.UTC(+a[0], +a[1] - 1, +a[2], 12)); }
+  function isoOf(d) { return d.toISOString().slice(0, 10); }
+  function add(iso, n) { var d = dt(iso); d.setUTCDate(d.getUTCDate() + n); return isoOf(d); }
+  function diff(a, b) { return Math.round((dt(a) - dt(b)) / 86400000); }
+  function fmt(iso, yr) { var d = dt(iso); return DOW[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + (yr ? ' ' + d.getUTCFullYear() : ''); }
+  function fmtShort(iso) { var d = dt(iso); return d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + (d.getUTCFullYear() !== dt(TODAY).getUTCFullYear() ? ' ' + String(d.getUTCFullYear()).slice(2) : ''); }
+  var TODAY = ukToday();
+
+  /* ---------------- the lorries, what is due, and what has been done ---------------- */
+  var V = FLEET.map(function (f, i) {
+    var v = { id: 'v' + (i + 1), reg: f[0], make: f[1], body: f[2], driver: DRIVERS[f[3]], due: {}, hist: [] };
+    TK.forEach(function (k) { if (f[4][k] != null) v.due[k] = add(TODAY, f[4][k]); });
+    var miles = 180000 + i * 23117;
+    TK.forEach(function (k) {
+      if (!v.due[k]) return;
+      var n = k === 'pmi' ? 8 : k === 'service' || k === 'brake' ? 4 : k === 'mot' ? 3 : k === 'loler' ? 2 : 1;
+      for (var j = 1; j <= n; j++) {
+        var on = add(v.due[k], -TYPES[k].every * j), seed = (i * 7 + j * 3 + k.length) % 9;
+        var res = 'Pass', note = '';
+        if (k === 'pmi' && seed === 2) { res = 'Pass, 1 advisory'; note = 'N/S/R tyre close to the limit, replaced at the next visit'; }
+        else if (k === 'pmi' && seed === 5) { res = 'Defect rectified'; note = 'O/S marker light out, bulb replaced before release'; }
+        else if (k === 'brake' && seed === 4) { res = 'Pass, 1 advisory'; note = 'Axle 2 imbalance near the limit, monitor'; }
+        else if (k === 'mot' && seed === 6) { res = 'Pass after rectification'; note = 'Headlamp aim adjusted at the test lane'; }
+        v.hist.push({ k: k, on: on, res: res, note: note, miles: Math.max(1200, miles - Math.round(diff(TODAY, on) * 118)) });
+      }
+    });
+    v.hist.sort(function (a, b) { return a.on < b.on ? 1 : -1; });
+    return v;
+  });
+  var byId = {}; V.forEach(function (v) { byId[v.id] = v; });
+
+  /* what the user has done in the demo: drivers picked, bookings asked for or confirmed */
+  var KEY = 'fleetdemo:v1:' + TODAY, st;
+  function load() { try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { st = null; } if (!st || typeof st !== 'object') st = { drivers: {}, book: {} }; st.drivers = st.drivers || {}; st.book = st.book || {}; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { } }
+  load();
+  function driverOf(v) { return st.drivers[v.id] || v.driver; }
+  function bk(v, k) { return st.book[v.id + ':' + k] || null; }
+
+  function days(v, k) { return diff(v.due[k], TODAY); }
+  /* red: overdue or a week or less away. amber: inside a month. green: more than a month away. */
+  function rag(n) { return n <= 7 ? 'red' : n <= 30 ? 'amber' : 'green'; }
+  function when(n) { return n < 0 ? 'Overdue by ' + (-n) + ' day' + (n === -1 ? '' : 's') : n === 0 ? 'Due today' : n === 1 ? 'Due tomorrow' : 'Due in ' + n + ' days'; }
+  function items() {
+    var out = [];
+    V.forEach(function (v) { TK.forEach(function (k) { if (v.due[k]) out.push({ v: v, k: k, n: days(v, k), date: v.due[k] }); }); });
+    return out.sort(function (a, b) { return a.n - b.n || (a.v.reg < b.v.reg ? -1 : 1); });
+  }
+  function tbadge(k) { return '<span class="tb" style="background:' + TYPES[k].c + '">' + esc(TYPES[k].name) + '</span>'; }
+  function statePill(v, k) { var b = bk(v, k); return !b ? '' : b.s === 'booked' ? '<span class="pill bkd">Booked ' + esc(fmtShort(b.date)) + '</span>' : '<span class="pill req">Asked the workshop</span>'; }
+  function typeKey() { return '<div class="key" id="typeKey"><b>Colours:</b>' + TK.map(function (k) { return '<span><i class="tdot" style="background:' + TYPES[k].c + '"></i>' + esc(TYPES[k].name) + '</span>'; }).join('') + '</div>'; }
+  function ragKey() { return '<div class="key" id="ragKey"><b>Key:</b><span><i class="tdot" style="background:var(--green)"></i>More than a month away</span><span><i class="tdot" style="background:var(--amber)"></i>Inside a month</span><span><i class="tdot" style="background:var(--red)"></i>A week or less, or overdue</span></div>'; }
+
+  /* ---------------- pages ---------------- */
+  var tab = 'planner', filter = 'month', calMonth = TODAY.slice(0, 7);
+  function render() {
+    document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'); });
+    $('today').textContent = BRAND.company + ' · ' + fmt(TODAY, true);
+    $('view').innerHTML = (tab === 'planner' ? planner() : tab === 'calendar' ? calendar() : fleet()) +
+      '<footer>Demo built by ApexLine for ' + esc(BRAND.company) + '. The lorries, dates and history are samples, and no email leaves this page.</footer>';
+  }
+  function planner() {
+    var all = items();
+    var over = all.filter(function (x) { return x.n < 0; }), wk = all.filter(function (x) { return x.n >= 0 && x.n <= 7; }),
+      mo = all.filter(function (x) { return x.n > 7 && x.n <= 30; });
+    var clear = V.filter(function (v) { return !TK.some(function (k) { return v.due[k] && days(v, k) <= 30; }); }).length;
+    var show = filter === 'over' ? over : filter === 'week' ? wk : filter === 'mo' ? mo : over.concat(wk, mo);
+    var sent = all.filter(function (x) { return x.n === 30 || x.n === 14 || x.n === 7; });
+    var stat = function (id, cls, k, n, f) { return '<button type="button" class="stat ' + cls + (filter === id ? ' on' : '') + '" data-filter="' + id + '"><div class="k">' + k + '</div><div class="v">' + n + '</div><div class="f">' + f + '</div></button>'; };
+    return '<h1>Vehicle compliance planner</h1><div class="sub">Every PMI, service, brake test, MOT, tacho and LOLER date for all ' + V.length + ' lorries. You are told 30, 14 and 7 days before anything runs out.</div>' +
+      '<div class="grid4">' + stat('over', 'red', 'Overdue', over.length, over.length ? 'past its date, sort today' : 'nothing past its date') +
+      stat('week', 'red', 'Due in 7 days', wk.length, 'book these in now') + stat('mo', 'amber', 'Due in 8 to 30 days', mo.length, 'coming up this month') +
+      '<button type="button" class="stat green" data-tab="fleet"><div class="k">Lorries all clear</div><div class="v">' + clear + '</div><div class="f">nothing due for a month</div></button></div>' +
+      '<div class="card rem"><div class="bell" aria-hidden="true">&#128276;</div><div style="min-width:0"><h2>Reminders sent to you today</h2>' +
+      (sent.length ? '<ul id="remList">' + sent.map(function (x) { return '<li><b>' + esc(x.v.reg) + '</b> ' + esc(TYPES[x.k].name) + ': ' + x.n + ' day reminder, due ' + esc(fmt(x.date)) + '</li>'; }).join('') + '</ul>'
+        : '<div class="hint">None today. An email goes to you 30, 14 and 7 days before each date.</div>') + '</div></div>' +
+      '<div class="rowhead"><h2>' + (filter === 'over' ? 'Overdue' : filter === 'week' ? 'Due in 7 days' : filter === 'mo' ? 'Due in 8 to 30 days' : 'Due in the next 30 days') + '</h2>' +
+      (filter !== 'month' ? '<button type="button" class="btn alt sm" data-filter="month">Show all</button>' : '') + '<span class="right">' + ragKey() + '</span></div>' +
+      '<div class="items" id="itemList">' + (show.length ? show.map(function (x) {
+        var b = bk(x.v, x.k), r = rag(x.n);
+        return '<div class="item ' + r + '" data-item="' + x.v.id + ':' + x.k + '"><div class="t"><span class="plate">' + esc(x.v.reg) + '</span><span class="pill ' + r + '">' + esc(when(x.n)) + '</span></div>' +
+          '<div class="w">' + esc(TYPES[x.k].name) + ' <span>' + esc(fmt(x.date)) + '</span></div><div class="m">' + esc(x.v.make + ' · ' + x.v.body + ' · ' + driverOf(x.v)) + '</div>' +
+          '<div class="a">' + (b ? statePill(x.v, x.k) + '<button type="button" class="btn alt sm" data-open="' + x.v.id + ':' + x.k + '">Open</button>'
+            : '<button type="button" class="btn sm" data-open="' + x.v.id + ':' + x.k + '">Book it in</button>') +
+          '<button type="button" class="btn alt sm" data-lorry="' + x.v.id + '">See the lorry</button></div></div>';
+      }).join('') : '<div class="card hint">Nothing in this list.</div>') + '</div>';
+  }
+  function calendar() {
+    var first = calMonth + '-01', d0 = dt(first), startDow = (d0.getUTCDay() + 6) % 7, start = add(first, -startDow);
+    var by = {}; items().forEach(function (x) { (by[x.date] = by[x.date] || []).push(x); });
+    var cells = '';
+    for (var i = 0; i < 42; i++) {
+      var day = add(start, i), inM = day.slice(0, 7) === calMonth;
+      if (i >= 35 && !inM && add(start, 35).slice(0, 7) !== calMonth) break;
+      cells += '<div class="day' + (inM ? '' : ' out') + (day === TODAY ? ' today' : '') + '" data-day="' + day + '"><div class="n">' + dt(day).getUTCDate() + (day === TODAY ? '<small>TODAY</small>' : '') + '</div>' +
+        (by[day] || []).map(function (x) {
+          var b = bk(x.v, x.k);
+          return '<button type="button" class="chip' + (b ? (b.s === 'booked' ? ' bkd' : ' req') : '') + '" style="background:' + TYPES[x.k].c + ';--c:' + TYPES[x.k].c + '" data-open="' + x.v.id + ':' + x.k + '" title="' + esc(x.v.reg + ' ' + TYPES[x.k].name + ', ' + fmt(day)) + '"><b>' + esc(x.v.reg) + '</b><span>' + esc(TYPES[x.k].short) + '</span></button>';
+        }).join('') + '</div>';
+    }
+    var m = dt(first);
+    return '<h1>Vehicle compliance calendar</h1><div class="sub">Every date on one calendar, a colour for each kind of job. Click one to pick the driver and email the workshop.</div>' +
+      '<div class="card"><div class="calbar"><button type="button" class="btn alt sm" id="calPrev" aria-label="Month before">&lsaquo;</button><div class="mth" id="calTitle">' + MONL[m.getUTCMonth()] + ' ' + m.getUTCFullYear() + '</div>' +
+      '<button type="button" class="btn alt sm" id="calNext" aria-label="Month after">&rsaquo;</button><button type="button" class="btn alt sm" id="calToday">Today</button><span style="margin-left:auto">' + typeKey() + '</span></div>' +
+      '<div class="cal" id="cal">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (x) { return '<div class="dow">' + x + '</div>'; }).join('') + cells + '</div></div>';
+  }
+  function fleet() {
+    return '<h1>All lorries</h1><div class="sub">The wall chart, kept up to date for you. Click a lorry for its next dates and everything that has been done to it.</div>' +
+      '<div class="rowhead" style="margin-top:0">' + ragKey() + '</div>' +
+      '<div class="tw"><table id="fleetTable"><thead><tr><th>Lorry</th><th>Vehicle</th><th>Driver</th>' + TK.map(function (k) { return '<th>' + esc(TYPES[k].name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      V.map(function (v) {
+        return '<tr data-lorry="' + v.id + '" tabindex="0"><td><span class="plate">' + esc(v.reg) + '</span></td><td>' + esc(v.make) + '<div class="hint">' + esc(v.body) + '</div></td><td>' + esc(driverOf(v)) + '</td>' +
+          TK.map(function (k) {
+            if (!v.due[k]) return '<td class="c"><span class="cell na">n/a</span></td>';
+            var n = days(v, k);
+            return '<td class="c"><span class="cell ' + rag(n) + '">' + esc(fmtShort(v.due[k])) + '<small>' + (n < 0 ? (-n) + ' days over' : n + ' days') + (bk(v, k) ? (bk(v, k).s === 'booked' ? ' · booked' : ' · asked') : '') + '</small></span></td>';
+          }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+
+  /* ---------------- a lorry: next dates and its history ---------------- */
+  var M = { kind: '', v: null, k: '', sel: {}, when: 'before', date: '', hist: 'all', email: null };
+  function closeModal() { $('modal').innerHTML = ''; document.body.style.overflow = ''; M.kind = ''; }
+  function openModal(html) {
+    $('modal').innerHTML = '<div class="mask" id="mask"><div class="modal" role="dialog" aria-modal="true">' + html + '</div></div>';
+    document.body.style.overflow = 'hidden';
+    var x = document.querySelector('#modal .x'); if (x) x.focus();
+  }
+  function lorry(v) {
+    M.kind = 'lorry'; M.v = v;
+    var dueSoon = TK.filter(function (k) { return v.due[k] && days(v, k) <= 30; });
+    var hist = v.hist.filter(function (h) { return M.hist === 'all' || h.k === M.hist; });
+    openModal('<div class="mh"><span class="plate" style="font-size:18px">' + esc(v.reg) + '</span><h3>' + esc(v.make + ', ' + v.body) + '</h3><button type="button" class="x" aria-label="Close">&times;</button></div>' +
+      '<div class="mb"><div class="two" style="align-items:end"><label class="f" style="margin-top:0">Driver<select class="in" id="lDriver">' + DRIVERS.map(function (d) { return '<option' + (d === driverOf(v) ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select></label>' +
+      '<div>' + (dueSoon.length ? '<button type="button" class="btn" id="lBook" style="width:100%">Book in what is due (' + dueSoon.length + ')</button>' : '<div class="note" style="margin:0">Nothing due on this lorry for a month.</div>') + '</div></div>' +
+      '<h2 style="margin:20px 0 8px">Next dates</h2><div class="nx" id="lNext">' + TK.map(function (k) {
+        if (!v.due[k]) return '';
+        var n = days(v, k), b = bk(v, k);
+        return '<button type="button" class="cell ' + rag(n) + '" data-open="' + v.id + ':' + k + '" style="border:0;text-align:left"><b>' + esc(TYPES[k].name) + '</b><i>' + esc(fmt(v.due[k], true)) + '</i><small>' + esc(when(n)) + (b ? (b.s === 'booked' ? ' · booked' : ' · asked the workshop') : '') + '</small></button>';
+      }).join('') + '</div>' +
+      '<h2 style="margin:22px 0 4px">History</h2><div class="seg" id="lFilter"><button type="button" data-h="all" class="' + (M.hist === 'all' ? 'on' : '') + '">Everything</button>' +
+      TK.filter(function (k) { return v.due[k]; }).map(function (k) { return '<button type="button" data-h="' + k + '" class="' + (M.hist === k ? 'on' : '') + '">' + esc(TYPES[k].name) + '</button>'; }).join('') + '</div>' +
+      '<div class="hist" id="lHist">' + hist.map(function (h) {
+        return '<div class="hrow"><div>' + esc(fmtShort(h.on)) + ' ' + dt(h.on).getUTCFullYear() + '</div><div>' + tbadge(h.k) + '</div><div class="hm"><span class="res ' + (h.res === 'Pass' ? 'ok' : 'adv') + '">' + esc(h.res) + '</span>' +
+          (h.note ? '<div class="hint">' + esc(h.note) + '</div>' : '') + '</div><div class="hint">' + h.miles.toLocaleString('en-GB') + ' km</div></div>';
+      }).join('') + '</div><div class="hint" style="margin-top:8px">' + hist.length + ' record' + (hist.length === 1 ? '' : 's') + '. The sheet for each one is kept against the lorry.</div></div>');
+  }
+
+  /* ---------------- book one or more jobs in: driver, date, then the email to the workshop ---------------- */
+  function booking(v, k) {
+    M.kind = 'book'; M.v = v; M.k = k; M.email = null;
+    M.sel = {};
+    TK.forEach(function (t) { if (v.due[t] && !(bk(v, t) && bk(v, t).s === 'booked') && (t === k || (!k && days(v, t) <= 30) || (k && Math.abs(days(v, t) - days(v, k)) <= 14 && days(v, t) <= 45))) M.sel[t] = true; });
+    var picked = TK.filter(function (t) { return M.sel[t]; });
+    M.date = picked.map(function (t) { return v.due[t]; }).sort()[0] || TODAY;
+    if (M.date < TODAY) M.date = TODAY;
+    M.when = 'before';
+    drawBooking();
+  }
+  function drawBooking() {
+    var v = M.v, cand = TK.filter(function (t) { return v.due[t] && days(v, t) <= 60; }), picked = TK.filter(function (t) { return M.sel[t]; });
+    var existing = picked.map(function (t) { return bk(v, t); }).filter(Boolean)[0];
+    var both = picked.length > 1 ? '<div class="note" id="bBoth"><b>' + picked.map(function (t, i) { return i ? TYPES[t].name.replace(/^(Brake|Service|Tacho)/, function (m) { return m.toLowerCase(); }) : TYPES[t].name; }).join(' and ') + ' are close together.</b> Book them in for the same visit and the lorry is only off the road once.</div>' : '';
+    openModal('<div class="mh"><span class="plate" style="font-size:18px">' + esc(v.reg) + '</span><h3>Book it in</h3><button type="button" class="x" aria-label="Close">&times;</button></div>' +
+      '<div class="mb"><div class="hint">' + esc(v.make + ', ' + v.body) + '</div>' +
+      '<label class="f">What needs doing</label><div id="bList">' + cand.map(function (t) {
+        var n = days(v, t), b = bk(v, t);
+        return '<label class="ck"><input type="checkbox" data-sel="' + t + '"' + (M.sel[t] ? ' checked' : '') + (b && b.s === 'booked' ? ' disabled' : '') + '><i class="tdot" style="background:' + TYPES[t].c + '"></i>' + esc(TYPES[t].name) +
+          ' <span class="pill ' + rag(n) + '">' + esc(when(n)) + '</span><span class="d">' + (b && b.s === 'booked' ? 'booked ' + esc(fmtShort(b.date)) : esc(fmt(v.due[t]))) + '</span></label>';
+      }).join('') + '</div>' + both +
+      '<div class="two"><label class="f">Who is dropping it in<select class="in" id="bDriver">' + DRIVERS.map(function (d) { return '<option' + (d === driverOf(v) ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select></label>' +
+      '<div><label class="f">When</label><div class="seg" id="bWhen">' + [['asap', 'As soon as they can'], ['on', 'On this date'], ['before', 'On or before']].map(function (w) { return '<button type="button" data-when="' + w[0] + '" class="' + (M.when === w[0] ? 'on' : '') + '">' + w[1] + '</button>'; }).join('') + '</div>' +
+      (M.when === 'asap' ? '' : '<input class="in" type="date" id="bDate" value="' + esc(M.date) + '" min="' + TODAY + '" aria-label="Date">') + '</div></div>' +
+      (existing ? '<div class="note">' + (existing.s === 'booked' ? 'Booked for ' + esc(fmt(existing.date)) + '.' : 'You asked the workshop on ' + esc(fmt(existing.at)) + '. Waiting for them to confirm.') + '</div>' : '') +
+      '</div><div class="mf">' + (existing && existing.s === 'asked' ? '<button type="button" class="btn alt" id="bConfirm">The workshop confirmed it</button>' : '') +
+      '<button type="button" class="btn alt" data-lorry="' + v.id + '">See the lorry</button><button type="button" class="btn" id="bEmail"' + (picked.length ? '' : ' disabled style="opacity:.5"') + '>Create email to workshop</button></div>');
+  }
+  function emailText() {
+    var v = M.v, picked = TK.filter(function (t) { return M.sel[t]; }), drv = $('bDriver') ? $('bDriver').value : driverOf(v);
+    var lines = picked.map(function (t) { return '- ' + TYPES[t].name + ', due ' + fmt(v.due[t]) + (days(v, t) < 0 ? ' (overdue)' : ''); }).join('\n');
+    var when = M.when === 'asap' ? 'As soon as you can fit it in, please.' : M.when === 'on' ? 'Could you do ' + fmt(M.date) + '?' : 'Any day on or before ' + fmt(M.date) + ' works for us.';
+    return {
+      to: BRAND.workshop + ' <' + BRAND.workshopEmail + '>',
+      subject: 'Booking request: ' + v.reg + ', ' + picked.map(function (t) { return TYPES[t].name; }).join(' and '),
+      body: 'Hi,\n\nCan you book ' + v.reg + ' (' + v.make + ', ' + v.body.toLowerCase() + ') in for:\n' + lines + '\n\n' + when +
+        (picked.length > 1 ? ' One visit for all of it if you can, so it is only off the road once.' : '') + '\n' + drv + ' will drop it in.\n\nCan you reply with the day and time and I will confirm.\n\nThanks,\n' + BRAND.contact + '\n' + BRAND.company
+    };
+  }
+  function drawEmail() {
+    var v = M.v; M.kind = 'email';
+    M.driver = $('bDriver') ? $('bDriver').value : driverOf(v);
+    if ($('bDate')) M.date = $('bDate').value || M.date;
+    var e = M.email = emailText();
+    openModal('<div class="mh"><span class="plate" style="font-size:18px">' + esc(v.reg) + '</span><h3>Email to the workshop</h3><button type="button" class="x" aria-label="Close">&times;</button></div>' +
+      '<div class="mb"><label class="f" style="margin-top:0">To<input class="in" id="eTo" value="' + esc(e.to) + '"></label><label class="f">Subject<input class="in" id="eSub" value="' + esc(e.subject) + '"></label>' +
+      '<label class="f">Message<textarea class="in" id="eBody">' + esc(e.body) + '</textarea></label><div class="hint" style="margin-top:8px">Written for you. Change anything before it goes.</div></div>' +
+      '<div class="mf"><button type="button" class="btn alt" id="eBack">Back</button><button type="button" class="btn" id="eSend">Send to the workshop</button></div>');
+  }
+  function toast(t) { var o = document.querySelector('.toast'); if (o) o.remove(); var e = document.createElement('div'); e.className = 'toast'; e.setAttribute('role', 'status'); e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 3800); }
+
+  /* ---------------- clicks ---------------- */
+  document.addEventListener('click', function (ev) {
+    var t = ev.target, q = function (sel) { return t.closest ? t.closest(sel) : null; }, el;
+    if (t.id === 'mask') { if (M.kind !== 'email') closeModal(); return; }
+    if (q('.x')) { closeModal(); render(); return; }
+    if ((el = q('[data-when]'))) { if ($('bDate')) M.date = $('bDate').value || M.date; M.when = el.dataset.when; var d = $('bDriver').value; drawBooking(); $('bDriver').value = d; return; }
+    if ((el = q('[data-h]'))) { M.hist = el.dataset.h; lorry(M.v); return; }
+    if ((el = q('[data-open]'))) { var p = el.dataset.open.split(':'); booking(byId[p[0]], p[1]); return; }
+    if (t.id === 'lBook') { booking(M.v, ''); return; }
+    if ((el = q('[data-lorry]'))) { M.hist = 'all'; lorry(byId[el.dataset.lorry]); return; }
+    if ((el = q('[data-filter]'))) { filter = el.dataset.filter; tab = 'planner'; render(); return; }
+    if ((el = q('[data-tab]'))) { tab = el.dataset.tab; if (tab === 'planner') filter = 'month'; render(); window.scrollTo(0, 0); return; }
+    if (t.id === 'calPrev' || t.id === 'calNext') { var c = dt(calMonth + '-15'); c.setUTCMonth(c.getUTCMonth() + (t.id === 'calNext' ? 1 : -1)); calMonth = isoOf(c).slice(0, 7); render(); return; }
+    if (t.id === 'calToday') { calMonth = TODAY.slice(0, 7); render(); return; }
+    if (t.id === 'bEmail') { if (!TK.some(function (k) { return M.sel[k]; })) return; st.drivers[M.v.id] = $('bDriver').value; save(); drawEmail(); return; }
+    if (t.id === 'eBack') { drawBooking(); return; }
+    if (t.id === 'eSend') {
+      var picked = TK.filter(function (k) { return M.sel[k]; });
+      picked.forEach(function (k) { st.book[M.v.id + ':' + k] = { s: 'asked', at: TODAY, date: M.when === 'asap' ? '' : M.date, driver: M.driver }; });
+      save(); closeModal(); render();
+      toast('Sent to the workshop. ' + M.v.reg + ' shows as asked until they confirm.'); return;
+    }
+    if (t.id === 'bConfirm') {
+      var d2 = ($('bDate') && $('bDate').value) || M.date || TODAY;
+      TK.forEach(function (k) { var b = bk(M.v, k); if (M.sel[k] && b && b.s === 'asked') { b.s = 'booked'; b.date = d2; } });
+      save(); closeModal(); render(); toast(M.v.reg + ' is booked in for ' + fmt(d2) + '.'); return;
+    }
+    if (t.id === 'reset') { st = { drivers: {}, book: {} }; save(); filter = 'month'; calMonth = TODAY.slice(0, 7); closeModal(); render(); toast('Demo reset.'); return; }
+  });
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t.dataset && t.dataset.sel) { M.sel[t.dataset.sel] = t.checked; if ($('bDate')) M.date = $('bDate').value || M.date; var d = $('bDriver').value; drawBooking(); $('bDriver').value = d; return; }
+    if (t.id === 'lDriver') { st.drivers[M.v.id] = t.value; save(); toast(M.v.reg + ' is now with ' + t.value + '.'); return; }
+    if (t.id === 'bDate') { M.date = t.value || M.date; return; }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && M.kind) { closeModal(); render(); }
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('tr[data-lorry]')) { ev.preventDefault(); M.hist = 'all'; lorry(byId[ev.target.dataset.lorry]); }
+  });
+  render();
+  window.FLEETDEMO = { V: V, items: items, state: function () { return st; }, today: TODAY };
+})();
+</script>
+</body>
+</html>
