@@ -23,7 +23,7 @@
           var v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId || (v && v.operatorId));
           return '<tr class="click" data-fj="' + j.id + '"><td><b>' + esc(j.no) + '</b>' + (j.orderNo ? '<div class="muted sm">Order ' + esc(j.orderNo) + '</div>' : '') + '</td>' +
             '<td><span class="reg">' + esc(v ? v.reg || v.fleetNo || '' : '') + '</span><div class="muted sm">' + esc(j.type) + '</div></td>' +
-            '<td class="hide-sm">' + esc(o ? o.name : '') + '</td><td>' + esc(j.date ? WS.dateUK(j.date) : '') + '<div class="muted sm">' + esc(WS.statusLabel(j.status)) + '</div></td></tr>';
+            '<td class="hide-sm">' + esc(o ? o.name : '') + '</td><td>' + esc(j.date ? WS.dateUK(j.date) : '') + '<div class="muted sm">' + esc(WS.statusLabel(j.status) + (WS.fitter(j.fitterId) ? ' · ' + WS.fitter(j.fitterId).name : '')) + '</div></td></tr>';
         }).join('') + '</tbody></table></div>' + (hits.length > 50 ? '<div class="muted sm" style="margin-top:6px">Showing the latest 50 of ' + hits.length + '. Type more to narrow it down.</div>' : '')
         : '<div class="muted sm">No job matches that.</div>';
       res.querySelectorAll('[data-fj]').forEach(function (r) { r.onclick = function () { O.closeModal(); O.jobCard(r.dataset.fj); }; });
@@ -183,7 +183,9 @@
         j.fitterId = this.value;
         if (this.value) j.order = WS.dayPlan(this.value, j.date).length - 1;
         WS.audit(j, 'Office', this.value ? 'Planned to ' + WS.fitter(this.value).name : 'Taken off the plan');
-        WS.save(); O.render(); WS.toast('Fitter updated.');
+        WS.save(); O.render();
+        var fn = this.value ? WS.fitter(this.value).name : '';   // say where it went, not just that it changed (2 Dec)
+        WS.toast(!fn ? 'Taken off the fitter.' : j.date === WS.day(0) ? fn + ' has it on their list for today.' : j.date ? fn + ' has it for ' + WS.dayName(j.date) + '. Use Send to the workshop to do it today.' : fn + ' has it. It still needs a date.', 'ok');
       };
       $('jBay').onchange = function () {
         j.bay = this.value;
