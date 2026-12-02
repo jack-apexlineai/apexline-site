@@ -88,7 +88,7 @@
       out.push({ key: 'task:' + t.id, desc: base + (t.fix ? ': ' + t.fix : ''), hours: clocked > 0 ? clocked : +t.hours || 0, on: true,
         note: 'booked ' + (+t.hours > 0 ? WS.dur(+t.hours) : 'no time') + ', clocked ' + (clocked > 0 ? WS.dur(clocked) : 'nothing') + ' on it' });
     });
-    (j.work || []).forEach(function (w) { out.push({ key: 'work:' + w.id, desc: [w.concern, w.fix].filter(Boolean).join(': ') || 'Work on the job card', hours: parseFloat(w.labour) || 0, on: true }); });
+    (j.work || []).forEach(function (w) { out.push({ key: 'work:' + w.id, desc: [w.concern, w.fix].filter(Boolean).join(': ') || 'Work on the job card', hours: parseFloat(w.labour) || 0, on: true, note: w.extraWhy ? 'took longer: ' + w.extraWhy : '' }); });
     var sdOn = {}; (j.tasks || []).forEach(function (t) { if (t.sd) sdOn[String(t.item).toLowerCase()] = 1; });
     (j.defects || []).forEach(function (d, k) { if (sdOn[String(d.item).toLowerCase()]) return; out.push({ key: 'sheet:' + k, desc: (d.item || 'Defect') + (d.note ? ': ' + d.note : ''), hours: 0, on: !!(d.rectBy && d.rectAt), sheet: true }); });
     return out;

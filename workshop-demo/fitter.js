@@ -809,6 +809,8 @@
       '<div class="row" style="gap:10px">' +
       '<label class="f' + miss('labour') + '"><span class="lb">Labour, hours</span><input class="in" id="' + px + 'labour" type="number" step="0.25" min="0" inputmode="decimal" value="' + esc(e.labour || '') + '" placeholder="' + (ph('labour') || 'Estimate') + '"></label>' +
       '<label class="f' + miss('odometer') + '"><span class="lb">Odometer</span><input class="in" id="' + px + 'odometer" type="number" inputmode="numeric" value="' + esc(e.odometer || '') + '" placeholder="' + (ph('odometer') || 'Off the dash') + '"></label></div>' +
+      // 2 Dec: "it's taken longer than what the book time is, they could state in there the reasons why"
+      (px === 'x' ? '' : '<label class="f"><span class="lb">Took longer than the book time? Say why</span><input class="in" id="' + px + 'why" maxlength="200" autocomplete="off" value="' + esc(e.extraWhy || '') + '" placeholder="e.g. bumper had to come off to get to it"></label>') +
       '<div class="f' + miss('urgency') + '"><span class="lb">Urgency</span><div class="seg wurg" id="' + px + 'urgency">' +
       WS.URGENCY.map(function (u) { return '<button type="button" data-u="' + u[0] + '" title="' + esc(u[1]) + '"' + (u[0] === e.urgency ? ' class="on"' : '') + '>' + esc(u[0]) + '</button>'; }).join('') + '</div></div>' +
       '<div class="f' + miss('photos') + '"><span class="lb">Photos</span><div class="thumbs" id="' + px + 'phs">' +
@@ -884,11 +886,13 @@
       if (g('punit')) p.unit = g('punit');
       if (p.partNo || p.desc) parts.push(p);
     });
-    return {
+    var out = {
       concern: v('concern'), location: v('location'), cause: v('cause'), fix: v('fix'),
       parts: parts, labour: v('labour'), urgency: on ? on.dataset.u : '',
       photos: (formPhotos[px] || []).slice(), odometer: v('odometer')
     };
+    if (v('why')) out.extraWhy = v('why');   // only kept when something was written
+    return out;
   }
   function saveWork(j, e, source, status) {
     e.id = WS.uid('w');
@@ -925,7 +929,7 @@
       'Save changes', function () {
         var e = readWorkForm('e');
         if (!e.concern) { WS.toast('Put in the concern first.', 'bad'); return false; }
-        var keys = ['concern', 'location', 'cause', 'fix', 'parts', 'labour', 'urgency', 'photos', 'odometer'];
+        var keys = ['concern', 'location', 'cause', 'fix', 'parts', 'labour', 'urgency', 'photos', 'odometer', 'extraWhy'];
         var was = JSON.stringify(keys.map(function (k) { return w[k] == null ? '' : w[k]; }));
         if (was === JSON.stringify(keys.map(function (k) { return e[k] == null ? '' : e[k]; }))) { WS.toast('Nothing was changed.', ''); return; }
         var photosWas = (w.photos || []).length;
