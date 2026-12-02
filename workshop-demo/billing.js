@@ -63,6 +63,13 @@
     } else if (/mot/.test(t)) {
       add(tr ? findPrice('MOT inspection', ax >= 3 ? /trailer 3/i : /trailer 2/i) : findPrice('MOT inspection', /2, 3, 4 axle/i));
     } else if (/callout|call out|breakdown|roadside/.test(t)) add(findPrice('Breakdown service', /call out/i));
+    // services booked in, or added on the job card from the price list, at the price on the job
+    (j.priceLines || []).forEach(function (l) {
+      if (!l || !l.priceId || !WS.priceItem(l.priceId)) return;
+      var have = out.filter(function (x) { return x.priceId === l.priceId; })[0];
+      if (have) { if (have.price == null && l.price != null) have.price = +l.price; return; }
+      out.push({ priceId: l.priceId, qty: +l.qty || 1, price: l.price == null ? null : +l.price });
+    });
     return out;
   };
   function stockMatch(p) {
@@ -115,9 +122,10 @@
 
   /* ---------------- Pass QC: tick the services, check the hours and the prices ---------------- */
   function priceOf(pid, j) { var pr = WS.priceFor ? WS.priceFor(pid, j.operatorId) : { price: (WS.priceItem && WS.priceItem(pid) || {}).price || 0 }; return pr; }
-  function svcRow(j, pid, qty, on) {
+  function svcRow(j, pid, qty, on, price) {
     var p = WS.priceItem ? WS.priceItem(pid) : null; if (!p) return '';
     var pr = priceOf(pid, j);
+    if (price != null && !isNaN(+price)) pr = { price: +price, own: pr.own && +price === +pr.price };
     return '<tr data-svc="' + esc(pid) + '"><td><label class="inline" style="gap:8px"><input type="checkbox" class="bqOn"' + (on ? ' checked' : '') + '> ' + esc(p.section + ': ' + p.name) + '</label>' +
       (pr.own ? '<div class="muted sm">their own price</div>' : '') + '</td>' +
       '<td class="num"><input class="in bqQty" type="number" min="0.25" step="0.25" value="' + qty + '" style="width:70px" aria-label="How many"></td>' +
@@ -138,9 +146,9 @@
     return '<div class="hint">Tick what was sold. Services go at their price, only defect work goes on time, and every part needs a sell price. The invoice is built from this, line by line.</div>' +
       axleWarning(j) +
       '<h3 class="bq-h">Services</h3><div class="tablewrap"><table class="tbl fitsm bq-t" id="bqSvc"><thead><tr><th>Service</th><th class="num">Qty</th><th class="num">Price each £</th><th class="num">Amount</th></tr></thead><tbody>' +
-      sv.map(function (x) { return svcRow(j, x.priceId, x.qty, true); }).join('') + '</tbody></table></div>' +
+      sv.map(function (x) { return svcRow(j, x.priceId, x.qty, true, x.price); }).join('') + '</tbody></table></div>' +
       '<div class="inline" style="gap:8px;margin:6px 0 4px;flex-wrap:wrap"><select class="in" id="bqAdd" style="max-width:340px"><option value="">Add another service</option>' + opts + '</select></div>' +
-      (sv.length ? '<div class="muted sm">Ticked from the job type (' + esc(j.type || '') + ') and the vehicle: ' + WS.axleCount(j) + ' axle' + (WS.axleCount(j) === 1 ? '' : 's') + (WS.isTrailer(veh(j)) ? ', trailer' : '') + '. Time clocked on the service is not charged.</div>' : '') +
+      (sv.length ? '<div class="muted sm">Ticked from the job type (' + esc(j.type || '') + '), the services booked on the job and the vehicle: ' + WS.axleCount(j) + ' axle' + (WS.axleCount(j) === 1 ? '' : 's') + (WS.isTrailer(veh(j)) ? ', trailer' : '') + '. Time clocked on the service is not charged.</div>' : '') +
       '<h3 class="bq-h">Labour on defects</h3><div class="tablewrap"><table class="tbl fitsm bq-t" id="bqLab"><thead><tr><th>Work</th><th class="num">Hours</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>' +
       (dl.length ? dl.map(function (d) {
         return '<tr data-lab="' + esc(d.key) + '"><td><label class="inline" style="gap:8px;align-items:flex-start"><input type="checkbox" class="bqOn"' + (d.on ? ' checked' : '') + '><input class="in bqDesc" value="' + esc(d.desc) + '" aria-label="What was done"></label></td>' +
