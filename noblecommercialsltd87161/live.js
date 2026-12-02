@@ -424,13 +424,32 @@
     }, 120);
   }
 
+  /* The catch-up asks only for what is newer than the newest record this device has already seen. It used to ask for
+     everything changed since the device first signed in, every 30 seconds (2 Dec: megabytes each time once a job had
+     photos on it). The marker only moves on once a record has been held for NB.SINCE_LAG: a save that was still being
+     written when a catch-up ran carries an earlier time than the newest one seen, and a later catch-up must still pick
+     it up. Anything fetched twice in that window is skipped by applyRow. A catch-up that fails moves nothing. */
+  NB.SINCE_LAG = 150000;   // ms, longer than the longest write the database allows (120 seconds)
+  var marks = [];           // [{ at: this device's clock when seen, u: the newest server time seen then, in microseconds }]
+  function tick() { return window.performance && performance.now ? performance.now() : Date.now(); }
+  function stamp(u) {       // microseconds to the server's own format, 2026-12-02T10:45:06.018369+00:00
+    var ms = Math.floor(u / 1000);
+    return new Date(ms).toISOString().slice(0, 23) + String(u - ms * 1000).padStart(3, '0') + '+00:00';
+  }
+  function moveSince(rows) {
+    var newest = 0, now = tick(), ok = 0;
+    rows.forEach(function (r) { var u = us(r.updated_at); if (u > newest) newest = u; });
+    if (newest && (!marks.length || newest > marks[marks.length - 1].u)) marks.push({ at: now, u: newest });
+    while (marks.length && now - marks[0].at >= NB.SINCE_LAG) ok = marks.shift().u;
+    if (ok && ok > us(NB.since)) { NB.since = stamp(ok); kset('since', NB.since); }
+  }
   NB.pull = function () {
     if (!NB.me) return Promise.resolve();
     return fetchAll(NB.since).then(function (rows) {
       NB.online = true;
       var changed = false;
       rows.forEach(function (r) { if (applyRow(r)) changed = true; });
-      if (rows.length) kset('since', NB.since);
+      moveSince(rows);
       if (changed) { kset('base', NB.base); kset('ver', NB.ver); notifyScreens(); }
       paintQueue();
     }).catch(function () { NB.online = false; paintQueue(); });
@@ -696,15 +715,18 @@
     function firstLoad(fresh) {
       var ld = loadingScreen('Getting your workshop ready...');
       return fetchAll(null).then(function (rows) {
-        var map = {};
+        var map = {}, newestU = 0;
         NB.base = {};
         NB.ver = {};
         rows.forEach(function (row) {
           NB.ver[row.coll + '|' + row.id] = us(row.updated_at);
           (map[row.coll] = map[row.coll] || {})[row.id] = row.data;
           (NB.base[row.coll] = NB.base[row.coll] || {})[row.id] = JSON.stringify(row.data);
-          if (!NB.since || row.updated_at > NB.since) NB.since = row.updated_at;
+          var ru = us(row.updated_at); if (ru > newestU) newestU = ru;
         });
+        // a save still being written during this first load is picked up by the catch-ups that follow
+        marks = [];
+        if (newestU) { NB.since = stamp(newestU - NB.SINCE_LAG * 1000); marks.push({ at: tick(), u: newestU }); }
         WS.state = join(map);
         WS._rev = WS.state.rev;
         kset('base', NB.base); kset('since', NB.since); kset('state', WS.state); kset('ver', NB.ver);
