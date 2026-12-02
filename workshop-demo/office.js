@@ -219,7 +219,7 @@
       '<div class="t2">' + (v ? esc(j.type) + (op ? ' · ' + esc(op.name) : '') : 'Internal work') + '</div>' +
       '<div class="t3">' + pill(WS.statusLabel(j.status), WS.statusCls(j.status)) +
       (j.priority === 'high' ? chip('urgent', 'bad') : '') +
-      (j.source !== 'Office' ? chip(j.source, 'warn') : '') + '</div>' +
+      (j.source && j.source !== 'Office' && j.source !== 'Vehicle calendar' ? chip(j.source === 'Customer portal' ? 'booked on the portal' : j.source, 'warn') : '') + '</div>' +   // 2 Dec: the Vehicle calendar tag read like it was not in the fitter's name
       (inPool ? '' : '<div class="hd">' +
         (i > 0 ? '<button data-up="' + j.id + '" title="Move up">▲</button>' : '') +
         (i < n - 1 ? '<button data-down="' + j.id + '" title="Move down">▼</button>' : '') +
@@ -511,7 +511,7 @@
           '<div class="av">' + esc(O.initials(c.f.name)) + '</div>' +
           '<div style="min-width:0"><div class="nm">' + esc(c.f.name) + '</div>' +
           '<div class="st"><span class="bl"></span>' +
-          (c.live ? 'On ' + esc(lv ? lv.reg : c.live.type) + ' · ' + esc(c.live.type) : WS.dayStatusOf && WS.dayStatusOf(c.f).k !== 'off' ? 'Clocked on, no job running' : c.plan.length ? 'Not clocked on' : 'Nothing planned') +
+          (c.live ? 'On ' + esc(lv ? lv.reg : c.live.type) + ' · ' + esc(c.live.type) : WS.dayStatusOf && WS.dayStatusOf(c.f).k === 'assist' ? esc(WS.dayStatusOf(c.f).label) : WS.dayStatusOf && WS.dayStatusOf(c.f).k !== 'off' ? 'Clocked on, no job running' : c.plan.length ? 'Not clocked on' : 'Nothing planned') +
           '</div>' + (WS.dayPill ? WS.dayPill(c.f) : '') + '</div>' +
           '<div class="sp"><div class="big" ' + (c.live ? 'data-timer="' + c.live.id + '"' : '') + '>' +
           (c.live ? '00:00:00' : WS.hrs(c.worked)) + '</div>' +

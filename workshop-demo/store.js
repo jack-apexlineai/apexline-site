@@ -111,6 +111,16 @@ WS.notStarted = function (j) {
 };
 
 /* ---------- time and money ---------- */
+/* the time clocked while a fitter was on one defect of a job (a clock on stretch carries the defect's task id) */
+WS.taskHours = function (job, taskId) {
+  var t = 0, now = Date.now();
+  (job && job.clockOns || []).forEach(function (c) {
+    if (!taskId || c.task !== taskId) return;
+    var s = new Date(c.start).getTime(), e = c.end ? new Date(c.end).getTime() : now;
+    if (e > s) t += (e - s) / 3600000;
+  });
+  return t;
+};
 WS.hoursOn = function (job, upToNow) {
   var t = 0, now = Date.now();
   (job.clockOns || []).forEach(function (c) {

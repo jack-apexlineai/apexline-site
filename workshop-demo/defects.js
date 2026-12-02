@@ -9,7 +9,7 @@
   function r2(n) { return Math.round((+n || 0) * 100) / 100; }
   function label(d) { return String(d.desc || '').trim() + (+d.hours > 0 ? ' (' + WS.dur(+d.hours) + ')' : ''); }
   function total(list) { return r2(list.reduce(function (s, d) { return s + (+d.hours || 0); }, 0)); }
-  WS.bookedDefects = function (j) { return (j && j.tasks || []).filter(function (t) { return t.bd; }); };
+  WS.bookedDefects = function (j) { return (j && j.tasks || []).filter(function (t) { return t.bd && !t.sd; }); };   // sd: found on the sheet (fitter.js)
   function clean(list) {
     return list.map(function (d) { return { desc: String(d.desc || '').trim().slice(0, 200), hours: Math.max(0, r2(d.hours)) }; })
       .filter(function (d) { return d.desc; });
@@ -52,7 +52,7 @@
     });
     redraw(); paintTot();
   }
-  /* services on Book in (George, 2 Dec): pick from the price list (a steam clean, a brake test, MOT prep), not a defect on time.
+  /* services on Book in (2 Dec): pick from the price list (a steam clean, a brake test, MOT prep), not a defect on time.
      Each one goes on the job as a price list line at this customer's price (Pass QC ticks it for the invoice) and as a task
      line, so the fitter sees it with a tick box. */
   function svcItems() { return (WS.state.prices || []).filter(function (p) { return p.price != null && !/labour rates/i.test(p.section || ''); }); }
@@ -109,11 +109,13 @@
   /* put the defects on a job as task lines; ticks already given are kept */
   function apply(j, list) {
     var keep = {}; WS.bookedDefects(j).forEach(function (t) { keep[String(t.desc).toLowerCase()] = t; });
-    var others = (j.tasks || []).filter(function (t) { return !t.bd; });
+    var others = (j.tasks || []).filter(function (t) { return !t.bd || t.sd; });
     var stamp = Date.now().toString(36);
     j.tasks = clean(list).map(function (d, i) {
       var was = keep[d.desc.toLowerCase()];
-      return { id: was ? was.id : 'd' + stamp + i, text: label(d), desc: d.desc, hours: d.hours, bd: true, done: !!(was && was.done) };
+      var t = { id: was ? was.id : 'd' + stamp + i, text: label(d), desc: d.desc, hours: d.hours, bd: true, done: !!(was && was.done) };
+      if (was) ['fix', 'doneBy', 'doneAt'].forEach(function (k) { if (was[k]) t[k] = was[k]; });
+      return t;
     }).concat(others);
   }
 

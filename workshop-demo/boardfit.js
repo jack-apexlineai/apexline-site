@@ -5,8 +5,40 @@
 (function () {
   var $ = WS.$, esc = WS.esc, O = WS.O, S = O.SCREENS, W = O.WIRE;
   var DEFAULT = 'fitter', KEY = 'wsDemo:boardBy';
-  function by() { var v = ''; try { v = localStorage.getItem(KEY) || ''; } catch (e) { } return v === 'bay' || v === 'fitter' ? v : DEFAULT; }
-  function setBy(v) { try { localStorage.setItem(KEY, v); } catch (e) { } }
+  /* 2 Dec: the board opens by technician every time (a By bay tap was being kept on the office computer). By bay is
+     still one tap away for this visit only. */
+  var sess = '';
+  try { localStorage.removeItem(KEY); } catch (e) { }
+  function by() { return sess === 'bay' || sess === 'fitter' ? sess : DEFAULT; }
+  function setBy(v) { sess = v; }
+  /* 2 Dec: from across the office, each technician's column says what they are on and how they are getting on
+     against the time allowed: green inside it, amber nearly out of time, red over (the same as the fitter's own bar),
+     or where they are when not on a job (lunch, waiting on parts, maintenance, clinic, on site with no job, off) */
+  function nowState(j) { var p = WS.jobProgress(j); return { p: p, st: p.state === 'over' ? 'bad' : p.state === 'close' ? 'warn' : 'ok' }; }
+  function nowWord(p, st) { return st === 'bad' ? 'over by ' + WS.hhmm(p.over) : WS.hhmm(Math.max(0, p.est - p.actual)) + ' left'; }
+  function nowBox(f) {
+    var ds = WS.dayStatusOf ? WS.dayStatusOf(f) : null, j = WS.runningJobOf ? WS.runningJobOf(f.id) : null;
+    if (j) {
+      var v = WS.vehicle(j.vehicleId) || {}, n = nowState(j), p = n.p;
+      return '<div class="bf-now ' + n.st + '" data-bfnow="' + n.st + '" data-bfjob="' + esc(j.id) + '"><div class="bf-rg">' + esc(v.reg || j.no) + '</div>' +
+        '<div class="bf-ty">' + esc((ds && ds.k === 'assist' ? 'Assisting · ' : '') + j.type) + '</div>' +
+        '<div class="bf-bar"><i style="width:' + Math.min(100, p.est ? p.actual / p.est * 100 : 0) + '%"></i></div>' +
+        '<div class="bf-hrs"><span class="bf-t">' + WS.hhmm(p.actual) + '</span> of ' + esc(WS.hrs(p.est)) + ' · <b class="bf-w">' + esc(nowWord(p, n.st)) + '</b></div></div>';
+    }
+    var k = ds ? ds.k : 'off';
+    return '<div class="bf-now idle k-' + esc(k) + '" data-bfnow="' + esc(k) + '"><div class="bf-ty">' + esc(ds ? ds.label : 'Not clocked on') + '</div></div>';
+  }
+  /* the time on the job ticks over while the board is open, without redrawing it (a drag is never interrupted) */
+  setInterval(function () {
+    document.querySelectorAll('.bf-now[data-bfjob]').forEach(function (el) {
+      var j = WS.job(el.dataset.bfjob); if (!j) return;
+      var n = nowState(j), t = el.querySelector('.bf-t'), w = el.querySelector('.bf-w'), b = el.querySelector('.bf-bar i');
+      if (t) t.textContent = WS.hhmm(n.p.actual);
+      if (w) w.textContent = nowWord(n.p, n.st);
+      if (b) b.style.width = Math.min(100, n.p.est ? n.p.actual / n.p.est * 100 : 0) + '%';
+      el.classList.remove('ok', 'warn', 'bad'); el.classList.add(n.st); el.dataset.bfnow = n.st;
+    });
+  }, 30000);
   WS.boardByFitter = function () { return by() === 'fitter'; };
   function fitters() {
     return (WS.state.settings.fitters || []).filter(function (f) { return !f.inactive && f.status !== 'off' && (f.role || '') !== 'Driver'; });
@@ -35,8 +67,7 @@
         var on = list.filter(function (j) { return (j.clockOns || []).some(function (c) { return c.fitterId === f.id && !c.end; }); })[0];
         return '<div class="bay" data-fit="' + esc(f.id) + '"><div class="bh"><div class="t">' + esc(f.name) + '</div>' +
           '<span class="right">' + O.chip(WS.hrs(hrs) + ' of ' + WS.hrs(cap), hrs > cap ? 'bad' : hrs >= cap - 0.5 ? 'warn' : 'ok') + '</span></div>' +
-          (function () { var ds = WS.dayStatusOf ? WS.dayStatusOf(f) : null;   // where they are: on a job, lunch, waiting on parts, maintenance, on site, off
-            return '<div class="muted sm" style="margin:-4px 0 8px">' + (ds ? '<span class="dstat ' + esc(ds.cls || '') + '">' + esc(ds.label) + '</span>' : on ? 'On ' + esc((WS.vehicle(on.vehicleId) || {}).reg || on.no) + ' now' : 'Not clocked on') + (list.length ? '' : ' · nothing planned') + '</div>'; })() +
+          nowBox(f) + (list.length ? '' : '<div class="muted sm" style="margin:-4px 0 8px">Nothing planned today.</div>') +
           list.map(card).join('') + (list.length ? '' : '<div class="fe">Free today.</div>') + '</div>';
       }).join('') + '</div>';
   }
