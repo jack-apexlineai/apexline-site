@@ -804,3 +804,96 @@
 })();
 /* starting PINs live on the server only */
 WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin; } };
+
+/* A new version reaches every device by itself (2 Dec: phones left open all day never picked up the day's fixes, so the
+   workshop asked again for things that were already live). Every few minutes, and whenever the app comes back to the
+   front, it reads its own page again and compares the list of files with the list it is running. A different list seen
+   twice, a minute apart, means a new version: a button says so, and the app reloads by itself the next time nobody is in
+   the middle of anything (nothing being typed, no box open, nothing waiting to send, a fitter back on My jobs).
+   It never reloads twice inside ten minutes, so a slow roll out cannot make it loop. Signed in stays signed in. */
+(function () {
+  var NB = window.NB; if (!NB) return;
+  var RX = /[\w.-]+\.(?:js|css)\?v=\d+/g;
+  function sig(html) {
+    var u = {}; (String(html || '').match(RX) || []).forEach(function (x) { u[x] = 1; });
+    var k = Object.keys(u).sort();
+    return k.length >= 5 ? k.join('|') : '';
+  }
+  var U = NB.upd = { loaded: '', seen: '', seenAt: 0, ready: false, GAP: 60000, EVERY: 180000, IDLE: 45000, HOLD: 600000, KEY: 'noble:updAt', act: Date.now(), sig: sig };
+  function load() { if (!U.loaded) U.loaded = sig(document.documentElement.outerHTML); return U.loaded; }
+  /* a form on the screen that someone has started filling in (a reg typed on Book in, say) and touched in the last 15 minutes */
+  function dirty() {
+    if (Date.now() - (U.typed || 0) > 900000) return false;
+    var els = document.querySelectorAll('#view input, #view textarea, #view select, #fview input, #fview textarea, #fview select');
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i];
+      if (e.disabled || e.type === 'hidden' || e.type === 'search') continue;
+      if (e.tagName === 'SELECT') { for (var k = 0; k < e.options.length; k++) if (e.options[k].selected !== e.options[k].defaultSelected) return true; }
+      else if (e.type === 'checkbox' || e.type === 'radio') { if (e.checked !== e.defaultChecked) return true; }
+      else if (e.value !== e.defaultValue) return true;
+    }
+    return false;
+  }
+  function busy() {
+    var a = document.activeElement;
+    var typing = !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.disabled && !/^(checkbox|radio|button|submit)$/.test(a.type || '');
+    return typing || dirty() || !!document.querySelector('.mask, .vmodal:not([hidden])') || !!(NB.outbox && NB.outbox.length) ||
+      !!(window.WS && WS.O && WS.O.dragging) || !!(window.WS && WS.fitterBusy && WS.fitterBusy()) || !navigator.onLine;
+  }
+  U.busy = busy;
+  function held() { try { return Date.now() - (+localStorage.getItem(U.KEY) || 0) < U.HOLD; } catch (e) { return false; } }
+  function go() {
+    try { localStorage.setItem(U.KEY, String(Date.now())); } catch (e) { }
+    location.reload();
+  }
+  U.reload = go;
+  function bar() {
+    if (document.getElementById('nbUpd')) return;
+    var b = document.createElement('button');
+    b.id = 'nbUpd'; b.type = 'button'; b.textContent = 'New version ready. Tap to update.';
+    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:9998;background:#0f766e;color:#fff;border:0;border-radius:999px;padding:11px 18px;font:700 14px/1.2 inherit;box-shadow:0 10px 30px rgba(0,0,0,.35);cursor:pointer;max-width:92vw;white-space:nowrap';
+    b.onclick = function () {
+      // asked for by hand: send anything waiting first, then reload
+      var p = NB.outbox && NB.outbox.length && NB.flush ? Promise.resolve(NB.flush()).catch(function () { }) : Promise.resolve();
+      p.then(function () { setTimeout(U.reload, NB.outbox && NB.outbox.length ? 1500 : 0); });
+    };
+    document.body.appendChild(b);
+  }
+  /* reload by itself only when nobody is in the middle of anything */
+  U.tryApply = function (cameBack) {
+    if (!U.ready || busy() || held()) return false;
+    if (!cameBack && Date.now() - U.act < U.IDLE) return false;
+    U.reload(); return true;
+  };
+  U.check = function () {
+    if (U.ready || !navigator.onLine || !load()) return Promise.resolve(false);
+    return fetch(location.pathname + '?upd=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (t) {
+        var s = sig(t);
+        if (!s) return false;
+        if (s === U.loaded) { U.seen = ''; return false; }
+        if (U.seen !== s) { U.seen = s; U.seenAt = Date.now(); return false; }   // seen once: look again before believing it
+        if (Date.now() - U.seenAt < U.GAP) return false;
+        U.ready = true; bar();
+        return true;
+      }).catch(function () { return false; });
+  };
+  ['pointerdown', 'keydown', 'input'].forEach(function (ev) { document.addEventListener(ev, function () { U.act = Date.now(); }, true); });
+  ['input', 'change'].forEach(function (ev) { document.addEventListener(ev, function () { U.typed = Date.now(); }, true); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    if (U.ready) { U.tryApply(true); return; }
+    U.check();
+  });
+  window.addEventListener('online', function () { U.check(); });
+  function tick() { if (U.ready) U.tryApply(false); else U.check(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load); else load();
+  U.timer = setInterval(tick, 20000);   // cheap: it only fetches every EVERY, the rest is the idle check
+  var lastFetch = 0, check0 = U.check;
+  U.check = function (force) {
+    if (!force && Date.now() - lastFetch < (U.seen ? U.GAP : U.EVERY)) return Promise.resolve(false);
+    lastFetch = Date.now();
+    return check0();
+  };
+})();

@@ -3,6 +3,8 @@
 (function () {
   var $ = WS.$, esc = WS.esc;
   var me = null, view = 'jobs', jobId = null, pinBuf = '', pickFitter = null, openSec = {};
+  /* in the middle of a job, a sheet, a spoken card or typing a PIN: an update waits (see the end of live.js) */
+  WS.fitterBusy = function () { return view !== 'jobs' || !!pinBuf || (typeof vs !== 'undefined' && !!vs && vs.stage !== 'idle' && vs.stage !== 'done'); };
   var newPin = null;   // set while someone is choosing their own PIN on first sign in
   var quietAt = 0;     // a save that must not redraw the screen (notes saved as you leave the box: your next tap still lands)
   function signedIn(f) {
@@ -998,7 +1000,9 @@
     }
     var work = j.work || [];
     if (work.length) h += '<div class="vlab" style="margin-top:14px">On this job card</div>' + work.map(function (w) {
-      return WS.workHtml(w) + (j.status !== 'done' && w.id ? '<button type="button" class="btn alt sm wedit" data-wedit="' + esc(w.id) + '">Change this or add a photo</button>' : '');
+      var can = j.status !== 'done' && w.id;   // 2 Dec: "we want to be able to click on it and edit it": a tap on the write up itself opens it too
+      return (can ? '<div class="wtap" data-wtap="' + esc(w.id) + '" title="Tap to change this">' + WS.workHtml(w) + '</div>' : WS.workHtml(w)) +
+        (can ? '<button type="button" class="btn alt sm wedit" data-wedit="' + esc(w.id) + '">Change this or add a photo</button>' : '');
     }).join('');
     h += '</div>';
     return h;
@@ -1014,6 +1018,7 @@
   function wireVoice(j) {
     if ($('vType')) $('vType').onclick = function () { typeWork(j); };
     document.querySelectorAll('[data-wedit]').forEach(function (b) { b.onclick = function () { editWork(j, b.dataset.wedit); }; });
+    document.querySelectorAll('[data-wtap]').forEach(function (b) { b.onclick = function () { editWork(j, b.dataset.wtap); }; });
     if ($('vGo')) $('vGo').onclick = function () {
       vClear();
       var sc = voiceScript(j), n = sc.said.split(' ').length;
