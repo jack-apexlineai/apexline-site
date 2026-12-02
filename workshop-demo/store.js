@@ -432,10 +432,20 @@ WS.urgencyLabel = function (u) {
   var x = WS.URGENCY.filter(function (r) { return r[0] === u; })[0];
   return x ? x[1] : u;
 };
+/* how a part is counted (2 Dec: "another box there, like unit of measurement, whether that be metres, quantity"): each unless
+   the fitter says otherwise. The quantity as it reads: "2", "2.5 m", "1 pair", "3 boxes". */
+WS.PART_UNITS = [['', 'each'], ['m', 'metres'], ['L', 'litres'], ['kg', 'kilos'], ['pair', 'pairs'], ['set', 'sets'], ['box', 'boxes'], ['roll', 'rolls']];
+WS.partUnitName = function (u) { var x = WS.PART_UNITS.filter(function (r) { return r[0] === u; })[0]; return x && u ? x[1] : ''; };
+WS.partQty = function (p) {
+  var q = String(p && p.qty != null ? p.qty : '').trim(), u = (p && p.unit) || '';
+  if (!q || !u) return q;
+  if (u === 'm' || u === 'L' || u === 'kg') return q + ' ' + u;
+  return q + ' ' + (parseFloat(q) === 1 ? u : WS.partUnitName(u) || u);
+};
 /* the value of one field as text, or '' when it was not given */
 WS.workText = function (e, k) {
   if (k === 'parts') return (e.parts || []).filter(function (p) { return p.partNo || p.desc; }).map(function (p) {
-    return [p.partNo, p.desc].filter(Boolean).join(', ') + (p.qty ? ' x ' + p.qty : '');
+    return [p.partNo, p.desc].filter(Boolean).join(', ') + (p.qty ? ' x ' + WS.partQty(p) : '');
   }).join('; ');
   if (k === 'labour') return e.labour ? WS.dur(parseFloat(e.labour)) + ' estimated' : '';
   if (k === 'urgency') return e.urgency ? WS.urgencyLabel(e.urgency) : '';

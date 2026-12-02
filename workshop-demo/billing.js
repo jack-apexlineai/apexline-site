@@ -102,7 +102,7 @@
       (w.parts || []).forEach(function (p, k) {
         if (!p || !(p.desc || p.partNo)) return;
         var s = stockMatch(p);
-        out.push({ key: 'work:' + w.id + ':' + k, name: p.desc || p.partNo, partNo: p.partNo || '', qty: parseFloat(p.qty) || 1, cost: s ? +s.cost : '', sell: s ? r2(s.cost * (1 + mk / 100)) : '', on: true });
+        out.push({ key: 'work:' + w.id + ':' + k, name: (p.desc || p.partNo) + (WS.partUnitName(p.unit) ? ' (' + WS.partUnitName(p.unit) + ')' : ''), partNo: p.partNo || '', qty: parseFloat(p.qty) || 1, cost: s ? +s.cost : '', sell: s ? r2(s.cost * (1 + mk / 100)) : '', on: true });
       });
     });
     return out;

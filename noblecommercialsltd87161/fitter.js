@@ -766,7 +766,7 @@
     var e = vs.f;
     if (!e) return;
     var bits = [e.concern, e.location ? e.location.replace(/\s*\(.*\)/, '') : '', e.cause.replace(/(\d)\s*mm/, '$1 millimetres'), e.fix,
-      (e.parts || []).map(function (p) { return 'part ' + String(p.partNo || '').split('').join(' ') + (p.qty ? ', ' + p.qty : ''); }).join(', '),
+      (e.parts || []).map(function (p) { return 'part ' + String(p.partNo || '').split('').join(' ') + (p.qty ? ', ' + WS.partQty(p) : ''); }).join(', '),
       e.labour ? e.labour + ' hours' : '', e.urgency ? WS.urgencyLabel(e.urgency) : '', e.odometer ? 'odometer ' + Number(e.odometer).toLocaleString('en-GB') : ''];
     var line = bits.filter(Boolean).join('. ') + '.';
     try {
@@ -795,12 +795,15 @@
   var formPhotos = {};
   /* a write up can carry several parts (2 Dec: "they can only add one part... a cable tie or a nut, bolt"): the first line
      keeps its boxes, every extra line has a cross to take it off. Extra work for authorisation still prices one part. */
+  function unitSel(attr, u) {
+    return '<select class="in" ' + attr + ' aria-label="Counted in">' + WS.PART_UNITS.map(function (r) { return '<option value="' + r[0] + '"' + (r[0] === (u || '') ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>';
+  }
   function partRow(p) {
     p = p || {};
     return '<div class="wparts wpx" data-wpx>' +
       '<input class="in" data-k="pno" list="wsStockList" value="' + esc(p.partNo || '') + '" placeholder="Part number" aria-label="Part number">' +
       '<input class="in" data-k="pdesc" value="' + esc(p.desc || '') + '" placeholder="Description" aria-label="Part description">' +
-      '<input class="in" data-k="pqty" value="' + esc(p.qty || '') + '" placeholder="Qty" aria-label="Quantity">' +
+      '<input class="in" data-k="pqty" value="' + esc(p.qty || '') + '" placeholder="Qty" aria-label="Quantity">' + unitSel('data-k="punit"', p.unit) +
       '<button type="button" class="wprm" data-wprm aria-label="Take this part off" title="Take this part off">&times;</button></div>';
   }
   function workFormHtml(e, px, nh) {
@@ -815,10 +818,10 @@
       WS.LOCATIONS.map(function (l) { return '<option' + (l === e.location ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select></label>' +
       '<label class="f' + miss('cause') + '"><span class="lb">Cause or finding</span><input class="in" id="' + px + 'cause" value="' + esc(e.cause || '') + '" placeholder="' + (ph('cause') || 'What you found') + '"></label>' +
       '<label class="f' + miss('fix') + '"><span class="lb">Fix</span><input class="in" id="' + px + 'fix" value="' + esc(e.fix || '') + '" placeholder="' + (ph('fix') || 'What it needs') + '"></label>' +
-      '<div class="f' + miss('parts') + '"><span class="lb">Parts</span><div class="wparts">' +
+      '<div class="f' + miss('parts') + '"><span class="lb">Parts</span><div class="wparts' + (px === 'x' ? ' wp3' : '') + '">' +
       '<input class="in" id="' + px + 'pno" list="wsStockList" value="' + esc(part.partNo || '') + '" placeholder="' + (ph('parts') || 'Part number') + '" aria-label="Part number">' +
       '<input class="in" id="' + px + 'pdesc" value="' + esc(part.desc || '') + '" placeholder="Description" aria-label="Part description">' +
-      '<input class="in" id="' + px + 'pqty" value="' + esc(part.qty || '') + '" placeholder="Qty" aria-label="Quantity"></div>' +
+      '<input class="in" id="' + px + 'pqty" value="' + esc(part.qty || '') + '" placeholder="Qty" aria-label="Quantity">' + (px === 'x' ? '' : unitSel('id="' + px + 'punit"', part.unit)) + '</div>' +
       (px === 'x' ? '' : '<div id="' + px + 'pmore">' + (e.parts || []).slice(1).map(partRow).join('') + '</div>' +
         '<button type="button" class="btn alt sm wpadd" id="' + px + 'padd">+ Add another part</button>') + '</div>' +
       '<div class="row" style="gap:10px">' +
@@ -891,10 +894,12 @@
     var v = function (k) { var e = $(px + k); return e ? e.value.trim() : ''; };
     var on = $(px + 'urgency') && $(px + 'urgency').querySelector('.on');
     var part = { partNo: v('pno'), desc: v('pdesc'), qty: v('pqty') };
+    if (v('punit')) part.unit = v('punit');   // only kept when it is not each, so an old write up reads the same
     var parts = part.partNo || part.desc ? [part] : [], pm = $(px + 'pmore');
     if (pm) pm.querySelectorAll('[data-wpx]').forEach(function (r) {
       var g = function (k) { return r.querySelector('[data-k="' + k + '"]').value.trim(); };
       var p = { partNo: g('pno'), desc: g('pdesc'), qty: g('pqty') };
+      if (g('punit')) p.unit = g('punit');
       if (p.partNo || p.desc) parts.push(p);
     });
     return {
