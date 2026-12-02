@@ -120,18 +120,18 @@
     var d = WS.day(O.planDay), st = WS.state, T = WS.day(0);
     var pool = WS.unplanned(d);
     var totalPlanned = 0, totalCap = 0;
-    var cols = st.settings.fitters.map(function (f) {
+    var cols = (WS.fitterSort ? WS.fitterSort(st.settings.fitters) : st.settings.fitters).map(function (f) {   // in the order set by dragging a name
       var plan = WS.dayPlan(f.id, d);
       var planned = plan.reduce(function (s2, j) { return s2 + (j.estHours || 0); }, 0);
       totalPlanned += planned; totalCap += f.dayHours;
       return { f: f, plan: plan, planned: planned, full: planned >= f.dayHours - 0.25 };
     });
     // fitters with time to spare first, a full day moves to the end of the row
-    cols = cols.map(function (c, i) { c.i = i; return c; }).sort(function (a, b) { return (a.full ? 1 : 0) - (b.full ? 1 : 0) || a.i - b.i; });
+    cols = cols.map(function (c, i) { c.i = i; return c; }).sort(function (a, b) { return (WS.fitterOrderSet && WS.fitterOrderSet() ? 0 : (a.full ? 1 : 0) - (b.full ? 1 : 0)) || a.i - b.i; });   // once an order is set by hand, it is kept
     var poolHours = pool.reduce(function (s2, j) { return s2 + (j.estHours || 0); }, 0);
 
     var rel = O.planDay === 0 ? 'Today, ' : O.planDay === 1 ? 'Tomorrow, ' : O.planDay === -1 ? 'Yesterday, ' : '';
-    return head('Day planner', rel + WS.dayLong(d) + ' · tap a job to put it on a fitter, or drag it across on a laptop',
+    return head('Day planner', rel + WS.dayLong(d) + ' · tap a job to put it on a fitter, or drag it across on a laptop. Drag a name to move that fitter',
       '<button class="btn alt sm" id="pPrev" aria-label="Day before">‹</button>' +
       '<input class="in" type="date" id="pDate" value="' + d + '" aria-label="Pick a day" style="width:auto;flex:0 0 auto;padding:5px 8px;font-size:13px">' +
       '<button class="btn alt sm" id="pNext" aria-label="Day after">›</button>' +
@@ -482,7 +482,7 @@
   /* ============================ live view ============================ */
   S.live = function () {
     var T = WS.day(0), st = WS.state;
-    var cols = st.settings.fitters.map(function (f) {
+    var cols = (WS.fitterSort ? WS.fitterSort(st.settings.fitters) : st.settings.fitters).map(function (f) {
       var plan = WS.dayPlan(f.id, T);
       var live = plan.filter(function (j) { return (j.clockOns || []).some(function (c) { return !c.end; }); })[0] || null;
       var planned = plan.reduce(function (s2, j) { return s2 + (j.estHours || 0); }, 0);

@@ -44,20 +44,107 @@
      The order is kept on this computer; anyone not placed yet follows in the usual order. */
   var OKEY = KEY.replace('boardBy', 'boardOrder');
   function order() { try { var a = JSON.parse(localStorage.getItem(OKEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
-  function fitters() {
-    var F = (WS.state.settings.fitters || []).filter(function (f) { return !f.inactive && f.status !== 'off' && (f.role || '') !== 'Driver'; });
+  /* any list of fitters in the saved order (the board, the Day planner and the Live view all use it) */
+  function sortF(F) {
     var o = order();
-    if (!o.length) return F;
+    if (!o.length) return F.slice();
     return F.map(function (f, i) { var at = o.indexOf(f.id); return { f: f, k: at < 0 ? 1000 + i : at }; })
       .sort(function (a, b) { return a.k - b.k; }).map(function (x) { return x.f; });
   }
-  function moveCol(fid, toFid) {
-    var ids = fitters().map(function (f) { return f.id; }), from = ids.indexOf(fid), to = ids.indexOf(toFid);
-    if (from < 0 || to < 0 || from === to) return;
-    ids.splice(from, 1); ids.splice(to, 0, fid);   // it lands where the other one was
+  WS.fitterSort = sortF;
+  WS.fitterOrderSet = function () { return order().length > 0; };
+  function fitters() {
+    return sortF((WS.state.settings.fitters || []).filter(function (f) { return !f.inactive && f.status !== 'off' && (f.role || '') !== 'Driver'; }));
+  }
+  /* put one fitter just before or just after another. Worked out over everyone, so people who are only on the Day planner
+     (drivers, the office) keep their place too. */
+  function place(fid, toFid, after) {
+    var ids = sortF(WS.state.settings.fitters || []).map(function (f) { return f.id; }), was = ids.join(',');
+    if (fid === toFid || ids.indexOf(fid) < 0 || ids.indexOf(toFid) < 0) return;
+    ids.splice(ids.indexOf(fid), 1);
+    ids.splice(ids.indexOf(toFid) + (after ? 1 : 0), 0, fid);
+    if (ids.join(',') === was) return;
     try { localStorage.setItem(OKEY, JSON.stringify(ids)); } catch (e) { }
     O.render();
     WS.toast((WS.fitter(fid) || {}).name + ' moved. The order is kept on this computer.', 'ok');
+  }
+  function moveCol(fid, toFid) {   // it takes the other one's place
+    var ids = sortF(WS.state.settings.fitters || []).map(function (f) { return f.id; });
+    place(fid, toFid, ids.indexOf(fid) < ids.indexOf(toFid));
+  }
+  /* drag a fitter's name (Jack, 2 Dec: it worked but was glitchy). A label follows the mouse, the column being moved fades,
+     and a green bar on the left or right edge of the column under the mouse shows exactly where it will land. Mouse only:
+     a finger scrolls. Nothing redraws under a drag. */
+  var dcss = document.createElement('style');
+  dcss.textContent = '.bf-ghost{position:fixed;z-index:9999;pointer-events:none;background:var(--ink);color:var(--card);font-weight:700;font-size:14px;padding:8px 14px;border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.35);white-space:nowrap}' +
+    '.bf-moving{opacity:.4}.bf-insb{box-shadow:-6px 0 0 0 var(--ok) !important}.bf-insa{box-shadow:6px 0 0 0 var(--ok) !important}' +
+    '.bf-grab{cursor:grab;-webkit-user-select:none;user-select:none}body.bf-dragging,body.bf-dragging *{cursor:grabbing !important;-webkit-user-select:none !important;user-select:none !important}';
+  document.head.appendChild(dcss);
+  function colDrag(headSel, colSel, idOf) {
+    function cols() { return [].slice.call(document.querySelectorAll(colSel)).filter(function (c) { return !!idOf(c); }); }
+    function clear() { cols().forEach(function (c) { c.classList.remove('bf-insb', 'bf-insa'); }); }
+    document.querySelectorAll(headSel).forEach(function (h) {
+      var col = h.closest(colSel); if (!col || !idOf(col)) return;
+      var f = WS.fitter(idOf(col)) || {}, pid = null, sx = 0, sy = 0, lx = 0, ly = 0, raf = 0, moving = false, ghost = null, target = null, after = false;
+      /* which column the mouse is over, and which half of it */
+      function aim() {
+        var el = document.elementFromPoint(lx, ly), c = el && el.closest ? el.closest(colSel) : null;
+        clear(); target = null;
+        if (c && idOf(c) && c !== col) {
+          var r = c.getBoundingClientRect();
+          after = lx > r.left + r.width / 2; target = c;
+          c.classList.add(after ? 'bf-insa' : 'bf-insb');
+        }
+      }
+      /* held near the top or bottom of the window the page keeps scrolling by itself, so someone on the bottom row can be
+         taken up to the top row in one go */
+      function edge() {
+        raf = 0;
+        if (!moving) return;
+        var top = 0, dy = 0;
+        document.querySelectorAll('.dbar,.topbar').forEach(function (b) { var r = b.getBoundingClientRect(); if (r.height && r.top < 120) top = Math.max(top, r.bottom); });
+        if (ly < top + 70) dy = -Math.ceil((top + 70 - ly) / 4); else if (ly > window.innerHeight - 70) dy = Math.ceil((ly - (window.innerHeight - 70)) / 4);
+        if (dy) { var y0 = window.scrollY; window.scrollBy(0, Math.max(-22, Math.min(22, dy))); if (window.scrollY !== y0) aim(); }
+        raf = requestAnimationFrame(edge);
+      }
+      h.classList.add('bf-grab'); h.title = 'Drag to move ' + (f.name || 'this fitter');
+      function finish(drop) {
+        if (pid == null) return;
+        try { h.releasePointerCapture(pid); } catch (x) { }
+        var t = target, a = after, was = moving;
+        pid = null; moving = false; target = null;
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        if (ghost) { ghost.remove(); ghost = null; }
+        col.classList.remove('bf-moving'); clear();
+        document.body.classList.remove('bf-dragging');
+        if (was) O.dragging = false;
+        if (was && drop && t) place(idOf(col), idOf(t), a);
+      }
+      h.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'touch' || e.button !== 0 || e.target.closest('button,select,input,a')) return;
+        pid = e.pointerId; sx = e.clientX; sy = e.clientY; moving = false;
+        try { h.setPointerCapture(pid); } catch (x) { }
+      });
+      h.addEventListener('pointermove', function (e) {
+        if (pid !== e.pointerId) return;
+        if (!moving) {
+          if (Math.abs(e.clientX - sx) < 6 && Math.abs(e.clientY - sy) < 6) return;
+          moving = true; O.dragging = true;
+          document.body.classList.add('bf-dragging'); col.classList.add('bf-moving');
+          ghost = document.createElement('div'); ghost.className = 'bf-ghost'; ghost.textContent = f.name || 'Fitter';
+          document.body.appendChild(ghost);
+        }
+        e.preventDefault();
+        lx = e.clientX; ly = e.clientY;
+        ghost.style.left = (lx + 14) + 'px'; ghost.style.top = (ly + 14) + 'px';
+        aim();
+        if (!raf) raf = requestAnimationFrame(edge);
+      });
+      h.addEventListener('pointerup', function (e) { if (pid === e.pointerId) finish(true); });
+      h.addEventListener('pointercancel', function () { finish(false); });
+      h.addEventListener('lostpointercapture', function () { if (moving) finish(false); });
+      h.addEventListener('dragstart', function (e) { e.preventDefault(); });
+    });
   }
   WS.boardMoveFitter = moveCol;
   function live(j) { return j.status !== 'hold' && j.status !== 'cancelled'; }
@@ -82,7 +169,7 @@
         var list = WS.dayPlan(f.id, T).filter(live);
         var hrs = list.reduce(function (s, j) { return s + (+j.estHours || 0); }, 0), cap = +f.dayHours || WS.state.settings.dayHours || 8;
         var on = list.filter(function (j) { return (j.clockOns || []).some(function (c) { return c.fitterId === f.id && !c.end; }); })[0];
-        return '<div class="bay" data-fit="' + esc(f.id) + '"><div class="bh" data-bfgrip="' + esc(f.id) + '" style="cursor:grab" title="Drag to move ' + esc(f.name) + '\'s column"><div class="t">' + esc(f.name) + '</div>' +
+        return '<div class="bay" data-fit="' + esc(f.id) + '"><div class="bh" data-bfgrip="' + esc(f.id) + '"><div class="t">' + esc(f.name) + '</div>' +
           '<span class="right">' + O.chip(WS.hrs(hrs) + ' of ' + WS.hrs(cap), hrs > cap ? 'bad' : hrs >= cap - 0.5 ? 'warn' : 'ok') + '</span></div>' +
           nowBox(f) + (list.length ? '' : '<div class="muted sm" style="margin:-4px 0 8px">Nothing planned today.</div>') +
           list.map(card).join('') + (list.length ? '' : '<div class="fe">Free today.</div>') + '</div>';
@@ -114,12 +201,19 @@
       if (by() !== 'fitter') return w0 ? w0.apply(this, arguments) : null;
       if ($('bdFind')) $('bdFind').onclick = function () { O.findJob(); };
       O.dragDrop('.jcard', '.bay', function (jobId, z) { give(jobId, z.dataset.fit || ''); }, function (jobId) { O.jobCard(jobId); });
-      var grabbed = '';
-      document.querySelectorAll('.bf-board .bh[data-bfgrip]').forEach(function (h) { h.addEventListener('pointerdown', function () { grabbed = h.dataset.bfgrip; }); });
-      O.dragDrop('.bf-board .bh[data-bfgrip]', '.bf-board .bay', function (x, z) { var g = grabbed; grabbed = ''; if (g && z.dataset.fit) moveCol(g, z.dataset.fit); }, null);
+      colDrag('.bf-board .bay .bh[data-bfgrip]', '.bf-board .bay', function (c) { return c.dataset.fit || ''; });
       O.wireGo();
     };
   }
+  /* the Day planner: the same drag on a fitter's name, the same saved order */
+  function installPlanner() {
+    var wp0 = W.planner;
+    W.planner = function () {
+      var r = wp0 ? wp0.apply(this, arguments) : null;
+      colDrag('.plan .fcol[data-fitter] .fh', '.plan .fcol', function (c) { return c.dataset.fitter || ''; });
+      return r;
+    };
+  }
   var boot0 = O.boot;
-  O.boot = function () { install(); return boot0.apply(this, arguments); };
+  O.boot = function () { install(); installPlanner(); return boot0.apply(this, arguments); };
 })();
