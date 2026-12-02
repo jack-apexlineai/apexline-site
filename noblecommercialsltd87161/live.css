@@ -344,3 +344,37 @@ body.modal-open .upops, body:has(> .mask) .upops{display:none !important}
 .dfix-w{margin-top:6px;font-size:13.5px;line-height:1.45;white-space:pre-line}
 .bqNote{margin:3px 0 0 26px}
 .tq-a{margin-top:12px;padding:11px 12px;border-radius:10px;background:var(--soft);font-size:14px;line-height:1.5}
+
+/* Assisting another tech */
+.daybtns .daybtn[data-dayk="assist"]{grid-column:1 / -1}
+.infor.asst{background:var(--ok-l, #e6f6ec);border-color:var(--ok)}
+
+/* Other items on an inspection sheet */
+.iother .sh{background:var(--soft)}
+.oadd .in{flex:1;min-width:0}
+
+/* the sheet first, then the checks; time on a step */
+.task.locked{opacity:.6}
+.task.locked .bx{color:var(--muted);border-style:dashed;font-size:12px}
+.task.going{background:var(--ok-l, #e6f6ec);border-radius:10px}
+.task .tgo{margin-left:auto;flex:0 0 auto}
+.lockhint{margin-bottom:6px}
+
+/* Workshop board by technician: what each one is on, green, amber or red, readable across the office */
+.bf-board .bh .t{font-size:17px}
+.bf-now{border-radius:12px;padding:10px 12px;margin:0 0 10px;border:2px solid var(--line);background:var(--soft)}
+.bf-now.ok{border-color:var(--ok);background:var(--ok-l)}
+.bf-now.warn{border-color:var(--warn);background:var(--warn-l)}
+.bf-now.bad{border-color:var(--bad);background:var(--bad-l)}
+.bf-rg{font-size:24px;font-weight:800;letter-spacing:.02em;line-height:1.1}
+.bf-ty{font-size:14px;font-weight:700;margin-top:2px}
+.bf-now.idle .bf-ty{font-size:15px}
+.bf-now.idle.k-lunch{border-color:var(--line)}
+.bf-now.idle.k-onsite,.bf-now.idle.k-parts,.bf-now.idle.k-maint,.bf-now.idle.k-other{border-color:var(--warn)}
+.bf-now.idle.k-clinic{border-color:var(--ok)}
+.bf-bar{height:7px;border-radius:4px;background:rgba(127,127,127,.22);margin:8px 0 6px;overflow:hidden}
+.bf-bar i{display:block;height:100%;border-radius:4px;background:var(--ok)}
+.bf-now.warn .bf-bar i{background:var(--warn)}
+.bf-now.bad .bf-bar i{background:var(--bad)}
+.bf-hrs{font-size:14px}
+.bf-now.ok .bf-w{color:var(--ok)}.bf-now.warn .bf-w{color:var(--warn)}.bf-now.bad .bf-w{color:var(--bad)}

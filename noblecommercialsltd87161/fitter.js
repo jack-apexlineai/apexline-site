@@ -241,16 +241,78 @@
     if (a && a.k === k && (!note || (k === 'clinic' && a.note === note))) { render(); return; }   // already on it (a double tap)
     endStatus(e, at);
     var j = pauseJob(WS.DAY_KINDS[k].toLowerCase());
-    e.st.push({ k: k, start: at, end: '', note: note || '', job: j ? j.id : '' });
+    e.st.push({ k: k, start: at, end: '', note: note || '', job: a && a.k === 'assist' ? (a.job || '') : j ? j.id : '' });
     if (k === 'clinic') e.at = note || '';   // where they are for the day: lunch and waiting there go back to the clinic after
     saveDay(f);
     WS.toast((k === 'clinic' ? 'At ' + note : WS.DAY_KINDS[k]) + (j ? '. ' + ((WS.vehicle(j.vehicleId) || {}).reg || 'The job') + ' is paused.' : '.'), 'ok');
     render();
   }
+  /* ---------------- Assisting another tech (George, 2 Dec) ----------------
+     Helping on someone else's job (lifting a head off): they pick the job, from the jobs on today or by typing the reg,
+     and their time clocks onto THAT job card, marked as assisting, until Done assisting (or Pause on it). The job stays
+     the first fitter's. If that fitter is on a defect, the help goes on the same defect. Their own job is paused, and
+     Carry on brings it back after. */
+  function regKey(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function assistable() {
+    var mine = function (j) { return (j.clockOns || []).some(function (c) { return c.fitterId === me.id && !c.end; }); };
+    var live = function (j) { return (j.clockOns || []).some(function (c) { return c.fitterId !== me.id && !c.end; }); };
+    return WS.state.jobs.filter(function (j) {
+      return !/^(done|qc|hold|cancelled)$/.test(j.status) && j.fitterId !== me.id && !mine(j) && (live(j) || (j.date === today() && j.status !== 'booked') || j.status === 'in_progress');
+    }).sort(function (a, b) { return (live(b) ? 1 : 0) - (live(a) ? 1 : 0); });
+  }
+  function assistSheet() {
+    var L = assistable();
+    var lbl = function (j) {
+      var v = WS.vehicle(j.vehicleId) || {}, f = WS.fitter(j.fitterId), on = (j.clockOns || []).some(function (c) { return c.fitterId !== me.id && !c.end; });
+      return (v.reg || j.no) + ' · ' + j.type + (f ? ' · ' + f.name.split(' ')[0] + (on ? ' (on it now)' : '') : '');
+    };
+    sheet('Assisting another tech',
+      '<div class="hint" style="margin-bottom:10px">Your time goes on that job card until you tap Done assisting. Your own job is paused.</div>' +
+      (L.length ? '<label class="f"><span class="lb">Which job are you helping on</span><select class="in" id="asJob"><option value="">Pick the job</option>' +
+        L.map(function (j) { return '<option value="' + esc(j.id) + '">' + esc(lbl(j)) + '</option>'; }).join('') + '</select></label>' : '') +
+      '<label class="f"><span class="lb">' + (L.length ? 'Or type the reg' : 'Type the reg of the job') + '</span><input class="in" id="asReg" maxlength="12" autocapitalize="characters" placeholder="Like MK75 JZP"></label>', 'Start', function () {
+      var r = regKey($('asReg').value), id = $('asJob') ? $('asJob').value : '', j = null;
+      if (r) {
+        var hits = WS.state.jobs.filter(function (x) { return !/^(done|qc|cancelled)$/.test(x.status) && regKey((WS.vehicle(x.vehicleId) || {}).reg) === r; });
+        hits.sort(function (a, b) { return (b.status === 'in_progress' ? 1 : 0) - (a.status === 'in_progress' ? 1 : 0) || String(b.date || '').localeCompare(String(a.date || '')); });
+        j = hits[0] || null;
+        if (!j) { WS.toast('No open job for ' + $('asReg').value.trim().toUpperCase() + '. Check the reg, or ask the office.', 'bad'); return false; }
+      } else if (id) j = WS.job(id);
+      if (!j) { WS.toast('Pick the job, or type its reg.', 'bad'); return false; }
+      if (j.fitterId === me.id) { WS.toast('That is your own job: tap Start on it in My jobs.', 'bad'); return false; }
+      if (j.status === 'hold') { WS.toast('The office has that job on hold. Ask them first.', 'bad'); return false; }
+      startAssist(j);
+    });
+  }
+  function startAssist(j) {
+    if (tooSoon('assist')) return;
+    var at = clockStamp(), f = myFitter(), e = dayOn(at), a = WS.dayActive(e), keep = '';
+    if (a && a.k === 'assist') { keep = a.job || ''; stopAssistClock(a, at); }
+    endStatus(e, at);
+    var reg = (WS.vehicle(j.vehicleId) || {}).reg || j.no;
+    var mine = pauseJob('assisting on ' + reg);
+    var lead = (j.clockOns || []).filter(function (c) { return c.fitterId !== me.id && !c.end; })[0];
+    var s = { fitterId: me.id, start: at, end: '', assist: true };
+    if (lead && lead.task) s.task = lead.task;   // on a defect: the help goes on that defect
+    j.clockOns = j.clockOns || []; j.clockOns.push(s);
+    if (j.status === 'booked' || j.status === 'in_bay') j.status = 'in_progress';
+    if (e) e.st.push({ k: 'assist', start: at, end: '', note: reg, job: mine ? mine.id : keep || e.resume || '', aj: j.id });
+    WS.audit(j, me.name, 'Assisting on this job');
+    if (f) saveDay(f); else WS.save();
+    WS.toast('Assisting on ' + reg + '. Your time goes on that job card.' + (mine ? ' ' + ((WS.vehicle(mine.vehicleId) || {}).reg || 'Your job') + ' is paused.' : ''), 'ok');
+    render();
+  }
+  function stopAssistClock(a, at) {
+    var aj = a && a.aj && WS.job(a.aj); if (!aj) return;
+    var was = false;
+    (aj.clockOns || []).forEach(function (c) { if (c.fitterId === me.id && !c.end) { c.end = at; was = true; } });
+    if (was) WS.audit(aj, me.name, 'Stopped assisting');
+  }
   function backToWork() {
     if (tooSoon('back')) return;
     var f = myFitter(), e = myDay(); if (!e) return;
     var at = clockStamp(), a = endStatus(e, at);
+    if (a && a.k === 'assist') stopAssistClock(a, at);
     if (a) {
       e.resume = a.job || ''; resumeAt = Date.now();
       if (a.k === 'clinic') { e.at = ''; WS.toast('Back at the workshop.', 'ok'); }
@@ -294,13 +356,13 @@
       '<div class="muted sm">On site since ' + esc(String(e.on).slice(11, 16)) + '</div>' +
       '<div class="b daynow ' + esc(st.cls || '') + '">' + esc(st.label) + '</div></div>' +
       '<button type="button" class="btn alt sm right" id="fDayOff">Clock off</button></div>' +
-      (a ? '<button type="button" class="btn block lg" id="fDayBack" style="margin-top:10px">' + (a.k === 'clinic' ? 'Back at the workshop' : 'Back to work') + '</button>' : '') +
+      (a ? '<button type="button" class="btn block lg" id="fDayBack" style="margin-top:10px">' + (a.k === 'clinic' ? 'Back at the workshop' : a.k === 'assist' ? 'Done assisting, back to work' : 'Back to work') + '</button>' : '') +
       (function () {   // after lunch or waiting: carry on with the job that was paused, in one tap
         var rj = (!a || a.k === 'clinic') && e.resume && WS.job(e.resume);
-        if (!rj || st.k === 'job' || /^(done|qc|hold|cancelled)$/.test(rj.status)) return '';
+        if (!rj || st.k === 'job' || st.k === 'assist' || /^(done|qc|hold|cancelled)$/.test(rj.status)) return '';
         return '<button type="button" class="btn block lg" id="fDayResume" data-resume="' + esc(rj.id) + '" style="margin-top:10px">Carry on with ' + esc((WS.vehicle(rj.vehicleId) || {}).reg || rj.no) + '</button>';
       })() +
-      '<div class="daybtns">' + btn('lunch', 'Lunch') + btn('parts', 'Waiting on parts') + btn('maint', 'Workshop maintenance') + btn('other', 'Other') + btn('clinic', 'Clinic') + '</div></div>';
+      '<div class="daybtns">' + btn('lunch', 'Lunch') + btn('parts', 'Waiting on parts') + btn('maint', 'Workshop maintenance') + btn('other', 'Other') + btn('assist', 'Assisting another tech') + btn('clinic', 'Clinic') + '</div></div>';
   }
   function wireDay() {
     if ($('fDayOn')) $('fDayOn').onclick = function () { dayOn(clockStamp()); saveDay(myFitter()); WS.toast('Clocked on. Morning ' + me.name.split(' ')[0] + '.', 'ok'); render(); };
@@ -325,6 +387,7 @@
           });
           return;
         }
+        if (k === 'assist') { assistSheet(); return; }
         if (k !== 'other') { dayStatus(k); return; }
         sheet('Other', '<label class="f"><span class="lb">What are you doing</span><input class="in" id="dayNote" maxlength="80" placeholder="Like: collecting a part, cleaning the bay"></label>', 'Start', function () {
           var n = $('dayNote').value.trim();
@@ -450,9 +513,19 @@
     var h = WS.hoursOn(j), prog = WS.jobProgress(j);
     var myAppr = WS.state.approvals.filter(function (a) { return a.jobId === j.id; });
 
+    if (syncSheetJob(j)) WS.save();
+    var shF = !!WS.formFor(j), shDone = sheetFilled(j), curT = running && running.task, tShut = parked(j) || j.status === 'done' || j.status === 'qc';
+    var anyLock = false;
     var tasks = (j.tasks || []).filter(function (t) { return !t.bd; }).map(function (t) {
-      return '<div class="task' + (t.done ? ' on' : '') + '" data-task="' + t.id + '"><div class="bx">✓</div><div class="tx">' + esc(t.text) + '</div></div>';
-    }).join('') || '<div class="hint">No checks on this one.</div>';
+      var isSh = shF && sheetTask(t), lock = checkLocked(j, t), on = curT === t.id, hrs = WS.taskHours ? WS.taskHours(j, t.id) : 0;
+      if (lock) anyLock = true;
+      return '<div class="task' + (t.done ? ' on' : '') + (lock ? ' locked' : '') + (on ? ' going' : '') + '" data-task="' + t.id + '"><div class="bx">' + (lock ? '&#128274;' : '✓') + '</div><div class="tx">' + esc(t.text) +
+        (on ? ' <span class="pill go">on it now</span>' : '') +
+        (on || hrs > 0 ? '<div class="muted sm">clocked on it <span ' + (on ? 'data-tdef="' + t.id + '"' : '') + '>' + WS.hhmm(hrs) + '</span></div>' : '') +
+        (isSh && !t.done ? '<div class="muted sm">Ticks itself when every item on the sheet is marked.</div>' : '') + '</div>' +
+        (!t.done && !lock && !isSh && !on && !tShut ? '<button type="button" class="btn alt sm tgo" data-tgo="' + t.id + '">Start</button>' : '') + '</div>';
+    }).join('');
+    tasks = tasks ? (anyLock ? '<div class="hint lockhint">Do the sheet first. The checks below unlock when every item on it is marked.</div>' : '') + tasks : '<div class="hint">No checks on this one.</div>';
     var bds = (j.tasks || []).filter(function (t) { return t.bd; });
 
     var parts = (j.parts || []).map(function (p, i) {
@@ -472,7 +545,8 @@
       '<span class="pill ' + WS.statusCls(j.status) + ' right">' + esc(WS.statusLabel(j.status)) + '</span></div>' +
       '<div class="muted sm" style="margin-top:5px">' + esc(v.make + ' ' + v.model) + ' · ' + esc(o.name || '') + '</div>' +
       '<div class="muted sm">' + (j.bay ? esc(j.bay) + ' · ' : '') + 'job ' + esc(j.no) + '</div>' +   // bays are optional
-      (bds.length ? '<div class="infor"><b>In for:</b> ' + esc(bds.map(function (t) { return t.desc || t.text; }).join(', ')) + '</div>' : '') +
+      (running && running.assist ? '<div class="infor asst"><b>You are assisting on this job.</b> Your time goes on it. Tap Pause, or Done assisting on My jobs, when you finish.</div>' : '') +
+      (bds.some(function (t) { return !t.sd; }) ? '<div class="infor"><b>In for:</b> ' + esc(bds.filter(function (t) { return !t.sd; }).map(function (t) { return t.desc || t.text; }).join(', ')) + '</div>' : '') +
       (j.notes ? '<div style="margin-top:12px;padding:11px 12px;background:var(--soft);border-radius:10px;font-size:13.5px">' + esc(j.notes) + '</div>' : '') +
       '<div class="sep"></div>' +
       '<div class="inline"><div><div class="muted sm">Time on this job</div>' +
@@ -539,26 +613,73 @@
   var FIXKEY = 'noble:fix:';
   function fixDraft(j, t) { try { var d = localStorage.getItem(FIXKEY + j.id + ':' + t.id); if (d != null) return d; } catch (e) { } return t.fix || ''; }
   function setFixDraft(j, tid, v) { try { if (v == null) localStorage.removeItem(FIXKEY + j.id + ':' + tid); else localStorage.setItem(FIXKEY + j.id + ':' + tid, v); } catch (e) { } }
+  /* ---------------- the sheet first, then the checks; time on a step; the sheet's defects to fix (George, 2 Dec) ----------------
+     On a job with a sheet, the step that says "to the sheet" is the sheet itself: it ticks when every item is marked, and
+     the other checks stay locked until then. Any check can be started so the time goes on it (the same task id on the
+     clock on stretch as a defect). Every item marked Defect on the sheet becomes a line in Defects to fix (sd: true): the
+     fitter starts on it, writes what was done and OKs it, which fills in Rectified by and the date on the sheet. */
+  function sheetTask(t) { return !!t && !t.bd && /to the sheet|inspection sheet/i.test(String(t.text || '')); }
+  function sheetFilled(j) {
+    var i = j && j.inspection; if (!i) return false; if (i.lockedAt) return true;
+    var n = 0, m = 0; (i.sections || []).forEach(function (s) { (s.items || []).forEach(function (it) { n++; if (it.state) m++; }); });
+    return n > 0 && n === m;
+  }
+  function checkLocked(j, t) { return !!WS.formFor(j) && !t.bd && !sheetTask(t) && !t.done && !sheetFilled(j); }
+  function sheetItem(j, t) {
+    var i = j && j.inspection, s = i && (i.sections || []).filter(function (x) { return x.id === t.sec; })[0];
+    return s ? s.items.filter(function (x) { return x.name === t.item; })[0] || null : null;
+  }
+  function syncSheetJob(j) {
+    var i = j && j.inspection, ch = false; if (!i) return false;
+    var filled = sheetFilled(j);
+    (j.tasks || []).forEach(function (t) { if (sheetTask(t) && !!t.done !== filled) { t.done = filled; ch = true; } });
+    var want = {}, have = {};
+    (i.sections || []).forEach(function (s) { (s.items || []).forEach(function (it) { if (it.state === 'D') want[s.id + '|' + it.name] = { s: s, it: it }; }); });
+    j.tasks = (j.tasks || []).filter(function (t) {
+      if (!t.sd) return true;
+      var w = want[t.sec + '|' + t.item];
+      if (w) {
+        have[t.sec + '|' + t.item] = 1;
+        if (w.it.rectBy && w.it.rectAt && !t.done) { t.done = true; t.fix = t.fix || w.it.fix || 'Rectified (on the sheet)'; t.doneBy = t.doneBy || w.it.rectBy; t.doneAt = t.doneAt || clockStamp(); ch = true; }
+        return true;
+      }
+      if (t.done || (WS.taskHours && WS.taskHours(j, t.id) > 0)) return true;   // time or a write up on it: kept
+      ch = true; return false;
+    });
+    Object.keys(want).forEach(function (k) {
+      if (have[k]) return;
+      var w = want[k];
+      j.tasks.push({ id: 'sd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text: w.it.name, desc: w.it.name, hours: 0, bd: true, sd: true, sec: w.s.id, item: w.it.name, done: false });
+      ch = true;
+    });
+    return ch;
+  }
+  var dfOpen = {};   // a long list stays short: a write up box opens on the one they are on, or when they tap for it
   function defectsHtml(j, running, bds) {
     if (!bds.length) return '';
     var cur = running && running.task, shut = parked(j) || j.status === 'done' || j.status === 'qc';
-    return '<div class="card" id="jDefects"><h2>Defects to fix</h2>' +
-      '<div class="hint" style="margin:4px 0 10px">What the vehicle is in for. Start on the one you are doing, so the time goes against it. Write what you did, then OK.</div>' +
-      bds.map(function (t) {
+    var openN = bds.filter(function (t) { return !t.done; }).length, sdN = bds.filter(function (t) { return t.sd; }).length;
+    return '<div class="card" id="jDefects"><div class="inline"><h2>Defects to fix</h2><span class="muted sm right">' + (bds.length - openN) + ' of ' + bds.length + ' done</span></div>' +
+      '<div class="hint" style="margin:4px 0 10px">' + (sdN < bds.length ? 'What the vehicle is in for' + (sdN ? ', and what the sheet found' : '') + '. ' : 'What the sheet found. ') + 'Start on the one you are doing, so the time goes against it. Write what you did, then OK.' +
+      (sdN ? ' Found on the sheet and not agreed with the customer? Check with the office (Extra work) before you fix it.' : '') + '</div>' +
+      bds.filter(function (t) { return !t.done; }).concat(bds.filter(function (t) { return t.done; })).map(function (t) {
+        var si = t.sd ? sheetItem(j, t) : null, box = cur === t.id || openN <= 3 || !!fixDraft(j, t.id) || !!dfOpen[j.id + '|' + t.id];
         var on = cur === t.id, hrs = WS.taskHours ? WS.taskHours(j, t.id) : 0;
         return '<div class="dfix' + (t.done ? ' done' : '') + (on ? ' on' : '') + '" data-dfix="' + t.id + '">' +
           '<div class="inline" style="gap:8px;flex-wrap:wrap"><b class="dfix-n">' + esc(t.desc || t.text) + '</b>' +
           (on ? '<span class="pill go">on this one now</span>' : '') + (t.done ? '<span class="pill ok right">done</span>' : '') + '</div>' +
+          (t.sd ? '<div class="muted sm" style="margin-top:2px">Found on the sheet' + (si && si.note ? ': ' + esc(si.note) : '') + '</div>' : '') +
           '<div class="muted sm" style="margin-top:3px">' + (+t.hours > 0 ? 'Booked ' + esc(WS.dur(+t.hours)) + ' · ' : '') + 'clocked on it ' + '<span ' + (on ? 'data-tdef="' + t.id + '"' : '') + '>' + WS.hhmm(hrs) + '</span></div>' +
           (t.done
             ? '<div class="dfix-w">' + esc(t.fix || '') + '</div><div class="muted sm">' + esc((t.doneBy || '') + (t.doneAt ? ', ' + WS.dateShort(String(t.doneAt).slice(0, 10)) + ' ' + String(t.doneAt).slice(11, 16) : '')) + '</div>' +
               (shut ? '' : '<button type="button" class="btn alt sm" data-dfreopen="' + t.id + '" style="margin-top:8px">Change what I wrote</button>')
             : shut ? '' :
               (on ? '' : '<button type="button" class="btn alt sm" data-dfstart="' + t.id + '" style="margin-top:8px">' + (running ? 'Switch to this one' : 'Start on this one') + '</button>') +
+              (!box ? ' <button type="button" class="btn alt sm" data-dfexp="' + t.id + '" style="margin-top:8px">Write up what you did</button>' :
               '<label class="f" style="margin:10px 0 8px"><span class="lb">What you did</span><span class="inline" style="align-items:flex-start;display:flex;gap:8px">' +
               '<textarea class="in" rows="3" data-dfw="' + t.id + '" id="dfw_' + t.id + '" placeholder="Like: removed and replaced the leaf spring, extra time as the U bolt was seized, re torqued to manufacturer spec">' + esc(fixDraft(j, t)) + '</textarea>' +
               (WS.speechOk() ? '<button type="button" class="mic" id="dfm_' + t.id + '" title="Speak it" aria-label="Speak what you did">🎤</button>' : '') + '</span></label>' +
-              '<button type="button" class="btn sm" data-dfok="' + t.id + '">OK, this one is done</button>') +
+              '<button type="button" class="btn sm" data-dfok="' + t.id + '">OK, this one is done</button>')) +
           '</div>';
       }).join('') + '</div>';
   }
@@ -571,11 +692,12 @@
     var at = clockStamp();
     if (String(c.start) === at) c.task = tid;   // started this second: just say which one
     else { c.end = at; j.clockOns.push({ fitterId: me.id, start: at, end: '', task: tid }); }
-    WS.audit(j, me.name, 'On defect: ' + (t ? t.desc || t.text : tid));
+    WS.audit(j, me.name, (t && !t.bd ? 'On: ' : 'On defect: ') + (t ? t.desc || t.text : tid));
     WS.save(); render();
   }
   function wireDefects(j) {
     document.querySelectorAll('[data-dfstart]').forEach(function (b) { b.onclick = function () { startDefect(j, b.dataset.dfstart); }; });
+    document.querySelectorAll('[data-dfexp]').forEach(function (b) { b.onclick = function () { dfOpen[j.id + '|' + b.dataset.dfexp] = 1; render(); var a = $('dfw_' + b.dataset.dfexp); if (a) a.focus(); }; });
     document.querySelectorAll('[data-dfw]').forEach(function (a) {
       a.oninput = function () { setFixDraft(j, a.dataset.dfw, a.value); };
       wireMic('dfw_' + a.dataset.dfw, 'dfm_' + a.dataset.dfw);
@@ -588,6 +710,7 @@
         if (!txt) { WS.toast('Write what you did first (or tap the mic and say it).', 'bad'); if (box) box.focus(); return; }
         t.fix = txt.slice(0, 2000); t.done = true; t.doneBy = me.name; t.doneAt = clockStamp();
         setFixDraft(j, tid, null);
+        if (t.sd && j.inspection && !j.inspection.lockedAt) { var si = sheetItem(j, t); if (si && si.state === 'D') { si.rectBy = me.name; si.rectAt = WS.day(0); si.fix = t.fix; } }   // the sheet says rectified, by whom and when
         WS.audit(j, me.name, 'Defect done: ' + (t.desc || t.text) + '. ' + t.fix);
         // the time on this one stops here; a last open defect picks the clock up, else it runs on the job
         var c = (j.clockOns || []).filter(function (x) { return x.fitterId === me.id && !x.end && x.task === tid; })[0];
@@ -603,6 +726,7 @@
       b.onclick = function () {
         var t = (j.tasks || []).filter(function (x) { return x.id === b.dataset.dfreopen; })[0]; if (!t) return;
         t.done = false; setFixDraft(j, t.id, t.fix || '');
+        if (t.sd && j.inspection && !j.inspection.lockedAt) { var si = sheetItem(j, t); if (si) { si.rectBy = ''; si.rectAt = ''; delete si.fix; } }
         WS.audit(j, me.name, 'Reopened defect: ' + (t.desc || t.text));
         WS.save(); render();
       };
@@ -838,10 +962,18 @@
     if ($('jOn')) $('jOn').onclick = function () { clockOn(j); };
     if ($('jOff')) $('jOff').onclick = function () { clockOff(j); };
     if ($('jSheet')) $('jSheet').onclick = function () { ensureSheet(j); view = 'sheet'; render(); };
+    document.querySelectorAll('[data-tgo]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); startDefect(j, b.dataset.tgo); }; });
     document.querySelectorAll('[data-task]').forEach(function (t) {
       t.onclick = function () {
         var task = j.tasks.filter(function (x) { return x.id === t.dataset.task; })[0];
+        if (!task) return;
+        if (WS.formFor(j) && sheetTask(task)) { ensureSheet(j); view = 'sheet'; render(); return; }   // the sheet step is the sheet
+        if (checkLocked(j, task)) { WS.toast('Do the sheet first: the checks unlock when every item on it is marked.', 'bad'); return; }
         task.done = !task.done;
+        if (task.done) {   // ticked while the clock was on it: the time stops going on this step, the job clock runs on
+          var rc = (j.clockOns || []).filter(function (x) { return x.fitterId === me.id && !x.end && x.task === task.id; })[0];
+          if (rc) { var at = clockStamp(); if (String(rc.start) === at) delete rc.task; else { rc.end = at; j.clockOns.push({ fitterId: me.id, start: at, end: '' }); } }
+        }
         WS.audit(j, me.name, (task.done ? 'Ticked' : 'Unticked') + ' task: ' + task.text);
         WS.save();
         render();
@@ -937,7 +1069,9 @@
     if (tooSoon('clock:' + j.id)) return;
     if (!(j.clockOns || []).some(function (c) { return c.fitterId === me.id && !c.end; })) { render(); return; }   // already paused (a double tap)
     j.clockOns.forEach(function (c) { if (c.fitterId === me.id && !c.end) c.end = clockStamp(); });
-    WS.audit(j, me.name, 'Clocked off');
+    var de = myDay(), da = WS.dayActive(de);
+    if (da && da.k === 'assist' && da.aj === j.id) { da.end = clockStamp(); de.resume = da.job || ''; }
+    WS.audit(j, me.name, da && da.k === 'assist' && da.aj === j.id ? 'Stopped assisting' : 'Clocked off');
     WS.save();
     WS.toast('Paused.', 'ok');
     render();
@@ -1088,7 +1222,7 @@
       function done(ans, err) {
         busy = false; var b = $('tqGo'); if (b) b.disabled = false;
         var o = $('tqOut'); if (!o) return;
-        o.innerHTML = ans ? '<div class="tq-a">' + esc(ans).replace(/\n/g, '<br>') + '</div><div class="flagbox" style="margin-top:8px">Check the manufacturer\'s data before you rely on a figure here.</div>'
+        o.innerHTML = ans ? '<div class="tq-a">' + esc(ans).replace(/\n/g, '<br>') + '</div><div class="flagbox" style="margin-top:8px">Check the manufacturer\'s data before you tighten anything.</div>'
           : '<div class="flagbox">' + esc(err) + '</div>';
       }
     if (!window.NB || !NB.sb) { done(null, 'The assistant only answers on the live system.'); return; }
@@ -1335,8 +1469,16 @@
     }
     wire();
   }
+  /* Other (George, 2 Dec, the fitters asked): a box at the bottom of every sheet for anything not on it. They type
+     the item (as many as they need), and it takes Serviceable, Defect, Advisory or N/A, a note and a photo like any
+     other item, so it goes on the report and the defects list the same way. No DVSA IM number: it is their own words. */
+  function ensureOther(i) {
+    if (i.lockedAt || (i.sections || []).some(function (s) { return s.id === 'other'; })) return;
+    i.sections.push({ id: 'other', name: 'Other (not on the sheet)', items: [], own: true });
+  }
   function sheetHtml() {
     var j = WS.job(jobId), i = j.inspection, v = WS.vehicle(j.vehicleId) || {};
+    ensureOther(i);
     var locked = !!i.lockedAt;
     var total = 0, done = 0, defects = 0;
     i.sections.forEach(function (s) {
@@ -1346,12 +1488,13 @@
     var secs = i.sections.map(function (s, si) {
       var sDone = s.items.filter(function (it) { return it.state; }).length;
       var sBad = s.items.filter(function (it) { return it.state === 'D'; }).length;
-      var open = openSec[s.id];
-      return '<div class="isec"><div class="sh" data-sec="' + s.id + '">' + esc(s.name) +
+      var open = openSec[s.id] || (s.id === 'other' && !locked);
+      if (s.id === 'other' && locked && !s.items.length) return '';
+      return '<div class="isec' + (s.id === 'other' ? ' iother' : '') + '"><div class="sh" data-sec="' + s.id + '">' + esc(s.name) +
         '<span class="cnt">' + (sBad ? '<span class="chip bad">' + sBad + ' defect</span> ' : '') + sDone + '/' + s.items.length + '</span></div>' +
         (open ? s.items.map(function (it, ii) {
           return '<div class="iitem">' +
-            '<div class="nm">' + esc(it.name) + '</div>' +
+            '<div class="nm">' + esc(it.name) + (s.id === 'other' && !locked ? ' <button type="button" class="lnk" data-orm="' + si + '|' + ii + '">Remove</button>' : '') + '</div>' +
             '<div class="sw">' +
             '<button class="s' + (it.state === 'S' ? ' on' : '') + '" data-set="' + si + '|' + ii + '|S"' + (locked ? ' disabled' : '') + '>S</button>' +
             '<button class="d' + (it.state === 'D' ? ' on' : '') + '" data-set="' + si + '|' + ii + '|D"' + (locked ? ' disabled' : '') + '>Defect</button>' +
@@ -1373,7 +1516,9 @@
                 : '<div class="inline" style="margin-top:8px;gap:8px;flex-wrap:wrap"><span class="pill bad">Not rectified yet</span>' + (locked ? '' : '<button type="button" class="btn alt sm" data-rfix="' + si + '|' + ii + '">Rectified now, by me</button>') + '</div>') +
               '</div>' : '') +
             '</div>';
-        }).join('') : '') + '</div>';
+        }).join('') + (s.id === 'other' && !locked ? '<div class="iitem oadd">' + (s.items.length ? '' : '<div class="muted sm" style="margin-bottom:8px">Anything you checked that is not on the sheet: type it here.</div>') +
+          '<div class="inline" style="gap:8px"><input class="in" id="oNew" maxlength="80" placeholder="Type the item, like: tail lift hinge" autocomplete="off">' +
+          '<button type="button" class="btn sm" id="oAdd">Add</button></div></div>' : '') : '') + '</div>';
     }).join('');
 
     var mine = myFitter(), mySig = mine && mine.sig;
@@ -1482,7 +1627,7 @@
     });
     if (locked) return;
 
-    var save = function (what) { WS.audit(j, me.name, what); WS.save(); };
+    var save = function (what) { WS.audit(j, me.name, what); syncSheetJob(j); WS.save(); };
     $('iOp').onchange = function () { i.header.operator = this.value; save('Inspection header updated'); };
     $('iDate').onchange = function () {
       if (!validDate(this.value) || this.value > WS.day(0)) { WS.toast('The inspection date is needed (today or before).', 'bad'); this.value = i.header.date || WS.day(0); return; }
@@ -1531,6 +1676,30 @@
       WS.toast(n + ' item' + (n === 1 ? '' : 's') + ' marked serviceable.' + (skipped.length ? ' Left for you: ' + skipped.join(', ') + ' (the readings say otherwise, or it is not recorded yet).' : ' Change any that are not.'), skipped.length ? 'bad' : 'ok');
       render();
     };
+    if ($('oAdd')) {
+      var addOther = function () {
+        var n = $('oNew').value.trim().replace(/\s+/g, ' ');
+        if (!n) { WS.toast('Type the item first.', 'bad'); return; }
+        var os = i.sections.filter(function (s) { return s.id === 'other'; })[0]; if (!os) return;
+        if (os.items.some(function (x) { return x.name.toLowerCase() === n.toLowerCase(); })) { WS.toast(n + ' is on already.', 'bad'); return; }
+        os.items.push({ name: n, state: '', note: '', photo: '', rectBy: '', rectAt: '', own: true });
+        save('Added to Other: ' + n);
+        render();
+        var nx = $('oNew'); if (nx) nx.focus();
+      };
+      $('oAdd').onclick = addOther;
+      $('oNew').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); addOther(); } };
+    }
+    document.querySelectorAll('[data-orm]').forEach(function (b) {
+      b.onclick = function (e) {
+        e.stopPropagation();
+        var p = b.dataset.orm.split('|'), s = i.sections[+p[0]], it = s && s.items[+p[1]]; if (!it) return;
+        if ((it.state || it.note) && !confirm('Remove ' + it.name + ' from the sheet?')) return;
+        s.items.splice(+p[1], 1);
+        save('Removed from Other: ' + it.name);
+        render();
+      };
+    });
     document.querySelectorAll('[data-set]').forEach(function (b) {
       b.onclick = function () {
         var p = b.dataset.set.split('|'), it = i.sections[+p[0]].items[+p[1]];
@@ -1543,6 +1712,7 @@
         if (p[2] !== 'D') { if (p[2] !== 'A') it.note = ''; it.photo = ''; it.rectBy = ''; it.rectAt = ''; }
         // a defect starts NOT rectified: the fitter says who fixed it and when (Rectified now, or type it)
         WS.audit(j, me.name, it.name + ' marked ' + (p[2] === 'S' ? 'serviceable' : p[2] === 'D' ? 'a defect' : p[2] === 'A' ? 'an advisory' : 'not applicable'));
+        syncSheetJob(j);
         WS.save();
         render();
       };
@@ -1796,7 +1966,7 @@
     var reds = redReadings(i), ti = treadItem(i);
     if (reds.length && !confirm((ti && ti.state === 'N/A' && reds.some(function (r) { return /tyre/.test(r); }) ? 'Tread depth is marked N/A, but a tyre reads below 1mm.\n' : '') +
       'Below the limit (red on the sheet):\n' + reds.map(function (r) { return '- ' + r; }).join('\n') + '\n\nSign it off anyway?')) return 'Not signed off: check the red readings first.';
-    var openD = (j.tasks || []).filter(function (t) { return t.bd && !t.done; });
+    var openD = (j.tasks || []).filter(function (t) { return t.bd && !t.sd && !t.done; });
     if (openD.length && !confirm(openD.length + ' booked defect' + (openD.length > 1 ? 's are' : ' is') + ' not ticked:\n' + openD.map(function (t) { return '- ' + t.text; }).join('\n') + '\n\nAll fixed? They get ticked when it locks.')) return 'Not signed off: tick the defects you have fixed first.';
     // a defect left open on a vehicle reported off the road: signed and locked as NOT roadworthy, never declared roadworthy
     if (open.length) {

@@ -5,7 +5,7 @@
    server: [{ date, on, off, st: [{ k: 'lunch' | 'parts' | 'maint' | 'other', start, end, note }] }].
    Shared by the fitter app and the office. */
 (function () {
-  WS.DAY_KINDS = { lunch: 'Lunch', parts: 'Waiting on parts', maint: 'Workshop maintenance', other: 'Other', clinic: 'Clinic' };
+  WS.DAY_KINDS = { lunch: 'Lunch', parts: 'Waiting on parts', maint: 'Workshop maintenance', other: 'Other', clinic: 'Clinic', assist: 'Assisting another tech' };
   /* Clinic (George, 2 Dec): a fitter out at a customer's site for the day. They pick the site; the list is editable in Settings. */
   WS.CLINIC_SITES = ['Quick Skips main yard', 'Quick Skips GS yard', 'Quick Skips concrete yard', 'SQS Scratchwood', 'SQS Croydon', 'SQS Ringmere', 'Pallet Network'];
   WS.clinicSites = function () { var s = WS.state && WS.state.settings && WS.state.settings.clinicSites; return Array.isArray(s) && s.length ? s.slice() : WS.CLINIC_SITES.slice(); };
@@ -20,7 +20,13 @@
   /* where a fitter is right now: off, on site with no job, on a job, or one of the day statuses */
   WS.dayStatusOf = function (f) {
     var e = WS.dayEntry(f, WS.day(0)), job = f && WS.runningJobOf(f.id);
-    if (job) return { k: 'job', label: 'On ' + ((WS.vehicle(job.vehicleId) || {}).reg || job.no), since: '', job: job, cls: 'go' };
+    if (job) {
+      /* Assisting another tech (George, 2 Dec): their clock is on someone else's job, marked as assisting */
+      var ac = (job.clockOns || []).filter(function (c) { return c.fitterId === f.id && !c.end && c.assist; })[0];
+      var rg = (WS.vehicle(job.vehicleId) || {}).reg || job.no;
+      if (ac) { var ld = WS.fitter && WS.fitter(job.fitterId); return { k: 'assist', label: 'Assisting on ' + rg + (ld && ld.id !== f.id ? ' (' + ld.name.split(' ')[0] + '\'s job)' : ''), since: ac.start, job: job, cls: 'go' }; }
+      return { k: 'job', label: 'On ' + rg, since: '', job: job, cls: 'go' };
+    }
     if (!e || !e.on) return { k: 'off', label: 'Not clocked on', cls: '' };
     if (e.off) return { k: 'off', label: 'Clocked off ' + String(e.off).slice(11, 16), cls: '' };
     var a = WS.dayActive(e);
@@ -30,7 +36,7 @@
   /* a coloured label for a fitter's column header (Live view, Day planner): where they are when not on a job */
   var PILL = { lunch: 'Lunch', parts: 'Waiting parts', maint: 'Maintenance', other: 'Other', clinic: 'Clinic', onsite: 'Idle, on site with no job', off: '' };
   WS.dayPill = function (f) {
-    var ds = WS.dayStatusOf(f); if (!ds || ds.k === 'job') return '';
+    var ds = WS.dayStatusOf(f); if (!ds || ds.k === 'job' || ds.k === 'assist') return '';
     var e = WS.dayEntry(f, WS.day(0)), a = WS.dayActive(e);
     if (ds.k === 'off') return e && e.off ? '<span class="dpill dp-off" data-dpill="off">Clocked off ' + WS.esc(String(e.off).slice(11, 16)) + '</span>' : '';
     var since = ds.since ? ' since ' + String(ds.since).slice(11, 16) : '';
@@ -44,7 +50,7 @@
   }
   /* one day split up, in hours: on site (clock on to clock off, or now), and each status */
   WS.daySplit = function (f, d) {
-    var e = WS.dayEntry(f, d), out = { onSite: 0, lunch: 0, parts: 0, maint: 0, other: 0, clinic: 0, clinicFree: 0, on: '', off: '' };
+    var e = WS.dayEntry(f, d), out = { onSite: 0, lunch: 0, parts: 0, maint: 0, other: 0, clinic: 0, clinicFree: 0, assist: 0, on: '', off: '' };
     if (!e || !e.on) return out;
     var end = e.off ? ms(e.off) : (d === WS.day(0) ? Date.now() : ms(d + 'T23:59:00'));
     out.on = e.on; out.off = e.off || '';
@@ -53,11 +59,15 @@
     out.onSite = Math.max(0, out.onSite);
     (e.st || []).forEach(function (p) {
       var a = ms(p.start), b = p.end ? ms(p.end) : end;
-      if (b > a && out[p.k] != null) out[p.k] += (b - a) / 3600000;
+      if (b > a && p.k !== 'assist' && out[p.k] != null) out[p.k] += (b - a) / 3600000;   // assisting is time on a job: it comes from the clocks
     });
     /* at a clinic, jobs clocked there are on jobs; only the rest of the clinic time is free (it is not idle at the workshop) */
     var clocks = [];
-    (WS.state.jobs || []).forEach(function (j) { (j.clockOns || []).forEach(function (c) { if (c.fitterId === f.id && c.start) clocks.push([ms(c.start), c.end ? ms(c.end) : end]); }); });
+    (WS.state.jobs || []).forEach(function (j) { (j.clockOns || []).forEach(function (c) {
+      if (c.fitterId !== f.id || !c.start) return;
+      clocks.push([ms(c.start), c.end ? ms(c.end) : end]);
+      if (c.assist && String(c.start).slice(0, 10) === d) { var x = (c.end ? ms(c.end) : end) - ms(c.start); if (x > 0) out.assist += x / 3600000; }   // part of the time on jobs, shown apart
+    }); });
     (e.st || []).forEach(function (p) {
       if (p.k !== 'clinic') return;
       var a = ms(p.start), b = p.end ? ms(p.end) : end, busy = 0;
@@ -114,7 +124,7 @@
         if (!p) return h;
         var hr = function (n) { return n ? WS.hrs(n) : '-'; };
         var rows = WS.state.settings.fitters.filter(function (f) { return (f.role || '') !== 'Driver'; }).map(function (f) {
-          var t = { onSite: 0, lunch: 0, parts: 0, maint: 0, other: 0, clinic: 0, clinicFree: 0, jobs: 0 };
+          var t = { onSite: 0, lunch: 0, parts: 0, maint: 0, other: 0, clinic: 0, clinicFree: 0, assist: 0, jobs: 0 };
           p.days.forEach(function (d) { var sp = WS.daySplit(f, d); Object.keys(t).forEach(function (k) { if (sp[k]) t[k] += sp[k]; }); });
           var pr = p.rows.filter(function (r) { return r.fitter.id === f.id; })[0]; t.jobs = pr ? pr.total : 0;
           t.free = Math.max(0, t.onSite - t.lunch - t.parts - t.maint - t.other - t.clinicFree - t.jobs);
@@ -123,7 +133,7 @@
         return h + '<div class="card"><div class="ch"><h2>The week by the fitter app</h2></div>' +
           '<div class="hint" style="margin-bottom:10px">On site is Clock on to Clock off in the fitter app. Grace is on site with no job and no status (arriving, between jobs). Lunch is not idle. Clinic is time out at a customer\'s site; jobs done there count as on jobs.</div>' +
           (rows.length ? '<div class="tablewrap"><table class="tbl fitsm"><thead><tr><th>Fitter</th><th class="num">On site</th><th class="num">On jobs</th><th class="num">Lunch</th><th class="num">Waiting parts</th><th class="num">Maintenance</th><th class="num">Clinic</th><th class="num hide-sm">Other</th><th class="num">Grace</th></tr></thead><tbody>' +
-            rows.map(function (x) { var t = x.t; return '<tr><td class="b">' + WS.esc(x.f.name) + '</td><td class="num">' + hr(t.onSite) + '</td><td class="num">' + hr(t.jobs) + '</td><td class="num">' + hr(t.lunch) + '</td><td class="num">' + hr(t.parts) + '</td><td class="num">' + hr(t.maint) + '</td><td class="num">' + hr(t.clinic) + '</td><td class="num hide-sm">' + hr(t.other) + '</td><td class="num b">' + hr(t.free) + '</td></tr>'; }).join('') +
+            rows.map(function (x) { var t = x.t; return '<tr><td class="b">' + WS.esc(x.f.name) + '</td><td class="num">' + hr(t.onSite) + '</td><td class="num">' + hr(t.jobs) + (t.assist ? '<div class="muted sm">' + hr(t.assist) + ' assisting</div>' : '') + '</td><td class="num">' + hr(t.lunch) + '</td><td class="num">' + hr(t.parts) + '</td><td class="num">' + hr(t.maint) + '</td><td class="num">' + hr(t.clinic) + '</td><td class="num hide-sm">' + hr(t.other) + '</td><td class="num b">' + hr(t.free) + '</td></tr>'; }).join('') +
             '</tbody></table></div>' : O.empty('Nobody has clocked on in the fitter app this week yet.')) + '</div>';
       };
       // Live view and Day planner draw each fitter's status in their own column header (office.js, WS.dayPill)

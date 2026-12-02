@@ -48,7 +48,7 @@
     var clocks = (j.clockOns || []).map(function (c) {
       var ff = WS.fitter(c.fitterId);
       var mins = c.end ? (new Date(c.end) - new Date(c.start)) / 60000 : (Date.now() - new Date(c.start)) / 60000;
-      return '<tr><td>' + esc(ff ? ff.name : '') + '</td><td>' + WS.timeUK(c.start) + '</td>' +
+      return '<tr><td>' + esc(ff ? ff.name : '') + (c.assist ? ' <span class="pill">assisting</span>' : '') + '</td><td>' + WS.timeUK(c.start) + '</td>' +
         '<td>' + (c.end ? WS.timeUK(c.end) : '<span class="pill go">on it now</span>') + '</td>' +
         '<td class="num">' + WS.hhmm(mins / 60) + '</td></tr>';
     }).join('');
