@@ -636,6 +636,10 @@
   S.bookin = function () {
     var st = WS.state, d = O.bookinDraft;
     var types = Object.keys(st.settings.standardTimes);
+    /* 2 Dec: "when we do a PMI, there should be a drop-down here for PMI trailer". It is still a PMI on the job card and the
+       price list; picking it puts the trailer safety inspection sheet on the job and marks the vehicle as a trailer. */
+    var typeOpts = types.slice(), pmiAt = typeOpts.indexOf('PMI');
+    if (pmiAt >= 0 && typeOpts.indexOf('PMI trailer') < 0) typeOpts.splice(pmiAt + 1, 0, 'PMI trailer');
     return head('Book a vehicle in', 'Creates a job card, and puts it straight on a fitter if you pick one') +
       '<div class="card" style="max-width:720px">' +
       '<label class="f"><span class="lb">Registration</span>' +
@@ -649,7 +653,7 @@
       '<label class="f"><span class="lb">Vehicle</span><select class="in" id="bVeh"><option value="">Pick the operator first</option></select></label>' +
       '</div>' +
       '<div class="row">' +
-      '<label class="f"><span class="lb">Job type</span><select class="in" id="bType">' + O.opts(types, d.type || 'PMI') + '</select></label>' +
+      '<label class="f"><span class="lb">Job type</span><select class="in" id="bType">' + O.opts(typeOpts, d.type || 'PMI') + '</select></label>' +
       '<label class="f"><span class="lb">How long should it take</span><input class="in" id="bEst" type="number" step="0.25" min="0.25" value="' + (d.est || 1.5) + '"></label>' +
       '<label class="f"><span class="lb">Date</span><input class="in" id="bDate" type="date" value="' + (d.date || WS.day(0)) + '"></label>' +
       '</div>' +
@@ -690,9 +694,12 @@
         : '<option value="">Pick the operator first</option>';
       checkDue();
     }
+    function realType(t) { return t === 'PMI trailer' ? 'PMI' : t; }
+    function isTr(v) { return !!v && (/trailer/i.test(v.class || '') || /trailer/i.test(v.type || '')); }
     function checkDue() {
       var w = $('bWarn'); w.innerHTML = '';
       var v = WS.vehicle(veh.value);
+      if (v && isTr(v) && type.value === 'PMI') type.value = 'PMI trailer';   // a trailer on a PMI: say so in the box
       if (!v) return;
       var bits = [];
       WS.DUE_KINDS.forEach(function (k) {
@@ -714,7 +721,7 @@
       if (veh.value === '__new') { veh.value = ''; O.addVehicle(op.value); return; }
       O.bookinDraft.veh = veh.value; checkDue();
     };
-    type.onchange = function () { est.value = WS.stdTime(type.value); };
+    type.onchange = function () { est.value = WS.stdTime(realType(type.value)); };
     $('bOrd').oninput = function () { O.bookinDraft.orderNo = this.value; };
     fillVeh();
 
@@ -802,7 +809,7 @@
       $('bRepWL').hidden = !on; $('bRepHint').hidden = !on;
       O.bookinDraft.rep = rep.value; O.bookinDraft.repW = +repW.value;
       if (!on) return;
-      if (type.value !== 'PMI') { type.value = 'PMI'; est.value = WS.stdTime('PMI'); }
+      if (realType(type.value) !== 'PMI') { type.value = 'PMI'; est.value = WS.stdTime('PMI'); }
       var d0 = $('bDate').value || WS.day(0), nx = WS.parse(d0);
       nx.setDate(nx.getDate() + (+repW.value) * 7);
       $('bRepHint').innerHTML = 'Inspection every <b>' + (+repW.value) + ' weeks</b> from ' + esc(WS.dateShort(d0)) + '. The one after this is <b>' + esc(WS.dateShort(WS.iso(nx))) + '</b>, and they all go on the vehicle calendar.';
@@ -814,9 +821,11 @@
 
     $('bClear').onclick = function () { O.bookinDraft = {}; O.render(); };
     $('bGo').onclick = function () {
-      var t = type.value, vId = veh.value;
+      var asTrailer = type.value === 'PMI trailer', t = realType(type.value), vId = veh.value;
       if (WS.NON_VEHICLE_TYPES.indexOf(t) < 0 && !vId) { WS.toast('Pick a vehicle first.', 'bad'); return; }
       var v = WS.vehicle(vId);
+      if (asTrailer && v && !isTr(v) && String(v.type || '').trim() &&
+        !confirm(v.reg + ' is down as "' + v.type + '". Book it as a trailer and change it to a trailer on Vehicles?')) return;
       var date = $('bDate').value || WS.day(0);
       var shut = WS.isClosed && WS.isClosed(date);
       if (shut && !confirm(WS.dayLong(date) + ': ' + shut + '. Book it in anyway?')) return;
@@ -836,6 +845,11 @@
         createdAt: WS.nowStamp(),
         audit: [{ at: WS.nowStamp(), who: 'Office', what: 'Job card created' }]
       };
+      if (asTrailer) {
+        if (WS.form && WS.form('trailer_smi')) j.formId = 'trailer_smi';
+        if (v && !isTr(v)) { v.type = 'Trailer'; if (!v.class) v.class = 'Trailer'; }
+        WS.audit(j, 'Office', 'Booked as a trailer safety inspection');
+      }
       WS.state.jobs.push(j);
       var more = '';
       if ($('bRep').value === 'sched' && v) {
