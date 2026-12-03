@@ -19,6 +19,8 @@
 .dbar.live .nb-q.wait .dot{background:#d97706}
 .dbar.live .nb-q.off .dot{background:#9ca3af}
 .dbar.live .nb-q.wait{color:#b45309}
+.dbar.live .nb-ref{margin-left:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:0 10px;font:inherit;font-size:12px;line-height:18px;font-weight:600;cursor:pointer;min-height:0;vertical-align:middle}
+.dbar.live .nb-ref:disabled{opacity:.6;cursor:default}
 .nb-fitq{position:sticky;top:0;z-index:40;display:none;padding:7px 12px;font-size:13px;font-weight:600;text-align:center;background:#fef3c7;color:#92400e;border-bottom:1px solid #fde68a}
 .nb-fitq.show{display:block}
 .nb-fitq.off{background:#e5e7eb;color:#374151;border-color:#d1d5db}

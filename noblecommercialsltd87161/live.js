@@ -298,11 +298,12 @@
     saveT = setTimeout(function () { kset('state', WS.state); kset('me', NB.me); }, 400);
   }
 
-  var flushing = false, flushAgain = false, refusedShown = {};
+  var flushing = false, flushAgain = false, refusedShown = {}, flushAt = 0, flushGen = 0;
   NB.flush = function () {
     if (!NB.me || !NB.outbox.length) { paintQueue(); return Promise.resolve(); }
     if (flushing) { flushAgain = true; return Promise.resolve(); }
-    flushing = true;
+    flushing = true; flushAt = Date.now();
+    var gen = ++flushGen;   // a send restarted by Refresh: the old one's late answer does not touch the new one's state
     // anything this sign in may not change is dropped, not sent to be refused
     NB.outbox = NB.outbox.filter(function (o) { return o.op === 'delete' || NB.canWrite(o.coll, o.id); });
     rebuildPending();
@@ -331,12 +332,29 @@
       if (changed) notifyScreens();
     }).catch(function (e) {
       batch.forEach(function (o) { delete o.sent; });
+      if (gen !== flushGen) return;
       NB.online = false;
       if (e && /JWT|token|auth/i.test(e.message || '')) NB.sb.auth.refreshSession().catch(function () { });
     }).then(function () {
+      if (gen !== flushGen) return;
       flushing = false; paintQueue();
       if (NB.online && (flushAgain || NB.outbox.length)) { flushAgain = false; setTimeout(NB.flush, 50); }
     });
+  };
+  /* Refresh (George, 3 Dec 11:24: "a refresh button... the boys are saying there's a bit of lag between the office and them"):
+     sends anything waiting, then fetches everything newer. A send that has been hanging for over 20 seconds is started again;
+     sending the same change twice changes nothing on the server. */
+  NB.STUCK_MS = 20000;
+  NB.refresh = function () {
+    var btn = document.getElementById('nbRef');
+    if (btn) { if (btn.disabled) return Promise.resolve(); btn.disabled = true; btn.textContent = 'Refreshing'; }
+    if (flushing && Date.now() - flushAt > NB.STUCK_MS) { flushing = false; flushGen++; NB.outbox.forEach(function (o) { delete o.sent; }); }
+    function done() {
+      if (btn) { btn.disabled = false; btn.textContent = 'Refresh'; }
+      var n = NB.outbox.length;
+      WS.toast(!NB.online ? 'No signal. Everything is saved on this device and sends when signal is back.' : n ? n + ' still waiting to send. It keeps trying.' : 'Up to date.', NB.online && !n ? 'ok' : 'bad');
+    }
+    return Promise.resolve(NB.flush()).then(function () { return NB.pull(); }).then(done, done);
   };
 
   /* ---------------------------------------------------------------- pulling */
@@ -523,10 +541,12 @@
   /* the bar along the top: no demo controls, the queue count instead */
   WS.banner = function (extraHtml) {
     var b = WS.el('div', 'dbar live');
-    b.innerHTML = '<span class="dgrp"><span class="dlab nb-q" id="nbQ"><span class="dot"></span><span id="nbQt">Live</span></span></span>' +
+    b.innerHTML = '<span class="dgrp"><span class="dlab nb-q" id="nbQ"><span class="dot"></span><span id="nbQt">Live</span></span>' +
+      '<button type="button" class="nb-ref" id="nbRef" title="Send anything waiting and get the latest from everyone">Refresh</button></span>' +
       '<span class="sp">' + (extraHtml || '') + '</span>';
     document.body.insertBefore(b, document.body.firstChild);
     b.querySelector('.sp').appendChild(WS.themeToggle('wsTheme'));
+    b.querySelector('#nbRef').onclick = function () { NB.refresh(); };
     paintQueue();
     return b;
   };
