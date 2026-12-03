@@ -582,7 +582,8 @@
 
       voiceHtml(j) +
 
-      (WS.formFor(j) ? '<div class="card"><div class="ch"><h2>' + esc((j.inspection && j.inspection.formName) || WS.formFor(j).name) + '</h2>' +
+      (WS.isMotJob && WS.isMotJob(j) ? motStepsHtml(j) : '') +
+      (WS.formFor(j) ? '<div class="card"><div class="ch"><h2>' + esc((WS.isMotJob && WS.isMotJob(j) ? 'Step ' + WS.motStepOf(j) + ': ' : '') + ((j.inspection && j.inspection.formName) || WS.formFor(j).name)) + '</h2>' +
         (j.inspection && j.inspection.lockedAt ? '<span class="pill ok right">signed off</span>' : '') + '</div>' +
         '<div class="hint" style="margin-bottom:12px">Every item Serviceable, Defect, Advisory or N/A' + (WS.formFor(j).brake ? ', the brake test' : '') + ' and sign off.</div>' +
         '<button class="btn block" id="jSheet">' + (j.inspection ? (j.inspection.lockedAt ? 'View the sheet' : 'Carry on with the sheet') : 'Start the sheet') + '</button></div>' : '') +
@@ -641,16 +642,34 @@
     return n > 0 && n === m;
   }
   function checkLocked(j, t) { return !!WS.formFor(j) && !t.bd && !sheetTask(t) && !t.done && !sheetFilled(j); }
+  /* every sheet on the job: the one being done, and on an MOT job the steps already signed off */
+  function jobSheets(j) { return [j && j.inspection].concat((j && j.motSteps || []).map(function (x) { return x.inspection; })).filter(Boolean); }
   function sheetItem(j, t) {
-    var i = j && j.inspection, s = i && (i.sections || []).filter(function (x) { return x.id === t.sec; })[0];
-    return s ? s.items.filter(function (x) { return x.name === t.item; })[0] || null : null;
+    var hit = null;
+    jobSheets(j).forEach(function (i) {
+      if (hit) return;
+      var s = (i.sections || []).filter(function (x) { return x.id === t.sec; })[0];
+      if (s) hit = s.items.filter(function (x) { return x.name === t.item; })[0] || null;
+    });
+    return hit;
+  }
+  function motStepsHtml(j) {
+    var cur = WS.motStepOf(j), done = j.motSteps || [];
+    return '<div class="card" id="jMot"><h2>MOT in three steps</h2><div class="hint" style="margin:4px 0 10px">One step at a time: the next one opens when this one is signed off.</div>' +
+      WS.MOT_STEPS.map(function (s) {
+        var d = done.filter(function (x) { return x.step === s.n; })[0], on = !d && s.n === cur, lock = !d && s.n > cur, skip = !d && s.n < cur;
+        var by = d && d.inspection && d.inspection.sign && d.inspection.sign.inspector ? d.inspection.sign.inspector.name : '';
+        return '<div class="mstep' + (d ? ' done' : on ? ' on' : ' locked') + '" data-mstep="' + s.n + '"><span class="mnum">' + (d ? '✓' : lock ? '&#128274;' : s.n) + '</span>' +
+          '<div><b>' + s.n + '. ' + esc(s.name) + '</b><div class="muted sm">' +
+          (d ? 'Done' + (by ? ' by ' + esc(by) : '') + (d.inspection && d.inspection.lockedAt ? ', ' + esc(WS.whenUK(d.inspection.lockedAt)) : '') : on ? 'Doing this one now' : skip ? 'Not done on this job' : 'Opens when step ' + (s.n - 1) + ' is done') + '</div></div></div>';
+      }).join('') + '</div>';
   }
   function syncSheetJob(j) {
-    var i = j && j.inspection, ch = false; if (!i) return false;
+    var i = j && j.inspection, ch = false; if (!i && !(j && (j.motSteps || []).length)) return false;
     var filled = sheetFilled(j);
-    (j.tasks || []).forEach(function (t) { if (sheetTask(t) && !!t.done !== filled) { t.done = filled; ch = true; } });
+    if (i) (j.tasks || []).forEach(function (t) { if (sheetTask(t) && !!t.done !== filled) { t.done = filled; ch = true; } });
     var want = {}, have = {};
-    (i.sections || []).forEach(function (s) { (s.items || []).forEach(function (it) { if (it.state === 'D') want[s.id + '|' + it.name] = { s: s, it: it }; }); });
+    jobSheets(j).forEach(function (sh) { (sh.sections || []).forEach(function (s) { (s.items || []).forEach(function (it) { if (it.state === 'D' && !want[s.id + '|' + it.name]) want[s.id + '|' + it.name] = { s: s, it: it }; }); }); });
     j.tasks = (j.tasks || []).filter(function (t) {
       if (!t.sd) return true;
       var w = want[t.sec + '|' + t.item];
@@ -1408,7 +1427,7 @@
         if (!i.sign.declare.sig) i.sign.declare = { name: me.name, at: at, sig: mf.sig };
         var err = lockSheet(j, true);
         if (err) { WS.toast(err, 'bad'); return; }
-        view = 'jobs';
+        view = WS.isMotJob && WS.isMotJob(j) && !j.inspection ? 'job' : 'jobs';
         render();
         return;
       }
@@ -1984,7 +2003,7 @@
       var err = lockSheet(j);
       if (err) return WS.toast(err, 'bad');
       declOther = false;
-      view = 'jobs';
+      view = WS.isMotJob && WS.isMotJob(j) && !j.inspection ? 'job' : 'jobs';
       render();
     };
   }
@@ -2116,9 +2135,11 @@
     } else delete i.notRoadworthy;
     i.lockedAt = WS.nowStamp();
     j.defects = [];
-    i.sections.forEach(function (s) {
-      s.items.forEach(function (it) {
-        if (it.state === 'D') j.defects.push({ item: it.name, note: it.note, rectBy: it.rectBy, rectAt: it.rectAt, photo: it.photo });
+    ((j.motSteps || []).map(function (x) { return x.inspection; }).concat([i])).forEach(function (sh) {   // an MOT job: every step's defects
+      (sh.sections || []).forEach(function (s) {
+        s.items.forEach(function (it) {
+          if (it.state === 'D') j.defects.push({ item: it.name, note: it.note, rectBy: it.rectBy, rectAt: it.rectAt, photo: it.photo });
+        });
       });
     });
     var v = WS.vehicle(j.vehicleId);
@@ -2132,6 +2153,16 @@
       if (!(i.brake && i.brake.na)) v.brakeTest = i.header.date;   // no brake test on this one: the date is not moved on
     }
     WS.audit(j, me.name, 'Inspection signed off and locked');
+    if (WS.isMotJob && WS.isMotJob(j) && WS.motStepOf(j) < 3) {   // an MOT step done: the next step opens, the job carries on
+      var mn = WS.motStepOf(j), nx = WS.MOT_STEPS[mn];
+      j.motSteps = (j.motSteps || []).filter(function (x) { return x.step !== mn; }).concat([{ step: mn, inspection: i }]);
+      j.motStep = mn + 1;
+      delete j.inspection;
+      WS.audit(j, me.name, 'MOT step ' + mn + ' done (' + WS.MOT_STEPS[mn - 1].name + '). Step ' + (mn + 1) + ' open: ' + nx.name);
+      WS.save();
+      WS.toast('Step ' + mn + ' done. Step ' + (mn + 1) + ' is open: ' + nx.name + '.', 'ok');
+      return '';
+    }
     (j.tasks || []).forEach(function (t) { t.done = true; });
     (j.clockOns || []).forEach(function (c) { if (c.fitterId === me.id && !c.end) c.end = clockStamp(); });
     j.status = 'qc';

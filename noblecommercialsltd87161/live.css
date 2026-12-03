@@ -395,3 +395,10 @@ body.modal-open .upops, body:has(> .mask) .upops{display:none !important}
 
 /* Control room: Take off */
 .cr-off{margin-top:6px}
+/* MOT as one job in three steps */
+.mstep{display:flex;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
+.mstep:last-child{border-bottom:0}
+.mstep .mnum{flex:0 0 30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;border:2px solid var(--line);font-size:14px}
+.mstep.done .mnum{background:var(--ok);border-color:var(--ok);color:#fff}
+.mstep.on .mnum{border-color:var(--brand);color:var(--brand)}
+.mstep.locked{opacity:.6}
