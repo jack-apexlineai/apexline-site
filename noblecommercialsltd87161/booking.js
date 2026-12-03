@@ -19,9 +19,11 @@
   WS.dueBetween = function (from, to, overdue) {
     var out = [], T = WS.day(0);
     WS.state.vehicles.forEach(function (v) {
+      if (v.vor) return;   // off the road: left off the calendar, like the Compliance planner
       WS.DUE_KINDS.forEach(function (k) {
         var d = v[k.key];
         if (!d) return;
+        if (v.compSkip && v.compSkip[k.key] && v.compSkip[k.key].date === d) return;   // marked Not doing this one
         var inRange = d >= from && d <= to, past = overdue && d < T;
         if (!inRange && !past) return;
         out.push({ v: v, key: k.key, kind: WS.DUE_SHORT[k.key], long: WS.DUE_LONG[k.key], date: d, u: WS.urgency(d), op: WS.operator(v.operatorId) });

@@ -91,6 +91,7 @@
   WS.dueBetween = function (from, to, overdue) {
     var out = db0.apply(this, arguments);
     WS.state.vehicles.forEach(function (v) {
+      if (v.vor) return;   // off the road: no inspections on the calendar until it is back on the road
       WS.pmiSchedule(v, 9).forEach(function (s) {
         if (s.k === 0 || s.date < from || s.date > to) return;
         out.push({ v: v, key: 'nextPmi', kind: WS.DUE_SHORT.nextPmi, long: WS.DUE_LONG.nextPmi, date: s.date, u: WS.urgency(s.date), op: WS.operator(v.operatorId), sched: true });

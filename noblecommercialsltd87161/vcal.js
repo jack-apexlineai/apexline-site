@@ -278,11 +278,18 @@
     var v = WS.vehicle(vid); if (!v) return;
     var op = WS.operator(v.operatorId) || {}, S2 = WS.state.settings, T = WS.day(0);
     var due = WS.DUE_KINDS.map(function (k) { return { k: k, d: v[k.key] }; })
-      .filter(function (x) { return x.d && WS.daysBetween(T, x.d) <= 60; })
+      .filter(function (x) { return x.d && WS.daysBetween(T, x.d) <= 60 && !(v.compSkip && v.compSkip[x.k.key] && v.compSkip[x.k.key].date === x.d); })
       .sort(function (a, b) { return a.d < b.d ? -1 : 1; });
     var dueTx = due.map(function (x) { return x.k.label + ' ' + WS.parse(x.d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); });
     var joined = dueTx.length > 1 ? dueTx.slice(0, -1).join(', ') + ' and ' + dueTx[dueTx.length - 1] : (dueTx[0] || 'work');
     var first = String(op.contact || '').split(' ')[0] || 'there';
+    /* not doing it: the same Not doing this one as the Compliance planner, or the whole vehicle off the road */
+    var can = O.compSkip && WS.dueItemsAll ? WS.dueItemsAll(183).filter(function (i) { return i.vehicle === v && !(WS.compSkipped && WS.compSkipped(i)); }) : [];
+    var skips = due.filter(function (x) { return can.some(function (i) { return i.key === x.k.key && i.date === x.d; }); });
+    var notDoing = v.vor ? '' : '<div class="vact" id="vaNot" style="margin-top:12px"><div><b>Not doing it?</b><div class="muted sm">Takes it off the calendar. Nothing is deleted.</div></div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">' + skips.map(function (x) {
+        return '<button type="button" class="btn alt sm" data-vaskip="' + esc(x.k.key) + '">Not doing this ' + esc(x.k.label) + '</button>';
+      }).join('') + '<button type="button" class="btn alt sm" id="vaVor">Off the road</button></div></div>';
     var link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'portal#' + (op.id || '');
     var body = 'Hi ' + first + ',\n\n' + v.reg + ' is due its ' + joined + '. ' + (window.NB ? 'Reply to this email or give us a call and we will book it in.' : 'Pick a day to send it in here: ' + link +
       '\n\nOr just reply to this email and we will book it for you.') + '\n\nThanks,\n' + WS.shortName(S2.name);
@@ -294,6 +301,7 @@
       '<textarea class="in" id="vaBody" rows="7">' + esc(body) + '</textarea></label>' +
       (pmiDate ? '<div class="vact" style="margin-top:12px"><div><b>Inspection booked for ' + esc(WS.dayLabel(pmiDate)) + '</b><div class="muted sm">Every ' + (WS.pmiWeeksOf ? WS.pmiWeeksOf(v) : (v.pmiWeeks || 6)) + ' weeks. Move this one to fit the diary.</div></div>' +
         '<input class="in" type="date" id="vaMove" value="' + pmiDate + '" style="width:auto;padding:5px 8px"></div>' : '') +
+      notDoing +
       '<div class="inline" style="margin-top:4px"><button type="button" class="lnk" id="vaOpen">Open the vehicle file</button></div>',
       window.NB && O.sendYourself ? 'Send it from my email' : 'Send the email', function () {
         if (window.NB && O.sendYourself) { var tx = $('vaBody').value; O.closeModal(); O.sendYourself(op, v.reg + ' is due', tx); return; }
@@ -303,6 +311,13 @@
         WS.toast('Email to ' + (op.contact || op.name) + ' logged in Alerts. Sending switches on with your email set-up.', 'ok');
       });
     $('vaOpen').onclick = function () { O.closeModal(); O.vehicleFile(vid); };
+    m.querySelectorAll('[data-vaskip]').forEach(function (b) { b.onclick = function () { O.closeModal(); O.compSkip(vid, b.dataset.vaskip); }; });
+    if ($('vaVor')) $('vaVor').onclick = function () {
+      if (!confirm('Mark ' + v.reg + ' off the road?\n\nEverything due on it comes off the calendar, the planner and the counts. Nothing is deleted. Put it back on the road from its vehicle file and its dates come straight back.')) return;
+      v.vor = true;
+      WS.save(); O.closeModal(); O.render();
+      WS.toast(v.reg + ' marked off the road. Its dates are off the calendar.', 'ok');
+    };
     if ($('vaMove')) $('vaMove').onchange = function () {
       var nd = this.value; if (!nd || nd === pmiDate) return;
       var sch = WS.pmiSchedule ? WS.pmiSchedule(v, 6) : [], hit = sch.filter(function (x) { return x.date === pmiDate; })[0];
