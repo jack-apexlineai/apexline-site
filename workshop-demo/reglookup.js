@@ -23,6 +23,14 @@
     if (reg.length < 2) return null;
     var key = reg.replace(/\s/g, '');
     var mine = WS.state.vehicles.filter(function (v) { return v.reg.replace(/\s/g, '') === key; })[0];
+    // their own number works too: a trailer found by its fleet or chassis number
+    if (!mine) {
+      mine = WS.state.vehicles.filter(function (v) {
+        var f = String(v.fleetNo || '').replace(/\s/g, '').toUpperCase(), c = String(v.vin || '').replace(/\s/g, '').toUpperCase();
+        return (f && f === key) || (c && c === key);
+      })[0];
+      if (mine) { reg = WS.normReg(mine.reg); key = reg.replace(/\s/g, ''); }
+    }
     var h = hash(key), pd = plateDate(reg);
     var makes = [['DAF', 'CF 26t'], ['Scania', 'P280'], ['Volvo', 'FE 26t'], ['Mercedes-Benz', 'Arocs 2633'], ['MAN', 'TGS 26.320'], ['Iveco', 'Eurocargo']];
     var colours = ['White', 'Blue', 'Red', 'Green', 'Yellow', 'Silver'];

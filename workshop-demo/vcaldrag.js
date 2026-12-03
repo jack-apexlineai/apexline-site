@@ -157,6 +157,8 @@
       var j = WS.job(el.dataset.vjob); if (!j) return;
       if (j.date === to) return;
       var why = WS.jobLock(j) || (to < T ? 'that day is in the past' : '');
+      // a job nobody has started, left on an earlier day, brought forward to today or later: no PIN
+      if (why === 'in the past' && to >= T) why = '';
       if (why) { override(j, to, why); return; }
       moveJob(j, to);
       return;

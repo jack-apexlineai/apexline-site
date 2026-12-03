@@ -16,6 +16,11 @@
     if (reg.length < 2) return null;
     var key = reg.replace(/\s/g, '');
     var v = WS.state.vehicles.filter(function (x) { return String(x.reg).replace(/\s/g, '') === key; })[0];
+    // their own number works too: a trailer found by its fleet or chassis number (Lily, 3 Dec 13:06: "ALL12", "78856X")
+    if (!v) v = WS.state.vehicles.filter(function (x) {
+      var f = String(x.fleetNo || '').replace(/\s/g, '').toUpperCase(), c = String(x.vin || '').replace(/\s/g, '').toUpperCase();
+      return (f && f === key) || (c && c === key);
+    })[0];
     if (!v) return { reg: reg, inFleet: false, unknown: true, vehicle: null, make: '', model: '', year: '', weight: 0, operator: null, nextPmi: '' };
     return { reg: v.reg, inFleet: true, vehicle: v, make: v.make || '', model: v.model || '', year: v.year || '',
       colour: v.colour || '', first: v.firstReg ? WS.dateUK(v.firstReg) : '', fuel: v.fuel || '', weight: v.weightKg || 0,

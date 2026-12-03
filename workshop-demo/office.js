@@ -639,7 +639,7 @@
       '<button class="btn" id="bLook" type="button">Look up</button></div></label>' +
       '<div id="bLookRes"></div>' +
       '<div class="row">' +
-      '<label class="f"><span class="lb">Operator</span><select class="in" id="bOp">' +
+      '<label class="f"><span class="lb">Operator</span><input class="in" id="bOpQ" placeholder="Type to find, like ev cargo" autocomplete="off" style="margin-bottom:6px"><select class="in" id="bOp">' +
       '<option value="">Pick an operator</option>' + O.opts(st.operators, d.op, 'id', 'name') +
       '<option value="__new">+ Add a new operator</option></select></label>' +
       '<label class="f"><span class="lb">Vehicle</span><select class="in" id="bVeh"><option value="">Pick the operator first</option></select></label>' +
@@ -669,11 +669,22 @@
 
   W.bookin = function () {
     var op = $('bOp'), veh = $('bVeh'), type = $('bType'), est = $('bEst');
+    /* type to find the customer: letters and numbers only, so "ev cargo" finds "E V Cargo Global Forwarding Ltd".
+       The list is rebuilt (Safari ignores hidden options); one match is picked for you. */
+    var opQ = $('bOpQ'), opAll = WS.state.operators.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+    if (opQ) opQ.oninput = function () {
+      var q = opQ.value.toLowerCase().replace(/[^a-z0-9]/g, ''), cur = op.value;
+      var hits = opAll.filter(function (o) { return !q || String(o.name || '').toLowerCase().replace(/[^a-z0-9]/g, '').indexOf(q) >= 0; });
+      op.innerHTML = '<option value="">' + (q ? (hits.length ? hits.length + ' found' : 'None found') : 'Pick an operator') + '</option>' +
+        hits.map(function (o) { return '<option value="' + esc(o.id) + '"' + (o.id === cur ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join('') +
+        '<option value="__new">+ Add a new operator</option>';
+      if (q && hits.length === 1 && cur !== hits[0].id) { op.value = hits[0].id; op.dispatchEvent(new Event('change')); }
+    };
     function fillVeh() {
       var list = op.value && op.value !== '__new' ? WS.vehiclesOf(op.value) : [];
       veh.innerHTML = list.length
         ? '<option value="">Pick a vehicle</option>' + list.map(function (v) {
-          return '<option value="' + v.id + '"' + (O.bookinDraft.veh === v.id ? ' selected' : '') + '>' + esc(v.reg + ' · ' + v.make + ' ' + v.model) + '</option>';
+          return '<option value="' + v.id + '"' + (O.bookinDraft.veh === v.id ? ' selected' : '') + '>' + esc(v.reg + (WS.fleetNo && WS.fleetNo(v) ? ' · ' + WS.fleetNo(v) : '') + ' · ' + v.make + ' ' + v.model) + '</option>';
         }).join('') + '<option value="__new">+ Add a new vehicle</option>'
         : '<option value="">Pick the operator first</option>';
       checkDue();
