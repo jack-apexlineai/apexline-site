@@ -74,6 +74,15 @@
   /* ---------------------------------------------------------------- state <-> records */
   function isObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
   function clone(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
+  /* a record written out with its keys in one fixed order. The database hands records back with their keys in its own
+     order and the screens keep theirs, so comparing the two as written made every record a device had received look
+     changed: it was sent back on every save, and every other device then sent it back again (3 Dec, the save storm). */
+  function canonRep(k, v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+    var o = {}; Object.keys(v).sort().forEach(function (x) { o[x] = v[x]; }); return o;
+  }
+  function canon(x) { return JSON.stringify(x, canonRep); }
+  NB.canon = canon;
   function omit(o, keys) { var r = {}; Object.keys(o || {}).forEach(function (k) { if (keys.indexOf(k) < 0) r[k] = o[k]; }); return r; }
   function pick(o, keys) { var r = {}; keys.forEach(function (k) { if (o && o[k] !== undefined) r[k] = o[k]; }); return r; }
 
@@ -251,14 +260,16 @@
     Object.keys(cur).forEach(function (c) {
       var b = NB.base[c] = NB.base[c] || {};
       Object.keys(cur[c]).forEach(function (id) {
-        var d = cur[c][id], j = JSON.stringify(d);
+        var d = cur[c][id], j = canon(d);
         if (b[id] === j) return;
         if (!NB.canWrite(c, id)) return;   // not theirs to change: the screen copy stays, nothing is sent
         if (b[id] === undefined) enqueue({ coll: c, id: id, op: 'put', data: d, at: now });
         else {
           var old = JSON.parse(b[id]), patch = {};
-          Object.keys(d).forEach(function (k) { if (JSON.stringify(d[k]) !== JSON.stringify(old[k])) patch[k] = d[k]; });
+          Object.keys(d).forEach(function (k) { if (canon(d[k]) !== canon(old[k])) patch[k] = d[k]; });
           Object.keys(old).forEach(function (k) { if (!(k in d)) patch[k] = null; });
+          // nothing in it has changed: nothing is sent (an empty change still rewrote the record on the server)
+          if (!Object.keys(patch).length) { b[id] = j; return; }
           enqueue({ coll: c, id: id, op: 'merge', data: patch, at: now });
         }
         b[id] = j; n++;
@@ -334,7 +345,7 @@
     // the live feed leaves a row's data out once the record is over 1MB (photos on a job card). A row with no data is
     // never read as an empty record: that took the job off every screen and the next save then deleted it (JC15995, 2 Dec)
     if (!row.deleted && (row.data === undefined || row.data === null)) return false;
-    var c = row.coll, id = row.id, j = JSON.stringify(row.data), k = c + '|' + id, t = us(row.updated_at);
+    var c = row.coll, id = row.id, j = canon(row.data), k = c + '|' + id, t = us(row.updated_at);
     if (NB.ver[k] && t && t < NB.ver[k]) return false;   // an older copy arriving late
     if (t) NB.ver[k] = t;
     var b = NB.base[c] = NB.base[c] || {};
@@ -726,6 +737,8 @@
         var cached = r[0], session = r[5] && r[5].data && r[5].data.session;
         NB.ver = r[6] || {};
         NB.base = r[1] || {}; NB.outbox = r[2] || []; NB.since = r[3] || null; NB.me = r[4] || null;
+        // a copy kept by an older version is in the database's key order: put it in the fixed order once
+        Object.keys(NB.base).forEach(function (c) { var b = NB.base[c]; if (b && typeof b === 'object') Object.keys(b).forEach(function (id) { if (typeof b[id] === 'string') { try { b[id] = canon(JSON.parse(b[id])); } catch (e) { } } }); });
         NB.outbox.forEach(function (o) { delete o.sent; });
         rebuildPending();
         var okKind = NB.me && (kind === 'office' ? NB.me.role !== 'Fitter' && NB.me.role !== 'Driver' : !!NB.me.fitter_id);
@@ -755,7 +768,7 @@
         rows.forEach(function (row) {
           NB.ver[row.coll + '|' + row.id] = us(row.updated_at);
           (map[row.coll] = map[row.coll] || {})[row.id] = row.data;
-          (NB.base[row.coll] = NB.base[row.coll] || {})[row.id] = JSON.stringify(row.data);
+          (NB.base[row.coll] = NB.base[row.coll] || {})[row.id] = canon(row.data);
           var ru = us(row.updated_at); if (ru > newestU) newestU = ru;
         });
         // a save still being written during this first load is picked up by the catch-ups that follow
