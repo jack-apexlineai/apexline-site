@@ -80,14 +80,41 @@
      day for each day worked, half a day under 6 hours. Hours past the threshold are
      only paid once the office adds them as overtime, and a few minutes past it
      (under a quarter of an hour) is not flagged. */
-  function gateHours(c) {
+  function gateHours(c, raw) {
     var st = WS.state.settings, s = new Date(c.start).getTime(), e;
     if (c.end) e = new Date(c.end).getTime();
     else e = Math.min(Date.now(), s + ((st.dayHours || 8) + 0.5) * 3600000);   // still on site: up to a normal day
     var h = (e - s) / 3600000;
     if (h <= 0) return 0;
-    return h > 6 ? h - 0.5 : h;
+    return raw ? h : h > 6 ? h - 0.5 : h;
   }
+  /* the rules in force for a technician, or null: Settings > Pay rules switched on, and the office has put him on them */
+  WS.payRulesOf = function (f) {
+    var s = WS.state.settings, pr = s.payRules || {};
+    if (!pr.on || !f || !f.onPayRules) return null;
+    return { normal: +f.dayHours || +s.dayHours || 8, weekendRate: +pr.weekendRate || 1.25, lunch: (pr.lunchMins != null ? +pr.lunchMins : 30) / 60, lunchAfter: pr.lunchAfter != null ? +pr.lunchAfter : 6, sundayAsSat: pr.sundayAsSat !== false };
+  };
+  /* one day under the rules: { date, clocked, lunch, paid, normal, ot, weekend, hol, sick, other } in hours */
+  WS.payDayOf = function (f, d, R, gateRawH) {
+    R = R || WS.payRulesOf(f);
+    var out = { date: d, clocked: 0, lunch: 0, paid: 0, normal: 0, ot: 0, weekend: 0, hol: 0, sick: 0, other: 0, jobs: 0 };
+    if (!R) return out;
+    var clocked = gateRawH || 0;
+    if (!clocked && WS.daySplit) clocked = WS.daySplit(f, d).onSite || 0;
+    var jobs = WS.jobTimeOn ? WS.jobTimeOn(f.id, d).total : 0;
+    var lunch = clocked > R.lunchAfter ? R.lunch : 0;
+    var paid = r2(Math.max(clocked - lunch, jobs));
+    out.clocked = r2(clocked); out.lunch = r2(lunch); out.jobs = r2(jobs); out.paid = paid;
+    var wd = WS.parse(d).getDay(), weekend = wd === 6 || (wd === 0 && R.sundayAsSat);
+    if (weekend) out.weekend = paid;
+    else { out.normal = r2(Math.min(paid, R.normal)); out.ot = r2(Math.max(0, paid - R.normal)); }
+    var e = WS.timeOff ? WS.timeOff(f.id, d) : null;
+    if (e && wd !== 0 && wd !== 6) {
+      var oh = +e.hours > 0 ? Math.min(R.normal, +e.hours) : R.normal;
+      if (e.kind === 'Holiday') out.hol = r2(oh); else if (e.kind === 'Sick') out.sick = r2(oh); else out.other = r2(oh);
+    }
+    return out;
+  };
   function pct(a, b) { return b ? Math.round(a / b * 100) + '%' : '0%'; }
   WS.fitterPay = function (from, to) {
     var st = WS.state, set = st.settings, ot = set.overtimeAfter || 8, otx = set.overtimeRate || 1.5;
@@ -96,8 +123,9 @@
     var key = from + '|' + to, saved = (st.payExtras || {})[key] || {};
     var rows = set.fitters.map(function (f) {
       var pay = WS.payOf(f), gate = {}, job = {};
+      var gateRaw = {};
       (st.dayClocks || []).forEach(function (c) {
-        if (c.fitterId === f.id && c.date >= from && c.date <= to) gate[c.date] = (gate[c.date] || 0) + gateHours(c);
+        if (c.fitterId === f.id && c.date >= from && c.date <= to) { gate[c.date] = (gate[c.date] || 0) + gateHours(c); gateRaw[c.date] = (gateRaw[c.date] || 0) + gateHours(c, true); }
       });
       /* only when the owner has switched it on (Settings, Fitters' day): with no gate clock that day, the fitter's own Clock on
          and Clock off in their app, less the lunch they recorded (or half an hour on a day over 6 hours when they did not
@@ -115,9 +143,23 @@
           if (e > s) job[dd] = (job[dd] || 0) + (e - s) / 3600000;
         });
       });
-      var hours = 0, basicHours = 0, over = 0, worked = 0, labour = 0;
+      /* the overtime rules (Danielle, 3 Dec, 55768: "Per day. Anything over 8 for will, gav, Steve, Ryan, aiden, Harvir. Vilma 10hr
+         days. Saturdays all time and quarter. Lunch is unpaid 30mins"): for a technician the office has put on them (Settings >
+         Pay rules), each day is worked out by itself: the clocked day (gate clock, or the app's Clock on to Clock off), less the
+         unpaid lunch on a day long enough to have one, or the job clocks if more; on a weekday up to his normal day is basic and
+         the rest is overtime at his overtime rate; every hour on a Saturday or Sunday is at the weekend rate; a booked holiday is
+         paid at his normal day (or the hours put on it). Sick and other time off are listed, not paid here. */
+      var R = WS.payRulesOf ? WS.payRulesOf(f) : null;
+      var hours = 0, basicHours = 0, over = 0, worked = 0, labour = 0, satH = 0, holH = 0, sickH = 0, offH = 0, autoOt = 0, byDay = [];
       days.forEach(function (dd) {
         labour += job[dd] || 0;
+        if (R) {
+          var g = WS.payDayOf(f, dd, R, gateRaw[dd]);
+          if (g.paid || g.hol || g.sick || g.other) byDay.push(g);
+          hours += g.paid; basicHours += g.normal; autoOt += g.ot; satH += g.weekend; holH += g.hol; sickH += g.sick; offH += g.other;
+          if (g.paid) worked += g.paid >= 6 ? 1 : 0.5;
+          return;
+        }
         var h = r2(Math.max(gate[dd] || 0, job[dd] || 0));
         if (!h) return;
         hours += h; basicHours += Math.min(h, ot);
@@ -129,19 +171,27 @@
       var hourly = pay.type === 'day' ? pay.rate / (f.dayHours || set.dayHours || 8) : pay.rate;
       var x = saved[f.id] || null;
       var otHours = x && !x.none ? r2(x.otHours) : 0, otRate = x && !x.none ? r2(x.otRate) : 0;
+      var satPay = 0, holPay = 0;
+      if (R) {   // the rules work out the overtime: only one off extras are asked for
+        otHours = r2(autoOt); otRate = r2(+f.otRate > 0 ? +f.otRate : hourly * otx);
+        satH = r2(satH); holH = r2(holH); sickH = r2(sickH); offH = r2(offH);
+        satPay = r2(satH * hourly * R.weekendRate); holPay = r2(holH * hourly);
+      }
       var otPay = r2(otHours * otRate), extra = x && !x.none ? r2(x.extra) : 0;
       return {
-        fitter: f, pay: pay, missing: pay.missing, days: worked, hours: hours, labour: labour, basicHours: basicHours, over: over,
+        fitter: f, pay: pay, missing: pay.missing, days: worked, hours: hours, labour: labour, basicHours: basicHours, over: R ? 0 : over,
         otRateSuggest: r2(hourly * otx), basic: basic, otHours: otHours, otRate: otRate, otPay: otPay,
-        extra: extra, note: x && !x.none ? (x.note || '') : '', answered: !!x,
-        total: r2(basic + otPay + extra)
+        auto: !!R, rules: R, weekendHours: satH, weekendPay: satPay, holidayHours: holH, holidayPay: holPay, sickHours: sickH, otherOffHours: offH, byDay: byDay,
+        extra: extra, note: x && !x.none ? (x.note || '') : '', answered: !!x || !!R,
+        total: r2(basic + otPay + satPay + holPay + extra)
       };
     });
     var sum = function (k) { return r2(rows.reduce(function (s, r) { return s + r[k]; }, 0)); };
     return {
       from: from, to: to, key: key, days: days, rows: rows, ot: ot, otx: otx,
       totals: { days: sum('days'), hours: sum('hours'), labour: sum('labour'), basicHours: sum('basicHours'), basic: sum('basic'),
-        otHours: sum('otHours'), otPay: sum('otPay'), extra: sum('extra'), total: sum('total'), over: sum('over') }
+        otHours: sum('otHours'), otPay: sum('otPay'), extra: sum('extra'), total: sum('total'), over: sum('over'),
+        weekendHours: sum('weekendHours'), weekendPay: sum('weekendPay'), holidayHours: sum('holidayHours'), holidayPay: sum('holidayPay'), sickHours: sum('sickHours') }
     };
   };
   function current() { var pp = WS.payPeriod(O.payMode); return WS.fitterPay(pp[0], pp[1]); }
@@ -151,15 +201,32 @@
     var set = WS.state.settings, t = p.totals;
     var rows = [['Fitter pay', set.name], ['Period', periodLabel(p)], [],
       ['Fitter', 'Role', 'Paid by', 'Rate', 'Days worked', 'Hours clocked, hours (decimal)', 'Basic hours, hours (decimal)', 'Basic pay',
-        'Overtime, hours (decimal)', 'Overtime rate', 'Overtime pay', 'Extras', 'Extras note', 'Total pay']];
+        'Overtime, hours (decimal)', 'Overtime rate', 'Overtime pay', 'Weekend, hours (decimal)', 'Weekend pay', 'Holiday, hours (decimal)', 'Holiday pay', 'Sick, hours (decimal)',
+        'Extras', 'Extras note', 'Total pay']];
     p.rows.forEach(function (r) {
       rows.push([r.fitter.name, r.fitter.role, r.pay.owner ? 'Owner' : r.pay.type === 'day' ? 'Day rate' : 'Hourly', r.pay.owner ? 'Owner, not paid' : r.missing ? 'No pay rate' : r2(r.pay.rate), r.days, r.hours,
-        r.basicHours, r.basic, r.otHours, r.otRate, r.otPay, r.extra, r.note, r.total]);
+        r.basicHours, r.basic, r.otHours, r.otRate, r.otPay, r.weekendHours || 0, r.weekendPay || 0, r.holidayHours || 0, r.holidayPay || 0, r.sickHours || 0, r.extra, r.note, r.total]);
     });
-    rows.push(['Total', '', '', '', t.days, t.hours, t.basicHours, t.basic, t.otHours, '', t.otPay, t.extra, '', t.total]);
+    rows.push(['Total', '', '', '', t.days, t.hours, t.basicHours, t.basic, t.otHours, '', t.otPay, t.weekendHours || 0, t.weekendPay || 0, t.holidayHours || 0, t.holidayPay || 0, t.sickHours || 0, t.extra, '', t.total]);
     return rows;
   };
-  var MONEY_COLS = [3, 7, 9, 10, 11, 13];
+  var MONEY_COLS = [3, 7, 9, 10, 12, 14, 16, 18];
+  /* the hours by day, one row per technician per day, for the accountant (and the daily sign-off) */
+  WS.payDayRows = function (p) {
+    var set = WS.state.settings;
+    var rows = [['Hours by day', set.name], ['Period', periodLabel(p)], [],
+      ['Date', 'Day', 'Fitter', 'On the rules', 'Clocked, hours (decimal)', 'Unpaid lunch, hours (decimal)', 'Paid hours (decimal)', 'Normal (decimal)', 'Overtime (decimal)', 'Weekend (decimal)', 'Holiday (decimal)', 'Sick (decimal)', 'Other time off (decimal)', 'On jobs (decimal)']];
+    p.days.forEach(function (d) {
+      p.rows.forEach(function (r) {
+        var g = (r.byDay || []).filter(function (x) { return x.date === d; })[0];
+        if (r.auto) { if (g) rows.push([d, WS.dow3(d), r.fitter.name, 'Yes', g.clocked, g.lunch, g.paid, g.normal, g.ot, g.weekend, g.hol, g.sick, g.other, g.jobs]); return; }
+        var j = WS.jobTimeOn ? WS.jobTimeOn(r.fitter.id, d).total : 0, sp = WS.daySplit ? WS.daySplit(r.fitter, d) : { onSite: 0 };
+        if (j || sp.onSite) rows.push([d, WS.dow3(d), r.fitter.name, 'No, overtime added by hand', r2(sp.onSite), '', '', '', '', '', '', '', '', r2(j)]);
+      });
+    });
+    return rows;
+  };
+  WS.payDayCsv = function (p) { return WS.csv(WS.payDayRows(p)); };
   WS.payCsv = function (p) {
     return WS.csv(WS.payRows(p).map(function (row, i) {
       if (i < 4) return row;
@@ -206,6 +273,7 @@
     return head('Fitter pay', 'Hours off the clock, each fitter\'s rate, overtime and extras. One spreadsheet for the accountant.',
       '<button class="btn alt" id="fpRates">Pay rates</button>' +
       '<button class="btn alt" id="fpCsv">Download spreadsheet</button>' +
+      '<button class="btn alt" id="fpDays">Hours by day</button>' +
       (OFFER_XLSX ? '<button class="btn alt" id="fpXlsx">Excel (.xlsx)</button>' : '') +
       '<button class="btn" id="fpSend">Send to the accountant</button>') +
 
@@ -219,7 +287,7 @@
       '<input class="in" type="date" id="fpTo" value="' + p.to + '" style="width:auto;flex:0 1 170px" aria-label="To">' +
       '<button class="btn alt sm" id="fpGo">Show</button></div>' +
       '<div style="margin-top:10px"><b id="fpPer">' + esc(periodLabel(p)) + '</b>' +
-      '<span class="muted sm"> · ' + plural(p.rows.length, 'fitter', 'fitters') + ' · past ' + p.ot + ' hours a day only counts once you add it as overtime</span></div></div>' +
+      '<span class="muted sm"> · ' + plural(p.rows.length, 'fitter', 'fitters') + ' · ' + ((WS.state.settings.payRules || {}).on ? 'overtime by the daily rules for those on them; for anyone else, past ' + p.ot + ' hours a day only counts once you add it' : 'past ' + p.ot + ' hours a day only counts once you add it as overtime') + '</span></div></div>' +
 
       '<div class="grid g4" style="margin-bottom:16px">' +
       stat('Hours clocked', WS.hrs(t.hours), (t.labour ? WS.hrs(t.labour) + ' of it on jobs (' + pct(t.labour, t.hours) + ')' : 'across ' + p.rows.length + ' fitters') +
@@ -236,12 +304,17 @@
       '<th class="num hide-sm">Days</th><th class="num">Hours</th><th class="num hide-sm">Rate</th><th class="num hide-sm">Basic pay</th>' +
       '<th class="num hide-sm">Overtime</th><th class="num hide-sm">Extras</th><th class="num">Total</th><th class="hide-sm"></th></tr></thead><tbody>' +
       p.rows.map(function (r) {
-        var otCell = r.otHours
+        var otCell = r.auto
+          ? (r.otHours ? WS.hrs(r.otHours) + ' · ' + WS.money(r.otPay) + '<div class="muted sm">at ' + WS.money(r.otRate) + ', by the rules</div>' : '<span class="muted sm">none, by the rules</span>') +
+            (r.weekendHours ? '<div class="sm" data-fpwe="' + r.fitter.id + '">' + WS.hrs(r.weekendHours) + ' weekend · ' + WS.money(r.weekendPay) + '</div>' : '') +
+            (r.holidayHours ? '<div class="sm" data-fphol="' + r.fitter.id + '">' + WS.hrs(r.holidayHours) + ' holiday · ' + WS.money(r.holidayPay) + '</div>' : '') +
+            (r.sickHours ? '<div class="muted sm">' + WS.hrs(r.sickHours) + ' sick, not paid here</div>' : '')
+          : r.otHours
           ? WS.hrs(r.otHours) + ' · ' + WS.money(r.otPay) + '<div class="muted sm">at ' + WS.money(r.otRate) + '</div>'
           : (r.over && !r.answered ? '<span class="muted sm">' + WS.hrs(r.over) + ' past ' + WS.dur(p.ot) + ', not added</span>' : '<span class="muted">-</span>');
         var btn = function (lbl) { return '<button class="btn alt sm" data-fpx="' + r.fitter.id + '">' + lbl + '</button>'; };
         return '<tr data-fprow="' + r.fitter.id + '"><td><b>' + esc(r.fitter.name) + '</b>' +
-          '<div class="muted sm">' + esc(WS.payLabel(r.fitter)) + '</div>' +
+          '<div class="muted sm">' + esc(WS.payLabel(r.fitter)) + (r.auto ? ' · ' + WS.dur(r.rules.normal) + ' day, on the rules' : WS.payRulesOf && (WS.state.settings.payRules || {}).on ? ' · <span style="color:var(--warn)">overtime rule not set</span>' : '') + '</div>' +
           '<div class="only-sm" style="margin-top:6px">' + btn(r.answered ? 'Change extras' : 'Add extras') + '</div></td>' +
           '<td class="num hide-sm">' + (r.days || '<span class="muted">-</span>') + '</td>' +
           '<td class="num">' + (r.hours ? WS.hrs(r.hours) : '<span class="muted">-</span>') +
@@ -266,7 +339,8 @@
       '<div class="note" style="margin-top:14px"><b>How the hours are worked out.</b> Off the clock: in at the gate to out at the gate, less half an hour for lunch. ' +
       '<b>On jobs</b> is the time clocked onto jobs: the labour that goes on the invoice and teaches the planner. ' +
       'Hourly fitters are paid their rate for up to ' + p.ot + ' hours a day. Day rate fitters get a day for each day worked, half a day under 6 hours. ' +
-      'Anything past ' + p.ot + ' hours a day is only paid when you add it as overtime, so nothing goes to the accountant you have not seen.</div>' +
+      'Anything past ' + p.ot + ' hours a day is only paid when you add it as overtime, so nothing goes to the accountant you have not seen.' +
+      ((WS.state.settings.payRules || {}).on ? ' <b>On the daily rules</b> (Settings, Pay rules): each day by itself, the unpaid lunch off first, past their normal day is overtime at their overtime rate, every weekend hour at the weekend rate, and a holiday at their normal day.' : '') + '</div>' +
 
       '<div class="card" style="margin-top:16px"><div class="ch"><h2>Sent</h2><div class="sp"><span class="muted sm">Last ten</span></div></div>' +
       (sent.length
@@ -298,6 +372,7 @@
     $('fpRates').onclick = ratesModal;
     document.querySelectorAll('[data-fprate]').forEach(function (b) { b.onclick = ratesModal; });
     $('fpCsv').onclick = function () { downloadCsv(current()); };
+    if ($('fpDays')) $('fpDays').onclick = function () { var p = current(); WS.download(WS.payFile(p).replace(/^fitter-pay-/, 'hours-by-day-'), WS.payDayCsv(p)); };
     var xb = $('fpXlsx');
     if (xb) xb.onclick = function () { downloadXlsx(current()); };
     $('fpSend').onclick = function () { askExtras(current(), 0); };
@@ -388,6 +463,14 @@
     var okLabel = single ? 'Save' : (last ? 'Next: who gets it' : 'Next fitter');
     var back = !single ? '<button class="btn alt" id="fxBack">Back</button>' : '';
     var mask = O.modal(single ? 'Overtime and extras' : 'Send fitter pay', body, okLabel, function () { commit(); }, '', back);
+    if (r.auto) {   // on the rules: the overtime is worked out, only one off extras are asked for
+      var oh = $('fxOtH'), orr = $('fxOtR');
+      if (oh) { oh.value = r.otHours || 0; oh.disabled = true; }
+      if (orr) { orr.value = f2(r.otRate); orr.disabled = true; }
+      var fl = mask.querySelector('.flagbox'); if (fl) fl.remove();
+      $('fxQ').insertAdjacentHTML('afterend', '<div class="note" id="fxRules" style="margin-bottom:8px">On the pay rules: ' + WS.hrs(r.basicHours) + ' basic, ' + (r.otHours ? WS.hrs(r.otHours) + ' overtime at ' + WS.money(r.otRate) : 'no overtime') +
+        (r.weekendHours ? ', ' + WS.hrs(r.weekendHours) + ' weekend at ' + r.rules.weekendRate + ' times' : '') + (r.holidayHours ? ', ' + WS.hrs(r.holidayHours) + ' holiday' : '') + '. Add only one off extras here.</div>');
+    }
     var choice = yes ? 'yes' : no ? 'no' : '';
 
     function vals() {

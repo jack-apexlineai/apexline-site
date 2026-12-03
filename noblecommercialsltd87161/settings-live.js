@@ -314,7 +314,24 @@
       '<label class="f"><span class="lb">Overtime times normal rate (when a fitter has no overtime rate)</span><input class="in" id="pyX" type="number" step="0.05" value="' + (s.overtimeRate || 1.25) + '"' + ro() + '></label>' +
       '<label class="f"><span class="lb">Bank holiday times normal rate</span><input class="in" id="pyBh" type="number" step="0.05" value="' + (s.bankHolidayRate || 1.5) + '"' + ro() + '></label>' +
       '<label class="f"><span class="lb">Holiday days a year</span><input class="in" id="pyHol" type="number" step="0.5" value="' + (s.holidayDays || 28) + '"' + ro() + '></label></div>' +
+      rulesPart(s) +
       (canEdit() ? '<button class="btn" id="pySave">Save</button>' : '') + '</div>';
+  }
+  /* the daily overtime rules (Danielle, 3 Dec, 55768): per day, overtime past each technician's normal day, every weekend hour at the
+     weekend rate, the unpaid lunch off first. Only technicians ticked here are worked out this way; the rest are as before. */
+  function rulesPart(s) {
+    var pr = s.payRules || {}, techs = (s.fitters || []).filter(function (f) { return !f.inactive; });
+    return '<div class="sep"></div><h3 style="margin:6px 0 8px">Daily overtime rules</h3>' +
+      '<label class="inline" style="gap:8px;margin-bottom:10px;cursor:pointer"><input type="checkbox" id="prOn"' + (pr.on ? ' checked' : '') + ro() + ' style="width:18px;height:18px"> <b>Work out overtime by these rules on Fitter pay</b></label>' +
+      '<div class="row"><label class="f"><span class="lb">Weekend hours times normal rate</span><input class="in" id="prWe" type="number" step="0.05" value="' + (pr.weekendRate || 1.25) + '"' + ro() + '></label>' +
+      '<label class="f"><span class="lb">Unpaid lunch (minutes)</span><input class="in" id="prLunch" type="number" step="5" min="0" value="' + (pr.lunchMins != null ? pr.lunchMins : 30) + '"' + ro() + '></label>' +
+      '<label class="f"><span class="lb">Lunch comes off on a day over (hours)</span><input class="in" id="prLunchAfter" type="number" step="0.5" min="0" value="' + (pr.lunchAfter != null ? pr.lunchAfter : 6) + '"' + ro() + '></label></div>' +
+      '<label class="inline" style="gap:8px;margin-bottom:10px;cursor:pointer"><input type="checkbox" id="prSun"' + (pr.sundayAsSat !== false ? ' checked' : '') + ro() + '> Sunday hours paid like Saturday</label>' +
+      '<div class="hint" style="margin-bottom:8px">Tick each technician paid this way and put their normal day: past it is overtime at their own overtime rate. Untick anyone paid differently: their overtime is added by hand as before.</div>' +
+      '<div class="tablewrap"><table class="tbl" id="prTbl"><thead><tr><th>Technician</th><th>On the rules</th><th class="num">Normal day (hours)</th></tr></thead><tbody>' + techs.map(function (f) {
+        return '<tr><td>' + esc(f.name) + '<div class="muted sm">' + esc(f.role || '') + '</div></td><td><input type="checkbox" data-pron="' + esc(f.id) + '"' + (f.onPayRules ? ' checked' : '') + ro() + ' style="width:18px;height:18px"></td>' +
+          '<td class="num"><input class="in" data-prday="' + esc(f.id) + '" type="number" step="0.5" min="1" max="14" value="' + (+f.dayHours || 8) + '" style="max-width:90px"' + ro() + '></td></tr>';
+      }).join('') + '</tbody></table></div>';
   }
   function wirePay() {
     if (!$('pyCard') || !canEdit()) return;
@@ -322,6 +339,12 @@
       var s = st();
       s.overtimeAfter = parseFloat($('pyAfter').value) || 8; s.overtimeRate = parseFloat($('pyX').value) || 1.25;
       s.bankHolidayRate = parseFloat($('pyBh').value) || 1.5; s.holidayDays = parseFloat($('pyHol').value) || 28;
+      if ($('prOn')) {
+        var lm = parseFloat($('prLunch').value), la = parseFloat($('prLunchAfter').value);
+        s.payRules = { on: $('prOn').checked, weekendRate: parseFloat($('prWe').value) || 1.25, lunchMins: lm >= 0 ? lm : 30, lunchAfter: la >= 0 ? la : 6, sundayAsSat: $('prSun').checked };
+        document.querySelectorAll('[data-pron]').forEach(function (c) { var f = WS.fitter(c.dataset.pron); if (!f) return; if (c.checked) f.onPayRules = true; else delete f.onPayRules; });
+        document.querySelectorAll('[data-prday]').forEach(function (i) { var f = WS.fitter(i.dataset.prday), v = parseFloat(i.value); if (f && v >= 1 && v <= 14) f.dayHours = Math.round(v * 2) / 2; });
+      }
       saved('Pay rules saved.');
     };
   }
