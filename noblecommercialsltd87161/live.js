@@ -534,23 +534,57 @@
   function esc(s) { return WS.esc(s); }
   function $(id) { return document.getElementById(id); }
 
+  /* A technician's own sign in link (Jack, 3 Dec): fitter?me=<username>&n=<first name>. It opens on "Morning, Gavin" and
+     asks only for the PIN, no name box to get wrong. Kept on the device, and the home screen icon keeps the link.
+     It does not stop someone picking up the wrong iPad: only a PIN nobody else knows does that. */
+  function myLink() {
+    var q = null; try { q = new URLSearchParams(location.search); } catch (e) { }
+    var u = q ? String(q.get('me') || '').trim().toLowerCase() : '', n = q ? String(q.get('n') || '').trim() : '';
+    if (u && /^[a-z0-9._-]{1,40}$/.test(u)) {
+      n = n.replace(/[^A-Za-z '\-]/g, '').slice(0, 30) || u;
+      try { localStorage.setItem('noble:myLink', JSON.stringify({ u: u, n: n })); } catch (e) { }
+      try {   // Add to Home Screen keeps this person's link
+        var mf = document.querySelector('link[rel="manifest"]');
+        if (mf && window.fetch) fetch(mf.href).then(function (r) { return r.json(); }).then(function (m) {
+          m.start_url = location.href; m.scope = new URL('./', location.href).href;
+          mf.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(m));
+        }).catch(function () { });
+      } catch (e) { }
+      return { u: u, n: n };
+    }
+    try { var s0 = JSON.parse(localStorage.getItem('noble:myLink') || 'null'); if (s0 && s0.u) return s0; } catch (e) { }
+    return null;
+  }
+  NB.myLink = myLink;
+  function hello() {
+    var h = 9; try { h = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: 'numeric', hour12: false }).format(new Date()); } catch (e) { h = new Date().getHours(); }
+    return h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening';
+  }
   function loginScreen(kind, done) {
-    var last = '';
+    var last = '', mine = kind === 'fitter' ? myLink() : null;
     try { last = localStorage.getItem('noble:lastLogin:' + kind) || ''; } catch (e) { }
+    if (mine) last = mine.u;
     var wrap = document.createElement('div');
     wrap.className = 'signin nb-login' + (kind === 'fitter' ? ' nb-fit' : '');
     wrap.innerHTML =
       '<form class="si-card" id="nbForm" autocomplete="off" novalidate>' +
       '<div class="si-logo"><img class="si-img" src="brand/noble-badge.png" alt="Noble Commercial Truck Services"></div>' +
       '<div class="si-cap">' + (kind === 'fitter' ? 'Fitter app' : 'Workshop system') + '</div>' +
-      '<label class="f"><span class="lb">Your name or username</span><input class="in" id="nbUser" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(last) + '"></label>' +
-      '<label class="f"><span class="lb">PIN</span><input class="in" id="nbPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>' +
+      (mine ? '<div class="si-hello" id="nbHello">' + esc(hello() + ', ' + mine.n) + '</div><input type="hidden" id="nbUser" value="' + esc(mine.u) + '">'
+        : '<label class="f"><span class="lb">Your name or username</span><input class="in" id="nbUser" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(last) + '"></label>') +
+      '<label class="f"><span class="lb">' + (mine ? 'Your PIN' : 'PIN') + '</span><input class="in" id="nbPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>' +
       '<div class="si-err" id="nbErr" role="alert"></div>' +
       '<button class="btn block lg" id="nbGo" type="submit">Sign in</button>' +
       '<div class="si-hint"><button type="button" class="lnk" id="nbForgot">Forgot your PIN?</button></div>' +
+      (mine ? '<div class="si-hint"><button type="button" class="lnk" id="nbNotMe">Not ' + esc(mine.n) + '? Tap here</button></div>' : '') +
       '</form>';
     document.body.appendChild(wrap);
     var user = $('nbUser'), pin = $('nbPin'), err = $('nbErr'), go = $('nbGo'), busy = false;
+    if ($('nbNotMe')) $('nbNotMe').onclick = function () {   // someone else's link on this device: back to the name box
+      try { localStorage.removeItem('noble:myLink'); localStorage.removeItem('noble:lastLogin:' + kind); } catch (e) { }
+      try { history.replaceState(null, '', location.pathname); } catch (e) { }
+      wrap.remove(); loginScreen(kind, done);
+    };
     setTimeout(function () { (user.value ? pin : user).focus(); }, 60);
     pin.addEventListener('input', function () {
       pin.value = pin.value.replace(/\D/g, '').slice(0, 4); err.textContent = '';
