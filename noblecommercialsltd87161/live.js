@@ -927,7 +927,9 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
     var k = Object.keys(u).sort();
     return k.length >= 5 ? k.join('|') : '';
   }
-  var U = NB.upd = { loaded: '', seen: '', seenAt: 0, ready: false, GAP: 60000, EVERY: 180000, IDLE: 45000, HOLD: 600000, KEY: 'noble:updAt', act: Date.now(), sig: sig };
+  var U = NB.upd = { loaded: '', seen: '', seenAt: 0, ready: false, readyAt: 0, GAP: 60000, EVERY: 180000, IDLE: 45000, HOLD: 600000, LATE: 1800000, KEY: 'noble:updAt', act: Date.now(), sig: sig };
+  /* on the iPad only a PIN half typed or a spoken card loses anything on an update; being inside a job or a sheet does not */
+  function fitterRisky() { return !!(window.WS && (WS.fitterRisky ? WS.fitterRisky() : WS.fitterBusy && WS.fitterBusy())); }
   function load() { if (!U.loaded) U.loaded = sig(document.documentElement.outerHTML); return U.loaded; }
   /* a form on the screen that someone has started filling in (a reg typed on Book in, say) and touched in the last 15 minutes */
   function dirty() {
@@ -956,20 +958,19 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
      brought up to date. */
   function unsafe() {
     return dirty() || !!document.querySelector('.mask, .vmodal:not([hidden])') || !!(NB.outbox && NB.outbox.length) ||
-      !!(window.WS && WS.O && WS.O.dragging) || !!(window.WS && WS.fitterBusy && WS.fitterBusy()) || !navigator.onLine;
+      !!(window.WS && WS.O && WS.O.dragging) || fitterRisky() || !navigator.onLine;
   }
   U.unsafe = unsafe;
   /* inside a job on the fitter app the button stays hidden, so a plain line says a new version is waiting and how to get it
      (George, 3 Dec: a fix went live while a technician was inside the job that needed it) */
-  function inJobOnly() {
-    return !!(window.WS && WS.fitterBusy && WS.fitterBusy()) && !dirty() && !document.querySelector('.mask, .vmodal:not([hidden])') && !(NB.outbox && NB.outbox.length);
-  }
+  /* the update waits for something on the screen (a box half typed, a box open, something still sending): say so plainly */
+  function inJobOnly() { return unsafe() && navigator.onLine; }
   function hint() {
     var h = document.getElementById('nbUpdHint');
     if (!U.ready || !inJobOnly()) { if (h) h.style.display = 'none'; return; }
     if (!h) {
       h = document.createElement('div'); h.id = 'nbUpdHint'; h.setAttribute('role', 'status');
-      h.textContent = 'A new version is ready. Go back to My jobs to get it.';
+      h.textContent = 'Update ready. It shows here once you finish what you are typing.';
       h.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:9998;background:#0f766e;color:#fff;border-radius:999px;padding:8px 16px;font:600 13px/1.3 system-ui,-apple-system,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.2);pointer-events:none;max-width:calc(100vw - 24px);text-align:center';
       document.body.appendChild(h);
     }
@@ -986,18 +987,20 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
   function held() { try { return Date.now() - (+localStorage.getItem(U.KEY) || 0) < U.HOLD; } catch (e) { return false; } }
   function go() {
     try { localStorage.setItem(U.KEY, String(Date.now())); } catch (e) { }
+    if (window.WS && WS.fitterKeepPlace) WS.fitterKeepPlace();   // the iPad opens the same job or sheet again
     location.reload();
   }
   U.reload = go;
   function bar() {
     if (document.getElementById('nbUpd')) return;
     var b = document.createElement('button');
-    b.id = 'nbUpd'; b.type = 'button'; b.textContent = 'New version ready. Tap to update.';
+    b.id = 'nbUpd'; b.type = 'button'; b.textContent = NB.kind === 'fitter' ? 'Update ready. Takes 5 seconds, your clock keeps running. Tap to update.' : 'New version ready. Tap to update.';
     b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:9998;background:#0f766e;color:#fff;border:0;border-radius:999px;padding:11px 18px;font:700 14px/1.2 inherit;box-shadow:0 10px 30px rgba(0,0,0,.35);cursor:pointer;max-width:92vw;white-space:nowrap';
     b.onclick = function () {
       if (unsafe()) { U.showBar(); return; }   // something started since it was drawn: not now
       // asked for by hand: send anything waiting first, then reload
       var p = NB.outbox && NB.outbox.length && NB.flush ? Promise.resolve(NB.flush()).catch(function () { }) : Promise.resolve();
+      if (window.WS && WS.fitterKeepPlace) WS.fitterKeepPlace();
       p.then(function () { setTimeout(U.reload, NB.outbox && NB.outbox.length ? 1500 : 0); });
     };
     document.body.appendChild(b);
@@ -1005,9 +1008,15 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
     hint();
   }
   /* reload by itself only when nobody is in the middle of anything */
+  /* By itself: when nobody is in the middle of anything. Coming back to the front, or once a version has waited 30 minutes,
+     being inside a job or a sheet no longer holds it back (only typing, a box open, something unsent or no signal does). */
   U.tryApply = function (cameBack) {
-    if (!U.ready || busy() || held()) return false;
+    if (!U.ready || held()) return false;
+    var late = U.readyAt && Date.now() - U.readyAt > U.LATE, a = document.activeElement;
+    var typing = !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.disabled && !/^(checkbox|radio|button|submit)$/.test(a.type || '');
+    if ((cameBack || late) ? (unsafe() || typing) : busy()) return false;
     if (!cameBack && Date.now() - U.act < U.IDLE) return false;
+    if (window.WS && WS.fitterKeepPlace) WS.fitterKeepPlace();
     U.reload(); return true;
   };
   U.check = function () {
@@ -1020,7 +1029,7 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
         if (s === U.loaded) { U.seen = ''; return false; }
         if (U.seen !== s) { U.seen = s; U.seenAt = Date.now(); return false; }   // seen once: look again before believing it
         if (Date.now() - U.seenAt < U.GAP) return false;
-        U.ready = true; bar();
+        U.ready = true; U.readyAt = Date.now(); bar();
         return true;
       }).catch(function () { return false; });
   };
@@ -1030,7 +1039,7 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
     if (U.ready) { U.showBar(); U.tryApply(true); return; }
-    U.check();
+    U.check(true);   // back to the front: look now, not on the next 3 minute round
   });
   window.addEventListener('online', function () { U.check(); });
   function tick() { if (U.ready) { U.showBar(); U.tryApply(false); } else U.check(); }

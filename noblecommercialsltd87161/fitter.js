@@ -5,6 +5,11 @@
   var me = null, view = 'jobs', jobId = null, pinBuf = '', pickFitter = null, openSec = {};
   /* in the middle of a job, a sheet, a spoken card or typing a PIN: an update waits (see the end of live.js) */
   WS.fitterBusy = function () { return view !== 'jobs' || !!pinBuf || (typeof vs !== 'undefined' && !!vs && vs.stage !== 'idle' && vs.stage !== 'done'); };
+  /* what an update would actually lose: a PIN half typed or a spoken card being made. Being inside a job or a sheet loses
+     nothing (every tick and clock is saved as it happens), so the update can be taken there (George, 3 Dec 13:44: an iPad was
+     five versions behind because its technician never left his job). The job or sheet he was on opens again after it. */
+  WS.fitterRisky = function () { return !!pinBuf || (typeof vs !== 'undefined' && !!vs && vs.stage !== 'idle' && vs.stage !== 'done'); };
+  WS.fitterKeepPlace = function () { try { sessionStorage.setItem('noble:back', JSON.stringify({ view: view, jobId: jobId, at: Date.now() })); } catch (e) { } };
   var newPin = null;   // set while someone is choosing their own PIN on first sign in
   var quietAt = 0;     // a save that must not redraw the screen (notes saved as you leave the box: your next tap still lands)
   function signedIn(f) {
@@ -21,6 +26,13 @@
     WS.banner();
     $('app').hidden = false;
     try { me = WS.fitter(localStorage.getItem('noble:fitter')) || null; } catch (e) { }
+    // back where he was before an update: the same job or sheet, if it is still his and the update was just now
+    try {
+      var back = JSON.parse(sessionStorage.getItem('noble:back') || 'null'); sessionStorage.removeItem('noble:back');
+      // after the rest of this file has run (the job screen needs it), so straight after the first draw
+      if (back && me && Date.now() - back.at < 120000 && back.jobId && WS.job(back.jobId) && (back.view === 'job' || back.view === 'sheet'))
+        setTimeout(function () { if (view !== 'jobs' || !WS.job(back.jobId)) return; jobId = back.jobId; view = back.view; render(); }, 0);
+    } catch (e) { }
     WS.watch();
     WS.onChange(function () { if (Date.now() - quietAt < 900) return; if ((view === 'jobs' || (view === 'job' && (!vs || vs.stage === 'idle' || vs.stage === 'done'))) && !typing()) render(); });
     $('fOut').onclick = signOut;
