@@ -3,6 +3,14 @@
 (function () {
   var $ = WS.$, esc = WS.esc;
   var me = null, view = 'jobs', jobId = null, pinBuf = '', pickFitter = null, openSec = {};
+  /* a technician's own sign in link (fitter.html?me=<fitter>): opens on Morning, Name and asks only for the PIN */
+  var myLink = (function () {
+    var id = ''; try { id = new URLSearchParams(location.search).get('me') || ''; } catch (e) { }
+    if (/^[A-Za-z0-9_-]{1,40}$/.test(id)) { try { localStorage.setItem('wsDemo:myLink', id); } catch (e) { } return id; }
+    try { id = localStorage.getItem('wsDemo:myLink') || ''; } catch (e) { id = ''; }
+    return id;
+  })(), linkUsed = false;
+  function hello() { var h = new Date().getHours(); return h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening'; }
   var quietAt = 0;     // a save that must not redraw the screen (notes saved as you leave the box: your next tap still lands)
 
   WS.initTheme();
@@ -81,6 +89,8 @@
   /* ---------------- login ---------------- */
   function loginHtml() {
     var fitters = WS.loginFitters();
+    if (!pickFitter && !linkUsed && myLink && WS.fitter(myLink)) pickFitter = myLink;   // their own link: straight to their PIN
+    linkUsed = true;
     if (!pickFitter) {
       return '<div style="padding:26px 2px 10px;text-align:center">' +
         WS.logoHtml('applogo') +
@@ -95,7 +105,7 @@
     }
     var f = WS.fitter(pickFitter);
     return '<div style="padding:22px 2px 6px;text-align:center">' +
-      '<h1 style="margin-bottom:4px">' + esc(f.name) + '</h1>' +
+      '<h1 style="margin-bottom:4px" id="fHello">' + esc(pickFitter === myLink ? hello() + ', ' + f.name.split(' ')[0] : f.name) + '</h1>' +
       '<div class="muted sm">Enter your 4 digit PIN</div>' +
       '<div class="pindots">' + [0, 1, 2, 3].map(function (i) { return '<i class="' + (pinBuf.length > i ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
       '<div class="lockerr" id="fErr"></div></div>' +
@@ -121,7 +131,10 @@
     document.querySelectorAll('[data-pick]').forEach(function (b) {
       b.onclick = function () { pickFitter = b.dataset.pick; pinBuf = ''; render(); };
     });
-    if ($('fBack')) $('fBack').onclick = function () { pickFitter = null; pinBuf = ''; render(); };
+    if ($('fBack')) $('fBack').onclick = function () {
+      if (pickFitter === myLink) { myLink = ''; try { localStorage.removeItem('wsDemo:myLink'); history.replaceState(null, '', location.pathname); } catch (e) { } }   // someone else's link on this device
+      pickFitter = null; pinBuf = ''; render();
+    };
     document.querySelectorAll('.pinpad button').forEach(function (b) {
       b.onclick = function () {
         var k = b.dataset.k;
