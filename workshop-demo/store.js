@@ -915,4 +915,20 @@ WS.fleetNo = function (v) {
 WS.fleetTag = function (v) { var f = WS.fleetNo(v); return f ? '<span class="fno"> · ' + WS.esc(f) + '</span>' : ''; };
 if (!document.getElementById('fnoCss')) { var fnoCss = document.createElement('style'); fnoCss.id = 'fnoCss'; fnoCss.textContent = '.fno{font:inherit;color:inherit;white-space:nowrap}'; document.head.appendChild(fnoCss); }
 
+/* the parts a job is waiting for (partsdesk.js on the office, the iPad's Waiting on parts): j.partsWait */
+WS.partsWaiting = function (j) { return (j && j.partsWait || []).filter(function (p) { return p.status !== 'arrived'; }); };
+
+/* add a part a job is waiting for; the job goes to Waiting on parts */
+WS.addPartsWait = function (j, part, by) {
+  var name = String(part.name || '').trim().slice(0, 120);
+  if (!j || !name) return null;
+  var e = { id: 'pw' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: name, partNo: String(part.partNo || '').trim().slice(0, 60), qty: Math.max(1, parseFloat(part.qty) || 1),
+    note: String(part.note || '').trim().slice(0, 300), by: by || 'Office', at: WS.nowStamp(), status: 'waiting' };
+  j.partsWait = (j.partsWait || []).concat([e]);
+  if (j.status !== 'done' && j.status !== 'cancelled' && j.status !== 'qc') j.status = 'waiting_parts';
+  WS.audit(j, e.by, 'Waiting on parts: ' + e.qty + ' x ' + e.name + (e.partNo ? ' (' + e.partNo + ')' : '') + (e.note ? '. ' + e.note : ''));
+  return e;
+};
+
+
 window.WS = WS;

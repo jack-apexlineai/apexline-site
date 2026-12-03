@@ -472,6 +472,11 @@
       '<span class="rg">' + esc(v.reg || j.type) + WS.fleetTag(v) + '</span>' +
       '<span class="chip">' + esc(j.type) + '</span>' +
       (helping(j) ? '<span class="pill go">with ' + esc(((WS.fitter(j.fitterId) || {}).name || 'another tech').split(' ')[0]) + '</span>' : '') +
+      (function () {   // the part it waits for, then Parts here once the partsman marks it arrived
+        var pw = j.partsWait || [], w = pw.filter(function (e) { return e.status !== 'arrived'; });
+        var here = pw.filter(function (e) { return e.status === 'arrived' && String(e.arrivedAt || '').slice(0, 10) === WS.day(0); });
+        return w.length ? '<span class="pill warn">waiting: ' + esc(w[0].qty + ' x ' + w[0].name) + (w.length > 1 ? ' +' + (w.length - 1) : '') + '</span>' : here.length ? '<span class="pill ok">Parts here</span>' : '';
+      })() +
       (running ? '<span class="muted sm right mono">' + WS.hrs(p.est) + ' allowed</span>' : (h ? '<span class="muted sm right mono">' + WS.hhmm(h) + '</span>' : '<span class="muted sm right mono">' + WS.hrs(p.est) + '</span>')) + '</div>' +
       '<div class="mk">' + esc((v.make || '') + ' ' + (v.model || '')) + (o.name ? ' · ' + esc(o.name) : '') + '</div>' +
       (p.actual ? '<div class="bar" style="margin-top:9px"><i class="' + barCls + '" style="width:' + fill + '%"></i><u style="left:83.3%"></u></div>' +
@@ -1393,11 +1398,18 @@
 
   function problem(j, kind) {
     var titles = { waiting_parts: 'Waiting on parts', vor: 'Off the road (VOR)' };
+    var wp = kind === 'waiting_parts';
     sheet(titles[kind],
-      '<label class="f"><span class="lb">What is the problem</span><textarea class="in" id="prNote" placeholder="' +
-      (kind === 'waiting_parts' ? 'Which part, who it is on order with' : 'Why it cannot go out') + '"></textarea></label>',
+      (wp ? '<label class="f"><span class="lb">Which part</span><input class="in" id="prPart" placeholder="Like brake chamber, nearside rear" autocomplete="off"></label>' +
+        '<div class="row"><label class="f"><span class="lb">Part number (if you have it)</span><input class="in" id="prNo"></label>' +
+        '<label class="f" style="max-width:110px"><span class="lb">How many</span><input class="in" id="prQty" type="number" min="1" step="1" value="1" inputmode="numeric"></label></div>' : '') +
+      '<label class="f"><span class="lb">' + (wp ? 'Anything else (optional)' : 'What is the problem') + '</span><textarea class="in" id="prNote" placeholder="' +
+      (wp ? 'Like the bracket is cracked as well' : 'Why it cannot go out') + '"></textarea></label>',
       'Send to the office', function () {
         var note = $('prNote').value.trim();
+        // waiting on parts says which part, so the partsman sees it on his list (George, 3 Dec 12:36)
+        if (wp && !$('prPart').value.trim()) { WS.toast('Say which part it is waiting for.', 'bad'); return false; }
+        if (wp && WS.addPartsWait) { WS.addPartsWait(j, { name: $('prPart').value, partNo: $('prNo').value, qty: $('prQty').value, note: note }, me.name); note = note || ($('prQty').value + ' x ' + $('prPart').value.trim()); }
         if (!note) { WS.toast('Put a line in so the office knows.', 'bad'); return false; }
         if (kind === 'vor') {
           var v = WS.vehicle(j.vehicleId);
@@ -1408,7 +1420,7 @@
           j.status = 'waiting_parts';
         }
         j.notes = (j.notes ? j.notes + '\n' : '') + me.name + ': ' + note;
-        WS.audit(j, me.name, 'Reported ' + titles[kind].toLowerCase() + ': ' + note);
+        if (!wp) WS.audit(j, me.name, 'Reported ' + titles[kind].toLowerCase() + ': ' + note);
         // the clock stops while it waits, so the hours are only the time worked
         var ran = false;
         (j.clockOns || []).forEach(function (c) { if (c.fitterId === me.id && !c.end) { c.end = clockStamp(); ran = true; } });

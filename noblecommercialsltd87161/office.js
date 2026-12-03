@@ -64,7 +64,7 @@
     /* one HTML string per block; personalise.js lays them out in the order you chose */
     var blocks = {
       today: stat('In today', today.length, inProg + ' being worked on', '', 'board'),
-      parts: stat('Waiting on parts', waiting, waiting ? 'chase the supplier' : 'nothing held up', waiting ? 'warn' : '', 'board'),
+      parts: stat('Waiting on parts', waiting, waiting ? 'see the parts list' : 'nothing held up', waiting ? 'warn' : '', 'stock'),
       ready: stat('Ready to invoice', ready, ready ? 'worth ' + WS.money0(readyVal) : 'all invoiced', ready ? 'ok' : '', 'invoices'),
       auth: stat('Needs authorising', auth, auth ? 'customer has not replied' : 'nothing pending', auth ? 'warn' : '', 'approvals'),
       pmi: stat('PMIs due this week', overduePmi, 'next 7 days', overduePmi ? 'warn' : '', 'compliance'),
@@ -561,7 +561,7 @@
       (done && p.over > 0.02 ? '<span class="ov">+' + WS.hhmm(p.over) + '</span>' : '') +
       (done && p.over <= 0.02 ? '<span class="un">to time</span>' : '') +
       (!done && p.state === 'over' ? '<span class="ov">over by ' + WS.hhmm(p.over) + '</span>' : '') +
-      (j.status === 'waiting_parts' ? '<span class="ov">waiting on parts</span>' : '') +
+      (j.status === 'waiting_parts' ? '<span class="ov">waiting on ' + esc(WS.partsWaiting && WS.partsWaiting(j)[0] ? WS.partsWaiting(j)[0].name : 'parts') + '</span>' : '') +
       (j.status === 'waiting_auth' ? '<span class="ov">waiting on the customer</span>' : '') +
       '</div>' +
       '<div class="bar"><i class="' + barCls + '" style="width:' + fill + '%"></i><u style="left:' + markPos + '%"></u></div>' +
