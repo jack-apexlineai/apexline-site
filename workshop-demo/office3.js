@@ -743,6 +743,37 @@
   };
 
   /* ============================ settings ============================ */
+  /* the standard labour rate changed (3 Dec): customers who were on the old standard are offered the new one, ticked; those on a
+     rate of their own are listed and left alone. Moving one means it follows the standard from now on (its own rate is taken
+     off), logged on the customer. Old customers are left out. */
+  O.offerRateMove = function (oldRate, newRate) {
+    var live = WS.state.operators.filter(function (o) { return !o.oldCustomer; });
+    var same = live.filter(function (o) { return o.labourRate != null && o.labourRate !== '' && Math.abs(+o.labourRate - oldRate) < 0.005; })
+      .sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var own = live.filter(function (o) { return o.labourRate != null && o.labourRate !== '' && Math.abs(+o.labourRate - oldRate) >= 0.005 && Math.abs(+o.labourRate - newRate) >= 0.005; });
+    if (!same.length) { if (own.length) WS.toast(own.length + ' customer' + (own.length === 1 ? ' has' : 's have') + ' a rate of their own and stay on it.', ''); return; }
+    O.modal('Move customers to ' + WS.money(newRate) + ' an hour?',
+      '<div class="hint" style="margin-bottom:10px">' + same.length + ' customer' + (same.length === 1 ? ' is' : 's are') + ' still on the old standard rate, ' + WS.money(oldRate) + '. Ticked ones move to ' + WS.money(newRate) + ' and follow the standard from now on. Untick any that keep ' + WS.money(oldRate) + '.</div>' +
+      '<div class="inline" style="gap:8px;margin-bottom:8px"><button type="button" class="btn alt sm" id="rmAll">Tick all</button><button type="button" class="btn alt sm" id="rmNone">Untick all</button></div>' +
+      '<div class="tablewrap" style="max-height:360px;overflow:auto"><table class="tbl"><tbody>' + same.map(function (o) {
+        return '<tr><td style="width:30px"><input type="checkbox" data-rmove="' + esc(o.id) + '" checked style="width:18px;height:18px"></td><td>' + esc(o.name) + '</td><td class="num">' + WS.money(oldRate) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      (own.length ? '<div class="muted sm" style="margin-top:10px">' + own.length + ' with a rate of their own stay as they are: ' + esc(own.slice(0, 6).map(function (o) { return o.name + ' ' + WS.money(o.labourRate); }).join(', ')) + (own.length > 6 ? ' and ' + (own.length - 6) + ' more' : '') + '.</div>' : ''),
+      'Move the ticked ones', function () {
+        var u = WS.me && WS.me(), by = (u && (u.first ? u.first + (u.last ? ' ' + u.last : '') : u.name)) || 'Office', n = 0;
+        document.querySelectorAll('[data-rmove]').forEach(function (c) {
+          if (!c.checked) return; var o = WS.operator(c.dataset.rmove); if (!o) return;
+          delete o.labourRate;
+          o.rateLog = (o.rateLog || []).concat([{ at: WS.nowStamp(), by: by, what: 'Labour rate ' + WS.money(oldRate) + ' to the standard ' + WS.money(newRate) }]).slice(-20);
+          n++;
+        });
+        WS.save(); O.closeModal(); O.render();
+        WS.toast(n ? n + ' customer' + (n === 1 ? '' : 's') + ' moved to ' + WS.money(newRate) + '.' : 'Nobody moved.', 'ok');
+      }, 'wide');
+    var all = function (on) { document.querySelectorAll('[data-rmove]').forEach(function (c) { c.checked = on; }); };
+    if ($('rmAll')) $('rmAll').onclick = function () { all(true); };
+    if ($('rmNone')) $('rmNone').onclick = function () { all(false); };
+  };
   S.settings = function () {
     var st = WS.state.settings, x = st.xero, own = WS.isOwner ? WS.isOwner() : true;   // cost and pay columns: the owner only
     return head('Settings', 'Everything the system needs to know about the workshop') +
@@ -848,7 +879,7 @@
       '<th class="num">Markup</th><th class="num">Discount</th><th class="num hide-sm">Terms</th><th class="num hide-sm">Portal PIN</th><th></th></tr></thead><tbody>' +
       WS.state.operators.map(function (o) {
         return '<tr><td>' + esc(o.name) + '</td>' +
-          '<td class="num">' + WS.money(o.labourRate || st.labourRate) + '</td>' +
+          '<td class="num">' + WS.money(o.labourRate || st.labourRate) + (o.labourRate && Math.abs(+o.labourRate - +st.labourRate) >= 0.005 ? '<div class="muted sm">their own</div>' : '') + '</td>' +
           '<td class="num">' + (o.markup != null ? o.markup : st.markup) + '%</td>' +
           '<td class="num">' + (o.discount || 0) + '%</td>' +
           '<td class="num hide-sm">' + (o.terms || 30) + ' days</td>' +
@@ -962,7 +993,9 @@
     };
 
     $('sRates').onclick = function () {
+      var oldRate = +st.labourRate;
       st.labourRate = parseFloat($('sRate').value) || st.labourRate;
+      var newRate = +st.labourRate;
       st.sundries = parseFloat($('sSund').value) > 0 ? Math.round(parseFloat($('sSund').value) * 100) / 100 : '';
       st.markup = parseFloat($('sMk').value) || 0;
       st.vat = parseFloat($('sVatP').value) || 20;
@@ -972,6 +1005,7 @@
       st.fitters.forEach(function (f) { f.dayHours = st.dayHours; });
       WS.save(); O.render();
       WS.toast('Rates saved.', 'ok');
+      if (newRate !== oldRate && O.offerRateMove) O.offerRateMove(oldRate, newRate);
     };
 
     $('sStd').onclick = function () {
@@ -1044,7 +1078,8 @@
           '<label class="f"><span class="lb">Portal PIN</span><input class="in" id="oPin" maxlength="4" value="' + esc(o.portalPin) + '"></label></div>',
           'Save', function () {
             o.contact = $('oC').value; o.phone = $('oP').value; o.email = $('oE').value;
-            o.labourRate = parseFloat($('oR').value) || st.labourRate;
+            var oR = parseFloat($('oR').value);
+            if (!(oR > 0) || Math.abs(oR - +st.labourRate) < 0.005) delete o.labourRate; else o.labourRate = oR;   // the standard is not copied on: it follows the standard
             o.markup = parseFloat($('oM').value);
             o.discount = parseFloat($('oD').value) || 0;
             o.terms = parseInt($('oT').value, 10) || 30;
