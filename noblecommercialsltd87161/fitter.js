@@ -1647,7 +1647,9 @@
             '<button class="a' + (it.state === 'A' ? ' on' : '') + '" data-set="' + si + '|' + ii + '|A"' + (locked ? ' disabled' : '') + '>Advisory</button>' +
             '<button class="n' + (it.state === 'N/A' ? ' on' : '') + '" data-set="' + si + '|' + ii + '|N/A"' + (locked ? ' disabled' : '') + '>N/A</button>' +
             '</div>' +
-            (it.state === 'A' ? '<div class="dnote"><textarea class="in" data-note="' + si + '|' + ii + '" placeholder="What to keep an eye on"' + (locked ? ' disabled' : '') + '>' + esc(it.note) + '</textarea></div>' : '') +
+            (it.state === 'A' ? '<div class="dnote"><textarea class="in" data-note="' + si + '|' + ii + '" placeholder="What to keep an eye on"' + (locked ? ' disabled' : '') + '>' + esc(it.note) + '</textarea>' +
+              '<div class="inline" style="margin-top:8px">' + (it.photo ? '<img class="thumb" src="' + it.photo + '" alt="advisory photo">' : '') +
+              (locked ? '' : '<label class="btn alt sm">' + (it.photo ? 'Change photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + si + '|' + ii + '" hidden></label>') + '</div></div>' : '') +
             (it.state === 'D' ? '<div class="dnote">' +
               '<textarea class="in" data-note="' + si + '|' + ii + '" placeholder="What is wrong"' + (locked ? ' disabled' : '') + '>' + esc(it.note) + '</textarea>' +
               '<div class="inline" style="margin-top:8px">' +
@@ -1859,7 +1861,7 @@
           if (rt.length && !confirm('A tyre reads below 1mm (' + rt.join(', ') + '). Mark tread depth N/A anyway?')) return;
         }
         it.state = p[2];
-        if (p[2] !== 'D') { if (p[2] !== 'A') it.note = ''; it.photo = ''; it.rectBy = ''; it.rectAt = ''; }
+        if (p[2] !== 'D') { if (p[2] !== 'A') { it.note = ''; it.photo = ''; } it.rectBy = ''; it.rectAt = ''; }   // an Advisory keeps its note and photo
         // a defect starts NOT rectified: the fitter says who fixed it and when (Rectified now, or type it)
         WS.audit(j, me.name, it.name + ' marked ' + (p[2] === 'S' ? 'serviceable' : p[2] === 'D' ? 'a defect' : p[2] === 'A' ? 'an advisory' : 'not applicable'));
         syncSheetJob(j);
@@ -1893,8 +1895,8 @@
       inp.onchange = function () {
         var p = inp.dataset.dph.split('|');
         readPhoto(inp.files[0], function (url) {
-          i.sections[+p[0]].items[+p[1]].photo = url;
-          save('Defect photo added');
+          var it0 = i.sections[+p[0]].items[+p[1]]; it0.photo = url;
+          save((it0.state === 'A' ? 'Advisory' : 'Defect') + ' photo added: ' + it0.name);
           render();
         });
       };
