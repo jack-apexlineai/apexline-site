@@ -663,7 +663,7 @@
     var st = WS.state;
     O.modal('New quote',
       '<div class="row"><label class="f"><span class="lb">Customer</span><select class="in" id="qOp">' +
-      O.opts(st.operators, '', 'id', 'name') + '</select></label>' +
+      O.opts(WS.pickOps(), '', 'id', 'name') + '</select></label>' +
       '<label class="f"><span class="lb">Vehicle</span><select class="in" id="qVeh"></select></label></div>' +
       '<label class="f"><span class="lb">What is it for</span><input class="in" id="qTitle" placeholder="Brake overhaul, drive axle"></label>' +
       '<label class="f"><span class="lb">Description for the customer</span><textarea class="in" id="qDesc" rows="2" placeholder="Strip and inspect both drive axle brakes, replace pads and discs, road test"></textarea></label>' +

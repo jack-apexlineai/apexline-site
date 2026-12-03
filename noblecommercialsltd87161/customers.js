@@ -21,13 +21,16 @@
   S.customers = function () {
     if (O.customerId && WS.operator(O.customerId)) return customerPage(O.customerId);
     O.customerId = '';
-    var ops = WS.state.operators.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var allOps = WS.state.operators.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var olds = allOps.filter(function (o) { return o.oldCustomer; });
+    var ops = O.showOldCust ? allOps : allOps.filter(function (o) { return !o.oldCustomer; });   // old customers left out unless asked for
+    var oldOwed = olds.reduce(function (s2, o) { return s2 + (WS.customerFigures(o.id).owed || 0); }, 0);
     var T = { vehicles: 0, invoiced: 0, paid: 0, owed: 0, owedN: 0, late30: 0, late: 0, pending: 0, pendingN: 0, estN: 0, estLow: 0, estHigh: 0 };
     var rows = ops.map(function (o) {
       var f = WS.customerFigures(o.id);
       Object.keys(T).forEach(function (k) { T[k] += f[k] || 0; });
       return '<tr class="click" data-cust="' + o.id + '">' +
-        '<td><b>' + esc(o.name) + '</b><div class="muted sm">' + esc(o.trade || '') + '</div></td>' +
+        '<td><b>' + esc(o.name) + '</b>' + (o.oldCustomer ? ' <span class="pill">No longer a customer</span>' : '') + '<div class="muted sm">' + esc(o.trade || '') + '</div></td>' +
         '<td>' + esc(o.contact) + '<div class="muted sm">' + esc(o.phone) + '</div></td>' +
         '<td class="num">' + f.vehicles + '</td>' +
         '<td class="num">' + WS.money0(f.invoiced) + '</td>' +
@@ -43,7 +46,10 @@
       '<td class="num" data-tot="owed">' + esc(WS.owedText(T)) + (T.late30 ? '<div class="muted sm">' + WS.money0(T.late30) + ' over 30 days</div>' : '') + '</td>' +
       '<td class="num" data-tot="pending">' + WS.money0(T.pending) + '<div class="muted sm">' + T.pendingN + ' jobs</div></td>' +
       '<td class="num">' + esc(WS.estText(T)) + '</td><td></td><td></td></tr>';
-    return O.head('Customers', 'Every operator you bill, from the live figures. Money is inc VAT, pending work is before VAT.', canEditCust() ? '<button class="btn" id="cAdd">Add a customer</button>' : '') +
+    return O.head('Customers', 'Every operator you bill, from the live figures. Money is inc VAT, pending work is before VAT.',
+      (olds.length ? '<button class="btn alt" id="cOld" aria-pressed="' + !!O.showOldCust + '">' + (O.showOldCust ? 'Hide old customers' : 'Show old customers (' + olds.length + ')') + '</button>' : '') +
+      (canEditCust() ? '<button class="btn" id="cAdd">Add a customer</button>' : '')) +
+      (olds.length && !O.showOldCust ? '<div class="hint" id="cOldNote" style="margin-bottom:10px">' + olds.length + ' marked no longer a customer are left out' + (oldOwed > 0.005 ? ', and they still owe ' + WS.money0(oldOwed) : '') + '. Their vehicles, jobs and invoices are all kept.</div>' : '') +
       '<div class="card"><div class="tablewrap"><table class="tbl ctbl"><thead><tr>' +
       '<th>Customer</th><th>Contact</th><th class="num">Vehicles</th><th class="num">Invoiced this year</th><th class="num">Paid</th>' +
       '<th class="num">Owed</th><th class="num">Pending, not invoiced</th><th class="num">Pending estimates</th><th>Next due</th><th>Last visit</th>' +
@@ -69,8 +75,9 @@
     };
     return '<div class="phead"><div><button type="button" class="btn alt sm" id="cBack" style="margin-bottom:10px">‹ All customers</button>' +
       '<h1>' + esc(o.name) + '</h1><div class="sub">' + esc([o.contact, o.phone, o.email || 'no email address yet', termsOf(o) + ' day terms'].filter(Boolean).join(' · ')) + '</div>' +
+      (o.oldCustomer ? '<div class="flagbox" id="cOldFlag" style="margin-top:8px"><b>No longer a customer</b> since ' + esc(WS.dateShort(String(o.oldCustomer.at).slice(0, 10))) + (o.oldCustomer.by ? ', marked by ' + esc(o.oldCustomer.by) : '') + '. Left out of booking, reminders and the planner. Everything here is kept.</div>' : '') +
       (o.address ? '<div class="sub">' + esc(o.address) + '</div>' : '') + '</div>' +
-      '<div class="sp">' + (canEditCust() ? '<button class="btn alt" id="cEdit">Edit details</button>' : '') + (window.NB ? '' : '<button class="btn" id="cAsCust" data-as="' + id + '">View as customer</button>') + '</div></div>' +
+      '<div class="sp">' + (canEditCust() ? '<button class="btn alt" id="cOldSw">' + (o.oldCustomer ? 'Back as a customer' : 'No longer a customer') + '</button><button class="btn alt" id="cEdit">Edit details</button>' : '') + (window.NB ? '' : '<button class="btn" id="cAsCust" data-as="' + id + '">View as customer</button>') + '</div></div>' +
       '<div class="cfigs">' +
       fig('Invoiced this year', WS.money0(f.invoiced)) + fig('Paid this year', WS.money0(f.paid)) +
       fig('Owed', WS.owedText(f), WS.lateText(f)) + fig('Pending, not invoiced', f.pendingN ? WS.money0(f.pending) : 'None', f.pendingN ? f.pendingN + ' finished job' + (f.pendingN === 1 ? '' : 's') + ', before VAT' : '') +
@@ -195,6 +202,8 @@
   W.customers = function () {
     if ($('cAdd')) $('cAdd').onclick = function () { O.customerForm(null, function (o) { O.customerId = o.id; O.render(); window.scrollTo(0, 0); }); };
     if ($('cEdit')) $('cEdit').onclick = function () { O.customerForm(WS.operator(O.customerId)); };
+    if ($('cOld')) $('cOld').onclick = function () { O.showOldCust = !O.showOldCust; O.render(); };
+    if ($('cOldSw')) $('cOldSw').onclick = function () { O.setOldCustomer(O.customerId, !WS.isOldOp(O.customerId)); };
     if ($('cPrices')) $('cPrices').onclick = function () { pricesForm(WS.operator(O.customerId)); };
     document.querySelectorAll('[data-cust]').forEach(function (r) { r.onclick = function () { O.customerId = r.dataset.cust; O.render(); window.scrollTo(0, 0); }; });
     var b = $('cBack');
@@ -204,6 +213,18 @@
     document.querySelectorAll('[data-cjob]').forEach(function (r) { r.onclick = function () { O.jobCard(r.dataset.cjob); }; });
     document.querySelectorAll('[data-cveh]').forEach(function (r) { r.onclick = function () { O.vehicleFile(r.dataset.cveh); }; });
     document.querySelectorAll('[data-cinv]').forEach(function (r) { r.onclick = function () { O.invoiceView(r.dataset.cinv); }; });
+  };
+  /* mark a customer no longer a customer, or bring them back; their open jobs are listed, nothing is changed on them */
+  O.setOldCustomer = function (id, on) {
+    var o = WS.operator(id); if (!o || !canEditCust()) return;
+    var u = WS.me && WS.me(), by = (u && (u.first ? u.first + (u.last ? ' ' + u.last : '') : u.name)) || 'Office';
+    var open = WS.state.jobs.filter(function (j) { return j.operatorId === id && WS.OPEN_STATUSES.indexOf(j.status) >= 0; });
+    if (on && !window.confirm('Mark ' + o.name + ' as no longer a customer?\n\nThey come off the booking lists, reminders and the Compliance planner. Their vehicles, jobs and invoices are all kept, and Back as a customer undoes it.' +
+      (open.length ? '\n\n' + open.length + ' job' + (open.length === 1 ? ' is' : 's are') + ' still open for them. They stay as they are.' : ''))) return;
+    if (on) o.oldCustomer = { at: WS.nowStamp(), by: by }; else delete o.oldCustomer;
+    o.oldLog = (o.oldLog || []).concat([{ at: WS.nowStamp(), by: by, what: on ? 'Marked no longer a customer' : 'Back as a customer' }]).slice(-20);
+    WS.save(); O.render();
+    WS.toast(on ? o.name + ' is marked no longer a customer.' : o.name + ' is a customer again.', 'ok');
   };
   // leaving Customers goes back to the list next time
   var go0 = O.go;

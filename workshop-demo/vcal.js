@@ -206,7 +206,7 @@
     if (!btn) return;
     var T = WS.day(0), n = {}, hi = 0, rows = [];
     WS.dueBetween(WS.isoAdd(T, -30), WS.isoAdd(T, 30), true).forEach(function (x) { var id = x.op ? x.op.id : x.v.operatorId; if (id) n[id] = (n[id] || 0) + 1; });
-    var ops = WS.state.operators.slice().sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || '')); });
+    var ops = WS.pickOps(O.vcal && O.vcal.op).slice().sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || '')); });
     function paint() {
       var t = q.value.trim().toLowerCase();
       rows = [{ id: '', name: 'All customers' }].concat(ops.filter(function (o) {

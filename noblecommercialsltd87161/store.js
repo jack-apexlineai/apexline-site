@@ -313,9 +313,16 @@ WS.dueState = function (dateStr) {
   if (n <= 14) return { days: n, cls: 'warn', label: n === 0 ? 'Due today' : 'Due in ' + n + ' days', short: n === 0 ? 'today' : n + 'd' };
   return { days: n, cls: '', label: 'Due in ' + n + ' days', short: n + 'd' };
 };
+/* No longer a customer (Lily's list, 3 Dec: 90 "no longer use us"): o.oldCustomer = { at, by }. Their vehicles, jobs, invoices
+   and history are all kept; they are left out of the booking pickers, the Customers list (unless Show old customers is on),
+   reminders, the calendar's due items and the Compliance planner. Back as a customer undoes it. */
+WS.isOldOp = function (o) { o = typeof o === 'string' ? WS.operator(o) : o; return !!(o && o.oldCustomer); };
+WS.isOldVeh = function (v) { return !!(v && v.operatorId && WS.isOldOp(v.operatorId)); };
+WS.pickOps = function (keep) { return (WS.state.operators || []).filter(function (o) { return !o.oldCustomer || (keep && o.id === keep); }); };
 WS.dueItems = function (withinDays) {
   var out = [];
   WS.state.vehicles.forEach(function (v) {
+    if (WS.isOldVeh(v)) return;   // no longer a customer: nothing due to chase
     WS.DUE_KINDS.forEach(function (k) {
       var d = v[k.key];
       if (!d) return;

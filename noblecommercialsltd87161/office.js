@@ -664,7 +664,7 @@
       '<div id="bLookRes"></div>' +
       '<div class="row">' +
       '<label class="f"><span class="lb">Operator</span><input class="in" id="bOpQ" placeholder="Type to find, like ev cargo" autocomplete="off" style="margin-bottom:6px"><select class="in" id="bOp">' +
-      '<option value="">Pick an operator</option>' + O.opts(st.operators, d.op, 'id', 'name') +
+      '<option value="">Pick an operator</option>' + O.opts(WS.pickOps(d.op), d.op, 'id', 'name') +
       '<option value="__new">+ Add a new operator</option></select></label>' +
       '<label class="f"><span class="lb">Vehicle</span><select class="in" id="bVeh"><option value="">Pick the operator first</option></select></label>' +
       '</div>' +
@@ -703,7 +703,7 @@
     var op = $('bOp'), veh = $('bVeh'), type = $('bType'), est = $('bEst');
     /* type to find the customer: letters and numbers only, so "ev cargo" finds "E V Cargo Global Forwarding Ltd" (Lily, 3 Dec 13:06).
        The list is rebuilt (Safari ignores hidden options); one match is picked for you. */
-    var opQ = $('bOpQ'), opAll = WS.state.operators.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+    var opQ = $('bOpQ'), opAll = WS.pickOps(op.value).slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
     if (opQ) opQ.oninput = function () {
       var q = opQ.value.toLowerCase().replace(/[^a-z0-9]/g, ''), cur = op.value;
       var hits = opAll.filter(function (o) { return !q || String(o.name || '').toLowerCase().replace(/[^a-z0-9]/g, '').indexOf(q) >= 0; });
@@ -761,7 +761,7 @@
         '<div class="b" style="margin-bottom:8px">' + esc(r.reg) + ' is not on a customer\'s fleet yet. Whose lorry is it?</div>' +
         '<div class="inline" style="gap:8px;flex-wrap:wrap">' +
         '<select class="in" id="bLookOp" aria-label="Customer" style="width:auto;min-width:220px;flex:1 1 220px"><option value="">Pick the customer</option>' +
-        O.opts(WS.state.operators, cur, 'id', 'name') + '<option value="__new">+ Add a new operator</option></select>' +
+        O.opts(WS.pickOps(cur), cur, 'id', 'name') + '<option value="__new">+ Add a new operator</option></select>' +
         '<button class="btn" id="bLookAdd" type="button">Add ' + esc(r.reg) + ' to their fleet</button></div></div>';
     }
     function showLook(r) {

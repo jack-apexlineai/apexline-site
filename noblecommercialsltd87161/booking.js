@@ -20,6 +20,7 @@
     var out = [], T = WS.day(0);
     WS.state.vehicles.forEach(function (v) {
       if (v.vor) return;   // off the road: left off the calendar, like the Compliance planner
+      if (WS.isOldVeh && WS.isOldVeh(v)) return;   // no longer a customer
       WS.DUE_KINDS.forEach(function (k) {
         var d = v[k.key];
         if (!d) return;
