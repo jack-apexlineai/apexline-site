@@ -130,6 +130,14 @@ var WS = window.WS || {};
     if (WS.isTrailer && WS.isTrailer(v)) { var n = WS.expectedAxles(v), out = []; for (var i = 0; i < n; i++) out.push('single'); return out; }
     return { 4: ['steer', 'steer', 'twin', 'twin'], 3: ['steer', 'twin', 'twin'] }[WS.expectedAxles(v)] || ['steer', 'twin'];
   };
+  /* the customer's own number for a vehicle (their fleet number, like 78856X on a C number trailer), when it is not just the
+     reg again (George's video, 3 Dec: "we could put their special number, not just a C number"). Shown small beside the reg. */
+  WS.fleetNo = function (v) {
+    var f = v && String(v.fleetNo || '').trim();
+    return f && f.replace(/\s/g, '').toUpperCase() !== String(v.reg || '').replace(/\s/g, '').toUpperCase() ? f : '';
+  };
+  WS.fleetTag = function (v) { var f = WS.fleetNo(v); return f ? ' <span class="fno">' + WS.esc(f) + '</span>' : ''; };
+  if (!document.getElementById('fnoCss')) { var fc = document.createElement('style'); fc.id = 'fnoCss'; fc.textContent = '.fno{font-weight:600;font-size:.78em;color:var(--muted);margin-left:5px;letter-spacing:0;white-space:nowrap}'; document.head.appendChild(fc); }
   WS.isTrailer = function (v) {
     if (!v) return false;
     if (/trailer/i.test(v.class || '') || /trailer/i.test(v.type || '')) return true;

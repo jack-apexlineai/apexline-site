@@ -22,7 +22,7 @@
         hits.slice(0, 50).map(function (j) {
           var v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId || (v && v.operatorId));
           return '<tr class="click" data-fj="' + j.id + '"><td><b>' + esc(j.no) + '</b>' + (j.orderNo ? '<div class="muted sm">Order ' + esc(j.orderNo) + '</div>' : '') + '</td>' +
-            '<td><span class="reg">' + esc(v ? v.reg || v.fleetNo || '' : '') + '</span><div class="muted sm">' + esc(j.type) + '</div></td>' +
+            '<td><span class="reg">' + esc(v ? v.reg || v.fleetNo || '' : '') + '</span>' + (v && v.reg ? WS.fleetTag(v) : '') + '<div class="muted sm">' + esc(j.type) + '</div></td>' +
             '<td class="hide-sm">' + esc(o ? o.name : '') + '</td><td>' + esc(j.date ? WS.dateUK(j.date) : '') + '<div class="muted sm">' + esc(WS.statusLabel(j.status) + (WS.fitter(j.fitterId) ? ' · ' + WS.fitter(j.fitterId).name : '')) + '</div></td></tr>';
         }).join('') + '</tbody></table></div>' + (hits.length > 50 ? '<div class="muted sm" style="margin-top:6px">Showing the latest 50 of ' + hits.length + '. Type more to narrow it down.</div>' : '')
         : '<div class="muted sm">No job matches that.</div>';
@@ -56,7 +56,7 @@
     var body =
       '<div class="grid g2" style="margin-bottom:14px">' +
       '<div><div class="muted sm">Vehicle</div>' +
-      '<div style="font-size:19px;font-weight:800">' + esc(v ? v.reg : 'No vehicle') + '</div>' +
+      '<div style="font-size:19px;font-weight:800">' + esc(v ? v.reg : 'No vehicle') + (v ? WS.fleetTag(v) : '') + '</div>' +
       '<div class="muted sm">' + esc(v ? v.make + ' ' + v.model + ' · ' + v.type : 'Internal work') + '</div>' +
       (j.odometer ? '<div class="muted sm">Odometer at this job: <b style="color:var(--ink)">' + Number(j.odometer).toLocaleString('en-GB') + '</b></div>' : '') +
       '<div class="muted sm" style="margin-top:8px">Operator</div><div class="b">' + esc(o ? o.name : 'Internal') + '</div></div>' +

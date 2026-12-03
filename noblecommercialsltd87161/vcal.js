@@ -28,6 +28,14 @@
   O.vcalSetCust = setCust;
   function opOfJob(j) { if (j.operatorId) return j.operatorId; var v = WS.vehicle(j.vehicleId); return v ? v.operatorId : ''; }
   function dueOk(x) { var c = cust0(); return !c || (x.op ? x.op.id : x.v.operatorId) === c; }
+  /* the open job booked for this due item, if there is one */
+  function bookedFor(x) {
+    var ty = (WS.DUE_JOB && WS.DUE_JOB[x.key]) || x.kind;
+    return WS.state.jobs.filter(function (j) { return j.vehicleId === x.v.id && j.status !== 'done' && j.status !== 'hold' && j.status !== 'cancelled' && (j.type === ty || (x.key === 'annualTest' && /MOT/.test(j.type))); })[0];
+  }
+  /* once it is booked in, the booking stands for it: the due card no longer shows on the due day as well (George's video,
+     3 Dec: "it's still showing in Monday, so we've got like two copies of it"). Later inspections in the plan still show. */
+  function calOk(x) { return dueOk(x) && (x.sched || !bookedFor(x)); }
   function jobOk(j) { var c = cust0(); return !c || opOfJob(j) === c; }
   O.vcalJobOk = jobOk;
 
@@ -78,7 +86,7 @@
   function monthHtml() {
     var T = WS.day(0), m0 = O.vcal.month || WS.monthStart(T), m1 = WS.monthEnd(m0);
     var g0 = WS.weekStartOf(m0), g1 = WS.isoAdd(WS.weekStartOf(m1), 6);
-    var items = WS.dueBetween(g0, g1).filter(dueOk), byDay = {};
+    var items = WS.dueBetween(g0, g1).filter(calOk), byDay = {};
     items.forEach(function (x) { (byDay[x.date] = byDay[x.date] || []).push(x); });
     var h = '<div class="vcal-grid" role="grid" aria-label="' + esc(WS.monthName(m0)) + '">' +
       DOW.map(function (d) { return '<div class="vc-dow" role="columnheader">' + d + '</div>'; }).join('');
@@ -116,24 +124,23 @@
     /* colour like the Truckfile week: green done, amber in progress, red booked or waiting */
     var sc = j.status === 'done' || j.status === 'qc' ? ' st-done' : j.status === 'in_progress' ? ' st-prog' : ' st-wait';
     return '<button type="button" class="vchip bk vwk' + sc + (lock ? ' vlock' : '') + '" data-vdrag="job" data-vjob="' + j.id + '" data-vdate="' + j.date + '" title="' + esc(WS.bookingLine(j) + (lock ? ' · locked: ' + lock : '')) + '">' +
-      '<span class="wk1"><b>' + esc(vehId(v) || j.no) + '</b>' + (time ? '<em>' + esc(time) + '</em>' : '') + '</span>' +
+      '<span class="wk1"><b>' + esc(vehId(v) || j.no) + '</b>' + (v && v.reg && WS.fleetTag ? WS.fleetTag(v) : '') + (time ? '<em>' + esc(time) + '</em>' : '') + '</span>' +
       '<span class="wk2">' + esc(typeOf(j, v)) + '</span>' +
       '<span class="wk3">' + esc(j.no) + (j.orderNo ? ' · Order ' + esc(j.orderNo) : '') + '</span>' +
       '<span class="wk4">' + esc(cust(j.operatorId || (v && v.operatorId))) + '</span>' +
       '<span class="wk5">' + (lock ? '<i class="vlk" aria-hidden="true"></i>' : '') + esc(st + (f ? ' · ' + f.name.split(' ')[0] : '')) + '</span></button>';
   }
   function weekDue(x) {
-    var ty = (WS.DUE_JOB && WS.DUE_JOB[x.key]) || x.kind;
-    var bj = WS.state.jobs.filter(function (j) { return j.vehicleId === x.v.id && j.status !== 'done' && j.status !== 'hold' && j.status !== 'cancelled' && (j.type === ty || (x.key === 'annualTest' && /MOT/.test(j.type))); })[0];
+    var bj = bookedFor(x);
     return '<button type="button" class="vchip vwk ' + (x.u || '') + (x.sched ? ' sch' : '') + '" data-vdrag="due" data-vveh="' + x.v.id + '" data-vdate="' + x.date + '" data-vkey="' + (x.key || '') + '" title="' + esc(x.v.reg + ' · ' + x.long + ' due ' + WS.dateUK(x.date) + (x.op ? ' · ' + x.op.name : '')) + '">' +
-      '<span class="wk1"><b>' + esc(vehId(x.v)) + '</b></span>' +
+      '<span class="wk1"><b>' + esc(vehId(x.v)) + '</b>' + (x.v.reg && WS.fleetTag ? WS.fleetTag(x.v) : '') + '</span>' +
       '<span class="wk2">' + esc(x.kind) + ' due</span>' +
       '<span class="wk4">' + esc(x.op ? WS.shortName(x.op.name) : '') + '</span>' +
       '<span class="wk5">' + (bj ? 'Booked ' + esc(bj.no) + ', ' + esc(WS.dayLabel(bj.date)) : 'Not booked') + '</span></button>';
   }
   function weekHtml() {
     var T = WS.day(0), w0 = O.vcal.week || WS.weekStartOf(T), w1 = WS.isoAdd(w0, 6);
-    var items = WS.dueBetween(w0, w1).filter(dueOk), byDay = {};
+    var items = WS.dueBetween(w0, w1).filter(calOk), byDay = {};
     items.forEach(function (x) { (byDay[x.date] = byDay[x.date] || []).push(x); });
     var h = '<div class="vcal-week">';
     for (var d = w0; d <= w1; d = WS.isoAdd(d, 1)) {
@@ -268,7 +275,7 @@
   };
 
   function dayModal(iso) {
-    var list = WS.dueBetween(iso, iso).filter(dueOk), bk = bookedOn(iso);
+    var list = WS.dueBetween(iso, iso).filter(calOk), bk = bookedOn(iso);
     O.modal(WS.dayLabel(iso), '<div class="vday-list">' + list.map(function (x) { return chip(x); }).join('') + bk.map(bookedChip).join('') + '</div>',
       iso >= WS.day(0) ? 'Book in on this day' : null, iso >= WS.day(0) ? function () { O.closeModal(); bookOn(iso); } : null);
     wireChips(document.querySelector('.modal'));

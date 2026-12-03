@@ -33,6 +33,15 @@
     });
     return { red: red, amber: amber };
   };
+  /* tyre pressures on the report (PSI), only when any were taken */
+  function psiView(ins) {
+    function pv(a, s) { var x = a.psi && a.psi[s]; return Array.isArray(x) ? x : []; }
+    var any = ins.axles.some(function (a) { return pv(a, 'ns').concat(pv(a, 'os')).some(function (x) { return x !== '' && x != null; }); });
+    if (!any) return '';
+    function side(a, s) { if (a.na) return '<span class="muted">N/A</span>'; var x = pv(a, s), n = a.t === 'twin' ? 2 : 1, out = []; for (var k = 0; k < n; k++) out.push(x[k] === '' || x[k] == null ? '-' : esc(x[k])); return out.join(' / '); }
+    return '<h3 style="margin:16px 0 8px">Tyre pressures (PSI)</h3><div class="tablewrap"><table class="tbl"><thead><tr><th>Axle</th><th>Nearside</th><th>Offside</th></tr></thead><tbody>' +
+      ins.axles.map(function (a, ai) { return '<tr><td class="b">' + (ai + 1) + '</td><td>' + side(a, 'ns') + '</td><td>' + side(a, 'os') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
   /* the tyre and brake pad grid on the report, read only */
   function axleView(ins) {
     if (!ins.axles || !ins.axles.length) return '';
@@ -48,6 +57,7 @@
         return '<tr><td class="b">' + (ai + 1) + '<div class="muted sm">' + esc(kind[a.t] || a.t) + '</div></td><td>' + side(a, 'ns') + '</td><td>' + side(a, 'os') + '</td>' +
           (a.na || ins.padsNA ? '<td colspan="2" class="muted">' + (a.na ? 'N/A' : 'Drum brakes') + '</td></tr>' : '<td>' + val(a.pns, WS.padCls, was(a, 'pns')) + '</td><td>' + val(a.pos, WS.padCls, was(a, 'pos')) + '</td></tr>');
       }).join('') + '</tbody></table></div>' +
+      psiView(ins) +
       (ins.axleNAReason ? '<div class="flagbox" style="margin-top:8px"><b>No tyre readings (every axle N/A):</b> ' + esc(ins.axleNAReason) + '</div>' : '') +
       '<div class="muted sm" style="margin-top:6px">Twins are shown outer / inner on the nearside and inner / outer on the offside. Red: tread under 1mm, pads under 2mm. Amber: under 3mm. A struck through figure was replaced: old to new.</div>';
   }

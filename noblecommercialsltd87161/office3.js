@@ -601,6 +601,7 @@
       '<button class="btn" id="tExp">Export CSV</button>') +
       '<div class="card tight" style="margin-bottom:14px"><b>Week beginning ' + WS.dateUK(p.start) + '</b>' +
       '<span class="muted sm"> · ' + WS.hrs(p.rows.reduce(function (s, r) { return s + r.total; }, 0)) + ' clocked across ' + p.rows.length + ' fitters</span></div>' +
+      tsBar() +
       '<div class="tablewrap scroller"><table class="tbl wkgrid"><thead><tr><th>Fitter</th>' +
       p.days.map(function (d) { return '<th class="num">' + WS.dow3(d) + '<div class="muted sm">' + WS.dateShort(d).slice(0, 2) + '</div></th>'; }).join('') +
       '<th class="num">Total</th><th class="num">Sold</th><th class="num">Recovery</th></tr></thead><tbody>' +
@@ -608,8 +609,8 @@
         return '<tr><td>' + esc(r.fitter.name) + '<div class="muted sm">' + esc(r.fitter.role) + '</div></td>' +
           r.days.map(function (h) { return '<td class="num">' + (h ? WS.hrs(h) : '<span class="muted">-</span>') + '</td>'; }).join('') +
           '<td class="num b">' + WS.hrs(r.total) + '</td>' +
-          '<td class="num">' + WS.money(r.value) + '</td>' +
-          '<td class="num">' + pill(r.util + '%', r.util >= 85 ? 'ok' : r.util >= 70 ? 'warn' : 'bad') + '</td></tr>';
+          '<td class="num">' + WS.payV(WS.money(r.value)) + '</td>' +
+          '<td class="num">' + WS.payV(pill(r.util + '%', r.util >= 85 ? 'ok' : r.util >= 70 ? 'warn' : 'bad')) + '</td></tr>';
       }).join('') +
       '<tr style="background:var(--th)"><td class="b">Everyone</td>' +
       p.days.map(function (d, i) {
@@ -617,20 +618,30 @@
         return '<td class="num b">' + (t ? WS.hrs(t) : '-') + '</td>';
       }).join('') +
       '<td class="num b">' + WS.hrs(p.rows.reduce(function (s, r) { return s + r.total; }, 0)) + '</td>' +
-      '<td class="num b">' + WS.money(p.rows.reduce(function (s, r) { return s + r.value; }, 0)) + '</td><td></td></tr>' +
+      '<td class="num b">' + WS.payV(WS.money(p.rows.reduce(function (s, r) { return s + r.value; }, 0))) + '</td><td></td></tr>' +
       '</tbody></table></div>' +
       '<div class="hint" style="margin-top:10px">Recovery is the share of clocked time that ends up on an invoice. Anything under 70% is time you are paying for and not selling.</div>';
   };
 
+  /* Sold and Recovery are blurred until the owner types their PIN, so the screen can be shown to the fitters (George's video,
+     3 Dec: "I want to be able to bring this up to the boys... I need this to be blurred out, access PIN only"). Same lock
+     as pay: it blurs again after 2 minutes, on leaving the screen, or when the app goes into the background. */
+  function tsBar() {
+    if (!WS.isOwner || !WS.isOwner()) return '';
+    return WS.payOpen()
+      ? '<div class="paybar on"><span>Sold and Recovery are showing. They blur again after 2 minutes without touching it.</span><button type="button" class="btn alt sm" data-payhide="1">Blur them</button></div>'
+      : '<div class="paybar"><span>Sold and Recovery are blurred, so you can show this to the team. Only you can see them, with your PIN.</span><button type="button" class="btn sm" data-payshow="1">Show figures</button></div>';
+  }
   W.timesheets = function () {
     $('tPrev').onclick = function () { O.tsWeek--; O.render(); };
     $('tNext').onclick = function () { O.tsWeek++; O.render(); };
     $('tThis').onclick = function () { O.tsWeek = 0; O.render(); };
     $('tExp').onclick = function () {
-      var p = WS.payroll(O.tsWeek);
-      var rows = [['Fitter', 'Role'].concat(p.days.map(function (d) { return WS.dow3(d) + ' ' + WS.dateShort(d) + ', hours (decimal)'; })).concat(['Total, hours (decimal)', 'Labour sold', 'Recovery %'])];
+      // the download carries Sold and Recovery only once the owner has shown them with the PIN
+      var p = WS.payroll(O.tsWeek), money = !!(WS.payOpen && WS.payOpen());
+      var rows = [['Fitter', 'Role'].concat(p.days.map(function (d) { return WS.dow3(d) + ' ' + WS.dateShort(d) + ', hours (decimal)'; })).concat(['Total, hours (decimal)']).concat(money ? ['Labour sold', 'Recovery %'] : [])];
       p.rows.forEach(function (r) {
-        rows.push([r.fitter.name, r.fitter.role].concat(r.days).concat([r.total, r.value, r.util]));
+        rows.push([r.fitter.name, r.fitter.role].concat(r.days).concat([r.total]).concat(money ? [r.value, r.util] : []));
       });
       WS.download('timesheets-' + p.start + '.csv', WS.csv(rows));
       WS.toast('Timesheets downloaded.', 'ok');

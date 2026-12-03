@@ -976,7 +976,7 @@
       if (f.vor === 'd') { var d = WS.dueState(v.nextPmi); if (!d || d.days > 14) return false; }
       if (f.q) {
         var q = f.q.toLowerCase();
-        if ((v.reg + ' ' + v.make + ' ' + v.model + ' ' + v.type).toLowerCase().indexOf(q) < 0) return false;
+        if ((v.reg + ' ' + v.make + ' ' + v.model + ' ' + v.type + ' ' + (v.fleetNo || '')).toLowerCase().indexOf(q) < 0) return false;
       }
       return true;
     });
@@ -985,7 +985,7 @@
     return head('Vehicles', list.length + ' of ' + st.vehicles.length + ' vehicles',
       '<button class="btn sm" id="vAdd">Add a vehicle</button><button class="btn alt sm" id="vExp">Export CSV</button>') +
       '<div class="card tight" style="margin-bottom:14px"><div class="row">' +
-      '<input class="in" id="vQ" placeholder="Search reg, make or model" value="' + esc(f.q) + '">' +
+      '<input class="in" id="vQ" placeholder="Search reg, their number, make or model" value="' + esc(f.q) + '">' +
       '<select class="in" id="vOp"><option value="">Every operator</option>' + O.opts(st.operators, f.op, 'id', 'name') + '</select>' +
       '<select class="in" id="vType"><option value="">Every type</option>' + O.opts(types, f.type) + '</select>' +
       '<select class="in" id="vVor"><option value="">Everything</option>' +
@@ -995,7 +995,7 @@
       (list.length ? '<div class="vcards">' + list.map(function (v) {
         var o = WS.operator(v.operatorId), p = WS.dueState(v.nextPmi), a = WS.dueState(v.annualTest);
         return '<button type="button" class="vcard' + (v.vor ? ' vor' : '') + '" data-veh="' + v.id + '">' +
-          '<div class="vc-top"><span class="rl-plate">' + esc(v.reg) + '</span>' + (v.vor ? chip('Off the road', 'bad') : '') + '</div>' +
+          '<div class="vc-top"><span class="rl-plate">' + esc(v.reg) + '</span>' + WS.fleetTag(v) + (v.vor ? chip('Off the road', 'bad') : '') + '</div>' +
           '<div class="vc-mk">' + esc((v.make + ' ' + v.model).trim() || 'Details to check') + '</div>' +
           '<div class="muted sm">' + esc(v.type) + (o ? ' · ' + esc(o.name) : '') + '</div>' +
           '<div class="vc-due"><div><span class="muted sm">Next PMI</span><b>' + (v.nextPmi ? WS.dateShort(v.nextPmi) : v.noPmi ? 'Not inspected here' : '-') + '</b>' + (p ? pill(p.short, p.cls) : '') + '</div>' +
@@ -1045,6 +1045,9 @@
       '<div class="muted sm" style="margin-top:8px">Make and model</div><div class="b">' + esc(((v.make || '') + ' ' + (v.model || '')).trim() + (v.year ? ' (' + v.year + ')' : '')) + '</div>' +
       '<div class="muted sm" style="margin-top:8px">Type</div><div class="b">' + esc(v.type) + '</div></div>' +
       '<div><div class="muted sm">VIN</div><div class="b mono">' + esc(v.vin || 'not recorded') + '</div>' +
+      '<div class="muted sm" style="margin-top:8px">Their own number (fleet number)</div><div class="inline" style="gap:6px;flex-wrap:nowrap">' +
+      '<input class="in" id="vfFleet" value="' + esc(v.fleetNo || '') + '" placeholder="Like 78856X" maxlength="40" style="max-width:190px;text-transform:uppercase">' +
+      '<button class="btn alt sm" id="vfFleetSave" type="button">Save</button></div>' +
       '<div class="muted sm" style="margin-top:8px">Odometer</div><div class="b">' + (v.odometer ? v.odometer.toLocaleString('en-GB') + ' km' : 'not recorded') + '</div>' +
       '</div>' +
       '</div>' +
@@ -1096,6 +1099,16 @@
       }, 'wide',
       '<button class="btn alt" id="vBook">Book it in</button>');
     m.querySelectorAll('[data-vjob]').forEach(function (r) { r.onclick = function () { O.jobCard(r.dataset.vjob); }; });
+    if ($('vfFleet')) {
+      var fsave = function () {
+        var nv = $('vfFleet').value.trim().toUpperCase().slice(0, 40);
+        if (nv === String(v.fleetNo || '')) { WS.toast('No change to save.', 'ok'); return; }
+        v.fleetNo = nv; WS.save();
+        WS.toast(nv ? v.reg + ' now shows ' + nv + ' beside it.' : v.reg + ': their number taken off.', 'ok');
+      };
+      $('vfFleetSave').onclick = fsave;
+      $('vfFleet').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); fsave(); } };
+    }
     $('vBook').onclick = function () {
       O.bookinDraft = { op: v.operatorId, veh: v.id, type: 'PMI', est: WS.stdTime('PMI') };
       O.closeModal(); O.go('bookin');

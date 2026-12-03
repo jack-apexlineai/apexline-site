@@ -213,10 +213,10 @@
       overnight(open) +
       (open ? '<div class="card tight" style="border-color:var(--brand);margin-bottom:14px">' +
         '<div class="muted sm">Working on</div>' +
-        '<div class="inline" style="margin-top:4px"><span class="rg" style="font-size:18px;font-weight:800">' + esc((WS.vehicle(open.vehicleId) || {}).reg) + '</span>' +
+        '<div class="inline" style="margin-top:4px"><span class="rg" style="font-size:18px;font-weight:800">' + esc((WS.vehicle(open.vehicleId) || {}).reg) + '</span>' + WS.fleetTag(WS.vehicle(open.vehicleId)) +
         '<span class="bigtimer right" id="hdrTimer" data-start="' + open.clockOns.filter(function (c) { return !c.end; })[0].start + '">00:00:00</span></div></div>' : '') +
       (!open && nextJob(list) ? '<div class="card tight upnext"><div class="muted sm">Up next</div>' +
-        '<div class="inline" style="margin-top:4px"><span class="rg" style="font-size:18px;font-weight:800">' + esc((WS.vehicle(nextJob(list).vehicleId) || {}).reg || nextJob(list).type) + '</span>' +
+        '<div class="inline" style="margin-top:4px"><span class="rg" style="font-size:18px;font-weight:800">' + esc((WS.vehicle(nextJob(list).vehicleId) || {}).reg || nextJob(list).type) + '</span>' + WS.fleetTag(WS.vehicle(nextJob(list).vehicleId)) +
         '<span class="chip">' + esc(nextJob(list).type) + '</span>' +
         '<button class="btn right" id="fNextOn" data-next="' + esc(nextJob(list).id) + '">' + esc(startLabel(nextJob(list))) + '</button></div></div>' : '') +
       (list.length ? list.map(jobRow).join('') : '<div class="card"><div class="empty">Nothing left on your list today.</div></div>') +
@@ -461,7 +461,7 @@
     return '<div class="fjob" data-job="' + j.id + '">' +
       '<div class="r1">' +
       (j._planStart != null ? '<span class="muted sm mono">' + WS.clockHM(j._planStart) + '</span>' : '') +
-      '<span class="rg">' + esc(v.reg || j.type) + '</span>' +
+      '<span class="rg">' + esc(v.reg || j.type) + WS.fleetTag(v) + '</span>' +
       '<span class="chip">' + esc(j.type) + '</span>' +
       (helping(j) ? '<span class="pill go">with ' + esc(((WS.fitter(j.fitterId) || {}).name || 'another tech').split(' ')[0]) + '</span>' : '') +
       (running ? '<span class="timer right" data-start="' + running.start + '">00:00:00</span>' : (h ? '<span class="muted sm right mono">' + WS.hhmm(h) + '</span>' : '<span class="muted sm right mono">' + WS.hrs(p.est) + '</span>')) + '</div>' +
@@ -553,7 +553,7 @@
 
     return '<button class="btn alt sm" id="jBack" style="margin-bottom:14px">← My jobs</button>' +
       '<div class="card">' +
-      '<div class="inline"><span class="rg" style="font-size:22px;font-weight:800">' + esc(v.reg) + '</span>' +
+      '<div class="inline"><span class="rg" style="font-size:22px;font-weight:800">' + esc(v.reg) + WS.fleetTag(v) + '</span>' +
       '<span class="chip">' + esc(j.type) + '</span>' +
       '<span class="pill ' + WS.statusCls(j.status) + ' right">' + esc(WS.statusLabel(j.status)) + '</span></div>' +
       '<div class="muted sm" style="margin-top:5px">' + esc(v.make + ' ' + v.model) + ' · ' + esc(o.name || '') + '</div>' +
@@ -1532,6 +1532,23 @@
     });
     return { red: red, amber: amber };
   };
+  /* tyre pressures in PSI, per tyre, the same layout as the tread (owner's video, 3 Dec: "there should be another one exactly
+     the same as that that should allow us to type in tyre pressures... in PSI"). Kept on each axle as a.psi = { ns: [], os: [] }. */
+  function psiVal(a, s, k) { return a.psi && Array.isArray(a.psi[s]) && a.psi[s][k] != null ? a.psi[s][k] : ''; }
+  function psiRows(i, dis) {
+    function box(ai, s, k, ph) {
+      var d = dis || (i.axles[ai].na ? ' disabled' : ''), val = psiVal(i.axles[ai], s, k);
+      return '<input class="in ax-in" type="number" inputmode="decimal" step="1" min="0" max="200" data-psi="' + ai + '" data-side="' + s + '" data-k="' + k + '" value="' + esc(val) + '" placeholder="' + ph + '" aria-label="Axle ' + (ai + 1) + ' ' + s.toUpperCase() + ' ' + ph + ' tyre pressure PSI"' + d + '>';
+    }
+    function side(a, ai, s) {
+      if (a.t !== 'twin') return box(ai, s, 0, 'PSI');
+      return s === 'ns' ? box(ai, s, 0, 'out') + '<span class="ax-sl">/</span>' + box(ai, s, 1, 'in') : box(ai, s, 0, 'in') + '<span class="ax-sl">/</span>' + box(ai, s, 1, 'out');
+    }
+    return '<h3 style="margin:14px 0 6px">Tyre pressures</h3><div class="ax-grid" id="axPsi"><div class="ax-h"><span></span><span>Nearside (PSI)</span><span>Offside (PSI)</span></div>' +
+      i.axles.map(function (a, ai) {
+        return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b></div><div class="ax-s">' + side(a, ai, 'ns') + '</div><div class="ax-s">' + side(a, ai, 'os') + '</div></div>';
+      }).join('') + '</div>';
+  }
   function axleRows(i, locked) {
     var dis = locked ? ' disabled' : '';
     function box(ai, side, k, val, ph) {
@@ -1560,6 +1577,7 @@
       i.axles.map(function (a, ai) {
         return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b></div><div class="ax-s">' + pad(ai, 'pns', a.pns) + '</div><div class="ax-s">' + pad(ai, 'pos', a.pos) + '</div></div>';
       }).join('') + '</div>' +
+      psiRows(i, dis) +
       (locked ? '' : '<div class="inline" style="gap:8px;margin-top:10px"><button type="button" class="btn alt sm" id="axAdd">+ Add axle</button>' +
         (i.axles.length > 1 ? '<button type="button" class="btn alt sm" id="axDel">Remove last axle</button>' : '') + '</div>') +
       '<div class="hint" style="margin-top:8px">Tread under 1mm is red (below the legal minimum), under 3mm amber. Pads under 2mm red, under 3mm amber. Replaced a red one? Type the new depth over it; the report shows old to new.</div>' +
@@ -1576,7 +1594,7 @@
   function axleCard(i, v, locked) {
     if (!i.axles) i.axles = WS.axleDefault(v).map(WS.axleBlank);
     var f = WS.axleFlags(i.axles);
-    return '<div class="card"><div class="inline"><h2>Tyre depths and brake pads</h2>' +
+    return '<div class="card"><div class="inline"><h2>Tyre depths, pressures and brake pads</h2>' +
       (f.red ? '<span class="pill bad right">' + f.red + ' below the limit</span>' : f.amber ? '<span class="pill warn right">' + f.amber + ' getting low</span>' : '') + '</div>' +
       '<div id="axBox" style="margin-top:8px">' + axleRows(i, locked) + '</div></div>';
   }
@@ -1605,10 +1623,22 @@
           save('Axle ' + (+el.dataset.ax + 1) + (el.dataset.pad ? ' brake pad ' : ' tread ') + (el.dataset.pad ? (el.dataset.pad === 'pns' ? 'NS' : 'OS') : el.dataset.side.toUpperCase()) + ' ' + (v === '' ? 'cleared' : v + 'mm'));
         };
       });
+      box.querySelectorAll('[data-psi]').forEach(function (el) {
+        el.onchange = function () {
+          var a = i.axles[+el.dataset.psi], s = el.dataset.side, k = +el.dataset.k, raw = String(el.value).trim(), num = Number(raw), was = psiVal(a, s, k);
+          if (raw !== '' && (isNaN(num) || num < 0 || num > 200)) { WS.toast('Tyre pressures are 0 to 200 PSI.', 'bad'); el.value = was; return; }
+          var v = raw === '' ? '' : Math.round(num * 10) / 10;
+          a.psi = a.psi || {}; a.psi[s] = Array.isArray(a.psi[s]) ? a.psi[s] : [];
+          while (a.psi[s].length <= k) a.psi[s].push('');
+          a.psi[s][k] = v;
+          save('Axle ' + (+el.dataset.psi + 1) + ' tyre pressure ' + s.toUpperCase() + (a.t === 'twin' ? (s === 'ns' ? (k ? ' inner' : ' outer') : (k ? ' outer' : ' inner')) : '') + ' ' + (v === '' ? 'cleared' : v + ' PSI'));
+        };
+      });
       box.querySelectorAll('[data-axt]').forEach(function (el) {
         el.onchange = function () {
           var ai = +el.dataset.axt, old = i.axles[ai], n = WS.axleBlank(el.value);
           n.pns = old.pns; n.pos = old.pos; n.na = old.na;
+          if (old.psi) n.psi = { ns: [psiVal(old, 'ns', 0)].concat(n.t === 'twin' ? [psiVal(old, 'ns', 1)] : []), os: [psiVal(old, 'os', 0)].concat(n.t === 'twin' ? [psiVal(old, 'os', 1)] : []) };
           // keep every reading that still has a box (twin to single and back keeps the inner one tucked away)
           n.ns[0] = old.ns[0]; n.os[0] = old.os[0];
           if (n.t === 'twin') { n.ns[1] = old.ns[1] != null ? old.ns[1] : (old.nsIn || ''); n.os[1] = old.os[1] != null ? old.os[1] : (old.osIn || ''); }

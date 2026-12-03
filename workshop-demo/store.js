@@ -905,4 +905,12 @@ WS.nextNo = function (list, floor) {
   return hi + 1;
 };
 
+/* the customer's own number for a vehicle (their fleet number), when it is not just the reg again. Shown small beside the reg. */
+WS.fleetNo = function (v) {
+  var f = v && String(v.fleetNo || '').trim();
+  return f && f.replace(/\s/g, '').toUpperCase() !== String(v.reg || '').replace(/\s/g, '').toUpperCase() ? f : '';
+};
+WS.fleetTag = function (v) { var f = WS.fleetNo(v); return f ? ' <span class="fno">' + WS.esc(f) + '</span>' : ''; };
+if (!document.getElementById('fnoCss')) { var fnoCss = document.createElement('style'); fnoCss.id = 'fnoCss'; fnoCss.textContent = '.fno{font-weight:600;font-size:.78em;color:var(--muted);margin-left:5px;letter-spacing:0;white-space:nowrap}'; document.head.appendChild(fnoCss); }
+
 window.WS = WS;
