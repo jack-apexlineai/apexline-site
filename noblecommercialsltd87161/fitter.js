@@ -169,6 +169,14 @@
       return (a.order || 0) - (b.order || 0);
     });
   }
+  /* a job given to me that is dated an earlier day and not finished (George, 3 Dec: a job put in Hanvir's name, still dated
+     30 Nov from Truckfile, did not show on his tablet): it shows on My day under From an earlier day, so it is never missing */
+  function earlierJobs() {
+    var T = WS.day(0), from = WS.day(-14);
+    return WS.state.jobs.filter(function (j) {
+      return j.fitterId === me.id && j.date && j.date < T && j.date >= from && !/^(done|qc|cancelled|hold)$/.test(j.status || '');
+    }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+  }
   function openJob() {
     var found = null;
     WS.state.jobs.forEach(function (j) {
@@ -205,7 +213,13 @@
         '<button class="btn right" id="fNextOn" data-next="' + esc(nextJob(list).id) + '">' + esc(startLabel(nextJob(list))) + '</button></div></div>' : '') +
       (done.length ? '<h3 style="margin:6px 0 10px" class="muted">Finished today</h3>' + done.map(jobRow).join('') +
         (list.length ? '<h3 style="margin:20px 0 10px" class="muted">Still to do</h3>' : '') : '') +
-      (list.length ? list.map(jobRow).join('') : '<div class="card"><div class="empty">Nothing left on your list today.</div></div>');
+      (list.length ? list.map(jobRow).join('') : '<div class="card"><div class="empty">Nothing left on your list today.</div></div>') +
+      (function () {
+        var e = earlierJobs(); if (!e.length) return '';
+        return '<h3 style="margin:20px 0 6px" class="muted" id="fEarlier">From an earlier day, not finished</h3>' +
+          '<div class="hint" style="margin-bottom:10px">Given to you, but dated ' + e.map(function (j) { return WS.dayName(j.date); }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(', ') + '. Start it as normal.</div>' +
+          e.map(jobRow).join('');
+      })();
   }
 
   /* ---------------- the fitter's day: on site, lunch, waiting on parts, workshop maintenance ---------------- */
