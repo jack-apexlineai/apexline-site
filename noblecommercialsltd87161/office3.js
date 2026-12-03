@@ -700,17 +700,17 @@
           '<div class="tr"><i style="width:' + Math.max(3, byType[t] / maxT * 100) + '%"></i></div>' +
           '<div class="vl">' + byType[t] + ' jobs</div></div>';
       }).join('') + '</div></div>' +
-      '<div class="card"><div class="ch"><h2>Fitter productivity this week</h2></div>' +
+      '<div class="card"><div class="ch"><h2>Fitter productivity this week</h2></div>' + tsBar() +
       '<div class="tablewrap"><table class="tbl"><thead><tr><th>Fitter</th><th class="num">Hours clocked</th>' +
       '<th class="num">Labour sold</th>' + (own ? '<th class="num">Wage cost</th><th class="num">Contribution</th>' : '') + '<th class="num">Recovery</th></tr></thead><tbody>' +
       p.rows.map(function (r) {
         var contrib = r.value - r.cost;
         return '<tr><td>' + esc(r.fitter.name) + '</td>' +
           '<td class="num">' + WS.hrs(r.total) + '</td>' +
-          '<td class="num">' + WS.money(r.value) + '</td>' +
+          '<td class="num">' + WS.payV(WS.money(r.value)) + '</td>' +
           (own ? '<td class="num">' + WS.payV(WS.money(r.cost)) + '</td>' +
           '<td class="num b" style="color:' + (contrib > 0 ? 'var(--ok)' : 'var(--bad)') + '">' + WS.payV(WS.money(contrib)) + '</td>' : '') +
-          '<td class="num">' + pill(r.util + '%', r.util >= 85 ? 'ok' : r.util >= 70 ? 'warn' : 'bad') + '</td></tr>';
+          '<td class="num">' + WS.payV(pill(r.util + '%', r.util >= 85 ? 'ok' : r.util >= 70 ? 'warn' : 'bad')) + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<div class="hint" style="margin-top:10px">' + (own ? 'Contribution is what each fitter brought in after their own wages. It is the number Truckfile and AssetMinder will not show you. Wages are blurred: click one and type your PIN to see them.' : 'Recovery is the clocked time that got sold. Efficiency per fitter is on Money.') + '</div>' +
       '</div>';
@@ -723,9 +723,10 @@
       var byOp = {};
       st.invoices.forEach(function (i) { byOp[i.operatorId] = (byOp[i.operatorId] || 0) + i.net; });
       Object.keys(byOp).forEach(function (k) { rows.push([(WS.operator(k) || {}).name || '', byOp[k]]); });
-      var own = WS.isOwner ? WS.isOwner() : true;
-      rows.push([]); rows.push(own ? ['Fitter', 'Hours (decimal)', 'Labour sold', 'Wage cost', 'Contribution', 'Recovery %'] : ['Fitter', 'Hours (decimal)', 'Labour sold', 'Recovery %']);
-      p.rows.forEach(function (r) { rows.push(own ? [r.fitter.name, r.total, r.value, r.cost, r.value - r.cost, r.util] : [r.fitter.name, r.total, r.value, r.util]); });
+      // the fitters' figures go in only once the owner has shown them with the PIN (George, 3 Dec 11:40: blurred on Lily's too)
+      var own = WS.isOwner ? WS.isOwner() : true, shown = own && WS.payOpen && WS.payOpen();
+      rows.push([]); rows.push(shown ? ['Fitter', 'Hours (decimal)', 'Labour sold', 'Wage cost', 'Contribution', 'Recovery %'] : ['Fitter', 'Hours (decimal)']);
+      p.rows.forEach(function (r) { rows.push(shown ? [r.fitter.name, r.total, r.value, r.cost, r.value - r.cost, r.util] : [r.fitter.name, r.total]); });
       WS.download('workshop-report-' + WS.day(0) + '.csv', WS.csv(rows));
       WS.toast('Report downloaded.', 'ok');
     };
