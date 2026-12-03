@@ -124,7 +124,7 @@
     /* colour like the Truckfile week: green done, amber in progress, red booked or waiting */
     var sc = j.status === 'done' || j.status === 'qc' ? ' st-done' : j.status === 'in_progress' ? ' st-prog' : ' st-wait';
     return '<button type="button" class="vchip bk vwk' + sc + (lock ? ' vlock' : '') + '" data-vdrag="job" data-vjob="' + j.id + '" data-vdate="' + j.date + '" title="' + esc(WS.bookingLine(j) + (lock ? ' · locked: ' + lock : '')) + '">' +
-      '<span class="wk1"><b>' + esc(vehId(v) || j.no) + (v && v.reg && WS.fleetTag ? WS.fleetTag(v) : '') + '</b>' + (time ? '<em>' + esc(time) + '</em>' : '') + '</span>' +
+      '<span class="wk1"><b>' + (v && v.reg && WS.fleetLead ? WS.fleetLead(v) : '') + esc(vehId(v) || j.no) + (v && v.reg && WS.fleetTag ? WS.fleetTag(v) : '') + '</b>' + (time ? '<em>' + esc(time) + '</em>' : '') + '</span>' +
       '<span class="wk2">' + esc(typeOf(j, v)) + '</span>' +
       '<span class="wk3">' + esc(j.no) + (j.orderNo ? ' · Order ' + esc(j.orderNo) : '') + '</span>' +
       '<span class="wk4">' + esc(cust(j.operatorId || (v && v.operatorId))) + '</span>' +
@@ -133,7 +133,7 @@
   function weekDue(x) {
     var bj = bookedFor(x);
     return '<button type="button" class="vchip vwk ' + (x.u || '') + (x.sched ? ' sch' : '') + '" data-vdrag="due" data-vveh="' + x.v.id + '" data-vdate="' + x.date + '" data-vkey="' + (x.key || '') + '" title="' + esc(x.v.reg + ' · ' + x.long + ' due ' + WS.dateUK(x.date) + (x.op ? ' · ' + x.op.name : '')) + '">' +
-      '<span class="wk1"><b>' + esc(vehId(x.v)) + (x.v.reg && WS.fleetTag ? WS.fleetTag(x.v) : '') + '</b></span>' +
+      '<span class="wk1"><b>' + (x.v.reg && WS.fleetLead ? WS.fleetLead(x.v) : '') + esc(vehId(x.v)) + (x.v.reg && WS.fleetTag ? WS.fleetTag(x.v) : '') + '</b></span>' +
       '<span class="wk2">' + esc(x.kind) + ' due</span>' +
       '<span class="wk4">' + esc(x.op ? WS.shortName(x.op.name) : '') + '</span>' +
       '<span class="wk5">' + (bj ? 'Booked ' + esc(bj.no) + ', ' + esc(WS.dayLabel(bj.date)) : 'Not booked') + '</span></button>';

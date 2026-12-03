@@ -138,7 +138,12 @@ var WS = window.WS || {};
   };
   /* shown in the same size and weight as the reg (Lily, 3 Dec 12:42: "I need them ideally as that number... and then the C number
      next to it, because that's how it is on Truckfile") */
-  WS.fleetTag = function (v) { var f = WS.fleetNo(v); return f ? '<span class="fno"> · ' + WS.esc(f) + '</span>' : ''; };
+  /* on a C number trailer their own number goes first and the C number after it, the way the Truckfile planner shows them
+     (3 Dec 13:56: "their number first and then the C number next to it... not with the C number first"). A vehicle with a
+     real reg keeps the reg first and their number after it. */
+  WS.fleetFirst = function (v) { return !!(WS.fleetNo(v) && /^C\d{4,}$/i.test(String(v.reg || '').replace(/\s/g, ''))); };
+  WS.fleetLead = function (v) { return WS.fleetFirst(v) ? '<span class="fno">' + WS.esc(WS.fleetNo(v)) + ' · </span>' : ''; };
+  WS.fleetTag = function (v) { var f = WS.fleetNo(v); return f && !WS.fleetFirst(v) ? '<span class="fno"> · ' + WS.esc(f) + '</span>' : ''; };
   if (!document.getElementById('fnoCss')) { var fc = document.createElement('style'); fc.id = 'fnoCss'; fc.textContent = '.fno{font:inherit;color:inherit;white-space:nowrap}'; document.head.appendChild(fc); }
   /* the parts a job is waiting for (partsdesk.js on the office, the iPad's Waiting on parts): j.partsWait */
   WS.partsWaiting = function (j) { return (j && j.partsWait || []).filter(function (p) { return p.status !== 'arrived'; }); };

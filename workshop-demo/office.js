@@ -214,7 +214,7 @@
     return '<div class="pjob ' + cls + '" data-job="' + j.id + '">' +
       '<div class="t1">' +
       (inPool ? '' : '<span class="tm">' + WS.clockHM(j._planStart) + '</span>') +
-      '<span class="rg">' + esc(v ? v.reg : j.type) + (v ? WS.fleetTag(v) : '') + '</span>' +
+      '<span class="rg">' + (v ? WS.fleetLead(v) : '') + esc(v ? v.reg : j.type) + (v ? WS.fleetTag(v) : '') + '</span>' +
       '<span class="es">' + WS.hrs(j.estHours) + '</span></div>' +
       '<div class="t2">' + (v ? esc(j.type) + (op ? ' · ' + esc(op.name) : '') : 'Internal work') + '</div>' +
       '<div class="t3">' + pill(WS.statusLabel(j.status), WS.statusCls(j.status)) +
@@ -239,7 +239,7 @@
     var j = WS.job(x.jobId), v = WS.vehicle(j.vehicleId);
     return '<div class="pjob sug" data-sug="' + j.id + '">' +
       '<div class="t1"><span class="tm">new</span>' +
-      '<span class="rg">' + esc(v ? v.reg : j.type) + (v ? WS.fleetTag(v) : '') + '</span>' +
+      '<span class="rg">' + (v ? WS.fleetLead(v) : '') + esc(v ? v.reg : j.type) + (v ? WS.fleetTag(v) : '') + '</span>' +
       '<span class="es">' + WS.hrs(j.estHours) + '</span></div>' +
       '<div class="t2">' + esc(j.type) + '</div>' +
       '<div class="why">' + esc(x.reason) + '</div></div>';
@@ -544,7 +544,7 @@
     var fill = Math.min(100, p.est ? (p.actual / (p.est * 1.2)) * 100 : 0);
     var markPos = 100 / 1.2;
     return '<div class="lrow ' + cls + '" data-job="' + j.id + '">' + ic +
-      '<div class="bd"><div class="r1"><span class="rg">' + esc(v ? v.reg : j.type) + (v ? WS.fleetTag(v) : '') + '</span>' +
+      '<div class="bd"><div class="r1"><span class="rg">' + (v ? WS.fleetLead(v) : '') + esc(v ? v.reg : j.type) + (v ? WS.fleetTag(v) : '') + '</span>' +
       '<span class="ty">' + esc(v ? j.type : 'Internal') + '</span></div>' +
       '<div class="r2"><span>' + WS.clockHM(j._planStart || 0) + '</span>' +
       '<span>est <b>' + WS.hrs(p.est) + '</b></span>' +
@@ -597,7 +597,7 @@
     var v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId), f = WS.fitter(j.fitterId);
     var p = WS.jobProgress(j);
     return '<div class="jcard" data-job="' + j.id + '">' +
-      '<div class="r1"><span class="rg">' + esc(v ? v.reg : j.type) + (v ? WS.fleetTag(v) : '') + '</span>' + chip(j.type, 'go') + '</div>' +
+      '<div class="r1"><span class="rg">' + (v ? WS.fleetLead(v) : '') + esc(v ? v.reg : j.type) + (v ? WS.fleetTag(v) : '') + '</span>' + chip(j.type, 'go') + '</div>' +
       '<div class="op">' + esc(o ? o.name : 'Internal') + '</div>' +
       '<div class="r2">' + pill(WS.statusLabel(j.status), WS.statusCls(j.status)) +
       (f ? '<span class="muted sm">' + esc(f.name.split(' ')[0]) + '</span>' : '<span class="muted sm">no fitter</span>') +
@@ -933,7 +933,7 @@
       (list.length ? '<div class="vcards">' + list.map(function (v) {
         var o = WS.operator(v.operatorId), p = WS.dueState(v.nextPmi), a = WS.dueState(v.annualTest);
         return '<button type="button" class="vcard' + (v.vor ? ' vor' : '') + '" data-veh="' + v.id + '">' +
-          '<div class="vc-top"><span class="rl-plate">' + esc(v.reg) + '</span>' + WS.fleetTag(v) + (v.vor ? chip('Off the road', 'bad') : '') + '</div>' +
+          '<div class="vc-top">' + WS.fleetLead(v) + '<span class="rl-plate">' + esc(v.reg) + '</span>' + WS.fleetTag(v) + (v.vor ? chip('Off the road', 'bad') : '') + '</div>' +
           '<div class="vc-mk">' + esc((v.make + ' ' + v.model).trim() || 'Details to check') + '</div>' +
           '<div class="muted sm">' + esc(v.type) + (o ? ' · ' + esc(o.name) : '') + '</div>' +
           '<div class="vc-due"><div><span class="muted sm">Next PMI</span><b>' + (v.nextPmi ? WS.dateShort(v.nextPmi) : v.noPmi ? 'Not inspected here' : '-') + '</b>' + (p ? pill(p.short, p.cls) : '') + '</div>' +

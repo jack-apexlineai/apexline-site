@@ -81,7 +81,7 @@
     function row(x) {
       var j = x.j, e = x.e, v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId || (v && v.operatorId)), f = WS.fitter(j.fitterId);
       var overdue = e && e.status === 'ordered' && e.due && e.due < WS.day(0);
-      return '<tr data-pwrow="' + esc(j.id) + '"><td><span class="reg">' + esc(v ? v.reg : j.no) + (v && WS.fleetTag ? WS.fleetTag(v) : '') + '</span>' +
+      return '<tr data-pwrow="' + esc(j.id) + '"><td><span class="reg">' + (v && WS.fleetLead ? WS.fleetLead(v) : '') + esc(v ? v.reg : j.no) + (v && WS.fleetTag ? WS.fleetTag(v) : '') + '</span>' +
         '<div class="muted sm">' + esc((o ? o.name : '') + (f ? ' · ' + f.name : '')) + '</div></td>' +
         '<td>' + (e ? '<b>' + esc(e.qty + ' x ' + e.name) + '</b>' + (e.partNo ? '<div class="muted sm">' + esc(e.partNo) + '</div>' : '') + (e.note ? '<div class="muted sm">' + esc(e.note) + '</div>' : '')
           : '<span class="muted">Part not named</span><div class="muted sm">' + esc(String(j.notes || '').split('\n').slice(-1)[0] || '') + '</div>') + '</td>' +

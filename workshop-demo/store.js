@@ -924,7 +924,10 @@ WS.fleetNo = function (v) {
   var f = v && String(v.fleetNo || '').trim();
   return f && f.replace(/\s/g, '').toUpperCase() !== String(v.reg || '').replace(/\s/g, '').toUpperCase() ? f : '';
 };
-WS.fleetTag = function (v) { var f = WS.fleetNo(v); return f ? '<span class="fno"> · ' + WS.esc(f) + '</span>' : ''; };
+/* on a C number trailer their own number goes first and the C number after it; a real reg keeps the reg first */
+WS.fleetFirst = function (v) { return !!(WS.fleetNo(v) && /^C\d{4,}$/i.test(String(v.reg || '').replace(/\s/g, ''))); };
+WS.fleetLead = function (v) { return WS.fleetFirst(v) ? '<span class="fno">' + WS.esc(WS.fleetNo(v)) + ' · </span>' : ''; };
+WS.fleetTag = function (v) { var f = WS.fleetNo(v); return f && !WS.fleetFirst(v) ? '<span class="fno"> · ' + WS.esc(f) + '</span>' : ''; };
 if (!document.getElementById('fnoCss')) { var fnoCss = document.createElement('style'); fnoCss.id = 'fnoCss'; fnoCss.textContent = '.fno{font:inherit;color:inherit;white-space:nowrap}'; document.head.appendChild(fnoCss); }
 
 /* the parts a job is waiting for (partsdesk.js on the office, the iPad's Waiting on parts): j.partsWait */

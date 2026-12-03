@@ -358,10 +358,10 @@
       mySoFar() +
       (open ? '<div class="card tight" style="border-color:var(--brand);margin-bottom:14px">' +
         '<div class="muted sm">Working on</div>' +
-        '<div class="inline" style="margin-top:4px"><span class="rg" style="font-size:18px;font-weight:800">' + esc((WS.vehicle(open.vehicleId) || {}).reg) + '</span>' + WS.fleetTag(WS.vehicle(open.vehicleId)) +
+        '<div class="inline" style="margin-top:4px"><span class="rg" style="font-size:18px;font-weight:800">' + WS.fleetLead(WS.vehicle(open.vehicleId)) + esc((WS.vehicle(open.vehicleId) || {}).reg) + '</span>' + WS.fleetTag(WS.vehicle(open.vehicleId)) +
         '<span class="bigtimer right" id="hdrTimer" data-start="' + open.clockOns.filter(function (c) { return !c.end; })[0].start + '">00:00:00</span></div></div>' : '') +
       (!open && nextJob(list) ? '<div class="card tight upnext"><div class="muted sm">Up next</div>' +
-        '<div class="inline" style="margin-top:4px"><span class="rg" style="font-size:18px;font-weight:800">' + esc((WS.vehicle(nextJob(list).vehicleId) || {}).reg || nextJob(list).type) + '</span>' + WS.fleetTag(WS.vehicle(nextJob(list).vehicleId)) +
+        '<div class="inline" style="margin-top:4px"><span class="rg" style="font-size:18px;font-weight:800">' + WS.fleetLead(WS.vehicle(nextJob(list).vehicleId)) + esc((WS.vehicle(nextJob(list).vehicleId) || {}).reg || nextJob(list).type) + '</span>' + WS.fleetTag(WS.vehicle(nextJob(list).vehicleId)) +
         '<span class="chip">' + esc(nextJob(list).type) + '</span>' +
         '<button class="btn right" id="fNextOn" data-next="' + esc(nextJob(list).id) + '">' + esc(startLabel(nextJob(list))) + '</button></div></div>' : '') +
       (list.length ? list.map(jobRow).join('') : '<div class="card"><div class="empty">Nothing left on your list today.</div></div>') +
@@ -606,7 +606,7 @@
     return '<div class="fjob" data-job="' + j.id + '">' +
       '<div class="r1">' +
       (j._planStart != null ? '<span class="muted sm mono">' + WS.clockHM(j._planStart) + '</span>' : '') +
-      '<span class="rg">' + esc(v.reg || j.type) + WS.fleetTag(v) + '</span>' +
+      '<span class="rg">' + WS.fleetLead(v) + esc(v.reg || j.type) + WS.fleetTag(v) + '</span>' +
       '<span class="chip">' + esc(j.type) + '</span>' +
       (helping(j) ? '<span class="pill go">with ' + esc(((WS.fitter(j.fitterId) || {}).name || 'another tech').split(' ')[0]) + '</span>' : '') +
       (function () {   // the part it waits for, then Parts here once the partsman marks it arrived
@@ -705,7 +705,7 @@
 
     return '<button class="btn alt sm" id="jBack" style="margin-bottom:14px">← My jobs</button>' +
       '<div class="card">' +
-      '<div class="inline"><span class="rg" style="font-size:22px;font-weight:800">' + esc(v.reg) + WS.fleetTag(v) + '</span>' +
+      '<div class="inline"><span class="rg" style="font-size:22px;font-weight:800">' + WS.fleetLead(v) + esc(v.reg) + WS.fleetTag(v) + '</span>' +
       '<span class="chip">' + esc(j.type) + '</span>' +
       '<span class="pill ' + WS.statusCls(j.status) + ' right">' + esc(WS.statusLabel(j.status)) + '</span></div>' +
       '<div class="muted sm" style="margin-top:5px">' + esc(v.make + ' ' + v.model) + ' · ' + esc(o.name || '') + '</div>' +
