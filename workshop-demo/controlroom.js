@@ -6,7 +6,7 @@
    kept on the job under `motTest`: { site, when }. Nothing else on a job is changed here. */
 (function () {
   var $ = WS.$, esc = WS.esc, O = WS.O, S = O.SCREENS, W = O.WIRE;
-  var MOT = { 'MOT inspection': 1, 'MOT prep': 1, 'MOT QC': 1 };
+  var MOT = { 'MOT inspection': 1, 'MOT prep': 1, 'MOT QC': 1, 'MOT': 1 };
   var AWAY = { 'Roadside callout': 1, 'Collection / delivery': 1, 'Vehicle swap': 1 };   // never comes through the yard
   var RED = 5;   // days in the yard before a row goes red
 

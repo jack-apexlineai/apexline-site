@@ -202,7 +202,7 @@
       bays: ['Bay 1', 'Bay 2', 'Bay 3', 'Bay 4', 'MOT lane'],
       fitters: [], standardTimes: { 'PMI': 1.5, 'Service': 2, 'Repair': 2, 'Defect': 1, 'MOT prep': 2, 'LOLER': 1, 'Tyres': 0.75,
         'Roadside callout': 2.5, 'Collection / delivery': 1, 'Vehicle swap': 0.75, 'Workshop duties': 1,
-        'MOT inspection': 2, 'MOT QC': 0.5, 'Engine service': 1.5, 'Y service': 1 },
+        'MOT inspection': 2, 'MOT QC': 0.5, 'MOT': 4.5, 'Engine service': 1.5, 'Y service': 1 },
       xero: { connected: false, key: '', tenant: '', tenantName: '', salesAccount: '200', partsAccount: '310', taxType: 'OUTPUT2', autoSend: false, lastSync: '' },
       notify: { sms: false, email: true, whatsapp: false, fromName: 'Noble Commercial Truck Services' },
       erTargets: { pmiOnTime: 95, defectsPerPmi: 2.5, motFirstTime: 90, driverChecks: 95 },

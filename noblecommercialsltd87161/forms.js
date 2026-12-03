@@ -132,8 +132,27 @@ var WS = window.WS || {};
   };
   WS.isTrailer = function (v) { return !!v && (/trailer/i.test(v.class || '') || /trailer/i.test(v.type || '')); };
   /* the sheet for a job: the one picked on the job card, else by job type and whether it is a trailer */
+  /* MOT as ONE job in three steps (George's video, 3 Dec): 1 Pre MOT checks (steam clean, headlight alignment, loaded brake
+     test, tyres), 2 the full MOT inspection with its defects, 3 final checks before it goes to the MOT. Each step is its own
+     sheet on the same job; the next step opens when the one before is signed off (fitter.js). Finished steps are kept in
+     j.motSteps; the step being done is j.inspection; j.motStep is 1, 2 or 3. The old three job types still work as before. */
+  WS.MOT_STEPS = [{ n: 1, name: 'Pre MOT checks', form: 'pre_mot' }, { n: 2, name: 'MOT inspection', form: 'mot' }, { n: 3, name: 'Final checks before the MOT', form: 'mot_qc' }];
+  WS.isMotJob = function (j) { return !!j && j.type === 'MOT'; };
+  /* the step an MOT job is on: as recorded, else from the sheet it already has (a job switched to MOT part way) */
+  WS.motStepOf = function (j) {
+    var n = +(j && j.motStep);
+    if (n >= 1 && n <= 3) return n;
+    var f = j && j.inspection && j.inspection.formId;
+    return f === 'mot_qc' ? 3 : /^mot_/.test(f || '') ? 2 : 1;
+  };
+  WS.motStepForm = function (j, n) {
+    if (n === 1) return WS.form('pre_mot');
+    if (n === 3) return WS.form('mot_qc');
+    return WS.form(WS.isTrailer(WS.vehicle ? WS.vehicle(j.vehicleId) : null) ? 'mot_trailer' : 'mot_hgv');
+  };
   WS.formFor = function (j) {
     if (!j) return null;
+    if (WS.isMotJob(j)) return j.inspection && j.inspection.formId && WS.form(j.inspection.formId) ? WS.form(j.inspection.formId) : WS.motStepForm(j, WS.motStepOf(j));
     if (j.formId) return WS.form(j.formId);
     var pick = (WS.state && WS.state.settings && WS.state.settings.jobForms || {})[j.type];   // Settings > Job types
     if (pick === 'none') return null;
@@ -147,6 +166,7 @@ var WS = window.WS || {};
   if (WS.JOB_TASKS) {
     WS.JOB_TASKS['MOT inspection'] = WS.JOB_TASKS['MOT inspection'] || ['MOT and safety inspection to the sheet', 'Brake test', 'Rectify defects', 'Sign off'];
     WS.JOB_TASKS['MOT QC'] = WS.JOB_TASKS['MOT QC'] || ['Quality check every item', 'Supervisor sign off', 'Present for MOT'];
+    WS.JOB_TASKS['MOT'] = WS.JOB_TASKS['MOT'] || [];   // the three steps are the process: no separate checks
     WS.JOB_TASKS['Engine service'] = WS.JOB_TASKS['Engine service'] || ['Engine service to the sheet', 'Road test'];
     WS.JOB_TASKS['Y service'] = WS.JOB_TASKS['Y service'] || ['Replace diff oil', 'Replace gearbox oil', 'Road test'];
   }

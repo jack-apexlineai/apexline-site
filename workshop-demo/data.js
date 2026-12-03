@@ -141,6 +141,7 @@ WS.PARTS = [
 ];
 
 WS.JOB_TASKS = {
+  'MOT': [],   // the three steps are the process (motforms.js)
   'PMI': ['Safety inspection to DVSA template', 'Brake performance test', 'Record odometer', 'Wheel re torque', 'Raise defects and quote', 'Update maintenance file'],
   'Repair': ['Confirm reported fault', 'Diagnose', 'Carry out repair', 'Road test', 'Clean down and hand back'],
   'Defect': ['Confirm driver defect report', 'Rectify defect', 'Sign off rectification', 'Return to service'],
@@ -199,7 +200,7 @@ WS.seed = function () {
     standardTimes: {
       'PMI': 1.5, 'Service': 2, 'Repair': 2, 'Defect': 1, 'MOT prep': 2, 'LOLER': 1,
       'Tyres': 0.75, 'Roadside callout': 2.5, 'Collection / delivery': 1,
-      'Vehicle swap': 0.75, 'Workshop duties': 1
+      'Vehicle swap': 0.75, 'Workshop duties': 1, 'MOT': 4.5
     },
     sundries: 12.5,   // on every invoice (Settings, Rates)
     overheads: { rent: 3200, utilities: 650, vans: 900, insurance: 420, other: 380 },   // sample monthly overheads for Business
