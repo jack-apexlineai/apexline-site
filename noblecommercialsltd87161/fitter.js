@@ -672,6 +672,7 @@
       if (hit) return;
       var s = (i.sections || []).filter(function (x) { return x.id === t.sec; })[0];
       if (s) hit = s.items.filter(function (x) { return x.name === t.item; })[0] || null;
+      if (hit && t.dk) hit = (hit.more || []).filter(function (d) { return d.id === t.dk; })[0] || null;
     });
     return hit;
   }
@@ -691,13 +692,16 @@
     var filled = sheetFilled(j);
     if (i) (j.tasks || []).forEach(function (t) { if (sheetTask(t) && !!t.done !== filled) { t.done = filled; ch = true; } });
     var want = {}, have = {};
-    jobSheets(j).forEach(function (sh) { (sh.sections || []).forEach(function (s) { (s.items || []).forEach(function (it) { if (it.state === 'D' && !want[s.id + '|' + it.name]) want[s.id + '|' + it.name] = { s: s, it: it }; }); }); });
+    jobSheets(j).forEach(function (sh) { (sh.sections || []).forEach(function (s) { (s.items || []).forEach(function (it) {
+      eachDefect(it, function (d, k) { var key = s.id + '|' + it.name + (k ? '|' + d.id : ''); if (!want[key]) want[key] = { s: s, it: it, d: d, k: k }; });
+    }); }); });
     j.tasks = (j.tasks || []).filter(function (t) {
       if (!t.sd) return true;
-      var w = want[t.sec + '|' + t.item];
+      var tk = t.sec + '|' + t.item + (t.dk ? '|' + t.dk : ''), w = want[tk];
       if (w) {
-        have[t.sec + '|' + t.item] = 1;
-        if (w.it.rectBy && w.it.rectAt && !t.done) { t.done = true; t.fix = t.fix || w.it.fix || 'Rectified (on the sheet)'; t.doneBy = t.doneBy || w.it.rectBy; t.doneAt = t.doneAt || clockStamp(); ch = true; }
+        have[tk] = 1;
+        if (w.k) { var nt = w.it.name + (w.d.note ? ': ' + String(w.d.note).split('\n')[0].slice(0, 60) : ' (defect ' + (w.k + 1) + ')'); if (t.text !== nt) { t.text = t.desc = nt; ch = true; } }
+        if (w.d.rectBy && w.d.rectAt && !t.done) { t.done = true; t.fix = t.fix || w.d.fix || 'Rectified (on the sheet)'; t.doneBy = t.doneBy || w.d.rectBy; t.doneAt = t.doneAt || clockStamp(); ch = true; }
         return true;
       }
       if (t.done || (WS.taskHours && WS.taskHours(j, t.id) > 0)) return true;   // time or a write up on it: kept
@@ -706,7 +710,10 @@
     Object.keys(want).forEach(function (k) {
       if (have[k]) return;
       var w = want[k];
-      j.tasks.push({ id: 'sd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text: w.it.name, desc: w.it.name, hours: 0, bd: true, sd: true, sec: w.s.id, item: w.it.name, done: false });
+      var tx = w.k ? w.it.name + (w.d.note ? ': ' + String(w.d.note).split('\n')[0].slice(0, 60) : ' (defect ' + (w.k + 1) + ')') : w.it.name;
+      var nt = { id: 'sd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text: tx, desc: tx, hours: 0, bd: true, sd: true, sec: w.s.id, item: w.it.name, done: false };
+      if (w.k) nt.dk = w.d.id;
+      j.tasks.push(nt);
       ch = true;
     });
     return ch;
@@ -768,7 +775,7 @@
         if (!txt) { WS.toast('Write what you did first (or tap the mic and say it).', 'bad'); if (box) box.focus(); return; }
         t.fix = txt.slice(0, 2000); t.done = true; t.doneBy = me.name; t.doneAt = clockStamp();
         setFixDraft(j, tid, null);
-        if (t.sd && j.inspection && !j.inspection.lockedAt) { var si = sheetItem(j, t); if (si && si.state === 'D') { si.rectBy = me.name; si.rectAt = WS.day(0); si.fix = t.fix; } }   // the sheet says rectified, by whom and when
+        if (t.sd && j.inspection && !j.inspection.lockedAt) { var si = sheetItem(j, t); if (si && (si.state === 'D' || t.dk)) { si.rectBy = me.name; si.rectAt = WS.day(0); si.fix = t.fix; } }   // the sheet says rectified, by whom and when
         WS.audit(j, me.name, 'Defect done: ' + (t.desc || t.text) + '. ' + t.fix);
         // the time on this one stops here; a last open defect picks the clock up, else it runs on the job
         var c = (j.clockOns || []).filter(function (x) { return x.fitterId === me.id && !x.end && x.task === tid; })[0];
@@ -1704,19 +1711,8 @@
             (it.state === 'A' ? '<div class="dnote"><textarea class="in" data-note="' + si + '|' + ii + '" placeholder="What to keep an eye on"' + (locked ? ' disabled' : '') + '>' + esc(it.note) + '</textarea>' +
               '<div class="inline" style="margin-top:8px">' + (it.photo ? '<img class="thumb" src="' + it.photo + '" alt="advisory photo">' : '') +
               (locked ? '' : '<label class="btn alt sm">' + (it.photo ? 'Change photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + si + '|' + ii + '" hidden></label>') + '</div></div>' : '') +
-            (it.state === 'D' ? '<div class="dnote">' +
-              '<textarea class="in" data-note="' + si + '|' + ii + '" placeholder="What is wrong"' + (locked ? ' disabled' : '') + '>' + esc(it.note) + '</textarea>' +
-              '<div class="inline" style="margin-top:8px">' +
-              (it.photo ? '<img class="thumb" src="' + it.photo + '" alt="defect photo">' : '') +
-              (locked ? '' : '<label class="btn alt sm">Add photo<input type="file" accept="image/*" capture="environment" data-dph="' + si + '|' + ii + '" hidden></label>') +
-              '</div>' +
-              '<div class="row" style="margin-top:8px">' +
-              '<label class="f" style="margin:0"><span class="lb">Rectified by</span><input class="in" data-rb="' + si + '|' + ii + '" value="' + esc(it.rectBy) + '"' + (locked ? ' disabled' : '') + '></label>' +
-              '<label class="f" style="margin:0"><span class="lb">Date rectified</span><input class="in" type="date" data-ra="' + si + '|' + ii + '" value="' + esc(it.rectAt) + '"' + (locked ? ' disabled' : '') + '></label>' +
-              '</div>' +
-              (it.rectBy && it.rectAt ? '<div class="muted sm" style="margin-top:6px">Rectified by ' + esc(it.rectBy) + ' on ' + esc(WS.dateShort(it.rectAt)) + '</div>'
-                : '<div class="inline" style="margin-top:8px;gap:8px;flex-wrap:wrap"><span class="pill bad">Not rectified yet</span>' + (locked ? '' : '<button type="button" class="btn alt sm" data-rfix="' + si + '|' + ii + '">Rectified now, by me</button>') + '</div>') +
-              '</div>' : '') +
+            (it.state === 'D' ? defBlock(si, ii, it, 0, locked) + (it.more || []).map(function (d, k) { return defBlock(si, ii, d, k + 1, locked); }).join('') +
+              (locked ? '' : '<button type="button" class="btn alt sm" data-dadd="' + si + '|' + ii + '" style="margin-top:8px">+ Add another defect</button>') : '') +
             '</div>';
         }).join('') + (s.id === 'other' && !locked ? '<div class="iitem oadd">' + (s.items.length ? '' : '<div class="muted sm" style="margin-bottom:8px">Anything you checked that is not on the sheet: type it here.</div>') +
           '<div class="inline" style="gap:8px"><input class="in" id="oNew" maxlength="80" placeholder="Type the item, like: tail lift hinge" autocomplete="off">' +
@@ -1916,7 +1912,7 @@
           if (rt.length && !confirm('A tyre reads below 1mm (' + rt.join(', ') + '). Mark tread depth N/A anyway?')) return;
         }
         it.state = p[2];
-        if (p[2] !== 'D') { if (p[2] !== 'A') { it.note = ''; it.photo = ''; } it.rectBy = ''; it.rectAt = ''; }   // an Advisory keeps its note and photo
+        if (p[2] !== 'D') { if (p[2] !== 'A') { it.note = ''; it.photo = ''; } it.rectBy = ''; it.rectAt = ''; delete it.more; }   // an Advisory keeps its note and photo
         // a defect starts NOT rectified: the fitter says who fixed it and when (Rectified now, or type it)
         WS.audit(j, me.name, it.name + ' marked ' + (p[2] === 'S' ? 'serviceable' : p[2] === 'D' ? 'a defect' : p[2] === 'A' ? 'an advisory' : 'not applicable'));
         syncSheetJob(j);
@@ -1926,32 +1922,56 @@
     });
     document.querySelectorAll('[data-note]').forEach(function (t) {
       t.onchange = function () {
-        var p = t.dataset.note.split('|');
-        i.sections[+p[0]].items[+p[1]].note = t.value;
+        defAt(i, t.dataset.note).d.note = t.value;
+        syncSheetJob(j);
         save('Defect note updated');
       };
     });
     document.querySelectorAll('[data-rfix]').forEach(function (b) {
       b.onclick = function () {
-        var p = b.dataset.rfix.split('|'), it = i.sections[+p[0]].items[+p[1]];
-        if (!String(it.note || '').trim()) { WS.toast('Say what was wrong first.', 'bad'); return; }
-        if (!confirm('Confirm ' + it.name + ' is fixed, by you, today?')) return;
-        it.rectBy = me.name; it.rectAt = WS.day(0);
-        save('Defect rectified: ' + it.name); render();
+        var x = defAt(i, b.dataset.rfix), it = x.it, d = x.d, nm = it.name + (x.k ? ' (defect ' + (x.k + 1) + ')' : '');
+        if (!d || !String(d.note || '').trim()) { WS.toast('Say what was wrong first.', 'bad'); return; }
+        if (!confirm('Confirm ' + nm + ' is fixed, by you, today?')) return;
+        d.rectBy = me.name; d.rectAt = WS.day(0);
+        syncSheetJob(j);
+        save('Defect rectified: ' + nm); render();
+      };
+    });
+    document.querySelectorAll('[data-dadd]').forEach(function (b) {
+      b.onclick = function () {
+        var it = defAt(i, b.dataset.dadd).it;
+        it.more = (it.more || []).concat([{ id: 'dx' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), note: '', photo: '', rectBy: '', rectAt: '' }]);
+        syncSheetJob(j);
+        save('Another defect added: ' + it.name); render();
+        setTimeout(function () { var t = document.querySelector('[data-note="' + b.dataset.dadd + '|' + it.more.length + '"]'); if (t) t.focus(); }, 60);
+      };
+    });
+    document.querySelectorAll('[data-ddel]').forEach(function (b) {
+      b.onclick = function () {
+        var x = defAt(i, b.dataset.ddel); if (!x.k || !x.d) return;
+        if ((x.d.note || x.d.photo) && !confirm('Take defect ' + (x.k + 1) + ' off ' + x.it.name + '?')) return;
+        x.it.more.splice(x.k - 1, 1); if (!x.it.more.length) delete x.it.more;
+        syncSheetJob(j);
+        save('Defect ' + (x.k + 1) + ' taken off ' + x.it.name); render();
       };
     });
     document.querySelectorAll('[data-rb]').forEach(function (t) {
-      t.onchange = function () { var p = t.dataset.rb.split('|'); i.sections[+p[0]].items[+p[1]].rectBy = t.value; save('Rectification updated'); };
+      t.onchange = function () { defAt(i, t.dataset.rb).d.rectBy = t.value; syncSheetJob(j); save('Rectification updated'); };
     });
     document.querySelectorAll('[data-ra]').forEach(function (t) {
-      t.onchange = function () { var p = t.dataset.ra.split('|'); i.sections[+p[0]].items[+p[1]].rectAt = t.value; save('Rectification updated'); };
+      t.onchange = function () { defAt(i, t.dataset.ra).d.rectAt = t.value; syncSheetJob(j); save('Rectification updated'); };
     });
     document.querySelectorAll('[data-dph]').forEach(function (inp) {
       inp.onchange = function () {
-        var p = inp.dataset.dph.split('|');
+        var x = defAt(i, inp.dataset.dph);
         readPhoto(inp.files[0], function (url) {
-          var it0 = i.sections[+p[0]].items[+p[1]]; it0.photo = url;
-          save((it0.state === 'A' ? 'Advisory' : 'Defect') + ' photo added: ' + it0.name);
+          // photos live in the job record, which must stay well under the 1MB the live feed carries (2 Dec): a photo that
+          // would take this job past 700KB is refused, and the technician is told why
+          if (JSON.stringify(j).length - String(x.d.photo || '').length + url.length > WS.JOB_PHOTO_LIMIT) {
+            WS.toast('This job already holds as many photos as it can. Take one off, or put it in the notes for the office.', 'bad'); return;
+          }
+          x.d.photo = url;
+          save((x.it.state === 'A' ? 'Advisory' : 'Defect') + ' photo added: ' + x.it.name + (x.k ? ' (defect ' + (x.k + 1) + ')' : ''));
           render();
         });
       };
@@ -2143,7 +2163,7 @@
     if (missing) gaps.push(missing + ' item' + (missing > 1 ? 's are' : ' is') + ' not set yet.');
     if (i.brake && !i.brake.na && (i.brake.service === '' || (brakeMins(i).secondary && i.brake.secondary === '') || i.brake.parking === '') && !i.brake.photo) gaps.push('Put the brake figures in, attach the printout, or tap No brake test on this one (N/A) on the brake card.');
     i.sections.forEach(function (s) { s.items.forEach(function (it) {
-      if (it.state === 'D' && !String(it.note || '').trim()) gaps.push('Say what is wrong on the defect: ' + it.name + '.');
+      if (it.state === 'D' && WS.sheetDefects(it).some(function (x) { return !String(x.d.note || '').trim(); })) eachDefect(it, function (d, k) { if (!String(d.note || '').trim()) gaps.push('Say what is wrong on the defect: ' + it.name + (k ? ' (defect ' + (k + 1) + ')' : '') + '.'); });
       else if (conflict(i, it, it.state)) gaps.push(it.name + ': ' + conflict(i, it, it.state));
     }); });
     if (safetySheet(i)) { var tg = tyreGap(i); if (tg) gaps.push(tg); }
@@ -2151,7 +2171,34 @@
   }
   function sheetGaps(i) { return sheetGapList(i)[0] || ''; }
   /* defects found and not fixed */
-  function openDefects(i) { var o = []; i.sections.forEach(function (s) { s.items.forEach(function (it) { if (it.state === 'D' && !(it.rectBy && it.rectAt)) o.push(it.name); }); }); return o; }
+  /* one defect on a sheet item: the item itself is the first, it.more holds the others, each with its own note, photo and
+     rectified by (Gav, 3 Dec 13:43: "if you have multiple defects in one category you have to just write underneath... if someone
+     comes along and only rectifies one thing, they can't really add their own time to it") */
+  function defBlock(si, ii, d, k, locked) {
+    var key = si + '|' + ii + (k ? '|' + k : '');
+    return '<div class="dnote"' + (k ? ' data-dk="' + key + '" style="border-top:1px dashed var(--line);margin-top:10px;padding-top:10px"' : '') + '>' +
+      (k ? '<div class="inline" style="justify-content:space-between;margin-bottom:6px"><b class="sm">Defect ' + (k + 1) + '</b>' + (locked ? '' : '<button type="button" class="btn alt sm" data-ddel="' + key + '">Take this one off</button>') + '</div>' : '') +
+      '<textarea class="in" data-note="' + key + '" placeholder="What is wrong"' + (locked ? ' disabled' : '') + '>' + esc(d.note) + '</textarea>' +
+      '<div class="inline" style="margin-top:8px">' +
+      (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') +
+      (locked ? '' : '<label class="btn alt sm">' + (d.photo ? 'Change photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + key + '" hidden></label>') +
+      '</div>' +
+      '<div class="row" style="margin-top:8px">' +
+      '<label class="f" style="margin:0"><span class="lb">Rectified by</span><input class="in" data-rb="' + key + '" value="' + esc(d.rectBy) + '"' + (locked ? ' disabled' : '') + '></label>' +
+      '<label class="f" style="margin:0"><span class="lb">Date rectified</span><input class="in" type="date" data-ra="' + key + '" value="' + esc(d.rectAt) + '"' + (locked ? ' disabled' : '') + '></label>' +
+      '</div>' +
+      (d.rectBy && d.rectAt ? '<div class="muted sm" style="margin-top:6px">Rectified by ' + esc(d.rectBy) + ' on ' + esc(WS.dateShort(d.rectAt)) + '</div>'
+        : '<div class="inline" style="margin-top:8px;gap:8px;flex-wrap:wrap"><span class="pill bad">Not rectified yet</span>' + (locked ? '' : '<button type="button" class="btn alt sm" data-rfix="' + key + '">Rectified now, by me</button>') + '</div>') +
+      '</div>';
+  }
+  /* the defect a key points at: si|ii is the item (the first defect), si|ii|k the k+1th */
+  function defAt(i, key) {
+    var p = String(key).split('|'), it = i.sections[+p[0]].items[+p[1]], k = +(p[2] || 0);
+    return { it: it, k: k, d: k ? (it.more || [])[k - 1] : it };
+  }
+  function eachDefect(it, fn) { if (it.state !== 'D') return; fn(it, 0); (it.more || []).forEach(function (d, k) { fn(d, k + 1); }); }
+  WS.sheetDefects = function (it) { var o = []; eachDefect(it, function (d, k) { o.push({ d: d, k: k }); }); return o; };
+  function openDefects(i) { var o = []; i.sections.forEach(function (s) { s.items.forEach(function (it) { eachDefect(it, function (d, k) { if (!(d.rectBy && d.rectAt)) o.push(it.name + (k ? ' (defect ' + (k + 1) + ')' : '')); }); }); }); return o; }
   /* tyre and pad readings below the limit, named (Axle 1 NS 0.4mm) */
   function redReadings(i) {
     var out = [];
@@ -2208,7 +2255,7 @@
     ((j.motSteps || []).map(function (x) { return x.inspection; }).concat([i])).forEach(function (sh) {   // an MOT job: every step's defects
       (sh.sections || []).forEach(function (s) {
         s.items.forEach(function (it) {
-          if (it.state === 'D') j.defects.push({ item: it.name, note: it.note, rectBy: it.rectBy, rectAt: it.rectAt, photo: it.photo });
+          eachDefect(it, function (d) { j.defects.push({ item: it.name, note: d.note, rectBy: d.rectBy, rectAt: d.rectAt, photo: d.photo }); });
         });
       });
     });

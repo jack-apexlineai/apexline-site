@@ -155,6 +155,7 @@ var WS = window.WS || {};
     return e;
   };
 
+  WS.JOB_PHOTO_LIMIT = 700000;   // a job record stays well under the 1MB the live feed carries (2 Dec): photos stop at 700KB a job
   WS.isTrailer = function (v) {
     if (!v) return false;
     if (/trailer/i.test(v.class || '') || /trailer/i.test(v.type || '')) return true;

@@ -54,16 +54,20 @@
       (defects ? '<div class="flagbox">' + defects + ' defect' + (defects > 1 ? 's' : '') + ' found and recorded below.</div>' : '') +
       (advis ? '<div class="hint" style="margin-bottom:10px">' + advis + ' advisor' + (advis > 1 ? 'ies' : 'y') + ' noted below.</div>' : '') +
       ins.sections.filter(function (sec) { return sec.items.length; }).map(function (sec) {
-        var bad = sec.items.filter(function (i) { return i.state === 'D'; }).length;
+        var bad = sec.items.reduce(function (n, i) { return n + (i.state === 'D' ? 1 + (i.more || []).length : 0); }, 0);
         return '<div class="isec"><div class="sh">' + esc(sec.name) +
           '<span class="cnt">' + (bad ? bad + ' defect' : 'all serviceable') + '</span></div>' +
           sec.items.map(function (i) {
             return '<div class="iitem"><div class="nm">' + esc(i.name) + '</div>' +
               pill(i.state === 'D' ? 'Defect' : i.state === 'A' ? 'Advisory' : i.state === 'N/A' ? 'N/A' : 'Serviceable', i.state === 'D' ? 'bad' : i.state === 'A' ? 'warn' : i.state === 'N/A' ? '' : 'ok') +
               (i.state === 'A' && (i.note || i.photo) ? '<div class="dnote">' + esc(i.note || '') + (i.photo ? '<div style="margin-top:6px"><img class="thumb" src="' + i.photo + '" alt="advisory photo"></div>' : '') + '</div>' : '') +
-              (i.state === 'D' ? '<div class="dnote"><b>' + esc(i.note) + '</b>' + (i.photo ? '<div style="margin-top:6px"><img class="thumb" src="' + i.photo + '" alt="defect photo"></div>' : '') +
-                (i.rectBy && i.rectAt ? (i.fix ? '<div style="margin-top:4px">' + esc(i.fix) + '</div>' : '') + '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(i.rectBy) + ' on ' + WS.dateUK(i.rectAt) + '</div>'
-                  : '<div style="margin-top:4px;color:var(--bad);font-weight:700">Not rectified: the vehicle was reported off the road</div>') + '</div>' : '') +
+              // every defect under the item, each with its own photo and who rectified it when (3 Dec: several defects per item)
+              (i.state === 'D' ? [i].concat(i.more || []).map(function (d, k) {
+                return '<div class="dnote"' + (k ? ' style="border-top:1px dashed var(--line);margin-top:8px;padding-top:8px"' : '') + '>' + (i.more && i.more.length ? '<div class="muted sm">Defect ' + (k + 1) + '</div>' : '') +
+                  '<b>' + esc(d.note) + '</b>' + (d.photo ? '<div style="margin-top:6px"><img class="thumb" src="' + d.photo + '" alt="defect photo"></div>' : '') +
+                  (d.rectBy && d.rectAt ? (d.fix ? '<div style="margin-top:4px">' + esc(d.fix) + '</div>' : '') + '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(d.rectBy) + ' on ' + WS.dateUK(d.rectAt) + '</div>'
+                    : '<div style="margin-top:4px;color:var(--bad);font-weight:700">Not rectified: the vehicle was reported off the road</div>') + '</div>';
+              }).join('') : '') +
               '</div>';
           }).join('') + '</div>';
       }).join('');
