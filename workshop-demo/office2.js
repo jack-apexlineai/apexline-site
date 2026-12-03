@@ -118,14 +118,16 @@
         }).join('') : '') +
 
       '<h3 style="margin:16px 0 8px">Parts used</h3>' +
-      '<div class="tablewrap"><table class="tbl"><thead><tr><th>Part</th><th class="hide-sm">Number</th><th class="num">Qty</th><th class="num">Cost</th><th class="num">Charged</th>' + (open ? '<th></th>' : '') + '</tr></thead><tbody>' +
+      '<div class="tablewrap" id="jParts"><table class="tbl"><thead><tr><th>Part</th><th class="hide-sm">Number</th><th class="num">Qty</th><th class="num">Cost</th><th class="num">Sell each</th><th class="num">Charged</th>' + (open ? '<th></th>' : '') + '</tr></thead><tbody>' +
       ((j.parts || []).length ? j.parts.map(function (pt, i) {
         var rc = WS.rateFor(j.operatorId);
         return '<tr><td>' + esc(pt.name) + '</td><td class="hide-sm muted sm">' + esc(pt.partNo || '') + '</td>' +
           '<td class="num">' + pt.qty + '</td><td class="num">' + WS.money(pt.cost * pt.qty) + '</td>' +
-          '<td class="num">' + WS.money(pt.cost * pt.qty * (1 + rc.markup / 100)) + '</td>' +
+          (function () { var each = pt.sell != null && pt.sell !== '' && +pt.sell > 0 ? +pt.sell : Math.round(pt.cost * (1 + rc.markup / 100) * 100) / 100;
+            return '<td class="num">' + (open ? '<input class="in" type="number" min="0" step="0.01" data-psell="' + i + '" value="' + each + '" aria-label="Sell each for ' + esc(pt.name) + '" style="width:92px;text-align:right">' : WS.money(each)) + '</td>' +
+              '<td class="num">' + WS.money(Math.round(each * pt.qty * 100) / 100) + '</td>'; })() +
           (open ? '<td class="num"><button class="btn alt sm" data-delpart="' + i + '">Remove</button></td>' : '') + '</tr>';
-      }).join('') : '<tr><td colspan="6">' + empty('No parts on this job.') + '</td></tr>') +
+      }).join('') : '<tr><td colspan="7">' + empty('No parts on this job.') + '</td></tr>') +
       '</tbody></table></div>' +
       (open ? '<div style="margin-top:10px"><button class="btn alt sm" id="jAddPart">Add a part</button></div>' : '') +
 
@@ -155,6 +157,7 @@
 
     var actions = '';
     if (j.inspection || j.type === 'PMI') actions += '<button class="btn alt" id="jSheet">Inspection sheet</button>';
+    if (open) actions += '<button class="btn alt" id="jPartFoot">Add a part' + ((j.parts || []).length ? ' (' + j.parts.length + ' on)' : '') + '</button>';
     if (open) actions += '<button class="btn alt" id="jExtra">Extra work found</button>';
     if (j.status === 'qc') actions += '<button class="btn alt" id="jQc">Pass QC</button>';
 
@@ -209,8 +212,19 @@
         WS.audit(j, 'Office', 'Moved to ' + WS.dayName(j.date));
         WS.save(); O.render(); WS.toast('Moved to ' + WS.dayName(j.date) + '.');
       };
-      var ap = $('jAddPart');
+      var ap = $('jAddPart'), apf = $('jPartFoot');
       if (ap) ap.onclick = function () { O.addPart(j, function () { O.closeModal(); O.jobCard(j.id); }); };
+      if (apf) apf.onclick = function () { O.addPart(j, function () { O.closeModal(); O.jobCard(j.id); }); };
+      // the price on the job can be changed (the office sees what will be charged)
+      m.querySelectorAll('[data-psell]').forEach(function (inp) {
+        inp.onchange = function () {
+          var p = j.parts[+inp.dataset.psell], v = parseFloat(inp.value);
+          if (!p || !(v >= 0)) { WS.toast('The price is an amount in pounds.', 'bad'); O.closeModal(); O.jobCard(j.id); return; }
+          p.sell = Math.round(v * 100) / 100;
+          WS.audit(j, (WS.me && WS.me() ? WS.me().first : 'Office'), 'Price of ' + p.name + ' set to ' + WS.money(p.sell) + ' each');
+          WS.save(); WS.toast(p.name + ': ' + WS.money(p.sell) + ' each.', 'ok'); O.closeModal(); O.jobCard(j.id);
+        };
+      });
       m.querySelectorAll('[data-delpart]').forEach(function (b) {
         b.onclick = function () {
           j.parts.splice(parseInt(b.dataset.delpart, 10), 1);

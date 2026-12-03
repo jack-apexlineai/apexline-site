@@ -290,7 +290,7 @@
 
       '<div class="card tight" style="margin-bottom:14px"><input class="in" id="stQ" placeholder="Search part name, number or bin" value="' + esc(O.stockFilter) + '"></div>' +
       '<div class="tablewrap"><table class="tbl"><thead><tr><th>Part</th><th class="hide-sm">Number</th><th class="hide-sm">Bin</th>' +
-      '<th class="num">In stock</th><th class="num hide-sm">Min</th><th class="num">Cost</th><th class="hide-sm">Supplier</th></tr></thead><tbody>' +
+      '<th class="num">In stock</th><th class="num hide-sm">Min</th><th class="num">Cost</th><th class="num">Sell</th><th class="hide-sm">Supplier</th></tr></thead><tbody>' +
       list.map(function (s) {
         var cls = s.qty <= 0 ? 'low' : s.qty <= s.min ? 'warn' : '';
         var sp = WS.supplier(s.supplierId);
@@ -301,6 +301,7 @@
           '<td class="num"><span class="qty ' + cls + '"><b>' + s.qty + '</b></span></td>' +
           '<td class="num hide-sm muted">' + s.min + '</td>' +
           '<td class="num">' + WS.money(s.cost) + '</td>' +
+          '<td class="num">' + (+s.sell > 0 ? WS.money(s.sell) : '<span class="muted sm">cost + markup</span>') + '</td>' +
           '<td class="hide-sm muted sm">' + esc(sp ? sp.name : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   };
@@ -359,7 +360,8 @@
     O.modal(s.name,
       '<div class="row"><label class="f"><span class="lb">In stock</span><input class="in" id="sQty" type="number" value="' + s.qty + '"></label>' +
       '<label class="f"><span class="lb">Minimum</span><input class="in" id="sMin" type="number" value="' + s.min + '"></label>' +
-      '<label class="f"><span class="lb">Cost</span><input class="in" id="sCost" type="number" step="0.01" value="' + s.cost + '"></label></div>' +
+      '<label class="f"><span class="lb">Cost</span><input class="in" id="sCost" type="number" step="0.01" value="' + s.cost + '"></label>' +
+      '<label class="f"><span class="lb">Sell each</span><input class="in" id="sSell" type="number" step="0.01" min="0" value="' + (+s.sell > 0 ? s.sell : '') + '" placeholder="Blank: cost plus markup"></label></div>' +
       '<div class="row"><label class="f"><span class="lb">Bin</span><input class="in" id="sBin" value="' + esc(s.bin) + '"></label>' +
       '<label class="f"><span class="lb">Part number</span><input class="in" id="sNo" value="' + esc(s.partNo) + '"></label>' +
       '<label class="f"><span class="lb">Warranty months</span><input class="in" id="sWar" type="number" value="' + s.warranty + '"></label></div>' +
@@ -368,6 +370,7 @@
         s.qty = parseInt($('sQty').value, 10) || 0;
         s.min = parseInt($('sMin').value, 10) || 0;
         s.cost = parseFloat($('sCost').value) || 0;
+        var sv = parseFloat($('sSell').value); if (sv > 0) s.sell = Math.round(sv * 100) / 100; else delete s.sell;
         s.bin = $('sBin').value; s.partNo = $('sNo').value;
         s.warranty = parseInt($('sWar').value, 10) || 0;
         WS.save(); O.closeModal(); O.render();

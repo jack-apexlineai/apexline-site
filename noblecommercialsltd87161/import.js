@@ -267,7 +267,8 @@
         { key: 'qty', label: 'Quantity', eg: '4', syn: ['qty', 'quantity', 'stock', 'in stock'] },
         { key: 'cost', label: 'Cost each', eg: '118.00', syn: ['cost', 'price', 'unit cost', 'cost each'] },
         { key: 'bin', label: 'Bin', eg: 'B4', syn: ['bin', 'location', 'shelf'] },
-        { key: 'min', label: 'Minimum', eg: '2', syn: ['min', 'minimum', 'reorder level'] }
+        { key: 'min', label: 'Minimum', eg: '2', syn: ['min', 'minimum', 'reorder level'] },
+        { key: 'supplier', label: 'Supplier', eg: 'Truck Parts Direct', syn: ['supplier', 'vendor', 'supplied by'] }
       ],
       check: function (v, c) {
         var key = (v.partNo || v.name).toLowerCase();
@@ -281,7 +282,8 @@
           var v = it.v, ex = v.partNo ? s.stock.filter(function (x) { return x.partNo === v.partNo; })[0] : null;
           if (ex) { ex.qty += num(v.qty); return; }
           s.stock.push({ id: WS.newId('p'), name: v.name, partNo: v.partNo || '', bin: v.bin || '', qty: num(v.qty), min: num(v.min) || 1,
-            cost: num(v.cost), warranty: 12, supplierId: (s.suppliers[1] || s.suppliers[0] || {}).id || '', onOrder: 0 });
+            // the supplier named on the row, matched by name; none named or no match: blank (it used to give every part the second supplier on the list)
+            cost: num(v.cost), warranty: 12, supplierId: (function (n) { n = String(n || '').trim().toLowerCase(); var h = n && (s.suppliers || []).filter(function (x) { return String(x.name || '').trim().toLowerCase() === n; })[0]; return h ? h.id : ''; })(v.supplier), onOrder: 0 });
         });
         WS.save();
         return '';

@@ -95,7 +95,7 @@
       (w.parts || []).forEach(function (p, k) {
         if (!p || !(p.desc || p.partNo)) return;
         var s = stockMatch(p);
-        out.push({ key: 'work:' + w.id + ':' + k, name: (p.desc || p.partNo) + (WS.partUnitName(p.unit) ? ' (' + WS.partUnitName(p.unit) + ')' : ''), partNo: p.partNo || '', qty: parseFloat(p.qty) || 1, cost: s ? +s.cost : '', sell: s ? r2(s.cost * (1 + mk / 100)) : '', on: true });
+        out.push({ key: 'work:' + w.id + ':' + k, name: (p.desc || p.partNo) + (WS.partUnitName(p.unit) ? ' (' + WS.partUnitName(p.unit) + ')' : ''), partNo: p.partNo || '', qty: parseFloat(p.qty) || 1, cost: s ? +s.cost : '', sell: s ? (+s.sell > 0 ? r2(+s.sell) : r2(s.cost * (1 + mk / 100))) : '', on: true });
       });
     });
     return out;
@@ -258,7 +258,7 @@
     var words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return [];
     var hit = function (txt) { txt = txt.toLowerCase(); return words.every(function (w) { return txt.indexOf(w) >= 0; }); };
     var out = (WS.state.stock || []).filter(function (s) { return hit((s.name || '') + ' ' + (s.partNo || '') + ' ' + (s.supplier || '')); })
-      .map(function (s) { return { kind: 'stock', id: s.id, name: s.name, partNo: s.partNo || '', cost: +s.cost || 0, qty: s.qty, bin: s.bin || '', min: s.min }; });
+      .map(function (s) { return { kind: 'stock', id: s.id, name: s.name, partNo: s.partNo || '', cost: +s.cost || 0, sell: +s.sell > 0 ? +s.sell : 0, qty: +s.qty || 0, bin: s.bin || '', min: s.min }; });
     if (withPrices) (WS.state.prices || []).filter(function (p) { return p.price != null && /other services/i.test(p.section || '') && !/hour/i.test(p.unit || '') && hit(p.name); })
       .forEach(function (p) { out.push({ kind: 'price', id: p.id, name: p.name, partNo: '', sell: +p.price, unit: p.unit || 'each' }); });
     return out.slice(0, 12);
@@ -285,11 +285,13 @@
         var part = { name: name, partNo: $('apNo').value.trim(), qty: qty, cost: cost === '' ? 0 : cost };
         if (cost === '' || (cost === 0 && sell === '')) part.noCost = true;
         if (sell !== '') part.sell = sell;
-        if (picked && picked.kind === 'stock') { var s = WS.stockItem(picked.id); if (s) s.qty = Math.max(0, s.qty - qty); }
+        // off the shelf count when the count has some; a count at 0 or below (wrong today) is left as it is, the part still goes on
+        var none = false;
+        if (picked && picked.kind === 'stock') { var s = WS.stockItem(picked.id); if (s) { if (+s.qty > 0) s.qty = Math.max(0, +s.qty - qty); else none = true; } }
         j.parts = j.parts || []; j.parts.push(part);
         WS.audit(j, 'Office', 'Added ' + qty + ' x ' + name + (sell !== '' ? ' at ' + WS.money(sell) + ' each' : ''));
         WS.save(); O.closeModal();
-        WS.toast(name + ' added' + (picked && picked.kind === 'stock' ? ' and taken out of stock.' : '.'), 'ok');
+        WS.toast(name + ' added' + (picked && picked.kind === 'stock' ? (none ? '. Stock showed none, so the count is left as it is.' : ' and taken out of stock.') : '.'), 'ok');
         if (after) after();
       });
     var list = [];
@@ -297,17 +299,18 @@
       list = WS.partSearch($('apFind').value, true);
       $('apList').innerHTML = list.length ? list.map(function (r, i) {
         return '<button type="button" class="apitem" role="option" data-api="' + i + '"><b>' + esc(r.name) + '</b>' + (r.partNo ? ' <span class="muted">' + esc(r.partNo) + '</span>' : '') +
-          '<span class="muted sm">' + (r.kind === 'stock' ? esc((r.qty > 0 ? r.qty + ' in stock' : 'none in stock') + (r.bin ? ', bin ' + r.bin : '') + ', cost ' + WS.money(r.cost)) : esc('price list, ' + WS.money(r.sell) + (r.unit !== 'each' ? ' a ' + r.unit : ''))) + '</span></button>';
+          '<span class="muted sm">' + (r.kind === 'stock' ? esc((r.qty > 0 ? r.qty + ' in stock' : 'none in stock') + (r.bin ? ', bin ' + r.bin : '') + ', cost ' + WS.money(r.cost) + (r.sell > 0 ? ', sell ' + WS.money(r.sell) : '')) : esc('price list, ' + WS.money(r.sell) + (r.unit !== 'each' ? ' a ' + r.unit : ''))) + '</span></button>';
       }).join('') : String($('apFind').value).trim() ? '<div class="muted sm" style="padding:6px 2px">Nothing in stock or on the price list called that. Fill it in below as a new part.</div>' : '';
       document.querySelectorAll('[data-api]').forEach(function (b) {
         b.onclick = function () {
           var r = list[+b.dataset.api]; picked = r;
           $('apName').value = r.name; $('apNo').value = r.partNo || '';
-          $('apCost').value = r.kind === 'stock' ? r.cost : ''; $('apSell').value = r.kind === 'price' ? r.sell : '';
-          $('apPicked').innerHTML = 'Picked: <b>' + esc(r.name) + '</b>' + (r.kind === 'stock' ? ', from stock.' : ', from the price list.');
+          $('apCost').value = r.kind === 'stock' ? r.cost : ''; $('apSell').value = r.sell > 0 ? r.sell : '';
+          $('apPicked').innerHTML = 'Picked: <b>' + esc(r.name) + '</b>' + (r.kind === 'stock' ? ', from stock' : ', from the price list') +
+            (r.sell > 0 ? '. It goes on the job at <b>' + WS.money(r.sell) + '</b> each.' : r.kind === 'stock' ? '. No sell price: cost plus ' + mk + '%.' : '.');
           var flag = $('apFlag'); flag.innerHTML = '';
           if (r.kind === 'stock') {
-            if (r.qty <= 0) flag.innerHTML = '<div class="flagbox">None in stock. It will go on a purchase order.</div>';
+            if (r.qty <= 0) flag.innerHTML = '<div class="flagbox">Stock shows none of these' + (r.qty < 0 ? ' (the count says ' + r.qty + ')' : '') + '. You can still add it to the job; the count is left as it is.</div>';
             else if (r.qty <= r.min) flag.innerHTML = '<div class="flagbox">Only ' + r.qty + ' left, minimum is ' + r.min + '.</div>';
             var wf = WS.warrantyFlag ? WS.warrantyFlag(j.vehicleId, r.name) : null;
             if (wf) flag.innerHTML += '<div class="note" style="margin-top:8px"><b>Warranty check.</b> One of these was fitted to this vehicle ' + wf.monthsAgo + ' months ago on ' + esc(wf.job.no) + ', inside the ' + wf.warranty + ' month warranty. Claim it before you charge for it.</div>';

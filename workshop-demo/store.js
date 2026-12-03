@@ -494,7 +494,8 @@ WS.quoteJob = function (job) {
   var hours = Math.round(WS.hoursOn(job) * 100) / 100;
   var labour = Math.round(hours * rc.rate * 100) / 100;
   var partsNet = 0;
-  (job.parts || []).forEach(function (p) { partsNet += Math.round(Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100 * p.qty * 100) / 100; });
+  // a part's own sell price when it has one (from stock, or changed on the job), otherwise cost plus the customer's markup
+  (job.parts || []).forEach(function (p) { var each = p.sell != null && p.sell !== '' && +p.sell > 0 ? +p.sell : Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100; partsNet += Math.round(each * p.qty * 100) / 100; });
   partsNet = Math.round(partsNet * 100) / 100;
   var gross = Math.round((labour + partsNet) * 100) / 100;
   var discount = Math.round(gross * rc.discount) / 100;
@@ -578,7 +579,8 @@ WS.payroll = function (weekOffset) {
 
 /* ---------- stock ---------- */
 WS.lowStock = function () {
-  return WS.state.stock.filter(function (s) { return s.qty + s.onOrder <= s.min; });
+  // a minimum of 0 means none set (a part loaded with no reorder level is never shown as low), so it is never low
+  return WS.state.stock.filter(function (s) { return +s.min > 0 && (+s.qty || 0) + (+s.onOrder || 0) <= +s.min; });
 };
 WS.takeStock = function (name, qty) {
   var s = WS.stockByName(name);
