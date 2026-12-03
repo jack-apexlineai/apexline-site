@@ -841,6 +841,22 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
       !!(window.WS && WS.O && WS.O.dragging) || !!(window.WS && WS.fitterBusy && WS.fitterBusy()) || !navigator.onLine;
   }
   U.busy = busy;
+  /* Tapping the button in the middle of something would throw away whatever was half done (Jack, 3 Dec: "if a technician's
+     on a job and he updates it, will it crash out of the job?"). So the button only shows when nothing would be lost: not
+     inside a job on the fitter app, not with a form half filled in, a box open, something still waiting to send, a drag
+     under way, or no signal. A cursor resting in an empty box does not hide it, so a screen left on one page can still be
+     brought up to date. */
+  function unsafe() {
+    return dirty() || !!document.querySelector('.mask, .vmodal:not([hidden])') || !!(NB.outbox && NB.outbox.length) ||
+      !!(window.WS && WS.O && WS.O.dragging) || !!(window.WS && WS.fitterBusy && WS.fitterBusy()) || !navigator.onLine;
+  }
+  U.unsafe = unsafe;
+  U.showBar = function () {
+    if (!U.ready) return;
+    if (!document.getElementById('nbUpd')) bar();
+    var el = document.getElementById('nbUpd');
+    if (el) el.style.display = unsafe() ? 'none' : '';
+  };
   function held() { try { return Date.now() - (+localStorage.getItem(U.KEY) || 0) < U.HOLD; } catch (e) { return false; } }
   function go() {
     try { localStorage.setItem(U.KEY, String(Date.now())); } catch (e) { }
@@ -853,11 +869,13 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
     b.id = 'nbUpd'; b.type = 'button'; b.textContent = 'New version ready. Tap to update.';
     b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:9998;background:#0f766e;color:#fff;border:0;border-radius:999px;padding:11px 18px;font:700 14px/1.2 inherit;box-shadow:0 10px 30px rgba(0,0,0,.35);cursor:pointer;max-width:92vw;white-space:nowrap';
     b.onclick = function () {
+      if (unsafe()) { U.showBar(); return; }   // something started since it was drawn: not now
       // asked for by hand: send anything waiting first, then reload
       var p = NB.outbox && NB.outbox.length && NB.flush ? Promise.resolve(NB.flush()).catch(function () { }) : Promise.resolve();
       p.then(function () { setTimeout(U.reload, NB.outbox && NB.outbox.length ? 1500 : 0); });
     };
     document.body.appendChild(b);
+    b.style.display = unsafe() ? 'none' : '';
   }
   /* reload by itself only when nobody is in the middle of anything */
   U.tryApply = function (cameBack) {
@@ -879,15 +897,16 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
         return true;
       }).catch(function () { return false; });
   };
-  ['pointerdown', 'keydown', 'input'].forEach(function (ev) { document.addEventListener(ev, function () { U.act = Date.now(); }, true); });
+  ['pointerdown', 'keydown', 'input'].forEach(function (ev) { document.addEventListener(ev, function () { U.act = Date.now(); if (U.ready) { clearTimeout(U.barT); U.barT = setTimeout(U.showBar, 300); } }, true); });
+  ['online', 'offline'].forEach(function (ev) { window.addEventListener(ev, function () { U.showBar(); }); });
   ['input', 'change'].forEach(function (ev) { document.addEventListener(ev, function () { U.typed = Date.now(); }, true); });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
-    if (U.ready) { U.tryApply(true); return; }
+    if (U.ready) { U.showBar(); U.tryApply(true); return; }
     U.check();
   });
   window.addEventListener('online', function () { U.check(); });
-  function tick() { if (U.ready) U.tryApply(false); else U.check(); }
+  function tick() { if (U.ready) { U.showBar(); U.tryApply(false); } else U.check(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load); else load();
   U.timer = setInterval(tick, 20000);   // cheap: it only fetches every EVERY, the rest is the idle check
   var lastFetch = 0, check0 = U.check;
