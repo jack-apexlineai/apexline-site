@@ -671,6 +671,7 @@
           '<div class="inline" style="gap:8px;flex-wrap:wrap"><b class="dfix-n">' + esc(t.desc || t.text) + '</b>' +
           (on ? '<span class="pill go">on this one now</span>' : '') + (t.done ? '<span class="pill ok right">done</span>' : '') + '</div>' +
           (t.sd ? '<div class="muted sm" style="margin-top:2px">Found on the sheet' + (si && si.note ? ': ' + esc(si.note) : '') + '</div>' : '') +
+          (t.detail ? '<div class="muted sm" style="margin-top:2px">' + esc(t.detail) + '</div>' : '') +   // work added in the office: what they can see
           '<div class="muted sm" style="margin-top:3px">' + (+t.hours > 0 ? 'Booked ' + esc(WS.dur(+t.hours)) + ' · ' : '') + 'clocked on it ' + '<span ' + (on ? 'data-tdef="' + t.id + '"' : '') + '>' + WS.hhmm(hrs) + '</span></div>' +
           (t.done
             ? '<div class="dfix-w">' + esc(t.fix || '') + '</div><div class="muted sm">' + esc((t.doneBy || '') + (t.doneAt ? ', ' + WS.dateShort(String(t.doneAt).slice(0, 10)) + ' ' + String(t.doneAt).slice(11, 16) : '')) + '</div>' +
