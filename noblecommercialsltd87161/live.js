@@ -298,12 +298,15 @@
     saveT = setTimeout(function () { kset('state', WS.state); kset('me', NB.me); }, 400);
   }
 
-  var flushing = false, flushAgain = false, refusedShown = {}, flushAt = 0, flushGen = 0;
+  var flushing = false, flushAgain = false, refusedShown = {}, flushAt = 0, flushGen = 0, heldShown = 0;
+  /* the database said no because this sign in may not change it (row level security), or a job with work is never deleted */
+  NB.isRefusal = function (err) { return /row-level security|\brls\b|never deleted|not allowed|permission denied/i.test(String(err || '')); };
   NB.flush = function () {
     if (!NB.me || !NB.outbox.length) { paintQueue(); return Promise.resolve(); }
     if (flushing) { flushAgain = true; return Promise.resolve(); }
     flushing = true; flushAt = Date.now();
     var gen = ++flushGen;   // a send restarted by Refresh: the old one's late answer does not touch the new one's state
+    var held = 0;
     // anything this sign in may not change is dropped, not sent to be refused
     NB.outbox = NB.outbox.filter(function (o) { return o.op === 'delete' || NB.canWrite(o.coll, o.id); });
     rebuildPending();
@@ -317,6 +320,14 @@
       var changed = false;
       (r.data || []).forEach(function (res, i) {
         var op = batch[i];
+        /* Only a real refusal (not allowed to change it) takes a change off the queue. Anything else (the database read
+           only or full, a fault) keeps it on this device to send again: 3 Dec 11:09, a full disk turned the database read
+           only and those saves were dropped as if refused. */
+        if (!res.ok && !NB.isRefusal(res.error)) {
+          delete op.sent; held++;
+          if (!heldShown) { heldShown = 1; console.warn('held', op.coll, op.id, res.error); WS.toast('The system could not save just now. Your change is kept on this device and sends again by itself.', 'bad'); }
+          return;
+        }
         var at = NB.outbox.indexOf(op);
         if (at >= 0) NB.outbox.splice(at, 1);
         if (pending[op.coll + '|' + op.id] === op) delete pending[op.coll + '|' + op.id];
@@ -338,7 +349,9 @@
     }).then(function () {
       if (gen !== flushGen) return;
       flushing = false; paintQueue();
-      if (NB.online && (flushAgain || NB.outbox.length)) { flushAgain = false; setTimeout(NB.flush, 50); }
+      // changes held back by a fault wait for the next try (30 seconds, signal back, Refresh): no tight loop
+      if (NB.online && !held && (flushAgain || NB.outbox.length)) { flushAgain = false; setTimeout(NB.flush, 50); }
+      if (!held) heldShown = 0;
     });
   };
   /* Refresh (George, 3 Dec 11:24: "a refresh button... the boys are saying there's a bit of lag between the office and them"):
@@ -352,7 +365,7 @@
     function done() {
       if (btn) { btn.disabled = false; btn.textContent = 'Refresh'; }
       var n = NB.outbox.length;
-      WS.toast(!NB.online ? 'No signal. Everything is saved on this device and sends when signal is back.' : n ? n + ' still waiting to send. It keeps trying.' : 'Up to date.', NB.online && !n ? 'ok' : 'bad');
+      WS.toast(!NB.online ? 'No signal. Everything is saved on this device and sends when signal is back.' : n ? n + ' still waiting to send. It keeps trying.' : 'Up to date, ' + NB.hhmm(Date.now()) + '.', NB.online && !n ? 'ok' : 'bad');
     }
     return Promise.resolve(NB.flush()).then(function () { return NB.pull(); }).then(done, done);
   };
@@ -479,6 +492,7 @@
       var changed = false;
       rows.forEach(function (r) { if (applyRow(r)) changed = true; });
       moveSince(rows);
+      NB.lastSync = Date.now();
       if (changed) { kset('base', NB.base); kset('ver', NB.ver); notifyScreens(); }
       paintQueue();
     }).catch(function () { NB.online = false; paintQueue(); });
@@ -499,15 +513,40 @@
     }).catch(function () { delete fetching[k]; });
   }
 
+  /* The live feed. If it drops (the database restarting, 3 Dec 11:09 to 11:14, or a long spell with no signal) it is joined
+     again after a few seconds, and on joining again everything missed is fetched straight away, not on the next 30 second
+     catch-up. NB.liveUp says whether the feed is joined. */
+  var everJoined = false, rejoinT = null;
+  NB.REJOIN_MS = 5000;
   function subscribe() {
-    NB.channel = NB.sb.channel('records-live')
+    var ch = NB.sb.channel('records-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'records' }, function (p) {
         var r = p.new && p.new.coll ? p.new : null;
         if (!r) return;
+        NB.lastSync = Date.now();
         if (!r.deleted && (r.data === undefined || r.data === null)) { fetchRow(r.coll, r.id); return; }   // too big for the live feed: read it straight from the database
         if (applyRow(r)) { kset('base', NB.base); kset('since', NB.since); kset('ver', NB.ver); notifyScreens(); }
-      })
-      .subscribe();
+        paintQueue();
+      });
+    NB.channel = ch;
+    ch.subscribe(function (status) {
+      if (ch !== NB.channel) return;   // an old feed being closed
+      if (status === 'SUBSCRIBED') {
+        NB.liveUp = true;
+        if (everJoined) { NB.pull(); NB.flush(); }
+        everJoined = true;
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        NB.liveUp = false;
+        if (NB.signingOut) return;
+        clearTimeout(rejoinT);
+        rejoinT = setTimeout(function () {
+          if (ch !== NB.channel) return;
+          NB.channel = null;
+          try { var rm = NB.sb.removeChannel(ch); if (rm && rm.catch) rm.catch(function () { }); } catch (e) { }
+          subscribe(); NB.pull();
+        }, NB.REJOIN_MS);
+      }
+    });
   }
 
   /* ---------------------------------------------------------------- the screens' storage, pointed here */
@@ -556,10 +595,12 @@
     var n = NB.outbox.length;
     el.classList.toggle('off', !NB.online);
     el.classList.toggle('wait', !!n);
-    t.textContent = n ? n + ' waiting to send' + (NB.online ? '' : ', no signal') : NB.online ? 'Live' : 'No signal, saved on this device';
+    t.textContent = n ? n + ' waiting to send' + (NB.online ? '' : ', no signal') : NB.online ? 'Live' + (NB.lastSync ? ', updated ' + NB.hhmm(NB.lastSync) : '') : 'No signal, saved on this device';
     el.title = n ? 'Saved on this device. It sends as soon as there is signal.' : NB.online ? 'Everything is saved' : 'You can keep working. Changes send when signal comes back.';
   }
   NB.paintQueue = paintQueue;
+  /* the time on the workshop's clock: data.js already puts the device on UK wall clock time */
+  NB.hhmm = function (ms) { var d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 
   /* ---------------------------------------------------------------- sign in */
   function esc(s) { return WS.esc(s); }
