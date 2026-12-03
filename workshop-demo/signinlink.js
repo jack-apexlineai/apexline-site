@@ -1,5 +1,5 @@
 /* Each technician's own sign in link (Jack, 3 Dec). Settings, Team and permissions: Sign in link on each fitter. The link
-   opens the fitter app on "Morning, Gavin" and asks only for his PIN (live.js, myLink), so there is no name box to get
+   opens the fitter app on "Morning, Sam" and asks only for his PIN (live.js, myLink), so there is no name box to get
    wrong. Saved to the iPad's home screen it stays his. It does not stop someone picking up the wrong iPad: only a PIN
    nobody else knows does that. */
 (function () {

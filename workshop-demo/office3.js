@@ -53,20 +53,27 @@
         (ins.retorque.km || 0).toLocaleString('en-GB') + ' km' + (ins.retorque.nm ? ' to ' + ins.retorque.nm + ' Nm' : '') + ' on ' + WS.dateUK(ins.retorque.at) + '.</div>' : '') +
       (defects ? '<div class="flagbox">' + defects + ' defect' + (defects > 1 ? 's' : '') + ' found and recorded below.</div>' : '') +
       ins.sections.filter(function (sec) { return sec.items.length; }).map(function (sec) {
-        var bad = sec.items.filter(function (i) { return i.state === 'D'; }).length;
+        var bad = sec.items.reduce(function (n, i) { return n + (i.state === 'D' ? 1 + (i.more || []).length : 0); }, 0);
         return '<div class="isec"><div class="sh">' + esc(sec.name) +
           '<span class="cnt">' + (bad ? bad + ' defect' : 'all serviceable') + '</span></div>' +
           sec.items.map(function (i) {
             return '<div class="iitem"><div class="nm">' + esc(i.name) + '</div>' +
-              pill(i.state === 'D' ? 'Defect' : i.state === 'N/A' ? 'N/A' : 'Serviceable', i.state === 'D' ? 'bad' : i.state === 'N/A' ? '' : 'ok') +
-              (i.state === 'D' ? '<div class="dnote"><b>' + esc(i.note) + '</b>' +
-                (i.rectBy ? (i.fix ? '<div style="margin-top:4px">' + esc(i.fix) + '</div>' : '') + '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(i.rectBy) + ' on ' + WS.dateUK(i.rectAt) + '</div>' : '') + '</div>' : '') +
+              pill(i.state === 'D' ? 'Defect' : i.state === 'A' ? 'Advisory' : i.state === 'N/A' ? 'N/A' : 'Serviceable', i.state === 'D' ? 'bad' : i.state === 'A' ? 'warn' : i.state === 'N/A' ? '' : 'ok') +
+              (i.state === 'A' && (i.note || i.photo) ? '<div class="dnote">' + esc(i.note || '') + (i.photo ? '<div style="margin-top:6px"><img class="thumb" src="' + i.photo + '" alt="advisory photo"></div>' : '') + '</div>' : '') +
+              // every defect under the item, each with its own photo and who rectified it when (3 Dec: several defects per item)
+              (i.state === 'D' ? [i].concat(i.more || []).map(function (d, k) {
+                return '<div class="dnote"' + (k ? ' style="border-top:1px dashed var(--line);margin-top:8px;padding-top:8px"' : '') + '>' + (i.more && i.more.length ? '<div class="muted sm">Defect ' + (k + 1) + '</div>' : '') +
+                  '<b>' + esc(d.note) + '</b>' + (d.photo || (d.photos || []).length ? '<div style="margin-top:6px">' + (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') + (WS.storePhotoHtml ? WS.storePhotoHtml(d) : '') + '</div>' : '') +
+                  (d.rectBy && d.rectAt ? (d.fix ? '<div style="margin-top:4px">' + esc(d.fix) + '</div>' : '') + '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(d.rectBy) + ' on ' + WS.dateUK(d.rectAt) + '</div>'
+                    : '<div style="margin-top:4px;color:var(--bad);font-weight:700">Not rectified: the vehicle was reported off the road</div>') + '</div>';
+              }).join('') : '') +
               '</div>';
           }).join('') + '</div>';
       }).join('');
     O.modal('Safety inspection · ' + (v ? v.reg : ''), body, null, null, 'wide',
       '<button class="btn alt" id="shPrint">Print</button>');
     $('shPrint').onclick = function () { O.printModal(); };
+    if (WS.fillStorePhotos) WS.fillStorePhotos(document.querySelector('.modal'));
   };
 
   /* ============================ invoices ============================ */
@@ -614,11 +621,17 @@
       tsBar() +
       '<div class="tablewrap scroller"><table class="tbl wkgrid"><thead><tr><th>Fitter</th>' +
       p.days.map(function (d) { return '<th class="num">' + WS.dow3(d) + '<div class="muted sm">' + WS.dateShort(d).slice(0, 2) + '</div></th>'; }).join('') +
-      '<th class="num">Total</th><th class="num">Sold</th><th class="num">Recovery</th></tr></thead><tbody>' +
+      '<th class="num">Total</th><th class="num">Time off</th><th class="num">Sold</th><th class="num">Recovery</th></tr></thead><tbody>' +
       p.rows.map(function (r) {
+        var offT = 0;
         return '<tr><td>' + esc(r.fitter.name) + '<div class="muted sm">' + esc(r.fitter.role) + '</div></td>' +
-          r.days.map(function (h) { return '<td class="num">' + (h ? WS.hrs(h) : '<span class="muted">-</span>') + '</td>'; }).join('') +
+          r.days.map(function (h, di) {
+            // a day off (holiday, sick, other) shows on the day with its paid hours, counted apart from the clock (3 Dec 13:30)
+            var d = p.days[di], oh = WS.offHours ? WS.offHours(r.fitter.id, d) : 0, oe = oh ? WS.timeOff(r.fitter.id, d) : null; offT += oh;
+            return '<td class="num">' + (h ? WS.hrs(h) : oe ? '' : '<span class="muted">-</span>') + (oe ? '<div class="sm b" style="color:var(--warn)" data-toff="' + esc(r.fitter.id + '|' + d) + '">' + esc(oe.kind) + ' ' + WS.hrs(oh) + '</div>' : '') + '</td>';
+          }).join('') +
           '<td class="num b">' + WS.hrs(r.total) + '</td>' +
+          '<td class="num">' + (offT ? WS.hrs(offT) : '<span class="muted">-</span>') + '</td>' +
           '<td class="num">' + WS.payV(WS.money(r.value)) + '</td>' +
           '<td class="num">' + WS.payV(pill(r.util + '%', r.util >= 85 ? 'ok' : r.util >= 70 ? 'warn' : 'bad')) + '</td></tr>';
       }).join('') +
@@ -627,7 +640,7 @@
         var t = p.rows.reduce(function (s, r) { return s + r.days[i]; }, 0);
         return '<td class="num b">' + (t ? WS.hrs(t) : '-') + '</td>';
       }).join('') +
-      '<td class="num b">' + WS.hrs(p.rows.reduce(function (s, r) { return s + r.total; }, 0)) + '</td>' +
+      '<td class="num b">' + WS.hrs(p.rows.reduce(function (s, r) { return s + r.total; }, 0)) + '</td><td></td>' +
       '<td class="num b">' + WS.payV(WS.money(p.rows.reduce(function (s, r) { return s + r.value; }, 0))) + '</td><td></td></tr>' +
       '</tbody></table></div>' +
       '<div class="hint" style="margin-top:10px">Recovery is the share of clocked time that ends up on an invoice. Anything under 70% is time you are paying for and not selling.</div>';
@@ -649,9 +662,11 @@
     $('tExp').onclick = function () {
       // the download carries Sold and Recovery only once the owner has shown them with the PIN
       var p = WS.payroll(O.tsWeek), money = !!(WS.payOpen && WS.payOpen());
-      var rows = [['Fitter', 'Role'].concat(p.days.map(function (d) { return WS.dow3(d) + ' ' + WS.dateShort(d) + ', hours (decimal)'; })).concat(['Total, hours (decimal)']).concat(money ? ['Labour sold', 'Recovery %'] : [])];
+      var rows = [['Fitter', 'Role'].concat(p.days.map(function (d) { return WS.dow3(d) + ' ' + WS.dateShort(d) + ', hours (decimal)'; })).concat(['Total, hours (decimal)', 'Holiday hours', 'Sick hours', 'Other time off hours']).concat(money ? ['Labour sold', 'Recovery %'] : [])];
       p.rows.forEach(function (r) {
-        rows.push([r.fitter.name, r.fitter.role].concat(r.days).concat([r.total]).concat(money ? [r.value, r.util] : []));
+        var off = { Holiday: 0, Sick: 0, Other: 0 };
+        p.days.forEach(function (d) { var oh = WS.offHours ? WS.offHours(r.fitter.id, d) : 0; if (oh) off[WS.timeOff(r.fitter.id, d).kind] = (off[WS.timeOff(r.fitter.id, d).kind] || 0) + oh; });
+        rows.push([r.fitter.name, r.fitter.role].concat(r.days).concat([r.total, off.Holiday, off.Sick, off.Other]).concat(money ? [r.value, r.util] : []));
       });
       WS.download('timesheets-' + p.start + '.csv', WS.csv(rows));
       WS.toast('Timesheets downloaded.', 'ok');

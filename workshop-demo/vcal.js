@@ -146,7 +146,10 @@
     for (var d = w0; d <= w1; d = WS.isoAdd(d, 1)) {
       var list = byDay[d] || [], bk = bookedOn(d), cap = WS.dayCapacity(d);
       h += '<div class="vw-col' + (d === T ? ' today' : '') + (cap.closed ? ' wkend' : '') + '" data-vday="' + d + '"><div class="vw-h"><button type="button" class="vc-dn wk" data-vplan="' + d + '" title="Open in the day planner">' + esc(WS.dayLabel(d)) + '</button>' +
-        '<span>' + (cap.closed ? 'Closed' : WS.dur(cap.free) + ' free') + '</span></div>' +
+        '<span>' + (cap.closed ? 'Closed' : WS.dur(cap.free) + ' free') + '</span>' +
+        // who is off that day (holiday, sick)
+        (cap.closed || !WS.offHours ? '' : (function () { var off = (WS.state.settings.fitters || []).filter(function (f) { return WS.offHours(f.id, d) > 0; });
+          return off.length ? '<span class="muted sm" style="display:block;color:var(--warn)" data-voff="' + d + '">' + esc(off.map(function (f) { return f.name.split(' ')[0]; }).join(', ')) + ' off</span>' : ''; })()) + '</div>' +
         (list.length || bk.length ? bk.slice().sort(function (p, q) { return (startOf(p) || '99').localeCompare(startOf(q) || '99'); }).map(weekJob).join('') +
           list.map(weekDue).join('') : '<div class="vw-none">' + (cust0() ? 'Nothing for ' + esc(cust(cust0())) : 'Nothing due') + '</div>') + '</div>';
     }

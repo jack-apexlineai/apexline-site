@@ -939,6 +939,52 @@ WS.fleetFirst = function (v) {
   var m = WS.ownFirstMode();
   return m === 'all' ? true : m === 'off' ? false : /^C\d{4,}$/i.test(String(v.reg || '').replace(/\s/g, ''));
 };
+  /* more than one photo on a defect: the first stays on the job; every other one goes to the file store and the job keeps
+   only where it is. The demo has no file store, so here they are kept in memory for the visit. */
+WS.DEF_PHOTOS_MAX = 6;
+var dpCache = {};
+WS.storePhotoUrl = function (path) {
+  var c = dpCache[path]; if (c && Date.now() - c.at < 240000) return Promise.resolve(c.url);
+  if (!(window.NB && NB.sb && NB.sb.storage)) return Promise.resolve('');
+  return NB.sb.storage.from('job-docs').createSignedUrl(path, 300).then(function (r) {
+    var u = r && r.data && (r.data.signedUrl || r.data.signedURL) || ''; if (u) dpCache[path] = { url: u, at: Date.now() }; return u;
+  }, function () { return ''; });
+};
+WS.fillStorePhotos = function (root) {
+  ((root || document).querySelectorAll('img[data-dpx]:not([data-dpok])') || []).forEach(function (im) {
+    im.setAttribute('data-dpok', '1');
+  WS.storePhotoUrl(im.dataset.dpx).then(function (u) { if (u) { im.src = u; im.style.cursor = 'zoom-in'; im.onclick = function () { window.open(u, '_blank'); }; } else im.alt = 'photo (needs signal)'; });
+  });
+};
+WS.storePhotoHtml = function (d) { return (d.photos || []).map(function (p) { return '<img class="thumb" data-dpx="' + WS.esc(p.path) + '" alt="defect photo">'; }).join(''); };
+/* a photo as a data URL to the store: resolves with { path } */
+WS.putStorePhoto = function (jobId, dataUrl) {
+  if (!(window.NB && NB.sb && NB.sb.storage)) { var mp = 'mem:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); dpCache[mp] = { url: dataUrl, at: Date.now() + 1e12 }; return Promise.resolve({ path: mp }); }
+  if (navigator && navigator.onLine === false) return Promise.reject(new Error('signal'));
+  var b = atob(String(dataUrl).split(',')[1] || ''), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+  var blob = new Blob([a], { type: 'image/jpeg' });
+  var path = 'jobs/' + String(jobId).replace(/[^A-Za-z0-9._-]+/g, '-') + '/photos/p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.jpg';
+  return NB.sb.storage.from('job-docs').upload(path, blob, { contentType: 'image/jpeg', upsert: false }).then(function (r) {
+    if (r && r.error) throw new Error(r.error.message || 'upload'); dpCache[path] = { url: URL.createObjectURL(blob), at: Date.now() }; return { path: path };
+  });
+};
+WS.JOB_PHOTO_LIMIT = 700000;   // a job keeps its photos small, like the live system
+/* time off (a holiday planner, and so booking knows who is off that day).
+   Kept on the technician: f.timeOff = [{ id, kind: Holiday | Sick | Other, from, to, hours (blank: the whole day), note, by, at }]. */
+WS.TIME_OFF_KINDS = ['Holiday', 'Sick', 'Other'];
+WS.dayHoursOf = function (f) { return +(f && f.dayHours) || +((WS.state.settings || {}).dayHours) || 8; };
+WS.timeOff = function (fid, d) {
+  var f = WS.fitter && WS.fitter(fid); if (!f || !d) return null;
+  return (f.timeOff || []).filter(function (e) { return !e.removed && e.from <= d && d <= (e.to || e.from); })[0] || null;
+};
+WS.offHours = function (fid, d) {
+  var e = WS.timeOff(fid, d); if (!e) return 0;
+  var wd = WS.parse ? WS.parse(d).getDay() : 1; if (wd === 0 || wd === 6) return 0;
+  var full = WS.dayHoursOf(WS.fitter(fid));
+  return +e.hours > 0 ? Math.min(full, +e.hours) : full;
+};
+WS.capOn = function (f, d) { return Math.max(0, WS.dayHoursOf(f) - WS.offHours(f.id, d)); };
+WS.offLabel = function (e) { return e ? e.kind + (+e.hours > 0 ? ' ' + e.hours + 'h' : '') : ''; };
 WS.regText = function (v) { if (!v) return ''; var f = WS.fleetNo(v); return f ? (WS.fleetFirst(v) ? f + ' · ' + (v.reg || '') : (v.reg || '') + ' · ' + f) : (v.reg || v.fleetNo || ''); };
 WS.fleetLead = function (v) { return WS.fleetFirst(v) ? '<span class="fno">' + WS.esc(WS.fleetNo(v)) + ' · </span>' : ''; };
 WS.fleetTag = function (v) { var f = WS.fleetNo(v); return f && !WS.fleetFirst(v) ? '<span class="fno"> · ' + WS.esc(f) + '</span>' : ''; };

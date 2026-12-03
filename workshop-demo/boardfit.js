@@ -167,7 +167,7 @@
       none.map(card).join('') + (none.length ? '' : '<div class="fe">Every job has a fitter.</div>') + '</div>' +
       F.map(function (f) {
         var list = WS.dayPlan(f.id, T).filter(live);
-        var hrs = list.reduce(function (s, j) { return s + (+j.estHours || 0); }, 0), cap = +f.dayHours || WS.state.settings.dayHours || 8;
+        var hrs = list.reduce(function (s, j) { return s + (+j.estHours || 0); }, 0), cap = WS.capOn ? WS.capOn(f, WS.day(0)) : (+f.dayHours || WS.state.settings.dayHours || 8);
         var on = list.filter(function (j) { return (j.clockOns || []).some(function (c) { return c.fitterId === f.id && !c.end; }); })[0];
         return '<div class="bay" data-fit="' + esc(f.id) + '"><div class="bh" data-bfgrip="' + esc(f.id) + '"><div class="t">' + esc(f.name) + '</div>' +
           '<span class="right">' + O.chip(WS.hrs(hrs) + ' of ' + WS.hrs(cap), hrs > cap ? 'bad' : hrs >= cap - 0.5 ? 'warn' : 'ok') + '</span></div>' +

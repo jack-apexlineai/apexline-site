@@ -123,6 +123,9 @@
     var cols = (WS.fitterSort ? WS.fitterSort(st.settings.fitters) : st.settings.fitters).map(function (f) {   // in the order set by dragging a name
       var plan = WS.dayPlan(f.id, d);
       var planned = plan.reduce(function (s2, j) { return s2 + (j.estHours || 0); }, 0);
+      // off that day (holiday, sick): his hours come down, all day off means none
+      var off = WS.timeOff ? WS.timeOff(f.id, d) : null;
+      if (off && WS.offHours(f.id, d) > 0) f = Object.assign(Object.create(f), { dayHours: WS.capOn(f, d), _off: off });
       totalPlanned += planned; totalCap += f.dayHours;
       return { f: f, plan: plan, planned: planned, full: planned >= f.dayHours - 0.25 };
     });
@@ -173,9 +176,9 @@
         return '<div class="fcol' + (c.full ? ' isfull' : '') + '" data-drop="' + c.f.id + '" data-fitter="' + c.f.id + '">' +
           '<div class="fh"><div class="n">' +
           '<div class="av">' + esc(O.initials(c.f.name)) + '</div>' +
-          '<div style="min-width:0"><div class="nm">' + esc(c.f.name) + '</div><div class="ro">' + esc(c.f.role) + '</div>' + (WS.dayPill ? WS.dayPill(c.f) : '') + '</div>' +
+          '<div style="min-width:0"><div class="nm">' + esc(c.f.name) + '</div><div class="ro">' + esc(c.f.role) + '</div>' + (WS.dayPill ? WS.dayPill(c.f, d) : '') + '</div>' +
           '<div class="sp"><div class="hh ' + cls + '">' + WS.hrs(c.planned) + '</div><div class="ro">of ' + c.f.dayHours + 'h</div></div>' +
-          '</div><div class="capr"><div class="cap"><i class="' + barCls + '" style="width:' + Math.min(100, c.planned / c.f.dayHours * 100) + '%"></i></div>' +
+          '</div><div class="capr"><div class="cap"><i class="' + barCls + '" style="width:' + (c.f.dayHours > 0 ? Math.min(100, c.planned / c.f.dayHours * 100) : c.planned ? 100 : 0) + '%"></i></div>' +
           (c.plan.length ? '<button class="clr" data-clear="' + c.f.id + '" title="Take the jobs that have not started off this day">Clear</button>' : '') + '</div></div>' +
           '<div class="fb">' +
           (c.plan.length ? c.plan.map(function (j, i) {
@@ -195,6 +198,7 @@
   function slotsHtml(c) {
     var used = c.plan.length + sugFor(c.f.id).length, left = Math.max(0, SLOTS - used);
     var free = Math.max(0, c.f.dayHours - c.planned), out = '';
+    if (c.f._off && c.f.dayHours <= 0) return '<div class="pslot off" aria-hidden="true"><span>' + esc(c.f._off.kind === 'Holiday' ? 'On holiday' : c.f._off.kind === 'Sick' ? 'Off sick' : 'Off') + '</span></div>';
     for (var k = 0; k < left; k++) {
       out += c.full
         ? '<div class="pslot off" aria-hidden="true"><span>Day full</span></div>'
@@ -261,7 +265,7 @@
 
   function buildSuggestion(day) {
     var stats = WS.fitterStats();
-    var fitters = WS.state.settings.fitters;
+    var fitters = WS.state.settings.fitters.filter(function (f) { return !WS.capOn || WS.capOn(f, day) > 0; });   // nobody off all day
     var load = {};
     fitters.forEach(function (f) { load[f.id] = WS.plannedHours(f.id, day); });
     var pool = WS.unplanned(day).slice().sort(function (a, b) {
@@ -274,7 +278,7 @@
       if (!able.length) able = fitters;
       var scored = able.map(function (f) {
         var rec = WS.record(f.id, j.type, stats);
-        return { f: f, rec: rec, free: Math.round((f.dayHours - load[f.id]) * 100) / 100 };
+        return { f: f, rec: rec, free: Math.round(((WS.capOn ? WS.capOn(f, day) : f.dayHours) - load[f.id]) * 100) / 100 };
       });
       var bySpeed = function (a, b) {
         if (a.rec.known !== b.rec.known) return a.rec.known ? -1 : 1;
@@ -434,6 +438,11 @@
     var j = WS.job(jobId);
     if (!j) return;
     if (j.fitterId === fitterId) return;
+    var offE = fitterId && WS.timeOff ? WS.timeOff(fitterId, day) : null;
+    if (offE && WS.offHours(fitterId, day) > 0) {
+      var fo = WS.fitter(fitterId);
+      if (!window.confirm(fo.name.split(' ')[0] + ' is ' + (offE.kind === 'Holiday' ? 'on holiday' : offE.kind === 'Sick' ? 'off sick' : 'off') + ' on ' + WS.dayName(day) + (+offE.hours > 0 ? ' (' + offE.hours + 'h)' : '') + '. Put the job on him anyway?')) { O.render(); return; }
+    }
     var startedBy = '';
     if (!fitterId && !WS.notStarted(j)) {
       /* a started job can come out of someone's name once nobody is on it (owner's video, 3 Dec: "this job needs to come out

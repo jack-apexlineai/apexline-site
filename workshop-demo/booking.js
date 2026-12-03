@@ -56,7 +56,7 @@
   WS.dayCapacity = function (iso) {
     var wd = WS.parse(iso).getDay(), st = WS.state.settings;
     if (wd === 0 || wd === 6) return { closed: true, cap: 0, used: 0, free: 0 };
-    var cap = st.fitters.reduce(function (s, f) { return s + (f.dayHours || st.dayHours || 8); }, 0);
+    var cap = st.fitters.reduce(function (s, f) { return s + (WS.capOn ? WS.capOn(f, iso) : (f.dayHours || st.dayHours || 8)); }, 0);   // less anyone off that day
     var used = WS.state.jobs.filter(function (j) { return j.date === iso && j.status !== 'cancelled'; })
       .reduce(function (s, j) { return s + (j.estHours || WS.stdTime(j.type)); }, 0);
     return { closed: false, cap: cap, used: Math.round(used * 100) / 100, free: Math.max(0, Math.round((cap - used) * 100) / 100) };
