@@ -34,7 +34,7 @@
         setTimeout(function () { if (view !== 'jobs' || !WS.job(back.jobId)) return; jobId = back.jobId; view = back.view; render(); }, 0);
     } catch (e) { }
     WS.watch();
-    WS.onChange(function () { if (Date.now() - quietAt < 900) return; if ((view === 'jobs' || (view === 'job' && (!vs || vs.stage === 'idle' || vs.stage === 'done'))) && !typing()) render(); });
+    WS.onChange(function () { if (Date.now() - quietAt < 900) return; if ((view === 'jobs' || view === 'hours' || (view === 'job' && (!vs || vs.stage === 'idle' || vs.stage === 'done'))) && !typing()) render(); });
     $('fOut').onclick = signOut;
     setInterval(tick, 1000);
     render();
@@ -59,7 +59,7 @@
 
   /* the phone's swipe back and the browser's Back go up a level: sheet to job card, job card to My jobs */
   var navDepth = 0, navSkip = 0;
-  function depthOf(v) { return v === 'sheet' ? 2 : v === 'job' ? 1 : 0; }
+  function depthOf(v) { return v === 'sheet' ? 2 : v === 'job' || v === 'hours' ? 1 : 0; }
   function syncHistory() {
     if (!me) return;
     var d = depthOf(view);
@@ -90,6 +90,7 @@
     if (view === 'job' && jobId && laterDay(WS.job(jobId))) { v.innerHTML = laterHtml(WS.job(jobId)); wireLater(); }
     else if (view === 'job' && jobId) { v.innerHTML = jobHtml(); wireJob(); }
     else if (view === 'sheet' && jobId) { v.innerHTML = sheetHtml(); wireSheet(); }
+    else if (view === 'hours') { v.innerHTML = hoursHtml(); wireHours(); }
     else { v.innerHTML = jobsHtml(); wireJobs(); }
     tick();
     var where = view + '|' + (jobId || '');
@@ -294,6 +295,59 @@
   function wireLater() {
     $('jBack').onclick = function () { view = 'jobs'; render(); };
   }
+  /* My hours (Lily, 3 Dec 15:03: "a summary for the day for the techs, so that they can see the hours of the day, how many hours
+     they put on each job and what jobs they have done. They want to see it themselves, not the office"). His own figures only,
+     no pay or money: on site, on jobs (the same figure as Timesheets for that day, WS.jobTimeOn), lunch, waiting on parts,
+     maintenance, clinic, other, each job with his time against the standard time, and what he finished. Today or any of the
+     last 14 days, with the week's total on jobs. */
+  var hoursBack = 0;
+  function finishedOn(d) {
+    return WS.state.jobs.filter(function (j) {
+      if (!/^(done|qc)$/.test(j.status || '') || !(j.clockOns || []).some(function (c) { return c.fitterId === me.id; })) return false;
+      return (j.audit || []).some(function (a) { return /^Job marked done/.test(a.what || '') && String(a.at).slice(0, 10) === d && a.who === me.name; });
+    });
+  }
+  function mySoFar() {
+    var d = WS.day(0), f = myFitter(); if (!f || !WS.jobTimeOn) return '';
+    var t = WS.jobTimeOn(me.id, d), sp = WS.daySplit ? WS.daySplit(f, d) : { onSite: 0 }, fin = finishedOn(d).length;
+    return '<div class="card tight" id="fSoFar" role="button" tabindex="0" style="margin-bottom:14px;cursor:pointer"><div class="inline"><div style="min-width:0"><div class="muted sm">My day so far</div>' +
+      '<div class="b">On site ' + WS.hrs(sp.onSite) + ' · on jobs ' + WS.hrs(t.total) + (fin ? ' · ' + fin + ' finished' : '') + '</div></div>' +
+      '<span class="btn alt sm right">My hours</span></div></div>';
+  }
+  function hoursHtml() {
+    var f = myFitter(), d = WS.day(-hoursBack), t = WS.jobTimeOn(me.id, d), sp = WS.daySplit(f, d), fin = finishedOn(d);
+    var opts = '';
+    for (var i = 0; i <= 14; i++) { var dd = WS.day(-i); opts += '<option value="' + i + '"' + (i === hoursBack ? ' selected' : '') + '>' + esc(i === 0 ? 'Today' : i === 1 ? 'Yesterday' : WS.dayLong(dd)) + '</option>'; }
+    // the week this day is in, Monday to Sunday, up to today: the same total as Timesheets for him
+    var wd = (WS.parse(d).getDay() + 6) % 7, wk = 0, wDays = [];
+    for (var k = 0; k < 7; k++) { var back = hoursBack + wd - k; if (back < 0) break; var x = WS.day(-back); wDays.push(x); wk += WS.jobTimeOn(me.id, x).total; }
+    wk = Math.round(wk * 100) / 100;
+    var free = Math.max(0, sp.onSite - sp.lunch - sp.parts - sp.maint - sp.other - sp.clinicFree - t.total);
+    var tile = function (lab, h, id, sub) { return '<div class="card tight" style="margin:0"' + (id ? ' id="' + id + '"' : '') + '><div class="muted sm">' + lab + '</div><div style="font-size:20px;font-weight:800" class="mono">' + WS.hrs(h) + '</div>' + (sub ? '<div class="muted sm">' + sub + '</div>' : '') + '</div>'; };
+    var bits = [['Lunch', sp.lunch], ['Waiting on parts', sp.parts], ['Workshop maintenance', sp.maint], ['Clinic, not on a job', sp.clinicFree], ['Other', sp.other], ['Not on a job or status', free]].filter(function (b) { return b[1] >= 1 / 60; });
+    var jobs = t.jobs.slice().sort(function (a, b) { return b.h - a.h; });
+    return '<button class="btn alt sm" id="hBack" style="margin-bottom:14px">← My jobs</button>' +
+      '<div class="phead" style="margin-bottom:12px"><div><h1>My hours</h1><div class="sub">Your own clock ons. The office sees the same on jobs figure on Timesheets.</div></div></div>' +
+      '<label class="f" style="max-width:320px;margin-bottom:14px"><span class="lb">Day</span><select class="in" id="hDay">' + opts + '</select></label>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px">' +
+      tile('On site', sp.onSite, 'hOnSite', sp.on ? esc(String(sp.on).slice(11, 16)) + ' to ' + (sp.off ? esc(String(sp.off).slice(11, 16)) : hoursBack ? 'not clocked off' : 'now') : 'Not clocked on') +
+      tile('On jobs', t.total, 'hOnJobs', jobs.length + ' job' + (jobs.length === 1 ? '' : 's') + (sp.assist ? ', ' + WS.hrs(sp.assist) + ' assisting' : '')) +
+      '<div class="card tight" style="margin:0" id="hFin"><div class="muted sm">Finished</div><div style="font-size:20px;font-weight:800">' + fin.length + ' job' + (fin.length === 1 ? '' : 's') + '</div></div>' +
+      tile('This week on jobs', wk, 'hWeek', WS.dow3(wDays[0] || d) + ' ' + String(WS.dateShort(wDays[0] || d)).replace(/^0/, '') + ' to ' + (hoursBack + wd - 6 < 0 ? 'today' : WS.dow3(wDays[wDays.length - 1]) + ' ' + String(WS.dateShort(wDays[wDays.length - 1])).replace(/^0/, ''))) +
+      '</div>' +
+      (bits.length ? '<div class="card" id="hBits" style="margin-bottom:14px"><h2>Not on a job</h2>' + bits.map(function (b) { return '<div class="inline" style="padding:7px 0;border-bottom:1px solid var(--line)"><span>' + esc(b[0]) + '</span><b class="mono right">' + WS.hrs(b[1]) + '</b></div>'; }).join('') + '</div>' : '') +
+      '<div class="card" id="hJobs"><h2>Each job</h2>' +
+      (jobs.length ? '<div class="tablewrap"><table class="tbl"><thead><tr><th>Vehicle and job</th><th class="num">Your time</th><th class="num">Standard</th><th></th></tr></thead><tbody>' + jobs.map(function (x) {
+        var j = x.job, v = WS.vehicle(j.vehicleId) || {}, std = j.estHours || WS.stdTime(j.type), h = Math.round(x.h * 100) / 100;
+        var state = fin.indexOf(j) >= 0 ? '<span class="pill ok">Finished</span>' : x.running ? '<span class="pill go">On it now</span>' : '<span class="pill ' + WS.statusCls(j.status) + '">' + esc(WS.statusLabel(j.status)) + '</span>';
+        return '<tr data-hjob="' + esc(j.id) + '"><td><span class="rg">' + esc(v.reg || '') + WS.fleetTag(v) + '</span><div class="muted sm">' + esc(j.type) + ' · job ' + esc(j.no) + '</div></td>' +
+          '<td class="num mono b">' + WS.hrs(h) + (x.assist ? '<div class="muted sm">assisting</div>' : '') + '</td><td class="num mono">' + WS.hrs(std) + '</td><td class="num">' + state + '</td></tr>';
+      }).join('') + '</tbody></table></div>' : '<div class="empty">No time on jobs ' + (hoursBack ? 'that day' : 'yet today') + '.</div>') + '</div>';
+  }
+  function wireHours() {
+    $('hBack').onclick = function () { view = 'jobs'; render(); };
+    $('hDay').onchange = function () { hoursBack = +this.value; render(); };
+  }
   function jobsHtml() {
     if (ahead && Date.now() - aheadAt > 600000) ahead = 0;
     if (ahead > 0) return laterListHtml();
@@ -311,6 +365,7 @@
       myTimeOff() +
       dayCard(open) +
       overnight(open) +
+      mySoFar() +
       (open ? '<div class="card tight" style="border-color:var(--brand);margin-bottom:14px">' +
         '<div class="muted sm">Working on</div>' +
         '<div class="inline" style="margin-top:4px"><span class="rg" style="font-size:18px;font-weight:800">' + esc((WS.vehicle(open.vehicleId) || {}).reg) + '</span>' + WS.fleetTag(WS.vehicle(open.vehicleId)) +
@@ -626,6 +681,7 @@
     wireOvernight();
     wireDay();
     if ($('fMySig')) $('fMySig').onclick = mySignature;
+    if ($('fSoFar')) $('fSoFar').onclick = function () { hoursBack = 0; view = 'hours'; render(); };
     document.querySelectorAll('[data-ahead]').forEach(function (b) { b.onclick = function () { ahead = +b.dataset.ahead; aheadAt = Date.now(); render(); }; });
     var nx = $('fNextOn');
     // the job this button showed, so a double tap never starts it and then the one after

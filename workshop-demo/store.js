@@ -541,25 +541,31 @@ WS.weekStart = function (offset) {
   d.setDate(d.getDate() - dow + (offset || 0) * 7);
   return WS.iso(d);
 };
+/* a technician's time on jobs on a day, counted on the day the work was done (the clock's start), the same rule as Fitter pay,
+   Efficiency and the reports. Timesheets and the technician's own My hours on the iPad both use this, so they match to the
+   minute. Before 3 Dec Timesheets counted a clock on the day the JOB was booked for, so a job booked for
+   30 Nov and worked today showed under 30 Nov. Returns the day's total (rounded as Timesheets rounds a day) and each job. */
+WS.jobTimeOn = function (fitterId, day) {
+  var by = {}, list = [], tot = 0, now = Date.now();
+  (WS.state.jobs || []).forEach(function (j) {
+    (j.clockOns || []).forEach(function (c) {
+      if (c.fitterId !== fitterId || !c.start || String(c.start).slice(0, 10) !== day) return;
+      var s = new Date(c.start).getTime(), e = c.end ? new Date(c.end).getTime() : now;
+      if (!(e > s)) return;
+      var x = (e - s) / 3600000; tot += x;
+      if (!by[j.id]) { by[j.id] = { job: j, h: 0, assist: 0, running: false }; list.push(by[j.id]); }
+      by[j.id].h += x; if (c.assist) by[j.id].assist += x; if (!c.end) by[j.id].running = true;
+    });
+  });
+  return { total: Math.round(tot * 100) / 100, jobs: list };
+};
 WS.payroll = function (weekOffset) {
   var S = WS.state, start = WS.weekStart(weekOffset);
   var days = [];
   for (var i = 0; i < 7; i++) days.push(WS.day(WS.daysBetween(WS.day(0), start) + i));
   var ot = S.settings.overtimeAfter || 8, otx = S.settings.overtimeRate || 1.5;
   var rows = S.settings.fitters.map(function (f) {
-    var perDay = days.map(function (d) {
-      var h = 0;
-      S.jobs.forEach(function (j) {
-        if (j.date !== d) return;
-        (j.clockOns || []).forEach(function (c) {
-          if (c.fitterId !== f.id) return;
-          var s = new Date(c.start).getTime();
-          var e = c.end ? new Date(c.end).getTime() : Date.now();
-          if (e > s) h += (e - s) / 3600000;
-        });
-      });
-      return Math.round(h * 100) / 100;
-    });
+    var perDay = days.map(function (d) { return WS.jobTimeOn(f.id, d).total; });   // on the day the work was done
     var normal = 0, over = 0;
     perDay.forEach(function (h) { normal += Math.min(h, ot); over += Math.max(0, h - ot); });
     normal = Math.round(normal * 100) / 100;
@@ -567,9 +573,8 @@ WS.payroll = function (weekOffset) {
     var cost = Math.round((normal * f.costRate + over * f.costRate * otx) * 100) / 100;
     var sold = 0;
     S.jobs.forEach(function (j) {
-      if (days.indexOf(j.date) < 0) return;
       (j.clockOns || []).forEach(function (c) {
-        if (c.fitterId !== f.id || !c.end) return;
+        if (c.fitterId !== f.id || !c.end || days.indexOf(String(c.start).slice(0, 10)) < 0) return;
         sold += (new Date(c.end) - new Date(c.start)) / 3600000;
       });
     });
