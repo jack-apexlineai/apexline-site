@@ -1728,8 +1728,12 @@
       '</div>' +
       axleCard(i, v, locked) +
 
-      '<div class="card"><h2>Brake performance</h2>' +
-      '<div class="hint" style="margin:6px 0 12px">Recorded at every safety inspection.</div>' +
+      (i.brake.na ? '<div class="card" id="bNaCard"><h2>Brake performance</h2>' +
+      '<div class="flagbox" style="margin-top:8px"><b>No brake test on this one.</b> ' + esc(i.brake.na.reason) +
+      '<div class="muted sm" style="margin-top:4px">' + esc(i.brake.na.by) + ', ' + esc(WS.whenUK(i.brake.na.at)) + '</div></div>' +
+      (locked ? '' : '<button type="button" class="lnk" id="bNaUndo" style="margin-top:8px">A brake test was done after all: put the figures in</button>') + '</div>' : '') +
+      (!i.brake.na ? '<div class="card"><h2>Brake performance</h2>' +
+      '<div class="hint" style="margin:6px 0 12px">Recorded at every safety inspection.' + (locked ? '' : ' <button type="button" class="lnk" id="bNa">No brake test on this one</button>') + '</div>' +
       '<div class="row">' +
       '<label class="f"><span class="lb">Method</span><select class="in" id="bMethod"' + (locked ? ' disabled' : '') + '>' +
       ['Roller brake test', 'Decelerometer', 'EBPMS'].map(function (m) { return '<option' + (i.brake.method === m ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></label>' +
@@ -1746,7 +1750,7 @@
       '<div class="inline" style="margin-top:10px">' +
       (i.brake.photo ? '<img class="thumb" src="' + i.brake.photo + '" alt="brake printout">' : '') +
       (locked ? '' : '<label class="btn alt sm">Attach the printout<input type="file" accept="image/*" capture="environment" id="bPhoto" hidden></label>') +
-      '</div></div>' +
+      '</div></div>' : '') +
 
       '<div class="card"><h2>Wheel re torque</h2>' +
       '<div class="task' + (i.retorque.done ? ' on' : '') + '" id="rtTick"><div class="bx">✓</div>' +
@@ -1904,9 +1908,24 @@
       };
     });
 
-    $('bMethod').onchange = function () { i.brake.method = this.value; save('Brake test updated'); };
-    $('bLaden').onchange = function () { i.brake.laden = this.value; save('Brake test updated'); };
+    /* No brake test on this one (3 Dec): a reason picked or typed, on the sheet and the report with who and when */
+    if ($('bNa')) $('bNa').onclick = function () {
+      var R = ['Brake test done separately, printout to follow', 'Cannot be brake tested here (no rollers or decelerometer for this vehicle)', 'Not part of this inspection: the customer only asked for the checks', 'Vehicle could not be moved or loaded for a test'];
+      sheet('No brake test on this one',
+        '<div class="hint" style="margin-bottom:10px">The sheet can be signed off without brake figures. Say why: it goes on the sheet and the report with your name.</div>' +
+        '<label class="f"><span class="lb">Why</span><select class="in" id="bNaWhy"><option value="">Pick a reason</option>' + R.map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="f"><span class="lb">Or type it</span><input class="in" id="bNaTxt" maxlength="160"></label>', 'No brake test', function () {
+        var why = ($('bNaTxt').value.trim() || $('bNaWhy').value).slice(0, 160);
+        if (!why) { WS.toast('Pick a reason or type one.', 'bad'); return false; }
+        i.brake.na = { reason: why, by: me.name, at: WS.nowStamp() }; delete i.brake.lowReason;
+        save('No brake test on this inspection: ' + why); render();
+      });
+    };
+    if ($('bNaUndo')) $('bNaUndo').onclick = function () { delete i.brake.na; save('Brake test put back on the sheet'); render(); };
+    if ($('bMethod')) $('bMethod').onchange = function () { i.brake.method = this.value; save('Brake test updated'); };
+    if ($('bLaden')) $('bLaden').onchange = function () { i.brake.laden = this.value; save('Brake test updated'); };
     [['bServ', 'service'], ['bSec', 'secondary'], ['bPark', 'parking']].forEach(function (x) {
+      if (!$(x[0])) return;
       $(x[0]).onchange = function () {
         var raw = String(this.value).trim(), n = Number(raw);
         if (raw !== '' && (isNaN(n) || n < 0 || n > 100)) { WS.toast('Brake figures are 0 to 100%.', 'bad'); this.value = i.brake[x[1]]; return; }
@@ -2025,7 +2044,7 @@
     return out;
   }
   function brakeLow(i) {
-    if (!i.brake) return [];
+    if (!i.brake || i.brake.na) return [];
     var m = brakeMins(i), out = [];
     ['service', 'secondary', 'parking'].forEach(function (k) { var v = i.brake[k]; if (v !== '' && v != null && m[k] && +v < m[k]) out.push(k + ' ' + v + '% (minimum ' + m[k] + '%)'); });
     return out;
@@ -2064,7 +2083,7 @@
     var missing = 0;
     i.sections.forEach(function (s) { s.items.forEach(function (it) { if (!it.state) missing++; }); });
     if (missing) gaps.push(missing + ' item' + (missing > 1 ? 's are' : ' is') + ' not set yet.');
-    if (i.brake && (i.brake.service === '' || (brakeMins(i).secondary && i.brake.secondary === '') || i.brake.parking === '') && !i.brake.photo) gaps.push('Put the brake figures in, or attach the printout.');
+    if (i.brake && !i.brake.na && (i.brake.service === '' || (brakeMins(i).secondary && i.brake.secondary === '') || i.brake.parking === '') && !i.brake.photo) gaps.push('Put the brake figures in, or attach the printout.');
     i.sections.forEach(function (s) { s.items.forEach(function (it) {
       if (it.state === 'D' && !String(it.note || '').trim()) gaps.push('Say what is wrong on the defect: ' + it.name + '.');
       else if (conflict(i, it, it.state)) gaps.push(it.name + ': ' + conflict(i, it, it.state));
@@ -2142,7 +2161,7 @@
       nx.setDate(nx.getDate() + (+v.pmiWeeks || 6) * 7);
       if (!isNaN(nx.getTime())) v.nextPmi = WS.iso(nx);
       if (i.header.odometer) v.odometer = +i.header.odometer;
-      v.brakeTest = i.header.date;
+      if (!(i.brake && i.brake.na)) v.brakeTest = i.header.date;   // no brake test on this one: the date is not moved on
     }
     WS.audit(j, me.name, 'Inspection signed off and locked');
     if (WS.isMotJob && WS.isMotJob(j) && WS.motStepOf(j) < 3) {   // an MOT step done: the next step opens, the job carries on
