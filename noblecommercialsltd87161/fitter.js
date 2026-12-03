@@ -158,11 +158,15 @@
   }
 
   /* ---------------- my jobs ---------------- */
+  /* more than one technician on a job (George, 3 Dec: "I've got Ryan working on it, but I also want to get Will working on
+     it"): the office adds them on the job card (j.helpers, fitter ids) and the job shows on their My day too, saying whose it is */
+  function helping(j) { return !!j && j.fitterId !== me.id && (j.helpers || []).indexOf(me.id) >= 0; }
+  function onIt(j) { return j.fitterId === me.id || helping(j); }
   function myJobs() {
     var T = WS.day(0);
     WS.dayPlan(me.id, T);
     return WS.state.jobs.filter(function (j) {
-      return j.date === T && j.fitterId === me.id && j.status !== 'done' && j.status !== 'qc';
+      return j.date === T && onIt(j) && j.status !== 'done' && j.status !== 'qc';
     }).sort(function (a, b) {
       var mine = function (j) { return j.fitterId === me.id ? 0 : 1; };
       if (mine(a) !== mine(b)) return mine(a) - mine(b);
@@ -174,7 +178,7 @@
   function earlierJobs() {
     var T = WS.day(0), from = WS.day(-14);
     return WS.state.jobs.filter(function (j) {
-      return j.fitterId === me.id && j.date && j.date < T && j.date >= from && !/^(done|qc|cancelled|hold)$/.test(j.status || '');
+      return onIt(j) && j.date && j.date < T && j.date >= from && !/^(done|qc|cancelled|hold)$/.test(j.status || '');
     }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
   }
   function openJob() {
@@ -192,7 +196,7 @@
   }
   function jobsHtml() {
     var list = myJobs(), open = openJob();
-    var done = WS.state.jobs.filter(function (j) { return j.date === WS.day(0) && j.fitterId === me.id && (j.status === 'done' || j.status === 'qc'); });
+    var done = WS.state.jobs.filter(function (j) { return j.date === WS.day(0) && onIt(j) && (j.status === 'done' || j.status === 'qc'); });
     var plan = WS.dayPlan(me.id, WS.day(0));
     var planned = plan.reduce(function (s2, j) { return s2 + (j.estHours || 0); }, 0);
     var clocked = plan.reduce(function (s2, j) { return s2 + WS.hoursOn(j); }, 0);
@@ -467,6 +471,7 @@
       (j._planStart != null ? '<span class="muted sm mono">' + WS.clockHM(j._planStart) + '</span>' : '') +
       '<span class="rg">' + esc(v.reg || j.type) + '</span>' +
       '<span class="chip">' + esc(j.type) + '</span>' +
+      (helping(j) ? '<span class="pill go">with ' + esc(((WS.fitter(j.fitterId) || {}).name || 'another tech').split(' ')[0]) + '</span>' : '') +
       (running ? '<span class="muted sm right mono">' + WS.hrs(p.est) + ' allowed</span>' : (h ? '<span class="muted sm right mono">' + WS.hhmm(h) + '</span>' : '<span class="muted sm right mono">' + WS.hrs(p.est) + '</span>')) + '</div>' +
       '<div class="mk">' + esc((v.make || '') + ' ' + (v.model || '')) + (o.name ? ' · ' + esc(o.name) : '') + '</div>' +
       (p.actual ? '<div class="bar" style="margin-top:9px"><i class="' + barCls + '" style="width:' + fill + '%"></i><u style="left:83.3%"></u></div>' +
@@ -475,7 +480,7 @@
       '<div class="r2"><span class="pill ' + (fin ? 'ok' : WS.statusCls(j.status)) + '">' + esc(fin ? 'Complete' : WS.statusLabel(j.status)) + '</span>' +
       (j.bay ? '<span class="muted sm">' + esc(j.bay) + '</span>' : '') +   // bays are optional (Noble does not use them)
       (j.priority === 'high' ? '<span class="chip bad">urgent</span>' : '') +
-      (j.fitterId === me.id ? '' : '<span class="pill">spare job</span>') + '</div></div>';
+      (j.fitterId === me.id || helping(j) ? '' : '<span class="pill">spare job</span>') + '</div></div>';
   }
 
   function nextJob(list) {
@@ -1415,6 +1420,14 @@
   }
 
   function finish(j) {
+    if (helping(j)) {   // helping on someone else's job: Job done is done on it for me; the job stays with them
+      var lead = (WS.fitter(j.fitterId) || {}).name || 'the technician on it';
+      if (!confirm('This is ' + lead + '\'s job. You are done on it: clock off it? ' + lead.split(' ')[0] + ' signs it off.')) return;
+      j.clockOns.forEach(function (c) { if (c.fitterId === me.id && !c.end) c.end = clockStamp(); });
+      WS.audit(j, me.name, 'Done helping on this job');
+      WS.save(); WS.toast('Clocked off. ' + lead.split(' ')[0] + ' signs it off.', 'ok');
+      view = 'jobs'; render(); return;
+    }
     if (WS.formFor(j) && (!j.inspection || !j.inspection.lockedAt)) {
       var mf = myFitter();
       if (j.inspection && !sheetGaps(j.inspection) && mf && mf.sig) {
