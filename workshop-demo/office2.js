@@ -200,7 +200,12 @@
         WS.save(); O.render();
       };
       $('jDate').onchange = function () {
+        var was = j.date;
         j.date = this.value;
+        if (j.dateTo && was && j.date) {   // a job over several days keeps its length, and never ends before it starts
+          j.dateTo = WS.isoAdd(j.dateTo, WS.daysBetween(was, j.date));
+          if (j.dateTo < j.date) j.dateTo = j.date;
+        }
         WS.audit(j, 'Office', 'Moved to ' + WS.dayName(j.date));
         WS.save(); O.render(); WS.toast('Moved to ' + WS.dayName(j.date) + '.');
       };
