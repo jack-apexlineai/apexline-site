@@ -63,7 +63,7 @@
   WS.quoteFileName = function (a) {
     var v = WS.vehicle(a.vehicleId), j = a.jobId ? WS.job(a.jobId) : null, st = WS.state.settings;
     var short = String((WS.shortName ? WS.shortName(st.name || '') : st.name || '') || 'Workshop').split(' ')[0];
-    return (short + ' quote ' + (v ? v.reg : '') + (j ? ' ' + j.no : '')).replace(/[\/\\:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim() + '.pdf';
+    return (short + ' quote ' + (v ? (WS.fleetFirst && WS.fleetFirst(v) ? WS.fleetNo(v) : v.reg) : '') + (j ? ' ' + j.no : '')).replace(/[\/\\:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim() + '.pdf';
   };
   WS.quotePdf = function (a) {
     var st = WS.state.settings, o = WS.operator(a.operatorId) || {}, v = WS.vehicle(a.vehicleId), j = a.jobId ? WS.job(a.jobId) : null, t = WS.approvalTotals(a);
@@ -84,7 +84,7 @@
     // who and what
     d.text(L, d.y, 'For', 8, true); d.text(300, d.y, 'Vehicle', 8, true); d.y -= 13;
     d.text(L, d.y, o.name || '', 11, true);
-    var vtxt = v ? v.reg + (WS.fleetNo && WS.fleetNo(v) ? ' (' + WS.fleetNo(v) + ')' : '') : '';
+    var vtxt = v ? (WS.fleetFirst && WS.fleetFirst(v) ? WS.fleetNo(v) + ' (' + v.reg + ')' : v.reg + (WS.fleetNo && WS.fleetNo(v) ? ' (' + WS.fleetNo(v) + ')' : '')) : '';
     d.text(300, d.y, vtxt, 11, true); d.y -= 13;
     if (o.contact) d.text(L, d.y, o.contact, 9);
     if (v) d.text(300, d.y, ((v.make || '') + ' ' + (v.model || '')).trim(), 9);

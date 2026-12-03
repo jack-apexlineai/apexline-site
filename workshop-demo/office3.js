@@ -749,6 +749,14 @@
 
       O.appearanceCard() +
       O.teamCard() +
+      (function () {   // their own number first (fleet or trailer number)
+        var m = WS.ownFirstMode(), opt = function (v, t, h) { return '<label class="inline" style="gap:8px;align-items:flex-start;margin-bottom:8px;cursor:pointer"><input type="radio" name="vnOwn" value="' + v + '"' + (m === v ? ' checked' : '') + ' style="margin-top:3px"><span><b>' + t + '</b><div class="muted sm">' + h + '</div></span></label>'; };
+        return '<div class="card" id="vnCard"><div class="ch"><h2>Vehicles: show their own number first</h2></div>' +
+          '<div class="hint" style="margin-bottom:10px">Where a customer has their own number for a vehicle (a fleet or trailer number), which comes first on the planner, board, calendar, job cards, the iPad and quotes. Searching finds a vehicle by either.</div>' +
+          opt('cnumber', 'On C number trailers', 'Their number first, then the C number. A vehicle with a real reg shows the reg first.') +
+          opt('all', 'On every vehicle', 'Their number first on everything that has one.') +
+          opt('off', 'Off', 'The reg or C number always first.') + '</div>';
+      })() +
 
       '<div class="card"><div class="ch"><h2>Accounts: Xero</h2>' +
       '<div class="sp">' + (WS.xeroOk() ? pill('connected', 'ok') : pill('not connected', 'warn')) + '</div></div>' +
@@ -883,6 +891,7 @@
     var st = WS.state.settings;
     O.wireAppearance();
     O.wireTeam();
+    document.querySelectorAll('[name="vnOwn"]').forEach(function (r) { r.onchange = function () { st.ownNumberFirst = r.value; WS.save(); O.render(); WS.toast('Saved.', 'ok'); }; });
 
     $('xConn').onclick = function () {
       var key = $('xKey').value.trim();

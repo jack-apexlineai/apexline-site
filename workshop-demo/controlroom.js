@@ -277,7 +277,7 @@
   function matches() {
     var q = norm(O.crQ);
     if (q.length < 2) return [];
-    return WS.state.vehicles.filter(function (v) { return norm(v.reg).indexOf(q) >= 0 || (v.fleetNo && norm(v.fleetNo) === q); })
+    return WS.state.vehicles.filter(function (v) { return norm(v.reg).indexOf(q) >= 0 || (v.fleetNo && norm(v.fleetNo).indexOf(q) >= 0); })
       .sort(function (a, b) {
         var ra = norm(a.reg), rb = norm(b.reg);
         return ((rb === q) - (ra === q)) || ((rb.indexOf(q) === 0) - (ra.indexOf(q) === 0)) || ra.localeCompare(rb);

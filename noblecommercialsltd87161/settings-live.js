@@ -229,6 +229,23 @@
     };
   }
 
+  /* ---------------------------------------------------------------- vehicles: their own number first (3 Dec, 55771) */
+  function vehiclesCard() {
+    var m = WS.ownFirstMode ? WS.ownFirstMode() : 'cnumber';
+    var opt = function (v, t, h) { return '<label class="inline" style="gap:8px;align-items:flex-start;margin-bottom:8px;cursor:pointer"><input type="radio" name="vnOwn" value="' + v + '"' + (m === v ? ' checked' : '') + ro() + ' style="margin-top:3px"><span><b>' + t + '</b><div class="muted sm">' + h + '</div></span></label>'; };
+    return '<div class="card" id="vnCard"><div class="ch"><h2>Vehicles: show their own number first</h2></div>' +
+      '<div class="hint" style="margin-bottom:10px">Where a customer has their own number for a vehicle (a fleet or trailer number), which comes first on the planner, board, calendar, job cards, the iPad and quotes. Searching finds a vehicle by either.</div>' +
+      opt('cnumber', 'On C number trailers', 'Their number first, then the C number: 68046XC · C576248. A vehicle with a real reg shows the reg first: LN67 AED · 74.') +
+      opt('all', 'On every vehicle', 'Their number first on everything that has one: 74 · LN67 AED.') +
+      opt('off', 'Off', 'The reg or C number always first.') + '</div>';
+  }
+  function wireVehicles() {
+    if (!$('vnCard') || !canEdit()) return;
+    document.querySelectorAll('[name="vnOwn"]').forEach(function (r) {
+      r.onchange = function () { st().ownNumberFirst = r.value; saved('Saved. ' + (r.value === 'off' ? 'The reg comes first everywhere.' : 'Their own number comes first ' + (r.value === 'all' ? 'on every vehicle that has one.' : 'on C number trailers.'))); };
+    });
+  }
+
   /* ---------------------------------------------------------------- invoices and the out of hours rate */
   function invoicesCard() {
     var s = st(), next = WS.nextNo(WS.state.invoices || [], (s.invoiceStart || 1001) - 1);
@@ -374,7 +391,7 @@
   /* ---------------------------------------------------------------- on the Settings screen */
   O.settingsExtraCards = function () {
     return (canEdit() ? '' : '<div class="note" style="margin-bottom:14px">Only the owner or someone with Manage users can change the workshop settings. You can look.</div>') +
-      jobTypesCard() + sheetsCard() + remindersCard() + invoicesCard() + payCard() + hoursCard() + rolesCard();
+      jobTypesCard() + sheetsCard() + remindersCard() + invoicesCard() + vehiclesCard() + payCard() + hoursCard() + rolesCard();
   };
-  O.wireSettingsExtra = function () { wireJobTypes(); wireSheets(); wireReminders(); wireInvoices(); wirePay(); wireHours(); wireRoles(); };
+  O.wireSettingsExtra = function () { wireJobTypes(); wireSheets(); wireReminders(); wireInvoices(); wireVehicles(); wirePay(); wireHours(); wireRoles(); };
 })();

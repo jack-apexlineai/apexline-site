@@ -248,7 +248,7 @@
     var v = WS.vehicle(j.vehicleId) || {}, o = WS.operator(j.operatorId) || {};
     return '<div class="fjob" data-job="' + esc(j.id) + '"><div class="r1">' +
       (j.fitterId === me.id && j._planStart != null ? '<span class="muted sm mono">' + WS.clockHM(j._planStart) + '</span>' : '') +
-      '<span class="rg">' + esc(v.reg || j.type) + WS.fleetTag(v) + '</span>' +
+      '<span class="rg">' + WS.fleetLead(v) + esc(v.reg || j.type) + WS.fleetTag(v) + '</span>' +
       '<span class="chip">' + esc(j.type) + '</span>' +
       (helping(j) ? '<span class="pill go">with ' + esc(((WS.fitter(j.fitterId) || {}).name || 'another tech').split(' ')[0]) + '</span>' : '') +
       '<span class="muted sm right mono">' + WS.hrs(j.estHours || WS.stdTime(j.type)) + '</span></div>' +
@@ -281,7 +281,7 @@
     var bds = (j.tasks || []).filter(function (t) { return t.bd && !t.sd; });
     return '<button class="btn alt sm" id="jBack" style="margin-bottom:14px">← My jobs</button>' +
       '<div class="card" id="jLater">' +
-      '<div class="inline"><span class="rg" style="font-size:22px;font-weight:800">' + esc(v.reg || j.type) + WS.fleetTag(v) + '</span>' +
+      '<div class="inline"><span class="rg" style="font-size:22px;font-weight:800">' + WS.fleetLead(v) + esc(v.reg || j.type) + WS.fleetTag(v) + '</span>' +
       '<span class="chip">' + esc(j.type) + '</span>' +
       '<span class="pill ' + WS.statusCls(j.status) + ' right">' + esc(WS.statusLabel(j.status)) + '</span></div>' +
       '<div class="muted sm" style="margin-top:5px">' + esc(((v.make || '') + ' ' + (v.model || '')).trim()) + (o.name ? ' · ' + esc(o.name) : '') + '</div>' +
@@ -340,7 +340,7 @@
       (jobs.length ? '<div class="tablewrap"><table class="tbl"><thead><tr><th>Vehicle and job</th><th class="num">Your time</th><th class="num">Standard</th><th></th></tr></thead><tbody>' + jobs.map(function (x) {
         var j = x.job, v = WS.vehicle(j.vehicleId) || {}, std = j.estHours || WS.stdTime(j.type), h = Math.round(x.h * 100) / 100;
         var state = fin.indexOf(j) >= 0 ? '<span class="pill ok">Finished</span>' : x.running ? '<span class="pill go">On it now</span>' : '<span class="pill ' + WS.statusCls(j.status) + '">' + esc(WS.statusLabel(j.status)) + '</span>';
-        return '<tr data-hjob="' + esc(j.id) + '"><td><span class="rg">' + esc(v.reg || '') + WS.fleetTag(v) + '</span><div class="muted sm">' + esc(j.type) + ' · job ' + esc(j.no) + '</div></td>' +
+        return '<tr data-hjob="' + esc(j.id) + '"><td><span class="rg">' + WS.fleetLead(v) + esc(v.reg || '') + WS.fleetTag(v) + '</span><div class="muted sm">' + esc(j.type) + ' · job ' + esc(j.no) + '</div></td>' +
           '<td class="num mono b">' + WS.hrs(h) + (x.assist ? '<div class="muted sm">assisting</div>' : '') + '</td><td class="num mono">' + WS.hrs(std) + '</td><td class="num">' + state + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="empty">No time on jobs ' + (hoursBack ? 'that day' : 'yet today') + '.</div>') + '</div>';
   }
@@ -452,7 +452,7 @@
       '<label class="f"><span class="lb">' + (L.length ? 'Or type the reg' : 'Type the reg of the job') + '</span><input class="in" id="asReg" maxlength="12" autocapitalize="characters" placeholder="Like MK75 JZP"></label>', 'Start', function () {
       var r = regKey($('asReg').value), id = $('asJob') ? $('asJob').value : '', j = null;
       if (r) {
-        var hits = WS.state.jobs.filter(function (x) { return !/^(done|qc|cancelled)$/.test(x.status) && regKey((WS.vehicle(x.vehicleId) || {}).reg) === r; });
+        var hits = WS.state.jobs.filter(function (x) { return !/^(done|qc|cancelled)$/.test(x.status) && (function (v) { return regKey(v.reg) === r || (v.fleetNo && regKey(v.fleetNo) === r); })(WS.vehicle(x.vehicleId) || {}); });
         hits.sort(function (a, b) { return (b.status === 'in_progress' ? 1 : 0) - (a.status === 'in_progress' ? 1 : 0) || String(b.date || '').localeCompare(String(a.date || '')); });
         j = hits[0] || null;
         if (!j) { WS.toast('No open job for ' + $('asReg').value.trim().toUpperCase() + '. Check the reg, or ask the office.', 'bad'); return false; }

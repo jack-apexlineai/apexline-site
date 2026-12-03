@@ -925,7 +925,14 @@ WS.fleetNo = function (v) {
   return f && f.replace(/\s/g, '').toUpperCase() !== String(v.reg || '').replace(/\s/g, '').toUpperCase() ? f : '';
 };
 /* on a C number trailer their own number goes first and the C number after it; a real reg keeps the reg first */
-WS.fleetFirst = function (v) { return !!(WS.fleetNo(v) && /^C\d{4,}$/i.test(String(v.reg || '').replace(/\s/g, ''))); };
+/* Settings, "Show their own number first": 'cnumber' (the standard) on a C number trailer only; 'all' on every vehicle with one; 'off' */
+WS.ownFirstMode = function () { var m = ((WS.state && WS.state.settings) || {}).ownNumberFirst; return m === 'all' || m === 'off' ? m : 'cnumber'; };
+WS.fleetFirst = function (v) {
+  if (!WS.fleetNo(v)) return false;
+  var m = WS.ownFirstMode();
+  return m === 'all' ? true : m === 'off' ? false : /^C\d{4,}$/i.test(String(v.reg || '').replace(/\s/g, ''));
+};
+WS.regText = function (v) { if (!v) return ''; var f = WS.fleetNo(v); return f ? (WS.fleetFirst(v) ? f + ' · ' + (v.reg || '') : (v.reg || '') + ' · ' + f) : (v.reg || v.fleetNo || ''); };
 WS.fleetLead = function (v) { return WS.fleetFirst(v) ? '<span class="fno">' + WS.esc(WS.fleetNo(v)) + ' · </span>' : ''; };
 WS.fleetTag = function (v) { var f = WS.fleetNo(v); return f && !WS.fleetFirst(v) ? '<span class="fno"> · ' + WS.esc(f) + '</span>' : ''; };
 if (!document.getElementById('fnoCss')) { var fnoCss = document.createElement('style'); fnoCss.id = 'fnoCss'; fnoCss.textContent = '.fno{font:inherit;color:inherit;white-space:nowrap}'; document.head.appendChild(fnoCss); }

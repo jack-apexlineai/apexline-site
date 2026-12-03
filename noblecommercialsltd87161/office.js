@@ -1002,11 +1002,17 @@
       if (f.vor === 'y' && !v.vor) return false;
       if (f.vor === 'd') { var d = WS.dueState(v.nextPmi); if (!d || d.days > 14) return false; }
       if (f.q) {
-        var q = f.q.toLowerCase();
-        if ((v.reg + ' ' + v.make + ' ' + v.model + ' ' + v.type + ' ' + (v.fleetNo || '')).toLowerCase().indexOf(q) < 0) return false;
+        var q = f.q.toLowerCase(), qs = q.replace(/\s/g, '');
+        // by the reg or their own number, with or without spaces (3 Dec: "sort and search by either")
+        if ((v.reg + ' ' + v.make + ' ' + v.model + ' ' + v.type + ' ' + (v.fleetNo || '')).toLowerCase().indexOf(q) < 0 &&
+          !(qs && (String(v.reg || '') + '|' + String(v.fleetNo || '')).toLowerCase().replace(/\s/g, '').indexOf(qs) >= 0)) return false;
       }
       return true;
     });
+    // sorted by the reg, or by their own number (those with one first, in number order)
+    var nat = function (a, b) { return String(a).localeCompare(String(b), 'en', { numeric: true, sensitivity: 'base' }); };
+    if (f.sort === 'reg') list.sort(function (a, b) { return nat(a.reg || '', b.reg || ''); });
+    else if (f.sort === 'own') list.sort(function (a, b) { var fa = WS.fleetNo(a), fb = WS.fleetNo(b); if (!!fa !== !!fb) return fa ? -1 : 1; return fa ? nat(fa, fb) : nat(a.reg || '', b.reg || ''); });
     var types = st.vehicles.map(function (v) { return v.type; }).filter(function (t, i, a) { return a.indexOf(t) === i; });
 
     return head('Vehicles', list.length + ' of ' + st.vehicles.length + ' vehicles',
@@ -1018,6 +1024,7 @@
       '<select class="in" id="vVor"><option value="">Everything</option>' +
       '<option value="y"' + (f.vor === 'y' ? ' selected' : '') + '>Off the road</option>' +
       '<option value="d"' + (f.vor === 'd' ? ' selected' : '') + '>PMI due or overdue</option></select>' +
+      '<select class="in" id="vSort" aria-label="Sort"><option value="">As added</option><option value="reg"' + (f.sort === 'reg' ? ' selected' : '') + '>Sort by reg</option><option value="own"' + (f.sort === 'own' ? ' selected' : '') + '>Sort by their number</option></select>' +
       '</div></div>' +
       (list.length ? '<div class="vcards">' + list.map(function (v) {
         var o = WS.operator(v.operatorId), p = WS.dueState(v.nextPmi), a = WS.dueState(v.annualTest);
@@ -1043,6 +1050,7 @@
     $('vOp').onchange = function () { O.vehFilter.op = this.value; O.render(); };
     $('vType').onchange = function () { O.vehFilter.type = this.value; O.render(); };
     $('vVor').onchange = function () { O.vehFilter.vor = this.value; O.render(); };
+    if ($('vSort')) $('vSort').onchange = function () { O.vehFilter.sort = this.value; O.render(); };
     document.querySelectorAll('[data-veh]').forEach(function (r) { r.onclick = function () { O.vehicleFile(r.dataset.veh); }; });
     if ($('vAdd')) $('vAdd').onclick = function () { O.addVehicleAsk(''); };
     if ($('vAddQ')) $('vAddQ').onclick = function () { O.addVehicleAsk(this.dataset.q); };
