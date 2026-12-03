@@ -42,7 +42,8 @@
           'Inspected by ' + esc(ins.sign.inspector.name) + ' at ' + esc(WS.whenUK(ins.sign.inspector.at)) + '. ' +
           'Declared roadworthy by ' + esc(ins.sign.declare.name) + ' at ' + esc(WS.whenUK(ins.sign.declare.at)) + '. ' +
           'This record cannot be altered and is kept for 15 months.</div>') +
-      (ins.brake ? '<div class="grid g4" style="margin-bottom:14px">' +
+      (ins.brake && ins.brake.na ? '<div class="flagbox" style="margin-bottom:14px"><b>No brake test on this inspection.</b> ' + esc(ins.brake.na.reason) + '<div class="muted sm">' + esc(ins.brake.na.by) + ', ' + esc(WS.whenUK(ins.brake.na.at)) + '</div></div>' : '') +
+      (ins.brake && !ins.brake.na ? '<div class="grid g4" style="margin-bottom:14px">' +
       '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Service brake</div><div class="b" style="font-size:18px">' + ins.brake.service + '%</div></div>' +
       '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Secondary</div><div class="b" style="font-size:18px">' + ins.brake.secondary + '%</div></div>' +
       '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Parking</div><div class="b" style="font-size:18px">' + ins.brake.parking + '%</div></div>' +
