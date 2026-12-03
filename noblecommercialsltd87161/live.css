@@ -392,3 +392,6 @@ body.modal-open .upops, body:has(> .mask) .upops{display:none !important}
 
 /* a technician's own sign in link: Morning, Gavin */
 .nb-login .si-hello{text-align:center;font-size:26px;font-weight:800;margin:0 0 18px;color:var(--ink)}
+
+/* Control room: Take off */
+.cr-off{margin-top:6px}

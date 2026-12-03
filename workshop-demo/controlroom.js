@@ -142,7 +142,7 @@
       L.shop.slice().sort(byKey).map(function (j) {
         return '<tr class="click' + (daysIn(j) > RED ? ' cr-red' : '') + '" data-cr="job" data-id="' + esc(j.id) + '"><td>' + keyBtn(unit(j)) + '</td><td>' + vehCell(j) + '</td><td>' + inFor(j) + '</td>' +
           '<td class="hide-sm">' + found(j) + '</td><td>' + statusPill(j) + (j.status === 'qc' ? '<div style="margin-top:6px">' + btn('qc', j.id, 'QC sign off', '') + '</div>' : '') + '</td>' +
-          '<td class="hide-sm">' + esc(tech(j) || 'Nobody yet') + '</td><td>' + daysHtml(j.yard.in) + '</td></tr>';
+          '<td class="hide-sm">' + esc(tech(j) || 'Nobody yet') + '</td><td>' + daysHtml(j.yard.in) + '<div class="cr-off">' + btn('out', unit(j), 'Take off') + '</div></td></tr>';
       }));
     if (L.sug.length) out += '<details class="cr-sug" id="crSug"' + (O.crSugOpen ? ' open' : '') + '><summary>' + L.sug.length + (L.sug.length === 1 ? ' job is' : ' jobs are') + ' being worked on but ' + (L.sug.length === 1 ? 'has' : 'have') + ' not been checked in</summary>' +
       '<div class="hint" style="margin:8px 0">If the vehicle is in the yard, tap It is here and give its key a number.</div>' +
@@ -160,7 +160,7 @@
         '<td>' + esc(j.date ? WS.dateUK(j.date) : 'No date') + '</td>' +
         '<td><button type="button" class="cr-site" data-cr="site" data-id="' + esc(j.id) + '">' + (t.site || t.when ? esc([t.site, t.when].filter(Boolean).join(', ')) : '<span class="cr-no">Add the site and time</span>') + '</button></td>' +
         '<td>' + statusPill(j) + (j.status === 'qc' ? '<div style="margin-top:6px">' + btn('qc', j.id, 'QC sign off', '') + '</div>' : '') + '</td>' +
-        '<td>' + (h ? daysHtml(j.yard.in) : j.vehicleId ? btn('in', unit(j) + '|' + j.id, 'Check in', '') : '<span class="cr-no">Not here yet</span>') + '</td></tr>';
+        '<td>' + (h ? daysHtml(j.yard.in) + '<div class="cr-off">' + btn('out', unit(j), 'Take off') + '</div>' : j.vehicleId ? btn('in', unit(j) + '|' + j.id, 'Check in', '') : '<span class="cr-no">Not here yet</span>') + '</td></tr>';
     }));
   }
   function toldHtml(jobs) {
@@ -260,6 +260,7 @@
     var l = O.crLast;
     if (!l) return '';
     return '<div class="cr-last" id="crLastBox"><div class="n">' + esc(l.no) + '</div><div><b>' + esc(l.reg) + ' is checked in.</b> Put key number ' + esc(l.no) + ' on it.<div class="muted sm">' + esc(l.what) + '</div></div>' +
+      (l.u ? '<button type="button" class="btn sm alt" data-cr="mistake" data-id="' + esc(l.u) + '">Checked in by mistake</button> ' : '') +
       '<button type="button" class="btn sm alt x" data-cr="lastx" data-id="">OK</button></div>';
   }
 
@@ -338,7 +339,7 @@
         });
         if (!types.length) { done(); return; }
         var picked = ids.map(function (id) { return WS.job(id); }).filter(Boolean);
-        O.crLast = { reg: reg, no: n, what: 'In for ' + types.join(', ') };
+        O.crLast = { reg: reg, no: n, what: 'In for ' + types.join(', '), u: u };
         O.crQ = '';
         O.crTab = picked.every(finished) ? 'coll' : picked.some(function (j) { return !isMot(j) && !finished(j); }) ? 'shop' : 'mot';
         done(reg + ' is checked in, key ' + n + '.');
@@ -421,13 +422,24 @@
       '<div style="font-size:15px">' + esc(reg) + ' comes off the boards' + (keyOf(u) ? ' and key ' + keyOf(u) + ' is free again' : '') + '.</div>' +
       (open.length ? '<div class="flagbox">Work is still open on it: ' + esc(open.map(function (j) { return j.type + ' (' + WS.statusLabel(j.status).toLowerCase() + ')'; }).join(', ')) + '. The job stays open; only the yard is changed.</div>' : '') +
       (noInv.length ? '<div class="hint" style="margin-top:10px">Not invoiced yet: ' + esc(noInv.map(function (j) { return j.no; }).join(', ')) + '.</div>' : '') +
-      '<div class="hint" style="margin-top:10px">Tapped it by mistake? It sits under Left today with a Put it back button.</div>',
+      '<div class="hint" style="margin-top:10px">Tapped it by mistake? It sits under Left today with a Put it back button. Checked in by mistake takes it off as if it never came in; the job is not touched.</div>',
       open.length ? 'It has left the yard' : 'Collected', function () {
         var now = WS.nowStamp(), by = who();
         hereJobs(u).forEach(function (j) { j.yard.out = now; j.yard.outBy = by; WS.audit(j, by, finished(j) ? 'Collected, left the yard' : 'Left the yard'); });
         if (O.crLast && O.crLast.reg === reg) O.crLast = null;
         done(reg + ' is off the boards.');
-      });
+      }, '', '<button class="btn alt" data-crmis="1" style="margin-right:auto">Checked in by mistake</button>');
+    var mb = document.querySelector('.modal [data-crmis]');
+    if (mb) mb.onclick = function () { mistake(u); };
+  }
+  /* 3 Dec: "I've put this vehicle in but I no longer need it on here... I need a delete button". Checked in by
+     mistake: the yard entry comes off (key freed), as if it never came in; the job itself is not changed. */
+  function mistake(u) {
+    var hj = hereJobs(u), reg = unitReg(u), by = who();
+    if (!hj.length) { O.closeModal(); if (O.screen === 'control') O.render(); return; }
+    hj.forEach(function (j) { var k = j.yard && j.yard.no; delete j.yard; WS.audit(j, by, 'Checked in by mistake: taken off the yard board' + (k ? ', key ' + k + ' free' : '')); });
+    if (O.crLast && O.crLast.reg === reg) O.crLast = null;
+    done(reg + ' is off the boards, as if it never came in.');
   }
   function putBack(u) {
     var T = WS.day(0), by = who(), used = keysUsed(), n = 0;
@@ -482,6 +494,7 @@
     else if (a === 'key') changeKey(id);
     else if (a === 'tell') tell(id);
     else if (a === 'out') leave(id);
+    else if (a === 'mistake') { if (confirm('Take ' + unitReg(id) + ' off the boards, as if it never came in?')) mistake(id); }
     else if (a === 'back') putBack(id);
     else if (a === 'site') motSite(id);
     else if (a === 'book') book(id);
