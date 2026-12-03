@@ -129,7 +129,8 @@
   }
   function vehCell(j) {
     var o = opOf(j);
-    return '<span class="reg">' + esc(regOf(j) || 'No vehicle') + '</span><div class="muted sm">' + esc(o ? o.name : 'Internal') + '</div>';
+    var vv = veh(j);
+    return '<span class="reg">' + esc(regOf(j) || 'No vehicle') + (vv && vv.reg ? WS.fleetTag(vv) : '') + '</span><div class="muted sm">' + esc(o ? o.name : 'Internal') + '</div>';
   }
   function reported(j) {
     var l = String(j.notes || '').split('\n')[0].replace(/^From Truckfile:\s*/i, '').replace(/\s*\([^()]*\)\s*$/, '');
@@ -153,7 +154,7 @@
     return '<span class="pill ' + cls + '">' + esc(lab) + '</span>';
   }
   function daysPlain(stamp) { var n = daysOf(stamp); return '<span class="cr-days">' + (n === 0 ? 'Today' : n + (n === 1 ? ' day' : ' days')) + '</span>'; }   // parked: never red
-  function parkCell(v) { var o = WS.operator(v.operatorId); return '<span class="reg">' + esc(v.reg || v.fleetNo || '') + '</span><div class="muted sm">' + esc(o ? o.name : '') + '</div>'; }
+  function parkCell(v) { var o = WS.operator(v.operatorId); return '<span class="reg">' + esc(v.reg || v.fleetNo || '') + (v.reg ? WS.fleetTag(v) : '') + '</span><div class="muted sm">' + esc(o ? o.name : '') + '</div>'; }
   function daysHtml(stamp) {
     var n = daysOf(stamp);
     return '<span class="cr-days' + (n > RED ? ' red' : '') + '">' + (n === 0 ? 'Today' : n + (n === 1 ? ' day' : ' days')) + '</span>';

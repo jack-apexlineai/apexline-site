@@ -136,8 +136,10 @@ var WS = window.WS || {};
     var f = v && String(v.fleetNo || '').trim();
     return f && f.replace(/\s/g, '').toUpperCase() !== String(v.reg || '').replace(/\s/g, '').toUpperCase() ? f : '';
   };
-  WS.fleetTag = function (v) { var f = WS.fleetNo(v); return f ? ' <span class="fno">' + WS.esc(f) + '</span>' : ''; };
-  if (!document.getElementById('fnoCss')) { var fc = document.createElement('style'); fc.id = 'fnoCss'; fc.textContent = '.fno{font-weight:600;font-size:.78em;color:var(--muted);margin-left:5px;letter-spacing:0;white-space:nowrap}'; document.head.appendChild(fc); }
+  /* shown in the same size and weight as the reg (Lily, 3 Dec 12:42: "I need them ideally as that number... and then the C number
+     next to it, because that's how it is on Truckfile") */
+  WS.fleetTag = function (v) { var f = WS.fleetNo(v); return f ? '<span class="fno"> · ' + WS.esc(f) + '</span>' : ''; };
+  if (!document.getElementById('fnoCss')) { var fc = document.createElement('style'); fc.id = 'fnoCss'; fc.textContent = '.fno{font:inherit;color:inherit;white-space:nowrap}'; document.head.appendChild(fc); }
   WS.isTrailer = function (v) {
     if (!v) return false;
     if (/trailer/i.test(v.class || '') || /trailer/i.test(v.type || '')) return true;

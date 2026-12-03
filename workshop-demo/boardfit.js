@@ -152,7 +152,7 @@
     var v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId), p = WS.jobProgress(j);
     var fin = j.status === 'qc' || j.status === 'done', running = (j.clockOns || []).some(function (c) { return !c.end; });
     return '<div class="jcard' + (fin ? ' bf-fin' : '') + '" data-job="' + j.id + '">' +
-      '<div class="r1"><span class="rg">' + esc(v ? v.reg : j.type) + '</span>' + O.chip(j.type, 'go') + '</div>' +
+      '<div class="r1"><span class="rg">' + esc(v ? v.reg : j.type) + (v ? WS.fleetTag(v) : '') + '</span>' + O.chip(j.type, 'go') + '</div>' +
       '<div class="op">' + esc(o ? o.name : 'Internal') + '</div>' +
       '<div class="r2">' + (fin ? '<span class="pill ok">Complete</span>' : O.pill(running ? 'On it now' : WS.statusLabel(j.status), running ? 'go' : WS.statusCls(j.status))) +
       '<span class="muted sm">' + (j._planStart != null ? esc(WS.clockHM(j._planStart)) + ' · ' : '') + esc(WS.hrs(j.estHours || 0)) + '</span>' +

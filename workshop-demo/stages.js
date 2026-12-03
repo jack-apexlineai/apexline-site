@@ -60,7 +60,7 @@
           : (t.k === 'inv' || t.k === 'paid') && i ? '<span class="muted sm">' + esc(i.no || '') + '</span>' : '';
         return '<tr class="click" data-stj="' + esc(j.id) + '"><td>' + esc(j.date ? WS.dateUK(j.date) : 'No date') + '</td>' +
           '<td><b>' + esc(j.no) + '</b><div class="muted sm">' + esc(j.type) + (j.orderNo ? ' · order ' + esc(j.orderNo) : '') + '</div></td>' +
-          '<td><span class="reg">' + esc(v ? v.reg || v.fleetNo || '' : '') + '</span>' + (v && v.reg ? WS.fleetTag(v) : '') + '</td>' +
+          '<td><span class="reg">' + esc(v ? v.reg || v.fleetNo || '' : '') + (v && v.reg ? WS.fleetTag(v) : '') + '</span></td>' +
           '<td class="hide-sm">' + esc(o ? o.name : 'Internal') + '</td><td class="hide-sm">' + esc(whoOn(j) || 'Nobody yet') + '</td>' +
           '<td class="num hide-sm">' + esc(WS.hrs(j.estHours || 0)) + '</td><td class="num hide-sm">' + esc(WS.hhmm(WS.hoursOn(j))) + '</td>' +
           '<td class="st-act">' + act + '</td></tr>';

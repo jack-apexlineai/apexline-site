@@ -22,7 +22,7 @@
         hits.slice(0, 50).map(function (j) {
           var v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId || (v && v.operatorId));
           return '<tr class="click" data-fj="' + j.id + '"><td><b>' + esc(j.no) + '</b>' + (j.orderNo ? '<div class="muted sm">Order ' + esc(j.orderNo) + '</div>' : '') + '</td>' +
-            '<td><span class="reg">' + esc(v ? v.reg || v.fleetNo || '' : '') + '</span>' + (v && v.reg ? WS.fleetTag(v) : '') + '<div class="muted sm">' + esc(j.type) + '</div></td>' +
+            '<td><span class="reg">' + esc(v ? v.reg || v.fleetNo || '' : '') + (v && v.reg ? WS.fleetTag(v) : '') + '</span>' + '<div class="muted sm">' + esc(j.type) + '</div></td>' +
             '<td class="hide-sm">' + esc(o ? o.name : '') + '</td><td>' + esc(j.date ? WS.dateUK(j.date) : '') + '<div class="muted sm">' + esc(WS.statusLabel(j.status) + (WS.fitter(j.fitterId) ? ' · ' + WS.fitter(j.fitterId).name : '')) + '</div></td></tr>';
         }).join('') + '</tbody></table></div>' + (hits.length > 50 ? '<div class="muted sm" style="margin-top:6px">Showing the latest 50 of ' + hits.length + '. Type more to narrow it down.</div>' : '')
         : '<div class="muted sm">No job matches that.</div>';
@@ -56,7 +56,8 @@
     var body =
       '<div class="grid g2" style="margin-bottom:14px">' +
       '<div><div class="muted sm">Vehicle</div>' +
-      '<div style="font-size:19px;font-weight:800">' + esc(v ? v.reg : 'No vehicle') + (v ? WS.fleetTag(v) : '') + '</div>' +
+      '<div style="font-size:19px;font-weight:800">' + esc(v ? v.reg : 'No vehicle') + (v ? WS.fleetTag(v) : '') +
+        (v ? ' <button type="button" class="btn alt sm" id="jFleet" style="vertical-align:middle;font-size:12px">' + (WS.fleetNo(v) ? 'Change their number' : '+ Their number') + '</button>' : '') + '</div>' +
       '<div class="muted sm">' + esc(v ? v.make + ' ' + v.model + ' · ' + v.type : 'Internal work') + '</div>' +
       (j.odometer ? '<div class="muted sm">Odometer at this job: <b style="color:var(--ink)">' + Number(j.odometer).toLocaleString('en-GB') + '</b></div>' : '') +
       '<div class="muted sm" style="margin-top:8px">Operator</div><div class="b">' + esc(o ? o.name : 'Internal') + '</div></div>' +
@@ -236,6 +237,8 @@
           WS.save(); O.closeModal(); O.jobCard(j.id);
         };
       });
+      // their own number, from where she is looking: opens the vehicle file at that box (Lily, 3 Dec 12:41)
+      if ($('jFleet')) $('jFleet').onclick = function () { O.closeModal(); O.vehicleFile(v.id); setTimeout(function () { var f = $('vfFleet'); if (f) { f.focus(); f.select(); } }, 80); };
       var ap = $('jAddPart'), apf = $('jPartFoot');
       if (ap) ap.onclick = function () { O.addPart(j, function () { O.closeModal(); O.jobCard(j.id); }); };
       if (apf) apf.onclick = function () { O.addPart(j, function () { O.closeModal(); O.jobCard(j.id); }); };
