@@ -354,7 +354,7 @@
       el.oninput = recalc; el.onchange = recalc;
     });
     recalc();
-    setTimeout(function () { $('xTitle').focus(); }, 60);
+    setTimeout(function () { var t = $('xTitle'); if (t) t.focus(); }, 60);
   };
 
   /* ============================ authorisations ============================ */
