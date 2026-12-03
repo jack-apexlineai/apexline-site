@@ -434,10 +434,17 @@
     var j = WS.job(jobId);
     if (!j) return;
     if (j.fitterId === fitterId) return;
+    var startedBy = '';
     if (!fitterId && !WS.notStarted(j)) {
-      WS.toast('That one has been started, so it stays with ' + (WS.fitter(j.fitterId) || {}).name + '.', 'bad');
-      O.render();
-      return;
+      /* a started job can come out of someone's name once nobody is on it (owner's video, 3 Dec: "this job needs to come out
+         of his name... we don't need it allocated in his name at the minute and no one's working on it"). The time already
+         on it stays on the job. Not while someone is clocked on to it, and not once it is at QC or done. */
+      var who = WS.fitter(j.fitterId), first = who ? who.name.split(' ')[0] : 'the technician';
+      if (j.status === 'qc' || j.status === 'done') { WS.toast('That one is finished and waiting for QC, so it stays with ' + first + '.', 'bad'); O.render(); return; }
+      if ((j.clockOns || []).some(function (c) { return !c.end; })) { WS.toast(first + ' is clocked on to it now. Once he clocks off it can go back to waiting.', 'bad'); O.render(); return; }
+      if (!window.confirm(first + ' has ' + WS.hrs(WS.hoursOn(j)) + ' on this job. Take it out of his name and back to waiting to be planned? His time stays on the job.')) { O.render(); return; }
+      startedBy = who ? who.name : '';
+      if (j.status === 'in_progress' || j.status === 'in_bay') j.status = 'booked';
     }
     var f = WS.fitter(fitterId);
     if (fitterId) {
@@ -451,7 +458,7 @@
       WS.toast(j.type + ' put on ' + f.name.split(' ')[0] + "'s day.", 'ok');
     } else {
       j.fitterId = ''; j.order = 99;
-      WS.audit(j, 'Office', 'Taken off the day plan');
+      WS.audit(j, 'Office', startedBy ? 'Taken out of ' + startedBy + "'s name, back to waiting to be planned (" + WS.hrs(WS.hoursOn(j)) + ' already on it stays on the job)' : 'Taken off the day plan');
       WS.toast('Moved back to waiting to be planned.');
     }
     WS.save();
