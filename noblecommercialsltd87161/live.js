@@ -851,11 +851,29 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
       !!(window.WS && WS.O && WS.O.dragging) || !!(window.WS && WS.fitterBusy && WS.fitterBusy()) || !navigator.onLine;
   }
   U.unsafe = unsafe;
+  /* inside a job on the fitter app the button stays hidden, so a plain line says a new version is waiting and how to get it
+     (George, 3 Dec: a fix went live while a technician was inside the job that needed it) */
+  function inJobOnly() {
+    return !!(window.WS && WS.fitterBusy && WS.fitterBusy()) && !dirty() && !document.querySelector('.mask, .vmodal:not([hidden])') && !(NB.outbox && NB.outbox.length);
+  }
+  function hint() {
+    var h = document.getElementById('nbUpdHint');
+    if (!U.ready || !inJobOnly()) { if (h) h.style.display = 'none'; return; }
+    if (!h) {
+      h = document.createElement('div'); h.id = 'nbUpdHint'; h.setAttribute('role', 'status');
+      h.textContent = 'A new version is ready. Go back to My jobs to get it.';
+      h.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:9998;background:#0f766e;color:#fff;border-radius:999px;padding:8px 16px;font:600 13px/1.3 system-ui,-apple-system,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.2);pointer-events:none;max-width:calc(100vw - 24px);text-align:center';
+      document.body.appendChild(h);
+    }
+    h.style.display = '';
+  }
+  U.hint = hint;
   U.showBar = function () {
     if (!U.ready) return;
     if (!document.getElementById('nbUpd')) bar();
     var el = document.getElementById('nbUpd');
     if (el) el.style.display = unsafe() ? 'none' : '';
+    hint();
   };
   function held() { try { return Date.now() - (+localStorage.getItem(U.KEY) || 0) < U.HOLD; } catch (e) { return false; } }
   function go() {
@@ -876,6 +894,7 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
     };
     document.body.appendChild(b);
     b.style.display = unsafe() ? 'none' : '';
+    hint();
   }
   /* reload by itself only when nobody is in the middle of anything */
   U.tryApply = function (cameBack) {

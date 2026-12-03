@@ -1679,7 +1679,8 @@
       '<div class="muted sm" style="margin-top:4px">' + esc(i.brake.na.by) + ', ' + esc(WS.whenUK(i.brake.na.at)) + '</div></div>' +
       (locked ? '' : '<button type="button" class="lnk" id="bNaUndo" style="margin-top:8px">A brake test was done after all: put the figures in</button>') + '</div>' : '') +
       (i.brake && !i.brake.na ? '<div class="card"><h2>Brake performance</h2>' +
-      '<div class="hint" style="margin:6px 0 12px">Recorded at every safety inspection.' + (locked ? '' : ' <button type="button" class="lnk" id="bNa">No brake test on this one</button>') + '</div>' +
+      '<div class="hint" style="margin:6px 0 10px">Recorded at every safety inspection.</div>' +
+      (locked ? '' : '<button type="button" class="btn alt block" id="bNa" style="margin:0 0 12px">No brake test on this one (N/A)</button>') +
       '<div class="row">' +
       '<label class="f"><span class="lb">Method</span><select class="in" id="bMethod"' + (locked ? ' disabled' : '') + '>' +
       ['Roller brake test', 'Decelerometer', 'EBPMS'].map(function (m) { return '<option' + (i.brake.method === m ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></label>' +
@@ -2037,7 +2038,7 @@
     var missing = 0;
     i.sections.forEach(function (s) { s.items.forEach(function (it) { if (!it.state) missing++; }); });
     if (missing) gaps.push(missing + ' item' + (missing > 1 ? 's are' : ' is') + ' not set yet.');
-    if (i.brake && !i.brake.na && (i.brake.service === '' || (brakeMins(i).secondary && i.brake.secondary === '') || i.brake.parking === '') && !i.brake.photo) gaps.push('Put the brake figures in, or attach the printout.');
+    if (i.brake && !i.brake.na && (i.brake.service === '' || (brakeMins(i).secondary && i.brake.secondary === '') || i.brake.parking === '') && !i.brake.photo) gaps.push('Put the brake figures in, attach the printout, or tap No brake test on this one (N/A) on the brake card.');
     i.sections.forEach(function (s) { s.items.forEach(function (it) {
       if (it.state === 'D' && !String(it.note || '').trim()) gaps.push('Say what is wrong on the defect: ' + it.name + '.');
       else if (conflict(i, it, it.state)) gaps.push(it.name + ': ' + conflict(i, it, it.state));
