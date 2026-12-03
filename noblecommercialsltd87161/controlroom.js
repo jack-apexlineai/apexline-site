@@ -100,8 +100,13 @@
     L.mot = jobs.filter(function (j) {
       if (!isMot(j) || finished(j) || j.status === 'cancelled') return false;
       if (here(j)) return true;
-      return !(j.yard && j.yard.out) && !!j.date && j.date <= WS.day(14);
+      return !(j.yard && j.yard.out) && !!j.date && j.date <= WS.day(14) && j.date >= WS.day(-7);
     });
+    /* George's team, 3 Dec: "how do we get rid of them if they have already been signed off on Truckfile". MOT jobs dated more
+       than a week ago that never came through the yard sit apart, folded away, each with Done already. */
+    L.motOld = jobs.filter(function (j) {
+      return isMot(j) && !finished(j) && j.status !== 'cancelled' && !here(j) && !(j.yard && j.yard.out) && !!j.date && j.date < WS.day(-7);
+    }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
     L.yard = groups(hereAll);
     (WS.state.vehicles || []).forEach(function (v) {   // parked with no job: joins the vehicle's row, or is a row of its own
       if (!vHere(v)) return;
@@ -178,8 +183,27 @@
       })) + '</details>';
     return out;
   }
+  function motOldHtml(L) {
+    if (!L.motOld.length) return '';
+    return '<details class="cr-sug" id="crMotOld"' + (O.crMotOldOpen ? ' open' : '') + '><summary>' + L.motOld.length + ' older MOT job' + (L.motOld.length === 1 ? '' : 's') + ', never checked in (from before ' + esc(WS.dateUK(WS.day(-7))) + ')</summary>' +
+      '<div class="hint" style="margin:8px 0">Done already (signed off on Truckfile, or tested elsewhere): Done already closes it with a note, nothing to invoice, and it comes off every board and count. Undo is under Not coming in on the vehicle calendar.</div>' +
+      '<div style="margin:0 0 8px">' + btn('motalldone', '', 'All of these were done already', '') + '</div>' +
+      wrap([['Vehicle'], ['MOT job'], ['Booked'], ['Status'], ['']], L.motOld.map(function (j) {
+        return '<tr><td>' + vehCell(j) + '</td><td>' + inFor(j) + '</td><td>' + esc(WS.dateUK(j.date)) + '</td><td>' + statusPill(j) + '</td><td class="cr-act">' + btn('motdone', j.id, 'Done already') + (j.vehicleId ? btn('in', unit(j) + '|' + j.id, 'Check in', '') : '') + '</td></tr>';
+      })) + '</details>';
+  }
+  /* Done already: closed the same way as Not coming in (status cancelled, with who, when and why), so Undo works */
+  function motDone(list, why) {
+    var by = who(), now = WS.nowStamp();
+    list.forEach(function (j) {
+      if (!j || finished(j) || j.status === 'cancelled') return;
+      j.cancelled = { reason: why, at: now, by: by, date: j.date || '', fitterId: j.fitterId || '', bay: j.bay || '', status: j.status };
+      j.status = 'cancelled'; j.date = ''; j.bay = '';
+      WS.audit(j, by, 'MOT done already, taken off the Control room (' + why + ')');
+    });
+  }
   function motHtml(L) {
-    if (!L.mot.length) return O.empty('No MOT work is booked or in the yard.');
+    if (!L.mot.length) return O.empty('No MOT work is booked or in the yard.') + motOldHtml(L);
     var rows = L.mot.slice().sort(function (a, b) { return (here(b) - here(a)) || String(a.date || '9').localeCompare(String(b.date || '9')); });
     return wrap([['Key'], ['Vehicle'], ['MOT job'], ['Booked'], ['Test site and time'], ['Status'], ['In the yard']], rows.map(function (j) {
       var t = j.motTest || {}, h = here(j);
@@ -187,8 +211,8 @@
         '<td>' + esc(j.date ? WS.dateUK(j.date) : 'No date') + '</td>' +
         '<td><button type="button" class="cr-site" data-cr="site" data-id="' + esc(j.id) + '">' + (t.site || t.when ? esc([t.site, t.when].filter(Boolean).join(', ')) : '<span class="cr-no">Add the site and time</span>') + '</button></td>' +
         '<td>' + statusPill(j) + (j.status === 'qc' ? '<div style="margin-top:6px">' + btn('qc', j.id, 'QC sign off', '') + '</div>' : '') + '</td>' +
-        '<td>' + (h ? daysHtml(j.yard.in) + '<div class="cr-off">' + btn('out', unit(j), 'Take off') + '</div>' : j.vehicleId ? btn('in', unit(j) + '|' + j.id, 'Check in', '') : '<span class="cr-no">Not here yet</span>') + '</td></tr>';
-    }));
+        '<td>' + (h ? daysHtml(j.yard.in) + '<div class="cr-off">' + btn('out', unit(j), 'Take off') + '</div>' : (j.vehicleId ? btn('in', unit(j) + '|' + j.id, 'Check in', '') : '<span class="cr-no">Not here yet</span>') + '<div class="cr-off">' + btn('motdone', j.id, 'Done already') + '</div>') + '</td></tr>';
+    })) + motOldHtml(L);
   }
   function toldHtml(jobs) {
     var t = null, tried = 0;
@@ -585,6 +609,8 @@
     else if (a === 'key') changeKey(id);
     else if (a === 'tell') tell(id);
     else if (a === 'out') leave(id);
+    else if (a === 'motdone') { O.crMotOldOpen = !!document.querySelector('#crMotOld[open]'); var mj = WS.job(id); if (mj && confirm((regOf(mj) || mj.no) + ' ' + mj.type + ': done already?\nIt is closed with a note (nothing to invoice) and comes off every board and count. Undo is under Not coming in on the vehicle calendar.')) { motDone([mj], 'done already, signed off on Truckfile or tested elsewhere'); done((regOf(mj) || mj.no) + ' MOT taken off: done already.'); } }
+    else if (a === 'motalldone') { var ol = lists().motOld; if (ol.length && confirm('Take all ' + ol.length + ' older MOT jobs off as done already?\n' + ol.slice(0, 12).map(function (x) { return (regOf(x) || x.no) + ', ' + WS.dateUK(x.date); }).join('\n') + (ol.length > 12 ? '\nand ' + (ol.length - 12) + ' more' : ''))) { motDone(ol, 'done already, signed off on Truckfile'); done(ol.length + ' older MOT jobs taken off: done already.'); } }
     else if (a === 'park') parkIt(id);
     else if (a === 'mistake') { if (confirm('Take ' + unitReg(id) + ' off the boards, as if it never came in?')) mistake(id); }
     else if (a === 'back') putBack(id);
