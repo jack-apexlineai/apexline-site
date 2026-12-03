@@ -415,7 +415,7 @@
           (a.parts.length ? '<div><span>' + esc(a.parts.map(function (p) { return p.qty + ' x ' + p.name; }).join(', ')) + '</span><b>' + WS.money(t.parts) + '</b></div>' : '') +
           '<div><span>VAT</span><b>' + WS.money(t.vat) + '</b></div>' +
           '<div class="g"><span>Total</span><span>' + WS.money(t.total) + '</span></div></div>' +
-          '<div class="inline" style="margin-top:12px">' +
+          '<div class="inline" style="margin-top:12px">' + '<button class="btn alt sm" data-aquote="' + esc(a.id) + '">View quote</button>' +
           (a.status === 'Sent'
             ? '<button class="btn alt sm" data-chase="' + a.id + '">Chase them</button>' +
               '<button class="btn alt sm" data-aview="' + a.id + '">See what they see</button>' +
@@ -426,6 +426,8 @@
   };
 
   W.approvals = function () {
+    // opened after the click has finished, so the click that opened it cannot close it again
+    document.querySelectorAll('[data-aquote]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var id = b.dataset.aquote; setTimeout(function () { O.approvalQuote(id); }, 0); }; });
     document.querySelectorAll('[data-tab]').forEach(function (b) {
       b.onclick = function () { O.tab.appr = b.dataset.tab; O.render(); };
     });
@@ -581,6 +583,38 @@
     $('qNew').onclick = function () { O.newQuote(); };
   };
 
+  /* the quote for extra work, as the customer sees it: print or save as a PDF, or email it */
+  O.approvalQuote = function (id) {
+    var a = WS.approval(id); if (!a) return;
+    var o = WS.operator(a.operatorId) || {}, v = WS.vehicle(a.vehicleId), j = a.jobId ? WS.job(a.jobId) : null, t = WS.approvalTotals(a), rc = WS.rateFor(a.operatorId), st = WS.state.settings;
+    var reg = v ? v.reg + (WS.fleetNo && WS.fleetNo(v) ? ' (' + WS.fleetNo(v) + ')' : '') : '';
+    var row = function (d, q, u, tot) { return '<tr><td>' + esc(d) + '</td><td class="num">' + q + '</td><td class="num">' + u + '</td><td class="num">' + tot + '</td></tr>'; };
+    var lines = row('Labour', WS.hrs(a.estHours), WS.money(t.rate) + ' an hour', WS.money(t.labour)) +
+      (a.parts || []).map(function (p) { var u = Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100; return row(p.name, p.qty, WS.money(u), WS.money(Math.round(u * p.qty * 100) / 100)); }).join('');
+    var body = '<div class="aq" id="aqDoc">' +
+      '<div class="inline" style="justify-content:space-between;align-items:flex-start;margin-bottom:14px"><div><div class="b" style="font-size:17px">' + esc(st.name || '') + '</div>' +
+      '<div class="muted sm">' + esc([st.address, st.phone, st.email].filter(Boolean).join(' · ')) + '</div></div>' +
+      '<div style="text-align:right"><div class="b" style="font-size:17px">Quote for extra work</div><div class="muted sm">' + esc(WS.dateUK(String(a.raisedAt || '').slice(0, 10))) + (j ? ' · ' + esc(j.no) : '') + '</div></div></div>' +
+      '<div class="grid g3" style="margin-bottom:14px"><div><div class="muted sm">Customer</div><div class="b">' + esc(o.name || '') + '</div><div class="sm">' + esc(o.contact || '') + '</div></div>' +
+      '<div><div class="muted sm">Vehicle</div><div class="b">' + esc(reg) + '</div></div>' +
+      '<div><div class="muted sm">Status</div><div class="b">' + esc(a.status === 'Sent' ? 'Waiting for your OK' : a.status) + '</div></div></div>' +
+      '<h3 style="margin:0 0 6px">' + esc(a.title) + '</h3>' + (a.detail ? '<div style="margin-bottom:12px">' + esc(a.detail) + '</div>' : '') +
+      '<div class="tablewrap"><table class="tbl"><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Each</th><th class="num">Amount</th></tr></thead><tbody>' + lines +
+      '<tr><td colspan="3" class="num">Subtotal</td><td class="num">' + WS.money(t.net) + '</td></tr>' +
+      '<tr><td colspan="3" class="num">VAT</td><td class="num">' + WS.money(t.vat) + '</td></tr>' +
+      '<tr><td colspan="3" class="num b">Total</td><td class="num b">' + WS.money(t.total) + '</td></tr></tbody></table></div>' +
+      '<div class="muted sm" style="margin-top:10px">Found by ' + esc(a.raisedBy || '') + '. Nothing extra is done until you say yes.</div></div>';
+    O.modal('Quote: ' + (v ? v.reg : '') + ' · ' + a.title, body, 'Print or save as PDF', function () { O.printModal(); }, 'wide',
+      '<button class="btn alt" id="aqMail">Email it</button>');
+    var mb = $('aqMail');
+    if (mb) mb.onclick = function () {
+      var text = 'Hi ' + (String(o.contact || '').split(' ')[0] || 'there') + ',\n\nOn ' + (v ? v.reg : 'your vehicle') + ' we found: ' + a.title + (a.detail ? '. ' + a.detail : '') + '.\n\n' +
+        'Labour ' + WS.hrs(a.estHours) + ': ' + WS.money(t.labour) + '\n' + (a.parts || []).map(function (p) { return p.qty + ' x ' + p.name; }).join(', ') + ((a.parts || []).length ? ': ' + WS.money(t.parts) + '\n' : '') +
+        'VAT: ' + WS.money(t.vat) + '\nTotal: ' + WS.money(t.total) + '\n\nCan you let us know if you are happy for us to go ahead?\n\nThanks,\n' + (WS.shortName ? WS.shortName(st.name || '') : st.name || '');
+      if (O.sendYourself) O.sendYourself(o, 'Quote for extra work: ' + (v ? v.reg : ''), text, null, 'Email the quote');
+      else location.href = 'mailto:' + encodeURIComponent(o.email || '') + '?subject=' + encodeURIComponent('Quote for extra work') + '&body=' + encodeURIComponent(text);
+    };
+  };
   O.quoteView = function (id) {
     var q = WS.quote(id), o = WS.operator(q.operatorId), v = WS.vehicle(q.vehicleId), t = WS.quoteTotals(q);
     var body = '<div class="grid g3" style="margin-bottom:14px">' +
