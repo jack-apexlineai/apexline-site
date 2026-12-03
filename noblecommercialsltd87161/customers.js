@@ -79,7 +79,7 @@
       '<div class="card"><div class="ch"><h2>Vehicles</h2><div class="sp"><span class="muted sm">' + vs.length + '</span></div></div><div class="tablewrap"><table class="tbl"><thead><tr><th>Reg</th><th class="hide-sm">Vehicle</th><th>Next PMI</th><th>MOT</th><th></th></tr></thead><tbody>' +
       vs.map(function (v) {
         return '<tr class="click" data-cveh="' + v.id + '"><td><span class="reg">' + esc(v.reg) + '</span></td><td class="hide-sm">' + esc((v.make + ' ' + v.model).trim() || v.type) + '</td>' +
-          '<td>' + esc(v.nextPmi ? WS.dateShort(v.nextPmi) : 'Not set') + '</td><td>' + esc(v.annualTest ? WS.dateShort(v.annualTest) : 'Not set') + '</td>' +
+          '<td>' + esc(v.nextPmi ? WS.dateShort(v.nextPmi) : v.noPmi ? 'Not inspected here' : 'Not set') + '</td><td>' + esc(v.annualTest ? WS.dateShort(v.annualTest) : 'Not set') + '</td>' +
           '<td>' + (v.vor ? 'Off the road' : v.needsCheck ? 'Added by the customer, check it' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div></div>' +
       '<div class="grid g2" style="align-items:start">' +
