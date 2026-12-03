@@ -60,8 +60,8 @@
           sec.items.map(function (i) {
             return '<div class="iitem"><div class="nm">' + esc(i.name) + '</div>' +
               pill(i.state === 'D' ? 'Defect' : i.state === 'A' ? 'Advisory' : i.state === 'N/A' ? 'N/A' : 'Serviceable', i.state === 'D' ? 'bad' : i.state === 'A' ? 'warn' : i.state === 'N/A' ? '' : 'ok') +
-              (i.state === 'A' && i.note ? '<div class="dnote">' + esc(i.note) + '</div>' : '') +
-              (i.state === 'D' ? '<div class="dnote"><b>' + esc(i.note) + '</b>' +
+              (i.state === 'A' && (i.note || i.photo) ? '<div class="dnote">' + esc(i.note || '') + (i.photo ? '<div style="margin-top:6px"><img class="thumb" src="' + i.photo + '" alt="advisory photo"></div>' : '') + '</div>' : '') +
+              (i.state === 'D' ? '<div class="dnote"><b>' + esc(i.note) + '</b>' + (i.photo ? '<div style="margin-top:6px"><img class="thumb" src="' + i.photo + '" alt="defect photo"></div>' : '') +
                 (i.rectBy && i.rectAt ? (i.fix ? '<div style="margin-top:4px">' + esc(i.fix) + '</div>' : '') + '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(i.rectBy) + ' on ' + WS.dateUK(i.rectAt) + '</div>'
                   : '<div style="margin-top:4px;color:var(--bad);font-weight:700">Not rectified: the vehicle was reported off the road</div>') + '</div>' : '') +
               '</div>';
