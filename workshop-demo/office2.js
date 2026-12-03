@@ -412,10 +412,15 @@
           '<div class="det">' + esc(a.detail) + '</div>' +
           '<div class="money">' +
           '<div><span>Extra labour ' + WS.hrs(a.estHours) + ' at ' + WS.money(t.rate) + '</span><b>' + WS.money(t.labour) + '</b></div>' +
-          (a.parts.length ? '<div><span>' + esc(a.parts.map(function (p) { return p.qty + ' x ' + p.name; }).join(', ')) + '</span><b>' + WS.money(t.parts) + '</b></div>' : '') +
+          // each part on its own line with its price, like an invoice; no price shows red (it cannot be sent at £0)
+          (t.lines || []).map(function (l) { return '<div' + (l.each > 0 || l.noCharge ? '' : ' style="color:var(--bad);font-weight:700"') + '><span>' + esc(l.qty + ' x ' + l.name) + (l.partNo ? ' <span class="muted sm">' + esc(l.partNo) + '</span>' : '') + (l.each > 0 ? ' at ' + WS.money(l.each) : l.noCharge ? ' (no charge)' : ' (no price yet)') + '</span><b>' + WS.money(l.total) + '</b></div>'; }).join('') +
+          ((t.lines || []).length ? '<div><span>Parts</span><b>' + WS.money(t.parts) + '</b></div>' : '') +
           '<div><span>VAT</span><b>' + WS.money(t.vat) + '</b></div>' +
           '<div class="g"><span>Total</span><span>' + WS.money(t.total) + '</span></div></div>' +
-          '<div class="inline" style="margin-top:12px">' + '<button class="btn alt sm" data-aquote="' + esc(a.id) + '">View quote</button>' +
+          (WS.unpricedParts && WS.unpricedParts(a).length && (a.status === 'Sent' || a.status === 'Draft') ? '<div class="flagbox" style="margin-top:10px">No price on ' + esc(WS.unpricedParts(a).map(function (p) { return p.name; }).join(', ')) + '. Tap Edit to price them (or tick No charge) before the quote goes.</div>' : '') +
+          (a.changedSinceSent && (a.status === 'Sent' || a.status === 'Draft') ? '<div class="flagbox" style="margin-top:10px">Changed since it was sent. Send the new quote.</div>' : '') +
+          (a.sentQuote ? '<div class="muted sm" style="margin-top:8px">Quote ' + esc(a.sentQuote.no) + ' sent as a PDF by ' + esc(a.sentQuote.by) + ', ' + esc(WS.timeUK(a.sentQuote.at)) + ', ' + WS.money(a.sentQuote.total) + '</div>' : '') +
+          '<div class="inline" style="margin-top:12px">' + (a.status === 'Sent' || a.status === 'Draft' ? '<button class="btn sm" data-aqsend="' + esc(a.id) + '">Send quote (PDF)</button><button class="btn alt sm" data-aedit="' + esc(a.id) + '">Edit</button>' : '') + '<button class="btn alt sm" data-aquote="' + esc(a.id) + '">View quote</button>' +
           (a.status === 'Sent'
             ? '<button class="btn alt sm" data-chase="' + a.id + '">Chase them</button>' +
               '<button class="btn alt sm" data-aview="' + a.id + '">See what they see</button>' +
@@ -427,6 +432,8 @@
 
   W.approvals = function () {
     // opened after the click has finished, so the click that opened it cannot close it again
+    document.querySelectorAll('[data-aqsend]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var id = b.dataset.aqsend; setTimeout(function () { O.approvalSend(id); }, 0); }; });
+    document.querySelectorAll('[data-aedit]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var id = b.dataset.aedit; setTimeout(function () { O.approvalEdit(id); }, 0); }; });
     document.querySelectorAll('[data-aquote]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var id = b.dataset.aquote; setTimeout(function () { O.approvalQuote(id); }, 0); }; });
     document.querySelectorAll('[data-tab]').forEach(function (b) {
       b.onclick = function () { O.tab.appr = b.dataset.tab; O.render(); };
@@ -590,7 +597,7 @@
     var reg = v ? v.reg + (WS.fleetNo && WS.fleetNo(v) ? ' (' + WS.fleetNo(v) + ')' : '') : '';
     var row = function (d, q, u, tot) { return '<tr><td>' + esc(d) + '</td><td class="num">' + q + '</td><td class="num">' + u + '</td><td class="num">' + tot + '</td></tr>'; };
     var lines = row('Labour', WS.hrs(a.estHours), WS.money(t.rate) + ' an hour', WS.money(t.labour)) +
-      (a.parts || []).map(function (p) { var u = Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100; return row(p.name, p.qty, WS.money(u), WS.money(Math.round(u * p.qty * 100) / 100)); }).join('');
+      (t.lines || []).map(function (l) { return row(l.name + (l.partNo ? ' (' + l.partNo + ')' : '') + (l.each > 0 || l.noCharge ? '' : ': NO PRICE YET'), l.qty, l.noCharge ? 'no charge' : WS.money(l.each), WS.money(l.total)); }).join('');
     var body = '<div class="aq" id="aqDoc">' +
       '<div class="inline" style="justify-content:space-between;align-items:flex-start;margin-bottom:14px"><div><div class="b" style="font-size:17px">' + esc(st.name || '') + '</div>' +
       '<div class="muted sm">' + esc([st.address, st.phone, st.email].filter(Boolean).join(' · ')) + '</div></div>' +

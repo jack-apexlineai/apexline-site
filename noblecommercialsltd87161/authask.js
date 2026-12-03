@@ -207,7 +207,8 @@
           if (yes) {
             j.estHours = Math.round(((j.estHours || 0) + (a.estHours || 0)) * 100) / 100;
             j.parts = j.parts || [];
-            (a.parts || []).forEach(function (p) { j.parts.push({ name: p.name, qty: p.qty, cost: p.cost }); });
+            // each part goes on the job at the price the customer agreed to
+            (a.parts || []).forEach(function (p) { var e = WS.approvalPartEach(p, WS.rateFor(a.operatorId)), jp = { name: p.name, qty: p.qty, cost: p.cost }; if (p.partNo) jp.partNo = p.partNo; if (p.noCharge) jp.sell = 0; else if (e > 0) jp.sell = e; j.parts.push(jp); });
             j.tasks = j.tasks || [];
             j.tasks.push({ id: 't' + Date.now(), text: a.title, done: false });
           }

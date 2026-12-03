@@ -7,7 +7,7 @@
    document from that vehicle's jobs. PDF or photo, up to 10MB. Needs signal: with none, it says so and nothing changes. */
 (function () {
   var $ = WS.$, esc = WS.esc, O = WS.O;
-  WS.DOC_KINDS = ['Brake test report', 'MOT certificate', 'Inspection sheet', 'Tacho', 'Other'];
+  WS.DOC_KINDS = ['Brake test report', 'MOT certificate', 'Inspection sheet', 'Tacho', 'Quote', 'Other'];
   WS.DOC_MAX = 10 * 1024 * 1024;
   var BUCKET = 'job-docs';
   function who() { var u = WS.me && WS.me(); return (u && (u.first ? u.first + (u.last ? ' ' + u.last : '') : u.name)) || 'Office'; }

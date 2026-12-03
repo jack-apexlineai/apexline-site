@@ -516,14 +516,21 @@ WS.quoteTotals = function (q) {
   var vat = Math.round(net * S.vat) / 100;
   return { net: net, vat: vat, total: Math.round((net + vat) * 100) / 100 };
 };
+/* a part on an authorisation: its own price when typed, No charge, or cost plus the customer's markup */
+WS.approvalPartEach = function (p, rc) {
+  if (p.noCharge) return 0;
+  if (p.sell != null && p.sell !== '' && +p.sell > 0) return +p.sell;
+  return Math.round((+p.cost || 0) * (1 + rc.markup / 100) * 100) / 100;
+};
 WS.approvalTotals = function (a) {
+  if (a.frozen && a.frozen.lines) return a.frozen;   // the figures it was sent with (quotepdf.js): a later rate change does not move them
   var S = WS.state.settings, rc = WS.rateFor(a.operatorId);
   var labour = Math.round((a.estHours || 0) * rc.rate * 100) / 100;
-  var parts = (a.parts || []).reduce(function (s, p) { return s + p.cost * p.qty * (1 + rc.markup / 100); }, 0);
-  parts = Math.round(parts * 100) / 100;
+  var lines = (a.parts || []).map(function (p) { var e = WS.approvalPartEach(p, rc); return { name: p.name, partNo: p.partNo || '', qty: +p.qty || 1, each: e, total: Math.round(e * (+p.qty || 1) * 100) / 100, noCharge: !!p.noCharge }; });
+  var parts = Math.round(lines.reduce(function (s, l) { return s + l.total; }, 0) * 100) / 100;
   var net = Math.round((labour + parts) * 100) / 100;
   var vat = Math.round(net * S.vat) / 100;
-  return { labour: labour, parts: parts, net: net, vat: vat, total: Math.round((net + vat) * 100) / 100, rate: rc.rate };
+  return { labour: labour, parts: parts, net: net, vat: vat, total: Math.round((net + vat) * 100) / 100, rate: rc.rate, lines: lines };
 };
 
 /* ---------- payroll ---------- */
