@@ -186,6 +186,35 @@ var WS = window.WS || {};
   };
   WS.capOn = function (f, d) { return Math.max(0, WS.dayHoursOf(f) - WS.offHours(f.id, d)); };
   WS.offLabel = function (e) { return e ? e.kind + (+e.hours > 0 ? ' ' + e.hours + 'h' : '') : ''; };
+  /* more than one photo on a defect (08:00, 4 Dec): the first stays on the job as before (it works with no signal); every
+     other photo goes to Noble's own file store (job-docs, staff only) and the job keeps only where it is: d.photos =
+     [{ path, at, by }]. They are shown with a link from the store that lasts five minutes. */
+  WS.DEF_PHOTOS_MAX = 6;
+  var dpCache = {};
+  WS.storePhotoUrl = function (path) {
+    var c = dpCache[path]; if (c && Date.now() - c.at < 240000) return Promise.resolve(c.url);
+    if (!(window.NB && NB.sb && NB.sb.storage)) return Promise.resolve('');
+    return NB.sb.storage.from('job-docs').createSignedUrl(path, 300).then(function (r) {
+      var u = r && r.data && (r.data.signedUrl || r.data.signedURL) || ''; if (u) dpCache[path] = { url: u, at: Date.now() }; return u;
+    }, function () { return ''; });
+  };
+  WS.fillStorePhotos = function (root) {
+    ((root || document).querySelectorAll('img[data-dpx]:not([data-dpok])') || []).forEach(function (im) {
+      im.setAttribute('data-dpok', '1');
+      WS.storePhotoUrl(im.dataset.dpx).then(function (u) { if (u) { im.src = u; im.style.cursor = 'zoom-in'; im.onclick = function () { window.open(u, '_blank'); }; } else im.alt = 'photo (needs signal)'; });
+    });
+  };
+  WS.storePhotoHtml = function (d) { return (d.photos || []).map(function (p) { return '<img class="thumb" data-dpx="' + WS.esc(p.path) + '" alt="defect photo">'; }).join(''); };
+  /* a photo as a data URL to the store: resolves with { path } */
+  WS.putStorePhoto = function (jobId, dataUrl) {
+    if (!(window.NB && NB.sb && NB.sb.storage) || (navigator && navigator.onLine === false)) return Promise.reject(new Error('signal'));
+    var b = atob(String(dataUrl).split(',')[1] || ''), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+    var blob = new Blob([a], { type: 'image/jpeg' });
+    var path = 'jobs/' + String(jobId).replace(/[^A-Za-z0-9._-]+/g, '-') + '/photos/p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.jpg';
+    return NB.sb.storage.from('job-docs').upload(path, blob, { contentType: 'image/jpeg', upsert: false }).then(function (r) {
+      if (r && r.error) throw new Error(r.error.message || 'upload'); dpCache[path] = { url: URL.createObjectURL(blob), at: Date.now() }; return { path: path };
+    });
+  };
   WS.JOB_PHOTO_LIMIT = 700000;   // a job record stays well under the 1MB the live feed carries (2 Dec): photos stop at 700KB a job
   WS.isTrailer = function (v) {
     if (!v) return false;

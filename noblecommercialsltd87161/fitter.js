@@ -2126,6 +2126,26 @@
       };
     });
 
+    // another photo on a defect: to the file store, the job keeps where it is
+    document.querySelectorAll('[data-dpm]').forEach(function (inp) {
+      inp.onchange = function () {
+        var x = defAt(i, inp.dataset.dpm), lab = inp.parentElement;
+        readPhoto(inp.files[0], function (url) {
+          if (lab) lab.firstChild.textContent = 'Saving the photo';
+          WS.putStorePhoto(j.id, url).then(function (r) {
+            x.d.photos = (x.d.photos || []).concat([{ path: r.path, at: clockStamp(), by: me.name }]).slice(0, WS.DEF_PHOTOS_MAX);
+            syncSheetJob(j);
+            save('Another ' + (x.it.state === 'A' ? 'advisory' : 'defect') + ' photo added: ' + x.it.name + (x.k ? ' (defect ' + (x.k + 1) + ')' : ''));
+            render();
+          }, function () {
+            if (lab) lab.firstChild.textContent = '+ Another photo';
+            WS.toast('Another photo needs signal. The first photo works without; try this one again when there is signal.', 'bad');
+          });
+        });
+      };
+    });
+    WS.fillStorePhotos(document.getElementById('fview'));
+
     /* No brake test on this one (George, 3 Dec: "on this one the brake test should be NA... he can't sign this job off because
        it's asking for a brake test report"). A reason must be picked or typed; it goes on the sheet and the report with who
        and when, and the vehicle's brake test date is not moved on. */
@@ -2329,8 +2349,9 @@
       (k ? '<div class="inline" style="justify-content:space-between;margin-bottom:6px"><b class="sm">Defect ' + (k + 1) + '</b>' + (locked ? '' : '<button type="button" class="btn alt sm" data-ddel="' + key + '">Take this one off</button>') + '</div>' : '') +
       '<textarea class="in" data-note="' + key + '" placeholder="What is wrong"' + (locked ? ' disabled' : '') + '>' + esc(d.note) + '</textarea>' +
       '<div class="inline" style="margin-top:8px">' +
-      (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') +
+      (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') + WS.storePhotoHtml(d) +
       (locked ? '' : '<label class="btn alt sm">' + (d.photo ? 'Change photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + key + '" hidden></label>') +
+      (locked || !d.photo || (d.photos || []).length >= WS.DEF_PHOTOS_MAX ? '' : '<label class="btn alt sm">+ Another photo<input type="file" accept="image/*" capture="environment" data-dpm="' + key + '" hidden></label>') +
       '</div>' +
       '<div class="row" style="margin-top:8px">' +
       '<label class="f" style="margin:0"><span class="lb">Rectified by</span><input class="in" data-rb="' + key + '" value="' + esc(d.rectBy) + '"' + (locked ? ' disabled' : '') + '></label>' +
@@ -2404,7 +2425,7 @@
     ((j.motSteps || []).map(function (x) { return x.inspection; }).concat([i])).forEach(function (sh) {   // an MOT job: every step's defects
       (sh.sections || []).forEach(function (s) {
         s.items.forEach(function (it) {
-          eachDefect(it, function (d) { j.defects.push({ item: it.name, note: d.note, rectBy: d.rectBy, rectAt: d.rectAt, photo: d.photo }); });
+          eachDefect(it, function (d) { j.defects.push({ item: it.name, note: d.note, rectBy: d.rectBy, rectAt: d.rectAt, photo: d.photo, photos: d.photos || [] }); });
         });
       });
     });

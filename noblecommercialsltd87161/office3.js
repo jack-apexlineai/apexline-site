@@ -64,7 +64,7 @@
               // every defect under the item, each with its own photo and who rectified it when (3 Dec: several defects per item)
               (i.state === 'D' ? [i].concat(i.more || []).map(function (d, k) {
                 return '<div class="dnote"' + (k ? ' style="border-top:1px dashed var(--line);margin-top:8px;padding-top:8px"' : '') + '>' + (i.more && i.more.length ? '<div class="muted sm">Defect ' + (k + 1) + '</div>' : '') +
-                  '<b>' + esc(d.note) + '</b>' + (d.photo ? '<div style="margin-top:6px"><img class="thumb" src="' + d.photo + '" alt="defect photo"></div>' : '') +
+                  '<b>' + esc(d.note) + '</b>' + (d.photo || (d.photos || []).length ? '<div style="margin-top:6px">' + (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') + (WS.storePhotoHtml ? WS.storePhotoHtml(d) : '') + '</div>' : '') +
                   (d.rectBy && d.rectAt ? (d.fix ? '<div style="margin-top:4px">' + esc(d.fix) + '</div>' : '') + '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(d.rectBy) + ' on ' + WS.dateUK(d.rectAt) + '</div>'
                     : '<div style="margin-top:4px;color:var(--bad);font-weight:700">Not rectified: the vehicle was reported off the road</div>') + '</div>';
               }).join('') : '') +
@@ -74,6 +74,7 @@
     O.modal((ins.formName || 'Safety inspection') + ' · ' + (v ? v.reg : ''), body, null, null, 'wide',
       '<button class="btn alt" id="shPrint">Print</button>');
     $('shPrint').onclick = function () { O.printModal(); };
+    if (WS.fillStorePhotos) WS.fillStorePhotos(document.querySelector('.modal'));
   };
 
   /* ============================ invoices ============================ */
