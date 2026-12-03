@@ -76,7 +76,8 @@
     $('fWho').textContent = me.name;
     var open = openJob();
     $('fSub').textContent = open ? 'working on ' + (WS.vehicle(open.vehicleId) || {}).reg : me.role;
-    if (view === 'job' && jobId) { v.innerHTML = jobHtml(); wireJob(); }
+    if (view === 'job' && jobId && laterDay(WS.job(jobId))) { v.innerHTML = laterHtml(WS.job(jobId)); wireLater(); }
+    else if (view === 'job' && jobId) { v.innerHTML = jobHtml(); wireJob(); }
     else if (view === 'sheet' && jobId) { v.innerHTML = sheetHtml(); wireSheet(); }
     else { v.innerHTML = jobsHtml(); wireJobs(); }
     tick();
@@ -198,7 +199,95 @@
     var t = (j && j.type) || 'job', m = { 'MOT prep': 'MOT prep', 'PMI': 'PMI', 'LOLER': 'LOLER' };
     return 'Start ' + (m[t] || t.toLowerCase());
   }
+  /* his own booked time off, today and the next two weeks (3 Dec: the office puts it in, he sees it here) */
+  function myTimeOff() {
+    var f = myFitter && myFitter(); if (!f || !WS.timeOff) return '';
+    var T = WS.day(0), end = WS.day(14);
+    var list = (f.timeOff || []).filter(function (e) { return !e.removed && (e.to || e.from) >= T && e.from <= end; }).sort(function (a, b) { return String(a.from).localeCompare(String(b.from)); });
+    if (!list.length) return '';
+    return '<div class="note" id="fOff" style="margin-bottom:14px"><b>Your time off:</b> ' + list.map(function (e) {
+      return esc(WS.offLabel(e) + ', ' + (e.to && e.to !== e.from ? WS.dayName(e.from) + ' to ' + WS.dayName(e.to) : WS.dayName(e.from)));
+    }).join('; ') + '</div>';
+  }
+  /* looking ahead (a technician wants Saturday's jobs in his name on his iPad): Today, Tomorrow and the next 7 days along the top of My day, each with how
+     many jobs are planned in his name. A coming day is read only: he can open a job to read it, but it starts on the day, or
+     once the office moves it to today (starting Saturday's job on Friday would clock time against a job planned for another
+     day). After ten minutes away it goes back to today. */
+  var ahead = 0, aheadAt = 0;
+  function jobsOn(d) {
+    return WS.state.jobs.filter(function (j) { return j.date === d && onIt(j) && !/^(done|qc|cancelled)$/.test(j.status || ''); });
+  }
+  function laterDay(j) {
+    return !!j && !!j.date && j.date > WS.day(0) && !/^(in_progress|waiting_parts|done|qc)$/.test(j.status || '') &&
+      !(j.clockOns || []).some(function (c) { return !c.end; });
+  }
+  function shortDay(d) { return WS.dow3(d) + ' ' + String(WS.dateShort(d)).replace(/^0/, ''); }
+  function daysStrip(todayCount) {
+    var h = '<div id="fDays" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px">';
+    for (var i = 0; i <= 8; i++) {
+      var d = WS.day(i), n = i === 0 ? todayCount : jobsOn(d).length, off = WS.timeOff ? WS.timeOff(me.id, d) : null;
+      var lab = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : WS.dow3(d) + ' ' + (+String(d).slice(8, 10));
+      h += '<button type="button" class="btn sm' + (i === ahead ? '' : ' alt') + '" data-ahead="' + i + '" aria-pressed="' + (i === ahead) + '" style="flex:0 0 auto;white-space:nowrap">' +
+        esc(lab) + '<span class="mono" data-n style="display:inline-block;min-width:20px;margin-left:7px;padding:1px 6px;border-radius:9px;font-size:12px;font-weight:800;text-align:center;' +
+        (i === ahead ? 'background:rgba(255,255,255,.25)' : n ? 'background:var(--brand-l);color:var(--brand-ink, var(--brand))' : 'background:var(--soft);color:var(--muted)') + '">' + n + '</span>' +
+        (off ? ' <span class="sm" style="margin-left:4px;opacity:.8">' + esc(off.kind === 'Holiday' ? 'holiday' : 'off') + '</span>' : '') + '</button>';
+    }
+    return h + '</div>';
+  }
+  function laterRow(j) {
+    var v = WS.vehicle(j.vehicleId) || {}, o = WS.operator(j.operatorId) || {};
+    return '<div class="fjob" data-job="' + esc(j.id) + '"><div class="r1">' +
+      (j.fitterId === me.id && j._planStart != null ? '<span class="muted sm mono">' + WS.clockHM(j._planStart) + '</span>' : '') +
+      '<span class="rg">' + esc(v.reg || j.type) + WS.fleetTag(v) + '</span>' +
+      '<span class="chip">' + esc(j.type) + '</span>' +
+      (helping(j) ? '<span class="pill go">with ' + esc(((WS.fitter(j.fitterId) || {}).name || 'another tech').split(' ')[0]) + '</span>' : '') +
+      '<span class="muted sm right mono">' + WS.hrs(j.estHours || WS.stdTime(j.type)) + '</span></div>' +
+      '<div class="mk">' + esc(o.name || '') + (v.make || v.model ? ' · ' + esc(((v.make || '') + ' ' + (v.model || '')).trim()) : '') + '</div>' +
+      '<div class="r2"><span class="pill ' + WS.statusCls(j.status) + '">' + esc(WS.statusLabel(j.status)) + '</span>' +
+      (j.bay ? '<span class="muted sm">' + esc(j.bay) + '</span>' : '') +
+      '<span class="muted sm">job ' + esc(j.no) + '</span>' +
+      (j.priority === 'high' ? '<span class="chip bad">urgent</span>' : '') + '</div></div>';
+  }
+  function laterListHtml() {
+    var d = WS.day(ahead), list = jobsOn(d);
+    WS.dayPlan(me.id, d);   // the planned clock on his own jobs
+    list.sort(function (a, b) {
+      var mine = function (j) { return j.fitterId === me.id ? 0 : 1; };
+      if (mine(a) !== mine(b)) return mine(a) - mine(b);
+      return ((a._planStart || 0) - (b._planStart || 0)) || ((a.order || 0) - (b.order || 0));
+    });
+    var hrs = list.reduce(function (s2, j) { return s2 + (j.estHours || WS.stdTime(j.type)); }, 0);
+    var off = WS.timeOff ? WS.timeOff(me.id, d) : null;
+    return '<div class="phead" style="margin-bottom:14px"><div><h1>' + esc(WS.dayLong(d)) + '</h1>' +
+      '<div class="sub" id="fLaterSub">' + list.length + ' job' + (list.length === 1 ? '' : 's') + ' planned for you' + (list.length ? ', ' + WS.hrs(hrs) + ' standard time' : '') + '</div></div></div>' +
+      daysStrip(myJobs().length) +
+      (off ? '<div class="note" style="margin-bottom:14px"><b>You are booked off:</b> ' + esc(WS.offLabel(off)) + (off.note ? ', ' + esc(off.note) : '') + '</div>' : '') +
+      '<div class="hint" style="margin-bottom:10px">Planned for ' + esc(shortDay(d)) + '. Tap a job to read it. It starts on the day, or ask the office to move it to today.</div>' +
+      (list.length ? list.map(laterRow).join('') : '<div class="card"><div class="empty">Nothing planned in your name for ' + esc(WS.dayName(d)) + ' yet.</div></div>');
+  }
+  /* a coming day's job: everything to read, nothing to start */
+  function laterHtml(j) {
+    var v = WS.vehicle(j.vehicleId) || {}, o = WS.operator(j.operatorId) || {};
+    var bds = (j.tasks || []).filter(function (t) { return t.bd && !t.sd; });
+    return '<button class="btn alt sm" id="jBack" style="margin-bottom:14px">← My jobs</button>' +
+      '<div class="card" id="jLater">' +
+      '<div class="inline"><span class="rg" style="font-size:22px;font-weight:800">' + esc(v.reg || j.type) + WS.fleetTag(v) + '</span>' +
+      '<span class="chip">' + esc(j.type) + '</span>' +
+      '<span class="pill ' + WS.statusCls(j.status) + ' right">' + esc(WS.statusLabel(j.status)) + '</span></div>' +
+      '<div class="muted sm" style="margin-top:5px">' + esc(((v.make || '') + ' ' + (v.model || '')).trim()) + (o.name ? ' · ' + esc(o.name) : '') + '</div>' +
+      '<div class="muted sm">' + (j.bay ? esc(j.bay) + ' · ' : '') + 'job ' + esc(j.no) + (j.orderNo ? ' · order ' + esc(j.orderNo) : '') + '</div>' +
+      '<div class="flagbox" style="margin-top:12px" id="jLaterNote"><b>Planned for ' + esc(shortDay(j.date)) + '.</b> You can read it now. It starts on the day, or ask the office to move it to today if it is coming in early.</div>' +
+      '<div class="inline" style="margin-top:12px"><div><div class="muted sm">Standard time</div><div style="font-size:18px;font-weight:800" class="mono">' + WS.hrs(j.estHours || WS.stdTime(j.type)) + '</div></div>' +
+      (j.fitterId !== me.id ? '<div class="right muted sm">' + esc((WS.fitter(j.fitterId) || {}).name || '') + '\'s job, you are helping</div>' : '') + '</div>' +
+      (bds.length ? '<div class="infor" style="margin-top:12px"><b>In for:</b> ' + esc(bds.map(function (t) { return t.desc || t.text; }).join(', ')) + '</div>' : '') +
+      faultHtml(j) + '</div>';
+  }
+  function wireLater() {
+    $('jBack').onclick = function () { view = 'jobs'; render(); };
+  }
   function jobsHtml() {
+    if (ahead && Date.now() - aheadAt > 600000) ahead = 0;
+    if (ahead > 0) return laterListHtml();
     var list = myJobs(), open = openJob();
     var done = WS.state.jobs.filter(function (j) { return j.date === WS.day(0) && onIt(j) && (j.status === 'done' || j.status === 'qc'); });
     var plan = WS.dayPlan(me.id, WS.day(0));
@@ -209,6 +298,8 @@
     return '<div class="phead" style="margin-bottom:14px"><div><h1>My day</h1>' +
       '<div class="sub">' + esc(WS.dayName(WS.day(0))) + ' · ' + list.length + ' to do' + (done.length ? ', ' + done.length + ' finished' : '') + '</div></div>' +
       '<div class="sp"><button type="button" class="btn alt sm" id="fMySig">' + ((myFitter() || {}).sig ? 'My signature' : 'Add my signature') + '</button></div></div>' +
+      daysStrip(list.length) +
+      myTimeOff() +
       dayCard(open) +
       overnight(open) +
       (open ? '<div class="card tight" style="border-color:var(--brand);margin-bottom:14px">' +
@@ -514,6 +605,7 @@
     wireOvernight();
     wireDay();
     if ($('fMySig')) $('fMySig').onclick = mySignature;
+    document.querySelectorAll('[data-ahead]').forEach(function (b) { b.onclick = function () { ahead = +b.dataset.ahead; aheadAt = Date.now(); render(); }; });
     var nx = $('fNextOn');
     // the job this button showed, so a double tap never starts it and then the one after
     if (nx) nx.onclick = function () { var j = WS.job(nx.dataset.next); if (j) { jobId = j.id; clockOn(j); } };
