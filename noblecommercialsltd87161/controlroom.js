@@ -47,6 +47,14 @@
   function who() { var m = WS.me && WS.me(); return m && m.first ? m.first : 'Office'; }
   function cut(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; }
   function here(j) { return !!(j && j.yard && j.yard.in && !j.yard.out && j.status !== 'cancelled'); }
+  /* a vehicle in the yard with no job (George, 3 Dec: "I've got some rental lorries, so I need to know whether they're in the
+     yard... put the reg and put either parking or Noble rental"). Kept on the vehicle under `yard`, the same shape as a
+     job's: { in, by, no, why: 'Parking' or 'Noble rental', note, out, outBy }. It shows on the Whole yard board only, with
+     no red after 5 days (a rental sat in the yard is normal), and is one row with any job checked in for it later. */
+  var PARK = ['Parking', 'Noble rental'];
+  function vHere(v) { return !!(v && v.yard && v.yard.in && !v.yard.out); }
+  function parked(u) { var v = WS.vehicle(u); return vHere(v) ? v : null; }
+  function yardLog(v, what) { v.yardLog = (v.yardLog || []).concat([{ at: WS.nowStamp(), by: who(), what: what }]).slice(-50); }
   function isMot(j) { return !!MOT[j.type]; }
   function finished(j) { return j.status === 'done'; }
   function started(j) {
@@ -62,8 +70,14 @@
   function daysOf(stamp) { return Math.max(0, WS.daysBetween(String(stamp).slice(0, 10), WS.day(0))); }
   function daysIn(j) { return daysOf(j.yard.in); }
   function firstIn(jobs) { return jobs.map(function (j) { return j.yard.in; }).sort()[0]; }
-  function keyOf(u) { var n = 0; hereJobs(u).forEach(function (j) { if (!n && j.yard.no) n = +j.yard.no; }); return n; }
-  function keysUsed() { var m = {}; WS.state.jobs.forEach(function (j) { if (here(j) && j.yard.no) m[+j.yard.no] = unit(j); }); return m; }
+  function keyOf(u) { var n = 0; hereJobs(u).forEach(function (j) { if (!n && j.yard.no) n = +j.yard.no; }); var pv = !n && parked(u); if (pv && pv.yard.no) n = +pv.yard.no; return n; }
+  function keysUsed() {
+    var m = {};
+    WS.state.jobs.forEach(function (j) { if (here(j) && j.yard.no) m[+j.yard.no] = unit(j); });
+    (WS.state.vehicles || []).forEach(function (v) { if (vHere(v) && v.yard.no) m[+v.yard.no] = v.id; });
+    return m;
+  }
+  function gIn(g) { var t = g.jobs.length ? firstIn(g.jobs) : ''; if (g.park && (!t || g.park.yard.in < t)) t = g.park.yard.in; return t; }
   function nextKey() { var m = keysUsed(), n = 1; while (m[n]) n++; return n; }
   /* what Check in offers for a vehicle: open work that is not in the yard, and a finished job that never went through here */
   function candidates(u) {
@@ -89,9 +103,18 @@
       return !(j.yard && j.yard.out) && !!j.date && j.date <= WS.day(14);
     });
     L.yard = groups(hereAll);
-    L.coll = L.yard.filter(function (g) { return g.jobs.every(finished); });
+    (WS.state.vehicles || []).forEach(function (v) {   // parked with no job: joins the vehicle's row, or is a row of its own
+      if (!vHere(v)) return;
+      var g = L.yard.filter(function (x) { return x.u === v.id; })[0];
+      if (g) g.park = v; else L.yard.push({ u: v.id, jobs: [], park: v });
+    });
+    L.coll = L.yard.filter(function (g) { return g.jobs.length && g.jobs.every(finished); });
     L.sug = jobs.filter(function (j) { return !j.yard && !isMot(j) && !AWAY[j.type] && !!j.vehicleId && !finished(j) && j.status !== 'cancelled' && j.status !== 'hold' && started(j); });
     L.left = groups(jobs.filter(function (j) { return j.yard && j.yard.out && String(j.yard.out).slice(0, 10) === T; }));
+    (WS.state.vehicles || []).forEach(function (v) {
+      if (!(v.yard && v.yard.out && String(v.yard.out).slice(0, 10) === T)) return;
+      if (!L.left.some(function (x) { return x.u === v.id; })) L.left.push({ u: v.id, jobs: [], park: v });
+    });
     return L;
   }
   O.crLists = lists;
@@ -126,6 +149,8 @@
     var cls = s === 'hold' ? 'warn' : WS.statusCls(s);
     return '<span class="pill ' + cls + '">' + esc(lab) + '</span>';
   }
+  function daysPlain(stamp) { var n = daysOf(stamp); return '<span class="cr-days">' + (n === 0 ? 'Today' : n + (n === 1 ? ' day' : ' days')) + '</span>'; }   // parked: never red
+  function parkCell(v) { var o = WS.operator(v.operatorId); return '<span class="reg">' + esc(v.reg || v.fleetNo || '') + '</span><div class="muted sm">' + esc(o ? o.name : '') + '</div>'; }
   function daysHtml(stamp) {
     var n = daysOf(stamp);
     return '<span class="cr-days' + (n > RED ? ' red' : '') + '">' + (n === 0 ? 'Today' : n + (n === 1 ? ' day' : ' days')) + '</span>';
@@ -175,6 +200,7 @@
     if (!L.left.length) return '';
     return '<div class="cr-sug"><div style="font-weight:600;font-size:14px;margin-bottom:8px">Left today</div>' + wrap([['Vehicle'], ['Job'], ['Left at'], ['']], L.left.map(function (g) {
       var j = g.jobs[0];
+      if (!j) return '<tr><td>' + parkCell(g.park) + '</td><td>' + esc(g.park.yard.why || 'Parking') + '</td><td>' + esc(WS.timeUK(g.park.yard.out)) + '</td><td class="cr-act">' + btn('back', g.u, 'Put it back') + '</td></tr>';
       return '<tr><td>' + vehCell(j) + '</td><td>' + esc(g.jobs.map(function (x) { return x.type; }).join(', ')) + '</td><td>' + esc(WS.timeUK(j.yard.out)) + '</td><td class="cr-act">' + btn('back', g.u, 'Put it back') + '</td></tr>';
     })) + '</div>';
   }
@@ -191,6 +217,7 @@
     return out + leftHtml(L);
   }
   function whereOf(g) {
+    if (!g.jobs.length) return [(g.park && g.park.yard.why) || 'Parking', ''];
     if (g.jobs.every(finished)) return ['Ready to collect', 'ok'];
     var open = g.jobs.filter(function (j) { return !finished(j); }), m = open.some(isMot), s = open.some(function (j) { return !isMot(j); });
     return [m && s ? 'Workshop and MOT' : m ? 'MOT' : 'Workshop', m && !s ? 'warn' : 'go'];
@@ -198,13 +225,16 @@
   function yardHtml(L) {
     var out = '';
     if (!L.yard.length) return O.empty('The yard is empty on the system. Type a reg above when a key comes in.') + leftHtml(L);
-    var late = L.yard.filter(function (g) { return daysOf(firstIn(g.jobs)) > RED; }).length;
+    var late = L.yard.filter(function (g) { return g.jobs.length && daysOf(firstIn(g.jobs)) > RED; }).length;
     out += '<div class="cr-sum"><b>' + L.yard.length + (L.yard.length === 1 ? ' vehicle' : ' vehicles') + ' in the yard</b>' +
       (late ? '<span class="pill bad">' + late + ' here longer than ' + RED + ' days</span>' : '<span class="pill ok">None here longer than ' + RED + ' days</span>') + '</div>';
-    out += wrap([['Key'], ['Vehicle'], ['In for'], ['Where'], ['Came in', 'hide-sm'], ['In the yard'], ['']], L.yard.slice().sort(function (a, b) { return String(firstIn(a.jobs)).localeCompare(String(firstIn(b.jobs))); }).map(function (g) {
-      var j = g.jobs[0], w = whereOf(g), f = firstIn(g.jobs);
-      return '<tr class="click' + (daysOf(f) > RED ? ' cr-red' : '') + '" data-cr="job" data-id="' + esc(j.id) + '"><td>' + keyBtn(g.u) + '</td><td>' + vehCell(j) + '</td>' +
-        '<td>' + esc(g.jobs.map(function (x) { return x.type; }).join(', ')) + '</td><td><span class="pill ' + w[1] + '">' + esc(w[0]) + '</span></td>' +
+    out += wrap([['Key'], ['Vehicle'], ['In for'], ['Where'], ['Came in', 'hide-sm'], ['In the yard'], ['']], L.yard.slice().sort(function (a, b) { return String(gIn(a)).localeCompare(String(gIn(b))); }).map(function (g) {
+      var j = g.jobs[0], w = whereOf(g), f = gIn(g), pk = g.park;
+      if (!j) return '<tr class="cr-park" data-crpark="' + esc(g.u) + '"><td>' + keyBtn(g.u) + '</td><td>' + parkCell(pk) + '</td>' +
+        '<td><b>' + esc(pk.yard.why || 'Parking') + '</b>' + (pk.yard.note ? '<div class="muted sm">' + esc(pk.yard.note) + '</div>' : '') + '</td><td><span class="pill">' + esc(w[0]) + '</span></td>' +
+        '<td class="hide-sm">' + esc(WS.whenUK(f)) + '</td><td>' + daysPlain(f) + '</td><td class="cr-act">' + btn('out', g.u, 'Take off') + '</td></tr>';
+      return '<tr class="click' + (daysOf(firstIn(g.jobs)) > RED ? ' cr-red' : '') + '" data-cr="job" data-id="' + esc(j.id) + '"><td>' + keyBtn(g.u) + '</td><td>' + vehCell(j) + '</td>' +
+        '<td>' + esc(g.jobs.map(function (x) { return x.type; }).join(', ')) + (pk ? '<div class="muted sm">and ' + esc(pk.yard.why || 'Parking') + '</div>' : '') + '</td><td><span class="pill ' + w[1] + '">' + esc(w[0]) + '</span></td>' +
         '<td class="hide-sm">' + esc(WS.whenUK(f)) + '</td><td>' + daysHtml(f) + '</td><td class="cr-act">' + btn('out', g.u, g.jobs.every(finished) ? 'Collected' : 'Left the yard') + '</td></tr>';
     }));
     return out + leftHtml(L);
@@ -243,12 +273,17 @@
       if (more.length) b += btn('in', u, 'Check in more work');
       b += btn('job', hj[0].id, 'Open the job');
       if (!ready) b += btn('out', u, 'Left the yard');
+    } else if (parked(u)) {
+      var pk = parked(u), pn = keyOf(u);
+      line = '<b>In the yard: ' + esc(pk.yard.why || 'Parking') + '</b>' + (pn ? ', key ' + pn : '') + ', ' + daysPlain(pk.yard.in) + (pk.yard.note ? '<div class="muted sm">' + esc(pk.yard.note) + '</div>' : '');
+      if (cand.length) b += btn('in', u, 'Check in for work', '');
+      b += btn('out', u, 'Take off');
     } else if (cand.length) {
       line = '<b>Booked for</b>' + cand.slice(0, 3).map(function (j) { return '<div class="muted sm">' + jobLine(j) + '</div>'; }).join('') + (cand.length > 3 ? '<div class="muted sm">and ' + (cand.length - 3) + ' more</div>' : '');
-      b = btn('in', u, 'Check in', '');
+      b = btn('in', u, 'Check in', '') + btn('park', u, 'In the yard with no job');
     } else {
       line = '<b>Nothing is booked for it</b>';
-      b = btn('book', u, 'Book it in', '');
+      b = btn('book', u, 'Book it in', '') + btn('park', u, 'Put it in the yard with no job', '');
     }
     return '<div class="cr-hit" data-crhit="' + esc(u) + '"><div class="cr-w"><span class="reg">' + esc(v.reg || v.fleetNo || '') + '</span> <span class="muted sm">' + esc(o ? o.name : '') + '</span><div style="margin-top:4px;font-size:13.5px">' + line + '</div></div><div class="cr-b">' + b + '</div></div>';
   }
@@ -358,12 +393,13 @@
   }
   function changeKey(u) {
     var reg = unitReg(u), n0 = keyOf(u) || nextKey();
-    if (!hereJobs(u).length) return;
+    if (!hereJobs(u).length && !parked(u)) return;
     O.modal('Key number for ' + reg, '<label class="f"><span class="lb">Key number</span><input class="in" id="crNo2" type="number" inputmode="numeric" min="1" max="999" step="1" value="' + n0 + '" style="max-width:140px;font-size:20px;font-weight:700"></label>',
       'Save', function () {
         var n = keyNumber($('crNo2').value, u);
         if (!n) return;
         hereJobs(u).forEach(function (j) { if (+j.yard.no !== n) { j.yard.no = n; WS.audit(j, who(), 'Key number changed to ' + n); } });
+        var pk = parked(u); if (pk && +pk.yard.no !== n) { pk.yard.no = n; yardLog(pk, 'Key number changed to ' + n); }
         done('Key ' + n + ' is on ' + reg + '.');
       });
   }
@@ -417,7 +453,8 @@
     };
   }
   function leave(u) {
-    var hj = hereJobs(u), reg = unitReg(u);
+    var hj = hereJobs(u), reg = unitReg(u), pv = parked(u);
+    if (!hj.length && pv) return leavePark(u, pv);
     if (!hj.length) return;
     var open = hj.filter(function (j) { return !finished(j); }), noInv = hj.filter(function (j) { return finished(j) && !j.invoiceId; });
     O.modal(open.length ? reg + ' has left the yard?' : reg + ' collected?',
@@ -428,6 +465,7 @@
       open.length ? 'It has left the yard' : 'Collected', function () {
         var now = WS.nowStamp(), by = who();
         hereJobs(u).forEach(function (j) { j.yard.out = now; j.yard.outBy = by; WS.audit(j, by, finished(j) ? 'Collected, left the yard' : 'Left the yard'); });
+        if (pv) { pv.yard.out = now; pv.yard.outBy = by; yardLog(pv, 'Left the yard'); }
         if (O.crLast && O.crLast.reg === reg) O.crLast = null;
         done(reg + ' is off the boards.');
       }, '', '<button class="btn alt" data-crmis="1" style="margin-right:auto">Checked in by mistake</button>');
@@ -437,15 +475,59 @@
   /* George, 3 Dec: "I've put this vehicle in but I no longer need it on here... I need a delete button". Checked in by
      mistake: the yard entry comes off (key freed), as if it never came in; the job itself is not changed. */
   function mistake(u) {
-    var hj = hereJobs(u), reg = unitReg(u), by = who();
-    if (!hj.length) { O.closeModal(); if (O.screen === 'control') O.render(); return; }
+    var hj = hereJobs(u), reg = unitReg(u), by = who(), pv = parked(u);
+    if (!hj.length && !pv) { O.closeModal(); if (O.screen === 'control') O.render(); return; }
     hj.forEach(function (j) { var k = j.yard && j.yard.no; delete j.yard; WS.audit(j, by, 'Checked in by mistake: taken off the yard board' + (k ? ', key ' + k + ' free' : '')); });
+    if (pv && !hj.length) { yardLog(pv, 'Put in the yard by mistake (' + (pv.yard.why || 'Parking') + '): taken off'); delete pv.yard; }
     if (O.crLast && O.crLast.reg === reg) O.crLast = null;
     done(reg + ' is off the boards, as if it never came in.');
+  }
+  /* Put it in the yard with no job: Parking or Noble rental, a note, and a key number if it has one */
+  function parkIt(u) {
+    var v = WS.vehicle(u), reg = unitReg(u);
+    if (!v) return;
+    if (vHere(v)) { WS.toast(reg + ' is in the yard already.', ''); return; }
+    var n0 = keyOf(u) || nextKey();
+    O.modal('Put ' + reg + ' in the yard with no job',
+      '<div class="hint" style="margin-bottom:10px">It shows on the Whole yard board with how long it has been here. No job is made.</div>' +
+      '<div class="lb" style="margin-bottom:6px">Why is it here</div>' +
+      PARK.map(function (w, i) { return '<label class="cr-ck"><input type="radio" name="crWhy" value="' + esc(w) + '"' + (i === 0 ? ' checked' : '') + '><span><b>' + esc(w) + '</b></span></label>'; }).join('') +
+      '<label class="f" style="margin-top:6px"><span class="lb">Note (optional)</span><input class="in" id="crPNote" maxlength="80" placeholder="Like: back on Monday, or the driver collects at 4"></label>' +
+      '<label class="f"><span class="lb">Key number (leave it blank if there is no key)</span><input class="in" id="crPNo" type="number" inputmode="numeric" min="1" max="999" step="1" value="' + n0 + '" style="max-width:140px;font-size:22px;font-weight:800"></label>',
+      'Put it in the yard', function () {
+        var why = (document.querySelector('input[name="crWhy"]:checked') || {}).value || PARK[0], raw = $('crPNo').value.trim(), n = 0;
+        if (raw) { n = keyNumber(raw, u); if (!n) return; }
+        var note = $('crPNote').value.trim().slice(0, 80);
+        v.yard = { in: WS.nowStamp(), by: who(), no: n || '', why: why, note: note };
+        yardLog(v, 'Put in the yard with no job: ' + why + (note ? ' (' + note + ')' : '') + (n ? ', key ' + n : ''));
+        O.crTab = 'yard';
+        O.crLast = { reg: reg, no: n || 'P', what: why + (note ? ': ' + note : ''), u: u };
+        done(reg + ' is in the yard (' + why + ')' + (n ? ', key ' + n : '') + '.');
+      });
+  }
+  function leavePark(u, pv) {
+    var reg = unitReg(u);
+    O.modal(reg + ' has left the yard?',
+      '<div style="font-size:15px">' + esc(reg) + ' (' + esc(pv.yard.why || 'Parking') + ') comes off the Whole yard board' + (keyOf(u) ? ' and key ' + keyOf(u) + ' is free again' : '') + '.</div>' +
+      '<div class="hint" style="margin-top:10px">Tapped it by mistake? It sits under Left today with a Put it back button. Put in by mistake takes it off as if it never came in.</div>',
+      'It has left the yard', function () {
+        pv.yard.out = WS.nowStamp(); pv.yard.outBy = who(); yardLog(pv, 'Left the yard');
+        if (O.crLast && O.crLast.reg === reg) O.crLast = null;
+        done(reg + ' is off the boards.');
+      }, '', '<button class="btn alt" data-crmis="1" style="margin-right:auto">Put in by mistake</button>');
+    var mb = document.querySelector('.modal [data-crmis]');
+    if (mb) mb.onclick = function () { mistake(u); };
   }
   function putBack(u) {
     var T = WS.day(0), by = who(), used = keysUsed(), n = 0;
     var back = unitJobs(u).filter(function (j) { return j.yard && j.yard.out && String(j.yard.out).slice(0, 10) === T && j.status !== 'cancelled'; });
+    var pv = WS.vehicle(u);
+    if (pv && pv.yard && pv.yard.out && String(pv.yard.out).slice(0, 10) === T) {   // a parked vehicle taken off today
+      var pn = +pv.yard.no || 0;
+      if (pn && used[pn] && used[pn] !== u) pn = keyOf(u) || nextKey();
+      delete pv.yard.out; delete pv.yard.outBy; if (pn) pv.yard.no = pn; yardLog(pv, 'Put back in the yard' + (pn ? ', key ' + pn : ''));
+      if (!back.length) { done(unitReg(u) + ' is back in the yard' + (pn ? ', key ' + pn : '') + '.'); return; }
+    }
     if (!back.length) return;
     n = +back[0].yard.no || 0;
     if (!n || (used[n] && used[n] !== u)) n = keyOf(u) || nextKey();   // its old number has gone to another key since
@@ -496,6 +578,7 @@
     else if (a === 'key') changeKey(id);
     else if (a === 'tell') tell(id);
     else if (a === 'out') leave(id);
+    else if (a === 'park') parkIt(id);
     else if (a === 'mistake') { if (confirm('Take ' + unitReg(id) + ' off the boards, as if it never came in?')) mistake(id); }
     else if (a === 'back') putBack(id);
     else if (a === 'site') motSite(id);
