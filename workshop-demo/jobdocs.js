@@ -1,0 +1,124 @@
+/* Documents on a job: brake test report, MOT certificate, inspection sheet. In the demo the files are kept in this browser
+   tab only (the real system keeps them in the workshop's own private file store).
+   The file goes to the workshop's own private file store (bucket job-docs, staff only); the job keeps only what it is:
+   j.docs = [{ id, kind, name, path, size, type, at, by, removed? }]. Opening one asks the store for a link that lasts five
+   minutes. Taking one off marks it removed (who and when); the file itself is never deleted. The vehicle file lists every
+   document from that vehicle's jobs. PDF or photo, up to 10MB. Needs signal: with none, it says so and nothing changes. */
+(function () {
+  var $ = WS.$, esc = WS.esc, O = WS.O;
+  WS.DOC_KINDS = ['Brake test report', 'MOT certificate', 'Inspection sheet', 'Tacho', 'Other'];
+  WS.DOC_MAX = 10 * 1024 * 1024;
+  var BUCKET = 'job-docs';
+  function who() { var u = WS.me && WS.me(); return (u && (u.first ? u.first + (u.last ? ' ' + u.last : '') : u.name)) || 'Office'; }
+  var mem = {};   // the demo's stand-in for the file store
+  function store() {
+    if (window.NB && NB.sb && NB.sb.storage) return NB.sb.storage.from(BUCKET);
+    return { upload: function (path, file) { mem[path] = file; return Promise.resolve({ data: { path: path }, error: null }); },
+      createSignedUrl: function (path) { return Promise.resolve(mem[path] ? { data: { signedUrl: URL.createObjectURL(mem[path]) } } : { data: null }); } };
+  }
+  function okType(f) { return /^application\/pdf$|^image\/(jpeg|png|heic|heif|webp)$/i.test(f.type || '') || /\.(pdf|jpe?g|png|heic|heif|webp)$/i.test(f.name || ''); }
+  function safe(n) { return String(n || 'document').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(-80) || 'document'; }
+  function size(b) { return b >= 1048576 ? (Math.round(b / 104857.6) / 10) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB'; }
+  WS.jobDocs = function (j) { return (j && j.docs || []).filter(function (d) { return !d.removed; }); };
+
+  /* add a document to a job: the file to the store first, then the line on the job */
+  WS.addJobDoc = function (j, file, kind) {
+    if (!j || !file) return Promise.reject(new Error('Pick a file.'));
+    if (!okType(file)) return Promise.reject(new Error('That is not a PDF or a photo.'));
+    if (file.size > WS.DOC_MAX) return Promise.reject(new Error('That file is ' + size(file.size) + '. The most is 10MB.'));
+    var st = store(); if (!st) return Promise.reject(new Error('Documents need signal. Try again in a minute.'));
+    var id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var path = 'jobs/' + safe(j.id) + '/' + id + '-' + safe(file.name);
+    return st.upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false }).then(function (r) {
+      if (r && r.error) throw new Error(/mime|type/i.test(r.error.message || '') ? 'That is not a PDF or a photo.' : /size|large/i.test(r.error.message || '') ? 'That file is too big. The most is 10MB.' : 'It did not upload. Check the signal and try again.');
+      var d = { id: id, kind: WS.DOC_KINDS.indexOf(kind) >= 0 ? kind : 'Other', name: String(file.name || 'document').slice(0, 120), path: path, size: file.size, type: file.type || '', at: WS.nowStamp(), by: who() };
+      j.docs = (j.docs || []).concat([d]);
+      WS.audit(j, d.by, d.kind + ' added: ' + d.name);
+      WS.save();
+      return d;
+    }, function () { throw new Error('It did not upload. Check the signal and try again.'); });
+  };
+  WS.openJobDoc = function (d) {
+    var st = store(); if (!st) { WS.toast('Documents need signal. Try again in a minute.', 'bad'); return Promise.resolve(null); }
+    var win = window.open('', '_blank');   // opened on the tap, so the browser does not block it
+    return st.createSignedUrl(d.path, 300).then(function (r) {
+      var url = r && r.data && (r.data.signedUrl || r.data.signedURL);
+      if (!url) throw new Error('no link');
+      if (win) win.location.href = url; else window.location.href = url;
+      return url;
+    }).catch(function () { if (win) win.close(); WS.toast('That document would not open. Check the signal and try again.', 'bad'); return null; });
+  };
+
+  function addBox(j, done) {
+    O.modal('Add a document to ' + j.no,
+      '<label class="f"><span class="lb">What is it</span><select class="in" id="jdKind">' + WS.DOC_KINDS.map(function (k) { return '<option>' + esc(k) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f"><span class="lb">The file (PDF or photo, up to 10MB)</span><input class="in" id="jdFile" type="file" accept="application/pdf,image/*"></label>' +
+      '<div class="hint">It is kept with the job and on the vehicle file, in the workshop\'s own file store. Only signed in staff can open it.</div>',
+      'Add it', function () {
+        var f = $('jdFile').files && $('jdFile').files[0], btn = document.querySelector('.modal [data-ok]');
+        if (!f) { WS.toast('Pick the file first.', 'bad'); return; }
+        if (btn) { btn.disabled = true; btn.textContent = 'Adding'; }
+        WS.addJobDoc(j, f, $('jdKind').value).then(function (d) {
+          O.closeModal(); WS.toast(d.kind + ' added to ' + j.no + '.', 'ok'); if (done) done();
+        }, function (e) {
+          if (btn) { btn.disabled = false; btn.textContent = 'Add it'; }
+          WS.toast(e.message, 'bad');
+        });
+      });
+  }
+  function docsHtml(list, withRemove) {
+    return list.length ? '<div class="tablewrap"><table class="tbl"><tbody>' + list.map(function (d) {
+      return '<tr><td><b>' + esc(d.kind) + '</b><div class="muted sm">' + esc(d.name) + ' · ' + esc(size(d.size || 0)) + '</div></td>' +
+        '<td class="hide-sm muted sm">' + esc(d.by) + '<br>' + esc(WS.whenUK ? WS.whenUK(d.at) : d.at) + (d.jobNo ? '<br>' + esc(d.jobNo) : '') + '</td>' +
+        '<td class="num" style="white-space:nowrap"><button class="btn alt sm" data-jdopen="' + esc((d.jobId ? d.jobId + '|' : '') + d.id) + '">Open</button>' +
+        (withRemove ? ' <button class="btn alt sm" data-jdrm="' + esc(d.id) + '">Take off</button>' : '') + '</td></tr>';
+    }).join('') + '</tbody></table></div>' : '<div class="muted sm">No documents yet.</div>';
+  }
+  function findDoc(key, fallbackJob) {
+    var p = key.split('|'), j = p.length > 1 ? WS.job(p[0]) : fallbackJob, id = p[p.length - 1];
+    return j && (j.docs || []).filter(function (d) { return d.id === id; })[0];
+  }
+
+  function install() {
+    var jc0 = O.jobCard;
+    if (jc0) O.jobCard = function (id) {
+      var r = jc0.apply(this, arguments);
+      try {
+        var j = WS.job(id), mb = document.querySelector('.modal .mb'); if (!j || !mb || $('jDocs')) return r;
+        var list = WS.jobDocs(j), at = mb.querySelector('#jParts');
+        var html = '<div id="jDocs"><h3 style="margin:16px 0 8px">Documents' + (list.length ? ' (' + list.length + ')' : '') + '</h3>' + docsHtml(list, j.status !== 'done') +
+          '<div style="margin-top:10px"><button class="btn alt sm" id="jDocAdd">+ Add a document</button> <span class="muted sm">Brake test report, MOT certificate, inspection sheet</span></div></div>';
+        var h3 = at ? at.previousElementSibling : null;
+        if (h3 && h3.tagName === 'H3') h3.insertAdjacentHTML('beforebegin', html); else mb.insertAdjacentHTML('beforeend', html);
+        $('jDocAdd').onclick = function () { O.closeModal(); addBox(j, function () { O.jobCard(j.id); }); };
+        mb.querySelectorAll('[data-jdopen]').forEach(function (b) { b.onclick = function () { var d = findDoc(b.dataset.jdopen, j); if (d) WS.openJobDoc(d); }; });
+        mb.querySelectorAll('[data-jdrm]').forEach(function (b) {
+          b.onclick = function () {
+            var d = findDoc(b.dataset.jdrm, j); if (!d || !window.confirm('Take ' + d.kind + ' (' + d.name + ') off this job? The file is kept.')) return;
+            d.removed = { at: WS.nowStamp(), by: who() }; WS.audit(j, who(), d.kind + ' taken off: ' + d.name);
+            WS.save(); O.closeModal(); O.jobCard(j.id);
+          };
+        });
+      } catch (e) { console.warn('jobdocs', e); }
+      return r;
+    };
+    // the vehicle file: every document from this vehicle's jobs
+    var vf0 = O.vehicleFile;
+    if (vf0) O.vehicleFile = function (vid) {
+      var r = vf0.apply(this, arguments);
+      try {
+        var mb = document.querySelector('.modal .mb'); if (!mb || $('vDocs')) return r;
+        var list = [];
+        WS.state.jobs.forEach(function (j) { if (j.vehicleId === vid) WS.jobDocs(j).forEach(function (d) { list.push(Object.assign({ jobId: j.id, jobNo: j.no }, d)); }); });
+        list.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
+        var h = [].filter.call(mb.querySelectorAll('h3'), function (x) { return /Documents on file/.test(x.textContent); })[0];
+        var html = '<div id="vDocs"><h3 style="margin:18px 0 8px">Documents from its jobs' + (list.length ? ' (' + list.length + ')' : '') + '</h3>' + docsHtml(list, false) + '</div>';
+        if (h) h.insertAdjacentHTML('beforebegin', html); else mb.insertAdjacentHTML('beforeend', html);
+        mb.querySelectorAll('#vDocs [data-jdopen]').forEach(function (b) { b.onclick = function () { var d = findDoc(b.dataset.jdopen); if (d) WS.openJobDoc(d); }; });
+      } catch (e) { console.warn('jobdocs', e); }
+      return r;
+    };
+  }
+  // loaded after office3.js, which has already started the app: hook in now
+  install();
+})();
