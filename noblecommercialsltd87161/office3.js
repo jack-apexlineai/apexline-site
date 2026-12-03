@@ -611,11 +611,17 @@
       tsBar() +
       '<div class="tablewrap scroller"><table class="tbl wkgrid"><thead><tr><th>Fitter</th>' +
       p.days.map(function (d) { return '<th class="num">' + WS.dow3(d) + '<div class="muted sm">' + WS.dateShort(d).slice(0, 2) + '</div></th>'; }).join('') +
-      '<th class="num">Total</th><th class="num">Sold</th><th class="num">Recovery</th></tr></thead><tbody>' +
+      '<th class="num">Total</th><th class="num">Time off</th><th class="num">Sold</th><th class="num">Recovery</th></tr></thead><tbody>' +
       p.rows.map(function (r) {
+        var offT = 0;
         return '<tr><td>' + esc(r.fitter.name) + '<div class="muted sm">' + esc(r.fitter.role) + '</div></td>' +
-          r.days.map(function (h) { return '<td class="num">' + (h ? WS.hrs(h) : '<span class="muted">-</span>') + '</td>'; }).join('') +
+          r.days.map(function (h, di) {
+            // a day off (holiday, sick, other) shows on the day with its paid hours, counted apart from the clock (3 Dec 13:30)
+            var d = p.days[di], oh = WS.offHours ? WS.offHours(r.fitter.id, d) : 0, oe = oh ? WS.timeOff(r.fitter.id, d) : null; offT += oh;
+            return '<td class="num">' + (h ? WS.hrs(h) : oe ? '' : '<span class="muted">-</span>') + (oe ? '<div class="sm b" style="color:var(--warn)" data-toff="' + esc(r.fitter.id + '|' + d) + '">' + esc(oe.kind) + ' ' + WS.hrs(oh) + '</div>' : '') + '</td>';
+          }).join('') +
           '<td class="num b">' + WS.hrs(r.total) + '</td>' +
+          '<td class="num">' + (offT ? WS.hrs(offT) : '<span class="muted">-</span>') + '</td>' +
           '<td class="num">' + WS.payV(WS.money(r.value)) + '</td>' +
           '<td class="num">' + WS.payV(pill(r.util + '%', r.util >= 85 ? 'ok' : r.util >= 70 ? 'warn' : 'bad')) + '</td></tr>';
       }).join('') +
@@ -624,7 +630,7 @@
         var t = p.rows.reduce(function (s, r) { return s + r.days[i]; }, 0);
         return '<td class="num b">' + (t ? WS.hrs(t) : '-') + '</td>';
       }).join('') +
-      '<td class="num b">' + WS.hrs(p.rows.reduce(function (s, r) { return s + r.total; }, 0)) + '</td>' +
+      '<td class="num b">' + WS.hrs(p.rows.reduce(function (s, r) { return s + r.total; }, 0)) + '</td><td></td>' +
       '<td class="num b">' + WS.payV(WS.money(p.rows.reduce(function (s, r) { return s + r.value; }, 0))) + '</td><td></td></tr>' +
       '</tbody></table></div>' +
       '<div class="hint" style="margin-top:10px">Recovery is the share of clocked time that ends up on an invoice. Anything under 70% is time you are paying for and not selling.</div>';
@@ -646,9 +652,11 @@
     $('tExp').onclick = function () {
       // the download carries Sold and Recovery only once the owner has shown them with the PIN
       var p = WS.payroll(O.tsWeek), money = !!(WS.payOpen && WS.payOpen());
-      var rows = [['Fitter', 'Role'].concat(p.days.map(function (d) { return WS.dow3(d) + ' ' + WS.dateShort(d) + ', hours (decimal)'; })).concat(['Total, hours (decimal)']).concat(money ? ['Labour sold', 'Recovery %'] : [])];
+      var rows = [['Fitter', 'Role'].concat(p.days.map(function (d) { return WS.dow3(d) + ' ' + WS.dateShort(d) + ', hours (decimal)'; })).concat(['Total, hours (decimal)', 'Holiday hours', 'Sick hours', 'Other time off hours']).concat(money ? ['Labour sold', 'Recovery %'] : [])];
       p.rows.forEach(function (r) {
-        rows.push([r.fitter.name, r.fitter.role].concat(r.days).concat([r.total]).concat(money ? [r.value, r.util] : []));
+        var off = { Holiday: 0, Sick: 0, Other: 0 };
+        p.days.forEach(function (d) { var oh = WS.offHours ? WS.offHours(r.fitter.id, d) : 0; if (oh) off[WS.timeOff(r.fitter.id, d).kind] = (off[WS.timeOff(r.fitter.id, d).kind] || 0) + oh; });
+        rows.push([r.fitter.name, r.fitter.role].concat(r.days).concat([r.total, off.Holiday, off.Sick, off.Other]).concat(money ? [r.value, r.util] : []));
       });
       WS.download('timesheets-' + p.start + '.csv', WS.csv(rows));
       WS.toast('Timesheets downloaded.', 'ok');

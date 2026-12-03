@@ -155,6 +155,23 @@ var WS = window.WS || {};
     return e;
   };
 
+  /* time off (George, 3 Dec 13:30: "if we need to add a holiday... we want to use this as a holiday planner as well, and also
+     that will allow us to know that when we're booking in work we don't have those technicians available on that day").
+     Kept on the technician: f.timeOff = [{ id, kind: Holiday | Sick | Other, from, to, hours (blank: the whole day), note, by, at }]. */
+  WS.TIME_OFF_KINDS = ['Holiday', 'Sick', 'Other'];
+  WS.dayHoursOf = function (f) { return +(f && f.dayHours) || +((WS.state.settings || {}).dayHours) || 8; };
+  WS.timeOff = function (fid, d) {
+    var f = WS.fitter && WS.fitter(fid); if (!f || !d) return null;
+    return (f.timeOff || []).filter(function (e) { return !e.removed && e.from <= d && d <= (e.to || e.from); })[0] || null;
+  };
+  WS.offHours = function (fid, d) {
+    var e = WS.timeOff(fid, d); if (!e) return 0;
+    var wd = WS.parse ? WS.parse(d).getDay() : 1; if (wd === 0 || wd === 6) return 0;
+    var full = WS.dayHoursOf(WS.fitter(fid));
+    return +e.hours > 0 ? Math.min(full, +e.hours) : full;
+  };
+  WS.capOn = function (f, d) { return Math.max(0, WS.dayHoursOf(f) - WS.offHours(f.id, d)); };
+  WS.offLabel = function (e) { return e ? e.kind + (+e.hours > 0 ? ' ' + e.hours + 'h' : '') : ''; };
   WS.JOB_PHOTO_LIMIT = 700000;   // a job record stays well under the 1MB the live feed carries (2 Dec): photos stop at 700KB a job
   WS.isTrailer = function (v) {
     if (!v) return false;

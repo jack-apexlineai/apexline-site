@@ -206,6 +206,16 @@
     var t = (j && j.type) || 'job', m = { 'MOT prep': 'MOT prep', 'PMI': 'PMI', 'LOLER': 'LOLER' };
     return 'Start ' + (m[t] || t.toLowerCase());
   }
+  /* his own booked time off, today and the next two weeks (3 Dec: the office puts it in, he sees it here) */
+  function myTimeOff() {
+    var f = myFitter && myFitter(); if (!f || !WS.timeOff) return '';
+    var T = WS.day(0), end = WS.day(14);
+    var list = (f.timeOff || []).filter(function (e) { return !e.removed && (e.to || e.from) >= T && e.from <= end; }).sort(function (a, b) { return String(a.from).localeCompare(String(b.from)); });
+    if (!list.length) return '';
+    return '<div class="note" id="fOff" style="margin-bottom:14px"><b>Your time off:</b> ' + list.map(function (e) {
+      return esc(WS.offLabel(e) + ', ' + (e.to && e.to !== e.from ? WS.dayName(e.from) + ' to ' + WS.dayName(e.to) : WS.dayName(e.from)));
+    }).join('; ') + '</div>';
+  }
   function jobsHtml() {
     var list = myJobs(), open = openJob();
     var done = WS.state.jobs.filter(function (j) { return j.date === WS.day(0) && onIt(j) && (j.status === 'done' || j.status === 'qc'); });
@@ -217,6 +227,7 @@
     return '<div class="phead" style="margin-bottom:14px"><div><h1>My day</h1>' +
       '<div class="sub">' + esc(WS.dayName(WS.day(0))) + ' · ' + list.length + ' to do' + (done.length ? ', ' + done.length + ' finished' : '') + '</div></div>' +
       '<div class="sp"><button type="button" class="btn alt sm" id="fMySig">' + ((myFitter() || {}).sig ? 'My signature' : 'Add my signature') + '</button></div></div>' +
+      myTimeOff() +
       dayCard(open) +
       overnight(open) +
       (open ? '<div class="card tight" style="border-color:var(--brand);margin-bottom:14px">' +
