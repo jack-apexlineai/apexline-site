@@ -34,7 +34,7 @@
     '.cr-ck{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:0 0 8px;cursor:pointer}' +
     '.cr-ck input{width:20px;height:20px;margin-top:2px;flex:0 0 auto}' +
     '.cr-call{font-size:18px;padding:14px 18px;margin:0 8px 8px 0}' +
-    '.cr-site{background:none;border:1px dashed var(--in-line);border-radius:8px;padding:5px 9px;font:inherit;color:inherit;cursor:pointer;text-align:left}' +
+    '.cr-site{background:none;border:1px dashed var(--in-line);border-radius:8px;padding:3px 8px;font:inherit;font-size:13px;color:inherit;cursor:pointer;text-align:left}.cr-off .btn{margin:0 6px 4px 0}' +
     'body.cr-big nav.side{display:none}body.cr-big .phead .sub{display:none}' +
     'body.cr-big #view{font-size:17px}body.cr-big .cr-tbl td,body.cr-big .cr-tbl th{font-size:17px;padding:14px 14px}' +
     'body.cr-big .cr-tabs .btn{font-size:19px;padding:14px 22px}body.cr-big .cr-key{min-width:44px;height:44px;font-size:20px}';
@@ -172,7 +172,7 @@
       L.shop.slice().sort(byKey).map(function (j) {
         return '<tr class="click' + (daysIn(j) > RED ? ' cr-red' : '') + '" data-cr="job" data-id="' + esc(j.id) + '"><td>' + keyBtn(unit(j)) + '</td><td>' + vehCell(j) + '</td><td>' + inFor(j) + '</td>' +
           '<td class="hide-sm">' + found(j) + '</td><td>' + statusPill(j) + (j.status === 'qc' ? '<div style="margin-top:6px">' + btn('qc', j.id, 'QC sign off', '') + '</div>' : '') + '</td>' +
-          '<td class="hide-sm">' + esc(tech(j) || 'Nobody yet') + '</td><td>' + daysHtml(j.yard.in) + '<div class="cr-off">' + btn('out', unit(j), 'Take off') + '</div></td></tr>';
+          '<td class="hide-sm">' + esc(tech(j) || 'Nobody yet') + '</td><td>' + daysHtml(j.yard.in) + '<div class="cr-off">' + btn('job', j.id, 'Open job') + btn('out', unit(j), 'Take off') + '</div></td></tr>';
       }));
     if (L.sug.length) out += '<details class="cr-sug" id="crSug"' + (O.crSugOpen ? ' open' : '') + '><summary>' + L.sug.length + (L.sug.length === 1 ? ' job is' : ' jobs are') + ' being worked on but ' + (L.sug.length === 1 ? 'has' : 'have') + ' not been checked in</summary>' +
       '<div class="hint" style="margin:8px 0">If the vehicle is in the yard, tap It is here and give its key a number.</div>' +
@@ -207,9 +207,10 @@
       var t = j.motTest || {}, h = here(j);
       return '<tr class="click' + (h && daysIn(j) > RED ? ' cr-red' : '') + '" data-cr="job" data-id="' + esc(j.id) + '"><td>' + (h ? keyBtn(unit(j)) : '') + '</td><td>' + vehCell(j) + '</td><td>' + inFor(j) + '</td>' +
         '<td>' + esc(j.date ? WS.dateUK(j.date) : 'No date') + '</td>' +
-        '<td><button type="button" class="cr-site" data-cr="site" data-id="' + esc(j.id) + '">' + (t.site || t.when ? esc([t.site, t.when].filter(Boolean).join(', ')) : '<span class="cr-no">Add the site and time</span>') + '</button></td>' +
+        '<td>' + (t.site || t.when ? '<button type="button" class="cr-site" data-cr="site" data-id="' + esc(j.id) + '" title="Change the test site and time">' + esc([t.site, t.when].filter(Boolean).join(', ')) + '</button>' :
+          '<button type="button" class="lnk sm" data-cr="site" data-id="' + esc(j.id) + '">+ Add test site</button>') + '</td>' +
         '<td>' + statusPill(j) + (j.status === 'qc' ? '<div style="margin-top:6px">' + btn('qc', j.id, 'QC sign off', '') + '</div>' : '') + '</td>' +
-        '<td>' + (h ? daysHtml(j.yard.in) + '<div class="cr-off">' + btn('out', unit(j), 'Take off') + '</div>' : (j.vehicleId ? btn('in', unit(j) + '|' + j.id, 'Check in', '') : '<span class="cr-no">Not here yet</span>') + '<div class="cr-off">' + btn('motdone', j.id, 'Done already') + '</div>') + '</td></tr>';
+        '<td>' + (h ? daysHtml(j.yard.in) + '<div class="cr-off">' + btn('job', j.id, 'Open job') + btn('out', unit(j), 'Take off') + '</div>' : (j.vehicleId ? btn('in', unit(j) + '|' + j.id, 'Check in', '') : '<span class="cr-no">Not here yet</span>') + '<div class="cr-off">' + btn('job', j.id, 'Open job') + btn('motdone', j.id, 'Done already') + '</div>') + '</td></tr>';
     })) + motOldHtml(L);
   }
   function toldHtml(jobs) {
