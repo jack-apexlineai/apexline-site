@@ -130,7 +130,12 @@ var WS = window.WS || {};
     if (WS.isTrailer && WS.isTrailer(v)) { var n = WS.expectedAxles(v), out = []; for (var i = 0; i < n; i++) out.push('single'); return out; }
     return { 4: ['steer', 'steer', 'twin', 'twin'], 3: ['steer', 'twin', 'twin'] }[WS.expectedAxles(v)] || ['steer', 'twin'];
   };
-  WS.isTrailer = function (v) { return !!v && (/trailer/i.test(v.class || '') || /trailer/i.test(v.type || '')); };
+  WS.isTrailer = function (v) {
+    if (!v) return false;
+    if (/trailer/i.test(v.class || '') || /trailer/i.test(v.type || '')) return true;
+    // no type or class set, but the reg is a trailer number (one letter and six numbers, like C640549): a trailer (3 Dec)
+    return !v.type && !v.class && /^[A-Z]\d{6}$/.test(String(v.reg || '').toUpperCase().replace(/\s/g, ''));
+  };
   /* the sheet for a job: the one picked on the job card, else by job type and whether it is a trailer */
   /* MOT as ONE job in three steps (George's video, 3 Dec): 1 Pre MOT checks (steam clean, headlight alignment, loaded brake
      test, tyres), 2 the full MOT inspection with its defects, 3 final checks before it goes to the MOT. Each step is its own
