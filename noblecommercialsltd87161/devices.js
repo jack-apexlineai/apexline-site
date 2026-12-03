@@ -53,8 +53,10 @@
     } catch (e) { console.warn('devices', e); }
   }
   WS.reportDevice = report;
-  setTimeout(function () { report(false); }, 4000);
-  setInterval(function () { report(false); }, 5 * 60000);   // cheap: it writes only when half an hour has gone by or the version changed
+  /* never in the way of real work: half a minute after opening, and only when nothing else is waiting to send */
+  function quiet() { if (NB.outbox && NB.outbox.length) return; report(false); }
+  setTimeout(quiet, 30000);
+  setInterval(quiet, 5 * 60000);   // cheap: it writes only when half an hour has gone by or the version changed
 
   /* ---------------- office: Settings > Devices and versions ---------------- */
   var O = WS.O; if (!O || !O.SCREENS) return;
