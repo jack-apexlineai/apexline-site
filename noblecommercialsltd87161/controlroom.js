@@ -349,11 +349,16 @@
     }
     var any = cand.some(function (j) { return pickId ? j.id === pickId : preTick(j); });
     var n0 = keyOf(u) || nextKey();
+    /* George's team, 3 Dec: "we have typed a vehicle in to put it in a key, however it's taken straight to ready for collection".
+       A finished job is never ticked for them: when all it has is finished work, they say what it is here for. */
+    var allDone = !pickId && cand.every(finished);
     O.modal('Check in ' + reg,
       (hj.length ? '<div class="note" style="margin-bottom:12px">Already in the yard on key ' + esc(keyOf(u) || 'no number') + ' for ' + esc(hj.map(function (j) { return j.type; }).join(', ')) + '.</div>' : '') +
+      (allDone ? '<div class="flagbox" style="margin-bottom:12px"><b>Nothing open on ' + esc(reg) + '.</b> Its work here is finished. If the customer is collecting it, tick it below. ' +
+        'New work: Book it in. Just parked: In the yard with no job.</div>' : '') +
       '<div class="lb" style="margin-bottom:8px;font-weight:600">What is it here for?</div>' +
       cand.map(function (j, i) {
-        var on = pickId ? j.id === pickId : any ? preTick(j) : i === 0;
+        var on = pickId ? j.id === pickId : any ? preTick(j) : (i === 0 && !finished(j));
         return '<label class="cr-ck"><input type="checkbox" data-crc="' + esc(j.id) + '"' + (on ? ' checked' : '') + '><span><b>' + esc(j.type || 'Job') + '</b> ' + esc(j.no || '') +
           '<div class="muted sm">' + esc(finished(j) ? 'Finished, waiting to be collected' : j.date ? 'Booked for ' + WS.dateUK(j.date) : 'No date yet') + (reported(j) ? ' · ' + esc(reported(j)) : '') + '</div></span></label>';
       }).join('') +
@@ -380,7 +385,9 @@
         O.crQ = '';
         O.crTab = picked.every(finished) ? 'coll' : picked.some(function (j) { return !isMot(j) && !finished(j); }) ? 'shop' : 'mot';
         done(reg + ' is checked in, key ' + n + '.');
-      });
+      }, '', allDone ? '<button class="btn alt" id="crToBook" style="margin-right:auto">New work: book it in</button>' + (typeof parkIt === 'function' ? '<button class="btn alt" id="crToPark">Just parked</button>' : '') : '');
+    if ($('crToBook')) $('crToBook').onclick = function () { book(u); };
+    if ($('crToPark')) $('crToPark').onclick = function () { O.closeModal(); parkIt(u); };
   }
   O.crCheckIn = checkIn;
   /* a whole number from 1 to 999 that no other vehicle in the yard is using; says why not and gives 0 if it will not do */
