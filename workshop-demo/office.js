@@ -856,8 +856,8 @@
       '<div class="row"><label class="f"><span class="lb">Make</span><input class="in" id="nMake"></label>' +
       '<label class="f"><span class="lb">Model</span><input class="in" id="nModel"></label>' +
       '<label class="f"><span class="lb">Odometer km</span><input class="in" id="nOdo" type="number" value="0"></label></div>' +
-      '<div class="row"><label class="f"><span class="lb">Inspections every</span><select class="in" id="nPmi"><option value="6">6 weeks</option><option value="8">8 weeks</option><option value="10">10 weeks</option><option value="12">12 weeks</option></select></label>' +
-      '<label class="f"><span class="lb">Next inspection</span><input class="in" id="nNext" type="date" value="' + WS.day(14) + '"></label>' +
+      '<div class="row"><label class="f"><span class="lb">Inspections every</span><select class="in" id="nPmi" onchange="var f=document.getElementById(\'nNextF\');if(f)f.style.display=this.value===\'none\'?\'none\':\'\'"><option value="6">6 weeks</option><option value="8">8 weeks</option><option value="10">10 weeks</option><option value="12">12 weeks</option><option value="none">We don\'t inspect this one</option></select></label>' +
+      '<label class="f" id="nNextF"><span class="lb">Next inspection</span><input class="in" id="nNext" type="date" value="' + WS.day(14) + '"></label>' +
       '<label class="f"><span class="lb">Annual test</span><input class="in" id="nTest" type="date" value="' + WS.day(180) + '"></label></div>',
       'Add the vehicle', function () {
         var rg = $('nReg').value.trim().toUpperCase();
@@ -866,8 +866,8 @@
           id: WS.uid('v'), reg: rg, vin: '', make: $('nMake').value, model: $('nModel').value,
           year: new Date().getFullYear(), type: $('nType').value, operatorId: opId,
           odometer: parseInt($('nOdo').value, 10) || 0,
-          pmiWeeks: parseInt($('nPmi').value, 10) || 6,
-          lastPmi: '', nextPmi: $('nNext').value, annualTest: $('nTest').value,
+          pmiWeeks: parseInt($('nPmi').value, 10) || 6, noPmi: $('nPmi').value === 'none',   // 3 Dec: some are only in for defects
+          lastPmi: '', nextPmi: $('nPmi').value === 'none' ? '' : $('nNext').value, annualTest: $('nTest').value,
           brakeTest: '', tacho: '', loler: '', vor: false, notes: '', docs: []
         };
         var fill = O._dvlaFill, mfill = O._dvsaFill, k = rg.replace(/[^A-Z0-9]/g, '');   // what the DVLA and DVSA said in this form
@@ -918,7 +918,7 @@
           '<div class="vc-top"><span class="rl-plate">' + esc(v.reg) + '</span>' + (v.vor ? chip('Off the road', 'bad') : '') + '</div>' +
           '<div class="vc-mk">' + esc((v.make + ' ' + v.model).trim() || 'Details to check') + '</div>' +
           '<div class="muted sm">' + esc(v.type) + (o ? ' · ' + esc(o.name) : '') + '</div>' +
-          '<div class="vc-due"><div><span class="muted sm">Next PMI</span><b>' + (v.nextPmi ? WS.dateShort(v.nextPmi) : '-') + '</b>' + (p ? pill(p.short, p.cls) : '') + '</div>' +
+          '<div class="vc-due"><div><span class="muted sm">Next PMI</span><b>' + (v.nextPmi ? WS.dateShort(v.nextPmi) : v.noPmi ? 'Not inspected here' : '-') + '</b>' + (p ? pill(p.short, p.cls) : '') + '</div>' +
           '<div><span class="muted sm">Annual test</span><b>' + (v.annualTest ? WS.dateShort(v.annualTest) : '-') + '</b>' + (a && a.days <= 30 ? pill(a.short, a.cls) : '') + '</div>' +
           '<div><span class="muted sm">Odometer</span><b>' + (v.odometer ? v.odometer.toLocaleString('en-GB') + ' km' : '-') + '</b></div></div>' +
           '</button>';

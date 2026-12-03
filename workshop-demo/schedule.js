@@ -42,27 +42,34 @@
     return '<div class="card tight sched" id="vSched" style="margin:0 0 14px">' +
       '<div class="inline" style="gap:10px;flex-wrap:wrap"><h3 style="margin:0">Inspection schedule</h3>' +
       '<label class="inline sm" style="gap:6px;margin-left:auto">Every <select class="in" id="vsW" style="width:auto;padding:4px 8px">' +
-      WEEKS.map(function (x) { return '<option value="' + x + '"' + (x === w ? ' selected' : '') + '>' + x + ' weeks</option>'; }).join('') +
+      WEEKS.map(function (x) { return '<option value="' + x + '"' + (x === w && !v.noPmi ? ' selected' : '') + '>' + x + ' weeks</option>'; }).join('') +
+      '<option value="none"' + (v.noPmi ? ' selected' : '') + '>We don\'t inspect this one</option>' +
       '</select></label></div>' +
-      '<div class="hint" style="margin:6px 0 10px">Booked in automatically every ' + w + ' weeks. Move any date to fit your diary.</div>' +
+      (v.noPmi ? '<div class="hint" style="margin:6px 0 0">Not inspected here (only in for defects and repairs). It is left off the inspection schedule, the Compliance planner and the reminders. Pick a number of weeks to start inspecting it.</div></div>' : ('<div class="hint" style="margin:6px 0 10px">Booked in automatically every ' + w + ' weeks. Move any date to fit your diary.</div>' +
       (list.length ? '<div class="sched-list">' + list.map(function (s) {
         var st = WS.dueState(s.date);
         return '<div class="sched-row"><span class="muted sm" style="width:58px">' + (s.k === 0 ? 'Next' : 'Then') + '</span>' +
           '<input class="in" type="date" data-vsk="' + s.k + '" value="' + s.date + '" style="width:auto;padding:5px 8px">' +
           (s.k === 0 && st ? WS.O.pill(st.short, st.cls) : s.moved ? '<span class="chip">moved</span>' : '') +
           (on ? '<span class="muted sm right">email ' + esc(WS.dateShort(addDays(s.date, -7))) + '</span>' : '') + '</div>';
-      }).join('') + '</div>' : '<div class="muted sm">Set the next inspection date to start the schedule.</div>') +
+      }).join('') + '</div>' : '<div class="muted sm" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">Set the next inspection date to start the schedule: <input class="in" type="date" data-vsk="0" value="" style="width:auto;padding:5px 8px"></div>') +
       '<label class="inline sm" style="gap:8px;margin-top:10px"><input type="checkbox" id="vsR"' + (on ? ' checked' : '') + '> Email ' +
       esc(op.contact || 'the customer') + ' 7 days before each one (' + esc(op.email || '') + ')</label>' +
       (on && list.length ? ' <button type="button" class="lnk sm" id="vsPrev">See the email</button>' : '') +
-      '</div>';
+      '</div>'));
   }
   function wireSched(v) {
     var box = $('vSched'); if (!box) return;
     var redraw = function () { box.outerHTML = schedHtml(v); wireSched(v); };
     $('vsW').onchange = function () {
-      v.pmiWeeks = +this.value; v.pmiMoves = {}; WS.save(); redraw();
-      WS.toast(v.reg + ' now every ' + v.pmiWeeks + ' weeks.', 'ok');
+      if (this.value === 'none') {   // 3 Dec: "we don't do the inspections, we're just doing it for defects"
+        if (v.nextPmi && !confirm('Stop inspecting ' + v.reg + '? Its next inspection (' + WS.dateShort(v.nextPmi) + ') comes off the schedule, the Compliance planner and the reminders.')) { redraw(); return; }
+        v.noPmi = true; v.nextPmi = ''; v.pmiMoves = {}; WS.save(); redraw();
+        WS.toast(v.reg + ' is not inspected here.', 'ok'); return;
+      }
+      var was = v.noPmi;
+      v.pmiWeeks = +this.value; v.pmiMoves = {}; delete v.noPmi; WS.save(); redraw();
+      WS.toast(v.reg + ' now every ' + v.pmiWeeks + ' weeks.' + (was ? ' Put in the next inspection date to start.' : ''), 'ok');
     };
     box.querySelectorAll('[data-vsk]').forEach(function (inp) {
       inp.onchange = function () {
@@ -74,7 +81,7 @@
         WS.toast(v.reg + ' inspection moved to ' + WS.dateShort(inp.value) + '.', 'ok');
       };
     });
-    $('vsR').onchange = function () { v.pmiRemind = this.checked; WS.save(); redraw(); };
+    if ($('vsR')) $('vsR').onchange = function () { v.pmiRemind = this.checked; WS.save(); redraw(); };
     var pv = $('vsPrev');
     if (pv) pv.onclick = function () {
       var op = WS.operator(v.operatorId) || {}, s = WS.pmiSchedule(v, 1)[0];
