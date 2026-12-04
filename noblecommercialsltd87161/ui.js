@@ -736,9 +736,33 @@
   };
   function escClose(e) { if (e.key === 'Escape') O.closeModal(); }
   /* print the box that is open (a report or an invoice) and nothing behind it */
+  /* Save as PDF names the file after the page title, so every sheet saved the same name and the next one asked to replace
+     it (4 Dec: three inspection sheets for one customer ended up as one file). The title is the job number, the reg, what
+     it is and the date while it prints: "JC16026 79278X Trailer safety inspection report 04-12-2026". */
+  O.printName = function () {
+    var m = document.querySelector('.mask .modal'); if (!m) return '';
+    var head = (m.querySelector('.mh h2') || {}).textContent || '', txt = m.innerText || '';
+    var jc = (txt.match(/\bJC\d{4,}\b/) || head.match(/\bJC\d{4,}\b/) || [])[0] || '';
+    var jobs = WS.state.jobs || [], j = jc && jobs.filter(function (x) { return x.no === jc; })[0];
+    // older job numbers (J/NOBCVS/15979 from the old system): the longest job number written in the sheet
+    if (!j) jobs.forEach(function (x) { if (x.no && String(x.no).length > 4 && (txt.indexOf(x.no) >= 0 || head.indexOf(x.no) >= 0) && (!j || String(x.no).length > String(j.no).length)) j = x; });
+    if (j) { if (head.indexOf(j.no) >= 0) head = head.replace(j.no, ''); jc = String(j.no).replace(/\//g, '-'); }
+    var v = j && WS.vehicle ? WS.vehicle(j.vehicleId) : null;
+    var reg = v && (v.reg || v.fleetNo) ? String(v.reg || v.fleetNo).replace(/\s+/g, '') : '';
+    var what = head.replace(/\bJC\d{4,}\b/g, '');
+    if (reg) what = what.replace(new RegExp(reg.split('').map(function (c) { return c.replace(/[^A-Za-z0-9]/g, '\\$&'); }).join('\\s*'), 'i'), '');
+    what = what.replace(/[·:|]+/g, ' ');
+    var d = new Date(), day = String(d.getDate()).padStart(2, '0') + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + d.getFullYear();
+    var parts = [jc, reg, what, day].map(function (x) { return String(x || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+    var seen = {}; parts = parts.filter(function (x) { var k = x.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; });
+    return parts.join(' ').slice(0, 120);
+  };
   O.printModal = function () {
     document.body.classList.add('print-modal');
-    var off = function () { document.body.classList.remove('print-modal'); window.removeEventListener('afterprint', off); };
+    var t0 = document.title, name = '';
+    try { name = O.printName(); } catch (e) { }
+    if (name) document.title = name;
+    var off = function () { document.body.classList.remove('print-modal'); document.title = t0; window.removeEventListener('afterprint', off); };
     window.addEventListener('afterprint', off);
     window.print();
   };

@@ -7,6 +7,7 @@
   var F = O.sheetFilter = O.sheetFilter || { reg: '', op: '', kind: '', from: '', to: '' };
   var at = O.NAV.map(function (n) { return n.id; }).indexOf('compliance');
   O.NAV.splice(at >= 0 ? at + 1 : O.NAV.length, 0, { id: 'sheets', name: 'Inspection reports', icon: '▤' });
+  var shown = [];
   function norm(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
   function kindOf(i) { var n = String(i.formName || '').toLowerCase(); return /mot/.test(n) ? 'MOT' : /service/.test(n) ? 'Service' : 'Safety inspection'; }
   function rows() {
@@ -16,7 +17,11 @@
       out.push({ kind: kindOf(i), name: i.formName || 'Safety inspection', date: String(i.header && i.header.date || j.date || '').slice(0, 10), vehicleId: j.vehicleId, operatorId: j.operatorId, jobId: j.id, no: j.no, nr: !!i.notRoadworthy, two: !!(WS.reportControl && WS.reportControl(j)) });
     });
     WS.state.vehicles.forEach(function (v) {
-      (v.docs || []).forEach(function (d, k) { out.push({ kind: 'Document', name: d.name || 'Document', date: String(d.at || '').slice(0, 10), vehicleId: v.id, operatorId: v.operatorId, doc: d, docKey: v.id + '|' + k }); });
+      (v.docs || []).forEach(function (d, k) { if (!d || d.removed) return; out.push({ kind: 'Document', name: (d.kind ? d.kind + ': ' : '') + (d.name || 'Document'), date: String(d.date || d.at || '').slice(0, 10), vehicleId: v.id, operatorId: v.operatorId, doc: d, docKey: v.id + '|' + k }); });
+    });
+    // documents added on a job (brake test reports, certificates) are on the vehicle too
+    WS.state.jobs.forEach(function (j) {
+      (j.docs || []).forEach(function (d) { if (!d || d.removed) return; out.push({ kind: 'Document', name: (d.kind ? d.kind + ': ' : '') + (d.name || 'Document'), date: String(d.date || d.at || '').slice(0, 10), vehicleId: j.vehicleId, operatorId: j.operatorId, doc: d, no: j.no }); });
     });
     return out.sort(function (a, b) { return b.date.localeCompare(a.date); });
   }
@@ -31,8 +36,9 @@
   }
   S.sheets = function () {
     var all = rows(), list = all.filter(match);
+    shown = list;
     var ops = WS.state.operators.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
-    return O.head('Inspection reports', 'Every signed sheet and every document on a vehicle file. Find one by registration or customer and send it on.') +
+    return O.head('Inspection reports', 'Every signed sheet and every document on a vehicle or a job. Find one by registration or customer and send it on.') +
       '<div class="card tight"><div class="row">' +
       '<label class="f"><span class="lb">Registration</span><input class="in" id="slReg" value="' + esc(F.reg) + '" placeholder="Any" autocomplete="off" spellcheck="false"></label>' +
       '<label class="f"><span class="lb">Customer</span><select class="in" id="slOp"><option value="">Any customer</option>' + ops.map(function (o) { return '<option value="' + esc(o.id) + '"' + (o.id === F.op ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join('') + '</select></label>' +
@@ -45,7 +51,7 @@
         var v = WS.vehicle(r.vehicleId) || {}, o = WS.operator(r.operatorId) || {};
         return '<tr><td>' + esc(r.date ? WS.dateUK(r.date) : '') + '</td><td class="b">' + esc(v.reg || '') + '<div class="only-sm muted sm">' + esc(o.name || '') + '</div></td><td class="hide-sm">' + esc(o.name || '') + '</td>' +
           '<td>' + esc(r.name) + (r.no ? '<div class="muted sm">' + esc(r.no) + '</div>' : '') + (r.jobId ? '<div>' + (r.nr ? O.pill('NOT roadworthy', 'bad') + ' ' : '') + O.pill(r.two ? 'signed off twice' : 'waiting for the control room', r.two ? 'ok' : 'warn') + '</div>' : '') + '</td>' +
-          '<td class="num">' + (r.jobId ? '<button class="btn alt sm" data-slopen="' + esc(r.jobId) + '">Open</button>' : (r.doc && r.doc.url ? '<a class="btn alt sm" href="' + esc(r.doc.url) + '" target="_blank" rel="noopener">Open</a>' : '<button class="btn alt sm" data-slveh="' + esc(r.vehicleId) + '">Vehicle file</button>')) + '</td></tr>';
+          '<td class="num">' + (r.jobId ? '<button class="btn alt sm" data-slopen="' + esc(r.jobId) + '">Open</button>' : (r.doc && r.doc.path ? '<button class="btn alt sm" data-sldoc="' + list.indexOf(r) + '">Open</button>' : r.doc && r.doc.url ? '<a class="btn alt sm" href="' + esc(r.doc.url) + '" target="_blank" rel="noopener">Open</a>' : '<button class="btn alt sm" data-slveh="' + esc(r.vehicleId) + '">Vehicle file</button>')) + '</td></tr>';
       }).join('') : '<tr><td colspan="5">' + O.empty(all.length ? 'Nothing matches those filters.' : 'No signed reports yet. They show here once a fitter signs a sheet off.') + '</td></tr>') +
       '</tbody></table></div>' + (list.length > 300 ? '<div class="hint">Showing the newest 300. Narrow it down with the filters.</div>' : '') + '</div>';
   };
@@ -60,5 +66,6 @@
     if ($('slClear')) $('slClear').onclick = function () { F.reg = F.op = F.kind = F.from = F.to = ''; re(); };
     document.querySelectorAll('[data-slopen]').forEach(function (b) { b.onclick = function () { O.sheetView(b.dataset.slopen); }; });
     document.querySelectorAll('[data-slveh]').forEach(function (b) { b.onclick = function () { O.vehicleFile(b.dataset.slveh); }; });
+    document.querySelectorAll('[data-sldoc]').forEach(function (b) { b.onclick = function () { var r = shown[+b.dataset.sldoc]; if (r && r.doc) (WS.openAnyDoc || WS.openJobDoc)(r.doc); }; });
   };
 })();

@@ -49,6 +49,54 @@
     }).catch(function () { if (win) win.close(); WS.toast('That document would not open. Check the signal and try again.', 'bad'); return null; });
   };
 
+  /* A document straight onto a vehicle, no job needed (a workshop's ask: "type the reg in... documents and timelines, I can
+     add a document here and then I can browse it... that is really important": an outside MOT certificate, a brake test
+     printout). Same private file store as job documents, filed under the vehicle; the vehicle keeps only what it is:
+     v.docs = [{ id, kind, name, date, path, size, type, at, by, removed? }]. It needs signal: with none it says so and
+     nothing is saved, never half. */
+  function online() { return !(window.NB && NB.online === false) && !(typeof navigator !== 'undefined' && navigator.onLine === false); }
+  WS.vehicleDocs = function (v) { return (v && v.docs || []).filter(function (d) { return d && !d.removed; }); };
+  WS.addVehicleDoc = function (v, file, kind, date) {
+    if (!v || !file) return Promise.reject(new Error('Pick a file.'));
+    if (!okType(file)) return Promise.reject(new Error('That is not a PDF or a photo.'));
+    if (file.size > WS.DOC_MAX) return Promise.reject(new Error('That file is ' + size(file.size) + '. The most is 10MB.'));
+    var st = store();
+    if (!st || !online()) return Promise.reject(new Error('Adding a document needs signal. Nothing has been saved. Try again when there is signal.'));
+    var id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var path = 'jobs/_vehicles/' + safe(v.id) + '/' + id + '-' + safe(file.name);
+    return st.upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false }).then(function (r) {
+      if (r && r.error) throw new Error(/mime|type/i.test(r.error.message || '') ? 'That is not a PDF or a photo.' : /size|large/i.test(r.error.message || '') ? 'That file is too big. The most is 10MB.' : 'It did not upload. Check the signal and try again. Nothing has been saved.');
+      var d = { id: id, kind: WS.DOC_KINDS.indexOf(kind) >= 0 ? kind : 'Other', name: String(file.name || 'document').slice(0, 120), date: /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date : WS.day(0), path: path, size: file.size, type: file.type || '', at: WS.nowStamp(), by: who() };
+      v.docs = (v.docs || []).concat([d]);
+      WS.save();
+      return d;
+    }, function () { throw new Error('It did not upload. Check the signal and try again. Nothing has been saved.'); });
+  };
+  WS.openAnyDoc = function (d) {
+    if (d && d.path) return WS.openJobDoc(d);
+    if (d && d.url) { window.open(d.url, '_blank', 'noopener'); return Promise.resolve(d.url); }
+    WS.toast('That document has no file to open.', 'bad'); return Promise.resolve(null);
+  };
+  function addVehBox(v, done) {
+    O.modal('Add a document to ' + (v.reg || v.fleetNo || 'this vehicle'),
+      '<label class="f"><span class="lb">What is it</span><select class="in" id="vdKind">' + WS.DOC_KINDS.map(function (k) { return '<option>' + esc(k) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f"><span class="lb">Date on the document</span><input class="in" id="vdDate" type="date" value="' + esc(WS.day(0)) + '"></label>' +
+      '<label class="f"><span class="lb">The file (PDF or photo, up to 10MB)</span><input class="in" id="vdFile" type="file" accept="application/pdf,image/*"></label>' +
+      '<div class="hint">It goes into this vehicle\'s document history, no job needed, in the workshop\'s own file store. Only signed in staff can open it. It needs signal.</div>',
+      'Add it', function () {
+        var f = $('vdFile').files && $('vdFile').files[0], btn = document.querySelector('.modal [data-ok]');
+        if (!f) { WS.toast('Pick the file first.', 'bad'); return; }
+        if (!$('vdDate').value) { WS.toast('Put the date that is on the document.', 'bad'); return; }
+        if (btn) { btn.disabled = true; btn.textContent = 'Adding'; }
+        WS.addVehicleDoc(v, f, $('vdKind').value, $('vdDate').value).then(function (d) {
+          O.closeModal(); WS.toast(d.kind + ' added to ' + (v.reg || 'the vehicle') + '.', 'ok'); if (done) done();
+        }, function (e) {
+          if (btn) { btn.disabled = false; btn.textContent = 'Add it'; }
+          WS.toast(e.message, 'bad');
+        });
+      });
+  }
+
   function addBox(j, done) {
     O.modal('Add a document to ' + j.no,
       '<label class="f"><span class="lb">What is it</span><select class="in" id="jdKind">' + WS.DOC_KINDS.map(function (k) { return '<option>' + esc(k) + '</option>'; }).join('') + '</select></label>' +
@@ -112,9 +160,30 @@
         WS.state.jobs.forEach(function (j) { if (j.vehicleId === vid) WS.jobDocs(j).forEach(function (d) { list.push(Object.assign({ jobId: j.id, jobNo: j.no }, d)); }); });
         list.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
         var h = [].filter.call(mb.querySelectorAll('h3'), function (x) { return /Documents on file/.test(x.textContent); })[0];
-        var html = '<div id="vDocs"><h3 style="margin:18px 0 8px">Documents from its jobs' + (list.length ? ' (' + list.length + ')' : '') + '</h3>' + docsHtml(list, false) + '</div>';
-        if (h) h.insertAdjacentHTML('beforebegin', html); else mb.insertAdjacentHTML('beforeend', html);
+        var v = WS.vehicle(vid) || {}, own = WS.vehicleDocs(v).slice().sort(function (a, b) { return String(b.date || b.at).localeCompare(String(a.date || a.at)); });
+        var ownHtml = '<div id="vOwnDocs"><h3 style="margin:18px 0 8px">Documents on file' + (own.length ? ' (' + own.length + ')' : '') + '</h3>' +
+          (own.length ? '<div class="tablewrap"><table class="tbl"><tbody>' + own.map(function (d) {
+            return '<tr><td><b>' + esc(d.kind || 'Document') + '</b><div class="muted sm">' + esc(d.name || '') + (d.size ? ' · ' + esc(size(d.size)) : '') + '</div></td>' +
+              '<td class="hide-sm muted sm">' + (d.date ? 'dated ' + esc(WS.dateUK(d.date)) + '<br>' : '') + esc(d.by || '') + (d.at ? ' ' + esc(WS.whenUK ? WS.whenUK(d.at) : d.at) : '') + '</td>' +
+              '<td class="num" style="white-space:nowrap">' + (d.path || d.url ? '<button class="btn alt sm" data-vdopen="' + esc(d.id || '') + '">Open</button> ' : '') +
+              (d.id ? '<button class="btn alt sm" data-vdrm="' + esc(d.id) + '">Take off</button>' : '') + '</td></tr>';
+          }).join('') + '</tbody></table></div>' : '<div class="muted sm">No documents on this vehicle yet.</div>') +
+          '<div style="margin-top:10px"><button class="btn alt sm" id="vDocAdd">+ Add a document</button> <span class="muted sm">MOT certificate, brake test printout, anything for this vehicle</span></div></div>';
+        var html = ownHtml + '<div id="vDocs"><h3 style="margin:18px 0 8px">Documents from its jobs' + (list.length ? ' (' + list.length + ')' : '') + '</h3>' + docsHtml(list, false) + '</div>';
+        if (h) {
+          var old = h.nextElementSibling; if (old && old.classList.contains('tablewrap')) old.remove();
+          h.insertAdjacentHTML('beforebegin', html); h.remove();
+        } else mb.insertAdjacentHTML('beforeend', html);
         mb.querySelectorAll('#vDocs [data-jdopen]').forEach(function (b) { b.onclick = function () { var d = findDoc(b.dataset.jdopen); if (d) WS.openJobDoc(d); }; });
+        var vd = function (id) { return (v.docs || []).filter(function (d) { return d.id === id; })[0]; };
+        mb.querySelectorAll('[data-vdopen]').forEach(function (b) { b.onclick = function () { var d = vd(b.dataset.vdopen); if (d) WS.openAnyDoc(d); }; });
+        mb.querySelectorAll('[data-vdrm]').forEach(function (b) {
+          b.onclick = function () {
+            var d = vd(b.dataset.vdrm); if (!d || !window.confirm('Take ' + (d.kind || 'this document') + ' (' + d.name + ') off ' + (v.reg || 'this vehicle') + '? The file is kept.')) return;
+            d.removed = { at: WS.nowStamp(), by: who() }; WS.save(); O.closeModal(); O.vehicleFile(vid);
+          };
+        });
+        if ($('vDocAdd')) $('vDocAdd').onclick = function () { O.closeModal(); addVehBox(v, function () { O.vehicleFile(vid); }); };
       } catch (e) { console.warn('jobdocs', e); }
       return r;
     };
