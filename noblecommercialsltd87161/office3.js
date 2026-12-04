@@ -1076,7 +1076,7 @@
             o.markup = parseFloat($('oM').value);
             o.discount = parseFloat($('oD').value) || 0;
             o.terms = parseInt($('oT').value, 10) || 30;
-            o.portalPin = ($('oPin').value || o.portalPin).replace(/\D/g, '').slice(0, 4) || o.portalPin;
+            var pin = String(($('oPin') && $('oPin').value) || o.portalPin || '').replace(/\D/g, '').slice(0, 4); if (pin) o.portalPin = pin;   // 4 Dec: customers brought in from Truckfile have no portal PIN, and this line threw before anything was saved
             WS.save(); O.closeModal(); O.render();
             WS.toast('Rate card saved.', 'ok');
           });

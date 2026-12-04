@@ -1,6 +1,6 @@
 /* Noble live: keeps the app itself on the phone so it opens with no signal.
    Data is not cached here (live.js keeps it on the device and queues changes). */
-var CACHE = 'noble-live-v114';
+var CACHE = 'noble-live-v115';
 var CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
