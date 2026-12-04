@@ -51,6 +51,11 @@
       '</div>' : '') +
       (ins.retorque && ins.retorque.done ? '<div class="hint" style="margin-bottom:12px">Wheel re torque recorded at ' +
         (ins.retorque.km || 0).toLocaleString('en-GB') + ' km' + (ins.retorque.nm ? ' to ' + ins.retorque.nm + ' Nm' : '') + ' on ' + WS.dateUK(ins.retorque.at) + '.</div>' : '') +
+      /* a symbol down the side of every item, like the Truckfile sheet (George, 3 Dec 18:30: "on Truckfile you have the tick down
+         the side or the red X if it's got a defect or the exclamation mark for advisory or not applicable. Could we copy that"),
+         with the key at the top */
+      '<div class="symkey" id="shKey" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px">' +
+        '<b>Key</b>' + ['ok', 'D', 'A', 'N/A'].map(function (k) { return '<span style="display:inline-flex;align-items:center;gap:6px">' + O.sheetSym(k) + esc(O.SYM_WORD[k]) + '</span>'; }).join('') + '</div>' +
       (defects ? '<div class="flagbox">' + defects + ' defect' + (defects > 1 ? 's' : '') + ' found and recorded below.</div>' : '') +
       (advis ? '<div class="hint" style="margin-bottom:10px">' + advis + ' advisor' + (advis > 1 ? 'ies' : 'y') + ' noted below.</div>' : '') +
       ins.sections.filter(function (sec) { return sec.items.length; }).map(function (sec) {
@@ -58,8 +63,7 @@
         return '<div class="isec"><div class="sh">' + esc(sec.name) +
           '<span class="cnt">' + (bad ? bad + ' defect' : 'all serviceable') + '</span></div>' +
           sec.items.map(function (i) {
-            return '<div class="iitem"><div class="nm">' + esc(i.name) + '</div>' +
-              pill(i.state === 'D' ? 'Defect' : i.state === 'A' ? 'Advisory' : i.state === 'N/A' ? 'N/A' : 'Serviceable', i.state === 'D' ? 'bad' : i.state === 'A' ? 'warn' : i.state === 'N/A' ? '' : 'ok') +
+            return '<div class="iitem" data-sym="' + esc(i.state === 'D' || i.state === 'A' || i.state === 'N/A' ? i.state : 'ok') + '">' + O.sheetSym(i.state) + '<div class="nm">' + esc(i.name) + '</div>' +
               (i.state === 'A' && (i.note || i.photo) ? '<div class="dnote">' + esc(i.note || '') + (i.photo ? '<div style="margin-top:6px"><img class="thumb" src="' + i.photo + '" alt="advisory photo"></div>' : '') + '</div>' : '') +
               // every defect under the item, each with its own photo and who rectified it when (3 Dec: several defects per item)
               (i.state === 'D' ? [i].concat(i.more || []).map(function (d, k) {
@@ -105,6 +109,15 @@
     O.render();
     O.invoiceView(inv.id);   // the new invoice opens where you are, not on Money
     WS.toast(inv.no + ' raised for ' + WS.money(inv.total) + (sent ? ' and pushed into Xero.' : '.'), 'ok');
+  };
+
+  /* the sheet's symbols: tick serviceable, red cross defect, ! advisory, N/A not applicable (the word is kept for screen readers) */
+  O.SYM_WORD = { ok: 'Serviceable', D: 'Defect', A: 'Advisory', 'N/A': 'Not applicable' };
+  O.sheetSym = function (state) {
+    var k = state === 'D' || state === 'A' || state === 'N/A' ? state : 'ok';
+    var look = { ok: ['\u2713', '#1f8a4c', '#e7f6ee'], D: ['\u2717', '#c62828', '#fdecec'], A: ['!', '#b26a00', '#fff4e0'], 'N/A': ['N/A', '#5f6b7a', '#eef1f5'] }[k];
+    return '<span class="sym" role="img" aria-label="' + O.SYM_WORD[k] + '" title="' + O.SYM_WORD[k] + '" style="display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-width:26px;height:26px;padding:0 4px;border-radius:7px;' +
+      'font-weight:800;font-size:' + (k === 'N/A' ? '11px' : '16px') + ';line-height:1;color:' + look[1] + ';background:' + look[2] + ';border:1.5px solid ' + look[1] + ';-webkit-print-color-adjust:exact;print-color-adjust:exact">' + look[0] + '</span>';
   };
 
   S.invoices = function () {
