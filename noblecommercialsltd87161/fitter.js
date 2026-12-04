@@ -1862,8 +1862,8 @@
             '<button class="n' + (it.state === 'N/A' ? ' on' : '') + '" data-set="' + si + '|' + ii + '|N/A"' + (locked ? ' disabled' : '') + '>N/A</button>' +
             '</div>' +
             (it.state === 'A' ? '<div class="dnote"><textarea class="in" data-note="' + si + '|' + ii + '" placeholder="What to keep an eye on"' + (locked ? ' disabled' : '') + '>' + esc(it.note) + '</textarea>' +
-              '<div class="inline" style="margin-top:8px">' + (it.photo ? '<img class="thumb" src="' + it.photo + '" alt="advisory photo">' : '') +
-              (locked ? '' : '<label class="btn alt sm">' + (it.photo ? 'Change photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + si + '|' + ii + '" hidden></label>') + '</div></div>' : '') +
+              '<div class="inline" style="margin-top:8px">' + (it.photo ? '<img class="thumb" src="' + it.photo + '" alt="advisory photo">' : '') + WS.storePhotoHtml(it) +
+              (locked ? '' : '<label class="btn alt sm">' + (it.photo || (it.photos || []).length ? '+ Add another photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + si + '|' + ii + '" hidden></label>') + '</div></div>' : '') +
             (it.state === 'D' ? defBlock(si, ii, it, 0, locked) + (it.more || []).map(function (d, k) { return defBlock(si, ii, d, k + 1, locked); }).join('') +
               (locked ? '' : '<button type="button" class="btn alt sm" data-dadd="' + si + '|' + ii + '" style="margin-top:8px">+ Add another defect</button>') : '') +
             '</div>';
@@ -2065,7 +2065,7 @@
           if (rt.length && !confirm('A tyre reads below 1mm (' + rt.join(', ') + '). Mark tread depth N/A anyway?')) return;
         }
         it.state = p[2];
-        if (p[2] !== 'D') { if (p[2] !== 'A') { it.note = ''; it.photo = ''; } it.rectBy = ''; it.rectAt = ''; delete it.more; }   // an Advisory keeps its note and photo
+        if (p[2] !== 'D') { if (p[2] !== 'A') { it.note = ''; it.photo = ''; delete it.photos; } it.rectBy = ''; it.rectAt = ''; delete it.more; }   // an Advisory keeps its note and photo
         // a defect starts NOT rectified: the fitter says who fixed it and when (Rectified now, or type it)
         WS.audit(j, me.name, it.name + ' marked ' + (p[2] === 'S' ? 'serviceable' : p[2] === 'D' ? 'a defect' : p[2] === 'A' ? 'an advisory' : 'not applicable'));
         syncSheetJob(j);
@@ -2118,14 +2118,21 @@
       inp.onchange = function () {
         var x = defAt(i, inp.dataset.dph);
         readPhoto(inp.files[0], function (url) {
-          // photos live in the job record, which must stay well under the 1MB the live feed carries (2 Dec): a photo that
-          // would take this job past 700KB is refused, and the technician is told why
-          if (JSON.stringify(j).length - String(x.d.photo || '').length + url.length > WS.JOB_PHOTO_LIMIT) {
-            WS.toast('This job already holds as many photos as it can. Take one off, or put it in the notes for the office.', 'bad'); return;
-          }
-          x.d.photo = url;
-          save((x.it.state === 'A' ? 'Advisory' : 'Defect') + ' photo added: ' + x.it.name + (x.k ? ' (defect ' + (x.k + 1) + ')' : ''));
-          render();
+          /* no limit on photos (Lily, 4 Dec: "we need it to come off so we can add as many photos as we want"). With signal every
+             photo goes to Noble's own file store and the job keeps only where it is, so a job never grows. With no signal the
+             photo is kept on the job itself as before, while the job has room; past that it asks for signal and nothing is lost. */
+          var what = (x.it.state === 'A' ? 'Advisory' : 'Defect') + ' photo added: ' + x.it.name + (x.k ? ' (defect ' + (x.k + 1) + ')' : '');
+          var lab = inp.parentElement, was = lab && lab.firstChild ? lab.firstChild.textContent : '';
+          var fits = JSON.stringify(j).length - String(x.d.photo || '').length + url.length <= WS.JOB_PHOTO_LIMIT;
+          if (lab && lab.firstChild) lab.firstChild.textContent = 'Saving the photo';
+          WS.putStorePhoto(j.id, url).then(function (r) {
+            x.d.photos = (x.d.photos || []).concat([{ path: r.path, at: clockStamp(), by: me.name }]);
+            syncSheetJob(j); save(what); render();
+          }, function () {
+            if (lab && lab.firstChild) lab.firstChild.textContent = was;
+            if (fits && !x.d.photo) { x.d.photo = url; syncSheetJob(j); save(what); render(); return; }   // never over the top of one already there
+            WS.toast('No signal just now. Photos go to your file store, so take this one again when there is signal.', 'bad');
+          });
         });
       };
     });
@@ -2354,8 +2361,7 @@
       '<textarea class="in" data-note="' + key + '" placeholder="What is wrong"' + (locked ? ' disabled' : '') + '>' + esc(d.note) + '</textarea>' +
       '<div class="inline" style="margin-top:8px">' +
       (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') + WS.storePhotoHtml(d) +
-      (locked ? '' : '<label class="btn alt sm">' + (d.photo ? 'Change photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + key + '" hidden></label>') +
-      (locked || !d.photo || (d.photos || []).length >= WS.DEF_PHOTOS_MAX ? '' : '<label class="btn alt sm">+ Another photo<input type="file" accept="image/*" capture="environment" data-dpm="' + key + '" hidden></label>') +
+      (locked ? '' : '<label class="btn alt sm">' + (d.photo || (d.photos || []).length ? '+ Add another photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + key + '" hidden></label>') +
       '</div>' +
       '<div class="row" style="margin-top:8px">' +
       '<label class="f" style="margin:0"><span class="lb">Rectified by</span><input class="in" data-rb="' + key + '" value="' + esc(d.rectBy) + '"' + (locked ? ' disabled' : '') + '></label>' +

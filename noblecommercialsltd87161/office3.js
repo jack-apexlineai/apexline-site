@@ -92,7 +92,7 @@
           '<span class="cnt">' + (bad ? bad + ' defect' : 'all serviceable') + '</span></div>' +
           sec.items.map(function (i) {
             return '<div class="iitem" data-sym="' + esc(i.state === 'D' || i.state === 'A' || i.state === 'N/A' ? i.state : 'ok') + '">' + O.sheetSym(i.state) + '<div class="nm">' + esc(i.name) + '</div>' +
-              (i.state === 'A' && (i.note || i.photo) ? '<div class="dnote">' + esc(i.note || '') + (i.photo ? '<div style="margin-top:6px"><img class="thumb" src="' + i.photo + '" alt="advisory photo"></div>' : '') + '</div>' : '') +
+              (i.state === 'A' && (i.note || i.photo || (i.photos || []).length) ? '<div class="dnote">' + esc(i.note || '') + (i.photo || (i.photos || []).length ? '<div style="margin-top:6px">' + (i.photo ? '<img class="thumb" src="' + i.photo + '" alt="advisory photo">' : '') + WS.storePhotoHtml(i) + '</div>' : '') + '</div>' : '') +
               // every defect under the item, each with its own photo and who rectified it when (3 Dec: several defects per item)
               (i.state === 'D' ? [i].concat(i.more || []).map(function (d, k) {
                 return '<div class="dnote"' + (k ? ' style="border-top:1px dashed var(--line);margin-top:8px;padding-top:8px"' : '') + '>' + (i.more && i.more.length ? '<div class="muted sm">Defect ' + (k + 1) + '</div>' : '') +

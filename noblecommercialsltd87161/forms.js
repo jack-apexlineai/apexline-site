@@ -189,7 +189,7 @@ var WS = window.WS || {};
   /* more than one photo on a defect (08:00, 4 Dec): the first stays on the job as before (it works with no signal); every
      other photo goes to Noble's own file store (job-docs, staff only) and the job keeps only where it is: d.photos =
      [{ path, at, by }]. They are shown with a link from the store that lasts five minutes. */
-  WS.DEF_PHOTOS_MAX = 6;
+  WS.DEF_PHOTOS_MAX = 100000;   // 4 Dec: no limit (Lily)
   var dpCache = {};
   WS.storePhotoUrl = function (path) {
     var c = dpCache[path]; if (c && Date.now() - c.at < 240000) return Promise.resolve(c.url);
