@@ -117,7 +117,7 @@
       hours: q.hours, rate: q.rate, labour: q.labour, partsNet: q.partsNet,
       discount: q.discount, net: q.net, vat: q.vat, total: q.total, cost: q.cost,
       xeroExported: '', xeroId: '', paid: '', parts: q.billed ? q.parts : (j.parts || []).slice(), orderNo: j.orderNo || '',
-      labourLines: q.billed ? q.labourLines : null, priceLines: q.billed ? q.priceLines : [], fixedNet: q.fixedNet || 0   // passed at QC: itemised
+      labourLines: q.billed ? q.labourLines : null, labourDesc: q.billed ? '' : WS.labourDesc(j), priceLines: q.billed ? q.priceLines : [], fixedNet: q.fixedNet || 0   // passed at QC: itemised
     };
     WS.state.invoices.push(inv);
     j.invoiceId = inv.id;
@@ -227,7 +227,7 @@
       var o = WS.operator(i.operatorId) || {}, v = WS.vehicle(i.vehicleId) || {};
       function row(desc, qty, unit, acc) { rows.push([o.name, o.email, i.no, v.reg, WS.dateUK(i.date), WS.dateUK(i.due), desc, qty, unit, acc, x.taxType, 'Vehicle', v.reg]); }
       if ((i.labourLines || []).length) i.labourLines.forEach(function (l) { row(l.desc + ', ' + WS.hrsDec(l.hours) + ' hours (decimal)', l.hours, l.rate, x.salesAccount); });
-      else if (i.labour || !(i.priceLines || []).length) row('Labour ' + WS.hrsDec(i.hours) + ' hours (decimal) at ' + WS.money(i.rate), i.hours, i.rate, x.salesAccount);
+      else if (i.labour || !(i.priceLines || []).length) row((i.labourDesc || WS.labourDesc(WS.job(i.jobId))) + ', ' + WS.hrsDec(i.hours) + ' hours (decimal) at ' + WS.money(i.rate), i.hours, i.rate, x.salesAccount);
       (i.priceLines || []).forEach(function (l) { row(l.name, l.qty, l.price, x.salesAccount); });
       (i.parts || []).forEach(function (p) {
         var rc = WS.rateFor(i.operatorId);
@@ -268,7 +268,7 @@
       ((i.labourLines || []).length ? i.labourLines.map(function (l) {
         return '<tr><td>' + esc(l.desc) + '<div class="muted" style="font-size:11px">Labour, ' + WS.dur(l.hours) + '</div></td><td style="text-align:right">' + WS.hrsDec(l.hours) + '</td>' +
           '<td style="text-align:right">' + WS.money(l.rate) + '</td><td style="text-align:right">' + WS.money(l.amount) + '</td></tr>';
-      }).join('') : i.labour || !(i.priceLines || []).length ? '<tr><td>Workshop labour, ' + WS.dur(i.hours) + '<div class="muted" style="font-size:11px">Qty is in hours</div></td><td style="text-align:right">' + WS.hrsDec(i.hours) + '</td>' +
+      }).join('') : i.labour || !(i.priceLines || []).length ? '<tr><td>' + esc(i.labourDesc || WS.labourDesc(j)) + '<div class="muted" style="font-size:11px">Labour, ' + WS.dur(i.hours) + '. Qty is in hours</div></td><td style="text-align:right">' + WS.hrsDec(i.hours) + '</td>' +
       '<td style="text-align:right">' + WS.money(i.rate) + '</td><td style="text-align:right">' + WS.money(i.labour) + '</td></tr>' : '') +
       (i.priceLines || []).map(function (l) {
         return '<tr><td>' + esc(l.name) + '</td><td style="text-align:right">' + l.qty + '</td><td style="text-align:right">' + WS.money(l.price) + '</td><td style="text-align:right">' + WS.money(l.price * l.qty) + '</td></tr>';

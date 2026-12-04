@@ -70,20 +70,40 @@
     return (WS.state.stock || []).filter(function (s) { return no && String(s.partNo || '').toLowerCase() === no; })[0] ||
       (WS.state.stock || []).filter(function (s) { return nm && String(s.name || '').toLowerCase() === nm; })[0] || null;
   }
+  /* what the technician wrote they did (George, 4 Dec: "basic labour line on invoice, and nothing from the write up from the
+     technician"). Each labour line is the defect or job item, then what was done, then hours x rate. The write up comes from
+     the defect's own Done note, the work written up on the job card, or the Rectification notes. "Rectified (on the sheet)"
+     is not a write up. Where there is none, the line stays as it was. */
+  function oneLine(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+  function realFix(f) { f = oneLine(f); return f && !/^rectified \(on the sheet\)$/i.test(f) ? f : ''; }
+  WS.jobWriteUp = function (j) {
+    var out = [], seen = {};
+    function add(s) { s = oneLine(s).replace(/[.\s]+$/, ''); var k = s.toLowerCase(); if (s && !seen[k]) { seen[k] = 1; out.push(s); } }
+    (j.tasks || []).forEach(function (t) { if (t.bd && realFix(t.fix)) add((t.desc || String(t.text || '').replace(/\s*\(\d+m\)\s*$/, '')) + ': ' + realFix(t.fix)); });
+    (j.work || []).forEach(function (w) { var f = oneLine(w.fix); if (f) add([oneLine(w.concern), f].filter(Boolean).join(': ')); });
+    add(j.fitterNotes);
+    return out.join('. ').slice(0, 1500);
+  };
+  /* the one labour line on an invoice not passed at QC: Workshop labour, then the write up */
+  WS.labourDesc = function (j) { var w = j ? WS.jobWriteUp(j) : ''; return 'Workshop labour' + (w ? ': ' + w : ''); };
   /* each defect, with its hours: booked defects, work written up on the job card, and defects off the inspection sheet */
   WS.defectLines = function (j) {
     var out = [];
     (j.tasks || []).forEach(function (t) {
       if (!t.bd) return;
       var clocked = WS.taskHours ? Math.round(WS.taskHours(j, t.id) * 100) / 100 : 0, base = t.desc || String(t.text || '').replace(/\s*\(\d+m\)\s*$/, '');
-      if (t.sd) { out.push({ key: 'task:' + t.id, desc: base + (t.fix ? ': ' + t.fix : ''), hours: clocked, on: clocked > 0 || !!t.done, sheet: true,
+      if (t.sd) { out.push({ key: 'task:' + t.id, desc: base + (t.fix ? ': ' + t.fix : ''), hours: clocked, on: clocked > 0 || !!t.done, sheet: true, base: base, wu: !!realFix(t.fix),
         note: 'found on the inspection sheet, clocked ' + (clocked > 0 ? WS.dur(clocked) : 'nothing') + ' on it' }); return; }
-      out.push({ key: 'task:' + t.id, desc: base + (t.fix ? ': ' + t.fix : ''), hours: clocked > 0 ? clocked : +t.hours || 0, on: true,
+      out.push({ key: 'task:' + t.id, desc: base + (t.fix ? ': ' + t.fix : ''), hours: clocked > 0 ? clocked : +t.hours || 0, on: true, base: base, wu: !!realFix(t.fix),
         note: 'booked ' + (+t.hours > 0 ? WS.dur(+t.hours) : 'no time') + ', clocked ' + (clocked > 0 ? WS.dur(clocked) : 'nothing') + ' on it' });
     });
-    (j.work || []).forEach(function (w) { out.push({ key: 'work:' + w.id, desc: [w.concern, w.fix].filter(Boolean).join(': ') || 'Work on the job card', hours: parseFloat(w.labour) || 0, on: true, note: w.extraWhy ? 'took longer: ' + w.extraWhy : '' }); });
+    (j.work || []).forEach(function (w) { out.push({ key: 'work:' + w.id, desc: [w.concern, w.fix].filter(Boolean).join(': ') || 'Work on the job card', hours: parseFloat(w.labour) || 0, on: true, wu: !!oneLine(w.fix), note: w.extraWhy ? 'took longer: ' + w.extraWhy : '' }); });
     var sdOn = {}; (j.tasks || []).forEach(function (t) { if (t.sd) sdOn[String(t.item).toLowerCase()] = 1; });
-    (j.defects || []).forEach(function (d, k) { if (sdOn[String(d.item).toLowerCase()]) return; out.push({ key: 'sheet:' + k, desc: (d.item || 'Defect') + (d.note ? ': ' + d.note : ''), hours: 0, on: !!(d.rectBy && d.rectAt), sheet: true }); });
+    (j.defects || []).forEach(function (d, k) { if (sdOn[String(d.item).toLowerCase()]) return; var df = realFix(d.fix); out.push({ key: 'sheet:' + k, desc: df ? (d.item || 'Defect') + (d.note ? ' (' + oneLine(d.note) + ')' : '') + ': ' + df : (d.item || 'Defect') + (d.note ? ': ' + d.note : ''), hours: 0, on: !!(d.rectBy && d.rectAt), sheet: true, wu: !!df }); });
+    var rn = oneLine(j.fitterNotes).replace(/[.\s]+$/, ''), bare = out.filter(function (l) { return !l.wu && l.on; });   // a line that will be charged
+    if (rn && bare.length && !out.some(function (l) { return oneLine(l.desc).toLowerCase().indexOf(rn.toLowerCase()) >= 0; })) {
+      var l0 = bare[0]; l0.desc = (l0.base || String(l0.desc).replace(/:\s*rectified \(on the sheet\)$/i, '')) + ': ' + rn; l0.wu = true;
+    }
     return out;
   };
   /* every part used: from stock (cost known, sell at the markup), and the ones typed on the job card (priced from stock if it has them) */
@@ -137,7 +157,7 @@
     var rc = WS.rateFor(j.operatorId), sv = WS.serviceDefaults(j), dl = WS.defectLines(j), pl = WS.partLines(j), sund = WS.sundries();
     var noSvc = !sv.length, clocked = r2(WS.hoursOn ? WS.hoursOn(j, false) : 0);
     // a job with no service and nothing written up as a defect: the time clocked is the labour, as before
-    if (noSvc && !dl.some(function (d) { return d.on; })) dl.unshift({ key: 'clock', desc: 'Workshop labour', hours: clocked, on: true });
+    if (noSvc && !dl.some(function (d) { return d.on; })) dl.unshift({ key: 'clock', desc: WS.labourDesc(j), hours: clocked, on: true });
     // no service on the job and one defect with no hours: the time clocked on the job is the time on that defect
     var onNoHrs = dl.filter(function (d) { return d.on && !d.hours; });
     if (noSvc && dl.filter(function (d) { return d.on; }).length === 1 && onNoHrs.length === 1 && clocked > 0) onNoHrs[0].hours = clocked;
