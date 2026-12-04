@@ -28,6 +28,16 @@
   function ms(t) { return t ? WS.parse(t).getTime() : NaN; }
   function hm(t) { t = String(t || ''); return t.length === 5 ? t : t.slice(11, 16); }   // a stamp, or a time already typed
   function dmy(t) { return t ? WS.dateShort(String(t).slice(0, 10)) : ''; }
+  /* clocked off not after clocked on: say what was typed (Danielle, 4 Dec: on a Mac set to 12 hour time, 4:30 typed
+     for clocking off goes in as 04:30 AM). Never moved to PM by itself, as this is pay: the office picks PM or types 16:30. */
+  function offBefore(on, off) {
+    var t = function (s) { return String(s).slice(11, 16); }, dd = String(on).slice(0, 10) !== String(off).slice(0, 10);
+    var dt = function (s) { return dd ? ' on ' + WS.dateShort(String(s).slice(0, 10)) : ''; };
+    var m = 'Clocked off ' + t(off) + dt(off) + ' is ' + (ms(off) === ms(on) ? 'the same as' : 'before') + ' clocked on ' + t(on) + dt(on) + '.';
+    var h = +t(off).slice(0, 2), pm = (h + 12) + ':' + t(off).slice(3);
+    if (!dd && h >= 1 && h < 12 && pm > t(on)) m += ' Finished in the afternoon? Pick PM or type ' + pm + '.';
+    return m;
+  }
   function stamp(d, t) { return d && /^\d{4}-\d\d-\d\d$/.test(d) && /^\d\d:\d\d$/.test(t || '') ? d + 'T' + t + ':00' : ''; }
   function span(c) { return fname(c.fitterId) + (c.assist ? ' (assisting)' : '') + ' ' + dmy(c.start) + ' ' + hm(c.start) + ' to ' + (c.end ? (String(c.end).slice(0, 10) !== String(c.start).slice(0, 10) ? dmy(c.end) + ' ' : '') + hm(c.end) : 'still on it'); }
   function regOf(j) { return (WS.vehicle(j.vehicleId) || {}).reg || j.no || 'job'; }
@@ -84,7 +94,7 @@
     if (!st) { WS.toast('Put in the date and time they clocked on.', 'bad'); return false; }
     if (!open && !en) { WS.toast('Put in the date and time they clocked off, or tick Still on it now.', 'bad'); return false; }
     if (ms(st) > now || (en && ms(en) > now)) { WS.toast('That time is in the future.', 'bad'); return false; }
-    if (en && ms(en) <= ms(st)) { WS.toast('Clocked off has to be after clocked on.', 'bad'); return false; }
+    if (en && ms(en) <= ms(st)) { WS.toast(offBefore(st, en), 'bad'); return false; }
     var c = idx >= 0 ? j.clockOns[idx] : null;
     if (idx >= 0 && !c) { WS.toast('That clock on has changed. Open the job again.', 'bad'); return false; }
     var others = otherClocks(fid, j.id, idx);
@@ -188,7 +198,7 @@
       var on = stamp(date, $('mdNewOn').value), off = $('mdNewOff').value ? stamp(date, $('mdNewOff').value) : '';
       if (!on) { WS.toast('Put in the time they clocked on.', 'bad'); return; }
       if (ms(on) > Date.now() + 5 * 60000) { WS.toast('That time is in the future.', 'bad'); return; }
-      if (off && ms(off) <= ms(on)) { WS.toast('Clocked off has to be after clocked on.', 'bad'); return; }
+      if (off && ms(off) <= ms(on)) { WS.toast(offBefore(on, off), 'bad'); return; }
       f.dayLog = (f.dayLog || []).concat([{ date: date, on: on, off: off, st: [] }]).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).slice(-62);
       logDay(f, date, 'Day added in the office: on ' + hm(on) + ', off ' + (off ? hm(off) : 'not yet'));
       WS.save(); WS.toast('Day added for ' + f.name + '.', 'ok'); reopen();
@@ -223,7 +233,7 @@
     var now = Date.now() + 5 * 60000;
     if (!on) { WS.toast('Put in the time they clocked on.', 'bad'); return false; }
     if (ms(on) > now || (off && ms(off) > now)) { WS.toast('That time is in the future.', 'bad'); return false; }
-    if (off && ms(off) <= ms(on)) { WS.toast('Clocked off has to be after clocked on.', 'bad'); return false; }
+    if (off && ms(off) <= ms(on)) { WS.toast(offBefore(on, off), 'bad'); return false; }
     var list = [], openN = 0;
     for (var i = 0; i < st.length; i++) {
       var p = st[i], s = p._typed ? stamp(date, p.start) : p.start, en = p._typed ? (p.end ? stamp(date, p.end) : '') : p.end;
