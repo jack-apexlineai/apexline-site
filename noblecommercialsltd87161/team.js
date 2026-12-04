@@ -211,7 +211,7 @@
   function editUser(id) {
     var u = byId(id);
     if (!u) return;
-    var lock = !!u.owner;
+    var lock = !!u.owner, redrawn = false, role0 = u.role;   // redrawn: the role picker drew new ticks
     var lockedOut = window.NB && O.loginMap && O.loginMap[u.id] && O.loginMap[u.id].locked;
     var extra = (lockedOut ? '<button class="btn alt" id="uUnlock">Unlock</button>' : '') + ((u.signIn || 'pin') === 'pin' ? '<button class="btn alt" id="uReset">Reset PIN</button>' : '') + (lock ? '' :
       '<button class="btn alt" id="uSus">' + (u.status === 'suspended' ? 'Reactivate' : 'Suspend') + '</button>' +
@@ -229,7 +229,17 @@
         if (sec.method !== u.signIn && !sec.value) { WS.toast('Set the new ' + (sec.method === 'pin' ? 'PIN' : 'password') + ' too.', 'bad'); return; }
         var role = $('uRole').value;
         u.role = role;
-        if (!lock) { var np = Object.assign({}, u.perms); $('uPerms').querySelectorAll('[data-perm]').forEach(function (c) { if (O.touched(c)) np[c.dataset.perm] = c.checked; }); u.perms = np; }   // only the ticks changed (review 4 Dec: an untouched Save dropped and added perms)
+        /* the ticks (review 4 Dec, 5720917): after a role change the form redraws them, so what it shows is what is saved.
+           Otherwise only the ticks changed are written, on top of what they had (or the role's defaults if they had none);
+           nothing changed leaves their permissions exactly as they were. */
+        if (!lock) {
+          if (redrawn) u.perms = readPerms($('uPerms'));
+          else if (O.anyTouched($('uPerms'), '[data-perm]')) {
+            var np = Object.assign({}, u.perms || WS.rolePerms(role0));
+            $('uPerms').querySelectorAll('[data-perm]').forEach(function (c) { if (O.touched(c)) np[c.dataset.perm] = c.checked; });
+            u.perms = np;
+          }
+        }
         if (sec.value) {
           u.signIn = sec.method;
           if (sec.method === 'password') u.secret = sec.value;
@@ -240,7 +250,7 @@
         WS.save(); O.closeModal(); O.render();
         WS.toast(u.first + ' saved.', 'ok');
       }, '', extra);
-    $('uRole').onchange = function () { $('uPerms').innerHTML = permsHtml(WS.rolePerms(this.value)); };
+    $('uRole').onchange = function () { $('uPerms').innerHTML = permsHtml(WS.rolePerms(this.value)); redrawn = true; };
     wireSign(m);
     if ($('uReset')) $('uReset').onclick = function () {
       if (window.NB) {
