@@ -2297,7 +2297,7 @@
     return out;
   }
   function validDate(d) { return /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(WS.parse(d).getTime()); }
-  function safetySheet(i) { return (i.kind || 'pmi') === 'pmi' || i.kind === 'mot'; }   // tyre and pad readings are needed on these
+  function safetySheet(i) { return !(WS.leanSheet && WS.leanSheet(i)) && ((i.kind || 'pmi') === 'pmi' || i.kind === 'mot'); }   // tyre and pad readings are needed on these (never on the Pre MOT sheet: it has no readings)
   function isTread(it) { return /tread/i.test(it.name); }
   function isRetorque(it) { return /re ?torque/i.test(it.name); }
   /* an item set to Serviceable that the readings on the sheet say is not */
