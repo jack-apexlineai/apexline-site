@@ -363,6 +363,54 @@
   /* Refresh (George, 3 Dec 11:24: "a refresh button... the boys are saying there's a bit of lag between the office and them"):
      sends anything waiting, then fetches everything newer. A send that has been hanging for over 20 seconds is started again;
      sending the same change twice changes nothing on the server. */
+  /* A technician's clocks must reach the office (4 Dec, 55815 and 55821: Ryan's iPad showed him 41 minutes into MK22YEX and
+     said Live, but the start never reached the database, so the wall screen showed him idle). Every catch-up, a technician's
+     device reads back from the database its own clocks on today's jobs and its own day, and sends again whatever the
+     database does not have. A newer copy from the office (a mended clock) is never sent over: the catch-up brings it in. */
+  NB.myClockKey = function (list, fid, d) {
+    return (list || []).filter(function (c) { return c && c.fitterId === fid && (!c.end || String(c.start).slice(0, 10) === d); })
+      .map(function (c) { return String(c.start) + '>' + String(c.end || ''); }).sort().join(',');
+  };
+  NB.myDayKey = function (log, d) {
+    var e = (log || []).filter(function (x) { return x && x.date === d; })[0];
+    return e ? [e.on || '', e.off || '', (e.st || []).map(function (t) { return String(t.k) + String(t.start) + '>' + String(t.end || ''); }).join(','), (e.away || []).length].join('|') : '';
+  };
+  var checking = false;
+  NB.checkMyClocks = function () {
+    if (NB.kind !== 'fitter' || checking || !NB.me || !NB.me.fitter_id || !WS.state || !NB.online || !NB.sb) return Promise.resolve(0);
+    var fid = NB.me.fitter_id, d = WS.day(0), now = new Date().toISOString();
+    var jobs = (WS.state.jobs || []).filter(function (j) { return NB.myClockKey(j.clockOns, fid, d); });
+    var f = ((WS.state.settings || {}).fitters || []).filter(function (x) { return x.id === fid; })[0];
+    var want = jobs.map(function (j) { return { coll: 'jobs', id: String(j.id), key: NB.myClockKey(j.clockOns, fid, d), rec: j }; });
+    if (f && NB.myDayKey(f.dayLog, d)) want.push({ coll: 'fitters', id: fid, key: NB.myDayKey(f.dayLog, d), rec: f });
+    if (!want.length) return Promise.resolve(0);
+    checking = true;
+    var sent = 0;
+    return Promise.all(want.map(function (w) {
+      if (pending[w.coll + '|' + w.id]) return null;   // already waiting to send: the send does it
+      return NB.sb.from('records').select('coll,id,deleted,updated_at,clockOns:data->clockOns,dayLog:data->dayLog').eq('coll', w.coll).eq('id', w.id).then(function (r) {   // the clocks only, never a job's photos
+        if (r.error) return;
+        var row = (r.data || []).filter(function (x) { return x.coll === w.coll && String(x.id) === w.id; })[0];
+        if (!row || row.deleted) return;
+        var rd = row.data || row;   // the test server sends the whole record
+        var k = w.coll + '|' + w.id;
+        if (NB.ver[k] && us(row.updated_at) > NB.ver[k]) return;   // the database has a newer copy than this device: the catch-up brings it in first
+        if (pending[k]) return;
+        var have = w.coll === 'jobs' ? NB.myClockKey(rd.clockOns, fid, d) : NB.myDayKey(rd.dayLog, d);
+        if (have === w.key) return;
+        var patch = w.coll === 'jobs' ? { clockOns: clone(w.rec.clockOns || []), status: w.rec.status } : { dayLog: clone(w.rec.dayLog || []) };
+        if (w.coll === 'jobs' && w.rec.fitterId) patch.fitterId = w.rec.fitterId;
+        if (w.coll === 'jobs' && w.rec.audit) patch.audit = clone(w.rec.audit);
+        console.warn('clock not on the server, sending again', k, have, w.key);
+        enqueue({ coll: w.coll, id: w.id, op: 'merge', data: patch, at: now });
+        sent++;
+      }).catch(function () { });
+    })).then(function () {
+      checking = false;
+      if (sent) { saveQueue(); paintQueue(); NB.flush(); }
+      return sent;
+    }, function () { checking = false; return 0; });
+  };
   NB.STUCK_MS = 20000;
   NB.refresh = function () {
     var btn = document.getElementById('nbRef');
@@ -863,8 +911,8 @@
         subscribe();
         NB.flush();
         if (!fresh) NB.pull();
-        setInterval(function () { NB.pull(); NB.flush(); }, 30000);
-        document.addEventListener('visibilitychange', function () { if (!document.hidden) { NB.pull(); NB.flush(); } });
+        setInterval(function () { NB.pull().then(NB.checkMyClocks); NB.flush(); }, 30000);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) { NB.pull().then(NB.checkMyClocks); NB.flush(); } });
         NB.sb.auth.onAuthStateChange(function (ev) {
           if (ev === 'SIGNED_OUT' && !NB.signingOut) { /* session gone on the server: keep working, ask to sign in when signal is back */ }
         });
