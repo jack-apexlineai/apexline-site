@@ -303,7 +303,13 @@
   NB.isRefusal = function (err) { return /row-level security|\brls\b|never deleted|not allowed|permission denied/i.test(String(err || '')); };
   NB.flush = function () {
     if (!NB.me || !NB.outbox.length) { paintQueue(); return Promise.resolve(); }
-    if (flushing) { flushAgain = true; return Promise.resolve(); }
+    if (flushing) {
+      /* a send that never came back (an iPad's Wi-Fi dropped mid-send, or it slept: 4 Dec, Ryan's clock on sat on his iPad for
+         25 minutes and the wall screen showed him idle) is started again after 20 seconds by the next try, as Refresh does;
+         sending the same change twice changes nothing on the server */
+      if (Date.now() - flushAt > NB.STUCK_MS) { flushGen++; NB.outbox.forEach(function (o) { delete o.sent; }); }
+      else { flushAgain = true; return Promise.resolve(); }
+    }
     flushing = true; flushAt = Date.now();
     var gen = ++flushGen;   // a send restarted by Refresh: the old one's late answer does not touch the new one's state
     var held = 0;
