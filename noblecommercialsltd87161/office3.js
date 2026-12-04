@@ -942,7 +942,6 @@
       var sa = $('xSales').value.trim(), pa = $('xParts').value.trim();
       if (!sa || !pa) { $('xMsg').innerHTML = '<div class="flagbox">Both account codes are needed for the CSV export.</div>'; return; }
       st.xero.salesAccount = sa; st.xero.partsAccount = pa; st.xero.taxType = $('xTax').value;
-      st.xero.connected = false; st.xero.autoSend = false;
       WS.save(); $('xMsg').innerHTML = '';
       WS.toast('Account codes saved. The next CSV export uses them.', 'ok');
     };
@@ -1022,13 +1021,13 @@
         O.modal('Edit ' + f.name,
           '<div class="row"><label class="f"><span class="lb">Name</span><input class="in" id="fN" value="' + esc(f.name) + '"></label>' +
           '<label class="f"><span class="lb">Role</span><input class="in" id="fR" value="' + esc(f.role) + '"></label></div>' +
-          '<div class="row"><label class="f"><span class="lb">4 digit PIN</span><input class="in" id="fP" maxlength="4" value="' + esc(f.pin) + '"></label>' +
+          '<div class="row">' + (window.NB ? '' : '<label class="f"><span class="lb">4 digit PIN</span><input class="in" id="fP" maxlength="4" value="' + esc(f.pin || '') + '"></label>') +   // live: PINs are set on Team, Starting PIN, never kept on the fitter
           (WS.isOwner && !WS.isOwner() ? '' : '<label class="f"><span class="lb">Cost per hour</span><input class="in payv" id="fC" type="number" value="' + (f.costRate == null ? '' : f.costRate) + '"></label>') +
           '<label class="f"><span class="lb">Hours in a day</span><input class="in" id="fH" type="number" step="0.5" value="' + f.dayHours + '"></label></div>' +
           O.payFields(f),
           'Save', function () {
             f.name = $('fN').value || f.name; f.role = $('fR').value;
-            f.pin = ($('fP').value || f.pin).replace(/\D/g, '').slice(0, 4) || f.pin;
+            if ($('fP')) f.pin = String($('fP').value || f.pin || '').replace(/\D/g, '').slice(0, 4) || f.pin;   // 4 Dec: fitters brought in have no PIN, and this line threw before anything was saved
             if ($('fC')) f.costRate = parseFloat($('fC').value) || f.costRate;
             f.dayHours = parseFloat($('fH').value) || f.dayHours;
             O.payRead(f);
@@ -1041,19 +1040,19 @@
       O.modal('Add a fitter',
         '<div class="row"><label class="f"><span class="lb">Name</span><input class="in" id="fN"></label>' +
         '<label class="f"><span class="lb">Role</span><input class="in" id="fR" value="HGV technician"></label></div>' +
-        '<div class="row"><label class="f"><span class="lb">4 digit PIN</span><input class="in" id="fP" maxlength="4"></label>' +
+        '<div class="row">' + (window.NB ? '' : '<label class="f"><span class="lb">4 digit PIN</span><input class="in" id="fP" maxlength="4"></label>') +
         (WS.isOwner && !WS.isOwner() ? '' : '<label class="f"><span class="lb">Cost per hour</span><input class="in payv" id="fC" type="number" value="22"></label>') + '</div>' +
         O.payFields({ payType: 'hour' }),
         'Add them', function () {
           var nm = $('fN').value.trim();
           if (!nm) { WS.toast('Give them a name.', 'bad'); return; }
           st.fitters.push({
-            id: WS.uid('f'), name: nm, role: $('fR').value, pin: ($('fP').value || '9999').replace(/\D/g, '').slice(0, 4),
+            id: WS.uid('f'), name: nm, role: $('fR').value, pin: (($('fP') && $('fP').value) || '9999').replace(/\D/g, '').slice(0, 4),
             costRate: ($('fC') && parseFloat($('fC').value)) || 22, dayHours: st.dayHours, skills: Object.keys(st.standardTimes)
           });
           O.payRead(st.fitters[st.fitters.length - 1]);
           WS.save(); O.closeModal(); O.render();
-          WS.toast(nm + ' added. They can sign into the fitter app now.', 'ok');
+          WS.toast(nm + (window.NB ? ' added. To sign in on an iPad they need a user on Team with a starting PIN.' : ' added. They can sign into the fitter app now.'), 'ok');
         });
     };
 

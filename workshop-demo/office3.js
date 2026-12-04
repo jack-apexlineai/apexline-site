@@ -1112,7 +1112,7 @@
           O.payFields(f),
           'Save', function () {
             f.name = $('fN').value || f.name; f.role = $('fR').value;
-            f.pin = ($('fP').value || f.pin).replace(/\D/g, '').slice(0, 4) || f.pin;
+            f.pin = String($('fP').value || f.pin || '').replace(/\D/g, '').slice(0, 4) || f.pin;
             if ($('fC')) f.costRate = parseFloat($('fC').value) || f.costRate;
             f.dayHours = parseFloat($('fH').value) || f.dayHours;
             O.payRead(f);
