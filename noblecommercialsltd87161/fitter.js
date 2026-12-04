@@ -1912,7 +1912,7 @@
       '</div><div class="row">' +
       '<label class="f"><span class="lb">Odometer (km)' + (+v.odometer && !locked ? ' <span class="muted">last: ' + (+v.odometer).toLocaleString('en-GB') + '</span>' : '') + '</span><input class="in" type="number" inputmode="numeric" id="iOdo" value="' + esc(i.header.odometer || '') + '" placeholder="' + (trailerSheet(i) ? 'Not needed on a trailer' : 'Off the dash') + '"' + (locked ? ' disabled' : '') + '></label>' +
       '<label class="f"><span class="lb">Inspector</span><input class="in" id="iInsp" value="' + esc(i.header.inspector) + '"' + (locked ? ' disabled' : '') + '></label>' +
-      '</div>' + tachoHtml(i, v, locked) + '</div>' +
+      '</div>' + (WS.leanSheet(i) ? '' : tachoHtml(i, v, locked)) + '</div>' +
 
       '<div class="card"><div class="inline"><h2>Checks</h2>' +
       (!locked && done < total ? '<button type="button" class="btn alt sm right" id="sAllS">Mark the rest serviceable</button>' : '') + '</div>' +
@@ -1921,7 +1921,7 @@
       (defects ? '<div class="inline" style="margin-top:10px"><span class="pill bad">' + defects + ' defect' + (defects > 1 ? 's' : '') + ' raised</span></div>' : '') +
       '</div>' +
 
-      axleCard(i, v, locked) +
+      (WS.leanSheet(i) ? '' : axleCard(i, v, locked)) +
       (i.brake && i.brake.na ? '<div class="card" id="bNaCard"><h2>Brake performance</h2>' +
       '<div class="flagbox" style="margin-top:8px"><b>No brake test on this one.</b> ' + esc(i.brake.na.reason) +
       '<div class="muted sm" style="margin-top:4px">' + esc(i.brake.na.by) + ', ' + esc(WS.whenUK(i.brake.na.at)) + '</div></div>' +
@@ -1998,19 +1998,19 @@
       if (i.header.tachoCal) veh.tachoCal = i.header.tachoCal;
       if (i.header.tachoNext) veh.tacho = i.header.tachoNext;
     }
-    $('iTc').onchange = function () {
+    if ($('iTc')) $('iTc').onchange = function () {
       if (this.value && (!validDate(this.value) || this.value > WS.day(0))) { WS.toast('The plaque date is today or before.', 'bad'); this.value = i.header.tachoCal || ''; return; }
       i.header.tachoCal = this.value;
       if (this.value) { i.header.tachoNext = WS.tachoNext(this.value); $('iTn').value = i.header.tachoNext; }
       tachoToVehicle(); save('Tacho calibration ' + (this.value ? WS.dateShort(this.value) + ', next due ' + WS.dateShort(i.header.tachoNext) : 'cleared'));
     };
-    $('iTn').onchange = function () {
+    if ($('iTn')) $('iTn').onchange = function () {
       if (this.value && (!validDate(this.value) || (i.header.tachoCal && this.value <= i.header.tachoCal))) { WS.toast('Next due has to be after the calibration date.', 'bad'); this.value = i.header.tachoNext || ''; return; }
       i.header.tachoNext = this.value; tachoToVehicle(); save('Tacho next due set to ' + (this.value ? WS.dateShort(this.value) : 'nothing'));
     };
     if (veh && !veh.axleLayout && i.axles) { veh.axleLayout = i.axles.map(function (a) { return a.t; }); }
     wireAxles(i, veh, save);
-    $('iTna').onchange = function () {
+    if ($('iTna')) $('iTna').onchange = function () {
       i.header.tachoNA = this.checked; $('iTc').disabled = $('iTn').disabled = this.checked;
       if (!this.checked) tachoToVehicle();
       save(this.checked ? 'Tacho: not fitted (N/A)' : 'Tacho: fitted');

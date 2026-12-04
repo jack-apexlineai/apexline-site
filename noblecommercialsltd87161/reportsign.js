@@ -110,7 +110,7 @@
       if (!ins || !mb || !mf || !ins.sign) return r;
       var c = WS.reportControl(j), signed = ins.sign.inspector && ins.sign.inspector.name;
       if (ins.brake && ins.brake.lowReason) mb.insertAdjacentHTML('beforeend', '<div class="flagbox" style="margin-top:12px"><b>Brakes below the legal minimum, signed off with a reason:</b> ' + esc(ins.brake.lowReason) + ' (' + esc(ins.brake.lowBy || '') + ', ' + esc(WS.whenUK(ins.brake.lowAt)) + ')</div>');
-      mb.insertAdjacentHTML('beforeend', axleView(ins));
+      if (!(WS.leanSheet && WS.leanSheet(ins))) mb.insertAdjacentHTML('beforeend', axleView(ins));
       mb.insertAdjacentHTML('beforeend', '<div class="rs-sigs"><h3 style="margin:16px 0 8px">Signed off</h3><div class="rs-row">' +
         sigBox('1. Technician', ins.sign.inspector) + sigBox('2. Control room', c, c && c.fromQc ? ' (QC sign-off)' : '') + '</div></div>');
       if (!signed) return r;

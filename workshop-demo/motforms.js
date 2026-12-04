@@ -16,3 +16,6 @@
     return { id: 'mot', name: 'MOT inspection', brake: true, retorque: false, sections: (WS.state && WS.state.template) || [] };
   };
 })();
+/* Pre MOT is its steps only (Lily, 4 Dec): no tacho calibration and no tyre, pressure and pad readings, on the iPad or on the
+   report. Kept on the sheet if already typed, just not shown. */
+WS.leanSheet = function (i) { return !!i && (i.formId === 'pre_mot' || /^pre mot( checks)?$/i.test(String(i.formName || '').trim())); };

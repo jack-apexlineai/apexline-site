@@ -267,3 +267,7 @@ var WS = window.WS || {};
   if (WS.onChange) WS.onChange(WS.syncForms);
   window.WS = WS;
 })();
+/* Pre MOT is its steps only (Lily, 4 Dec, 55856: "take off all of this information ... we just want it to have them four on
+   there"): no tacho calibration and no tyre, pressure and pad readings, on the iPad or on the report. Kept on the sheet if
+   already typed, just not shown. */
+WS.leanSheet = function (i) { return !!i && (i.formId === 'pre_mot' || /^pre mot( checks)?$/i.test(String(i.formName || '').trim())); };
