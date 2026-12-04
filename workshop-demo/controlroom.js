@@ -448,39 +448,80 @@
   function readyText(u, o) {
     return 'Hi ' + (String(o.contact || '').split(' ')[0] || 'there') + ',\n\n' + unitReg(u) + ' is ready for collection.\n\nThanks,\n' + (WS.shortName ? WS.shortName(WS.state.settings.name) : WS.state.settings.name || '');
   }
+  /* Tell them it is ready. George, 4 Dec (55839): "we'd like it so we could either type a phone number in or an email address
+     in, or there'd be a drop down of our customers so we can select it, and it can send a message or an email". The job's
+     customer comes up first; pick another customer, or type a number or email. Call rings it; Message them opens the ready
+     message in your own email or WhatsApp. A number or email typed for a customer with none can be kept on their record. */
   function tell(u) {
     var hj = hereJobs(u), reg = unitReg(u);
     if (!hj.length) return;
-    var o = opOf(hj[0]);
-    if (!o) { O.modal(reg + ' is ready', '<div class="hint">There is no customer on this job, so there is nobody to call.</div>'); return; }
-    var nums = [];
-    [o.phone, o.mobile].forEach(function (p) { p = String(p || '').trim(); if (p && nums.indexOf(p) < 0) nums.push(p); });
-    var name = o.contact || o.name || 'the customer';
-    O.modal('Tell ' + name + ' ' + reg + ' is ready',
-      '<div style="font-size:15px;margin-bottom:12px"><b>' + esc(o.name || '') + '</b>' + (o.contact ? ' · ' + esc(o.contact) : '') + '</div>' +
-      (nums.length ? nums.map(function (p) { return '<a class="btn cr-call" href="tel:' + esc(p.replace(/[^0-9+]/g, '')) + '">Call ' + esc(p) + '</a>'; }).join('')
-        : '<div class="flagbox">No phone number on file for them. Add one on Customers.</div>') +
-      '<div class="inline" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn alt" id="crMsg">Message them instead</button>' +
+    var o0 = opOf(hj[0]) || {}, ops = (WS.state.operators || []).filter(function (x) { return x && x.name && !x.deleted; })
+      .sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+    function phoneOf(o) { return String((o && (o.phone || o.mobile)) || '').trim(); }
+    O.modal('Tell ' + (o0.contact || o0.name || 'them') + ' ' + reg + ' is ready',
+      '<label class="f"><span class="lb">Who to tell</span><input class="in" id="crWho" list="crOps" autocomplete="off" value="' + esc(o0.name || '') + '" placeholder="Pick a customer, or leave blank and type a number or email"></label>' +
+      '<datalist id="crOps">' + ops.map(function (x) { return '<option value="' + esc(x.name) + '">' + esc(x.contact || '') + '</option>'; }).join('') + '</datalist>' +
+      '<div class="row"><label class="f"><span class="lb">Phone</span><input class="in" id="crPh" type="tel" value="' + esc(phoneOf(o0)) + '" placeholder="Type a number"></label>' +
+      '<label class="f"><span class="lb">Email</span><input class="in" id="crEm" type="email" value="' + esc(String(o0.email || '').trim()) + '" placeholder="Type an email"></label></div>' +
+      '<label class="inline" id="crKeepL" style="gap:8px;margin:2px 0 10px;display:none"><input type="checkbox" id="crKeep" checked> <span id="crKeepT"></span></label>' +
+      '<div class="inline" style="gap:8px;flex-wrap:wrap"><a class="btn cr-call" id="crCall" href="#">Call</a>' +
+      '<button type="button" class="btn alt" id="crMsg">Message them</button>' +
       '<button type="button" class="btn alt" id="crNoAns">No answer</button></div>' +
       '<div class="hint" style="margin-top:12px">Once they know, tap I have told them. It ticks the board so nobody rings twice.</div>',
-      'I have told them', function () { markTold(u, 'by phone'); done(name + ' has been told ' + reg + ' is ready.'); });
+      'I have told them', function () { keep(); markTold(u, 'by phone'); done(label() + ' told ' + reg + ' is ready.'); });
+    function picked() { var n = $('crWho').value.trim().toLowerCase(); return n ? ops.filter(function (x) { return String(x.name).toLowerCase() === n; })[0] || null : null; }
+    function label() { var o = picked(); return o ? (o.contact || o.name) : ($('crPh').value.trim() || $('crEm').value.trim() || 'They have been'); }
+    function paint() {
+      var o = picked(), ph = $('crPh').value.trim(), em = $('crEm').value.trim(), miss = [];
+      if (o && ph && !phoneOf(o)) miss.push('number'); if (o && em && !String(o.email || '').trim()) miss.push('email');
+      $('crKeepL').style.display = miss.length ? '' : 'none';
+      $('crKeepT').textContent = miss.length ? 'Keep this ' + miss.join(' and ') + ' on ' + o.name : '';
+      var c = $('crCall'); c.textContent = ph ? 'Call ' + ph : 'Call'; c.classList.toggle('dis', !ph);
+      c.href = ph ? 'tel:' + ph.replace(/[^0-9+]/g, '') : '#';
+    }
+    function keep() {
+      var o = picked(); if (!o || !$('crKeep').checked || $('crKeepL').style.display === 'none') return;
+      var ph = $('crPh').value.trim(), em = $('crEm').value.trim();
+      if (ph && !phoneOf(o)) o.phone = ph;
+      if (em && !String(o.email || '').trim() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) o.email = em;
+    }
+    // the number and email in the boxes always belong to who is named: pick a customer and theirs fill in; change the name to
+    // someone not on the list and the last customer's details come out (anything typed by hand stays)
+    var filled = o0.name ? o0 : null;
+    $('crWho').oninput = $('crWho').onchange = function () {
+      var o = picked();
+      if (o) { $('crPh').value = phoneOf(o); $('crEm').value = String(o.email || '').trim(); filled = o; }
+      else if (filled) {
+        if ($('crPh').value.trim() === phoneOf(filled)) $('crPh').value = '';
+        if ($('crEm').value.trim() === String(filled.email || '').trim()) $('crEm').value = '';
+        filled = null;
+      }
+      paint();
+    };
+    $('crPh').oninput = $('crEm').oninput = paint;
+    paint();
+    $('crCall').onclick = function (e) { if (!$('crPh').value.trim()) { e.preventDefault(); WS.toast('Type a phone number, or pick a customer who has one.', 'bad'); } };
     $('crNoAns').onclick = function () {
       var by = who();
       hereJobs(u).forEach(function (j) { j.yard.tried = (+j.yard.tried || 0) + 1; WS.audit(j, by, 'Called the customer to say it is ready, no answer'); });
       done('Noted: no answer.');
     };
     $('crMsg').onclick = function () {
+      var o = picked() || {}, ph = $('crPh').value.trim(), em = $('crEm').value.trim();
+      if (!ph && !em) { WS.toast('Type a phone number or an email, or pick a customer.', 'bad'); return; }
+      keep();
+      var to = { name: o.name || '', contact: o.contact || '', email: em, phone: ph, mobile: ph };
       O.closeModal();
       if (O.sendYourself) {
-        O.sendYourself(o, reg + ' is ready', readyText(u, o), function (how) {
+        O.sendYourself(to, reg + ' is ready', readyText(u, to), function (how) {
           markTold(u, how); WS.save();
           setTimeout(function () { if (O.screen === 'control' && !document.querySelector('.mask')) O.render(); }, 150);
-        }, 'Tell ' + name + ' it is ready');
+        }, 'Tell ' + (to.contact || to.name || ph || em) + ' it is ready');
         return;
       }
-      if (WS.notify) WS.notify([o.contact, o.name].filter(Boolean).join(', '), WS.channels ? WS.channels() : '', 'Vehicle ready', reg + ' is ready for collection.', 'ready');
+      if (WS.notify) WS.notify([to.contact, to.name, ph, em].filter(Boolean).join(', '), WS.channels ? WS.channels() : '', 'Vehicle ready', reg + ' is ready for collection.', 'ready');
       markTold(u, 'message sent');
-      done(name + ' has been told ' + reg + ' is ready.');
+      done(label() + ' told ' + reg + ' is ready.');
     };
   }
   function leave(u) {
