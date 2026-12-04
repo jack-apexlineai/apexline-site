@@ -23,8 +23,8 @@
       '</div></div>';
   };
   /* the time spent on each defect (4 Dec, the office: "it was rectified by him but it doesn't give you the time that they spent
-     on that job"): the clock on stretches the technician started on that defect, by who, on the sheet on screen (not on the
-     printout the customer gets). Time on the job that was not started on a defect is not counted here. */
+     on that job"): the clock on stretches the technician started on that defect, by who, on screen and on the printout, and the
+     whole job's clocked time at the top. Time on the job that was not started on a defect is in the job total, not the defect. */
   O.defectTimeHtml = function (j, sec, it, d, k) {
     var t = (j && j.tasks || []).filter(function (x) { return x.sd && x.sec === sec.id && x.item === it.name && (k ? x.dk === d.id : !x.dk); })[0];
     var by = {}, tot = 0, now = Date.now();
@@ -35,9 +35,19 @@
       by[n] = (by[n] || 0) + h; tot += h;
     });
     var names = Object.keys(by);
-    return '<div class="muted sm noprint dtime" style="margin-top:2px">' + (tot > 0
+    return '<div class="muted sm dtime" style="margin-top:2px">' + (tot > 0
       ? 'Time on this defect: <b>' + esc(WS.dur(tot)) + '</b>' + (names.length > 1 || (names[0] && names[0] !== d.rectBy) ? ' (' + names.map(function (n) { return esc(n) + ' ' + esc(WS.dur(by[n])); }).join(', ') + ')' : '')
       : 'No time clocked on this defect itself (it went on the job)') + '</div>';
+  };
+  O.jobTimeHtml = function (j) {
+    var by = {}, tot = 0, now = Date.now();
+    (j && j.clockOns || []).forEach(function (c) {
+      var s = new Date(c.start).getTime(), e = c.end ? new Date(c.end).getTime() : now; if (!(e > s)) return;
+      var h = (e - s) / 3600000, f = WS.fitter(c.fitterId), n = f ? f.name : 'Someone';
+      by[n] = (by[n] || 0) + h; tot += h;
+    });
+    var names = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; });
+    return '<div class="hint jtime" style="margin-bottom:10px">Time clocked on this job: <b>' + esc(WS.dur(tot)) + '</b>' + (names.length ? ' (' + names.map(function (n) { return esc(n) + ' ' + esc(WS.dur(by[n])); }).join(', ') + ')' : '') + '</div>';
   };
   O.sheetView = function (jobId) {
     var j = WS.job(jobId), v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId);
@@ -71,6 +81,7 @@
       /* a symbol down the side of every item (tick, red cross, !, N/A), with the key at the top */
       '<div class="symkey" id="shKey" style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px">' +
         '<b>Key</b>' + ['ok', 'D', 'A', 'N/A'].map(function (k) { return '<span style="display:inline-flex;align-items:center;gap:6px">' + O.sheetSym(k) + esc(O.SYM_WORD[k]) + '</span>'; }).join('') + '</div>' +
+      O.jobTimeHtml(j) +
       (defects ? '<div class="flagbox">' + defects + ' defect' + (defects > 1 ? 's' : '') + ' found and recorded below.</div>' : '') +
       ins.sections.filter(function (sec) { return sec.items.length; }).map(function (sec) {
         var bad = sec.items.reduce(function (n, i) { return n + (i.state === 'D' ? 1 + (i.more || []).length : 0); }, 0);
@@ -690,11 +701,11 @@
     $('tExp').onclick = function () {
       // the download carries Sold and Recovery only once the owner has shown them with the PIN
       var p = WS.payroll(O.tsWeek), money = !!(WS.payOpen && WS.payOpen());
-      var rows = [['Fitter', 'Role'].concat(p.days.map(function (d) { return WS.dow3(d) + ' ' + WS.dateShort(d) + ', hours (decimal)'; })).concat(['Total, hours (decimal)', 'Holiday hours', 'Sick hours', 'Other time off hours']).concat(money ? ['Labour sold', 'Recovery %'] : [])];
+      var rows = [['Fitter', 'Role'].concat(p.days.map(function (d) { return WS.dow3(d) + ' ' + WS.dateShort(d) + ', hours (decimal)'; })).concat(['Total, hours (decimal)', 'Holiday hours', 'Sick hours', 'Other time off hours', 'College hours']).concat(money ? ['Labour sold', 'Recovery %'] : [])];
       p.rows.forEach(function (r) {
-        var off = { Holiday: 0, Sick: 0, Other: 0 };
+        var off = { Holiday: 0, Sick: 0, Other: 0, College: 0 };
         p.days.forEach(function (d) { var oh = WS.offHours ? WS.offHours(r.fitter.id, d) : 0; if (oh) off[WS.timeOff(r.fitter.id, d).kind] = (off[WS.timeOff(r.fitter.id, d).kind] || 0) + oh; });
-        rows.push([r.fitter.name, r.fitter.role].concat(r.days).concat([r.total, off.Holiday, off.Sick, off.Other]).concat(money ? [r.value, r.util] : []));
+        rows.push([r.fitter.name, r.fitter.role].concat(r.days).concat([r.total, off.Holiday, off.Sick, off.Other, off.College]).concat(money ? [r.value, r.util] : []));
       });
       WS.download('timesheets-' + p.start + '.csv', WS.csv(rows));
       WS.toast('Timesheets downloaded.', 'ok');

@@ -155,17 +155,18 @@
          the rest is overtime at his overtime rate; every hour on a Saturday or Sunday is at the weekend rate; a booked holiday is
          paid at his normal day (or the hours put on it). Sick and other time off are listed, not paid here. */
       var R = WS.payRulesOf ? WS.payRulesOf(f) : null;
-      var hours = 0, basicHours = 0, over = 0, worked = 0, labour = 0, satH = 0, holH = 0, sickH = 0, offH = 0, autoOt = 0, byDay = [];
+      var hours = 0, basicHours = 0, over = 0, worked = 0, labour = 0, satH = 0, holH = 0, sickH = 0, offH = 0, autoOt = 0, colH = 0, byDay = [];
       days.forEach(function (dd) {
         labour += job[dd] || 0;
         if (R) {
           var g = WS.payDayOf(f, dd, R, gateRaw[dd]);
           if (g.paid || g.hol || g.sick || g.other) byDay.push(g);
-          hours += g.paid; basicHours += g.normal; autoOt += g.ot; satH += g.weekend; holH += g.hol; sickH += g.sick; offH += g.other;
+          hours += g.paid; basicHours += g.normal; autoOt += g.ot; satH += g.weekend; holH += g.hol; sickH += g.sick; offH += g.other; colH += g.college || 0;
           if (g.paid) worked += g.paid >= 6 ? 1 : 0.5;
           return;
         }
-        var h = r2(Math.max(gate[dd] || 0, job[dd] || 0) + (WS.collegeHours ? WS.collegeHours(f, dd) : 0));   // a college day is a day at work
+        var colD = WS.collegeHours ? WS.collegeHours(f, dd) : 0; colH += colD;
+        var h = r2(Math.max(gate[dd] || 0, job[dd] || 0) + colD);   // a college day is a day at work
         if (!h) return;
         hours += h; basicHours += Math.min(h, ot);
         if (h - ot >= 0.25) over += h - ot;
@@ -186,7 +187,7 @@
       return {
         fitter: f, pay: pay, missing: pay.missing, days: worked, hours: hours, labour: labour, basicHours: basicHours, over: R ? 0 : over,
         otRateSuggest: r2(hourly * otx), basic: basic, otHours: otHours, otRate: otRate, otPay: otPay,
-        auto: !!R, rules: R, weekendHours: satH, weekendPay: satPay, holidayHours: holH, holidayPay: holPay, sickHours: sickH, otherOffHours: offH, byDay: byDay,
+        auto: !!R, rules: R, weekendHours: satH, weekendPay: satPay, holidayHours: holH, holidayPay: holPay, sickHours: sickH, otherOffHours: offH, collegeHours: r2(colH), byDay: byDay,
         extra: extra, note: x && !x.none ? (x.note || '') : '', answered: !!x || !!R,
         total: r2(basic + otPay + satPay + holPay + extra)
       };
@@ -196,7 +197,7 @@
       from: from, to: to, key: key, days: days, rows: rows, ot: ot, otx: otx, byPeriod: !!byPeriod,
       totals: { days: sum('days'), hours: sum('hours'), labour: sum('labour'), basicHours: sum('basicHours'), basic: sum('basic'),
         otHours: sum('otHours'), otPay: sum('otPay'), extra: sum('extra'), total: sum('total'), over: sum('over'),
-        weekendHours: sum('weekendHours'), weekendPay: sum('weekendPay'), holidayHours: sum('holidayHours'), holidayPay: sum('holidayPay'), sickHours: sum('sickHours') }
+        weekendHours: sum('weekendHours'), weekendPay: sum('weekendPay'), holidayHours: sum('holidayHours'), holidayPay: sum('holidayPay'), sickHours: sum('sickHours'), collegeHours: sum('collegeHours') }
     };
   };
   function current() { var pp = WS.payPeriod(O.payMode); return WS.fitterPay(pp[0], pp[1], true); }
@@ -207,26 +208,27 @@
     var rows = [['Fitter pay', set.name], ['Period', periodLabel(p)], [],
       ['Fitter', 'Role', 'Paid by', 'Rate', 'Days worked', 'Hours clocked, hours (decimal)', 'Basic hours, hours (decimal)', 'Basic pay',
         'Overtime, hours (decimal)', 'Overtime rate', 'Overtime pay', 'Weekend, hours (decimal)', 'Weekend pay', 'Holiday, hours (decimal)', 'Holiday pay', 'Sick, hours (decimal)',
-        'Extras', 'Extras note', 'Total pay']];
+        'College, hours (decimal)', 'Extras', 'Extras note', 'Total pay']];
     p.rows.forEach(function (r) {
       rows.push([r.fitter.name, r.fitter.role, r.pay.owner ? 'Owner' : r.pay.type === 'day' ? 'Day rate' : 'Hourly', r.pay.owner ? 'Owner, not paid' : r.missing ? 'No pay rate' : r2(r.pay.rate), r.days, r.hours,
-        r.basicHours, r.basic, r.otHours, r.otRate, r.otPay, r.weekendHours || 0, r.weekendPay || 0, r.holidayHours || 0, r.holidayPay || 0, r.sickHours || 0, r.extra, r.note, r.total]);
+        r.basicHours, r.basic, r.otHours, r.otRate, r.otPay, r.weekendHours || 0, r.weekendPay || 0, r.holidayHours || 0, r.holidayPay || 0, r.sickHours || 0, r.collegeHours || 0, r.extra, r.note, r.total]);
     });
-    rows.push(['Total', '', '', '', t.days, t.hours, t.basicHours, t.basic, t.otHours, '', t.otPay, t.weekendHours || 0, t.weekendPay || 0, t.holidayHours || 0, t.holidayPay || 0, t.sickHours || 0, t.extra, '', t.total]);
+    rows.push(['Total', '', '', '', t.days, t.hours, t.basicHours, t.basic, t.otHours, '', t.otPay, t.weekendHours || 0, t.weekendPay || 0, t.holidayHours || 0, t.holidayPay || 0, t.sickHours || 0, t.collegeHours || 0, t.extra, '', t.total]);
     return rows;
   };
-  var MONEY_COLS = [3, 7, 9, 10, 12, 14, 16, 18];
+  var MONEY_COLS = [3, 7, 9, 10, 12, 14, 17, 19];
   /* the hours by day, one row per technician per day, for the accountant (and the daily sign-off) */
   WS.payDayRows = function (p) {
     var set = WS.state.settings;
     var rows = [['Hours by day', set.name], ['Period', periodLabel(p)], [],
-      ['Date', 'Day', 'Fitter', 'On the rules', 'Clocked, hours (decimal)', 'Unpaid lunch, hours (decimal)', 'Paid hours (decimal)', 'Normal (decimal)', 'Overtime (decimal)', 'Weekend (decimal)', 'Holiday (decimal)', 'Sick (decimal)', 'Other time off (decimal)', 'On jobs (decimal)']];
+      ['Date', 'Day', 'Fitter', 'On the rules', 'Clocked, hours (decimal)', 'Unpaid lunch, hours (decimal)', 'Paid hours (decimal)', 'Normal (decimal)', 'Overtime (decimal)', 'Weekend (decimal)', 'Holiday (decimal)', 'Sick (decimal)', 'Other time off (decimal)', 'College (decimal)', 'On jobs (decimal)']];
     p.days.forEach(function (d) {
       p.rows.forEach(function (r) {
         var g = (r.byDay || []).filter(function (x) { return x.date === d; })[0];
-        if (r.auto) { if (g) rows.push([d, WS.dow3(d), r.fitter.name, 'Yes', g.clocked, g.lunch, g.paid, g.normal, g.ot, g.weekend, g.hol, g.sick, g.other, g.jobs]); return; }
+        if (r.auto) { if (g) rows.push([d, WS.dow3(d), r.fitter.name, 'Yes', g.clocked, g.lunch, g.paid, g.normal, g.ot, g.weekend, g.hol, g.sick, g.other, g.college || 0, g.jobs]); return; }
         var j = WS.jobTimeOn ? WS.jobTimeOn(r.fitter.id, d).total : 0, sp = WS.daySplit ? WS.daySplit(r.fitter, d) : { onSite: 0 };
-        if (j || sp.onSite) rows.push([d, WS.dow3(d), r.fitter.name, 'No, overtime added by hand', r2(sp.onSite), '', '', '', '', '', '', '', '', r2(j)]);
+        var cl = WS.collegeHours ? WS.collegeHours(r.fitter, d) : 0;
+        if (j || sp.onSite || cl) rows.push([d, WS.dow3(d), r.fitter.name, 'No, overtime added by hand', r2(sp.onSite), '', '', '', '', '', '', '', '', cl ? r2(cl) : '', r2(j)]);
       });
     });
     return rows;

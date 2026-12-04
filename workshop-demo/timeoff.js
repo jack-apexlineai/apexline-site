@@ -37,7 +37,7 @@
         if (!e0) f.timeOff = (f.timeOff || []).concat([e]); else { e.changedBy = who(); e.changedAt = WS.nowStamp(); }
         WS.save(); O.closeModal();
         var jobs = plannedOn(f.id, from, to), first = f.name.split(' ')[0];
-        WS.toast(first + ' is ' + (e.kind === 'Holiday' ? 'on holiday' : e.kind === 'Sick' ? 'off sick' : 'off') + ' ' + span(e) + '.', 'ok');
+        WS.toast(first + ' is ' + (e.kind === 'Holiday' ? 'on holiday' : e.kind === 'Sick' ? 'off sick' : e.kind === 'College' ? 'at college' : 'off') + ' ' + span(e) + '.', 'ok');
         if (jobs.length) {
           O.modal('Jobs already on ' + first,
             '<div class="hint" style="margin-bottom:10px">These are planned on ' + esc(first) + ' while ' + (e.kind === 'Holiday' ? 'he is on holiday' : 'he is off') + '. They stay on him until you move them.</div>' +

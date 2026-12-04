@@ -441,7 +441,7 @@
     var offE = fitterId && WS.timeOff ? WS.timeOff(fitterId, day) : null;
     if (offE && WS.offHours(fitterId, day) > 0) {
       var fo = WS.fitter(fitterId);
-      if (!window.confirm(fo.name.split(' ')[0] + ' is ' + (offE.kind === 'Holiday' ? 'on holiday' : offE.kind === 'Sick' ? 'off sick' : 'off') + ' on ' + WS.dayName(day) + (+offE.hours > 0 ? ' (' + offE.hours + 'h)' : '') + '. Put the job on him anyway?')) { O.render(); return; }
+      if (!window.confirm(fo.name.split(' ')[0] + ' is ' + (offE.kind === 'Holiday' ? 'on holiday' : offE.kind === 'Sick' ? 'off sick' : offE.kind === 'College' ? 'at college' : 'off') + ' on ' + WS.dayName(day) + (+offE.hours > 0 ? ' (' + offE.hours + 'h)' : '') + '. Put the job on him anyway?')) { O.render(); return; }
     }
     var startedBy = '';
     if (!fitterId && !WS.notStarted(j)) {

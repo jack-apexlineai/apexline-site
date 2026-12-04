@@ -80,7 +80,8 @@
       booked += daysIn(f, e, T > yr.from ? T : yr.from, yr.to);
     });
     WS.holPending(f).forEach(function (x) { if ((x.r.to || x.r.from) >= yr.from && x.r.from <= yr.to) asked += daysIn(f, x.r, yr.from, yr.to); });
-    var allow = f.holidayDays != null && f.holidayDays !== '' ? +f.holidayDays : null;
+    // his own allowance, else the workshop's (Settings > Pay, Holiday days a year)
+    var sd = (WS.state.settings || {}).holidayDays, allow = f.holidayDays != null && f.holidayDays !== '' ? +f.holidayDays : sd != null && sd !== '' ? +sd : null;
     return { year: yr, allowance: allow, taken: taken, booked: booked, used: taken + booked, left: allow == null ? null : allow - taken - booked, asked: asked };
   };
   function nDays(n) { return (Math.round(n * 2) / 2) + ' day' + (n === 1 ? '' : 's'); }
@@ -198,6 +199,7 @@
     '.hymo{font-weight:700;margin:8px 0 2px}';
   document.head.appendChild(css);
   var shown = null;
+  function x0(f) { return f.holidayDays != null && f.holidayDays !== '' ? +f.holidayDays : null; }
   O.holPlanner = function (ref) {
     var yr = WS.holYear(ref || shown || WS.day(0)); shown = yr.from;
     var T = WS.day(0), list = techs(), pend = WS.holPending();
@@ -220,7 +222,7 @@
     var sum = '<div class="tablewrap"><table class="tbl" id="hySum"><thead><tr><th>Who</th><th class="num">Allowance (days)</th><th class="num">Taken</th><th class="num">Booked to come</th><th class="num">Left</th><th class="num">Asked for</th></tr></thead><tbody>' +
       list.map(function (f) {
         var s = WS.holSummary(f, yr.from);
-        return '<tr data-hyrow="' + esc(f.id) + '"><td>' + esc(f.name) + '</td><td class="num"><input class="in" style="width:80px;text-align:right" type="number" min="0" max="60" step="0.5" data-hyal="' + esc(f.id) + '" value="' + (s.allowance == null ? '' : s.allowance) + '" placeholder="Set"></td>' +
+        return '<tr data-hyrow="' + esc(f.id) + '"><td>' + esc(f.name) + '</td><td class="num"><input class="in" style="width:80px;text-align:right" type="number" min="0" max="60" step="0.5" data-hyal="' + esc(f.id) + '" value="' + (x0(f) == null ? '' : x0(f)) + '" placeholder="' + (WS.state.settings.holidayDays ? esc(String(WS.state.settings.holidayDays)) : 'Set') + '"></td>' +
           '<td class="num">' + s.taken + '</td><td class="num">' + s.booked + '</td><td class="num b">' + (s.left == null ? '-' : s.left) + '</td><td class="num">' + (s.asked || '') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
     var reqHtml = pend.length ? '<div class="card tight" id="hyReqs" style="margin-bottom:12px;border-color:' + COL.Asked + '"><h3 style="margin:0 0 8px">Holiday asked for (' + pend.length + ')</h3>' + pend.map(function (x) {
@@ -234,7 +236,7 @@
       '<div class="inline" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><button class="btn alt sm" id="hyPrev">&larr; Year before</button><button class="btn alt sm" id="hyNow">This year</button><button class="btn alt sm" id="hyNext">Year after &rarr;</button>' +
         '<label class="inline right" style="gap:6px">Holiday year starts <select class="in" id="hyStart" style="width:auto">' + MON.map(function (x, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === m0 ? ' selected' : '') + '>1 ' + x + '</option>'; }).join('') + '</select></label></div>' +
       reqHtml +
-      '<div class="hint" style="margin-bottom:8px">Days count Monday to Friday, leaving out the days the workshop is closed. Tap a day to book someone off or change it.</div>' + sum +
+      '<div class="hint" style="margin-bottom:8px">Days count Monday to Friday, leaving out the days the workshop is closed. An empty allowance uses the workshop\'s ' + (WS.state.settings.holidayDays ? esc(String(WS.state.settings.holidayDays)) + ' days' : 'number') + ' (Settings, Pay). Tap a day to book someone off or change it.</div>' + sum +
       '<div class="hykey" style="margin-top:12px">' + ['Holiday', 'Sick', 'College', 'Other', 'Asked'].map(function (k) { return '<span><i style="background:' + COL[k] + '"></i>' + (k === 'Asked' ? 'Asked for, not booked' : k) + '</span>'; }).join('') + '<span><i style="background:#e2e8f0"></i>Weekend</span><span><i style="background:#cbd5e1"></i>Closed</span></div>' +
       '<div id="hyGrid">' + grid + '</div>',
       '+ Time off', function () { O.timeOff(); }, 'wide', '<button class="btn alt" id="hyList">As a list</button>');
@@ -248,7 +250,7 @@
     document.querySelectorAll('[data-hyal]').forEach(function (i) {
       i.onchange = function () {
         var f = WS.fitter(i.dataset.hyal), v = i.value.trim(); if (!f) return;
-        var n = v === '' ? null : Math.round(parseFloat(v) * 2) / 2, was = f.holidayDays != null && f.holidayDays !== '' ? +f.holidayDays : null;
+        var n = v === '' ? null : Math.round(parseFloat(v) * 2) / 2, was = x0(f);
         if (n === was) return;   // nothing changed (leaving the box fires this again)
         if (n === null) delete f.holidayDays; else { if (!(n >= 0 && n <= 60)) { WS.toast('Put the allowance in days, like 28.', 'bad'); return; } f.holidayDays = n; }
         WS.save(); WS.toast(first(f) + '\'s allowance saved.', 'ok'); setTimeout(again, 0);

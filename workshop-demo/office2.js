@@ -186,7 +186,7 @@
       });
       $('jFit').onchange = function () {
         var offE = this.value && WS.timeOff ? WS.timeOff(this.value, j.date) : null;
-        if (offE && WS.offHours(this.value, j.date) > 0 && !window.confirm(WS.fitter(this.value).name.split(' ')[0] + ' is ' + (offE.kind === 'Holiday' ? 'on holiday' : offE.kind === 'Sick' ? 'off sick' : 'off') + ' on ' + WS.dayName(j.date) + '. Put the job on him anyway?')) { this.value = j.fitterId || ''; return; }
+        if (offE && WS.offHours(this.value, j.date) > 0 && !window.confirm(WS.fitter(this.value).name.split(' ')[0] + ' is ' + (offE.kind === 'Holiday' ? 'on holiday' : offE.kind === 'Sick' ? 'off sick' : offE.kind === 'College' ? 'at college' : 'off') + ' on ' + WS.dayName(j.date) + '. Put the job on him anyway?')) { this.value = j.fitterId || ''; return; }
         j.fitterId = this.value;
         if (this.value) j.order = WS.dayPlan(this.value, j.date).length - 1;
         WS.audit(j, 'Office', this.value ? 'Planned to ' + WS.fitter(this.value).name : 'Taken off the plan');
