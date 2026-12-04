@@ -462,6 +462,18 @@
      (audit A9: Settings redrew a second after opening and wiped what was being typed) */
   document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#view')) O.typed = true; }, true);
   O.softRender = function () { if (O.typed) return; O.render(); };
+  /* has this box been changed since it was drawn? (review 4 Dec: a Save with nothing changed must change nothing, so a Save
+     writes only the boxes touched). Read against what the page drew: value attribute, checked, selected. A colour box
+     reports lower case, so it is compared without case. Boxes filled in by code after drawing count as touched (written, as before). */
+  O.touched = function (el) {
+    if (typeof el === 'string') el = document.getElementById(el);
+    if (!el) return false;
+    if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
+    if (el.tagName === 'SELECT') { var def = [].filter.call(el.options, function (o) { return o.defaultSelected; })[0] || el.options[0]; return !!def && el.value !== def.value; }
+    if (el.type === 'color') return String(el.value).toLowerCase() !== String(el.defaultValue).toLowerCase();
+    return el.value !== el.defaultValue;
+  };
+  O.anyTouched = function (root, sel) { return [].some.call((root || document).querySelectorAll(sel || 'input, select, textarea'), function (e) { return O.touched(e); }); };
 
   /* ---------------- small builders ---------------- */
   /* the sidebar is 236px, so the legal suffix gets in the way */

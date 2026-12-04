@@ -463,12 +463,13 @@
           if (!(v > 0)) { if (+f.payRate > 0) cleared.push(f.name); else none.push(f.name); }
         });
         if (cleared.length) { WS.toast('Put a rate in for ' + andList(cleared) + ': they had one before. To stop paying someone, suspend them on Team.', 'bad'); return; }
-        fs.forEach(function (f) {
-          f.payType = mask.querySelector('[data-prt="' + f.id + '"]').value === 'day' ? 'day' : 'hour';
-          var v = parseFloat(mask.querySelector('[data-prr="' + f.id + '"]').value);
-          if (v > 0) f.payRate = r2(v);
+        fs.forEach(function (f) {   // only the boxes changed are written (review 4 Dec: Save with nothing changed made Peter a pay row)
+          var tb = mask.querySelector('[data-prt="' + f.id + '"]'), rb = mask.querySelector('[data-prr="' + f.id + '"]');
+          var v = parseFloat(rb.value);
+          if (O.touched(tb) || (O.touched(rb) && v > 0)) f.payType = tb.value === 'day' ? 'day' : 'hour';   // a rate typed in is a rate of the kind shown beside it
+          if (O.touched(rb) && v > 0) f.payRate = r2(v);
           var ob = mask.querySelector('[data-pro="' + f.id + '"]'), o = ob ? parseFloat(ob.value) : NaN;   // their standing overtime rate (audit A3); empty is the workshop's x rate
-          if (ob) { if (o > 0) f.otRate = r2(o); else delete f.otRate; }
+          if (ob && O.touched(ob)) { if (o > 0) f.otRate = r2(o); else delete f.otRate; }
         });
         WS.save(); O.closeModal(); O.render();
         WS.toast('Pay rates saved.' + (none.length ? ' No rate yet for ' + andList(none) + '.' : ''), 'ok');
@@ -530,15 +531,15 @@
     var choice = yes ? 'yes' : no ? 'no' : '';
 
     function vals() {
-      return {
-        otHours: r2(Math.max(0, parseFloat($('fxOtH').value) || 0)),
-        otRate: r2(Math.max(0, parseFloat($('fxOtR').value) || 0)),
+      return {   // on the rules the overtime boxes only show the rules' figures: what was stored stays (review 4 Dec)
+        otHours: r.auto ? (yes ? r2(x.otHours || 0) : 0) : r2(Math.max(0, parseFloat($('fxOtH').value) || 0)),
+        otRate: r.auto ? (yes ? r2(x.otRate || 0) : 0) : r2(Math.max(0, parseFloat($('fxOtR').value) || 0)),
         extra: r2(parseFloat($('fxEx').value) || 0),
         note: $('fxNote').value.trim()
       };
     }
     function paintSum() {
-      var v = vals(), add = r2(v.otHours * v.otRate + v.extra);
+      var v = vals(), add = r2((r.auto ? (r.otHours || 0) * (r.otRate || 0) : v.otHours * v.otRate) + v.extra);   // on the rules the sum still shows the rules' overtime
       $('fxSum').textContent = (add >= 0 ? 'Adds ' + WS.money(add) : 'Takes ' + WS.money(-add) + ' off') + ' ' + first + '\'s pay. ' +
         'New total ' + WS.money(r.basic + add) + '.';
     }

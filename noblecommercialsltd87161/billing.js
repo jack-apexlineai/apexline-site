@@ -153,6 +153,14 @@
     return WS.oohApply ? WS.oohApply(job, bq) : bq;   // the out of hours rate, as on an invoice not passed at QC (audit C17)
   };
 
+  /* how a price list unit is counted (audit C15, review 4 Dec): hours in quarters; litres, miles, metres and kilos in any
+     amount above 0; each, per axle and anything else in whole numbers (0.25 of a per axle brake test is refused) */
+  WS.unitQty = function (unit) {
+    var u = String(unit || '').toLowerCase();
+    if (/hour|\bhr/.test(u)) return { whole: false, min: '0.25', step: '0.25' };
+    if (/litre|liter|\bltr|\bmile|metre|meter|\bkg|kilo/.test(u)) return { whole: false, min: '0.01', step: 'any' };
+    return { whole: true, min: '1', step: '1' };
+  };
   /* ---------------- Pass QC: tick the services, check the hours and the prices ---------------- */
   function priceOf(pid, j) { var pr = WS.priceFor ? WS.priceFor(pid, j.operatorId) : { price: (WS.priceItem && WS.priceItem(pid) || {}).price || 0 }; return pr; }
   function svcRow(j, pid, qty, on, price) {
@@ -161,7 +169,7 @@
     if (price != null && !isNaN(+price)) pr = { price: +price, own: pr.own && +price === +pr.price };
     return '<tr data-svc="' + esc(pid) + '"><td><label class="inline" style="gap:8px"><input type="checkbox" class="bqOn"' + (on ? ' checked' : '') + '> ' + esc(p.section + ': ' + p.name) + '</label>' +
       (pr.own ? '<div class="muted sm">their own price</div>' : '') + '</td>' +
-      '<td class="num"><input class="in bqQty" type="number" min="' + (/hour/i.test(p.unit || '') ? '0.25' : '1') + '" step="' + (/hour/i.test(p.unit || '') ? '0.25' : '1') + '" value="' + qty + '" style="width:70px" aria-label="How many"></td>' +
+      '<td class="num"><input class="in bqQty" type="number" min="' + WS.unitQty(p.unit).min + '" step="' + WS.unitQty(p.unit).step + '" value="' + qty + '" style="width:70px" aria-label="How many"></td>' +
       '<td class="num"><input class="in bqPrice" type="number" min="0" step="0.01" value="' + r2(pr.price) + '" style="width:96px" aria-label="Price each"></td>' +
       '<td class="num bqAmt"></td></tr>';
   }
@@ -211,7 +219,7 @@
       var amt = on && qty > 0 && price >= 0 ? r2(qty * price) : 0; tr.querySelector('.bqAmt').textContent = on ? WS.money(amt) : '-';
       if (!on) return;
       if (!(qty > 0) || !(price >= 0) || isNaN(price)) { out.bad = out.bad || 'Check the quantity and price on ' + p.name + '.'; return; }
-      if (!/hour/i.test(p.unit || '') && Math.round(qty) !== qty) { out.bad = out.bad || p.name + ' is counted in whole ' + (/axle/i.test(p.unit || '') ? 'axles' : 'numbers') + ', not ' + qty + '.'; return; }   // audit C15: 0.25 of a per axle brake test
+      if (WS.unitQty(p.unit).whole && Math.round(qty) !== qty) { out.bad = out.bad || p.name + ' is counted in whole ' + (/axle/i.test(p.unit || '') ? 'axles' : 'numbers') + ', not ' + qty + '.'; return; }   // audit C15: 0.25 of a per axle brake test
       out.services.push({ priceId: p.id, name: p.section + ': ' + p.name, qty: qty, price: r2(price) });
     });
     document.querySelectorAll('#bqLab tr[data-lab]').forEach(function (tr) {

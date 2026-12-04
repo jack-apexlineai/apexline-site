@@ -122,7 +122,7 @@
     if ((b - a) / 3600000 > 14 && !confirm('That is ' + WS.dur((b - a) / 3600000) + ' on one clock on. Is that right?')) return false;
     var was = c ? span(c) : '';
     if (c) {
-      if (c.fitterId === fid && c.start === st && (c.end || '') === en) { WS.toast('Nothing changed.', ''); return false; }
+      if (c.fitterId === fid && ms(c.start) === ms(st) && (c.end ? ms(c.end) : 0) === (en ? ms(en) : 0)) { WS.toast('Nothing changed.', ''); return false; }   // the same moment written another way (with Z) is not a change (review 4 Dec)
       c.fitterId = fid; c.start = st; c.end = en;
     } else {
       c = { fitterId: fid, start: st, end: en, added: true };

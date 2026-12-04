@@ -219,13 +219,19 @@
   function wireReminders() {
     if (!$('rmCard') || !canEdit()) return;
     $('rmSave').onclick = function () {
-      var d = {}; document.querySelectorAll('[data-pmid]').forEach(function (i) { var n = parseInt(i.value, 10); if (n > 0) d[i.dataset.pmid] = n; });
-      st().pmiDefaults = d; st().reminderDays = Math.max(1, parseInt($('rmDays').value, 10) || 7);
-      var w = {}; document.querySelectorAll('[data-wd]').forEach(function (t) {
-        var def = WORDING.filter(function (x) { return x[0] === t.dataset.wd; })[0][2];
-        if (t.value.trim() && t.value.trim() !== def.trim()) w[t.dataset.wd] = t.value;
-      });
-      st().wording = w; saved('Saved.');
+      /* only what was changed is written (review 4 Dec: a Save with nothing changed changes nothing) */
+      var card = $('rmCard'), any = false;
+      if (O.anyTouched(card, '[data-pmid]')) { var d = {}; document.querySelectorAll('[data-pmid]').forEach(function (i) { var n = parseInt(i.value, 10); if (n > 0) d[i.dataset.pmid] = n; }); st().pmiDefaults = d; any = true; }
+      if (O.touched('rmDays')) { st().reminderDays = Math.max(1, parseInt($('rmDays').value, 10) || 7); any = true; }
+      if (O.anyTouched(card, '[data-wd]')) {
+        var w = {}; document.querySelectorAll('[data-wd]').forEach(function (t) {
+          var def = WORDING.filter(function (x) { return x[0] === t.dataset.wd; })[0][2];
+          if (t.value.trim() && t.value.trim() !== def.trim()) w[t.dataset.wd] = t.value;
+        });
+        st().wording = w; any = true;
+      }
+      if (!any) { WS.toast('Nothing changed.', 'ok'); return; }
+      saved('Saved.');
     };
   }
 
@@ -266,18 +272,23 @@
   function wireInvoices() {
     if (!$('ivCard') || !canEdit()) return;
     $('ivSave').onclick = function () {
-      var s = st(), used = WS.nextNo(WS.state.invoices || [], 0), want = parseInt($('ivNext').value, 10) || 1;
-      if (want < used) { WS.toast('Invoice numbers cannot go backwards: the next one has to be ' + used + ' or more.', 'bad'); return; }
-      var tm = O.termsRead('ivTerms');   // 0 is due on receipt (4 Dec call: it used to turn back into 30)
-      if (isNaN(tm)) { WS.toast('Payment terms: put in the number of days (1 to 365), or pick Due on receipt.', 'bad'); return; }
-      s.invoicePrefix = $('ivPre').value.trim() || 'INV-'; s.invoiceStart = want;
-      s.paymentTerms = tm;
-      s.invoiceFooter = $('ivFoot').value.trim();
+      /* only the boxes changed are written (review 4 Dec: a Save with nothing changed changes nothing; the shown defaults stay defaults) */
+      var s = st(), T = O.touched, used = WS.nextNo(WS.state.invoices || [], 0), want = parseInt($('ivNext').value, 10) || 1;
+      if (T('ivNext') && want < used) { WS.toast('Invoice numbers cannot go backwards: the next one has to be ' + used + ' or more.', 'bad'); return; }
+      var tm = O.termsRead('ivTerms'), tmT = T('ivTermsSel') || T('ivTerms');   // 0 is due on receipt (4 Dec call: it used to turn back into 30)
+      if (tmT && isNaN(tm)) { WS.toast('Payment terms: put in the number of days (1 to 365), or pick Due on receipt.', 'bad'); return; }
       var sd = String($('ivSund').value).trim();
-      if (sd !== '' && !(parseFloat(sd) >= 0)) { WS.toast('Sundries is an amount in pounds, or blank for none.', 'bad'); return; }
-      s.sundries = sd === '' || !(parseFloat(sd) > 0) ? '' : Math.round(parseFloat(sd) * 100) / 100;
-      s.labourRateOut = parseFloat($('ivOoh').value) || null; s.normalFrom = $('ivFrom').value || '07:00'; s.normalTo = $('ivTo').value || '17:00';
-      s.chargeOutOfHours = $('ivOohOn').checked && !!s.labourRateOut;
+      if (T('ivSund') && sd !== '' && !(parseFloat(sd) >= 0)) { WS.toast('Sundries is an amount in pounds, or blank for none.', 'bad'); return; }
+      if (!O.anyTouched($('ivCard'))) { WS.toast('Nothing changed.', 'ok'); return; }
+      if (T('ivPre')) s.invoicePrefix = $('ivPre').value.trim() || 'INV-';
+      if (T('ivNext')) s.invoiceStart = want;
+      if (tmT) s.paymentTerms = tm;
+      if (T('ivFoot')) s.invoiceFooter = $('ivFoot').value.trim();
+      if (T('ivSund')) s.sundries = sd === '' || !(parseFloat(sd) > 0) ? '' : Math.round(parseFloat(sd) * 100) / 100;
+      if (T('ivOoh')) s.labourRateOut = parseFloat($('ivOoh').value) || null;
+      if (T('ivFrom')) s.normalFrom = $('ivFrom').value || '07:00';
+      if (T('ivTo')) s.normalTo = $('ivTo').value || '17:00';
+      if (T('ivOohOn') || T('ivOoh')) s.chargeOutOfHours = $('ivOohOn').checked && !!s.labourRateOut;
       saved('Invoice settings saved.');
     };
   }
@@ -394,6 +405,7 @@
     if (!$('ohCard') || !canEdit()) return;
     var s = st();
     $('ohSave').onclick = function () {
+      if (!O.anyTouched($('ohCard'), '[data-ohc], [data-oho], [data-ohx]')) { WS.toast('Nothing changed.', 'ok'); return; }   // review 4 Dec: the shown 07:00 to 17:00 is not written unless changed
       var h = {}; DAYS.forEach(function (d) { h[d[0]] = { closed: document.querySelector('[data-ohc="' + d[0] + '"]').checked, open: document.querySelector('[data-oho="' + d[0] + '"]').value || '07:00', close: document.querySelector('[data-ohx="' + d[0] + '"]').value || '17:00' }; });
       s.openHours = h; saved('Opening hours saved.');
     };

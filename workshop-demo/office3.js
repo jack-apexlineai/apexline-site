@@ -1056,13 +1056,12 @@
     };
 
     $('sSave').onclick = function () {
-      st.name = $('sName').value || st.name;
-      st.initials = ($('sInit').value || 'WS').toUpperCase();
-      st.brand = $('sBrand').value;
-      st.address = $('sAddr').value; st.phone = $('sPhone').value;
-      st.email = $('sEmail').value; st.web = $('sWeb').value;
-      st.vatNo = $('sVat').value; st.companyNo = $('sCo').value;
-      st.opLicence = $('sOp').value; st.bank = $('sBank').value;
+      var tch = O.touched;   // only the boxes changed are written (review 4 Dec: a Save with nothing changed changes nothing)
+      if (tch('sName')) st.name = $('sName').value || st.name;
+      if (tch('sInit')) st.initials = ($('sInit').value || 'WS').toUpperCase();
+      if (tch('sBrand')) st.brand = $('sBrand').value;
+      [['sAddr', 'address'], ['sPhone', 'phone'], ['sEmail', 'email'], ['sWeb', 'web'], ['sVat', 'vatNo'], ['sCo', 'companyNo'], ['sOp', 'opLicence'], ['sBank', 'bank']]
+        .forEach(function (x) { if ($(x[0]) && tch(x[0])) st[x[1]] = $(x[0]).value; });
       WS.save();
       WS.applyBrand();
       O.paintBrand();
@@ -1158,16 +1157,21 @@
           'Save', function () {
             var tm = O.termsRead('oT');   // 0 is due on receipt (4 Dec call: Save put 30 back)
             if (isNaN(tm)) { WS.toast('Payment terms: put in the number of days (1 to 365), or pick Due on receipt.', 'bad'); return; }
-            o.contact = $('oC').value; o.phone = $('oP').value; o.email = $('oE').value;
+            /* only a box changed since it opened is written (Jack, 4 Dec: a Save with nothing changed changes nothing). Untouched: the
+               customer's own rate, markup, discount and terms stay exactly as they were (a Truckfile customer holding 97.75 keeps it).
+               Emptied by hand: removed, so it follows the standard. Typed: that value, even when it equals the standard. */
+            var ch = function (id) { return $(id).value !== at[id]; };
+            ['oC', 'oP', 'oE'].forEach(function (id) { if (ch(id)) o[{ oC: 'contact', oP: 'phone', oE: 'email' }[id]] = $(id).value; });
             var oR = parseFloat($('oR').value);
-            if (!(oR > 0) || Math.abs(oR - +st.labourRate) < 0.005) delete o.labourRate; else o.labourRate = oR;   // the standard is not copied on: it follows the standard
-            o.markup = parseFloat($('oM').value);
-            o.discount = parseFloat($('oD').value) || 0;
-            o.terms = tm;
+            if (ch('oR')) { if (!(oR > 0)) delete o.labourRate; else o.labourRate = oR; }
+            var mk = parseFloat($('oM').value); if (ch('oM')) { if (isNaN(mk)) delete o.markup; else o.markup = mk; }   // empty follows the standard markup, never NaN% (audit A9)
+            var dc = parseFloat($('oD').value); if (ch('oD')) { if (isNaN(dc)) delete o.discount; else o.discount = dc; }
+            if (tm !== at.terms) o.terms = tm;
             var pin = String(($('oPin') && $('oPin').value) || o.portalPin || '').replace(/\D/g, '').slice(0, 4); if (pin) o.portalPin = pin;   // 4 Dec: customers brought in from Truckfile have no portal PIN, and this line threw before anything was saved
             WS.save(); O.closeModal(); O.render();
             WS.toast('Rate card saved.', 'ok');
           });
+        var at = { oC: $('oC').value, oP: $('oP').value, oE: $('oE').value, oR: $('oR').value, oM: $('oM').value, oD: $('oD').value, terms: O.termsRead('oT') };   // what each box showed when it opened
       };
     });
 

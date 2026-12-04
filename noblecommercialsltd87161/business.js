@@ -733,6 +733,7 @@
     });
     document.querySelectorAll('.bz-body [data-go]').forEach(function (b) { b.onclick = function () { O.go(b.dataset.go); }; });
     if ($('bzOhSave')) $('bzOhSave').onclick = function () {
+      if (!O.anyTouched(document, '[data-oh]')) { WS.toast('Nothing changed.', 'ok'); return; }   // review 4 Dec: a Save with nothing changed writes nothing
       var o = {}, bad = '';
       document.querySelectorAll('[data-oh]').forEach(function (i) {
         var raw = String(i.value).trim(); if (raw === '') { o[i.dataset.oh] = ''; return; }

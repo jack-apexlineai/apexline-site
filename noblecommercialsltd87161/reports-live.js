@@ -137,6 +137,7 @@
         'Save', function () {
           var nm = $('peName').value.trim(), sec = $('peSec').value.trim(), pv = $('pePrice').value.trim();
           if (!nm || !sec) { WS.toast('Put in the section and the item.', 'bad'); return; }
+          if (!isNew && nm === p.name && sec === p.section && (pv === '' ? p.price == null : r2(parseFloat(pv)) === p.price) && $('peUnit').value === p.unit && $('peNote').value.trim() === (p.note || '') && $('peXero').value.trim() === (p.xeroCode || '')) { O.closeModal(); WS.toast('Nothing changed.', 'ok'); return; }   // Save with nothing changed writes nothing (a POA price stays exactly as it was)
           var was = p.price;
           p.name = nm; p.section = sec; p.price = pv === '' ? null : r2(parseFloat(pv)); p.unit = $('peUnit').value; p.note = $('peNote').value.trim();
           var xc = $('peXero').value.trim(); if (xc) p.xeroCode = xc; else delete p.xeroCode;   // its own line in Xero, so income shows per service

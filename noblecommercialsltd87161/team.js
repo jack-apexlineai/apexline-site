@@ -229,7 +229,7 @@
         if (sec.method !== u.signIn && !sec.value) { WS.toast('Set the new ' + (sec.method === 'pin' ? 'PIN' : 'password') + ' too.', 'bad'); return; }
         var role = $('uRole').value;
         u.role = role;
-        if (!lock) u.perms = readPerms($('uPerms'));
+        if (!lock) { var np = Object.assign({}, u.perms); $('uPerms').querySelectorAll('[data-perm]').forEach(function (c) { if (O.touched(c)) np[c.dataset.perm] = c.checked; }); u.perms = np; }   // only the ticks changed (review 4 Dec: an untouched Save dropped and added perms)
         if (sec.value) {
           u.signIn = sec.method;
           if (sec.method === 'password') u.secret = sec.value;
