@@ -307,7 +307,7 @@
       /* a send that never came back (an iPad's Wi-Fi dropped mid-send, or it slept: 4 Dec, Ryan's clock on sat on his iPad for
          25 minutes and the wall screen showed him idle) is started again after 20 seconds by the next try, as Refresh does;
          sending the same change twice changes nothing on the server */
-      if (Date.now() - flushAt > NB.STUCK_MS) { flushGen++; NB.outbox.forEach(function (o) { delete o.sent; }); }
+      if (Date.now() - flushAt > NB.STUCK_MS) { flushGen++; NB.outbox.forEach(function (o) { delete o.sent; delete o.fl; }); }
       else { flushAgain = true; return Promise.resolve(); }
     }
     flushing = true; flushAt = Date.now();
@@ -318,7 +318,11 @@
     rebuildPending();
     if (!NB.outbox.length) { flushing = false; saveQueue(); paintQueue(); return Promise.resolve(); }
     var batch = NB.outbox.slice(0, 40);
-    batch.forEach(function (o) { o.sent = true; });
+    /* each change is marked with the send that carries it. A send started again after 20 seconds leaves the old one's late
+       answer with nothing to do: before (4 Dec, 68addb2a, JC16005), the old send failing late marked changes that were on
+       their way in the new send as not sent, the next edit (Aiden's rectification) was added to one of them, and when the
+       new send came back the change was taken off the queue with that edit never sent. */
+    batch.forEach(function (o) { o.sent = true; o.fl = gen; });
     var payload = batch.map(function (o) { return { coll: o.coll, id: o.id, op: o.op, data: o.data, at: o.at }; });
     return NB.sb.rpc('apply_changes', { changes: payload }).then(function (r) {
       if (r.error) throw r.error;
@@ -326,11 +330,12 @@
       var changed = false;
       (r.data || []).forEach(function (res, i) {
         var op = batch[i];
+        if (op.fl !== gen) return;   // started again in a newer send (or waiting again): that send's answer settles it
         /* Only a real refusal (not allowed to change it) takes a change off the queue. Anything else (the database read
            only or full, a fault) keeps it on this device to send again: 3 Dec 11:09, a full disk turned the database read
            only and those saves were dropped as if refused. */
         if (!res.ok && !NB.isRefusal(res.error)) {
-          delete op.sent; held++;
+          delete op.sent; delete op.fl; held++;
           if (!heldShown) { heldShown = 1; console.warn('held', op.coll, op.id, res.error); WS.toast('The system could not save just now. Your change is kept on this device and sends again by itself.', 'bad'); }
           return;
         }
@@ -348,7 +353,7 @@
       saveQueue();
       if (changed) notifyScreens();
     }).catch(function (e) {
-      batch.forEach(function (o) { delete o.sent; });
+      batch.forEach(function (o) { if (o.fl === gen) { delete o.sent; delete o.fl; } });
       if (gen !== flushGen) return;
       NB.online = false;
       if (e && /JWT|token|auth/i.test(e.message || '')) NB.sb.auth.refreshSession().catch(function () { });
@@ -415,7 +420,7 @@
   NB.refresh = function () {
     var btn = document.getElementById('nbRef');
     if (btn) { if (btn.disabled) return Promise.resolve(); btn.disabled = true; btn.textContent = 'Refreshing'; }
-    if (flushing && Date.now() - flushAt > NB.STUCK_MS) { flushing = false; flushGen++; NB.outbox.forEach(function (o) { delete o.sent; }); }
+    if (flushing && Date.now() - flushAt > NB.STUCK_MS) { flushing = false; flushGen++; NB.outbox.forEach(function (o) { delete o.sent; delete o.fl; }); }
     function done() {
       if (btn) { btn.disabled = false; btn.textContent = 'Refresh'; }
       var n = NB.outbox.length;
@@ -854,7 +859,7 @@
         NB.base = r[1] || {}; NB.outbox = r[2] || []; NB.since = r[3] || null; NB.me = r[4] || null;
         // a copy kept by an older version is in the database's key order: put it in the fixed order once
         Object.keys(NB.base).forEach(function (c) { var b = NB.base[c]; if (b && typeof b === 'object') Object.keys(b).forEach(function (id) { if (typeof b[id] === 'string') { try { b[id] = canon(JSON.parse(b[id])); } catch (e) { } } }); });
-        NB.outbox.forEach(function (o) { delete o.sent; });
+        NB.outbox.forEach(function (o) { delete o.sent; delete o.fl; });
         rebuildPending();
         var okKind = NB.me && (kind === 'office' ? NB.me.role !== 'Fitter' && NB.me.role !== 'Driver' : !!NB.me.fitter_id);
         if (cached && NB.me && okKind && (session || !navigator.onLine)) {
