@@ -468,7 +468,7 @@
       '<button type="button" class="btn alt" id="crMsg">Message them</button>' +
       '<button type="button" class="btn alt" id="crNoAns">No answer</button></div>' +
       '<div class="hint" style="margin-top:12px">Once they know, tap I have told them. It ticks the board so nobody rings twice.</div>',
-      'I have told them', function () { keep(); markTold(u, 'by phone'); done(label() + ' told ' + reg + ' is ready.'); });
+      'I have told them', function () { var who = label(); keep(); markTold(u, 'by phone'); done(who + ' told ' + reg + ' is ready.'); });
     function picked() { var n = $('crWho').value.trim().toLowerCase(); return n ? ops.filter(function (x) { return String(x.name).toLowerCase() === n; })[0] || null : null; }
     function label() { var o = picked(); return o ? (o.contact || o.name) : ($('crPh').value.trim() || $('crEm').value.trim() || 'They have been'); }
     function paint() {
@@ -510,7 +510,7 @@
       var o = picked() || {}, ph = $('crPh').value.trim(), em = $('crEm').value.trim();
       if (!ph && !em) { WS.toast('Type a phone number or an email, or pick a customer.', 'bad'); return; }
       keep();
-      var to = { name: o.name || '', contact: o.contact || '', email: em, phone: ph, mobile: ph };
+      var to = { name: o.name || '', contact: o.contact || '', email: em, phone: ph, mobile: ph }, who = label();   // read before the box closes
       O.closeModal();
       if (O.sendYourself) {
         O.sendYourself(to, reg + ' is ready', readyText(u, to), function (how) {
@@ -521,7 +521,7 @@
       }
       if (WS.notify) WS.notify([to.contact, to.name, ph, em].filter(Boolean).join(', '), WS.channels ? WS.channels() : '', 'Vehicle ready', reg + ' is ready for collection.', 'ready');
       markTold(u, 'message sent');
-      done(label() + ' told ' + reg + ' is ready.');
+      done(who + ' told ' + reg + ' is ready.');
     };
   }
   function leave(u) {
