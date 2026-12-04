@@ -368,11 +368,11 @@ WS.audit = function (job, who, what) {
    Everyone who can sign in. Fitters are linked to their fitter record, whose PIN the
    fitter app checks. The office signs in as one of the office users (startup.js);
    until then WS.ME is the owner, g.noble. */
-WS.ROLES = ['Director', 'Office', 'Accounts', 'Fitter', 'Driver'];
+WS.ROLES = ['Director', 'Office', 'Accounts', 'Fitter', 'Driver', 'Screen'];   // Screen: a wall screen that shows only the Live view (screen.js)
 WS.PERMS = [
   ['money', 'See money and invoices'], ['xero', 'Send to Xero'], ['quotes', 'Approve quotes'],
   ['prices', 'Edit prices and labour rates'], ['bookin', 'Book in jobs'], ['efficiency', 'See efficiency'],
-  ['users', 'Manage users'], ['fitterOnly', 'Fitter app only'], ['driverOnly', 'Driver app only']
+  ['users', 'Manage users'], ['fitterOnly', 'Fitter app only'], ['driverOnly', 'Driver app only'], ['screenOnly', 'Live view screen only']
 ];
 WS.rolePerms = function (role) {
   var on = {
@@ -380,7 +380,8 @@ WS.rolePerms = function (role) {
     Office: ['quotes', 'bookin'],
     Accounts: ['money', 'xero'],
     Fitter: ['fitterOnly'],
-    Driver: ['driverOnly']
+    Driver: ['driverOnly'],
+    Screen: ['screenOnly']
   }[role] || [];
   var o = {};
   WS.PERMS.forEach(function (p) { o[p[0]] = on.indexOf(p[0]) >= 0; });

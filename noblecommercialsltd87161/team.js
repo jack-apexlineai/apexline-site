@@ -281,16 +281,16 @@
   function bulkPerms() {
     var who = picked();
     if (!who.length) return;
-    var office = who.filter(function (u) { return u.role !== 'Fitter' && u.role !== 'Driver'; });
+    var office = who.filter(function (u) { return u.role !== 'Fitter' && u.role !== 'Driver' && u.role !== 'Screen'; });
     var apps = who.length - office.length;
     var start = {};
     WS.PERMS.forEach(function (p) { start[p[0]] = office.length > 0 && office.every(function (u) { return u.perms && u.perms[p[0]]; }); });
-    start.fitterOnly = false; start.driverOnly = false;
+    start.fitterOnly = false; start.driverOnly = false; start.screenOnly = false;
     O.modal('What these ' + who.length + ' people can do',
       '<div class="muted sm" style="margin:-4px 0 12px">' + esc(who.map(function (u) { return u.first + ' ' + u.last; }).join(', ')) + '</div>' +
       (apps ? '<div class="hint" id="bulkApps" style="margin-bottom:12px">' + apps + (apps === 1 ? ' of them is a fitter or driver. They only ever get their own app, so this does not change them.' : ' of them are fitters or drivers. They only ever get their own app, so this does not change them.') + '</div>' : '') +
       '<div class="f"><span class="lb">Tick what they should all have</span><div id="bulkPerms">' +
-      '<div class="perms">' + WS.PERMS.filter(function (p) { return p[0] !== 'fitterOnly' && p[0] !== 'driverOnly'; }).map(function (p) {
+      '<div class="perms">' + WS.PERMS.filter(function (p) { return p[0] !== 'fitterOnly' && p[0] !== 'driverOnly' && p[0] !== 'screenOnly'; }).map(function (p) {
         return '<label class="tog"><input type="checkbox" data-perm="' + p[0] + '"' + (start[p[0]] ? ' checked' : '') + '><span class="trk"><i></i></span><span class="tl">' + esc(p[1]) + '</span></label>';
       }).join('') + '</div></div></div>',
       office.length ? 'Save for ' + office.length + (office.length === 1 ? ' person' : ' people') : '', function () {
@@ -298,7 +298,7 @@
         office.forEach(function (u) {
           u.perms = {};
           WS.PERMS.forEach(function (p) { u.perms[p[0]] = p[0] in perms ? perms[p[0]] : false; });
-          u.perms.fitterOnly = false; u.perms.driverOnly = false;
+          u.perms.fitterOnly = false; u.perms.driverOnly = false; u.perms.screenOnly = false;
           u.changedBy = WS.ME; u.changedAt = WS.nowStamp();
         });
         O.teamSel = {};

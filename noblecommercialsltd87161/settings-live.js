@@ -396,10 +396,10 @@
     var R = ['Director', 'Office', 'Accounts', 'Fitter'];
     return '<div class="card" id="rdCard"><div class="ch"><h2>What a new person starts with</h2></div>' +
       '<div class="hint" style="margin-bottom:12px">The switches already on when you add someone with each role. You can still change them for each person. Nobody can be given something the person adding them does not have.</div>' +
-      '<div class="tablewrap"><table class="tbl"><thead><tr><th>Role</th>' + WS.PERMS.filter(function (p) { return p[0] !== 'driverOnly'; }).map(function (p) { return '<th class="num" style="font-size:11px">' + esc(p[1]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      '<div class="tablewrap"><table class="tbl"><thead><tr><th>Role</th>' + WS.PERMS.filter(function (p) { return p[0] !== 'driverOnly' && p[0] !== 'screenOnly'; }).map(function (p) { return '<th class="num" style="font-size:11px">' + esc(p[1]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       R.map(function (r) {
         var p = WS.rolePerms(r);
-        return '<tr><td class="b">' + r + '</td>' + WS.PERMS.filter(function (x) { return x[0] !== 'driverOnly'; }).map(function (x) {
+        return '<tr><td class="b">' + r + '</td>' + WS.PERMS.filter(function (x) { return x[0] !== 'driverOnly' && x[0] !== 'screenOnly'; }).map(function (x) {
           return '<td class="num"><input type="checkbox" data-rd="' + r + '|' + x[0] + '"' + (p[x[0]] ? ' checked' : '') + ro() + '></td>';
         }).join('') + '</tr>';
       }).join('') + '</tbody></table></div>' + (canEdit() ? '<button class="btn" id="rdSave" style="margin-top:10px">Save</button>' : '') + '</div>';
