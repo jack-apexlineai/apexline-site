@@ -968,6 +968,73 @@
   NB.ask = function (kind, body, screen, context) {
     return NB.sb.from('support_requests').insert({ kind: kind, body: body, screen: screen || '', context: context || {}, user_id: NB.me && NB.me.user_id });
   };
+
+  /* ---------------------------------------------------------------- the save guard (4 Dec, Jack: "I'm a bit fed up with
+     chasing the simple fixes like saves"). Anything that goes wrong while someone presses a button is never silent:
+     - a plain message: "That didn't save. Jack has been told." (or, when the save went through and only the screen did not
+       redraw, "Saved, but the screen did not refresh");
+     - the box stays open with what they typed (the error stops the button before it closes anything);
+     - the error, the screen, the button and the box go to Jack: the assistant's report (saved in support_requests, emailed
+       to Jack and put on his HQ list), straight into support_requests if that fails, and kept on the device until there is
+       signal. The same error is sent once an hour per device, so a loop cannot flood his inbox.
+     One place, every form and every button, office and iPad. */
+  var errSent = {}, lastBtn = null, saveN = 0;
+  var save1 = WS.save;
+  WS.save = function () { saveN++; return save1.apply(this, arguments); };
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('button, [role=button], a, label.btn, input[type=checkbox], select');
+    if (b) lastBtn = { el: b, at: Date.now(), saves: saveN };
+  }, true);
+  function btnText(b) { return b ? String(b.getAttribute('aria-label') || b.textContent || b.title || b.id || '').replace(/\s+/g, ' ').trim().slice(0, 60) : ''; }
+  function boxTitle() { var h = document.querySelector('.mask .modal .mh h2, .modal .mh h2, .sheet h2'); return h ? h.textContent.trim().slice(0, 80) : ''; }
+  function errQ(fn) { var q = []; try { q = JSON.parse(localStorage.getItem('nb-errq') || '[]'); } catch (e) { } if (fn) { q = fn(q) || q; try { localStorage.setItem('nb-errq', JSON.stringify(q.slice(-20))); } catch (e) { } } return q; }
+  function sendErr(r) {
+    if (!NB.sb || !NB.me || !navigator.onLine) return Promise.reject(new Error('offline'));
+    return NB.sb.functions.invoke('assistant', { body: { action: 'report', kind: 'problem', text: r.text, screen: r.screen, context: r.ctx } })
+      .then(function (x) { if (x.error || !x.data || !x.data.ok) throw x.error || new Error('report'); })
+      .catch(function () { return NB.ask('problem', r.text, r.screen, r.ctx).then(function (x) { if (x && x.error) throw x.error; }); });
+  }
+  NB.flushErrors = function () {
+    var q = errQ(); if (!q.length || !navigator.onLine) return;
+    errQ(function () { return []; });
+    q.forEach(function (r) { sendErr(r).catch(function () { errQ(function (l) { l.push(r); return l; }); }); });
+  };
+  window.addEventListener('online', function () { setTimeout(NB.flushErrors, 2000); });
+  WS.reportError = function (what, err, extra) {
+    var msg = String((err && err.message) || err || 'error').slice(0, 300);
+    var screen = (WS.O && WS.O.screen) || NB.kind || '';
+    var key = what + '|' + screen + '|' + msg, now = Date.now();
+    if (errSent[key] && now - errSent[key] < 3600000) return false;
+    errSent[key] = now;
+    var ctx = Object.assign({ auto: true, what: what, error: msg, stack: String((err && err.stack) || '').slice(0, 1500), app: NB.kind || '',
+      box: boxTitle(), url: location.pathname + location.hash, ua: String(navigator.userAgent).slice(0, 160), at: new Date().toISOString() }, extra || {});
+    var r = { text: 'Automatic report: ' + what + ' went wrong' + (screen ? ' on ' + screen : '') + (ctx.box ? ' (' + ctx.box + ')' : '') + '. ' + msg, screen: screen, ctx: ctx };
+    try { console.error('[save guard]', r.text, err); } catch (e) { }
+    sendErr(r).catch(function () { errQ(function (l) { l.push(r); return l; }); });
+    return true;
+  };
+  function guardHit(err) {
+    if (err && err.__nbGuarded) return;
+    var b = lastBtn && Date.now() - lastBtn.at < 2000 ? lastBtn : null, label = b ? btnText(b.el) : '';
+    var okBtn = !!(b && b.el.matches && b.el.matches('[data-ok], .btn:not(.alt)'));
+    var saving = okBtn || /save|add|update|done|book|mend|send|next|confirm|create|apply|move|set|keep|record|sign|pay|remove|delete/i.test(label);
+    if (b) {
+      var saved = saveN > b.saves;
+      WS.toast(saved ? 'Saved, but the screen did not refresh. Jack has been told.' : saving ? 'That didn\'t save. Jack has been told.' : 'That didn\'t work. Jack has been told.', saved ? '' : 'bad');
+    }
+    WS.reportError(b ? (saving ? 'Save' : 'Button') + ' "' + label + '"' : 'Page', err, { saved: !!(b && saveN > b.saves) });
+  }
+  window.addEventListener('error', function (e) {
+    // harmless browser noise has no error object: a ResizeObserver loop, or a cross-origin "Script error." (review 4 Dec)
+    if (!e.error && /ResizeObserver|^Script error/.test(String(e.message || ''))) return;
+    try { guardHit(e.error || e.message); } catch (x) { }
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e.reason;   // only mistakes in the code: a dropped signal is handled where it happens
+    if (!(r instanceof TypeError || r instanceof ReferenceError || r instanceof RangeError || r instanceof SyntaxError) || /fetch|network|load failed|abort/i.test(String(r && r.message))) return;
+    try { guardHit(r); } catch (x) { }
+  });
+  setTimeout(function () { NB.flushErrors(); }, 15000);
 })();
 /* starting PINs live on the server only */
 WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin; } };

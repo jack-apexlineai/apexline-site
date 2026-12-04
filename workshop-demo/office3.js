@@ -109,14 +109,14 @@
   /* ============================ invoices ============================ */
   O.createInvoice = function (j) {
     var q = WS.quoteJob(j), o = WS.operator(j.operatorId);
-    if (q.billed ? !(q.net > 0) : !q.hours && !(j.parts || []).length) { WS.toast('Nothing to invoice: no time clocked and no parts.', 'bad'); return; }
+    if (q.billed ? !(q.net > 0) : !q.hours && !(j.parts || []).length && !(q.workParts || []).length) { WS.toast('Nothing to invoice: no time clocked and no parts.', 'bad'); return; }
     var n = 4128 + WS.state.invoices.length;
     var inv = {
       id: WS.uid('i'), no: 'INV-' + n, jobId: j.id, vehicleId: j.vehicleId, operatorId: j.operatorId,
       date: WS.day(0), due: WS.day(WS.rateFor(j.operatorId).terms),
       hours: q.hours, rate: q.rate, labour: q.labour, partsNet: q.partsNet,
       discount: q.discount, net: q.net, vat: q.vat, total: q.total, cost: q.cost,
-      xeroExported: '', xeroId: '', paid: '', parts: q.billed ? q.parts : (j.parts || []).slice(), orderNo: j.orderNo || '',
+      xeroExported: '', xeroId: '', paid: '', parts: q.billed ? q.parts : (j.parts || []).concat(q.workParts || []), orderNo: j.orderNo || '',
       labourLines: q.billed ? q.labourLines : null, labourDesc: q.billed ? '' : WS.labourDesc(j), priceLines: q.billed ? q.priceLines : [], fixedNet: q.fixedNet || 0   // passed at QC: itemised
     };
     WS.state.invoices.push(inv);
@@ -321,6 +321,8 @@
       stat('On order', openPo.length, openPo.length ? 'purchase orders out' : 'nothing on order') +
       stat('Due in today', st.pos.filter(function (p) { return p.status === 'Ordered' && p.expected === WS.day(0); }).length, 'check the gate') +
       '</div>' +
+      (WS.negStock && WS.negStock().length ? '<div class="flagbox" id="stNeg" style="margin-bottom:14px"><b>Count these, the system shows below 0:</b> ' +
+        esc(WS.negStock().map(function (s) { return s.name + ' (' + s.qty + ')'; }).join(', ')) + '</div>' : '') +
       (low.length ? '<div class="flagbox" style="margin-bottom:14px"><b>Running low:</b> ' +
         esc(low.map(function (s) { return s.name + ' (' + s.qty + ')'; }).join(', ')) + '</div>' : '') +
 
@@ -404,7 +406,7 @@
   O.stockEdit = function (id) {
     var s = WS.stockItem(id);
     O.modal(s.name,
-      '<div class="row"><label class="f"><span class="lb">In stock</span><input class="in" id="sQty" type="number" value="' + s.qty + '"></label>' +
+      '<div class="row"><label class="f"><span class="lb">In stock</span><input class="in" id="sQty" type="number" step="any" value="' + s.qty + '"></label>' +
       '<label class="f"><span class="lb">Minimum</span><input class="in" id="sMin" type="number" value="' + s.min + '"></label>' +
       '<label class="f"><span class="lb">Cost</span><input class="in" id="sCost" type="number" step="0.01" value="' + s.cost + '"></label>' +
       '<label class="f"><span class="lb">Sell each</span><input class="in" id="sSell" type="number" step="0.01" min="0" value="' + (+s.sell > 0 ? s.sell : '') + '" placeholder="Blank: cost plus markup"></label></div>' +
@@ -413,7 +415,7 @@
       '<label class="f"><span class="lb">Warranty months</span><input class="in" id="sWar" type="number" value="' + s.warranty + '"></label></div>' +
       '<div class="hint">Parts come off this list every time a fitter adds one to a job card, so the shelf and the system stay in step.</div>',
       'Save', function () {
-        s.qty = parseInt($('sQty').value, 10) || 0;
+        var sq = parseFloat($('sQty').value); s.qty = isNaN(sq) ? 0 : Math.round(sq * 100) / 100;   // 2.5 litres stays 2.5 (audit C19)
         s.min = parseInt($('sMin').value, 10) || 0;
         s.cost = parseFloat($('sCost').value) || 0;
         var sv = parseFloat($('sSell').value); if (sv > 0) s.sell = Math.round(sv * 100) / 100; else delete s.sell;
@@ -656,7 +658,7 @@
       '<button class="btn alt sm" id="tNext">Week after ›</button>' +
       '<button class="btn" id="tExp">Export CSV</button>') +
       '<div class="card tight" style="margin-bottom:14px"><b>Week beginning ' + WS.dateUK(p.start) + '</b>' +
-      '<span class="muted sm"> · ' + WS.hrs(p.rows.reduce(function (s, r) { return s + r.total; }, 0)) + ' clocked across ' + p.rows.length + ' fitters</span></div>' +
+      '<span class="muted sm"> · ' + WS.hrs(p.rows.reduce(function (s, r) { return s + r.total; }, 0)) + ' paid across ' + p.rows.length + ' fitters (clock on to clock off, less lunch)</span></div>' +
       tsBar() +
       '<div class="tablewrap scroller"><table class="tbl wkgrid"><thead><tr><th>Fitter</th>' +
       p.days.map(function (d) { return '<th class="num">' + WS.dow3(d) + '<div class="muted sm">' + WS.dateShort(d).slice(0, 2) + '</div></th>'; }).join('') +
@@ -682,7 +684,7 @@
       '<td class="num b">' + WS.hrs(p.rows.reduce(function (s, r) { return s + r.total; }, 0)) + '</td><td></td>' +
       '<td class="num b">' + WS.payV(WS.money(p.rows.reduce(function (s, r) { return s + r.value; }, 0))) + '</td><td></td></tr>' +
       '</tbody></table></div>' +
-      '<div class="hint" style="margin-top:10px">Recovery is the share of clocked time that ends up on an invoice. Anything under 70% is time you are paying for and not selling.</div>';
+      '<div class="hint" style="margin-top:10px">Recovery is the share of paid time (clock on to clock off, less lunch) that ends up on an invoice. Anything under 70% is time you are paying for and not selling.</div>';
   };
 
   /* Sold and Recovery are blurred until the owner types their PIN, so the screen can be shown to the fitters (owner's video,
@@ -748,7 +750,7 @@
       '<div class="kpi" style="margin-bottom:18px">' +
       kpi('Invoiced this month', WS.money0(rev), invM.length + ' invoices', 'ok') +
       kpi('Gross margin', margin + '%', 'after parts and fitter time', margin > 45 ? 'ok' : margin > 30 ? 'warn' : 'bad', margin) +
-      kpi('Labour recovery', (recov ? Math.round(sold / (recov * st.settings.labourRate) * 100) : 0) + '%', 'clocked time that got sold', 'warn') +
+      kpi('Labour recovery', (recov ? Math.round(sold / (recov * st.settings.labourRate) * 100) : 0) + '%', 'paid time that got sold', 'warn') +
       kpi('Jobs inside the estimate', accuracy + '%', 'of ' + dn.length + ' finished jobs', accuracy > 75 ? 'ok' : accuracy > 55 ? 'warn' : 'bad', accuracy) +
       '</div>' +
       '<div class="grid g2">' +
@@ -765,7 +767,7 @@
           '<div class="vl">' + byType[t] + ' jobs</div></div>';
       }).join('') + '</div></div>' +
       '<div class="card"><div class="ch"><h2>Fitter productivity this week</h2></div>' + tsBar() +
-      '<div class="tablewrap"><table class="tbl"><thead><tr><th>Fitter</th><th class="num">Hours clocked</th>' +
+      '<div class="tablewrap"><table class="tbl"><thead><tr><th>Fitter</th><th class="num">Paid hours</th>' +
       '<th class="num">Labour sold</th>' + (own ? '<th class="num">Wage cost</th><th class="num">Contribution</th>' : '') + '<th class="num">Recovery</th></tr></thead><tbody>' +
       p.rows.map(function (r) {
         var contrib = r.value - r.cost;
@@ -950,7 +952,7 @@
           '<td class="num">' + WS.money(o.labourRate || st.labourRate) + (o.labourRate && Math.abs(+o.labourRate - +st.labourRate) >= 0.005 ? '<div class="muted sm">their own</div>' : '') + '</td>' +
           '<td class="num">' + (o.markup != null ? o.markup : st.markup) + '%</td>' +
           '<td class="num">' + (o.discount || 0) + '%</td>' +
-          '<td class="num hide-sm">' + (o.terms || 30) + ' days</td>' +
+          '<td class="num hide-sm">' + WS.termsText(o.terms != null && o.terms !== '' ? o.terms : st.paymentTerms != null && st.paymentTerms !== '' ? st.paymentTerms : 30) + '</td>' +
           '<td class="num hide-sm mono">' + esc(o.portalPin) + '</td>' +
           '<td class="num"><button class="btn alt sm" data-oed="' + o.id + '">Edit</button></td></tr>';
       }).join('') + '</tbody></table></div></div>' +
@@ -1151,15 +1153,17 @@
           '<div class="row"><label class="f"><span class="lb">Labour rate</span><input class="in" id="oR" type="number" value="' + (o.labourRate || st.labourRate) + '"></label>' +
           '<label class="f"><span class="lb">Parts markup %</span><input class="in" id="oM" type="number" value="' + (o.markup != null ? o.markup : st.markup) + '"></label>' +
           '<label class="f"><span class="lb">Discount %</span><input class="in" id="oD" type="number" value="' + (o.discount || 0) + '"></label></div>' +
-          '<div class="row"><label class="f"><span class="lb">Payment terms (days)</span><input class="in" id="oT" type="number" value="' + (o.terms || 30) + '"></label>' +
+          '<div class="row">' + O.termsField('oT', o.terms != null && o.terms !== '' ? o.terms : st.paymentTerms != null && st.paymentTerms !== '' ? st.paymentTerms : 30) +
           '<label class="f"><span class="lb">Portal PIN</span><input class="in" id="oPin" maxlength="4" value="' + esc(o.portalPin) + '"></label></div>',
           'Save', function () {
+            var tm = O.termsRead('oT');   // 0 is due on receipt (4 Dec call: Save put 30 back)
+            if (isNaN(tm)) { WS.toast('Payment terms: put in the number of days (1 to 365), or pick Due on receipt.', 'bad'); return; }
             o.contact = $('oC').value; o.phone = $('oP').value; o.email = $('oE').value;
             var oR = parseFloat($('oR').value);
             if (!(oR > 0) || Math.abs(oR - +st.labourRate) < 0.005) delete o.labourRate; else o.labourRate = oR;   // the standard is not copied on: it follows the standard
             o.markup = parseFloat($('oM').value);
             o.discount = parseFloat($('oD').value) || 0;
-            o.terms = parseInt($('oT').value, 10) || 30;
+            o.terms = tm;
             var pin = String(($('oPin') && $('oPin').value) || o.portalPin || '').replace(/\D/g, '').slice(0, 4); if (pin) o.portalPin = pin;   // 4 Dec: customers brought in from Truckfile have no portal PIN, and this line threw before anything was saved
             WS.save(); O.closeModal(); O.render();
             WS.toast('Rate card saved.', 'ok');

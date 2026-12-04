@@ -1299,7 +1299,8 @@
         var p0 = j.parts[+b.dataset.rmpart];
         if (!p0 || !confirm('Take ' + p0.name + ' off this job?')) return;
         var p = j.parts.splice(+b.dataset.rmpart, 1)[0];
-        WS.audit(j, me.name, 'Removed part: ' + p.name);
+        var back = WS.stockBack ? WS.stockBack(p) : null;   // back on the shelf (audit C19)
+        WS.audit(j, me.name, 'Removed part: ' + p.name + (back ? ', ' + p.qty + ' back in stock' : ''));
         WS.save();
         render();
       };
@@ -1411,9 +1412,11 @@
         if (!name) { WS.toast('Pick or type a part.', 'bad'); return false; }
         var qty = parseFloat($('pQty').value); if (!(qty > 0)) { WS.toast('How many is more than 0.', 'bad'); return false; }
         var fromShelf = !typed && item;
-        if (fromShelf) item.qty = Math.max(0, item.qty - qty);
+        var neg = fromShelf ? WS.stockOut(item, qty) : false;
         j.parts = j.parts || [];
         var part = { name: name, partNo: fromShelf ? item.partNo : $('pNo').value.trim(), qty: qty, cost: fromShelf ? item.cost : 0 };
+        if (fromShelf) { part.stockId = item.id; if (+item.sell > 0) part.sell = +item.sell; }   // the shelf's own sell price, not cost plus a markup (audit C14)
+        if (neg) WS.toast('Stock now shows ' + item.qty + ' of ' + item.name + '. The office will count it.', 'ok');
         if (!fromShelf) part.noCost = true;   // the office puts the price on at QC
         j.parts.push(part);
         WS.audit(j, me.name, 'Used ' + qty + ' x ' + name);

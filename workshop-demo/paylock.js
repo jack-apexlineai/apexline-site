@@ -20,10 +20,12 @@
     var was = WS.payOpen();
     until = 0; clearTimeout(timer); paint();
     if (!was) return;
-    var onPay = O.screen === 'money' && O.getMoneyView && /^(pay|profit)$/.test(O.getMoneyView());
-    if (document.querySelector('.modal') && (onPay || document.querySelector('.modal .payzone, .modal .payv')) && O.closeModal) O.closeModal();
-    if (!noRender && O.render && O.screen) O.render();
-    if (quiet) WS.toast('Pay is hidden again.', 'ok');
+    /* an open pay box stays open and blurs, with what was typed kept (audit A4: it closed on a tab switch or after 2 minutes
+       and the typing was lost); the screen under it redraws only when no box is open */
+    var box = document.querySelector('.mask .modal');
+    if (!noRender && !box && O.render && O.screen) O.render();
+    if (box && box.querySelector('.payzone, .payv')) { box.classList.add('payzone'); WS.toast('Pay is hidden again. What you typed is kept: tap it and type your PIN to carry on.', 'ok'); }
+    else if (quiet) WS.toast('Pay is hidden again.', 'ok');
   };
   /* the owner types their own PIN; then fn runs */
   O.payUnlock = function (fn) {
@@ -77,7 +79,7 @@
     if (t.closest('[data-payshow]')) { e.preventDefault(); O.payUnlock(); return; }
     if (WS.payOpen()) { if (t.closest('.payzone, .payv, .modal')) touch(); return; }
     if (t.closest('.paypin')) return;
-    var z = t.closest('.payv') || (t.closest('.payzone') && !t.closest('[data-pfp], .paybar') ? t : null);
+    var z = t.closest('.payv') || (t.closest('.payzone') && !t.closest('[data-pfp], [data-pm], .paybar, .mh .x, [data-close]') ? t : null);
     if (!z || !WS.isOwner()) return;
     e.preventDefault(); e.stopPropagation();
     O.payUnlock();

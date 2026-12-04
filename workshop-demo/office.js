@@ -827,14 +827,14 @@
       '<label class="f"><span class="lb">Email</span><input class="in" id="nEm" type="email"></label>' +
       '<div class="row"><label class="f"><span class="lb">Labour rate</span><input class="in" id="nRate" type="number" value="' + WS.state.settings.labourRate + '"></label>' +
       '<label class="f"><span class="lb">Parts markup %</span><input class="in" id="nMk" type="number" value="' + WS.state.settings.markup + '"></label>' +
-      '<label class="f"><span class="lb">Payment terms (days)</span><input class="in" id="nTerms" type="number" value="30"></label></div>',
+      O.termsField('nTerms', WS.state.settings.paymentTerms != null && WS.state.settings.paymentTerms !== '' ? WS.state.settings.paymentTerms : 30) + '</div>',
       'Add the operator', function () {
         var nm = $('nOp').value.trim();
         if (!nm) { WS.toast('Give the operator a name.', 'bad'); return; }
         var o = {
           id: WS.uid('o'), name: nm, contact: $('nCon').value, phone: $('nPh').value,
           email: $('nEm').value, trade: '', portalPin: String(7000 + WS.state.operators.length + 1),
-          terms: parseInt($('nTerms').value, 10) || 30,
+          terms: isNaN(O.termsRead('nTerms')) ? 30 : O.termsRead('nTerms'),
           labourRate: parseFloat($('nRate').value) || WS.state.settings.labourRate,
           discount: 0, markup: parseFloat($('nMk').value) || WS.state.settings.markup, creditLimit: 5000
         };

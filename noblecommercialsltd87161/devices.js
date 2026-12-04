@@ -97,7 +97,7 @@
   O.WIRE.settings = function () {
     var r = sw0 ? sw0.apply(this, arguments) : null;
     if (WS.$('dvCard')) {
-      if (!cur.at) fetchCurrent(function () { if (O.screen === 'settings' && WS.$('dvCard')) O.render(); });
+      if (!cur.at) fetchCurrent(function () { if (O.screen === 'settings' && WS.$('dvCard')) (O.softRender || O.render)(); });
       WS.$('dvCheck').onclick = function () { cur.at = 0; report(true); fetchCurrent(function () { O.render(); }); };
     }
     return r;

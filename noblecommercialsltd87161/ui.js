@@ -435,14 +435,33 @@
   };
   WS.go = O.go;
 
+  /* a screen that fails to draw says so (4 Dec call: Settings "just staying on Customers", the old screen left up with
+     the new title and nothing said). The error goes to Jack with the screen name (live.js, WS.reportError) and is still
+     thrown afterwards, marked, so the tests see it and the guard does not report it twice. */
+  function screenFailed(what, e) {
+    if (WS.reportError) WS.reportError(what, e);
+    if (e && typeof e === 'object') { e.__nbGuarded = true; setTimeout(function () { throw e; }, 0); }
+  }
   O.render = function () {
-    $('view').innerHTML = O.SCREENS[O.screen]();
+    var html, scr = O.screen, drawn = false;
+    try { html = O.SCREENS[scr](); drawn = true; }
+    catch (e) {
+      html = '<div class="card" id="screenFail" style="margin-top:16px"><h2 style="margin:0 0 6px">That screen didn\'t open</h2>' +
+        '<div class="hint" style="margin-bottom:12px">Jack has been told, with what went wrong. Everything else still works.</div>' +
+        '<button class="btn" type="button" onclick="WS.O.render()">Try again</button></div>';
+      screenFailed('Opening ' + scr, e);
+    }
+    $('view').innerHTML = html; O.typed = false;
     navCounts();
     paintBell();
-    if (O.WIRE[O.screen]) O.WIRE[O.screen]();
+    if (drawn) { try { if (O.WIRE[scr]) O.WIRE[scr](); } catch (e) { screenFailed('Buttons on ' + scr, e); } }
     wireGo();
   };
   WS.rerender = O.render;
+  /* a redraw for news that arrives by itself (devices, sign in status): it waits while someone is typing on the screen
+     (audit A9: Settings redrew a second after opening and wiped what was being typed) */
+  document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#view')) O.typed = true; }, true);
+  O.softRender = function () { if (O.typed) return; O.render(); };
 
   /* ---------------- small builders ---------------- */
   /* the sidebar is 236px, so the legal suffix gets in the way */
@@ -735,6 +754,26 @@
     return mask;
   };
   function escClose(e) { if (e.key === 'Escape') O.closeModal(); }
+  /* payment terms, the same on every form (4 Dec call: George set a customer to payment on receipt, typed 0, and Save put
+     30 back): "Due on receipt" or "Days after the invoice" with the days. Due on receipt hides the days and saves 0. */
+  O.termsField = function (id, days, label) {
+    var rec = days != null && days !== '' && +days === 0;
+    return '<div class="f"><span class="lb">' + esc(label || 'Payment terms') + '</span><div class="inline" style="gap:8px;flex-wrap:nowrap">' +
+      '<select class="in" id="' + id + 'Sel" style="flex:1 1 auto" onchange="var b=document.getElementById(\'' + id + 'Box\');if(b)b.style.display=this.value===\'receipt\'?\'none\':\'\';var d=document.getElementById(\'' + id + '\');if(d&&this.value!==\'receipt\'&&!(+d.value>0))d.value=30">' +
+      '<option value="receipt"' + (rec ? ' selected' : '') + '>Due on receipt</option>' +
+      '<option value="days"' + (rec ? '' : ' selected') + '>Days after the invoice</option></select>' +
+      '<span class="inline" id="' + id + 'Box" style="gap:6px;flex:0 0 auto' + (rec ? ';display:none' : '') + '">' +
+      '<input class="in" type="number" min="1" step="1" inputmode="numeric" id="' + id + '" value="' + (rec ? 30 : (+days > 0 ? +days : 30)) + '" style="width:84px" aria-label="Days">' +
+      '<span class="muted sm">days</span></span></div></div>';
+  };
+  /* 0 for due on receipt, the days, or NaN when the days box is not a whole number of days */
+  O.termsRead = function (id) {
+    var s = $(id + 'Sel'), d = $(id);
+    if (s && s.value === 'receipt') return 0;
+    var n = parseInt(d && d.value, 10);
+    return n >= 1 && n <= 365 ? n : NaN;
+  };
+  WS.termsText = function (days) { if (days == null || days === '') return '30 days'; return +days === 0 ? 'Due on receipt' : (+days || 30) + ' days'; };   // null, undefined, '' mean 30 days
   /* print the box that is open (a report or an invoice) and nothing behind it */
   /* Save as PDF names the file after the page title, so every sheet saved the same name and the next one asked to replace
      it (4 Dec: three inspection sheets for one customer ended up as one file). The title is the job number, the reg, what

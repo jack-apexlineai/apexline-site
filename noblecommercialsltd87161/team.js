@@ -63,7 +63,7 @@
       O.loginMapAsked = true;
       NB.loginStatus().then(function (rows) {
         O.loginMap = {}; (rows || []).forEach(function (r) { O.loginMap[r.user_id] = r; });
-        if ($('team')) O.render();
+        if ($('team')) (O.softRender || O.render)();
       }).catch(function () { });
     }
     var list = users();

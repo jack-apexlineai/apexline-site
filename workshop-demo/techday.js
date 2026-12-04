@@ -2,7 +2,7 @@
    Tap a technician's day on Timesheets, his name on Reports > Fitter productivity, or his name on the Day planner:
    on site from and to, every job clock (start, stop, time, job, vehicle and their number, type, assisting), every status
    (lunch, waiting on parts, maintenance, clinic, other) with its note, the gaps with nothing clocked, and the totals: on site,
-   on jobs (the same WS.jobTimeOn as Timesheets and his own My hours, so all three match to the minute), lunch, on site less
+   on jobs (the same WS.jobTimeOn as the On jobs column under Timesheets and his own My hours, so all three match to the minute; the Timesheets day cells are paid hours), lunch, on site less
    lunch. Arrows go to the day before and after; Mend this day opens Mend a day for those allowed to mend times. */
 (function () {
   var $ = WS.$, esc = WS.esc, O = WS.O, W = O.WIRE;

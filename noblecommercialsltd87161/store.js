@@ -646,11 +646,15 @@ WS.payroll = function (weekOffset) {
   var S = WS.state, start = WS.weekStart(weekOffset);
   var days = [];
   for (var i = 0; i < 7; i++) days.push(WS.day(WS.daysBetween(WS.day(0), start) + i));
-  var ot = S.settings.overtimeAfter || 8, otx = S.settings.overtimeRate || 1.5;
+  var ot = S.settings.overtimeAfter || 8, otx = +S.settings.overtimeRate > 0 ? +S.settings.overtimeRate : 1.25;   // the Settings default (audit A9)
   var rows = S.settings.fitters.map(function (f) {
-    var perDay = days.map(function (d) { return WS.jobTimeOn(f.id, d).total; });   // on the day the work was done
+    var jobDays = days.map(function (d) { return WS.jobTimeOn(f.id, d).total; });   // on the day the work was done
+    /* each day is the paid day, the same number as Fitter pay (4 Dec call: Aaron's Timesheets showed 1h 46m of job clocks
+       for a whole day at work, and Peter's day added by hand showed nothing); the job clocks where pay is not loaded */
+    var perDay = WS.dayPaidHours ? days.map(function (d) { return WS.dayPaidHours(f, d); }) : jobDays;
     var normal = 0, over = 0;
-    perDay.forEach(function (h) { normal += Math.min(h, ot); over += Math.max(0, h - ot); });
+    var otF = WS.otAfterOf ? WS.otAfterOf(f) : ot;   // his own normal day (Villma 10 hours)
+    perDay.forEach(function (h) { normal += Math.min(h, otF); over += Math.max(0, h - otF); });
     normal = Math.round(normal * 100) / 100;
     over = Math.round(over * 100) / 100;
     var cost = Math.round((normal * f.costRate + over * f.costRate * otx) * 100) / 100;
@@ -664,6 +668,7 @@ WS.payroll = function (weekOffset) {
     var rc = S.settings.labourRate;
     return {
       fitter: f, days: perDay, total: Math.round((normal + over) * 100) / 100,
+      jobDays: jobDays, jobTotal: Math.round(jobDays.reduce(function (t, h) { return t + h; }, 0) * 100) / 100,
       normal: normal, over: over, cost: cost,
       value: Math.round(sold * rc * 100) / 100,
       util: normal + over > 0 ? Math.round(sold / (normal + over) * 1000) / 10 : 0
@@ -680,8 +685,21 @@ WS.lowStock = function () {
 WS.takeStock = function (name, qty) {
   var s = WS.stockByName(name);
   if (!s) return false;
-  s.qty = Math.max(0, s.qty - qty);
+  WS.stockOut(s, qty);
   return true;
+};
+/* off the shelf count. It may go below 0 (audit C18: it stopped at 0, or skipped, so a wrong count hid every later use);
+   below 0 is flagged on Parts and stock for a count. Counts keep decimals (2.5 litres). */
+WS.stockOut = function (s, qty) { s.qty = Math.round(((+s.qty || 0) - (+qty || 0)) * 100) / 100; return s.qty < 0; };
+WS.negStock = function () { return (WS.state.stock || []).filter(function (s) { return +s.qty < 0; }); };
+/* a part taken off a job goes back on the shelf it came from (audit C19). Typed parts that never came from stock do not. */
+WS.stockBack = function (p) {
+  if (!p) return null;
+  var s = p.stockId ? WS.stockItem(p.stockId) : null;
+  if (!s && !p.noCost && p.partNo) s = (WS.state.stock || []).filter(function (x) { return x.partNo && String(x.partNo).toLowerCase() === String(p.partNo).toLowerCase(); })[0] || null;
+  if (!s) return null;
+  s.qty = Math.round(((+s.qty || 0) + (+p.qty || 0)) * 100) / 100;
+  return s;
 };
 WS.stockValue = function () {
   return WS.state.stock.reduce(function (t, s) { return t + s.qty * s.cost; }, 0);

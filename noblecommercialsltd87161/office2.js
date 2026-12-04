@@ -256,7 +256,9 @@
       });
       m.querySelectorAll('[data-delpart]').forEach(function (b) {
         b.onclick = function () {
-          j.parts.splice(parseInt(b.dataset.delpart, 10), 1);
+          var p = j.parts.splice(parseInt(b.dataset.delpart, 10), 1)[0];
+          var back = p && WS.stockBack ? WS.stockBack(p) : null;   // back on the shelf (audit C19)
+          if (p) WS.audit(j, 'Office', 'Removed part: ' + p.name + (back ? ', ' + p.qty + ' back in stock' : ''));
           WS.save(); O.closeModal(); O.jobCard(j.id);
         };
       });
@@ -309,7 +311,7 @@
       '<label class="f"><span class="lb">How many</span><input class="in" id="pQty" type="number" min="1" value="1"></label>' +
       '<div id="pFlag"></div>',
       'Add it', function () {
-        var sel = $('pSel').value, qty = parseInt($('pQty').value, 10) || 1;
+        var sel = $('pSel').value, qty = parseFloat($('pQty').value) || 1;
         var name, cost, partNo = '';
         if (sel === '__other') {
           name = $('pName').value.trim();
@@ -319,9 +321,10 @@
           var s = WS.stockItem(sel);
           if (!s) { WS.toast('Pick a part.', 'bad'); return; }
           name = s.name; cost = s.cost; partNo = s.partNo;
-          s.qty = Math.max(0, s.qty - qty);
+          WS.stockOut(s, qty);
         }
-        j.parts.push({ name: name, partNo: partNo, qty: qty, cost: cost });
+        var np = { name: name, partNo: partNo, qty: qty, cost: cost }; if (sel !== '__other') { np.stockId = sel; if (+s.sell > 0) np.sell = +s.sell; }
+        j.parts.push(np);
         WS.audit(j, 'Office', 'Added ' + qty + ' x ' + name);
         WS.save();
         O.closeModal();

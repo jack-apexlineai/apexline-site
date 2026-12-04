@@ -38,6 +38,19 @@
     if (!dd && h >= 1 && h < 12 && pm > t(on)) m += ' Finished in the afternoon? Pick PM or type ' + pm + '.';
     return m;
   }
+  /* a clock off typed earlier than the clock on, on the same date, that makes sense as the small hours of the next day (4 Dec
+     call: Robson on 1 Dec, 18:00 to 00:00, was refused as "before clocked on"): asks once, "Clocked off midnight on
+     2 December, the next day?". Over 16 hours it is not asked (07:30 on, 04:30 off is a 12 hour Mac, see offBefore). */
+  function nextDayOff(on, off) {
+    if (!on || !off || ms(off) > ms(on) || String(on).slice(0, 10) !== String(off).slice(0, 10)) return off;
+    var d = WS.parse(String(off).slice(0, 10)); d.setDate(d.getDate() + 1);
+    var n = WS.iso(d) + String(off).slice(10), h = (ms(n) - ms(on)) / 3600000;
+    if (!(h > 0) || h > 16) return off;
+    var t = String(off).slice(11, 16);
+    var long = function (x) { return x.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); };
+    return confirm('Clocked off ' + (t === '00:00' ? 'midnight' : t) + ' on ' + long(d) + ', the next day?\n\n' +
+      'That is ' + WS.dur(h) + ' from clocking on at ' + String(on).slice(11, 16) + ' on ' + long(WS.parse(String(on).slice(0, 10))) + '.') ? n : off;
+  }
   function stamp(d, t) { return d && /^\d{4}-\d\d-\d\d$/.test(d) && /^\d\d:\d\d$/.test(t || '') ? d + 'T' + t + ':00' : ''; }
   function span(c) { return fname(c.fitterId) + (c.assist ? ' (assisting)' : '') + ' ' + dmy(c.start) + ' ' + hm(c.start) + ' to ' + (c.end ? (String(c.end).slice(0, 10) !== String(c.start).slice(0, 10) ? dmy(c.end) + ' ' : '') + hm(c.end) : 'still on it'); }
   function regOf(j) { return (WS.vehicle(j.vehicleId) || {}).reg || j.no || 'job'; }
@@ -93,6 +106,7 @@
     if (!fid) { WS.toast('Pick the technician.', 'bad'); return false; }
     if (!st) { WS.toast('Put in the date and time they clocked on.', 'bad'); return false; }
     if (!open && !en) { WS.toast('Put in the date and time they clocked off, or tick Still on it now.', 'bad'); return false; }
+    en = nextDayOff(st, en);
     if (ms(st) > now || (en && ms(en) > now)) { WS.toast('That time is in the future.', 'bad'); return false; }
     if (en && ms(en) <= ms(st)) { WS.toast(offBefore(st, en), 'bad'); return false; }
     var c = idx >= 0 ? j.clockOns[idx] : null;
@@ -197,6 +211,7 @@
     if ($('mdNew')) $('mdNew').onclick = function () {
       var on = stamp(date, $('mdNewOn').value), off = $('mdNewOff').value ? stamp(date, $('mdNewOff').value) : '';
       if (!on) { WS.toast('Put in the time they clocked on.', 'bad'); return; }
+      off = nextDayOff(on, off);
       if (ms(on) > Date.now() + 5 * 60000) { WS.toast('That time is in the future.', 'bad'); return; }
       if (off && ms(off) <= ms(on)) { WS.toast(offBefore(on, off), 'bad'); return; }
       f.dayLog = (f.dayLog || []).concat([{ date: date, on: on, off: off, st: [] }]).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).slice(-62);
@@ -232,21 +247,39 @@
     var on = stamp(date, $('mdOn').value), off = $('mdOff').value ? stamp(date, $('mdOff').value) : '';
     var now = Date.now() + 5 * 60000;
     if (!on) { WS.toast('Put in the time they clocked on.', 'bad'); return false; }
+    off = nextDayOff(on, off);
+    // a day that runs past midnight: anything typed earlier than the clock on is the next morning
+    var nd = off && off.slice(0, 10) !== date ? off.slice(0, 10) : '';
+    var at = function (t) { var x = stamp(date, t); if (x && nd && ms(x) < ms(on)) x = stamp(nd, t); return x; };
     if (ms(on) > now || (off && ms(off) > now)) { WS.toast('That time is in the future.', 'bad'); return false; }
     if (off && ms(off) <= ms(on)) { WS.toast(offBefore(on, off), 'bad'); return false; }
     var list = [], openN = 0;
     for (var i = 0; i < st.length; i++) {
-      var p = st[i], s = p._typed ? stamp(date, p.start) : p.start, en = p._typed ? (p.end ? stamp(date, p.end) : '') : p.end;
+      var p = st[i], s = p._typed ? at(p.start) : p.start, en = p._typed ? (p.end ? at(p.end) : '') : p.end;
       var nm = K[p.k] || p.k;
       if (!s) { WS.toast(nm + ': put in the time it started.', 'bad'); return false; }
       if (en && ms(en) <= ms(s)) { WS.toast(nm + ': the end has to be after the start.', 'bad'); return false; }
-      if (ms(s) < ms(on) || (off && ms(en || s) > ms(off))) { WS.toast(nm + ' has to be between clocking on and off.', 'bad'); return false; }
       if (!en) { if (off) { WS.toast(nm + ' needs an end time: they clocked off at ' + hm(off) + '.', 'bad'); return false; } openN++; }
       if (p.k === 'clinic' && !p.note) { WS.toast('Clinic: put in the site.', 'bad'); return false; }
       var q = { k: p.k, start: s, end: en, note: p.note || '', job: p.job || '' }; if (p.aj) q.aj = p.aj;
       list.push(q);
     }
     if (openN > 1) { WS.toast('Only one of them can still be going.', 'bad'); return false; }
+    /* a part outside the day clock: offer to move the day clock to take it in, never refuse without a way through (4 Dec
+       call: Aaron's day was 14:31 to 14:32, the buttons pressed in a minute; George put his clinic at 05:00 to 07:00 and
+       Save only said it had to be between clocking on and off). A day of a few minutes is replaced, a real one is widened. */
+    var outs = list.filter(function (q) { return ms(q.start) < ms(on) || (off && ms(q.end || q.start) > ms(off)); });
+    if (outs.length) {
+      var first = list.reduce(function (a, q) { return ms(q.start) < ms(a) ? q.start : a; }, list[0].start);
+      var last = list.reduce(function (a, q) { var e = q.end || q.start; return ms(e) > ms(a) ? e : a; }, list[0].end || list[0].start);
+      var tiny = off && ms(off) - ms(on) < 15 * 60000;
+      var nOn = tiny || ms(first) < ms(on) ? first : on;
+      var nOff = !off ? off : tiny || ms(last) > ms(off) ? last : off;
+      var o0 = outs[0], o0n = (K[o0.k] || o0.k) + ' ' + hm(o0.start) + ' to ' + (o0.end ? hm(o0.end) : 'now');
+      if (!confirm(o0n + ' is outside the day clock (on ' + hm(on) + ', off ' + (off ? hm(off) : 'not yet') + ').\n\n' +
+        'Make the day clock on ' + hm(nOn) + ', off ' + (nOff ? hm(nOff) : 'not yet') + '?')) { WS.toast((K[o0.k] || o0.k) + ' has to be between clocking on and off.', 'bad'); return false; }
+      on = nOn; off = nOff;
+    }
     list.sort(function (a, b) { return String(a.start).localeCompare(String(b.start)); });
     for (var k = 1; k < list.length; k++) {
       var pv = list[k - 1];

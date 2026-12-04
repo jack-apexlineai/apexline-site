@@ -126,7 +126,7 @@
       '<div class="cfig"><div class="k">Hourly rate</div><div class="v">' + WS.money(rate != null ? rate : s.labourRate) + '</div><div class="f">' + (rate != null && rate !== +s.labourRate ? 'their own rate (standard ' + WS.money(s.labourRate) + ')' : 'the standard rate') + '</div></div>' +
       '<div class="cfig"><div class="k">Parts markup</div><div class="v">' + (o.markup != null ? o.markup : s.markup) + '%</div><div class="f">' + (o.markup != null && +o.markup !== +s.markup ? 'their own' : 'standard') + '</div></div>' +
       '<div class="cfig"><div class="k">Contract discount</div><div class="v">' + (o.discount || 0) + '%</div><div class="f">off every invoice</div></div>' +
-      '<div class="cfig"><div class="k">Payment terms</div><div class="v">' + termsOf(o) + ' days</div></div></div>' +
+      '<div class="cfig"><div class="k">Payment terms</div><div class="v">' + WS.termsText(termsOf(o)) + '</div></div></div>' +
       (mine.length ? '<div class="tablewrap"><table class="tbl fitsm"><thead><tr><th>Their own prices</th><th class="num">Standard</th><th class="num">Theirs</th></tr></thead><tbody>' +
         mine.map(function (p) { return '<tr><td>' + esc(p.section + ': ' + p.name) + '</td><td class="num">' + WS.money(p.price) + '</td><td class="num b">' + WS.money(own(p.id).price) + '</td></tr>'; }).join('') + '</tbody></table></div>'
         : '<div class="hint">They pay the standard price list. Set their own price for a service (a 2 axle inspection, a brake test) with Set their prices.</div>') +
@@ -146,7 +146,7 @@
       '<div class="row"><label class="f"><span class="lb">Hourly rate £ (blank: standard ' + WS.money(s.labourRate) + ')</span><input class="in" id="cfRate" type="number" min="0" step="0.01" value="' + esc(rate) + '" placeholder="' + s.labourRate + '"></label>' +
       '<label class="f"><span class="lb">Parts markup %</span><input class="in" id="cfMk" type="number" min="0" step="0.5" value="' + (o.markup != null ? o.markup : s.markup) + '"></label></div>' +
       '<div class="row"><label class="f"><span class="lb">Contract discount %</span><input class="in" id="cfDisc" type="number" min="0" max="100" step="0.5" value="' + (o.discount || 0) + '"></label>' +
-      '<label class="f"><span class="lb">Payment terms (days)</span><input class="in" id="cfTerms" type="number" min="0" value="' + termsOf(o) + '"></label></div>' +
+      O.termsField('cfTerms', termsOf(o)) + '</div>' +
       // sundries (2 Dec: "not every customer gets charged this"): off here and Pass QC leaves it unticked for them
       '<label class="inline" style="gap:10px;margin-top:12px;cursor:pointer;align-items:flex-start"><input type="checkbox" id="cfSund"' + (o.noSundries ? '' : ' checked') + ' style="width:20px;height:20px;margin-top:1px">' +
       '<span><b>Charge sundries on their invoices</b><div class="muted sm">' + (WS.sundries && WS.sundries() ? WS.money(WS.sundries()) + ' before VAT on each invoice. Untick it for a customer who does not pay it.' : 'No sundries figure is set yet (Settings, Invoices).') + '</div></span></label>',
@@ -156,8 +156,9 @@
         if (WS.state.operators.some(function (x) { return x !== o && String(x.name || '').trim().toLowerCase() === nm.toLowerCase(); })) { WS.toast(nm + ' is already a customer.', 'bad'); return; }
         if (em && !/^[^@\s]+@([A-Za-z0-9-]+\.)+[A-Za-z]{2,}$/.test(em)) { WS.toast('That email address does not look right.', 'bad'); return; }
         if (rr !== '' && !(parseFloat(rr) > 0)) { WS.toast('The hourly rate is an amount, or blank for the standard rate.', 'bad'); return; }
-        var mk = parseFloat($('cfMk').value), disc = parseFloat($('cfDisc').value) || 0, terms = parseInt($('cfTerms').value, 10);
-        if (!(mk >= 0) || disc < 0 || disc > 100 || !(terms >= 0)) { WS.toast('Check the markup, discount and terms.', 'bad'); return; }
+        var mk = parseFloat($('cfMk').value), disc = parseFloat($('cfDisc').value) || 0, terms = O.termsRead('cfTerms');   // 0 is due on receipt
+        if (!(mk >= 0) || disc < 0 || disc > 100) { WS.toast('Check the markup and discount.', 'bad'); return; }
+        if (!(terms >= 0)) { WS.toast('Payment terms: put in the number of days (1 to 365), or pick Due on receipt.', 'bad'); return; }
         if (isNew) { o.id = WS.uid('o'); o.trade = ''; o.creditLimit = 5000; o.portalPin = String(7000 + WS.state.operators.length + 1); }
         o.name = nm; o.contact = $('cfCon').value.trim(); o.phone = $('cfPh').value.trim(); o.email = em; o.address = $('cfAddr').value.trim();
         if (rr === '') delete o.labourRate; else o.labourRate = Math.round(parseFloat(rr) * 100) / 100;

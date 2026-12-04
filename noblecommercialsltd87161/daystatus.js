@@ -57,6 +57,8 @@
     var end = e.off ? ms(e.off) : (d === WS.day(0) ? Date.now() : ms(d + 'T23:59:00'));
     out.on = e.on; out.off = e.off || '';
     out.onSite = Math.max(0, (end - ms(e.on)) / 3600000);
+    out.span = out.onSite;   // first clock on to last clock off: what pay counts (audit 4 Dec, C6: away gaps cost Will 1.95h)
+    out.open = !e.off && d < WS.day(0);   // a past day never clocked off: pay waits until it is mended (C11), not counted to 23:59
     (e.away || []).forEach(function (g) { var a = ms(g.from), b = ms(g.to); if (b > a) out.onSite -= (b - a) / 3600000; });   // clocked off and back on: the gap is not on site
     out.onSite = Math.max(0, out.onSite);
     (e.st || []).forEach(function (p) {
@@ -128,7 +130,7 @@
         var rows = WS.state.settings.fitters.filter(function (f) { return (f.role || '') !== 'Driver'; }).map(function (f) {
           var t = { onSite: 0, lunch: 0, parts: 0, maint: 0, other: 0, clinic: 0, clinicFree: 0, assist: 0, jobs: 0 };
           p.days.forEach(function (d) { var sp = WS.daySplit(f, d); Object.keys(t).forEach(function (k) { if (sp[k]) t[k] += sp[k]; }); });
-          var pr = p.rows.filter(function (r) { return r.fitter.id === f.id; })[0]; t.jobs = pr ? pr.total : 0;
+          var pr = p.rows.filter(function (r) { return r.fitter.id === f.id; })[0]; t.jobs = pr ? (pr.jobTotal != null ? pr.jobTotal : pr.total) : 0;
           t.free = Math.max(0, t.onSite - t.lunch - t.parts - t.maint - t.other - t.clinicFree - t.jobs);
           return { f: f, t: t };
         }).filter(function (x) { return x.t.onSite || x.t.jobs; });

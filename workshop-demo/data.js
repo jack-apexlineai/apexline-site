@@ -518,7 +518,7 @@ WS.seed = function () {
       invn++;
       invoices.push({
         id: 'i' + invn, no: 'INV-' + invn, jobId: '', vehicleId: ov.id, operatorId: ov.operatorId,
-        date: odate, due: WS.day(od + (oop.terms || 30)), hours: ohrs, rate: orate, labour: olab, partsNet: opn, discount: odisc, net: onet, vat: ovat,
+        date: odate, due: WS.day(od + (oop.terms != null && oop.terms !== '' ? +oop.terms : 30)), hours: ohrs, rate: orate, labour: olab, partsNet: opn, discount: odisc, net: onet, vat: ovat,
         total: Math.round((onet + ovat) * 100) / 100, cost: Math.round(((opart ? opart.cost * oqty : 0) + ohrs * 24) * 100) / 100,
         xeroExported: WS.at(odate, 17, 0), xeroId: 'XI-' + (70000 + invn), paid: WS.at(WS.day(od + opay), 11, 0),
         parts: opart ? [{ name: opart.name, partNo: opart.partNo, qty: oqty, cost: opart.cost }] : []
@@ -574,7 +574,7 @@ WS.seed = function () {
     var payDays = int(10, 32), paid = i % 12 !== 5 && WS.daysBetween(j.date, T) > payDays;
     var inv = {
       id: 'i' + invn, no: 'INV-' + invn, jobId: j.id, vehicleId: j.vehicleId, operatorId: j.operatorId,
-      date: j.date, due: WS.day(WS.daysBetween(T, j.date) + (op.terms || 30)),
+      date: j.date, due: WS.day(WS.daysBetween(T, j.date) + (op.terms != null && op.terms !== '' ? +op.terms : 30)),
       hours: Math.round(hrs * 100) / 100, rate: rate,
       labour: labour, partsNet: partsNet, discount: disc, net: net, vat: vat,
       total: Math.round((net + vat) * 100) / 100,

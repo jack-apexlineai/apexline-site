@@ -251,8 +251,9 @@
     var s = st(), next = WS.nextNo(WS.state.invoices || [], (s.invoiceStart || 1001) - 1);
     return '<div class="card" id="ivCard"><div class="ch"><h2>Invoices</h2></div>' +
       '<div class="row"><label class="f"><span class="lb">Invoice number starts with</span><input class="in" id="ivPre" value="' + esc(s.invoicePrefix || 'INV-') + '"' + ro() + '></label>' +
-      '<label class="f"><span class="lb">Next invoice number</span><input class="in" id="ivNext" type="number" min="1" value="' + next + '"' + ro() + '></label>' +
-      '<label class="f"><span class="lb">Payment terms (days), unless the customer has their own</span><input class="in" id="ivTerms" type="number" min="0" value="' + (s.paymentTerms || 30) + '"' + ro() + '></label></div>' +
+      '<label class="f"><span class="lb">Next invoice number</span><input class="in" id="ivNext" type="number" min="' + WS.nextNo(WS.state.invoices || [], 0) + '" value="' + next + '"' + ro() + '></label>' +
+      (canEdit() ? O.termsField('ivTerms', s.paymentTerms != null && s.paymentTerms !== '' ? s.paymentTerms : 30, 'Payment terms, unless the customer has their own')
+        : '<label class="f"><span class="lb">Payment terms, unless the customer has their own</span><input class="in" id="ivTerms" value="' + esc(WS.termsText(s.paymentTerms != null && s.paymentTerms !== '' ? s.paymentTerms : 30)) + '" disabled></label>') + '</div>' +
       '<label class="f"><span class="lb">Footer on every invoice</span><textarea class="in" id="ivFoot" rows="2"' + ro() + '>' + esc(s.invoiceFooter || '') + '</textarea></label>' +
       '<div class="row"><label class="f"><span class="lb">Sundries on every invoice (£ before VAT, blank for none)</span><input class="in" id="ivSund" type="number" min="0" step="0.01" value="' + (s.sundries > 0 ? s.sundries : '') + '" placeholder="None"' + ro() + '></label></div>' +
       '<div class="sep"></div><h3 style="margin:6px 0 8px">Out of hours labour</h3>' +
@@ -267,8 +268,10 @@
     $('ivSave').onclick = function () {
       var s = st(), used = WS.nextNo(WS.state.invoices || [], 0), want = parseInt($('ivNext').value, 10) || 1;
       if (want < used) { WS.toast('Invoice numbers cannot go backwards: the next one has to be ' + used + ' or more.', 'bad'); return; }
+      var tm = O.termsRead('ivTerms');   // 0 is due on receipt (4 Dec call: it used to turn back into 30)
+      if (isNaN(tm)) { WS.toast('Payment terms: put in the number of days (1 to 365), or pick Due on receipt.', 'bad'); return; }
       s.invoicePrefix = $('ivPre').value.trim() || 'INV-'; s.invoiceStart = want;
-      s.paymentTerms = Math.max(0, parseInt($('ivTerms').value, 10) || 30);
+      s.paymentTerms = tm;
       s.invoiceFooter = $('ivFoot').value.trim();
       var sd = String($('ivSund').value).trim();
       if (sd !== '' && !(parseFloat(sd) >= 0)) { WS.toast('Sundries is an amount in pounds, or blank for none.', 'bad'); return; }
@@ -294,16 +297,29 @@
     return { normal: norm / 3600000, out: out / 3600000 };
   };
   var quote0 = WS.quoteJob;
-  WS.quoteJob = function (job) {
-    var q = quote0(job), s = st(), o = WS.operator(job.operatorId) || {};
-    if (q.labourCovered || !s.chargeOutOfHours || !s.labourRateOut || o.labourRate != null && o.labourRate !== s.labourRate) return q;
+  /* the out of hours rate on a job's figures. Passed at QC too (audit C17: billing.js wraps quoteJob after this file, so QC
+     invoices never had it): there it is its own labour line, the hours clocked out of hours (no more than the hours charged)
+     at the difference, so the invoice lines and Xero add up to the total */
+  WS.oohApply = function (job, q) {
+    var s = st(), o = WS.operator(job.operatorId) || {};
+    if (!q || q.labourCovered || q.oohDone || !s.chargeOutOfHours || !s.labourRateOut || o.labourRate != null && o.labourRate !== s.labourRate) return q;
     var h = WS.splitHours(job); if (!h.out) return q;
+    if (q.billed) {
+      var oh = Math.round(Math.min(h.out, q.hours || 0) * 100) / 100, up = Math.round((s.labourRateOut - q.rate) * 100) / 100;
+      if (!(oh > 0) || !(up > 0)) return q;
+      var ex = Math.round(oh * up * 100) / 100, g2 = q.labour + ex + q.partsNet + (q.fixedNet || 0);
+      var d2 = Math.round(g2 * (q.discountPct || 0)) / 100, n2 = Math.round((g2 - d2) * 100) / 100, v2 = Math.round(n2 * s.vat) / 100;
+      return Object.assign({}, q, { oohDone: true, labour: Math.round((q.labour + ex) * 100) / 100, outHours: oh, outRate: s.labourRateOut,
+        labourLines: (q.labourLines || []).concat([{ desc: 'Out of hours, ' + WS.money(s.labourRateOut) + ' an hour instead of ' + WS.money(q.rate) + ' (the difference)', hours: oh, rate: up, amount: ex, ooh: true }]),
+        discount: d2, net: n2, vat: v2, total: Math.round((n2 + v2) * 100) / 100, margin: n2 > 0 ? Math.round((n2 - q.cost) / n2 * 1000) / 10 : 0 });
+    }
     var extra = Math.round(h.out * (s.labourRateOut - q.rate) * 100) / 100;
     var gross = q.labour + extra + q.partsNet + (q.fixedNet || 0);
     var discount = Math.round(gross * (q.discountPct || 0)) / 100, net = Math.round((gross - discount) * 100) / 100, vat = Math.round(net * s.vat) / 100;
     return Object.assign({}, q, { labour: Math.round((q.labour + extra) * 100) / 100, outHours: Math.round(h.out * 100) / 100, outRate: s.labourRateOut,
-      discount: discount, net: net, vat: vat, total: Math.round((net + vat) * 100) / 100, margin: net > 0 ? Math.round((net - q.cost) / net * 1000) / 10 : 0 });
+      oohDone: true, discount: discount, net: net, vat: vat, total: Math.round((net + vat) * 100) / 100, margin: net > 0 ? Math.round((net - q.cost) / net * 1000) / 10 : 0 });
   };
+  WS.quoteJob = function (job) { return WS.oohApply(job, quote0(job)); };
 
   /* ---------------------------------------------------------------- pay rules */
   function payCard() {

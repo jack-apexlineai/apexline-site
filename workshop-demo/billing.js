@@ -131,9 +131,20 @@
 
   /* the invoice figures from what was ticked at QC */
   var q0 = WS.quoteJob;
+  /* not passed at QC: the parts written on work lines are on the invoice too (audit C13: INV-1001 missed Pads 199722), at the
+     shelf's sell price, or cost plus the customer's markup */
+  function withWorkParts(job, q) {
+    if (!q || !job || !(job.work || []).length || !WS.partLines) return q;
+    var wp = WS.partLines(job).filter(function (p) { return /^work:/.test(p.key); }).map(function (p) { var c = p.cost === '' ? 0 : +p.cost; return { name: p.name, partNo: p.partNo || '', qty: p.qty, cost: c, noCost: p.cost === '', sell: p.sell === '' ? 0 : +p.sell, unpriced: p.sell === '', fromWork: true }; });
+    if (!wp.length) return q;
+    var add = r2(wp.reduce(function (s, p) { return s + r2(p.sell * p.qty); }, 0)), S = WS.state.settings;
+    var gross = r2((q.net || 0) + (q.discount || 0) + add), discount = Math.round(gross * (q.discountPct || 0)) / 100, net = r2(gross - discount), vat = Math.round(net * S.vat) / 100;
+    var cost = r2((q.cost || 0) + wp.reduce(function (s, p) { return s + p.cost * p.qty; }, 0));
+    return Object.assign({}, q, { workParts: wp, partsNet: r2((q.partsNet || 0) + add), discount: discount, net: net, vat: vat, total: r2(net + vat), cost: cost, margin: net > 0 ? Math.round((net - cost) / net * 1000) / 10 : 0 });
+  }
   WS.quoteJob = function (job) {
     var b = job && job.billing;
-    if (!b) return q0.apply(this, arguments);
+    if (!b) return withWorkParts(job, q0.apply(this, arguments));
     var S = WS.state.settings, rc = WS.rateFor(job.operatorId);
     var labourLines = (b.labour || []).map(function (l) { return { desc: l.desc, hours: r2(l.hours), rate: r2(l.rate), amount: r2(l.hours * l.rate) }; });
     var labour = r2(labourLines.reduce(function (s, l) { return s + l.amount; }, 0)), hours = r2(labourLines.reduce(function (s, l) { return s + l.hours; }, 0));
@@ -144,8 +155,9 @@
     var partsNet = r2(parts.reduce(function (s, p) { return s + r2(p.sell * p.qty); }, 0));
     var gross = r2(labour + fixedNet + partsNet), discount = Math.round(gross * (rc.discount || 0)) / 100, net = r2(gross - discount), vat = Math.round(net * S.vat) / 100;
     var cost = r2(parts.reduce(function (s, p) { return s + p.cost * p.qty; }, 0));
-    return { billed: true, hours: hours, rate: rc.rate, labour: labour, labourLines: labourLines, partsNet: partsNet, parts: parts, fixedNet: fixedNet, priceLines: priceLines,
+    var bq = { billed: true, hours: hours, rate: rc.rate, labour: labour, labourLines: labourLines, partsNet: partsNet, parts: parts, fixedNet: fixedNet, priceLines: priceLines,
       labourCovered: false, discount: discount, discountPct: rc.discount || 0, net: net, vat: vat, total: r2(net + vat), cost: cost, margin: net > 0 ? Math.round((net - cost) / net * 1000) / 10 : 0 };
+    return WS.oohApply ? WS.oohApply(job, bq) : bq;   // the out of hours rate, as on an invoice not passed at QC (audit C17)
   };
 
   /* ---------------- Pass QC: tick the services, check the hours and the prices ---------------- */
@@ -156,7 +168,7 @@
     if (price != null && !isNaN(+price)) pr = { price: +price, own: pr.own && +price === +pr.price };
     return '<tr data-svc="' + esc(pid) + '"><td><label class="inline" style="gap:8px"><input type="checkbox" class="bqOn"' + (on ? ' checked' : '') + '> ' + esc(p.section + ': ' + p.name) + '</label>' +
       (pr.own ? '<div class="muted sm">their own price</div>' : '') + '</td>' +
-      '<td class="num"><input class="in bqQty" type="number" min="0.25" step="0.25" value="' + qty + '" style="width:70px" aria-label="How many"></td>' +
+      '<td class="num"><input class="in bqQty" type="number" min="' + (/hour/i.test(p.unit || '') ? '0.25' : '1') + '" step="' + (/hour/i.test(p.unit || '') ? '0.25' : '1') + '" value="' + qty + '" style="width:70px" aria-label="How many"></td>' +
       '<td class="num"><input class="in bqPrice" type="number" min="0" step="0.01" value="' + r2(pr.price) + '" style="width:96px" aria-label="Price each"></td>' +
       '<td class="num bqAmt"></td></tr>';
   }
@@ -206,6 +218,7 @@
       var amt = on && qty > 0 && price >= 0 ? r2(qty * price) : 0; tr.querySelector('.bqAmt').textContent = on ? WS.money(amt) : '-';
       if (!on) return;
       if (!(qty > 0) || !(price >= 0) || isNaN(price)) { out.bad = out.bad || 'Check the quantity and price on ' + p.name + '.'; return; }
+      if (!/hour/i.test(p.unit || '') && Math.round(qty) !== qty) { out.bad = out.bad || p.name + ' is counted in whole ' + (/axle/i.test(p.unit || '') ? 'axles' : 'numbers') + ', not ' + qty + '.'; return; }   // audit C15: 0.25 of a per axle brake test
       out.services.push({ priceId: p.id, name: p.section + ': ' + p.name, qty: qty, price: r2(price) });
     });
     document.querySelectorAll('#bqLab tr[data-lab]').forEach(function (tr) {
@@ -233,8 +246,9 @@
   }
   var pl0 = {};
   function paintTotal(j) {
-    var f = readForm(j), b = Object.assign({}, f), q = WS.quoteJob({ operatorId: j.operatorId, billing: b });
+    var f = readForm(j), b = Object.assign({}, f), q = WS.quoteJob({ operatorId: j.operatorId, clockOns: j.clockOns, billing: b });
     $('bqTot').innerHTML = '<div><span>Services' + (f.sundries ? ' and sundries' : '') + '</span><b>' + WS.money(q.fixedNet) + '</b></div><div><span>Labour on defects, ' + WS.hrsDec(q.hours) + ' hours</span><b>' + WS.money(q.labour) + '</b></div>' +
+      (q.outHours ? '<div id="bqOoh"><span>Out of hours, ' + WS.hrsDec(q.outHours) + ' hours at the difference</span><b>' + WS.money(r2(q.labourLines[q.labourLines.length - 1].amount)) + '</b></div>' : '') +
       '<div><span>Parts</span><b>' + WS.money(q.partsNet) + '</b></div>' + (q.discount ? '<div><span>Contract discount</span><b>-' + WS.money(q.discount) + '</b></div>' : '') +
       '<div class="g"><span>Invoice, with VAT</span><span>' + WS.money(q.total) + '</span></div>' + (f.bad ? '<div class="flagbox" style="margin-top:8px">' + esc(f.bad) + '</div>' : '');
     return f;
@@ -245,6 +259,9 @@
       var f = paintTotal(j);
       if (f.bad) { WS.toast(f.bad, 'bad'); return false; }
       if (f.zero.length && !confirm(f.zero.join(', ') + (f.zero.length > 1 ? ' have' : ' has') + ' 0 hours. Charge nothing for ' + (f.zero.length > 1 ? 'them' : 'it') + '?')) return false;
+      // defect work charged and no part at all (audit C17: none of the first 20 invoices had a part line)
+      var fixes = f.labour.filter(function (l) { return !/^Workshop labour/.test(l.desc); });
+      if (fixes.length && !f.parts.length && !confirm('No parts on this invoice, with ' + fixes.length + ' defect' + (fixes.length > 1 ? 's' : '') + ' charged (' + fixes.map(function (l) { return l.desc; }).join('; ').slice(0, 160) + ').\n\nPass it with no parts?')) return false;
       if (!f.services.length && !f.labour.length && !f.parts.length && !f.sundries) { WS.toast('Nothing is ticked to charge. Tick a service, some labour or a part.', 'bad'); return false; }
       if (!f.services.length && !f.labour.length && !f.parts.length && f.sundries && !confirm('Only sundries are ticked. Is that right?')) return false;
       j.billing = { services: f.services, labour: f.labour, parts: f.parts, sundries: f.sundries, by: $('qBy').value || 'Office', at: WS.nowStamp() };
@@ -314,12 +331,12 @@
         if (cost === '' || (cost === 0 && sell === '')) part.noCost = true;
         if (sell !== '') part.sell = sell;
         // off the shelf count when the count has some; a count at 0 or below (wrong today) is left as it is, the part still goes on
-        var none = false;
-        if (picked && picked.kind === 'stock') { var s = WS.stockItem(picked.id); if (s) { if (+s.qty > 0) s.qty = Math.max(0, +s.qty - qty); else none = true; } }
+        var none = false;   // the count goes below 0 if it has to, and is flagged for a count (audit C18)
+        if (picked && picked.kind === 'stock') { var s = WS.stockItem(picked.id); if (s) { part.stockId = s.id; none = WS.stockOut(s, qty); } }
         j.parts = j.parts || []; j.parts.push(part);
         WS.audit(j, 'Office', 'Added ' + qty + ' x ' + name + (sell !== '' ? ' at ' + WS.money(sell) + ' each' : ''));
         WS.save(); O.closeModal();
-        WS.toast(name + ' added' + (picked && picked.kind === 'stock' ? (none ? '. Stock showed none, so the count is left as it is.' : ' and taken out of stock.') : '.'), 'ok');
+        WS.toast(name + ' added' + (picked && picked.kind === 'stock' ? (none ? ' and taken out of stock. Stock now shows below 0: it is flagged on Parts and stock for a count.' : ' and taken out of stock.') : '.'), 'ok');
         if (after) after();
       });
     var list = [];
