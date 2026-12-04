@@ -198,7 +198,7 @@
   function slotsHtml(c) {
     var used = c.plan.length + sugFor(c.f.id).length, left = Math.max(0, SLOTS - used);
     var free = Math.max(0, c.f.dayHours - c.planned), out = '';
-    if (c.f._off && c.f.dayHours <= 0) return '<div class="pslot off" aria-hidden="true"><span>' + esc(c.f._off.kind === 'Holiday' ? 'On holiday' : c.f._off.kind === 'Sick' ? 'Off sick' : 'Off') + '</span></div>';
+    if (c.f._off && c.f.dayHours <= 0) return '<div class="pslot off" aria-hidden="true"><span>' + esc(c.f._off.kind === 'Holiday' ? 'On holiday' : c.f._off.kind === 'Sick' ? 'Off sick' : c.f._off.kind === 'College' ? 'At college' : 'Off') + '</span></div>';
     for (var k = 0; k < left; k++) {
       out += c.full
         ? '<div class="pslot off" aria-hidden="true"><span>Day full</span></div>'

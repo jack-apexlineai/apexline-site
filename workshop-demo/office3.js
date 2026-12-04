@@ -22,6 +22,23 @@
       cell('Job number', esc(j.no || '')) +
       '</div></div>';
   };
+  /* the time spent on each defect (4 Dec, the office: "it was rectified by him but it doesn't give you the time that they spent
+     on that job"): the clock on stretches the technician started on that defect, by who, on the sheet on screen (not on the
+     printout the customer gets). Time on the job that was not started on a defect is not counted here. */
+  O.defectTimeHtml = function (j, sec, it, d, k) {
+    var t = (j && j.tasks || []).filter(function (x) { return x.sd && x.sec === sec.id && x.item === it.name && (k ? x.dk === d.id : !x.dk); })[0];
+    var by = {}, tot = 0, now = Date.now();
+    if (t) (j.clockOns || []).forEach(function (c) {
+      if (c.task !== t.id) return;
+      var s = new Date(c.start).getTime(), e = c.end ? new Date(c.end).getTime() : now; if (!(e > s)) return;
+      var h = (e - s) / 3600000, f = WS.fitter(c.fitterId), n = f ? f.name : 'Someone';
+      by[n] = (by[n] || 0) + h; tot += h;
+    });
+    var names = Object.keys(by);
+    return '<div class="muted sm noprint dtime" style="margin-top:2px">' + (tot > 0
+      ? 'Time on this defect: <b>' + esc(WS.dur(tot)) + '</b>' + (names.length > 1 || (names[0] && names[0] !== d.rectBy) ? ' (' + names.map(function (n) { return esc(n) + ' ' + esc(WS.dur(by[n])); }).join(', ') + ')' : '')
+      : 'No time clocked on this defect itself (it went on the job)') + '</div>';
+  };
   O.sheetView = function (jobId) {
     var j = WS.job(jobId), v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId);
     var ins = j.inspection;
@@ -66,7 +83,7 @@
               (i.state === 'D' ? [i].concat(i.more || []).map(function (d, k) {
                 return '<div class="dnote"' + (k ? ' style="border-top:1px dashed var(--line);margin-top:8px;padding-top:8px"' : '') + '>' + (i.more && i.more.length ? '<div class="muted sm">Defect ' + (k + 1) + '</div>' : '') +
                   '<b>' + esc(d.note) + '</b>' + (d.photo || (d.photos || []).length ? '<div style="margin-top:6px">' + (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') + (WS.storePhotoHtml ? WS.storePhotoHtml(d) : '') + '</div>' : '') +
-                  (d.rectBy && d.rectAt ? (d.fix ? '<div style="margin-top:4px">' + esc(d.fix) + '</div>' : '') + '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(d.rectBy) + ' on ' + WS.dateUK(d.rectAt) + '</div>'
+                  (d.rectBy && d.rectAt ? (d.fix ? '<div style="margin-top:4px">' + esc(d.fix) + '</div>' : '') + '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(d.rectBy) + ' on ' + WS.dateUK(d.rectAt) + '</div>' + O.defectTimeHtml(j, sec, i, d, k)
                     : '<div style="margin-top:4px;color:var(--bad);font-weight:700">Not rectified: the vehicle was reported off the road</div>') + '</div>';
               }).join('') : '') +
               '</div>';

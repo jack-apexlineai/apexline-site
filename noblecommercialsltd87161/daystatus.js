@@ -37,7 +37,7 @@
   var PILL = { lunch: 'Lunch', parts: 'Waiting parts', maint: 'Maintenance', other: 'Other', clinic: 'Clinic', onsite: 'Idle, on site with no job', off: '' };
   WS.dayPill = function (f, d) {
     var off = WS.timeOff && WS.timeOff(f.id, d || WS.day(0));
-    if (off && WS.offHours(f.id, d || WS.day(0)) > 0) return '<span class="dpill dp-off" data-dpill="timeoff" style="background:var(--warn-l);color:var(--warn)">' + WS.esc(off.kind === 'Holiday' ? 'On holiday' : off.kind === 'Sick' ? 'Off sick' : 'Off') + (+off.hours > 0 ? ' ' + off.hours + 'h' : '') + '</span>';
+    if (off && WS.offHours(f.id, d || WS.day(0)) > 0) return '<span class="dpill dp-off" data-dpill="timeoff" style="background:var(--warn-l);color:var(--warn)">' + WS.esc(off.kind === 'Holiday' ? 'On holiday' : off.kind === 'Sick' ? 'Off sick' : off.kind === 'College' ? 'At college' : 'Off') + (+off.hours > 0 ? ' ' + off.hours + 'h' : '') + '</span>';
     var ds = WS.dayStatusOf(f); if (!ds || ds.k === 'job' || ds.k === 'assist') return '';
     var e = WS.dayEntry(f, WS.day(0)), a = WS.dayActive(e);
     if (ds.k === 'off') return e && e.off ? '<span class="dpill dp-off" data-dpill="off">Clocked off ' + WS.esc(String(e.off).slice(11, 16)) + '</span>' : '';

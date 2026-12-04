@@ -102,13 +102,15 @@
     if (!clocked && WS.daySplit) clocked = WS.daySplit(f, d).onSite || 0;
     var jobs = WS.jobTimeOn ? WS.jobTimeOn(f.id, d).total : 0;
     var lunch = clocked > R.lunchAfter ? R.lunch : 0;
-    var paid = r2(Math.max(clocked - lunch, jobs));
-    out.clocked = r2(clocked); out.lunch = r2(lunch); out.jobs = r2(jobs); out.paid = paid;
+    // a college day is paid as his normal day, on top of anything clocked
+    var col = WS.collegeHours ? WS.collegeHours(f, d) : 0;
+    var paid = r2(Math.max(clocked - lunch, jobs) + col);
+    out.clocked = r2(clocked); out.lunch = r2(lunch); out.jobs = r2(jobs); out.paid = paid; out.college = r2(col);
     var wd = WS.parse(d).getDay(), weekend = wd === 6 || (wd === 0 && R.sundayAsSat);
     if (weekend) out.weekend = paid;
     else { out.normal = r2(Math.min(paid, R.normal)); out.ot = r2(Math.max(0, paid - R.normal)); }
     var e = WS.timeOff ? WS.timeOff(f.id, d) : null;
-    if (e && wd !== 0 && wd !== 6) {
+    if (e && e.kind !== 'College' && wd !== 0 && wd !== 6) {
       var oh = +e.hours > 0 ? Math.min(R.normal, +e.hours) : R.normal;
       if (e.kind === 'Holiday') out.hol = r2(oh); else if (e.kind === 'Sick') out.sick = r2(oh); else out.other = r2(oh);
     }
@@ -160,7 +162,7 @@
           if (g.paid) worked += g.paid >= 6 ? 1 : 0.5;
           return;
         }
-        var h = r2(Math.max(gate[dd] || 0, job[dd] || 0));
+        var h = r2(Math.max(gate[dd] || 0, job[dd] || 0) + (WS.collegeHours ? WS.collegeHours(f, dd) : 0));   // a college day is a day at work
         if (!h) return;
         hours += h; basicHours += Math.min(h, ot);
         if (h - ot >= 0.25) over += h - ot;

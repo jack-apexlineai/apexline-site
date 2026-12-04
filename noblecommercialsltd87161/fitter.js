@@ -360,9 +360,11 @@
     var capCls = planned > cap ? 'bad' : planned >= cap - 0.5 ? 'warn' : 'ok';
     return '<div class="phead" style="margin-bottom:14px"><div><h1>My day</h1>' +
       '<div class="sub">' + esc(WS.dayName(WS.day(0))) + ' · ' + list.length + ' to do' + (done.length ? ', ' + done.length + ' finished' : '') + '</div></div>' +
-      '<div class="sp"><button type="button" class="btn alt sm" id="fMySig">' + ((myFitter() || {}).sig ? 'My signature' : 'Add my signature') + '</button></div></div>' +
+      '<div class="sp"><button type="button" class="btn alt sm" id="fMySig">' + ((myFitter() || {}).sig ? 'My signature' : 'Add my signature') + '</button>' +
+        (WS.holMine ? '<button type="button" class="btn alt sm" id="fHol">Holidays</button>' : '') + '</div></div>' +
       daysStrip(list.length) +
       myTimeOff() +
+      (WS.collegeCard ? WS.collegeCard(myFitter()) : '') +
       dayCard(open) +
       overnight(open) +
       mySoFar() +
@@ -681,6 +683,8 @@
     wireOvernight();
     wireDay();
     if ($('fMySig')) $('fMySig').onclick = mySignature;
+    if ($('fHol')) $('fHol').onclick = function () { WS.holMine(myFitter(), sheet, render); };
+    if (WS.wireCollege) WS.wireCollege(myFitter(), sheet, render);
     if ($('fSoFar')) $('fSoFar').onclick = function () { hoursBack = 0; view = 'hours'; render(); };
     document.querySelectorAll('[data-ahead]').forEach(function (b) { b.onclick = function () { ahead = +b.dataset.ahead; aheadAt = Date.now(); render(); }; });
     var nx = $('fNextOn');
