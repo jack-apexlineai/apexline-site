@@ -197,9 +197,7 @@
     /* after a real sign-in, when the start-up has finished; never while the presenter guide is driving */
     var guided = /[?&]guide=1/.test(location.search) || window.name === 'ecodemo4b' || !!window.opener || (function () { try { return !!sessionStorage.getItem('eco-walk-on'); } catch (e) { return false; } })();
     try { var gbc = new BroadcastChannel('eco-4b-guide'); gbc.addEventListener('message', function (e) { var m = e.data || {}; if (m.type === 'ping' || m.type === 'run') { guided = true; if (m.type === 'run' && !/^(easyFirst|ezStarterOrder|ezHelp)$/.test(m.act) && CO) endCoach(); } }); } catch (e) {}
-    if (window.MutationObserver) new MutationObserver(function (ms) {
-      ms.forEach(function (m) { [].forEach.call(m.removedNodes, function (n) { if (n.id === 'boot' && !guided) setTimeout(function () { firstRun(false); }, 400); }); });
-    }).observe(document.body, { childList: true });
+    /* Jack, 4 Dec 2026: no first-login tips on sign-in. He walks Ben through the demo himself, in his own order. firstRun(true) still works from How do I...? if ever wanted. */
 
     /* ---------- How do I...? ---------- */
     function go(v) { return function () { try { A.close(); } catch (e) {} A.go({ dataset: { v: v } }); }; }
