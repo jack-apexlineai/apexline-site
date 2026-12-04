@@ -115,12 +115,15 @@
     return out;
   };
   function pct(a, b) { return b ? Math.round(a / b * 100) + '%' : '0%'; }
-  WS.fitterPay = function (from, to) {
+  WS.fitterPay = function (from, to, byPeriod) {
     var st = WS.state, set = st.settings, ot = set.overtimeAfter || 8, otx = set.overtimeRate || 1.5;
     var days = [];
     for (var d = from; d <= to; d = addDays(d, 1)) days.push(d);
     var key = from + '|' + to, saved = (st.payExtras || {})[key] || {};
-    var rows = set.fitters.map(function (f) {
+    /* each person is paid weekly or monthly: a week
+       shows the weekly staff, a month the monthly ones; anyone not set yet shows in both; picked dates show everyone */
+    var span = WS.daysBetween ? WS.daysBetween(from, to) : 6, want = !byPeriod || O.payMode === 'custom' ? '' : span <= 7 ? 'week' : 'month';   // only the Fitter pay screen and its send: reports and profit count everyone
+    var rows = set.fitters.filter(function (f) { return !want || !f.payPeriod || f.payPeriod === want; }).map(function (f) {
       var pay = WS.payOf(f), gate = {}, job = {};
       var gateRaw = {};
       (st.dayClocks || []).forEach(function (c) {
@@ -185,13 +188,13 @@
     });
     var sum = function (k) { return r2(rows.reduce(function (s, r) { return s + r[k]; }, 0)); };
     return {
-      from: from, to: to, key: key, days: days, rows: rows, ot: ot, otx: otx,
+      from: from, to: to, key: key, days: days, rows: rows, ot: ot, otx: otx, byPeriod: !!byPeriod,
       totals: { days: sum('days'), hours: sum('hours'), labour: sum('labour'), basicHours: sum('basicHours'), basic: sum('basic'),
         otHours: sum('otHours'), otPay: sum('otPay'), extra: sum('extra'), total: sum('total'), over: sum('over'),
         weekendHours: sum('weekendHours'), weekendPay: sum('weekendPay'), holidayHours: sum('holidayHours'), holidayPay: sum('holidayPay'), sickHours: sum('sickHours') }
     };
   };
-  function current() { var pp = WS.payPeriod(O.payMode); return WS.fitterPay(pp[0], pp[1]); }
+  function current() { var pp = WS.payPeriod(O.payMode); return WS.fitterPay(pp[0], pp[1], true); }
 
   /* ---------------- the spreadsheet ---------------- */
   WS.payRows = function (p) {
@@ -311,7 +314,7 @@
           : (r.over && !r.answered ? '<span class="muted sm">' + WS.hrs(r.over) + ' past ' + WS.dur(p.ot) + ', not added</span>' : '<span class="muted">-</span>');
         var btn = function (lbl) { return '<button class="btn alt sm" data-fpx="' + r.fitter.id + '">' + lbl + '</button>'; };
         return '<tr data-fprow="' + r.fitter.id + '"><td><b>' + esc(r.fitter.name) + '</b>' +
-          '<div class="muted sm">' + esc(WS.payLabel(r.fitter)) + (r.auto ? ' · ' + WS.dur(r.rules.normal) + ' day, on the rules' : WS.payRulesOf && (WS.state.settings.payRules || {}).on ? ' · <span style="color:var(--warn)">overtime rule not set</span>' : '') + '</div>' +
+          '<div class="muted sm">' + esc(WS.payLabel(r.fitter)) + (r.fitter.payPeriod ? ' · paid ' + (r.fitter.payPeriod === 'month' ? 'monthly' : 'weekly') : '') + (r.auto ? ' · ' + WS.dur(r.rules.normal) + ' day, on the rules' : WS.payRulesOf && (WS.state.settings.payRules || {}).on ? ' · <span style="color:var(--warn)">overtime rule not set</span>' : '') + '</div>' +
           '<div class="only-sm" style="margin-top:6px">' + btn(r.answered ? 'Change extras' : 'Add extras') + '</div></td>' +
           '<td class="num hide-sm">' + (r.days || '<span class="muted">-</span>') + '</td>' +
           '<td class="num">' + (r.hours ? WS.hrs(r.hours) : '<span class="muted">-</span>') +
@@ -485,7 +488,7 @@
     }
     function next() {
       O.closeModal();
-      var np = WS.fitterPay(p.from, p.to);
+      var np = WS.fitterPay(p.from, p.to, p.byPeriod);
       O.render();
       if (single) return;
       if (last) askTo(np); else askExtras(np, i + 1);
@@ -513,7 +516,7 @@
     ['fxOtH', 'fxOtR', 'fxEx'].forEach(function (id) { $(id).oninput = paintSum; });
     if (yes) paintSum();
     var bb = $('fxBack');
-    if (bb) bb.onclick = function () { if (i === 0) O.closeModal(); else askExtras(WS.fitterPay(p.from, p.to), i - 1); };
+    if (bb) bb.onclick = function () { if (i === 0) O.closeModal(); else askExtras(WS.fitterPay(p.from, p.to, p.byPeriod), i - 1); };
   }
 
   /* ---------------- step 3: who gets it ---------------- */
@@ -546,7 +549,7 @@
 
   /* ---------------- step 4: check and send ---------------- */
   function review(p, to) {
-    p = WS.fitterPay(p.from, p.to);
+    p = WS.fitterPay(p.from, p.to, p.byPeriod);
     var t = p.totals, file = WS.payFile(p);
     var body = stepsBar(3) +
       '<div class="muted sm">Fitter pay for</div><div class="b" style="margin-bottom:12px">' + esc(periodLabel(p)) + '</div>' +

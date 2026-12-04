@@ -812,8 +812,9 @@
           '<label class="f"><span class="lb">Unpaid lunch (minutes)</span><input class="in" id="prLunch" type="number" step="5" min="0" value="' + (pr.lunchMins != null ? pr.lunchMins : 30) + '"></label>' +
           '<label class="f"><span class="lb">Lunch comes off on a day over (hours)</span><input class="in" id="prLunchAfter" type="number" step="0.5" min="0" value="' + (pr.lunchAfter != null ? pr.lunchAfter : 6) + '"></label></div>' +
           '<label class="inline" style="gap:8px;margin-bottom:10px;cursor:pointer"><input type="checkbox" id="prSun"' + (pr.sundayAsSat !== false ? ' checked' : '') + '> Sunday hours paid like Saturday</label>' +
-          '<div class="tablewrap"><table class="tbl" id="prTbl"><thead><tr><th>Technician</th><th>On the rules</th><th class="num">Normal day (hours)</th></tr></thead><tbody>' + techs.map(function (f) {
-            return '<tr><td>' + esc(f.name) + '</td><td><input type="checkbox" data-pron="' + esc(f.id) + '"' + (f.onPayRules ? ' checked' : '') + ' style="width:18px;height:18px"></td><td class="num"><input class="in" data-prday="' + esc(f.id) + '" type="number" step="0.5" min="1" max="14" value="' + (+f.dayHours || 8) + '" style="max-width:90px"></td></tr>';
+          '<div class="tablewrap"><table class="tbl" id="prTbl"><thead><tr><th>Technician</th><th>On the rules</th><th class="num">Normal day (hours)</th><th>Paid</th></tr></thead><tbody>' + techs.map(function (f) {
+            return '<tr><td>' + esc(f.name) + '</td><td><input type="checkbox" data-pron="' + esc(f.id) + '"' + (f.onPayRules ? ' checked' : '') + ' style="width:18px;height:18px"></td><td class="num"><input class="in" data-prday="' + esc(f.id) + '" type="number" step="0.5" min="1" max="14" value="' + (+f.dayHours || 8) + '" style="max-width:90px"></td>' +
+              '<td><select class="in" data-prper="' + esc(f.id) + '" style="max-width:130px"><option value="">Not set</option><option value="week"' + (f.payPeriod === 'week' ? ' selected' : '') + '>Weekly</option><option value="month"' + (f.payPeriod === 'month' ? ' selected' : '') + '>Monthly</option></select></td></tr>';
           }).join('') + '</tbody></table></div><button class="btn" id="prSave" style="margin-top:10px">Save the rules</button></div>';
       })() +
 
@@ -955,6 +956,7 @@
       st.payRules = { on: $('prOn').checked, weekendRate: parseFloat($('prWe').value) || 1.25, lunchMins: lm >= 0 ? lm : 30, lunchAfter: la >= 0 ? la : 6, sundayAsSat: $('prSun').checked };
       document.querySelectorAll('[data-pron]').forEach(function (c) { var f = WS.fitter(c.dataset.pron); if (!f) return; if (c.checked) f.onPayRules = true; else delete f.onPayRules; });
       document.querySelectorAll('[data-prday]').forEach(function (i) { var f = WS.fitter(i.dataset.prday), v = parseFloat(i.value); if (f && v >= 1 && v <= 14) f.dayHours = Math.round(v * 2) / 2; });
+      document.querySelectorAll('[data-prper]').forEach(function (i) { var f = WS.fitter(i.dataset.prper); if (!f) return; if (i.value) f.payPeriod = i.value; else delete f.payPeriod; });
       WS.save(); O.render(); WS.toast('Pay rules saved.', 'ok');
     };
     document.querySelectorAll('[name="vnOwn"]').forEach(function (r) { r.onchange = function () { st.ownNumberFirst = r.value; WS.save(); O.render(); WS.toast('Saved.', 'ok'); }; });

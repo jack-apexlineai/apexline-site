@@ -7,16 +7,17 @@
      and the change goes on the sign-off's own log. Anything that still changes the day's figures (however it got there) shows
      as Changed after sign-off against the copy, so it is signed again before pay goes.
    - Fitter pay says how many days of the period are signed, and Send to the accountant asks first when some are not.
-   Who may sign: the owner (Settings can let anyone with Manage users sign too). Kept in signoffs, one record a day. */
+   Who may sign: the owner and anyone with Pay. Kept in signoffs, one record a day. */
 (function () {
   var $ = WS.$, esc = WS.esc, O = WS.O, W = O.WIRE;
   function who() { var u = WS.me && WS.me(); return (u && (u.first ? u.first + (u.last ? ' ' + u.last : '') : u.name)) || 'Office'; }
   function r2(n) { return Math.round((+n || 0) * 100) / 100; }
   function techs() { return (WS.state.settings.fitters || []).filter(function (f) { return !f.inactive && (f.role || '') !== 'Driver' && !f.ownerUnpaid; }); }
 
+  /* who signs off: the owner, and anyone the owner has given Pay */
   WS.canSignOff = function () {
     var u = WS.me && WS.me(); if (!u) return false;
-    return !!(u.owner || (WS.state.settings.signOffBy === 'users' && u.perms && u.perms.users));
+    return !!(u.owner || (u.perms && u.perms.pay));
   };
   WS.signoff = function (d) { return (WS.state.signoffs || []).filter(function (s) { return s.date === d && !s.undone; })[0] || null; };
 
