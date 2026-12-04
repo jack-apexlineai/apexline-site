@@ -949,6 +949,7 @@ WS.fleetFirst = function (v) {
 WS.DEF_PHOTOS_MAX = 100000;   // 4 Dec: no limit (Lily)
 var dpCache = {};
 WS.storePhotoUrl = function (path) {
+  if (/^data:image\//.test(path || '')) return Promise.resolve(path);
   var c = dpCache[path]; if (c && Date.now() - c.at < 240000) return Promise.resolve(c.url);
   if (!(window.NB && NB.sb && NB.sb.storage)) return Promise.resolve('');
   return NB.sb.storage.from('job-docs').createSignedUrl(path, 300).then(function (r) {
@@ -964,7 +965,7 @@ WS.fillStorePhotos = function (root) {
 WS.storePhotoHtml = function (d) { return (d.photos || []).map(function (p) { return '<img class="thumb" data-dpx="' + WS.esc(p.path) + '" alt="defect photo">'; }).join(''); };
 /* a photo as a data URL to the store: resolves with { path } */
 WS.putStorePhoto = function (jobId, dataUrl) {
-  if (!(window.NB && NB.sb && NB.sb.storage)) { var mp = 'mem:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); dpCache[mp] = { url: dataUrl, at: Date.now() + 1e12 }; return Promise.resolve({ path: mp }); }
+  if (!(window.NB && NB.sb && NB.sb.storage)) return Promise.resolve({ path: dataUrl });   // the demo has no file store: the photo itself, so it is still there after a reload
   if (navigator && navigator.onLine === false) return Promise.reject(new Error('signal'));
   var b = atob(String(dataUrl).split(',')[1] || ''), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
   var blob = new Blob([a], { type: 'image/jpeg' });

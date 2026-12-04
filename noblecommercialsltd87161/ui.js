@@ -764,7 +764,15 @@
     if (name) document.title = name;
     var off = function () { document.body.classList.remove('print-modal'); document.title = t0; window.removeEventListener('afterprint', off); };
     window.addEventListener('afterprint', off);
-    window.print();
+    /* photos from the file store load a moment after the sheet opens: the printout and the PDF wait for them (up to 6
+       seconds) so they are on the paper too (4 Dec) */
+    var m = document.querySelector('.mask .modal'), t1 = Date.now();
+    if (WS.fillStorePhotos && m) WS.fillStorePhotos(m);
+    (function go() {
+      var wait = m ? [].slice.call(m.querySelectorAll('img[data-dpx],img[data-dpq]')).filter(function (im) { return !im.complete || !im.getAttribute('src'); }) : [];
+      if (wait.length && Date.now() - t1 < 6000) { setTimeout(go, 150); return; }
+      window.print();
+    })();
   };
   O.closeModal = function () {
     document.body.classList.remove('modal-open');

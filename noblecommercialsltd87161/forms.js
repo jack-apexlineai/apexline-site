@@ -203,18 +203,116 @@ var WS = window.WS || {};
       im.setAttribute('data-dpok', '1');
       WS.storePhotoUrl(im.dataset.dpx).then(function (u) { if (u) { im.src = u; im.style.cursor = 'zoom-in'; im.onclick = function () { window.open(u, '_blank'); }; } else im.alt = 'photo (needs signal)'; });
     });
+    // a photo still waiting on the iPad: this device shows it from its queue; any other device says it is on its way
+    ((root || document).querySelectorAll('img[data-dpq]:not([data-dpok])') || []).forEach(function (im) {
+      im.setAttribute('data-dpok', '1');
+      WS.photoQ.src(im.dataset.dpq).then(function (u) {
+        if (u) { im.src = u; return; }
+        var s = document.createElement('span'); s.className = 'thumb pqwait'; s.textContent = 'Photo on its way from the iPad';
+        s.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;text-align:center;font-size:11px;padding:4px;border:1px dashed var(--line,#ccc);color:var(--muted,#777)';
+        if (im.parentNode) im.parentNode.replaceChild(s, im);
+      });
+    });
   };
-  WS.storePhotoHtml = function (d) { return (d.photos || []).map(function (p) { return '<img class="thumb" data-dpx="' + WS.esc(p.path) + '" alt="defect photo">'; }).join(''); };
-  /* a photo as a data URL to the store: resolves with { path } */
-  WS.putStorePhoto = function (jobId, dataUrl) {
+  WS.storePhotoHtml = function (d) {
+    return (d.photos || []).map(function (p) {
+      if (p && p.path) return '<img class="thumb" data-dpx="' + WS.esc(p.path) + '" alt="defect photo">';
+      if (p && p.q) return '<span class="pqw" style="display:inline-flex;flex-direction:column;align-items:center;gap:2px"><img class="thumb" data-dpq="' + WS.esc(p.q) + '" alt="photo waiting to upload"><small class="muted" style="font-size:10px">Waiting to upload</small></span>';
+      return '';
+    }).join('');
+  };
+  /* a photo as a data URL to the store: resolves with { path }. A path can be given, so a retry lands on the same file */
+  WS.putStorePhoto = function (jobId, dataUrl, path0) {
     if (!(window.NB && NB.sb && NB.sb.storage) || (navigator && navigator.onLine === false)) return Promise.reject(new Error('signal'));
     var b = atob(String(dataUrl).split(',')[1] || ''), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
     var blob = new Blob([a], { type: 'image/jpeg' });
-    var path = 'jobs/' + String(jobId).replace(/[^A-Za-z0-9._-]+/g, '-') + '/photos/p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.jpg';
+    var path = path0 || 'jobs/' + String(jobId).replace(/[^A-Za-z0-9._-]+/g, '-') + '/photos/p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.jpg';
     return NB.sb.storage.from('job-docs').upload(path, blob, { contentType: 'image/jpeg', upsert: false }).then(function (r) {
-      if (r && r.error) throw new Error(r.error.message || 'upload'); dpCache[path] = { url: URL.createObjectURL(blob), at: Date.now() }; return { path: path };
+      // already there: an earlier try went up but the job was not told before the signal went. Same file, so it counts
+      if (r && r.error && !(path0 && /exist|duplicate|409/i.test((r.error.message || '') + ' ' + (r.error.statusCode || r.error.status || '')))) throw new Error(r.error.message || 'upload');
+      dpCache[path] = { url: URL.createObjectURL(blob), at: Date.now() }; return { path: path };
     });
   };
+
+  /* EVERY defect and advisory photo waits in a queue on this device until it is in the file store (Lily 55881, 4 Dec: "we
+     need it to come off so we can add as many photos as we want"). The job gets { q, at, by } at once, so it is never half
+     saved and never grows; the photo itself is kept on the iPad (its own database, so a reload or a flat battery keeps it)
+     and shows "Waiting to upload". It goes up by itself when there is signal (straight away, when signal comes back, every
+     20 seconds and on every start), then the job gets its path. A photo is only taken off the iPad once the job has its
+     path. Photos already on jobs from before keep working as they are. */
+  var PQ_DB = 'noble-photo-queue', pqMem = {};
+  function pqOpen() {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open(PQ_DB, 1);
+      r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains('p')) r.result.createObjectStore('p', { keyPath: 'q' }); };
+      r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); };
+    });
+  }
+  function pqDo(mode, fn) {
+    return pqOpen().then(function (db) {
+      return new Promise(function (res, rej) {
+        var t = db.transaction('p', mode), out, rq = fn(t.objectStore('p'));
+        if (rq) rq.onsuccess = function () { out = rq.result; };
+        t.oncomplete = function () { db.close(); res(out); };
+        t.onerror = t.onabort = function () { db.close(); rej(t.error || new Error('queue')); };
+      });
+    });
+  }
+  function pqMarks(o, q, out) {   // every { q } in the job: the sheet, finished MOT steps and the defect copies on the job
+    if (!o || typeof o !== 'object') return out;
+    if (Array.isArray(o)) { o.forEach(function (x) { pqMarks(x, q, out); }); return out; }
+    if (o.q === q && !o.path && ('at' in o || 'by' in o)) out.push(o);
+    Object.keys(o).forEach(function (k) { var v = o[k]; if (v && typeof v === 'object') pqMarks(v, q, out); });
+    return out;
+  }
+  var flushing = null, pqNext = null, pqTimer = null;
+  WS.photoQ = {
+    /* keep the photo on this device first; resolves with the mark for the job only once it is safely stored */
+    add: function (jobId, dataUrl, by) {
+      var q = 'pq' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      var e = { q: q, jobId: jobId, dataUrl: dataUrl, at: WS.nowStamp ? WS.nowStamp() : new Date().toISOString(), by: by || '' };
+      pqMem[q] = dataUrl;
+      return pqDo('readwrite', function (s) { return s.put(e); }).then(function () { return { q: q, at: e.at, by: e.by }; });
+    },
+    all: function () { return pqDo('readonly', function (s) { return s.getAll(); }).then(function (l) { return l || []; }, function () { return []; }); },
+    src: function (q) {
+      if (pqMem[q]) return Promise.resolve(pqMem[q]);
+      return pqDo('readonly', function (s) { return s.get(q); }).then(function (e) { if (e) pqMem[q] = e.dataUrl; return e ? e.dataUrl : ''; }, function () { return ''; });
+    },
+    count: function () { return WS.photoQ.all().then(function (l) { return l.length; }); },
+    flush: function () {
+      if (flushing) return pqNext || (pqNext = flushing.then(function () { pqNext = null; return WS.photoQ.flush(); }));   // a photo added mid round goes up straight after
+      if (!(window.NB && NB.sb && NB.sb.storage) || (navigator && navigator.onLine === false) || !(WS.state && WS.state.jobs)) return Promise.resolve(0);
+      flushing = WS.photoQ.all().then(function (list) {
+        var done = 0;
+        return list.reduce(function (p, e) {
+          return p.then(function () {
+            var j = WS.job ? WS.job(e.jobId) : null;
+            if (!j) return;   // the job is not on this device yet: next time
+            var marks = pqMarks(j, e.q, []);
+            var path = 'jobs/' + String(e.jobId).replace(/[^A-Za-z0-9._-]+/g, '-') + '/photos/' + e.q + '.jpg';
+            // no mark left on the job (the job already has its path, or the defect was taken off): it still goes to the
+            // store, so a photo is never lost, and the job is not touched
+            return WS.putStorePhoto(e.jobId, e.dataUrl, path).then(function (r) {
+              if (marks.length) { marks.forEach(function (m) { m.path = r.path; }); WS.save(); }
+              return pqDo('readwrite', function (s) { return s['delete'](e.q); }).then(function () {
+                done++;
+                document.querySelectorAll('img[data-dpq="' + e.q + '"]').forEach(function (im) {
+                  var w = im.parentNode; if (w && w.className === 'pqw') { var sm = w.querySelector('small'); if (sm) sm.remove(); }
+                });
+              });
+            }, function () { /* no signal or the store said no: it stays queued for the next try */ });
+          });
+        }, Promise.resolve()).then(function () { return done; });
+      }).then(function (n) { flushing = null; if (WS.photoQ.onChange) WS.photoQ.onChange(); return n; }, function () { flushing = null; return 0; });
+      return flushing;
+    }
+  };
+  if (typeof window !== 'undefined' && window.indexedDB && !pqTimer) {
+    window.addEventListener('online', function () { setTimeout(WS.photoQ.flush, 1500); });
+    pqTimer = setInterval(function () { WS.photoQ.flush(); }, 20000);
+    setTimeout(WS.photoQ.flush, 4000);
+  }
   WS.JOB_PHOTO_LIMIT = 700000;   // a job record stays well under the 1MB the live feed carries (2 Dec): photos stop at 700KB a job
   WS.isTrailer = function (v) {
     if (!v) return false;

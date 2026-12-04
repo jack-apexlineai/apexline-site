@@ -2118,21 +2118,18 @@
       inp.onchange = function () {
         var x = defAt(i, inp.dataset.dph);
         readPhoto(inp.files[0], function (url) {
-          /* no limit on photos (Lily, 4 Dec: "we need it to come off so we can add as many photos as we want"). With signal every
-             photo goes to Noble's own file store and the job keeps only where it is, so a job never grows. With no signal the
-             photo is kept on the job itself as before, while the job has room; past that it asks for signal and nothing is lost. */
+          /* no limit on photos (Lily, 4 Dec 55881: "we need it to come off so we can add as many photos as we want"). Every
+             photo is kept on this iPad first (WS.photoQ), the job gets only a mark, and the photo goes to Noble's file store
+             by itself, now if there is signal or as soon as there is. A job never grows, and nothing is lost with no signal. */
           var what = (x.it.state === 'A' ? 'Advisory' : 'Defect') + ' photo added: ' + x.it.name + (x.k ? ' (defect ' + (x.k + 1) + ')' : '');
-          var lab = inp.parentElement, was = lab && lab.firstChild ? lab.firstChild.textContent : '';
-          var fits = JSON.stringify(j).length - String(x.d.photo || '').length + url.length <= WS.JOB_PHOTO_LIMIT;
-          if (lab && lab.firstChild) lab.firstChild.textContent = 'Saving the photo';
-          WS.putStorePhoto(j.id, url).then(function (r) {
-            x.d.photos = (x.d.photos || []).concat([{ path: r.path, at: clockStamp(), by: me.name }]);
+          WS.photoQ.add(j.id, url, me.name).then(function (m) {
+            x.d.photos = (x.d.photos || []).concat([m]);
             syncSheetJob(j); save(what); render();
-          }, function () {
-            if (lab && lab.firstChild) lab.firstChild.textContent = was;
-            if (fits && !x.d.photo) { x.d.photo = url; syncSheetJob(j); save(what); render(); return; }   // never over the top of one already there
-            WS.toast('No signal just now. Photos go to your file store, so take this one again when there is signal.', 'bad');
-          });
+            WS.photoQ.flush().then(function () {
+              WS.photoQ.src(m.q);   // keeps it showing here
+              if (!m.path) WS.toast('Photo saved on this iPad. It uploads by itself when there is signal.', 'ok');
+            });
+          }, function () { WS.toast('That photo could not be kept on this iPad. Take it again.', 'bad'); });
         });
       };
     });
