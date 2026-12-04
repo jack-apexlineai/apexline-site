@@ -448,7 +448,7 @@
   function readyText(u, o) {
     return 'Hi ' + (String(o.contact || '').split(' ')[0] || 'there') + ',\n\n' + unitReg(u) + ' is ready for collection.\n\nThanks,\n' + (WS.shortName ? WS.shortName(WS.state.settings.name) : WS.state.settings.name || '');
   }
-  /* Tell them it is ready. George, 4 Dec (55839): "we'd like it so we could either type a phone number in or an email address
+  /* Tell them it is ready. A customer, 4 Dec: "we'd like it so we could either type a phone number in or an email address
      in, or there'd be a drop down of our customers so we can select it, and it can send a message or an email". The job's
      customer comes up first; pick another customer, or type a number or email. Call rings it; Message them opens the ready
      message in your own email or WhatsApp. A number or email typed for a customer with none can be kept on their record. */

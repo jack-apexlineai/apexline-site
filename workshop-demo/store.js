@@ -963,7 +963,7 @@ WS.fleetFirst = function (v) {
 };
   /* more than one photo on a defect: the first stays on the job; every other one goes to the file store and the job keeps
    only where it is. The demo has no file store, so here they are kept in memory for the visit. */
-WS.DEF_PHOTOS_MAX = 100000;   // 4 Dec: no limit (Lily)
+WS.DEF_PHOTOS_MAX = 100000;   // 4 Dec: no limit (a customer asked)
 var dpCache = {};
 WS.storePhotoUrl = function (path) {
   if (/^data:image\//.test(path || '')) return Promise.resolve(path);

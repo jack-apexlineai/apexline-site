@@ -2115,8 +2115,8 @@
       inp.onchange = function () {
         var x = defAt(i, inp.dataset.dph);
         readPhoto(inp.files[0], function (url) {
-          /* no limit on photos (Lily, 4 Dec: "we need it to come off so we can add as many photos as we want"). With signal every
-             photo goes to Noble's own file store and the job keeps only where it is, so a job never grows. With no signal the
+          /* no limit on photos (a customer, 4 Dec: "we need it to come off so we can add as many photos as we want"). With signal every
+             photo goes to the workshop's own file store and the job keeps only where it is, so a job never grows. With no signal the
              photo is kept on the job itself as before, while the job has room; past that it asks for signal and nothing is lost. */
           var what = (x.it.state === 'A' ? 'Advisory' : 'Defect') + ' photo added: ' + x.it.name + (x.k ? ' (defect ' + (x.k + 1) + ')' : '');
           var lab = inp.parentElement, was = lab && lab.firstChild ? lab.firstChild.textContent : '';

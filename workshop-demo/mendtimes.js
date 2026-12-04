@@ -28,7 +28,7 @@
   function ms(t) { return t ? WS.parse(t).getTime() : NaN; }
   function hm(t) { t = String(t || ''); return t.length === 5 ? t : t.slice(11, 16); }   // a stamp, or a time already typed
   function dmy(t) { return t ? WS.dateShort(String(t).slice(0, 10)) : ''; }
-  /* clocked off not after clocked on: say what was typed (Danielle, 4 Dec: on a Mac set to 12 hour time, 4:30 typed
+  /* clocked off not after clocked on: say what was typed (a customer, 4 Dec: on a Mac set to 12 hour time, 4:30 typed
      for clocking off goes in as 04:30 AM). Never moved to PM by itself, as this is pay: the office picks PM or types 16:30. */
   function offBefore(on, off) {
     var t = function (s) { return String(s).slice(11, 16); }, dd = String(on).slice(0, 10) !== String(off).slice(0, 10);

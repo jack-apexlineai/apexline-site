@@ -1081,7 +1081,7 @@
       var oldDay = +st.dayHours || 8;
       st.dayHours = parseFloat($('sHours').value) || 8;
       st.overtimeAfter = parseFloat($('sOt').value) || 8;
-      st.fitters.forEach(function (f) { if (!(+f.dayHours) || +f.dayHours === oldDay) f.dayHours = st.dayHours; });   // a technician with his own normal day (Vilma's 10) keeps it
+      st.fitters.forEach(function (f) { if (!(+f.dayHours) || +f.dayHours === oldDay) f.dayHours = st.dayHours; });   // a technician with his own normal day (a 10 hour day, say) keeps it
       WS.save(); O.render();
       WS.toast('Rates saved.', 'ok');
       if (newRate !== oldRate && O.offerRateMove) O.offerRateMove(oldRate, newRate);

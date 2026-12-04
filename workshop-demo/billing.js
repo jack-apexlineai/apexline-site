@@ -77,7 +77,7 @@
     return (WS.state.stock || []).filter(function (s) { return no && String(s.partNo || '').toLowerCase() === no; })[0] ||
       (WS.state.stock || []).filter(function (s) { return nm && String(s.name || '').toLowerCase() === nm; })[0] || null;
   }
-  /* what the technician wrote they did (George, 4 Dec: "basic labour line on invoice, and nothing from the write up from the
+  /* what the technician wrote they did (a customer, 4 Dec: "basic labour line on invoice, and nothing from the write up from the
      technician"). Each labour line is the defect or job item, then what was done, then hours x rate. The write up comes from
      the defect's own Done note, the work written up on the job card, or the Rectification notes. "Rectified (on the sheet)"
      is not a write up. Where there is none, the line stays as it was. */
