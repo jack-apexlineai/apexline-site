@@ -134,7 +134,7 @@
 
   /* ---------- placing an order ---------- */
   var SVCS = ['skip', 'grab', 'muck', 'aggregates', 'concrete', 'welfare', 'container', 'toilet'];
-  var SIZES = [4, 6, 8, 10, 12, 14, 16, 20, 40];
+  var SIZES = [4, 6, 8, 10, 12, 14, 16, 20, 30, 35, 40];
   var QTY = { grab: ['Loads', 1], muck: ['Loads', 1], aggregates: ['Loads', 1], bags: ['Bulk bags', 6], welfare: ['Weeks', 4], container: ['Weeks', 4], toilet: ['Weeks', 4], fencing: ['Panels', 40], sweeper: ['Hours', 4], concrete: ['Cubic metres', 6], plant: ['Weeks', 1] };
   var TIMES = ['Any time', '7 to 8:30', '8 to 12', '12 to 4'];
   /* what goes in the skip. Soil, rubble or concrete in anything over 8 yards is too heavy to lift, so it warns */
@@ -154,8 +154,9 @@
     if (d.svc === 'fencing') { it.panels = n; it.weeks = 4; }
     if (d.svc === 'sweeper') it.hours = n;
     if (d.svc === 'concrete') { it.m3 = n; it.mix = d.mix || 'C25'; it.ctype = d.ctype || 'readymix'; it.pump = !!d.pump; }
-    if (d.svc === 'aggregates') { it.prod = d.prod || 't1'; it.aform = d.aform || 'loose'; }
+    if (d.svc === 'aggregates') { it.prod = d.prod || 't1'; it.aform = d.aform || 'loose'; if (d.prod === 'other' && d.pname) it.pname = d.pname; }
     if (d.svc === 'container') it.ft = 20;
+    if (d.svc === 'grab') { if (d.half) it.half = true; if (d.mat) it.mat = d.mat; }
     return it;
   }
   function descOf(it) { return cap(CS.itemText(it).replace(/^(an|a) /i, '')); }
@@ -247,10 +248,10 @@
       (O.svc === 'skip' ? '<div class="field"><label>Size</label><div class="chips">' + SIZES.map(function (z) { return pk('ordSize', z, O.size === z, z + ' yd'); }).join('') + '</div></div>' +
         ''
         : (O.svc === 'aggregates' ? '<div class="field"><label>Product</label><div class="chips">' + Object.keys(CS.AGG).map(function (k) { return pk('ordProd', k, (O.prod || 't1') === k, h(CS.AGG[k][0])); }).join('') + '</div></div>' +
-            '<div class="field"><label>How it comes</label><div class="chips">' + pk('ordAform', 'loose', (O.aform || 'loose') === 'loose', 'Loose, 20t tipper load') + pk('ordAform', 'bags', O.aform === 'bags', 'Bulk bags, crane offload') + '</div></div>' : '') +
+            '<div class="field"><label>How it comes</label><div class="chips">' + pk('ordAform', 'loose', (O.aform || 'loose') === 'loose', 'Loose, 20t tipper load') + pk('ordAform', 'bags', O.aform === 'bags', 'Bulk bags, crane offload') + pk('ordAform', 'tonnes', O.aform === 'tonnes', 'By the tonne') + '</div></div>' : '') +
           (O.svc === 'concrete' ? '<div class="field"><label>Mix</label><div class="chips">' + Object.keys(CS.MIX).map(function (k) { return pk('ordMix', k, (O.mix || 'C25') === k, k); }).join('') + '</div></div>' +
             '<div class="field"><label>How it comes</label><div class="chips">' + pk('ordCtype', 'readymix', (O.ctype || 'readymix') === 'readymix', 'Readymix drum') + pk('ordCtype', 'volumetric', O.ctype === 'volumetric', 'Volumetric, mixed on site') + pk('ordPump', '1', !!O.pump, 'Pump needed') + '</div></div>' : '') +
-          '<div class="field" style="max-width:220px"><label for="ordQty">' + (O.svc === 'aggregates' ? (O.aform === 'bags' ? 'Bulk bags' : 'Loads (20 tonnes each)') : q2[0]) + '</label><input id="ordQty" inputmode="numeric" value="' + h(O.qty || q2[1]) + '"></div>') +
+          '<div class="field" style="max-width:220px"><label for="ordQty">' + (O.svc === 'aggregates' ? (O.aform === 'bags' ? 'Bulk bags' : O.aform === 'tonnes' ? 'Tonnes' : 'Loads (20 tonnes each)') : q2[0]) + '</label><input id="ordQty" inputmode="numeric" value="' + h(O.qty || q2[1]) + '"></div>') +
       (wasteSvc(O.svc) ? '<div class="field"><label>Waste stream</label><div class="chips">' + MATS.map(function (m) { return pk('ordMat', m, O.mat === m, h(m)); }).join('') + '</div>' + (O.mat ? '<small class="muted" style="display:block;margin-top:6px">EWC ' + EWC[O.mat] + ', goes on the order, the supplier\'s booking and the waste transfer note</small>' : '') + heavyWarn() + '</div>' : '') +
       dayField() +
       '<div class="field"><label>Time on site</label><div class="chips">' + TIMES.map(function (t) { return pk('ordTime', t, O.time === t, t); }).join('') + pk('ordTime', '__custom', O.timeC, 'Custom time') + '</div>' +
@@ -309,7 +310,7 @@
       s.customers.push(c); O.site = 0;
     }
     var other = O.site === 'other', id = CS.nextId('job', 'ECO-'), su = r.pick.sup, it = r.it;
-    var j = { id: id, cust: c.id, site: other ? null : Number(O.site), siteName: other ? (fullAddr() || r.pc.toUpperCase()) : null, pc: other ? r.pc.toUpperCase() : null, addr: other ? fullAddr() : '', svc: it.svc, size: it.size, qty: it.qty || 1, weeks: it.weeks, panels: it.panels, ft: it.ft, m3: it.m3, mix: it.mix, ctype: it.ctype, pump: it.pump, prod: it.prod, aform: it.aform, hours: it.hours,
+    var j = { id: id, cust: c.id, site: other ? null : Number(O.site), siteName: other ? (fullAddr() || r.pc.toUpperCase()) : null, pc: other ? r.pc.toUpperCase() : null, addr: other ? fullAddr() : '', svc: it.svc, size: it.size, qty: it.qty || 1, weeks: it.weeks, panels: it.panels, ft: it.ft, m3: it.m3, mix: it.mix, ctype: it.ctype, pump: it.pump, prod: it.prod, aform: it.aform, hours: it.hours, half: it.half || undefined, pname: it.pname || undefined,
       sup: su.id, cost: r.cost, sell: r.sell, status: 'booked', day: O.day, bookedAt: Date.now(), wtn: /skip|grab|muck/.test(it.svc) ? 'pending' : null, owner: 'ben', log: [],
       contact: { name: O.cname || c.contact, phone: O.cphone || c.phone }, note: [O.mat && wasteSvc(it.svc) ? O.mat + ' (EWC ' + EWC[O.mat] + ')' : '', O.note].filter(Boolean).join('. '), eta: O.time === 'Any time' ? null : O.time };
     if (O.mat && wasteSvc(it.svc)) j.mat = O.mat;

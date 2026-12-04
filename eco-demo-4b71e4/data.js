@@ -17,18 +17,18 @@
   };
 
   /* Eco-Cycle work through partners all over the country. Every partner here is made up. */
-  var NW_SKIP = { 4: 150, 6: 180, 8: 205, 10: 240, 12: 265, 14: 290, 16: 315, 20: 420, 40: 560 };
+  var NW_SKIP = { 4: 150, 6: 180, 8: 205, 10: 240, 12: 265, 14: 290, 16: 315, 20: 420, 30: 495, 35: 530, 40: 560 };
   var SUPPLIERS = [
     { id: 's1', recov: 94, hireDays: 14, weekRate: 25, name: 'Mersey Valley Skips', contact: 'Sarah', phone: '07700 900141', base: 'Warrington', services: ['skip'],
       areas: ['WA', 'L', 'PR', 'WN', 'CH'], rates: { skip: NW_SKIP },
       resp: 14, onTime: 97, wtn: 99, jobs: 61, cbdu: 'CBDU418027', licExp: 640, preferred: true },
     { id: 's13', pref: 'email', recov: 88, hireDays: 28, weekRate: 25, name: 'Brookvale Skip Hire', contact: 'Gav', phone: '07700 900162', base: 'Stoke-on-Trent', services: ['skip'],
       areas: ['WA', 'CW', 'ST', 'B', 'WS', 'CV'],
-      rates: { skip: { 4: 145, 6: 172, 8: 195, 10: 232, 12: 255, 14: 280, 16: 305, 20: 410, 40: 545 } },
+      rates: { skip: { 4: 145, 6: 172, 8: 195, 10: 232, 12: 255, 14: 280, 16: 305, 20: 410, 30: 480, 35: 515, 40: 545 } },
       resp: 35, onTime: 91, wtn: 84, jobs: 38, cbdu: 'CBDU377415', licExp: 38 },
     { id: 's3', pref: 'email', recov: 86, hireDays: 28, weekRate: 25, name: 'Yarebank Waste', contact: 'Martin', phone: '07700 900118', base: 'Norwich', services: ['skip'],
       areas: ['NR', 'IP', 'PE'],
-      rates: { skip: { 4: 155, 6: 185, 8: 210, 10: 245, 12: 270, 14: 295, 16: 320, 20: 430, 40: 575 } },
+      rates: { skip: { 4: 155, 6: 185, 8: 210, 10: 245, 12: 270, 14: 295, 16: 320, 20: 430, 30: 505, 35: 540, 40: 575 } },
       resp: 41, onTime: 88, wtn: 81, jobs: 44, cbdu: 'CBDU402891', licExp: 410 },
     { id: 's2', recov: 97, hireDays: 14, weekRate: 25, name: 'Northway Grab and Haulage', contact: 'Dean', phone: '07700 900127', base: 'Wigan', services: ['grab', 'muck', 'aggregates'],
       areas: ['WA', 'WN', 'L', 'M', 'PR', 'CH', 'LS', 'WF', 'NR', 'PE'], rates: { grab: 275, muck: 320, aggregates: 360 },
@@ -62,17 +62,17 @@
       resp: 52, onTime: 89, wtn: 86, jobs: 8, cbdu: 'CBDU412360', licExp: 21 },
     /* Yorkshire, so a Leeds quote has two partners to choose between */
     { id: 's14', recov: 93, hireDays: 14, weekRate: 25, name: 'Aireside Skips', contact: 'Nina', phone: '07700 900146', base: 'Leeds', services: ['skip'],
-      areas: ['LS', 'WF', 'BD', 'HD', 'HG'], rates: { skip: { 4: 160, 6: 192, 8: 220, 10: 255, 12: 280, 14: 305, 16: 330, 20: 440, 40: 580 } },
+      areas: ['LS', 'WF', 'BD', 'HD', 'HG'], rates: { skip: { 4: 160, 6: 192, 8: 220, 10: 255, 12: 280, 14: 305, 16: 330, 20: 440, 30: 515, 35: 550, 40: 580 } },
       resp: 16, onTime: 97, wtn: 96, jobs: 31, cbdu: 'CBDU377214', licExp: 510 },
     { id: 's15', recov: 90, hireDays: 14, weekRate: 25, name: 'Calderway Grab and Skip', contact: 'Dean', phone: '07700 900152', base: 'Wakefield', services: ['skip', 'grab', 'muck'],
       areas: ['LS', 'WF', 'HD', 'S'], rates: { skip: { 4: 168, 6: 198, 8: 228, 10: 262, 12: 290, 14: 318, 16: 345 }, grab: 295, muck: 345 },
       resp: 41, onTime: 90, wtn: 88, jobs: 7, cbdu: 'CBDU390566', licExp: 365 },
     /* two that are not good: slow to confirm, often late, dear. They show in red and amber so the good ones stand out */
     { id: 's16', pref: 'email', recov: 70, hireDays: 14, weekRate: 35, name: 'Redgate Skip and Grab', contact: 'Terry', phone: '07700 900196', base: 'St Helens', services: ['skip', 'grab'],
-      areas: ['WA', 'L', 'WN', 'PR'], rates: { skip: { 4: 185, 6: 220, 8: 250, 10: 290, 12: 320, 14: 350, 16: 380, 20: 495, 40: 640 }, grab: 340 },
+      areas: ['WA', 'L', 'WN', 'PR'], rates: { skip: { 4: 185, 6: 220, 8: 250, 10: 290, 12: 320, 14: 350, 16: 380, 20: 495, 30: 570, 35: 605, 40: 640 }, grab: 340 },
       resp: 240, onTime: 32, wtn: 41, jobs: 6, cbdu: 'CBDU412688', licExp: 120 },
     { id: 's17', pref: 'email', recov: 84, hireDays: 14, weekRate: 30, name: 'Marshside Waste Services', contact: 'Mick', phone: '07700 900203', base: 'Runcorn', services: ['skip', 'muck'],
-      areas: ['WA', 'L', 'CH'], rates: { skip: { 4: 200, 6: 235, 8: 265, 10: 300, 12: 330, 14: 360, 16: 390, 20: 500, 40: 650 }, muck: 395 },
+      areas: ['WA', 'L', 'CH'], rates: { skip: { 4: 200, 6: 235, 8: 265, 10: 300, 12: 330, 14: 360, 16: 390, 20: 500, 30: 580, 35: 615, 40: 650 }, muck: 395 },
       resp: 95, onTime: 78, wtn: 76, jobs: 14, cbdu: 'CBDU397215', licExp: 260 }
   ];
 

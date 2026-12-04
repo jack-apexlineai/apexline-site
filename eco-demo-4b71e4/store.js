@@ -145,6 +145,8 @@
     if (j.svc === 'fencing') return (j.panels || '') + ' Heras panels' + (j.weeks ? ', ' + j.weeks + ' weeks' : '');
     if (j.svc === 'sweeper') return 'Road sweeper' + (j.hours ? ', ' + j.hours + ' hours' : '');
     if (j.svc === 'concrete') return (j.m3 || '') + 'm3 ' + String(j.mix || 'C25').replace(/ concrete$/i, '') + ' ' + (j.ctype === 'volumetric' ? 'volumetric' : 'readymix') + (j.pump ? ', pump' : '');
+    if (j.svc === 'aggregates' && j.aform === 'tonnes') return CS.aggName(j) + ', ' + (j.qty || 1) + ' tonne' + ((j.qty || 1) > 1 ? 's' : '');
+    if (j.svc === 'grab' && j.half) return sv.name + ', ' + (j.qty > 1 ? j.qty + ' half loads' : 'half load');
     if (j.svc === 'aggregates') return CS.aggName(j) + (j.aform === 'bags' ? ', ' + (j.qty || 1) + ' bulk bag' + ((j.qty || 1) > 1 ? 's' : '') : ', ' + ((j.qty || 1) > 1 ? j.qty + ' x 20t loads' : '20t load'));
     if (j.svc === 'grab' || j.svc === 'muck') return sv.name + (j.qty > 1 ? ', ' + j.qty + ' loads' : '');
     return sv.name;
@@ -163,10 +165,14 @@
 
   /* ---------- aggregates and concrete: what Eco-Cycle sells by the tonne, the bag and the cube ---------- */
   /* product -> name, price against the partner's Type 1 load rate. Loose loads are 20 tonnes on an 8-wheeler; a bulk bag is about 850kg, crane offloaded. */
-  CS.AGG = { t1: ['Type 1 MOT', 1], rt1: ['Recycled Type 1', 0.78], sh20: ['20mm shingle', 1.12], sh10: ['10mm shingle', 1.16], sharp: ['Sharp sand', 1.06], build: ['Building sand', 1.02], ballast: ['All-in ballast', 1.03], top: ['Screened topsoil', 1.22], scal: ['Scalpings', 0.86] };
+  CS.AGG = { t1: ['Type 1 MOT', 1], rt1: ['Recycled Type 1', 0.78], sh20: ['20mm shingle', 1.12], sh10: ['10mm shingle', 1.16], sharp: ['Sharp sand', 1.06], build: ['Building sand', 1.02], ballast: ['All-in ballast', 1.03], top: ['Screened topsoil', 1.22], scal: ['Scalpings', 0.86],
+    s40: ['40mm clean stone', 1.08], pea: ['Pea gravel', 1.18], c6f2: ['6F2 crushed concrete', 0.8], grit: ['Grit sand', 1.1] };
+  /* grab loads: inert (soil, concrete) is the partner's base rate, mixed and green cost more to tip; a half load is about two thirds of a full one */
+  CS.GRABMAT = { 'Soil and stones': 1, 'Concrete and rubble': 1, 'Mixed general': 1.3, 'Green waste': 1.15 };
+  CS.HALF = 0.65;
   CS.MIX = { C20: 0.96, C25: 1, C30: 1.05, C35: 1.1, GEN1: 0.94, ST2: 0.97, RC32: 1.07 };
   CS.PUMP = { cost: 320, sell: 395 };
-  CS.aggName = function (it) { return (CS.AGG[it.prod] || CS.AGG.t1)[0]; };
+  CS.aggName = function (it) { if (it.prod === 'other' && String(it.pname || '').trim()) return String(it.pname).trim(); return (CS.AGG[it.prod] || CS.AGG.t1)[0]; };
   /* ---------- pricing ---------- */
   CS.cost = function (sup, it) {
     var r = sup.rates[it.svc]; if (r == null) return null;
@@ -177,8 +183,9 @@
         var pick = sizes.filter(function (x) { return x >= size; })[0] || sizes[sizes.length - 1];
         return r[pick] * q;
       }
-      case 'aggregates': { var am = (CS.AGG[it.prod] || CS.AGG.t1)[1]; return it.aform === 'bags' ? Math.round(r * 0.15 * am) * q : Math.round(r * am) * q; }
-      case 'grab': case 'muck': return r * q;
+      case 'aggregates': { var am = (CS.AGG[it.prod] || CS.AGG.t1)[1]; return it.aform === 'bags' ? Math.round(r * 0.15 * am) * q : it.aform === 'tonnes' ? Math.round(r * am / 20 * q) : Math.round(r * am) * q; }
+      case 'grab': return Math.round(r * (it.half ? CS.HALF : 1) * (CS.GRABMAT[it.mat] || 1)) * q;
+      case 'muck': return r * q;
       case 'welfare': case 'toilet': case 'plant': case 'container': return (r.week * (it.weeks || 1) + r.del) * q;
       case 'fencing': return Math.round(r.week * (it.panels || 20) * (it.weeks || 1) + r.del);
       case 'sweeper': return r.hour * Math.max(it.hours || r.min, r.min);
@@ -324,7 +331,7 @@
   CS.itemText = function (it) {
     switch (it.svc) {
       case 'skip': return (it.qty > 1 ? it.qty + ' x ' : ([8, 11, 18].indexOf(it.size) >= 0 ? 'an ' : 'a ')) + (it.size >= 20 ? it.size + ' yard RoRo' : it.size + ' yard skip') + (it.qty > 1 ? 's' : '') + (it.waitLoad ? ' (wait and load)' : '');
-      case 'grab': return (it.qty > 1 ? it.qty + ' grab loads' : 'a grab lorry');
+      case 'grab': return it.half ? (it.qty > 1 ? it.qty + ' half grab loads' : 'a half grab load') : (it.qty > 1 ? it.qty + ' grab loads' : 'a grab lorry');
       case 'muck': return (it.qty > 1 ? it.qty + ' loads of muck away' : 'a load of muck away');
       case 'welfare': return (it.qty > 1 ? it.qty + ' welfare units' : 'a welfare unit') + ' for ' + it.weeks + ' weeks';
       case 'toilet': return (it.qty > 1 ? it.qty + ' site toilets' : 'a site toilet') + ' for ' + it.weeks + ' weeks';
@@ -332,7 +339,8 @@
       case 'fencing': return it.panels + ' Heras panels for ' + it.weeks + ' weeks';
       case 'sweeper': return 'a road sweeper for ' + it.hours + ' hours';
       case 'concrete': return it.m3 + 'm3 of ' + String(it.mix || 'C25').replace(/ concrete$/i, '') + ' ' + (it.ctype === 'volumetric' ? 'volumetric' : 'readymix') + (it.pump ? ' with a pump' : '');
-      case 'aggregates': return (it.aform === 'bags' ? (it.qty > 1 ? it.qty + ' bulk bags' : 'a bulk bag') : (it.qty > 1 ? it.qty + ' x 20t loads' : 'a 20t load')) + ' of ' + CS.aggName(it);
+      case 'aggregates': if (it.aform === 'tonnes') return (it.qty || 1) + ' tonne' + ((it.qty || 1) > 1 ? 's' : '') + ' of ' + CS.aggName(it);
+        return (it.aform === 'bags' ? (it.qty > 1 ? it.qty + ' bulk bags' : 'a bulk bag') : (it.qty > 1 ? it.qty + ' x 20t loads' : 'a 20t load')) + ' of ' + CS.aggName(it);
       case 'plant': return 'a 1.5t mini digger for ' + it.weeks + ' week' + (it.weeks > 1 ? 's' : '');
     }
     return CS.svc(it.svc).name;
