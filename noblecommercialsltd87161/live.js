@@ -251,9 +251,29 @@
     NB.outbox.push(op); pending[k] = op;
   }
 
+  /* A list kept on this device in the wrong shape is built again from the database's copy on this device (5 Dec, Aaron's
+     iPad: a device that was on an older version when "devices" and "signoffs" became lists kept a single record where the
+     list should be. After its update every Save threw in the compare below, so nothing it changed was queued or sent, and
+     nothing told anyone). The compare then runs as normal and sends what that device still holds unsent. */
+  NB.fixLists = function () {
+    var s = WS.state, hit = false;
+    if (!s) return false;
+    PER.forEach(function (c) {
+      if (s[c] == null || Array.isArray(s[c])) return;
+      var b = NB.base[c] || {}, arr = [];
+      Object.keys(b).forEach(function (id) {
+        if (id === '_' || typeof b[id] !== 'string') return;
+        try { var d = JSON.parse(b[id]); if (isObj(d)) { if (d.id == null) d.id = id; arr.push(d); } } catch (e) { }
+      });
+      s[c] = sortList(c, arr); hit = true;
+      console.warn('list put right', c, arr.length);
+    });
+    return hit;
+  };
   /* compare the screens' state with what the database has, queue the difference */
   NB.diff = function () {
     if (!WS.state || !NB.me) return 0;
+    NB.fixLists();
     var now = new Date().toISOString(), n = 0, seq = Date.now();
     PER.forEach(function (c) { (WS.state[c] || []).forEach(function (it, i) { if (it && it._seq == null) it._seq = seq + i / 1000; }); });
     var cur = split(WS.state);
@@ -495,7 +515,7 @@
     }
     if (PER.indexOf(c) >= 0) {
       if (s[c] == null) s[c] = [];
-      if (!Array.isArray(s[c])) { console.error('not a list', c); return; }   // 5 Dec: "arr.push is not a function" on a devices row
+      if (!Array.isArray(s[c])) { NB.fixLists(); if (!Array.isArray(s[c])) { console.error('not a list', c); return; } }   // 5 Dec: "arr.push is not a function" on a devices row
       var arr = s[c], at = -1;
       for (var i = 0; i < arr.length; i++) if (String(arr[i].id) === id) { at = i; break; }
       if (!data) { if (at >= 0) arr.splice(at, 1); return; }
@@ -944,6 +964,7 @@
 
     function open(fresh) {
       NB.fresh = fresh;
+      if (NB.fixLists()) kset('state', WS.state);   // a list in the wrong shape from an older version (5 Dec)
       if (NB.payPurge()) { kset('state', WS.state); saveQueue(); }
       WS.ME = NB.me.username;
       try { sessionStorage.setItem('noble:who', NB.me.username); } catch (e) { }
