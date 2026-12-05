@@ -132,7 +132,7 @@ WS.hoursTaken = function (job, upToNow) {
   return t;
 };
 WS.hoursOn = function (job, upToNow) { return WS.hoursTaken(job, upToNow); };
-/* finished early (4 Dec call, George: "Done in 15 minutes, book time is 1 hour. Complete the hour?"). The answer is kept on
+/* finished early (a workshop asked: "Done in 15 minutes, book time is 1 hour. Complete the hour?"). The answer is kept on
    the job (j.finishEarly = { ans: 'yes' or 'no', book, taken, by, at }), never as a frozen figure on a clock. Billing only
    (the quote, Pass QC, the invoice, the job card's billed line) uses WS.hoursBilled: with a yes it is the book time or the
    time really on the job, whichever is more, worked out each time it is billed, so later rectification or another
