@@ -190,7 +190,12 @@
     $('shPick').onchange = function () { O.sheetPick = this.value; O.render(); setTimeout(function () { $('shCard') && $('shCard').scrollIntoView(); }, 30); };
     if (!canEdit()) return;
     function cur() { return ensureOwnForms().filter(function (x) { return x.id === O.sheetPick; })[0]; }
-    $('shSave').onclick = function () { var f = cur(); readSheet(f); WS.FORMS = st().forms; saved(f.name + ' saved. New sheets use it from now on.'); };
+    /* a Save with nothing changed changes nothing (call-batch-3 sweep: on a copy that never saved a sheet it wrote the whole
+       standard list into Settings) */
+    $('shSave').onclick = function () {
+      if (!O.anyTouched($('shCard'), '#shName,#shBrake,#shTorque,#shTyre,#shKind,[data-shsec],[data-shitems]')) { WS.toast('Nothing changed.', 'ok'); return; }
+      var f = cur(); readSheet(f); WS.FORMS = st().forms; saved(f.name + ' saved. New sheets use it from now on.');
+    };
     $('shAddSec').onclick = function () { var f = cur(); readSheet(f); f.sections.push({ id: WS.uid('s'), name: 'New section', items: ['New check'] }); WS.FORMS = st().forms; saved(); };
     document.querySelectorAll('[data-shrm]').forEach(function (b) {
       b.onclick = function () { var f = cur(); if (!confirm('Remove this section from ' + f.name + '?')) return; readSheet(f); f.sections.splice(+b.dataset.shrm, 1); WS.FORMS = st().forms; saved('Section removed.'); };
@@ -355,13 +360,20 @@
   WS.quoteJob = function (job) { return WS.oohApply(job, quote0(job)); };
 
   /* ---------------------------------------------------------------- pay rules */
+  /* what the bank holiday rate is set to now, in words, under its box (5 Dec: George's says 1.5, the call said time and a
+     quarter; the workshop changes it, we never do). Unset: the weekend rate, as the pay rules use it. */
+  function rateWords(x) { return x === 1.25 ? 'time and a quarter' : x === 1.5 ? 'time and a half' : x === 2 ? 'double time' : x === 1 ? 'the normal rate' : x + ' times the normal rate'; }
+  function bankNow(s) {
+    var set = +s.bankHolidayRate > 0, x = set ? +s.bankHolidayRate : +((s.payRules || {}).weekendRate) || 1.25;
+    return '<span class="hint" id="pyBhNow" style="display:block;margin-top:4px">Set now: ' + esc(String(x)) + ', ' + esc(rateWords(x)) + (set ? '' : ' (not set, so the weekend rate)') + '. Time and a quarter is 1.25.</span>';
+  }
   function payCard() {
     var s = st();
     return '<div class="card" id="pyCard"><div class="ch"><h2>Pay rules</h2></div>' +
       '<div class="hint" style="margin-bottom:12px">Used by Fitter pay and Profit per fitter. Each fitter\'s own rate and overtime rate are on Money, Fitter and staff pay.</div>' +
       '<div class="row"><label class="f"><span class="lb">Overtime after (hours a day)</span><input class="in" id="pyAfter" type="number" step="0.5" value="' + (s.overtimeAfter || 8) + '"' + ro() + '></label>' +
       '<label class="f"><span class="lb">Overtime times normal rate (when a fitter has no overtime rate)</span><input class="in" id="pyX" type="number" step="0.05" value="' + (s.overtimeRate || 1.25) + '"' + ro() + '></label>' +
-      '<label class="f"><span class="lb">Bank holiday worked (not booked off), times normal rate</span><input class="in" id="pyBh" type="number" step="0.05" value="' + (s.bankHolidayRate || 1.5) + '"' + ro() + '></label>' +
+      '<label class="f"><span class="lb">Bank holiday worked (not booked off), times normal rate</span><input class="in" id="pyBh" type="number" step="0.05" value="' + (s.bankHolidayRate || 1.5) + '"' + ro() + '>' + bankNow(s) + '</label>' +
       '<label class="f"><span class="lb">Holiday days a year (including bank holidays)</span><input class="in" id="pyHol" type="number" step="0.5" value="' + (s.holidayDays || 28) + '"' + ro() + '></label></div>' +
       rulesPart(s) +
       (canEdit() ? '<button class="btn" id="pySave">Save</button>' : '') + '</div>';

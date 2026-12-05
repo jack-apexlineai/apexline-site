@@ -354,7 +354,10 @@
   /* a fault that clears by itself (the database full or read only, a timeout, a restart): the change waits on this device for
      as long as it takes. Anything else that fails the same way 5 times is a mistake that will never save: it is taken off the
      queue, the screen gets the database's copy back, and Jack is told (audit B7: one such change sat "1 waiting" for ever) */
-  NB.isPassing = function (err) { return /read.?only|disk|space|full|timeout|timed out|connection|could not|deadlock|too many|restart|shutting|unavailable|recovery|lock|fetch|network/i.test(String(err || '')); };
+  /* widened 5 Dec: out of memory or resources, temporary faults, "try again", internal server errors and any 5xx are held too;
+     only a change that can never save is parked */
+  NB.isPassing = function (err) { var t = String(err && (err.message || err.code || err.status) ? [err.message, err.code, err.status, err.details, err.hint].filter(Boolean).join(' ') : err || '');
+    return /read.?only|disk|space|full|timeout|timed out|connection|could not|deadlock|too many|restart|shutting|unavailable|recovery|lock|fetch|network|memory|resource|temporar|try again|internal|\b5\d\d\b|5xx/i.test(t); };
   NB.HOLD_TRIES = 5;
   NB.BIG = 200000;   // a change bigger than this goes on its own, so one big record never takes a whole batch past the time limit (audit B6)
   var refusedAt = {};

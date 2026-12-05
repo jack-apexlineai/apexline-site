@@ -240,7 +240,8 @@ var WS = window.WS || {};
      and shows "Waiting to upload". It goes up by itself when there is signal (straight away, when signal comes back, every
      20 seconds and on every start), then the job gets its path. A photo is only taken off the iPad once the job has its
      path. Photos already on jobs from before keep working as they are. */
-  var PQ_DB = 'noble-photo-queue', pqMem = {};
+  var PQ_DB = 'noble-photo-queue', pqMem = {}, pqBack = 0;
+  WS.PQ_BACK = [3000, 10000, 30000];
   function pqOpen() {
     return new Promise(function (res, rej) {
       var r = indexedDB.open(PQ_DB, 1);
@@ -269,6 +270,7 @@ var WS = window.WS || {};
   WS.photoQ = {
     /* keep the photo on this device first; resolves with the mark for the job only once it is safely stored */
     add: function (jobId, dataUrl, by) {
+      pqBack = 0;
       var q = 'pq' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       var e = { q: q, jobId: jobId, dataUrl: dataUrl, at: WS.nowStamp ? WS.nowStamp() : new Date().toISOString(), by: by || '' };
       pqMem[q] = dataUrl;
@@ -326,7 +328,10 @@ var WS = window.WS || {};
       }).then(function (n) {
         flushing = null;
         // uploaded, the job's save still on its way: look again shortly rather than at the 20 second round
-        if (recheck) { clearTimeout(pqSoon); pqSoon = setTimeout(WS.photoQ.flush, 3000); }
+        // backing off (5 Dec): 3, 10 then 30 seconds, then only the normal 20 second round, so a job whose save is parked or
+        // stuck is not looked at every 3 seconds all day; a round with nothing left to check, or a new photo, starts it again
+        if (recheck) { if (pqBack < WS.PQ_BACK.length) { clearTimeout(pqSoon); pqSoon = setTimeout(WS.photoQ.flush, WS.PQ_BACK[pqBack++]); } }
+        else pqBack = 0;
         if (WS.photoQ.onChange) WS.photoQ.onChange(); return n;
       }, function () { flushing = null; return 0; });
       return flushing;
