@@ -70,6 +70,16 @@
       });
     }).catch(function () { return false; });
   }
+  /* several keys in one write: all of them are kept or none are, so a closed app never leaves half */
+  function kput(o) {
+    return idb().then(function (db) {
+      return new Promise(function (ok) {
+        var t = db.transaction('kv', 'readwrite'), st = t.objectStore('kv');
+        Object.keys(o).forEach(function (k) { st.put(o[k], k); });
+        t.oncomplete = function () { ok(true); }; t.onerror = t.onabort = function () { ok(false); };
+      });
+    }).catch(function () { return false; });
+  }
 
   /* ---------------------------------------------------------------- state <-> records */
   function isObj(x) { return x && typeof x === 'object' && !Array.isArray(x); }
@@ -311,12 +321,32 @@
     return n;
   };
 
-  var saveT = null;
-  function saveQueue() { kset('outbox', NB.outbox); kset('base', NB.base); kset('ver', NB.ver); }
-  function saveState() {
-    clearTimeout(saveT);
-    saveT = setTimeout(function () { kset('state', WS.state); kset('me', NB.me); }, 400);
+  /* The database's copy (base) is kept with a number (gen) the moment it changes; the screens' copy (state) is kept a moment
+     later with the number it had then. On opening, a screens' copy with an older number is never compared and sent: the
+     screens are built again from the database's copy plus the waiting queue (audit B4, and the 5 Dec soak: an iPad closed
+     half a second after a reply sent its older screen values back over the office's newer work). The only things ever sent
+     are changes a person made on this device. */
+  var saveT = null, baseGen = 0, stateGen = -1;
+  function keepBase(extra) {
+    baseGen++;
+    var o = { base: NB.base, ver: NB.ver, gen: baseGen };
+    if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
+    return kput(o);
   }
+  /* the waiting queue first, in a small write of its own that lands at once; then the database's copy, which can be large and
+     takes longer (a person's change is never lost to an app closed a moment after Save) */
+  function saveQueue() { kput({ outbox: NB.outbox }); return keepBase(); }
+  function keepState() {
+    clearTimeout(saveT); saveT = null;
+    if (!WS.state || !NB.me) return Promise.resolve(false);
+    stateGen = baseGen;
+    return kput({ state: WS.state, stateGen: baseGen, me: NB.me });
+  }
+  function saveState() { clearTimeout(saveT); saveT = setTimeout(keepState, 400); }
+  // iOS freezes a page that is put away with its timers still waiting: the screens' copy is kept the moment it goes
+  function keepNow() { if (saveT || stateGen !== baseGen) keepState(); }
+  window.addEventListener('pagehide', keepNow);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) keepNow(); });
 
   var flushing = false, flushAgain = false, flushAt = 0, flushGen = 0, heldShown = 0, solo = 0, soloFails = 0;
   /* the database said no because this sign in may not change it (row level security), or a job with work is never deleted */
@@ -328,7 +358,17 @@
   NB.HOLD_TRIES = 5;
   NB.BIG = 200000;   // a change bigger than this goes on its own, so one big record never takes a whole batch past the time limit (audit B6)
   var refusedAt = {};
+  /* Nothing a person changed is ever thrown away. A change that cannot be saved comes off the queue, so the changes behind it
+     still send, and is kept on this device under 'parked' with what it was and why (the newest 200). NB.parked() reads them. */
+  var parkQ = Promise.resolve();
+  function park(op, err) {
+    var p = { coll: op.coll, id: op.id, op: op.op, data: op.data, error: String(err || ''), at: op.at || '', parked: new Date().toISOString(), by: NB.me ? NB.me.username : '' };
+    parkQ = parkQ.then(function () { return kget('parked'); }).then(function (l) { return kset('parked', (l || []).concat([p]).slice(-200)); });
+    return p;
+  }
+  NB.parked = function () { return parkQ.then(function () { return kget('parked'); }).then(function (l) { return l || []; }); };
   function refused(op, err) {
+    park(op, err);
     // the database's own copy back on this device, so the screen never shows a change that is not saved (audit B8)
     if (op.op !== 'put' || NB.base[op.coll] && NB.base[op.coll][op.id] !== undefined) fetchRow(op.coll, op.id);
     var k = op.coll;
@@ -357,7 +397,7 @@
     // anything this sign in may not change is dropped, not sent to be refused (only once the users are loaded: before that
     // every change looked not allowed, and a queue put back after signing in again was thrown away)
     if (!WS.state || !(WS.state.users || []).length) { flushing = false; paintQueue(); return Promise.resolve(); }
-    NB.outbox = NB.outbox.filter(function (o) { return o.op === 'delete' || NB.canWrite(o.coll, o.id); });
+    NB.outbox = NB.outbox.filter(function (o) { var keep = o.op === 'delete' || NB.canWrite(o.coll, o.id); if (!keep) park(o, 'not allowed for this sign in'); return keep; });
     rebuildPending();
     if (!NB.outbox.length) { flushing = false; saveQueue(); paintQueue(); return Promise.resolve(); }
     var batch = [], bytes = 0;
@@ -389,7 +429,8 @@
             if (!heldShown) { heldShown = 1; console.warn('held', op.coll, op.id, res.error); WS.toast('The system could not save just now. Your change is kept on this device and sends again by itself.', 'bad'); }
             return;
           }
-          if (WS.reportError) WS.reportError('Sync', new Error(String(res.error)), { coll: op.coll, id: op.id, op: op.op, tries: op.tries });
+          // parked on the device (refused, below) and the change itself goes to Jack, cut to 4,000 characters
+          if (WS.reportError) WS.reportError('Sync', new Error('Parked on the device after ' + op.tries + ' tries, ' + op.coll + ' ' + op.id + ': ' + String(res.error)), { coll: op.coll, id: op.id, op: op.op, tries: op.tries, parked: true, data: JSON.stringify(op.data || {}).slice(0, 4000) });
         }
         var at = NB.outbox.indexOf(op);
         if (at >= 0) NB.outbox.splice(at, 1);
@@ -635,7 +676,7 @@
       rows.forEach(function (r) { if (applyRow(r)) changed = true; });
       moveSince(rows);
       NB.lastSync = Date.now();
-      if (changed) { kset('base', NB.base); kset('ver', NB.ver); notifyScreens(); }
+      if (changed) { keepBase(); notifyScreens(); }
       paintQueue();
     }).catch(function () { NB.online = false; paintQueue(); });
   };
@@ -650,7 +691,7 @@
       var again = fetching[k] === 2; delete fetching[k];
       if (r.error) throw r.error;
       var row = (r.data || []).filter(function (x) { return x.coll === c && String(x.id) === String(id); })[0];
-      if (row && applyRow(row)) { kset('base', NB.base); kset('ver', NB.ver); notifyScreens(); }
+      if (row && applyRow(row)) { keepBase(); notifyScreens(); }
       if (again) fetchRow(c, id);
     }).catch(function () { delete fetching[k]; });
   }
@@ -667,7 +708,7 @@
         if (!r) return;
         NB.lastSync = Date.now();
         if (!r.deleted && (r.data === undefined || r.data === null)) { fetchRow(r.coll, r.id); return; }   // too big for the live feed: read it straight from the database
-        if (applyRow(r)) { kset('base', NB.base); kset('since', NB.since); kset('ver', NB.ver); notifyScreens(); }
+        if (applyRow(r)) { keepBase({ since: NB.since }); notifyScreens(); }
         paintQueue();
       });
     NB.channel = ch;
@@ -896,7 +937,7 @@
   NB.signOut = function () {
     var go = function () {
       NB.sb.auth.signOut({ scope: 'local' }).catch(function () { }).then(function () {
-        return Promise.all([kdel('state'), kdel('base'), kdel('outbox'), kdel('since'), kdel('me'), kdel('ver')]);
+        return Promise.all([kdel('state'), kdel('base'), kdel('outbox'), kdel('since'), kdel('me'), kdel('ver'), kdel('gen'), kdel('stateGen')]);
       }).then(function () { try { sessionStorage.clear(); } catch (e) { } location.reload(); });
     };
     if (NB.outbox.length) {
@@ -968,10 +1009,10 @@
     WS.initTheme();
     window.addEventListener('online', function () { NB.online = true; paintQueue(); NB.flush(); NB.pull(); });
     window.addEventListener('offline', function () { NB.online = false; paintQueue(); });
-    Promise.all([kget('state'), kget('base'), kget('outbox'), kget('since'), kget('me'), NB.sb.auth.getSession().catch(function () { return { data: {} }; }), kget('ver')])
+    Promise.all([kget('state'), kget('base'), kget('outbox'), kget('since'), kget('me'), NB.sb.auth.getSession().catch(function () { return { data: {} }; }), kget('ver'), kget('gen'), kget('stateGen')])
       .then(function (r) {
         var cached = r[0], session = r[5] && r[5].data && r[5].data.session;
-        NB.ver = r[6] || {};
+        NB.ver = r[6] || {}; baseGen = r[7] || 0;
         NB.base = r[1] || {}; NB.outbox = r[2] || []; NB.since = r[3] || null; NB.me = r[4] || null;
         // a copy kept by an older version is in the database's key order: put it in the fixed order once
         Object.keys(NB.base).forEach(function (c) { var b = NB.base[c]; if (b && typeof b === 'object') Object.keys(b).forEach(function (id) { if (typeof b[id] === 'string') { try { b[id] = canon(JSON.parse(b[id])); } catch (e) { } } }); });
@@ -979,8 +1020,18 @@
         rebuildPending();
         var okKind = NB.me && (kind === 'office' ? NB.me.role !== 'Fitter' && NB.me.role !== 'Driver' : !!NB.me.fitter_id);
         if (cached && NB.me && okKind && (session || !navigator.onLine)) {
-          // open straight away from this device, then catch up
-          WS.state = cached; WS._rev = cached.rev || 0;
+          // open straight away from this device, then catch up. A screens' copy kept before the latest database copy, or
+          // with changes still waiting, is built again from the database copy and the waiting queue, never compared and sent
+          var fresh = r[7] && r[8] === r[7] && !NB.outbox.length, haveBase = Object.keys(NB.base).some(function (c) { return NB.base[c] && Object.keys(NB.base[c]).length; });
+          if (!fresh && !haveBase && session) return firstLoad(false);
+          if (fresh || !haveBase) { WS.state = cached; stateGen = baseGen; }
+          else {
+            var rows = [];
+            Object.keys(NB.base).forEach(function (c) { var b = NB.base[c] || {}; Object.keys(b).forEach(function (id) { if (typeof b[id] === 'string') { try { rows.push({ coll: c, id: id, data: JSON.parse(b[id]) }); } catch (e) { } } }); });
+            WS.state = screensOf(rows);
+            keepState();
+          }
+          WS._rev = WS.state.rev || 0;
           WS.state.settings.standardTimes = Object.assign({}, NB.defaultSettings().standardTimes, WS.state.settings.standardTimes || {});
           return open(false);
         }
@@ -991,7 +1042,7 @@
         // signing in keeps them on the device for that person.
         var was = NB.me, waiting = NB.outbox.slice();
         var keep = was && waiting.length ? kset('outbox:' + was.user_id, waiting) : null;
-        var clear = Promise.resolve(keep).then(function () { return Promise.all([kdel('state'), kdel('base'), kdel('outbox'), kdel('since'), kdel('me')]); });
+        var clear = Promise.resolve(keep).then(function () { return Promise.all([kdel('state'), kdel('base'), kdel('outbox'), kdel('since'), kdel('me'), kdel('gen'), kdel('stateGen')]); });
         return clear.then(function () {
           NB.base = {}; NB.outbox.length = 0; NB.since = null; rebuildPending();
           return NB.sb.auth.signOut({ scope: 'local' }).catch(function () { });
@@ -1010,27 +1061,42 @@
         });
       });
 
+    /* the screens from the database's copy plus the changes still waiting to send (audit B1, B4) */
+    function screensOf(rows) {
+      var map = {};
+      rows.forEach(function (row) {
+        var p = pending[row.coll + '|' + row.id];
+        if (p && p.op === 'delete') return;
+        var d = row.data;
+        if (p && p.data) {
+          d = Object.assign(p.op === 'put' ? {} : clone(row.data), p.data);
+          Object.keys(p.data).forEach(function (k) { if (p.data[k] === null) delete d[k]; });   // a field the change takes off
+        }
+        (map[row.coll] = map[row.coll] || {})[row.id] = d;
+      });
+      // a new record still waiting to send is on the screens too
+      NB.outbox.forEach(function (o) { if (o.op === 'put' && o.data && !((map[o.coll] || {})[o.id])) (map[o.coll] = map[o.coll] || {})[o.id] = clone(o.data); });
+      return join(map);
+    }
+
     function firstLoad(fresh) {
       var ld = loadingScreen('Getting your workshop ready...');
       return fetchAll(null).then(function (rows) {
-        var map = {}, newestU = 0;
+        var newestU = 0;
         NB.base = {};
         NB.ver = {};
         rows.forEach(function (row) {
           NB.ver[row.coll + '|' + row.id] = us(row.updated_at);
-          var p = pending[row.coll + '|' + row.id];   // a change still waiting to send stays on the screens (audit B1)
-          if (!(p && p.op === 'delete')) (map[row.coll] = map[row.coll] || {})[row.id] = p && p.data ? Object.assign(p.op === 'put' ? {} : clone(row.data), p.data) : row.data;
           (NB.base[row.coll] = NB.base[row.coll] || {})[row.id] = canon(row.data);
           var ru = us(row.updated_at); if (ru > newestU) newestU = ru;
         });
-        // a new record still waiting to send is on the screens too
-        NB.outbox.forEach(function (o) { if (o.op === 'put' && o.data && !((map[o.coll] || {})[o.id])) (map[o.coll] = map[o.coll] || {})[o.id] = clone(o.data); });
         // a save still being written during this first load is picked up by the catch-ups that follow
         marks = [];
         if (newestU) { NB.since = stamp(newestU - NB.SINCE_LAG * 1000); marks.push({ at: tick(), u: newestU }); }
-        WS.state = join(map);
+        WS.state = screensOf(rows);
         WS._rev = WS.state.rev;
-        kset('base', NB.base); kset('since', NB.since); kset('state', WS.state); kset('ver', NB.ver);
+        baseGen++; stateGen = baseGen;
+        kput({ base: NB.base, ver: NB.ver, gen: baseGen, since: NB.since, state: WS.state, stateGen: baseGen });
         ld.remove();
         open(fresh);
       }).catch(function (e) {
@@ -1041,8 +1107,8 @@
 
     function open(fresh) {
       NB.fresh = fresh;
-      if (NB.fixLists()) kset('state', WS.state);   // a list in the wrong shape from an older version (5 Dec)
-      if (NB.payPurge()) { kset('state', WS.state); saveQueue(); }
+      if (NB.fixLists()) keepState();   // a list in the wrong shape from an older version (5 Dec)
+      if (NB.payPurge()) { saveQueue(); keepState(); }
       WS.ME = NB.me.username;
       try { sessionStorage.setItem('noble:who', NB.me.username); } catch (e) { }
       if (kind === 'fitter') { try { localStorage.setItem('noble:fitter', NB.me.fitter_id); } catch (e) { } }

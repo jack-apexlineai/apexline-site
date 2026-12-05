@@ -126,6 +126,8 @@ body.paylock .payzone td:not(:first-child) *, body.paylock .payzone input{pointe
 .bf-tog{margin:0 0 12px}
 .bf-tog button{padding:6px 12px;font-size:13px}
 .bf-board .jcard.bf-fin{opacity:.72}
+/* a long fleet number and reg on a board card wraps instead of pushing the page past a phone's edge (5 Dec, 79278X-EVC05 · C611020) */
+.jcard .r1 .rg{min-width:0;overflow-wrap:anywhere}
 
 /* the fitter's day: clock on, lunch, waiting on parts, workshop maintenance (fitter.js, daystatus.js) */
 .daycard{border-color:var(--brand);margin-bottom:14px}

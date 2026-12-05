@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css?v=44">
-<link rel="stylesheet" href="live.css?v=37">
+<link rel="stylesheet" href="live.css?v=38">
 </head>
 <body>
 <div id="app" hidden>
@@ -41,7 +41,7 @@
 <script>
 /* live.js is fetched here, not with a plain tag, so a dropped request is tried again (4 more tries) and never leaves a blank page (5 Dec) */
 (function () {
-  var SRC = 'live.js?v=28', WAITS = [400, 1000, 2000, 4000], KEY = 'noble:autoRetry', tries = 0;
+  var SRC = 'live.js?v=29', WAITS = [400, 1000, 2000, 4000], KEY = 'noble:autoRetry', tries = 0;
   function start() { NB.start('fitter', ['forms.js?v=18', 'daystatus.js?v=9', 'holidays.js?v=1', 'fitter.js?v=63', 'devices.js?v=3']); }
   function used() { try { return +sessionStorage.getItem(KEY) || 0; } catch (e) { return 0; } }
   function fail() {
