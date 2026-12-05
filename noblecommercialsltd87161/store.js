@@ -712,7 +712,10 @@ WS.stockBack = function (p, info) {
    Two devices changing the same part at once: the database keeps both lines (each is its own field), but the count is the
    one written last. So the count is written with mvN and mvSum, the number of lines and what they add up to at that moment.
    A device that finds more lines than mvN adds the lines the count does not have yet (WS.stockFix), so 5, take 1 here and
-   1 there, is 3 everywhere and never 4. A count changed with no line (an older app) is left as it is. */
+   1 there, is 3 everywhere and never 4. A count changed with no line (an older app) is left as it is.
+   Each part keeps its newest WS.MOVE_KEEP lines (a part on most jobs would pass 1MB in a few years). The oldest are dropped
+   and added to mvOldN and mvOldSum, so mvN and mvSum still count every line ever written. Only a drop writes mvOldN and
+   mvOldSum, so a device saving a move at the same moment never puts them back, and both moves still count. */
 function stockR2(n) { return Math.round((+n || 0) * 100) / 100; }
 WS.MOVE_KINDS = { job: 'Out to a job', back: 'Back from a job', 'in': 'Booked in', injob: 'Booked in straight onto a job',
   ret: 'Back to the supplier', count: 'Stock check', adj: 'Put right by hand' };
@@ -736,7 +739,7 @@ WS.stockMoves = function (s) {
 /* lines the count does not have yet (another device's, written at the same moment): put them into the count */
 WS.stockFix = function (s) {
   if (!s) return false;
-  var n = 0, sum = 0;
+  var n = +s.mvOldN || 0, sum = +s.mvOldSum || 0;   // lines dropped from the history still count
   Object.keys(s).forEach(function (k) { var m = s[k]; if (k.slice(0, 3) === 'mv_' && m && typeof m === 'object') { n++; sum += +m.d || 0; } });
   sum = stockR2(sum);
   var hn = +s.mvN || 0, hs = stockR2(s.mvSum);
@@ -756,11 +759,13 @@ WS.stockFixAll = function () {
 WS.onChange(function () { WS.stockFixAll(); });
 /* the one way a shelf count changes: d is + or - how many; info is { k: kind, j: job number, ji: job id, sup: supplier,
    sid: supplier id, ref: note or invoice number, why: reason, note, cnt: counted, sys: the system said, ck: stock check id } */
+var stockT = 0;
 WS.stockMove = function (s, d, info) {
   if (!s) return null;
   WS.stockFix(s);
   info = info || {}; d = stockR2(d);
-  var id = 'mv_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  stockT = Math.max(Date.now(), stockT + 1);   // never the same twice on this device, so newest and oldest are always clear
+  var id = 'mv_' + stockT.toString(36) + Math.random().toString(36).slice(2, 7);
   var m = { at: WS.nowStamp(), by: info.by || WS.stockWho(), k: info.k || 'adj', d: d };
   ['j', 'ji', 'sup', 'sid', 'ref', 'why', 'note', 'cnt', 'sys', 'ck'].forEach(function (k) {
     var v = info[k]; if (v == null || v === '') return;
@@ -769,9 +774,21 @@ WS.stockMove = function (s, d, info) {
   s[id] = m;
   s.qty = stockR2((+s.qty || 0) + d);
   s.mvN = (+s.mvN || 0) + 1; s.mvSum = stockR2((+s.mvSum || 0) + d);
-  // taken for a job from a screen that says which job straight after (WS.audit on that job): the line gets the job
-  if (!m.ji) { WS._mvOpen = { s: s, id: id }; setTimeout(function () { if (WS._mvOpen && WS._mvOpen.id === id) WS._mvOpen = null; }, 0); }
+  WS.stockTrim(s);
+  // taken for a job from a screen that says which job straight after (WS.audit on that job): the line gets the job.
+  // Only a move out to a job or back from one: a delivery line for the shelf must never pick up the next line's job
+  if (!m.ji && (m.k === 'job' || m.k === 'back')) { WS._mvOpen = { s: s, id: id }; setTimeout(function () { if (WS._mvOpen && WS._mvOpen.id === id) WS._mvOpen = null; }, 0); }
   return m;
+};
+/* keep the newest WS.MOVE_KEEP lines on a part; the oldest go, their count and total kept in mvOldN and mvOldSum */
+WS.MOVE_KEEP = 200;
+WS.stockTrim = function (s) {
+  var ms = WS.stockMoves(s);
+  if (ms.length <= WS.MOVE_KEEP) return 0;
+  var gone = ms.slice(WS.MOVE_KEEP), sum = 0;
+  gone.forEach(function (m) { sum += +m.d || 0; if (m.k === 'count' && String(m.at) > String(s.mvLastCount || '')) s.mvLastCount = m.at; delete s[m.id]; });   // the last stock check date stays for the reminder
+  s.mvOldN = (+s.mvOldN || 0) + gone.length; s.mvOldSum = stockR2((+s.mvOldSum || 0) + sum);
+  return gone.length;
 };
 WS.stockValue = function () {
   return WS.state.stock.reduce(function (t, s) { return t + s.qty * s.cost; }, 0);

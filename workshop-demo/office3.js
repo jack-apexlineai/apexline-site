@@ -113,7 +113,7 @@
     var n = 4128 + WS.state.invoices.length;
     var inv = {
       id: WS.uid('i'), no: 'INV-' + n, jobId: j.id, vehicleId: j.vehicleId, operatorId: j.operatorId,
-      date: WS.day(0), due: WS.day(WS.rateFor(j.operatorId).terms),
+      date: WS.day(0), raisedAt: WS.nowStamp(), due: WS.day(WS.rateFor(j.operatorId).terms),
       hours: q.hours, rate: q.rate, labour: q.labour, partsNet: q.partsNet,
       discount: q.discount, net: q.net, vat: q.vat, total: q.total, cost: q.cost,
       xeroExported: '', xeroId: '', paid: '', parts: q.billed ? q.parts : (j.parts || []).concat(q.workParts || []), orderNo: j.orderNo || '',

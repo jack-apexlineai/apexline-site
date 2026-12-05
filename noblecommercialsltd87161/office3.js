@@ -116,7 +116,7 @@
     var n = WS.nextNo(WS.state.invoices, (WS.state.settings.invoiceStart || 1001) - 1), pre = WS.state.settings.invoicePrefix || 'INV-';
     var inv = {
       id: WS.uid('i'), no: pre + n, jobId: j.id, vehicleId: j.vehicleId, operatorId: j.operatorId,
-      date: WS.day(0), due: WS.day(WS.rateFor(j.operatorId).terms), outHours: q.outHours || 0, outRate: q.outRate || null,
+      date: WS.day(0), raisedAt: WS.nowStamp(), due: WS.day(WS.rateFor(j.operatorId).terms), outHours: q.outHours || 0, outRate: q.outRate || null,
       hours: q.hours, rate: q.rate, labour: q.labour, partsNet: q.partsNet,
       discount: q.discount, net: q.net, vat: q.vat, total: q.total, cost: q.cost,
       xeroExported: '', xeroId: '', paid: '', parts: q.billed ? q.parts : (j.parts || []).concat(q.workParts || []),

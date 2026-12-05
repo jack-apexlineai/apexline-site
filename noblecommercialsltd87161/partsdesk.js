@@ -225,6 +225,13 @@
     (sid ? [WS.stockItem(sid)] : (WS.state.stock || [])).forEach(function (s) { if (s) out = out.concat(WS.stockMoves(s)); });
     return out.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0); });
   }
+  /* each part keeps its newest WS.MOVE_KEEP lines (store.js): say so where the list stops */
+  function oldNote(sid) {
+    var gone = sid ? +(WS.stockItem(sid) || {}).mvOldN || 0 : (WS.state.stock || []).filter(function (s) { return +s.mvOldN > 0; }).length;
+    if (!gone) return '';
+    return '<div class="muted sm" id="shOld" style="margin-top:6px">' + (sid ? 'Older history not kept: ' + gone + ' earlier line' + (gone === 1 ? '' : 's') + '. Each part keeps its newest ' + WS.MOVE_KEEP + ' lines. The count still includes them.'
+      : 'Older history not kept for ' + gone + ' part' + (gone === 1 ? '' : 's') + '. Each part keeps its newest ' + WS.MOVE_KEEP + ' lines.') + '</div>';
+  }
   O.stockHistory = function (sid) {
     var s = sid ? WS.stockItem(sid) : null;
     O.modal(s ? 'History: ' + s.name : 'Stock history',
@@ -242,7 +249,7 @@
     }
     function paint() {
       var l = list();
-      $('shBody').innerHTML = histTable(l.slice(0, 300), !sid) + (l.length > 300 ? '<div class="muted sm" style="margin-top:6px">Showing the newest 300 of ' + l.length + '. Download for Excel has them all.</div>' : '');
+      $('shBody').innerHTML = histTable(l.slice(0, 300), !sid) + (l.length > 300 ? '<div class="muted sm" style="margin-top:6px">Showing the newest 300 of ' + l.length + '. Download for Excel has them all.</div>' : '') + oldNote(sid);
     }
     $('shQ').oninput = paint; $('shK').onchange = paint; paint();
     $('shCsv').onclick = function () {
@@ -320,11 +327,31 @@
     return s;
   }
   /* why this job's invoice cannot be put right here ('' when it can, or there is none) */
+  /* raised in the last 10 minutes: raisedAt on the invoice (office3.js), else the job's own note of it, else raised today */
+  function raisedLately(inv, j) {
+    var at = inv.raisedAt || '';
+    if (!at) (j.audit || []).forEach(function (a) { if (String(a.what || '').indexOf('Invoice ' + inv.no + ' raised') === 0) at = a.at; });
+    if (!at) return inv.date === WS.day(0);
+    var ms = new Date(at).getTime();
+    return isNaN(ms) || Date.now() - ms < 11 * 60000;   // stamps drop the seconds: 11 minutes covers a full 10
+  }
+  /* a job priced at QC charges from its own list (j.billing.parts): the part has to be on it, or the invoice cannot follow */
+  function billPart(j, p) {
+    return j.billing && j.billing.parts ? j.billing.parts.filter(function (x) { return key(x.name) === key(p.name) && key(x.partNo) === key(p.partNo); })[0] || null : null;
+  }
+  function billBlock(j, p) {
+    if (!j.billing || billPart(j, p)) return '';
+    return p.name + ' is not on what this job was priced at at QC (it may have been renamed there), so taking it off would leave ' + (j.invoiceId ? 'the invoice' : 'the price') + ' charging for it. Put it right on the QC pricing first, then do the return. Nothing has been changed: the part stays on this job.';
+  }
   function invoiceBlock(j) {
     if (!j.invoiceId) return '';
     var inv = WS.invoice ? WS.invoice(j.invoiceId) : null;
     if (!inv) return 'This job has been invoiced, and your sign in does not see invoices, so the part cannot come off it here. Ask someone who sees money and invoices to do this return.';
     if (inv.xeroId || inv.xeroExported) return 'Invoice ' + inv.no + ' for this job has already gone to Xero, so it is not changed here. Raise a credit note for the customer in Xero. Nothing has been changed: the part stays on this job.';
+    // new invoices go to Xero about 5 seconds after they are raised, from whichever device raised them, and this device only
+    // hears the Xero number later: with the Xero link on, a new invoice, or one Xero turned away, is left alone
+    var xeroOn = !!WS.XERO_LINK || !!(WS.xeroOk && WS.xeroOk());
+    if (xeroOn && (inv.xeroError || raisedLately(inv, j))) return 'This invoice is on its way to Xero. Do the return as a credit instead, or try again in 10 minutes. Nothing has been changed: the part stays on this job.';
     if (inv.paid) return 'Invoice ' + inv.no + ' for this job is marked paid, so it is not changed here. Raise a credit note for the customer. Nothing has been changed: the part stays on this job.';
     if (window.NB && NB.canWrite && !NB.canWrite('invoices', inv.id)) return 'Invoice ' + inv.no + ' would change too, and your sign in cannot change invoices. Ask someone who sees money and invoices to do this return.';
     var q = WS.quoteJob(j);
@@ -343,7 +370,7 @@
   }
   O.returnPart = function (j, i) {
     var p = (j.parts || [])[i]; if (!p) return;
-    var block = invoiceBlock(j);
+    var block = invoiceBlock(j) || billBlock(j, p);
     if (block) { O.modal('Return ' + p.name, '<div class="flagbox" id="rpBlock">' + esc(block) + '</div>'); return; }
     var s = partStock(p), sp = s && WS.supplier ? WS.supplier(s.supplierId) : null, inv = j.invoiceId ? WS.invoice(j.invoiceId) : null;
     O.modal('Return a part from ' + (j.no || 'this job'),
@@ -364,12 +391,12 @@
         var r = reason('rpWhy', 'rpNote'); if (r.bad) { WS.toast(r.bad, 'bad'); return; }
         var supName = to === 'supplier' ? $('rpSup').value.trim() : '';
         if (to === 'supplier' && !supName) { WS.toast('Which supplier is it going back to?', 'bad'); return; }
-        var b2 = invoiceBlock(j); if (b2) { O.closeModal(); O.modal('Return ' + p.name, '<div class="flagbox" id="rpBlock">' + esc(b2) + '</div>'); return; }
+        var b2 = invoiceBlock(j) || billBlock(j, p); if (b2) { O.closeModal(); O.modal('Return ' + p.name, '<div class="flagbox" id="rpBlock">' + esc(b2) + '</div>'); return; }
         var me = who(), was = inv ? inv.total : null, ref = to === 'supplier' ? $('rpRef').value.trim() : '';
         // the job, and what is charged for it at QC
         var at = (j.parts || []).indexOf(p); if (at < 0) { O.closeModal(); WS.toast('That part has already come off this job.', 'bad'); return; }
         if (n >= +p.qty) j.parts.splice(at, 1); else p.qty = r2(p.qty - n);
-        var bp = j.billing && j.billing.parts ? j.billing.parts.filter(function (x) { return key(x.name) === key(p.name) && key(x.partNo) === key(p.partNo); })[0] : null;
+        var bp = billPart(j, p);
         if (bp) { if (n >= +bp.qty) j.billing.parts.splice(j.billing.parts.indexOf(bp), 1); else bp.qty = r2(bp.qty - n); }
         // the shelf: a part typed on the job that was never on the stock list gets a line, so the history has a home
         if (!s) {
@@ -479,7 +506,7 @@
   function checks() { var c = WS.state.stockChecks; return c && typeof c === 'object' && !Array.isArray(c) ? c : {}; }
   function every() { var m = parseInt(checks().every, 10); return m > 0 ? m : 6; }   // 6 months unless the parts team changes it on screen
   function addMonths(iso, m) { var d = new Date(iso + 'T12:00:00'); d.setMonth(d.getMonth() + m); return d.toISOString().slice(0, 10); }
-  function lastCount(s) { var a = ''; Object.keys(s).forEach(function (k) { var m = s[k]; if (k.slice(0, 3) === 'mv_' && m && m.k === 'count' && String(m.at) > a) a = String(m.at); }); return a; }
+  function lastCount(s) { var a = String(s.mvLastCount || ''); Object.keys(s).forEach(function (k) { var m = s[k]; if (k.slice(0, 3) === 'mv_' && m && m.k === 'count' && String(m.at) > a) a = String(m.at); }); return a; }
   WS.stockCheckDue = function () {
     var list = WS.state.stock || [], cut = addMonths(WS.day(0), -every()), due = 0, oldest = '';
     list.forEach(function (s) { var a = lastCount(s).slice(0, 10); if (!a || a <= cut) due++; else if (!oldest || a < oldest) oldest = a; });
@@ -530,7 +557,7 @@
       '<label class="f"><span class="lb">Warranty months</span><input class="in" id="sWar" type="number" value="' + esc(s.warranty == null ? 0 : s.warranty) + '"></label></div>' +
       '<div class="hint">The count changes by itself when a part goes on a job, comes back, is booked in or goes back to a supplier. To change it by hand, press Put the count right and say why.</div>' +
       '<h3 style="margin:16px 0 8px">History</h3>' + histTable(hist.slice(0, 10), false) +
-      (hist.length > 10 ? '<button class="btn alt sm" id="sHistAll" style="margin-top:8px">See all ' + hist.length + '</button>' : ''),
+      (hist.length > 10 ? '<button class="btn alt sm" id="sHistAll" style="margin-top:8px">See all ' + hist.length + '</button>' : '') + (hist.length <= 10 ? oldNote(s.id) : ''),
       'Save', function () {
         var ch = 0;
         function num(v, int) { var n = int ? parseInt(v, 10) : parseFloat(v); return isNaN(n) ? 0 : n; }
