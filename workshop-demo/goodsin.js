@@ -146,8 +146,9 @@
             WS.audit(j, me, 'Every part it was waiting for has arrived: back on the list');
           }
           onJobs++;
+          WS.stockMove(s, 0, { k: 'injob', j: j.no, ji: j.id, sup: sup.name, sid: sup.id, ref: inv, by: me });   // never on the shelf: the line says where it went
         } else {
-          s.qty = (+s.qty || 0) + l.qty;
+          WS.stockMove(s, l.qty, { k: 'in', sup: sup.name, sid: sup.id, ref: inv, by: me });
         }
         poLines.push({ stockId: s.id, name: s.name, partNo: s.partNo || '', qty: l.qty, cost: l.cost, sell: l.sell, job: l.job ? l.job.no : '' });
       });

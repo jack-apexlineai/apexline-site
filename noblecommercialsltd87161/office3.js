@@ -355,9 +355,10 @@
       b.onclick = function () {
         var po = WS.state.pos.filter(function (p) { return p.id === b.dataset.recv; })[0];
         po.status = 'Received'; po.received = WS.nowStamp();
+        var sp = WS.supplier(po.supplierId);
         po.lines.forEach(function (l) {
           var s = WS.stockItem(l.stockId);
-          if (s) { s.qty += l.qty; s.onOrder = Math.max(0, s.onOrder - l.qty); }
+          if (s) { WS.stockMove(s, +l.qty || 0, { k: 'in', sup: sp ? sp.name : '', sid: po.supplierId || '', ref: po.no }); s.onOrder = Math.max(0, (+s.onOrder || 0) - l.qty); }
         });
         WS.save(); O.render();
         WS.toast(po.no + ' booked in. Stock updated.', 'ok');

@@ -362,6 +362,9 @@ WS.erStats = function () {
 WS.audit = function (job, who, what) {
   job.audit = job.audit || [];
   job.audit.push({ at: WS.nowStamp(), who: who, what: what });
+  // a part just taken off the shelf for this job: its stock history line says which job (WS.stockMove)
+  var o = WS._mvOpen, m = o && o.s && o.s[o.id];
+  if (m && job && !m.ji) { m.j = job.no || ''; m.ji = job.id; if (who && (!m.by || m.by === 'Office')) m.by = who; WS._mvOpen = null; }
 };
 
 /* ---------- team and permissions ----------
@@ -690,16 +693,85 @@ WS.takeStock = function (name, qty) {
 };
 /* off the shelf count. It may go below 0 (audit C18: it stopped at 0, or skipped, so a wrong count hid every later use);
    below 0 is flagged on Parts and stock for a count. Counts keep decimals (2.5 litres). */
-WS.stockOut = function (s, qty) { s.qty = Math.round(((+s.qty || 0) - (+qty || 0)) * 100) / 100; return s.qty < 0; };
+WS.stockOut = function (s, qty, info) { WS.stockMove(s, -(+qty || 0), Object.assign({ k: 'job' }, info || {})); return s.qty < 0; };
 WS.negStock = function () { return (WS.state.stock || []).filter(function (s) { return +s.qty < 0; }); };
 /* a part taken off a job goes back on the shelf it came from (audit C19). Typed parts that never came from stock do not. */
-WS.stockBack = function (p) {
+WS.stockBack = function (p, info) {
   if (!p) return null;
   var s = p.stockId ? WS.stockItem(p.stockId) : null;
   if (!s && !p.noCost && p.partNo) s = (WS.state.stock || []).filter(function (x) { return x.partNo && String(x.partNo).toLowerCase() === String(p.partNo).toLowerCase(); })[0] || null;
   if (!s) return null;
-  s.qty = Math.round(((+s.qty || 0) + (+p.qty || 0)) * 100) / 100;
+  WS.stockMove(s, +p.qty || 0, Object.assign({ k: 'back' }, info || {}));
   return s;
+};
+
+/* ---------- stock history ----------
+   Every change to a shelf count is one line, kept on the part itself as its own field (mv_ and an id): out to a job, back
+   from a job, booked in, back to the supplier, a stock check, put right by hand. Each line has when, who, how many (+ or -),
+   what kind, and the job, supplier, note number and reason it belongs to. Lines are never changed or taken away.
+   Two devices changing the same part at once: the database keeps both lines (each is its own field), but the count is the
+   one written last. So the count is written with mvN and mvSum, the number of lines and what they add up to at that moment.
+   A device that finds more lines than mvN adds the lines the count does not have yet (WS.stockFix), so 5, take 1 here and
+   1 there, is 3 everywhere and never 4. A count changed with no line (an older app) is left as it is. */
+function stockR2(n) { return Math.round((+n || 0) * 100) / 100; }
+WS.MOVE_KINDS = { job: 'Out to a job', back: 'Back from a job', 'in': 'Booked in', injob: 'Booked in straight onto a job',
+  ret: 'Back to the supplier', count: 'Stock check', adj: 'Put right by hand' };
+WS.stockWho = function () {
+  try { var u = WS.me && WS.me(); if (u && (u.first || u.name)) return u.first ? u.first + (u.last ? ' ' + u.last : '') : u.name; } catch (e) { }
+  try {
+    if (window.NB && NB.me) {
+      var f = NB.me.fitter_id && WS.fitter ? WS.fitter(NB.me.fitter_id) : null; if (f && f.name) return f.name;
+      var us = (WS.state.users || []).filter(function (x) { return x.id === NB.me.user_id; })[0];
+      if (us && (us.first || us.name)) return us.first ? us.first + (us.last ? ' ' + us.last : '') : us.name;
+      if (NB.me.username) return NB.me.username;
+    }
+  } catch (e) { }
+  return 'Office';
+};
+WS.stockMoves = function (s) {
+  var out = [];
+  Object.keys(s || {}).forEach(function (k) { var m = s[k]; if (k.slice(0, 3) === 'mv_' && m && typeof m === 'object') out.push(Object.assign({ id: k, stockId: s.id }, m)); });
+  return out.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0); });
+};
+/* lines the count does not have yet (another device's, written at the same moment): put them into the count */
+WS.stockFix = function (s) {
+  if (!s) return false;
+  var n = 0, sum = 0;
+  Object.keys(s).forEach(function (k) { var m = s[k]; if (k.slice(0, 3) === 'mv_' && m && typeof m === 'object') { n++; sum += +m.d || 0; } });
+  sum = stockR2(sum);
+  var hn = +s.mvN || 0, hs = stockR2(s.mvSum);
+  if (n === hn && sum === hs) return false;
+  if (n > hn) s.qty = stockR2((+s.qty || 0) + sum - hs);
+  s.mvN = n; s.mvSum = sum;
+  return true;
+};
+var stockFixing = false;
+WS.stockFixAll = function () {
+  if (stockFixing || !WS.state || !WS.state.stock) return 0;
+  var n = 0;
+  WS.state.stock.forEach(function (s) { if (WS.stockFix(s)) n++; });
+  if (n) { stockFixing = true; try { WS.save(); } finally { stockFixing = false; } }
+  return n;
+};
+WS.onChange(function () { WS.stockFixAll(); });
+/* the one way a shelf count changes: d is + or - how many; info is { k: kind, j: job number, ji: job id, sup: supplier,
+   sid: supplier id, ref: note or invoice number, why: reason, note, cnt: counted, sys: the system said, ck: stock check id } */
+WS.stockMove = function (s, d, info) {
+  if (!s) return null;
+  WS.stockFix(s);
+  info = info || {}; d = stockR2(d);
+  var id = 'mv_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  var m = { at: WS.nowStamp(), by: info.by || WS.stockWho(), k: info.k || 'adj', d: d };
+  ['j', 'ji', 'sup', 'sid', 'ref', 'why', 'note', 'cnt', 'sys', 'ck'].forEach(function (k) {
+    var v = info[k]; if (v == null || v === '') return;
+    m[k] = typeof v === 'string' ? v.slice(0, 200) : v;
+  });
+  s[id] = m;
+  s.qty = stockR2((+s.qty || 0) + d);
+  s.mvN = (+s.mvN || 0) + 1; s.mvSum = stockR2((+s.mvSum || 0) + d);
+  // taken for a job from a screen that says which job straight after (WS.audit on that job): the line gets the job
+  if (!m.ji) { WS._mvOpen = { s: s, id: id }; setTimeout(function () { if (WS._mvOpen && WS._mvOpen.id === id) WS._mvOpen = null; }, 0); }
+  return m;
 };
 WS.stockValue = function () {
   return WS.state.stock.reduce(function (t, s) { return t + s.qty * s.cost; }, 0);

@@ -280,10 +280,14 @@
         var s = st();
         items.forEach(function (it) {
           var v = it.v, ex = v.partNo ? s.stock.filter(function (x) { return x.partNo === v.partNo; })[0] : null;
-          if (ex) { ex.qty += num(v.qty); return; }
-          s.stock.push({ id: WS.newId('p'), name: v.name, partNo: v.partNo || '', bin: v.bin || '', qty: num(v.qty), min: num(v.min) || 1,
+          // every change to a count is a line in the part's stock history (WS.stockMove), a spreadsheet load too
+          var why = { k: 'in', why: 'Loaded from a spreadsheet' };
+          if (ex) { if (WS.stockMove) WS.stockMove(ex, num(v.qty), why); else ex.qty += num(v.qty); return; }
+          var np = { id: WS.newId('p'), name: v.name, partNo: v.partNo || '', bin: v.bin || '', qty: WS.stockMove ? 0 : num(v.qty), min: num(v.min) || 1,
             // the supplier named on the row, matched by name; none named or no match: blank (it used to give every part the second supplier on the list)
-            cost: num(v.cost), warranty: 12, supplierId: (function (n) { n = String(n || '').trim().toLowerCase(); var h = n && (s.suppliers || []).filter(function (x) { return String(x.name || '').trim().toLowerCase() === n; })[0]; return h ? h.id : ''; })(v.supplier), onOrder: 0 });
+            cost: num(v.cost), warranty: 12, supplierId: (function (n) { n = String(n || '').trim().toLowerCase(); var h = n && (s.suppliers || []).filter(function (x) { return String(x.name || '').trim().toLowerCase() === n; })[0]; return h ? h.id : ''; })(v.supplier), onOrder: 0 };
+          s.stock.push(np);
+          if (WS.stockMove && num(v.qty)) WS.stockMove(np, num(v.qty), why);
         });
         WS.save();
         return '';
