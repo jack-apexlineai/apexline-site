@@ -42,6 +42,25 @@
     return '<h3 style="margin:16px 0 8px">Tyre pressures (PSI)</h3><div class="tablewrap"><table class="tbl"><thead><tr><th>Axle</th><th>Nearside</th><th>Offside</th></tr></thead><tbody>' +
       ins.axles.map(function (a, ai) { return '<tr><td class="b">' + (ai + 1) + '</td><td>' + side(a, 'ns') + '</td><td>' + side(a, 'os') + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
+  /* tyre size and DOT date on the report, only when any were typed; 10 years or older red */
+  function tyreInfoView(ins) {
+    function g(a, k, s) { var x = a[k] && a[k][s]; return Array.isArray(x) ? x : []; }
+    var any = ins.axles.some(function (a) { return ['tsize', 'tdate'].some(function (k) { return g(a, k, 'ns').concat(g(a, k, 'os')).some(function (x) { return x !== '' && x != null; }); }); });
+    if (!any) return '';
+    var at = ins.header && ins.header.date;
+    function cell(a, s) {
+      if (a.na) return '<span class="muted">N/A</span>';
+      var n = a.t === 'twin' ? 2 : 1, out = [];
+      for (var k = 0; k < n; k++) {
+        var sz = g(a, 'tsize', s)[k], dt = g(a, 'tdate', s)[k], t = WS.tyreDate ? WS.tyreDate(dt, at) : null;
+        out.push((sz ? esc(sz) : '-') + ', ' + (dt ? '<span class="ax-v ' + (t && t.bad ? 'bad' : t && t.warn ? 'warn' : '') + '">' + esc(dt) + (t ? ' (' + (t.age < 1 ? 'under 1 year' : t.age + (t.age === 1 ? ' year' : ' years')) + ')' : '') + '</span>' : '-'));
+      }
+      return out.join(' / ');
+    }
+    return '<h3 style="margin:16px 0 8px">Tyre size and date</h3><div class="tablewrap"><table class="tbl" id="rsTyreInfo"><thead><tr><th>Axle</th><th>Nearside</th><th>Offside</th></tr></thead><tbody>' +
+      ins.axles.map(function (a, ai) { return '<tr><td class="b">' + (ai + 1) + '</td><td>' + cell(a, 'ns') + '</td><td>' + cell(a, 'os') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<div class="muted sm" style="margin-top:6px">Size, then the DOT date code (week and year) with the tyre\'s age. Red: 10 years or older. Amber: 6 or older.</div>';
+  }
   /* the tyre and brake pad grid on the report, read only */
   function axleView(ins) {
     if (!ins.axles || !ins.axles.length) return '';
@@ -57,7 +76,7 @@
         return '<tr><td class="b">' + (ai + 1) + '<div class="muted sm">' + esc(kind[a.t] || a.t) + '</div></td><td>' + side(a, 'ns') + '</td><td>' + side(a, 'os') + '</td>' +
           (a.na || ins.padsNA ? '<td colspan="2" class="muted">' + (a.na ? 'N/A' : 'Drum brakes') + '</td></tr>' : '<td>' + val(a.pns, WS.padCls, was(a, 'pns')) + '</td><td>' + val(a.pos, WS.padCls, was(a, 'pos')) + '</td></tr>');
       }).join('') + '</tbody></table></div>' +
-      psiView(ins) +
+      psiView(ins) + tyreInfoView(ins) +
       (ins.axleNAReason ? '<div class="flagbox" style="margin-top:8px"><b>No tyre readings (every axle N/A):</b> ' + esc(ins.axleNAReason) + '</div>' : '') +
       '<div class="muted sm" style="margin-top:6px">Twins are shown outer / inner on the nearside and inner / outer on the offside. Red: tread under 1mm, pads under 2mm. Amber: under 3mm. A struck through figure was replaced: old to new.</div>';
   }

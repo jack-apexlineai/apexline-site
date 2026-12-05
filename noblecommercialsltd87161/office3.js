@@ -236,12 +236,20 @@
     WS.toast(pend.length + ' invoice' + (pend.length > 1 ? 's' : '') + ' exported. They will not go again.', 'ok');
   }
 
+  /* the workshop's own invoice header (4 Dec call, item 11: "George sends a blank template; hard code it on every invoice").
+     WAITING on the template. When it comes: save it in this folder as invoice-header.png (wide, about 2000 pixels across, the
+     top strip only), set the line below to 'invoice-header.png?v=1' and bump office3.js. Every invoice on screen, printed and
+     saved as a PDF then opens with it in place of the logo, name and address; the INVOICE number, dates and the rest stay.
+     Empty: the invoice is as it is today. (Invoices Xero sends out use Xero's own branding theme, set in Xero.) */
+  WS.INVOICE_HEADER = WS.INVOICE_HEADER || '';
+  function headerImg() { return WS.INVOICE_HEADER ? '<img id="invHeader" src="' + esc(WS.INVOICE_HEADER) + '" alt="' + esc(WS.state.settings.name || '') + '" style="display:block;width:100%;max-height:220px;object-fit:contain;object-position:left top;margin-bottom:12px">' : ''; }
   O.invoiceView = function (id) {
     var i = WS.invoice(id), o = WS.operator(i.operatorId), v = WS.vehicle(i.vehicleId);
     var j = WS.job(i.jobId), st = WS.state.settings;
     var rc = WS.rateFor(i.operatorId);
-    var body = '<div class="inv">' +
-      '<div class="ih"><div>' + (st.logo ? WS.logoHtml('inv-logo') : '') + '<h2 id="invName">' + esc(st.name) + '</h2>' +   // George, 2 Dec: the name in words on every invoice, then address, telephone, email
+    var hd = headerImg();
+    var body = '<div class="inv">' + hd +
+      '<div class="ih"><div' + (hd ? ' style="display:none"' : '') + '>' + (st.logo ? WS.logoHtml('inv-logo') : '') + '<h2 id="invName">' + esc(st.name) + '</h2>' +   // George, 2 Dec: the name in words on every invoice, then address, telephone, email
       '<div class="muted" id="invFrom" style="font-size:12.5px;line-height:1.55;margin-top:6px">' + [st.address, st.phone ? 'Tel ' + st.phone : '', st.email, [st.vatNo ? 'VAT ' + st.vatNo : '', st.companyNo ? 'Company ' + st.companyNo : '', st.opLicence ? 'O licence ' + st.opLicence : ''].filter(Boolean).join(' · ')].filter(Boolean).map(esc).join('<br>') + '</div></div>' +
       '<div class="n"><div style="font-size:22px;font-weight:800">INVOICE</div>' +
       '<div style="font-size:14px;font-weight:700;margin-top:4px">' + esc(i.no) + '</div>' +

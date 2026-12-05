@@ -392,4 +392,26 @@ var WS = window.WS || {};
 /* Pre MOT is its steps only (Lily, 4 Dec, 55856: "take off all of this information ... we just want it to have them four on
    there"): no tacho calibration and no tyre, pressure and pad readings, on the iPad or on the report. Kept on the sheet if
    already typed, just not shown. */
+/* tyre size and tyre date boxes (4 Dec call, item 16: "tyre size and tyre date boxes on the inspection paperwork", which sheets
+   still to say). Off on every sheet until the workshop ticks "Tyre size and date boxes" on that sheet in Settings, Inspection and
+   service sheets. Kept per tyre on each axle as a.tsize / a.tdate = { ns: [], os: [] }, the same layout as the tread. The date is
+   the 4 figure DOT code on the sidewall, week then year (2419: week 24 of 2019). A sheet that already has any keeps showing them. */
+WS.tyreInfoOn = function (i) {
+  if (!i) return false;
+  var f = WS.form && WS.form(i.formId);
+  if (f && f.tyreInfo === true) return true;
+  return (i.axles || []).some(function (a) { return ['tsize', 'tdate'].some(function (k) { return a[k] && ['ns', 'os'].some(function (s) { return (a[k][s] || []).some(function (x) { return x !== '' && x != null; }); }); }); });
+};
+/* a DOT date code: '' (none), or { week, year, age (whole years at the sheet date), bad: 10 years or more } ; null when it is not one */
+WS.tyreDate = function (raw, at) {
+  var t = String(raw == null ? '' : raw).replace(/\s/g, '');
+  if (t === '') return '';
+  if (!/^\d{4}$/.test(t)) return null;
+  var wk = +t.slice(0, 2), yr = 2000 + +t.slice(2);
+  if (wk < 1 || wk > 53) return null;
+  var d = at ? new Date(String(at).slice(0, 10) + 'T12:00:00') : new Date(), made = new Date(yr, 0, 1 + (wk - 1) * 7);
+  if (made > d) return null;
+  var age = Math.floor((d - made) / (365.25 * 86400000));
+  return { week: wk, year: yr, age: age, bad: age >= 10, warn: age >= 6 && age < 10 };
+};
 WS.leanSheet = function (i) { return !!i && (i.formId === 'pre_mot' || /^pre mot( checks)?$/i.test(String(i.formName || '').trim())); };

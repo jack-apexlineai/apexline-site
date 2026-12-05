@@ -1842,6 +1842,27 @@
         return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b></div><div class="ax-s">' + side(a, ai, 'ns') + '</div><div class="ax-s">' + side(a, ai, 'os') + '</div></div>';
       }).join('') + '</div>';
   }
+  /* tyre size and DOT date per tyre, when the sheet has them switched on (Settings, the sheet, Tyre size and date boxes) */
+  function tiVal(a, k, s, n) { return a[k] && Array.isArray(a[k][s]) && a[k][s][n] != null ? a[k][s][n] : ''; }
+  function tyreAgeTxt(raw, at) { var t = WS.tyreDate(raw, at); return !t ? '' : t.age < 1 ? 'under a year old' : t.age + (t.age === 1 ? ' year' : ' years') + ' old'; }
+  function tyreRows(i, dis) {
+    var at = i.header && i.header.date;
+    function box(ai, s, n, kind) {
+      var d = dis || (i.axles[ai].na ? ' disabled' : ''), val = tiVal(i.axles[ai], kind, s, n), t = kind === 'tdate' ? WS.tyreDate(val, at) : '';
+      return kind === 'tsize'
+        ? '<input class="in ax-in" style="min-width:110px" maxlength="24" data-tsz="' + ai + '" data-side="' + s + '" data-k="' + n + '" value="' + esc(val) + '" placeholder="315/80R22.5" aria-label="Axle ' + (ai + 1) + ' ' + s.toUpperCase() + ' tyre size"' + d + '>'
+        : '<input class="in ax-in ' + (t && t.bad ? 'bad' : t && t.warn ? 'warn' : '') + '" inputmode="numeric" maxlength="4" data-tdt="' + ai + '" data-side="' + s + '" data-k="' + n + '" value="' + esc(val) + '" placeholder="WWYY" aria-label="Axle ' + (ai + 1) + ' ' + s.toUpperCase() + ' tyre date code"' + d + '>';
+    }
+    function side(a, ai, s, kind) {
+      if (a.t !== 'twin') return box(ai, s, 0, kind);
+      return s === 'ns' ? box(ai, s, 0, kind) + '<span class="ax-sl">/</span>' + box(ai, s, 1, kind) : box(ai, s, 0, kind) + '<span class="ax-sl">/</span>' + box(ai, s, 1, kind);
+    }
+    return '<h3 style="margin:14px 0 6px">Tyre size</h3><div class="ax-grid" id="axSize"><div class="ax-h"><span></span><span>Nearside</span><span>Offside</span></div>' +
+      i.axles.map(function (a, ai) { return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b></div><div class="ax-s">' + side(a, ai, 'ns', 'tsize') + '</div><div class="ax-s">' + side(a, ai, 'os', 'tsize') + '</div></div>'; }).join('') + '</div>' +
+      '<h3 style="margin:14px 0 6px">Tyre date (DOT code)</h3><div class="ax-grid" id="axDate"><div class="ax-h"><span></span><span>Nearside</span><span>Offside</span></div>' +
+      i.axles.map(function (a, ai) { return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b></div><div class="ax-s">' + side(a, ai, 'ns', 'tdate') + '</div><div class="ax-s">' + side(a, ai, 'os', 'tdate') + '</div></div>'; }).join('') + '</div>' +
+      '<div class="hint" style="margin-top:6px">The 4 figures at the end of the DOT code on the sidewall: week then year (2419 is week 24 of 2019). 10 years or older is red, 6 or older amber.</div>';
+  }
   function axleRows(i, locked) {
     var dis = locked ? ' disabled' : '';
     function box(ai, side, k, val, ph) {
@@ -1870,7 +1891,7 @@
       i.axles.map(function (a, ai) {
         return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b></div><div class="ax-s">' + pad(ai, 'pns', a.pns) + '</div><div class="ax-s">' + pad(ai, 'pos', a.pos) + '</div></div>';
       }).join('') + '</div>' +
-      psiRows(i, dis) +
+      psiRows(i, dis) + (WS.tyreInfoOn && WS.tyreInfoOn(i) ? tyreRows(i, dis) : '') +
       (locked ? '' : '<div class="inline" style="gap:8px;margin-top:10px"><button type="button" class="btn alt sm" id="axAdd">+ Add axle</button>' +
         (i.axles.length > 1 ? '<button type="button" class="btn alt sm" id="axDel">Remove last axle</button>' : '') + '</div>') +
       '<div class="hint" style="margin-top:8px">Tread under 1mm is red (below the legal minimum), under 3mm amber. Pads under 2mm red, under 3mm amber. Replaced a red one? Type the new depth over it; the report shows old to new.</div>' +
@@ -1927,10 +1948,25 @@
           save('Axle ' + (+el.dataset.psi + 1) + ' tyre pressure ' + s.toUpperCase() + (a.t === 'twin' ? (s === 'ns' ? (k ? ' inner' : ' outer') : (k ? ' outer' : ' inner')) : '') + ' ' + (v === '' ? 'cleared' : v + ' PSI'));
         };
       });
+      box.querySelectorAll('[data-tsz],[data-tdt]').forEach(function (el) {
+        el.onchange = function () {
+          var kind = el.dataset.tsz != null ? 'tsize' : 'tdate', ai = +(el.dataset.tsz != null ? el.dataset.tsz : el.dataset.tdt), a = i.axles[ai], s = el.dataset.side, k = +el.dataset.k, was = tiVal(a, kind, s, k);
+          var v = kind === 'tsize' ? String(el.value).trim().toUpperCase().slice(0, 24) : String(el.value).replace(/\s/g, '');
+          if (kind === 'tdate' && v !== '' && !WS.tyreDate(v, i.header && i.header.date)) { WS.toast('The tyre date is the 4 figures from the DOT code, week then year, like 2419.', 'bad'); el.value = was; return; }
+          if (v === was) { el.value = v; return; }
+          a[kind] = a[kind] || {}; a[kind][s] = Array.isArray(a[kind][s]) ? a[kind][s] : [];
+          while (a[kind][s].length <= k) a[kind][s].push('');
+          a[kind][s][k] = v; el.value = v;
+          if (kind === 'tdate') { var t = WS.tyreDate(v, i.header && i.header.date); el.className = 'in ax-in ' + (t && t.bad ? 'bad' : t && t.warn ? 'warn' : ''); }
+          var pos = ' ' + s.toUpperCase() + (a.t === 'twin' ? (s === 'ns' ? (k ? ' inner' : ' outer') : (k ? ' outer' : ' inner')) : '');
+          save('Axle ' + (ai + 1) + pos + (kind === 'tsize' ? ' tyre size ' : ' tyre date ') + (v === '' ? 'cleared' : v + (kind === 'tdate' ? ' (' + tyreAgeTxt(v, i.header && i.header.date) + ')' : '')));
+        };
+      });
       box.querySelectorAll('[data-axt]').forEach(function (el) {
         el.onchange = function () {
           var ai = +el.dataset.axt, old = i.axles[ai], n = WS.axleBlank(el.value);
           n.pns = old.pns; n.pos = old.pos; n.na = old.na;
+          ['tsize', 'tdate'].forEach(function (kk) { if (old[kk]) n[kk] = { ns: [tiVal(old, kk, 'ns', 0)].concat(n.t === 'twin' ? [tiVal(old, kk, 'ns', 1)] : []), os: [tiVal(old, kk, 'os', 0)].concat(n.t === 'twin' ? [tiVal(old, kk, 'os', 1)] : []) }; });
           if (old.psi) n.psi = { ns: [psiVal(old, 'ns', 0)].concat(n.t === 'twin' ? [psiVal(old, 'ns', 1)] : []), os: [psiVal(old, 'os', 0)].concat(n.t === 'twin' ? [psiVal(old, 'os', 1)] : []) };
           // keep every reading that still has a box (twin to single and back keeps the inner one tucked away)
           n.ns[0] = old.ns[0]; n.os[0] = old.os[0];
