@@ -24,6 +24,10 @@
     var allOps = WS.state.operators.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
     var olds = allOps.filter(function (o) { return o.oldCustomer; });
     var ops = O.showOldCust ? allOps : allOps.filter(function (o) { return !o.oldCustomer; });   // old customers left out unless asked for
+    var cr = WS.canSeeCredit(), CR = {};
+    if (cr) allOps.forEach(function (o) { CR[o.id] = WS.creditCheck(o.id, 0, ''); });
+    var flagged = cr ? ops.filter(function (o) { return CR[o.id].reached || CR[o.id].late.length; }) : [];
+    if (O.custCreditOnly && cr) ops = flagged;
     var oldOwed = olds.reduce(function (s2, o) { return s2 + (WS.customerFigures(o.id).owed || 0); }, 0);
     var T = { vehicles: 0, invoiced: 0, paid: 0, owed: 0, owedN: 0, late30: 0, late: 0, pending: 0, pendingN: 0, estN: 0, estLow: 0, estHigh: 0 };
     var rows = ops.map(function (o) {
@@ -39,22 +43,32 @@
         '<td class="num" data-pending="' + f.pending + '">' + (f.pendingN ? WS.money0(f.pending) + '<div class="muted sm">' + f.pendingN + ' job' + (f.pendingN === 1 ? '' : 's') + '</div>' : 'None') + '</td>' +
         '<td class="num" data-est="' + f.estN + '">' + esc(WS.estText(f)) + '</td>' +
         '<td>' + esc(nextText(f)) + '</td>' +
-        '<td>' + esc(lastText(f)) + '</td></tr>';
+        '<td>' + esc(lastText(f)) + '</td>' + (cr ? creditCell(CR[o.id]) : '') + '</tr>';
     }).join('');
     var tot = '<tr class="ctot"><td><b>All customers</b></td><td></td><td class="num">' + T.vehicles + '</td>' +
       '<td class="num" data-tot="invoiced">' + WS.money0(T.invoiced) + '</td><td class="num">' + WS.money0(T.paid) + '</td>' +
       '<td class="num" data-tot="owed">' + esc(WS.owedText(T)) + (T.late30 ? '<div class="muted sm">' + WS.money0(T.late30) + ' over 30 days</div>' : '') + '</td>' +
       '<td class="num" data-tot="pending">' + WS.money0(T.pending) + '<div class="muted sm">' + T.pendingN + ' jobs</div></td>' +
-      '<td class="num">' + esc(WS.estText(T)) + '</td><td></td><td></td></tr>';
+      '<td class="num">' + esc(WS.estText(T)) + '</td><td></td><td></td>' + (cr ? '<td></td>' : '') + '</tr>';
     return O.head('Customers', 'Every operator you bill, from the live figures. Money is inc VAT, pending work is before VAT.',
+      (cr ? '<button class="btn ' + (O.custCreditOnly ? '' : 'alt') + '" id="cCredit" aria-pressed="' + !!O.custCreditOnly + '">' + (O.custCreditOnly ? 'Show every customer' : 'Over the limit or past due (' + flagged.length + ')') + '</button>' : '') +
       (olds.length ? '<button class="btn alt" id="cOld" aria-pressed="' + !!O.showOldCust + '">' + (O.showOldCust ? 'Hide old customers' : 'Show old customers (' + olds.length + ')') + '</button>' : '') +
       (canEditCust() ? '<button class="btn" id="cAdd">Add a customer</button>' : '')) +
       (olds.length && !O.showOldCust ? '<div class="hint" id="cOldNote" style="margin-bottom:10px">' + olds.length + ' marked no longer a customer are left out' + (oldOwed > 0.005 ? ', and they still owe ' + WS.money0(oldOwed) : '') + '. Their vehicles, jobs and invoices are all kept.</div>' : '') +
       '<div class="card"><div class="tablewrap"><table class="tbl ctbl"><thead><tr>' +
       '<th>Customer</th><th>Contact</th><th class="num">Vehicles</th><th class="num">Invoiced this year</th><th class="num">Paid</th>' +
-      '<th class="num">Owed</th><th class="num">Pending, not invoiced</th><th class="num">Pending estimates</th><th>Next due</th><th>Last visit</th>' +
-      '</tr></thead><tbody>' + rows + '</tbody><tfoot>' + tot + '</tfoot></table></div></div>';
+      '<th class="num">Owed</th><th class="num">Pending, not invoiced</th><th class="num">Pending estimates</th><th>Next due</th><th>Last visit</th>' + (cr ? '<th>Credit</th>' : '') +
+      '</tr></thead><tbody>' + (rows || (O.custCreditOnly ? '<tr><td colspan="11">' + O.empty('Nobody is over their credit limit or past due.') + '</td></tr>' : '')) + '</tbody><tfoot>' + tot + '</tfoot></table></div></div>';
   };
+  /* the Credit column: words, the limit, and a pill only when it needs looking at */
+  function creditCell(c) {
+    var st = c.over ? 'over' : c.reached ? 'at' : c.limit ? 'ok' : 'none';
+    return '<td data-credit="' + st + '" data-late="' + (c.late.length ? 1 : 0) + '">' +
+      (c.over ? '<span class="pill bad">Over the limit</span><div class="muted sm">by ' + WS.money(c.overBy) + ' of ' + WS.money0(c.limit) + '</div>'
+        : c.reached ? '<span class="pill bad">At the limit</span><div class="muted sm">' + WS.money0(c.limit) + '</div>'
+        : c.limit ? WS.money(c.left) + ' left<div class="muted sm">of ' + WS.money0(c.limit) + '</div>' : '<span class="muted">No limit</span>') +
+      (c.late.length ? '<div><span class="pill warn">' + WS.money(c.lateSum) + ' past due</span></div>' : '') + '</td>';
+  }
 
   function customerPage(id) {
     var o = WS.operator(id), f = WS.customerFigures(id), st = WS.state, T = WS.day(0);
@@ -82,7 +96,7 @@
       fig('Invoiced this year', WS.money0(f.invoiced)) + fig('Paid this year', WS.money0(f.paid)) +
       fig('Owed', WS.owedText(f), WS.lateText(f)) + fig('Pending, not invoiced', f.pendingN ? WS.money0(f.pending) : 'None', f.pendingN ? f.pendingN + ' finished job' + (f.pendingN === 1 ? '' : 's') + ', before VAT' : '') +
       fig('Pending estimates', WS.estText(f)) + fig('Next due', nextText(f)) + '</div>' +
-      ratesCard(o) +
+      (WS.canSeeCredit() ? creditCard(o) : '') + ratesCard(o) +
       '<div class="card"><div class="ch"><h2>Vehicles</h2><div class="sp"><span class="muted sm">' + vs.length + '</span></div></div><div class="tablewrap"><table class="tbl"><thead><tr><th>Reg</th><th class="hide-sm">Vehicle</th><th>Next PMI</th><th>MOT</th><th></th></tr></thead><tbody>' +
       vs.map(function (v) {
         return '<tr class="click" data-cveh="' + v.id + '"><td><span class="reg">' + esc(v.reg) + '</span></td><td class="hide-sm">' + esc((v.make + ' ' + v.model).trim() || v.type) + '</td>' +
@@ -108,6 +122,25 @@
         return '<tr' + (i.fromXero ? '' : ' class="click" data-cinv="' + i.id + '"') + '><td>' + esc(i.no) + (WS.fromXeroPill ? WS.fromXeroPill(i) : '') + '</td><td>' + esc(WS.dateShort(i.date)) + '</td><td class="num">' + WS.money(i.total) + '</td>' +
           '<td>' + esc(i.paid ? 'Paid ' + WS.dateShort(String(i.paid).slice(0, 10)) : over ? 'Unpaid, ' + over + ' day' + (over === 1 ? '' : 's') + ' past due' : 'Unpaid, due ' + WS.dateShort(i.due)) + '</td></tr>';
       }).join('') + '</tbody></table></div></div>';
+  }
+
+  /* what they owe against their limit, and the invoices and jobs it is made of */
+  function creditCard(o) {
+    var c = WS.creditCheck(o.id, 0, ''), fig = function (k, v, sub, id) { return '<div class="cfig"' + (id ? ' id="' + id + '"' : '') + '><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div>' + (sub ? '<div class="f">' + esc(sub) + '</div>' : '') + '</div>'; };
+    var lines = c.invoices.map(function (x) {
+      var late = x.due && x.due < WS.day(0);
+      return '<tr><td>' + esc(x.no) + (x.xero ? ' <span class="pill">from Xero</span>' : '') + '</td><td>Unpaid invoice, due ' + esc(WS.dateShort(x.due)) + (late ? ' <span class="pill warn">past due</span>' : '') + '</td><td class="num">' + WS.money(x.owed) + '</td></tr>';
+    }).concat(c.work.map(function (x) { return '<tr class="click" data-cjob="' + esc(x.id) + '"><td>' + esc(x.no) + '</td><td>Done, not invoiced yet</td><td class="num">' + WS.money(x.value) + '</td></tr>'; }));
+    return '<div class="card" id="cCreditCard"><div class="ch"><h2>Credit</h2>' + (c.reached ? '<div class="sp"><span class="pill bad">' + (c.over ? 'Over the limit' : 'At the limit') + '</span></div>' : '') + '</div>' +
+      '<div class="grid g4" style="margin-bottom:10px">' +
+      fig('Credit limit', WS.creditText(c.limit), '', 'cCrLim') +
+      fig('Owes now', WS.money(c.now), 'unpaid ' + WS.money(c.owed) + ' + not invoiced ' + WS.money(c.notInv), 'cCrNow') +
+      fig(c.limit ? (c.over ? 'Over by' : 'Left') : 'Left', c.limit ? WS.money(c.over ? c.overBy : Math.max(0, c.left)) : '-', '', 'cCrLeft') +
+      fig('Past due', c.late.length ? WS.money(c.lateSum) : 'Nothing', c.late.length ? c.late.length + ' invoice' + (c.late.length === 1 ? '' : 's') + ', terms ' + WS.termsText(c.terms) : 'terms ' + WS.termsText(c.terms), 'cCrLate') + '</div>' +
+      (lines.length ? '<div class="tablewrap"><table class="tbl fitsm" id="cCrLines"><thead><tr><th>Invoice or job</th><th></th><th class="num">With VAT</th></tr></thead><tbody>' + lines.join('') +
+        '<tr class="b"><td colspan="2">Owes now</td><td class="num">' + WS.money(c.now) + '</td></tr></tbody></table></div>' : '<div class="hint">Nothing unpaid and no finished work waiting to be invoiced.</div>') +
+      '<div class="hint" style="margin-top:8px">' + (c.limit ? 'Booking in, Pass QC and invoicing ' + (WS.creditMode() === 'block' ? 'stop' : 'warn') + ' when a job would take them to the limit, or when an invoice is past due. ' : 'With no limit, only invoices past due are flagged. ') +
+      'Set the limit with Edit details.</div></div>';
   }
 
   /* ---------------- add and edit a customer, their rates and their own service prices ---------------- */
@@ -147,6 +180,7 @@
       '<label class="f"><span class="lb">Parts markup %</span><input class="in" id="cfMk" type="number" min="0" step="0.5" value="' + (o.markup != null ? o.markup : s.markup) + '"></label></div>' +
       '<div class="row"><label class="f"><span class="lb">Contract discount %</span><input class="in" id="cfDisc" type="number" min="0" max="100" step="0.5" value="' + (o.discount || 0) + '"></label>' +
       O.termsField('cfTerms', termsOf(o)) + '</div>' +
+      (WS.canSeeCredit() ? '<div class="row">' + O.creditField('cfCredit', isNew ? '' : o.creditLimit) + '</div>' : '') +
       // sundries (2 Dec: "not every customer gets charged this"): off here and Pass QC leaves it unticked for them
       '<label class="inline" style="gap:10px;margin-top:12px;cursor:pointer;align-items:flex-start"><input type="checkbox" id="cfSund"' + (o.noSundries ? '' : ' checked') + ' style="width:20px;height:20px;margin-top:1px">' +
       '<span><b>Charge sundries on their invoices</b><div class="muted sm">' + (WS.sundries && WS.sundries() ? WS.money(WS.sundries()) + ' before VAT on each invoice. Untick it for a customer who does not pay it.' : 'No sundries figure is set yet (Settings, Invoices).') + '</div></span></label>',
@@ -159,7 +193,10 @@
         var mk = parseFloat($('cfMk').value), disc = parseFloat($('cfDisc').value) || 0, terms = O.termsRead('cfTerms');   // 0 is due on receipt
         if (!(mk >= 0) || disc < 0 || disc > 100) { WS.toast('Check the markup and discount.', 'bad'); return; }
         if (!(terms >= 0)) { WS.toast('Payment terms: put in the number of days (1 to 365), or pick Due on receipt.', 'bad'); return; }
-        if (isNew) { o.id = WS.uid('o'); o.trade = ''; o.creditLimit = 5000; o.portalPin = String(7000 + WS.state.operators.length + 1); }
+        var lim = $('cfCreditSel') ? O.creditRead('cfCredit') : null;
+        if (lim !== null && isNaN(lim)) { WS.toast('Credit limit: put in an amount in pounds, or pick No credit limit.', 'bad'); return; }
+        if (isNew) { o.id = WS.uid('o'); o.trade = ''; o.creditLimit = ''; o.portalPin = String(7000 + WS.state.operators.length + 1); }   // no limit until the office sets one
+        if (lim !== null) O.creditWrite(o, lim);
         o.name = nm; o.contact = $('cfCon').value.trim(); o.phone = $('cfPh').value.trim(); o.email = em; o.address = $('cfAddr').value.trim();
         if (rr === '') delete o.labourRate; else o.labourRate = Math.round(parseFloat(rr) * 100) / 100;
         o.markup = mk; o.discount = disc; o.terms = terms;
@@ -204,6 +241,7 @@
     if ($('cAdd')) $('cAdd').onclick = function () { O.customerForm(null, function (o) { O.customerId = o.id; O.render(); window.scrollTo(0, 0); }); };
     if ($('cEdit')) $('cEdit').onclick = function () { O.customerForm(WS.operator(O.customerId)); };
     if ($('cOld')) $('cOld').onclick = function () { O.showOldCust = !O.showOldCust; O.render(); };
+    if ($('cCredit')) $('cCredit').onclick = function () { O.custCreditOnly = !O.custCreditOnly; O.render(); };
     if ($('cOldSw')) $('cOldSw').onclick = function () { O.setOldCustomer(O.customerId, !WS.isOldOp(O.customerId)); };
     if ($('cPrices')) $('cPrices').onclick = function () { pricesForm(WS.operator(O.customerId)); };
     document.querySelectorAll('[data-cust]').forEach(function (r) { r.onclick = function () { O.customerId = r.dataset.cust; O.render(); window.scrollTo(0, 0); }; });
@@ -227,6 +265,175 @@
     WS.save(); O.render();
     WS.toast(on ? o.name + ' is marked no longer a customer.' : o.name + ' is a customer again.', 'ok');
   };
+  /* ================= credit limits (George, 4 Dec call: "if the credit limit is reached, it pings up") =================
+     Each customer can have a credit limit in pounds, set by the office (No credit limit, 5,000, 10,000 or another amount).
+     Blank or 0 is no limit, and a customer with no limit never gets a limit alert. What they owe:
+       unpaid invoices  the system's own unpaid invoices (with VAT, less anything part paid) plus what is unpaid in Xero
+       work not invoiced  jobs QC passed and not invoiced yet, at what the invoice would be (with VAT)
+     Booking in, Pass QC and raising an invoice add that job (with VAT) and check it. When it would reach or pass the limit,
+     or they have an invoice past its due date (their terms; due on receipt is due the day it is raised), the office sees
+     the figures. Settings, Invoices, Credit limits: Warn (the default: see it and carry on) or Stop (only the owner, and
+     anyone ticked "Let work through over a credit limit" on Team, can let it through). Going on is written on the job.
+     The figures need invoices, so the check runs for people with See money; anyone else is not stopped. */
+  function r2(n) { return Math.round((+n || 0) * 100) / 100; }
+  if (WS.PERMS && !WS.PERMS.some(function (p) { return p[0] === 'creditOk'; })) {   // off for every role: the owner, and whoever the owner ticks
+    var at0 = -1; WS.PERMS.forEach(function (p, k) { if (p[0] === 'users') at0 = k; });
+    WS.PERMS.splice(at0 >= 0 ? at0 : WS.PERMS.length, 0, ['creditOk', 'Let work through over a credit limit']);
+  }
+  WS.creditLimitOf = function (o) { var n = o ? parseFloat(o.creditLimit) : NaN; return n > 0 ? r2(n) : 0; };
+  WS.creditMode = function () { return ((WS.state && WS.state.settings) || {}).creditMode === 'block' ? 'block' : 'warn'; };
+  WS.canSeeCredit = function () { return WS.can ? WS.can('money') : true; };
+  WS.canLetCredit = function () { return WS.can ? WS.can('creditOk') : true; };
+  WS.creditText = function (n) { return n > 0 ? WS.money0(n) : 'No credit limit'; };
+  /* the unpaid invoices and the finished work behind what a customer owes; skip: a job already counted as the new amount */
+  WS.creditCheck = function (opId, extra, skip) {
+    var o = WS.operator(opId), T = WS.day(0), lim = WS.creditLimitOf(o);
+    var inv = (WS.state.invoices || []).filter(function (i) { return i && i.operatorId === opId && !i.paid && !i.void && !i.cancelled; })
+      .map(function (i) { return { no: i.no, date: String(i.date || '').slice(0, 10), due: String(i.due || i.date || '').slice(0, 10), owed: r2((+i.total || 0) - (+i.paidPart || 0)), xero: false }; })
+      .concat((WS.xeroOwed ? WS.xeroOwed() : []).filter(function (x) { return x.operatorId === opId; })
+        .map(function (x) { return { no: x.no, date: String(x.date || '').slice(0, 10), due: String(x.due || x.date || '').slice(0, 10), owed: r2(x.total), xero: true }; }))
+      .filter(function (x) { return x.owed > 0.005; });
+    var work = WS.state.jobs.filter(function (j) { return j.operatorId === opId && j.id !== skip && j.status === 'done' && !j.invoiceId && !j.cancelled; })
+      .map(function (j) { return { no: j.no, id: j.id, value: r2(WS.quoteJob(j).total) }; }).filter(function (x) { return x.value > 0; });
+    var late = inv.filter(function (x) { return x.due && x.due < T; }).map(function (x) { return Object.assign({ days: WS.daysBetween(x.due, T) }, x); })
+      .sort(function (a, b) { return b.days - a.days; });
+    var owed = r2(inv.reduce(function (s, x) { return s + x.owed; }, 0)), notInv = r2(work.reduce(function (s, x) { return s + x.value; }, 0));
+    var now = r2(owed + notInv), total = r2(now + (+extra || 0));
+    return {
+      op: o, limit: lim, invoices: inv, owed: owed, work: work, notInv: notInv, now: now, extra: r2(extra), total: total,
+      over: lim > 0 && total > lim + 0.005, reached: lim > 0 && total >= lim - 0.005, left: lim > 0 ? r2(lim - total) : null, overBy: lim > 0 ? r2(total - lim) : 0,
+      late: late, lateSum: r2(late.reduce(function (s, x) { return s + x.owed; }, 0)), terms: termsOf(o)
+    };
+  };
+  /* a customer's credit in a few words, for the list and their page */
+  WS.creditWords = function (c) {
+    var a = c.limit ? (c.over ? 'Over the limit by ' + WS.money(c.overBy) : c.reached ? 'At the limit' : WS.money(c.left) + ' left of ' + WS.money0(c.limit)) : 'No credit limit';
+    return c.late.length ? a + '. ' + WS.money(c.lateSum) + ' past due' : a;
+  };
+  /* the limit box: No credit limit, 5,000, 10,000 (George's brackets) or another amount */
+  O.creditField = function (id, val, label) {
+    var n = WS.creditLimitOf({ creditLimit: val }), k = !n ? 'none' : n === 5000 ? '5000' : n === 10000 ? '10000' : 'other';
+    var opt = function (v, t) { return '<option value="' + v + '"' + (k === v ? ' selected' : '') + '>' + t + '</option>'; };
+    return '<div class="f"><span class="lb">' + esc(label || 'Credit limit') + '</span><div class="inline" style="gap:8px;flex-wrap:nowrap">' +
+      '<select class="in" id="' + id + 'Sel" style="flex:1 1 auto" onchange="var b=document.getElementById(\'' + id + 'Box\');if(b)b.style.display=this.value===\'other\'?\'\':\'none\'">' +
+      opt('none', 'No credit limit') + opt('5000', '£5,000') + opt('10000', '£10,000') + opt('other', 'Another amount') + '</select>' +
+      '<span class="inline" id="' + id + 'Box" style="gap:6px;flex:0 0 auto' + (k === 'other' ? '' : ';display:none') + '"><span class="muted sm">£</span>' +
+      '<input class="in" type="number" min="1" step="0.01" inputmode="decimal" id="' + id + '" value="' + (k === 'other' ? n : '') + '" style="width:110px" aria-label="Credit limit in pounds"></span></div></div>';
+  };
+  /* 0 for no limit, the amount, or NaN when Another amount is not an amount */
+  O.creditRead = function (id) {
+    var s = $(id + 'Sel'); if (!s) return NaN;
+    if (s.value === 'none') return 0;
+    if (s.value === '5000' || s.value === '10000') return +s.value;
+    var n = parseFloat($(id).value);
+    return n > 0 && n < 1e8 ? r2(n) : NaN;
+  };
+  /* write the limit only when it changed: no limit is kept as blank */
+  O.creditWrite = function (o, n) {
+    if (isNaN(n) || n === WS.creditLimitOf(o)) return false;
+    o.creditLimit = n > 0 ? n : '';
+    return true;
+  };
+
+  function meName() { var u = WS.me && WS.me(); return (u && ((u.first || '') + ' ' + (u.last || '')).trim()) || 'Office'; }
+  function letters() {   // who can let it through, by name
+    return (WS.state.users || []).filter(function (u) { return u && !u.deleted && !u.disabled && (u.owner || (u.perms && u.perms.creditOk)); })
+      .map(function (u) { return ((u.first || '') + ' ' + (u.last || '')).trim() || u.username; }).filter(Boolean);
+  }
+  /* the check: nothing to say, or the figures and carry on / let it through / stopped */
+  O.creditGate = function (opId, extra, skip, what, go) {
+    if (!opId || !WS.operator(opId) || !WS.canSeeCredit()) return go('');
+    var c = WS.creditCheck(opId, extra, skip);
+    if (!c.reached && !c.late.length) return go('');
+    var block = WS.creditMode() === 'block', may = !block || WS.canLetCredit(), nm = c.op.name;
+    var row = function (k, v, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + k + '</td><td class="num">' + v + '</td></tr>'; };
+    var head2 = c.reached && c.late.length ? 'Over their credit limit, and invoices past due' : c.reached ? (c.over ? 'This takes them over their credit limit' : 'This takes them to their credit limit') : 'They have invoices past due';
+    var body = '<div class="flagbox" id="crdHead" style="margin-bottom:12px"><b>' + esc(head2) + '.</b> ' + esc(nm) + ', ' + esc(what) + '.</div>' +
+      (c.limit ? '<table class="tbl fitsm" id="crdFig"><tbody>' +
+        row('Credit limit', WS.money(c.limit)) +
+        row('Unpaid invoices (' + c.invoices.length + ')', WS.money(c.owed)) +
+        row('Work done, not invoiced yet (' + c.work.length + ' job' + (c.work.length === 1 ? '' : 's') + ')', WS.money(c.notInv)) +
+        (c.extra ? row(esc(what.charAt(0).toUpperCase() + what.slice(1)) + ', with VAT', WS.money(c.extra)) : '') +
+        row('<b>Total</b>', '<b>' + WS.money(c.total) + '</b>', 'b') +
+        row(c.over ? '<b>Over the limit by</b>' : c.reached ? '<b>At the limit</b>' : 'Left', c.over ? '<b>' + WS.money(c.overBy) + '</b>' : WS.money(Math.max(0, c.left))) +
+        '</tbody></table>' : '<div class="muted sm">No credit limit set for them.</div>') +
+      (c.late.length ? '<h3 style="margin:14px 0 6px">Past due (their terms: ' + esc(WS.termsText(c.terms)) + ')</h3><div class="tablewrap"><table class="tbl fitsm" id="crdLate"><thead><tr><th>Invoice</th><th>Due</th><th class="num">Owed</th></tr></thead><tbody>' +
+        c.late.map(function (x) { return '<tr><td>' + esc(x.no) + (x.xero ? ' <span class="pill">from Xero</span>' : '') + '</td><td>' + esc(WS.dateShort(x.due)) + ', ' + x.days + ' day' + (x.days === 1 ? '' : 's') + ' ago</td><td class="num">' + WS.money(x.owed) + '</td></tr>'; }).join('') +
+        '<tr class="b"><td colspan="2">Past due in all</td><td class="num">' + WS.money(c.lateSum) + '</td></tr></tbody></table></div>' : '') +
+      '<div class="hint" id="crdWhat" style="margin-top:12px">' + (block ? (may ? 'The workshop is set to stop here. You can let it through: it is written on the job with your name.'
+        : 'The workshop is set to stop here until someone who can let it through says go ahead' + (letters().length ? ': ' + esc(letters().join(', ')) : '') + '. Close this and ask them.')
+        : 'You can carry on. It is written on the job that you saw this.') + ' Figures include VAT.</div>';
+    O.modal('Credit check: ' + nm, body, may ? (block ? 'Let it through' : 'Carry on') : null, function () {
+      var note = 'Credit check, ' + what + ': ' + (c.limit ? 'limit ' + WS.money(c.limit) + ', owed ' + WS.money(c.owed) + ', not invoiced ' + WS.money(c.notInv) + (c.extra ? ', this ' + WS.money(c.extra) : '') + ', total ' + WS.money(c.total) : 'no limit') +
+        (c.late.length ? ', ' + c.late.length + ' invoice' + (c.late.length === 1 ? '' : 's') + ' past due ' + WS.money(c.lateSum) : '') + '. ' + (block ? 'Let through by ' : 'Carried on by ') + meName();
+      O.closeModal();
+      go(note);
+    }, 'crd');
+    return undefined;
+  };
+  /* what a job at book in is worth, before it is a job: the services picked plus the defect hours (or the book time when
+     there are no services) at their rate, less their discount, with VAT */
+  function bookinValue(opId) {
+    var d = O.bookinDraft || {}, rc = WS.rateFor(opId), S0 = WS.state.settings || {};
+    var svc = (d.services || []).reduce(function (s, x) {
+      var p = WS.priceItem ? WS.priceItem(x.priceId) : null; if (!p) return s;
+      var pr = WS.priceFor ? WS.priceFor(x.priceId, opId).price : +p.price;
+      return s + r2(r2(pr) * (+x.qty > 0 ? +x.qty : 1));
+    }, 0);
+    var dh = (d.defects || []).reduce(function (s, x) { return s + (String(x.desc || '').trim() && +x.hours > 0 ? +x.hours : 0); }, 0);
+    var est = parseFloat($('bEst') && $('bEst').value) || 0, hrs = svc > 0 ? dh : (dh || est);
+    var net = r2(r2(svc + hrs * (+rc.rate || 0)) * (1 - (+rc.discount || 0) / 100));
+    return r2(net + Math.round(net * (+S0.vat || 0)) / 100);
+  }
+  WS.bookinValue = bookinValue;
+  var pass = {};
+  /* Book in: checked before anything is made; Carry on presses Create the job card again */
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('#bGo') : null;
+    if (!b || O.screen !== 'bookin') return;
+    if (pass.bookin) return;
+    var vId = $('bVeh') ? $('bVeh').value : '', v = vId && WS.vehicle(vId), opId = v ? v.operatorId : ($('bOp') ? $('bOp').value : '');
+    if (!opId || opId === '__new' || !WS.operator(opId) || !WS.canSeeCredit()) return;
+    var c = WS.creditCheck(opId, bookinValue(opId), '');
+    if (!c.reached && !c.late.length) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    O.creditGate(opId, c.extra, '', 'booking this job in', function (note) {
+      var before = WS.state.jobs.length;
+      pass.bookin = true;
+      try { b.click(); } finally { pass.bookin = false; }
+      if (note && WS.state.jobs.length > before) { WS.audit(WS.state.jobs[WS.state.jobs.length - 1], meName(), note); WS.save(); }
+    });
+  }, true);
+  /* Pass QC and raising an invoice: checked first, with what the invoice would be */
+  function install() {
+    var qc0 = O.qcPass;
+    if (qc0 && !qc0._credit) {
+      O.qcPass = function (j) {
+        var self = this, args = arguments;
+        if (!j || !j.operatorId) return qc0.apply(self, args);
+        return O.creditGate(j.operatorId, r2(WS.quoteJob(j).total), j.id, 'passing QC on ' + j.no, function (note) {
+          if (note) WS.audit(j, meName(), note);
+          return qc0.apply(self, args);
+        });
+      };
+      O.qcPass._credit = true;
+    }
+    var ci0 = O.createInvoice;
+    if (ci0 && !ci0._credit) {
+      O.createInvoice = function (j) {
+        var self = this, args = arguments;
+        if (!j || !j.operatorId || j.invoiceId) return ci0.apply(self, args);
+        return O.creditGate(j.operatorId, r2(WS.quoteJob(j).total), j.id, 'raising the invoice for ' + j.no, function (note) {
+          if (note) WS.audit(j, meName(), note);
+          return ci0.apply(self, args);
+        });
+      };
+      O.createInvoice._credit = true;
+    }
+  }
+  var boot1 = O.boot;
+  O.boot = function () { install(); return boot1.apply(this, arguments); };
+
   // leaving Customers goes back to the list next time
   var go0 = O.go;
   O.go = WS.go = function (s) { if (s !== 'customers') O.customerId = ''; return go0(s); };

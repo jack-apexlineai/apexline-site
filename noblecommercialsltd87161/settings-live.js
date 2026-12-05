@@ -292,6 +292,26 @@
       saved('Invoice settings saved.');
     };
   }
+  /* ---------------------------------------------------------------- credit limits: warn, or stop (4 Dec call) */
+  function creditCard() {
+    if (!WS.creditMode) return '';
+    var m = WS.creditMode();
+    var opt = function (v, t, h) { return '<label class="inline" style="gap:8px;align-items:flex-start;margin-bottom:8px;cursor:pointer"><input type="radio" name="crMode" value="' + v + '"' + (m === v ? ' checked' : '') + ro() + ' style="margin-top:3px"><span><b>' + t + '</b><div class="muted sm">' + h + '</div></span></label>'; };
+    return '<div class="card" id="crCard"><div class="ch"><h2>Credit limits</h2></div>' +
+      '<div class="hint" style="margin-bottom:10px">Each customer\'s limit is set on their rate card or their Customers page. When booking in, Pass QC or an invoice would take a customer to their limit, or they have an invoice past its due date, the office sees the figures. What happens next:</div>' +
+      opt('warn', 'Warn, then carry on', 'The figures show and the office can carry on. It is written on the job.') +
+      opt('block', 'Stop until someone says go ahead', 'Only the owner, and anyone ticked Let work through over a credit limit on Team, can let it through. It is written on the job with their name.') +
+      (canEdit() ? '<div><button class="btn" id="crSave">Save</button></div>' : '') + '</div>';
+  }
+  function wireCredit() {
+    if (!$('crCard') || !canEdit() || !$('crSave')) return;
+    $('crSave').onclick = function () {
+      var r = document.querySelector('[name="crMode"]:checked'), v = r ? r.value : 'warn';
+      if (v === WS.creditMode()) { WS.toast('Nothing changed.', 'ok'); return; }   // a Save with nothing changed writes nothing
+      st().creditMode = v;
+      saved(v === 'block' ? 'Saved. Over the limit or past due now stops until someone says go ahead.' : 'Saved. Over the limit or past due now warns, then carries on.');
+    };
+  }
   /* hours on a job split into normal and out of hours, from the clock ons */
   WS.splitHours = function (job) {
     var s = st(), from = String(s.normalFrom || '07:00').split(':'), to = String(s.normalTo || '17:00').split(':');
@@ -447,7 +467,7 @@
   /* ---------------------------------------------------------------- on the Settings screen */
   O.settingsExtraCards = function () {
     return (canEdit() ? '' : '<div class="note" style="margin-bottom:14px">Only the owner or someone with Manage users can change the workshop settings. You can look.</div>') +
-      jobTypesCard() + sheetsCard() + remindersCard() + invoicesCard() + vehiclesCard() + payCard() + hoursCard() + rolesCard();
+      jobTypesCard() + sheetsCard() + remindersCard() + invoicesCard() + creditCard() + vehiclesCard() + payCard() + hoursCard() + rolesCard();
   };
-  O.wireSettingsExtra = function () { wireJobTypes(); wireSheets(); wireReminders(); wireInvoices(); wireVehicles(); wirePay(); wireHours(); wireRoles(); };
+  O.wireSettingsExtra = function () { wireJobTypes(); wireSheets(); wireReminders(); wireInvoices(); wireCredit(); wireVehicles(); wirePay(); wireHours(); wireRoles(); };
 })();

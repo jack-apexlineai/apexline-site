@@ -905,13 +905,14 @@
       '<div class="hint" style="margin-bottom:12px">Each customer can have their own labour rate, parts markup and contract discount. ' +
       'The job card and the invoice use it without anybody having to remember.</div>' +
       '<div class="tablewrap"><table class="tbl"><thead><tr><th>Customer</th><th class="num">Labour</th>' +
-      '<th class="num">Markup</th><th class="num">Discount</th><th class="num hide-sm">Terms</th>' + (window.NB ? '' : '<th class="num hide-sm">Portal PIN</th>') + '<th></th></tr></thead><tbody>' +
+      '<th class="num">Markup</th><th class="num">Discount</th><th class="num hide-sm">Terms</th>' + (WS.canSeeCredit && WS.canSeeCredit() ? '<th class="num hide-sm">Credit limit</th>' : '') + (window.NB ? '' : '<th class="num hide-sm">Portal PIN</th>') + '<th></th></tr></thead><tbody>' +
       WS.state.operators.map(function (o) {
         return '<tr><td>' + esc(o.name) + '</td>' +
           '<td class="num">' + WS.money(o.labourRate || st.labourRate) + (o.labourRate && Math.abs(+o.labourRate - +st.labourRate) >= 0.005 ? '<div class="muted sm">their own</div>' : '') + '</td>' +
           '<td class="num">' + (o.markup != null ? o.markup : st.markup) + '%</td>' +
           '<td class="num">' + (o.discount || 0) + '%</td>' +
           '<td class="num hide-sm">' + WS.termsText(o.terms != null && o.terms !== '' ? o.terms : st.paymentTerms != null && st.paymentTerms !== '' ? st.paymentTerms : 30) + '</td>' +
+          (WS.canSeeCredit && WS.canSeeCredit() ? '<td class="num hide-sm" data-oclim="' + o.id + '">' + esc(WS.creditText(WS.creditLimitOf(o))) + '</td>' : '') +
           (window.NB ? '' : '<td class="num hide-sm mono">' + esc(o.portalPin) + '</td>') +
           '<td class="num"><button class="btn alt sm" data-oed="' + o.id + '">Edit</button></td></tr>';
       }).join('') + '</tbody></table></div></div>' +
@@ -1069,10 +1070,13 @@
           '<label class="f"><span class="lb">Parts markup %</span><input class="in" id="oM" type="number" value="' + (o.markup != null ? o.markup : st.markup) + '"></label>' +
           '<label class="f"><span class="lb">Discount %</span><input class="in" id="oD" type="number" value="' + (o.discount || 0) + '"></label></div>' +
           '<div class="row">' + O.termsField('oT', o.terms != null && o.terms !== '' ? o.terms : st.paymentTerms != null && st.paymentTerms !== '' ? st.paymentTerms : 30) +
-          '<label class="f"><span class="lb">Portal PIN</span><input class="in" id="oPin" maxlength="4" value="' + esc(o.portalPin) + '"></label></div>',
+          '<label class="f"><span class="lb">Portal PIN</span><input class="in" id="oPin" maxlength="4" value="' + esc(o.portalPin) + '"></label></div>' +
+          (O.creditField && WS.canSeeCredit() ? '<div class="row">' + O.creditField('oCr', o.creditLimit) + '</div>' : ''),
           'Save', function () {
             var tm = O.termsRead('oT');   // 0 is due on receipt (4 Dec call: Save put 30 back)
             if (isNaN(tm)) { WS.toast('Payment terms: put in the number of days (1 to 365), or pick Due on receipt.', 'bad'); return; }
+            var cl = $('oCrSel') ? O.creditRead('oCr') : null;   // the credit limit: No credit limit, 5,000, 10,000 or another amount (4 Dec call)
+            if (cl !== null && isNaN(cl)) { WS.toast('Credit limit: put in an amount in pounds, or pick No credit limit.', 'bad'); return; }
             /* only a box changed since it opened is written (Jack, 4 Dec: a Save with nothing changed changes nothing). Untouched: the
                customer's own rate, markup, discount and terms stay exactly as they were (a Truckfile customer holding 97.75 keeps it).
                Emptied by hand: removed, so it follows the standard. Typed: that value, even when it equals the standard. */
@@ -1083,11 +1087,12 @@
             var mk = parseFloat($('oM').value); if (ch('oM')) { if (isNaN(mk)) delete o.markup; else o.markup = mk; }   // empty follows the standard markup, never NaN% (audit A9)
             var dc = parseFloat($('oD').value); if (ch('oD')) { if (isNaN(dc)) delete o.discount; else o.discount = dc; }
             if (tm !== at.terms) o.terms = tm;
+            if (cl !== null && cl !== at.credit) O.creditWrite(o, cl);
             var pin = String(($('oPin') && $('oPin').value) || o.portalPin || '').replace(/\D/g, '').slice(0, 4); if (pin) o.portalPin = pin;   // 4 Dec: customers brought in from Truckfile have no portal PIN, and this line threw before anything was saved
             WS.save(); O.closeModal(); O.render();
             WS.toast('Rate card saved.', 'ok');
           });
-        var at = { oC: $('oC').value, oP: $('oP').value, oE: $('oE').value, oR: $('oR').value, oM: $('oM').value, oD: $('oD').value, terms: O.termsRead('oT') };   // what each box showed when it opened
+        var at = { oC: $('oC').value, oP: $('oP').value, oE: $('oE').value, oR: $('oR').value, oM: $('oM').value, oD: $('oD').value, terms: O.termsRead('oT'), credit: $('oCrSel') ? O.creditRead('oCr') : null };   // what each box showed when it opened
       };
     });
 

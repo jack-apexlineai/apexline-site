@@ -18,7 +18,7 @@
     var s = st();
     var o = { id: WS.newId('o'), name: name, contact: v.contact || '', phone: v.phone || '', email: v.email || '', trade: '',
       portalPin: String(7000 + s.operators.length + 1), terms: +v.terms || 30, labourRate: +v.labourRate || s.settings.labourRate || 75,
-      discount: 0, markup: s.settings.markup || 20, creditLimit: 5000 };
+      discount: 0, markup: s.settings.markup || 20, creditLimit: '' };   // no credit limit until the office sets one
     s.operators.push(o);
     return o;
   }

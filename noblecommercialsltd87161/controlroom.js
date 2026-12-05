@@ -3,7 +3,7 @@
    the yard, longer than like five days goes in red... flick between the workshop, the MOT, the collections and a total
    overview"). Type the reg when the key comes over the counter: it says what the vehicle is booked for, takes it into the
    yard and gives the key a number. Four boards to flick between: Workshop, MOT, Ready to collect and the Whole yard. A
-   ready vehicle has Call and Message, then Collected takes it off the boards.
+   ready vehicle has Email or call for collection (Email them, Call, WhatsApp or other), then Collected takes it off the boards.
    Kept on the job under `yard`: { in, by, no, told, toldHow, toldBy, tried, out, outBy }. The MOT test site and time are
    kept on the job under `motTest`: { site, when }. Nothing else on a job is changed here. */
 (function () {
@@ -238,7 +238,7 @@
       return '<tr class="click' + (daysOf(firstIn(g.jobs)) > RED ? ' cr-red' : '') + '" data-cr="job" data-id="' + esc(j.id) + '"><td>' + keyBtn(g.u) + '</td><td>' + vehCell(j) + '</td>' +
         '<td>' + esc(g.jobs.map(function (x) { return x.type + ' ' + x.no; }).join(', ')) + '</td><td>' + tick(invd, 'Not yet') + '</td><td>' + tick(paid, 'Not yet') + '</td>' +
         '<td>' + toldHtml(g.jobs) + '</td><td>' + daysHtml(firstIn(g.jobs)) + '</td>' +
-        '<td class="cr-act">' + btn('tell', g.u, 'Call or message', '') + btn('out', g.u, 'Collected') + '</td></tr>';
+        '<td class="cr-act">' + btn('tell', g.u, 'Email or call for collection', '') + btn('out', g.u, 'Collected') + '</td></tr>';
     }));
     return out + leftHtml(L);
   }
@@ -294,7 +294,7 @@
       line = '<b>In the yard</b>' + (n ? ', key ' + n : '') + ', ' + daysHtml(firstIn(hj)) + (ready ? ' · <span class="cr-tick">ready to collect</span>' : '') +
         hj.map(function (j) { return '<div class="muted sm">' + esc(j.type) + ': ' + esc(j.status === 'qc' ? 'finished, needs QC' : finished(j) ? 'done' : WS.statusLabel(j.status).toLowerCase()) + (tech(j) ? ' (' + esc(tech(j)) + ')' : '') + '</div>'; }).join('');
       var qc = hj.filter(function (j) { return j.status === 'qc'; })[0];
-      if (ready) b += btn('tell', u, 'Call or message', '') + btn('out', u, 'Collected');
+      if (ready) b += btn('tell', u, 'Email or call for collection', '') + btn('out', u, 'Collected');
       if (qc) b += btn('qc', qc.id, 'QC sign off', '');
       if (more.length) b += btn('in', u, 'Check in more work');
       b += btn('job', hj[0].id, 'Open the job');
@@ -466,8 +466,8 @@
       '<div class="row"><label class="f"><span class="lb">Phone</span><input class="in" id="crPh" type="tel" value="' + esc(phoneOf(o0)) + '" placeholder="Type a number"></label>' +
       '<label class="f"><span class="lb">Email</span><input class="in" id="crEm" type="email" value="' + esc(String(o0.email || '').trim()) + '" placeholder="Type an email"></label></div>' +
       '<label class="inline" id="crKeepL" style="gap:8px;margin:2px 0 10px;display:none"><input type="checkbox" id="crKeep" checked> <span id="crKeepT"></span></label>' +
-      '<div class="inline" style="gap:8px;flex-wrap:wrap"><a class="btn cr-call" id="crCall" href="#">Call</a>' +
-      '<button type="button" class="btn alt" id="crMsg">Message them</button>' +
+      '<div class="inline" style="gap:8px;flex-wrap:wrap"><a class="btn cr-call" id="crEmail" href="#">Email them</a><a class="btn cr-call" id="crCall" href="#">Call</a>' +
+      '<button type="button" class="btn alt" id="crMsg">WhatsApp or other</button>' +
       '<button type="button" class="btn alt" id="crNoAns">No answer</button></div>' +
       '<div class="hint" style="margin-top:12px">Once they know, tap I have told them. It ticks the board so nobody rings twice.</div>',
       'I have told them', function () { var who = label(); keep(); markTold(u, 'by phone'); done(who + ' told ' + reg + ' is ready.'); });
@@ -480,6 +480,8 @@
       $('crKeepT').textContent = miss.length ? 'Keep this ' + miss.join(' and ') + ' on ' + o.name : '';
       var c = $('crCall'); c.textContent = ph ? 'Call ' + ph : 'Call'; c.classList.toggle('dis', !ph);
       c.href = ph ? 'tel:' + ph.replace(/[^0-9+]/g, '') : '#';
+      var e = $('crEmail'), eok = /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(em);
+      e.textContent = eok ? 'Email ' + em : 'Email them'; e.classList.toggle('dis', !eok);
     }
     function keep() {
       var o = picked(); if (!o || !$('crKeep').checked || $('crKeepL').style.display === 'none') return;
@@ -503,6 +505,18 @@
     $('crPh').oninput = $('crEm').oninput = paint;
     paint();
     $('crCall').onclick = function (e) { if (!$('crPh').value.trim()) { e.preventDefault(); WS.toast('Type a phone number, or pick a customer who has one.', 'bad'); } };
+    /* George, 4 Dec call: "a button that said email or call for collection". Email them: one tap opens the collection email,
+       already written, in your own email to send; the board ticks Customer told (by email) so nobody chases twice. */
+    $('crEmail').onclick = function (e) {
+      var o = picked() || {}, em = $('crEm').value.trim();
+      if (!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(em)) { e.preventDefault(); WS.toast('Type an email address, or pick a customer who has one.', 'bad'); return; }
+      keep();
+      var to = { name: o.name || '', contact: o.contact || '', email: em }, who = label();
+      this.href = (WS.mailto || function (t, s, b) { return 'mailto:' + t + '?subject=' + encodeURIComponent(s) + '&body=' + encodeURIComponent(b); })(em, reg + ' is ready for collection', readyText(u, to));
+      try { if (WS.notify) WS.notify([to.contact, to.name, em].filter(Boolean).join(', '), 'opened in your email', reg + ' is ready for collection', readyText(u, to), 'ready'); } catch (x) { }
+      markTold(u, 'by email');
+      setTimeout(function () { done(who + ': the collection email is open in your email. Press send there.'); }, 60);
+    };
     $('crNoAns').onclick = function () {
       var by = who();
       hereJobs(u).forEach(function (j) { j.yard.tried = (+j.yard.tried || 0) + 1; WS.audit(j, by, 'Called the customer to say it is ready, no answer'); });

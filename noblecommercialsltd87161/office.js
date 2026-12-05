@@ -913,7 +913,7 @@
           email: $('nEm').value, trade: '', portalPin: String(7000 + WS.state.operators.length + 1),
           terms: isNaN(O.termsRead('nTerms')) ? 30 : O.termsRead('nTerms'),
           labourRate: parseFloat($('nRate').value) || WS.state.settings.labourRate,
-          discount: 0, markup: parseFloat($('nMk').value) || WS.state.settings.markup, creditLimit: 5000
+          discount: 0, markup: parseFloat($('nMk').value) || WS.state.settings.markup, creditLimit: ''
         };
         WS.state.operators.push(o);
         WS.save();

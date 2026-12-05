@@ -1,8 +1,11 @@
 /* Business: how the business is doing. For the owner and people with See money (fitters never see it).
-   Four views:
+   Five views:
      Profit and loss  revenue from our invoices (labour, parts, price list items), less the cost of the parts sold,
                       less fitter pay (the Fitter pay maths), = gross profit; less the monthly overheads typed in here,
                       = estimated net profit. Against the same point in the period before.
+     Per technician   each technician's hours paid, hours sold on invoices, efficiency, labour sold and (owner only) pay
+                      and the difference. Labour on each invoice is shared by the hours clocked on the job, to the penny,
+                      so the totals tie back to Profit and loss for the same dates.
      Customers        who spends most in the period, jobs, average job, margin, last job, what they owe, the change.
      Cashflow         money in (invoices by the date paid) and out (fitter pay, bills paid, overheads) a week for 12 weeks,
                       what is owed by how late, and the next 4 weeks from due dates.
@@ -181,6 +184,78 @@
     return { rows: list, labourSplit: lc.total != null, labourNeeds: lc.needs };
   };
 
+  /* ---------------- per technician (4 Dec call: "the hours actually worked and billable and their efficiency
+     rates and what they actually earned us"), laid out like profit per lorry. The same invoices as Profit and loss:
+       hours paid      their paid hours for the dates, from the clock, exactly as Fitter pay counts them
+       hours sold      the labour on the invoices raised in the dates, in hours: the labour hours charged, plus price list
+                       work at that invoice's labour rate
+       labour sold     the labour lines on those invoices; price list work: the inspections, brake tests and so on
+       pay             what Fitter pay works out for the dates (the owner only: pay is the owner's alone)
+       difference      labour sold and price list work, less pay
+     An invoice goes to whoever clocked time on its job, split by the time each clocked (shared jobs); a job with no time
+     clocked goes to the technician it was given to; anything else (no job, or from Xero) is "Not linked to a technician".
+     Split to the penny, so every column adds up to Profit and loss for the same dates. Before VAT and before discounts,
+     as Profit and loss shows labour. */
+  function splitPence(amount, parts) {   // parts: [[key, weight]] weights adding to 1; the pennies go out by the biggest remainder
+    var p = Math.round((+amount || 0) * 100), raw = parts.map(function (x) { return p * x[1]; }), fl = raw.map(Math.floor), left = p - fl.reduce(function (a, b) { return a + b; }, 0);
+    var order = raw.map(function (v, i) { return [v - fl[i], i]; }).sort(function (a, b) { return b[0] - a[0] || a[1] - b[1]; });
+    for (var k = 0; k < left; k++) fl[order[k % order.length][1]]++;
+    var out = {}; parts.forEach(function (x, i) { out[x[0]] = (out[x[0]] || 0) + fl[i] / 100; }); return out;
+  }
+  function clockSpan(c) { var a = new Date(c.start).getTime(), b = c.end ? new Date(c.end).getTime() : Date.now(); return b > a ? (b - a) / 3600000 : 0; }
+  WS.bizTech = function (from, to) {
+    var F = (WS.state.settings || {}).fitters || [], rows = {}, order = [], canCost = owner(), S0 = WS.state.settings || {};
+    function row(id, name) {
+      if (!rows[id]) { rows[id] = { id: id, name: name, paidH: 0, soldH: 0, labour: 0, services: 0, invs: {}, cost: null, payMissing: false, owner: false }; order.push(id); }
+      return rows[id];
+    }
+    F.forEach(function (f) { row(f.id, f.name || 'Technician'); });
+    var list = invIn(from, to), n = 0;
+    list.forEach(function (i) {
+      n++;
+      var lab = +i.labour || 0, fx = 0;
+      (i.priceLines || []).forEach(function (l) { fx += (+l.price || 0) * (+l.qty || 0); });
+      var fixed = +i.fixedNet || fx;   // the same as Profit and loss
+      var rate = +i.rate || (i.operatorId && WS.rateFor ? +WS.rateFor(i.operatorId).rate : 0) || +S0.labourRate || 0;
+      var soldH = (+i.hours > 0 ? +i.hours : rate > 0 ? lab / rate : 0) + (rate > 0 ? fixed / rate : 0);
+      var j = i.jobId && WS.job(i.jobId), parts = [];
+      if (j) {
+        var by = {}, tot = 0;
+        (j.clockOns || []).forEach(function (c) { var h = clockSpan(c); if (h > 0 && c.fitterId) { by[c.fitterId] = (by[c.fitterId] || 0) + h; tot += h; } });
+        if (tot > 0) parts = Object.keys(by).sort().map(function (k) { return [k, by[k] / tot]; });
+        else if (j.fitterId) parts = [[j.fitterId, 1]];
+      }
+      if (!parts.length) parts = [['', 1]];
+      parts.forEach(function (x) { if (!rows[x[0]]) row(x[0], x[0] ? 'No longer on the team' : 'Not linked to a technician'); rows[x[0]].invs[i.id] = 1; });
+      var L = splitPence(lab, parts), X = splitPence(fixed, parts), H = splitPence(soldH, parts);
+      Object.keys(L).forEach(function (k) { var r = rows[k]; r.labour += L[k]; r.services += X[k]; r.soldH += H[k]; });
+    });
+    /* pay and paid hours, from Fitter pay for the days so far */
+    var T = WS.day(0), t2 = to > T ? T : to, payNeeds = '';
+    if (from <= t2 && WS.fitterPay) {
+      var fp = WS.fitterPay(from, t2);
+      fp.rows.forEach(function (x) {
+        var r = row(x.fitter.id, x.fitter.name || 'Technician');
+        r.paidH = +x.hours || 0;
+        if (canCost) { r.cost = r2(x.total); r.payMissing = !!x.missing && !(x.pay && x.pay.owner); r.owner = !!(x.pay && x.pay.owner); }
+      });
+      var lc = labourCost(from, to); if (canCost && lc.needs) payNeeds = lc.needs;
+    } else if (canCost) { order.forEach(function (k) { rows[k].cost = 0; }); }
+    var out = order.map(function (k) {
+      var r = rows[k];
+      r.labour = r2(r.labour); r.services = r2(r.services); r.sold = r2(r.labour + r.services); r.soldH = r2(r.soldH); r.paidH = r2(r.paidH);
+      r.n = Object.keys(r.invs).length; r.eff = r.paidH > 0 ? Math.round(r.soldH / r.paidH * 100) : null;
+      r.diff = canCost && r.cost != null && !r.payMissing ? r2(r.sold - r.cost) : null;
+      return r;
+    }).filter(function (r) { return r.paidH || r.sold || r.n || (canCost && r.cost); })
+      .sort(function (a, b) { return (a.id === '') - (b.id === '') || b.sold - a.sold || b.paidH - a.paidH; });
+    var t = out.reduce(function (s, r) { s.paidH += r.paidH; s.soldH += r.soldH; s.labour += r.labour; s.services += r.services; if (r.cost != null) s.cost += r.cost; return s; }, { paidH: 0, soldH: 0, labour: 0, services: 0, cost: 0 });
+    ['paidH', 'soldH', 'labour', 'services', 'cost'].forEach(function (k) { t[k] = r2(t[k]); });
+    t.sold = r2(t.labour + t.services); t.eff = t.paidH > 0 ? Math.round(t.soldH / t.paidH * 100) : null;
+    t.cost = canCost ? t.cost : null; t.diff = canCost ? r2(t.sold - t.cost) : null; t.n = n;
+    return { from: from, to: to, rows: out, total: t, canCost: canCost, payNeeds: payNeeds };
+  };
+
   /* cashflow: 12 weeks back, what is owed, 4 weeks ahead */
   function monday(d) { var x = WS.parse(d), dow = (x.getDay() + 6) % 7; return add(d, -dow); }
   WS.bizCash = function () {
@@ -275,7 +350,7 @@
   };
 
   /* ---------------- the screen ---------------- */
-  var TABS = [['ov', 'Overview'], ['pl', 'Profit and loss'], ['cust', 'Customers'], ['cash', 'Cashflow'], ['fc', 'Forecast']];
+  var TABS = [['ov', 'Overview'], ['pl', 'Profit and loss'], ['tech', 'Per technician'], ['cust', 'Customers'], ['cash', 'Cashflow'], ['fc', 'Forecast']];
   function needsBox(list) {
     if (!list || !list.length) return '';
     return '<div class="bz-needs"><b>Needs:</b><ul>' + list.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></div>';
@@ -332,6 +407,35 @@
       '<div class="hint" style="margin-bottom:10px">Type in what the business pays out each month, before VAT. They are spread over the days in each period for the estimated net profit, and a week\'s worth goes into the cashflow. Only you and people with See money see these.</div>' +
       '<div class="row bz-oh">' + OH.map(function (k) { return '<label class="f"><span class="lb">' + esc(k[1]) + ' £</span><input class="in" type="number" inputmode="decimal" min="0" step="0.01" data-oh="' + k[0] + '" value="' + esc(o[k[0]] != null ? o[k[0]] : '') + '" placeholder="0"></label>'; }).join('') + '</div>' +
       '<div class="inline" style="gap:10px;flex-wrap:wrap"><button class="btn" id="bzOhSave">Save overheads</button><span class="muted sm">' + (m == null ? 'Nothing typed in yet.' : 'Total ' + WS.money(m) + ' a month' + (o.at ? ', saved ' + esc(WS.dateUK(String(o.at).slice(0, 10))) + (o.by ? ' by ' + esc(o.by) : '') : '')) + '</span></div></div>';
+  }
+
+  function hrs(n) { return n == null ? '-' : (Math.round(n * 100) / 100).toFixed(2); }
+  function techView() {
+    var r = curRange(), e = soFar(r), d = WS.bizTech(e.from, e.to), a = WS.bizPL(e.from, e.to), t = d.total, c = d.canCost;
+    var needs = [];
+    if (!d.total.n) needs.push('invoices: none raised in these dates, so nothing is sold yet');
+    if (c && d.payNeeds) needs.push(d.payNeeds);
+    var same = Math.abs(t.labour - a.labour) < 0.005 && Math.abs(t.services - a.servicesTotal) < 0.005 && (!c || a.labourCost == null || Math.abs(t.cost - a.labourCost) < 0.005);
+    var cell = function (v) { return '<td class="num">' + v + '</td>'; };
+    var line = function (x, tot) {
+      return '<tr class="' + (tot ? 'bz-tot' : '') + '"' + (tot ? ' id="btTot"' : ' data-bttech="' + esc(x.id || 'none') + '"') + '><td>' + (tot ? '<b>All technicians</b>' : esc(x.name)) + (!tot && x.n ? '<div class="bz-src">' + x.n + ' invoice' + (x.n === 1 ? '' : 's') + '</div>' : '') + '</td>' +
+        cell(hrs(x.paidH)) + cell(hrs(x.soldH)) + cell(x.eff == null ? '-' : x.eff + '%') + cell(WS.money(x.labour)) + cell(WS.money(x.services)) + cell('<b>' + WS.money(x.sold) + '</b>') +
+        (c ? cell(x.payMissing ? 'No pay rate' : x.owner ? 'Owner' : money(x.cost)) + cell(x.diff == null ? '-' : '<span class="' + (x.diff < 0 ? 'bz-chg bad' : 'bz-chg ok') + '">' + WS.money(x.diff) + '</span>') : '') + '</tr>';
+    };
+    return periodBar(r) + needsBox(needs) +
+      '<div class="grid g4 bz-grid">' +
+      box('Hours paid', hrs(t.paidH), 'Paid hours for these dates, from the clock, exactly as Fitter pay counts them.', '', '') +
+      box('Hours sold', hrs(t.soldH), 'Labour on the invoices, in hours, plus price list work at that invoice\'s labour rate.', '', t.eff == null ? '' : t.eff + '% of hours paid') +
+      box('Sold', WS.money(t.sold), 'Labour and price list work on the invoices raised in these dates, before VAT and discounts.', '', WS.money(t.labour) + ' labour, ' + WS.money(t.services) + ' price list') +
+      (c ? box('Sold less pay', money(t.diff), 'Sold, less what Fitter pay works out for these dates. Parts and overheads are not in it.', t.diff < 0 ? 'bad' : 'ok', 'pay ' + money(t.cost)) : '') + '</div>' +
+      '<div class="card"><div class="ch"><h2>Each technician</h2></div><div class="tablewrap"><table class="tbl fitsm bz-tbl" id="bzTech"><thead><tr><th>Technician</th><th class="num">Hours paid</th><th class="num">Hours sold</th><th class="num">Efficiency</th>' +
+      '<th class="num">Labour sold</th><th class="num">Price list work</th><th class="num">Sold</th>' + (c ? '<th class="num">Pay</th><th class="num">Difference</th>' : '') + '</tr></thead><tbody>' +
+      (d.rows.length ? d.rows.map(function (x) { return line(x, false); }).join('') : '<tr><td colspan="' + (c ? 9 : 7) + '">' + empty('Nothing worked or sold in these dates.') + '</td></tr>') + line(t, true) + '</tbody></table></div>' +
+      '<div class="hint" id="btTie" data-same="' + (same ? 1 : 0) + '" style="margin-top:8px">' +
+      (same ? 'Adds up to Profit and loss for the same dates: labour ' + WS.money(a.labour) + ', price list work ' + WS.money(a.servicesTotal) + ' on ' + a.n + ' invoice' + (a.n === 1 ? '' : 's') + (c && a.labourCost != null ? ', fitter pay ' + WS.money(a.labourCost) : '') + '. '
+        : '<b>Does not match Profit and loss</b> (labour ' + WS.money(a.labour) + ', price list work ' + WS.money(a.servicesTotal) + '). Report a problem so it is looked at. ') +
+      'An invoice goes to whoever clocked time on its job, split by their time; a job with no time clocked to the technician it was given to. Efficiency is hours sold out of hours paid.' +
+      (c ? '' : ' Pay is the owner\'s alone, so it is not shown.') + '</div></div>';
   }
 
   function custView() {
@@ -669,7 +773,7 @@
   S.business = function () {
     if (!WS.canBusiness()) return head('Business', '') + '<div class="card">' + empty('Business is for the owner and people with See money ticked.') + '</div>';
     var t = TABS.some(function (x) { return x[0] === B.tab; }) ? B.tab : 'ov';
-    var inner = t === 'ov' ? ovView() : t === 'cust' ? custView() + custExtras() : t === 'cash' ? cashView() : t === 'fc' ? recurringCard() + fcView() : plView();
+    var inner = t === 'ov' ? ovView() : t === 'tech' ? techView() : t === 'cust' ? custView() + custExtras() : t === 'cash' ? cashView() : t === 'fc' ? recurringCard() + fcView() : plView();
     return head('Business', 'Profit, customers, cashflow and what is coming. Every figure says where it comes from.', '<button class="btn alt sm" id="bzCsv">Download</button>') +
       '<div class="bz-tabs" role="tablist">' + TABS.map(function (x) { return '<button type="button" role="tab" aria-selected="' + (x[0] === t) + '" class="btn ' + (x[0] === t ? '' : 'alt ') + 'sm" data-bzt="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="bz-body" data-bztab="' + t + '">' + inner + '</div>';
@@ -693,6 +797,13 @@
         ['Estimated net profit', a.net == null ? '' : a.net, b.net == null ? '' : b.net, SRC.net]);
       rows = rows.concat(L);
       if (a.needs.length) rows.push([], ['Needs'].concat(a.needs));
+    } else if (t === 'tech') {
+      var e2 = soFar(r), tq = WS.bizTech(e2.from, e2.to), cc = tq.canCost;
+      rows.push(['Per technician', e2.from, e2.to], [], ['Technician', 'Invoices', 'Hours paid', 'Hours sold', 'Efficiency %', 'Labour sold', 'Price list work', 'Sold'].concat(cc ? ['Pay', 'Difference'] : []));
+      tq.rows.concat([Object.assign({ name: 'All technicians' }, tq.total)]).forEach(function (x) {
+        rows.push([x.name, x.n, x.paidH, x.soldH, x.eff == null ? '' : x.eff, x.labour, x.services, x.sold].concat(cc ? [x.payMissing ? 'No pay rate' : x.cost == null ? '' : x.cost, x.diff == null ? '' : x.diff] : []));
+      });
+      rows.push([], ['Before VAT and discounts. The same invoices as Profit and loss for these dates.' + (cc ? '' : ' Pay is the owner\'s alone, so it is not in this download.')]);
     } else if (t === 'cust') {
       var d = WS.bizCustomers(soFar(r).from, soFar(r).to, p.from, p.to);
       rows.push(['Customers by revenue', r.from, r.to], [], ['Customer', 'Revenue', 'Before', 'Change %', 'Jobs', 'Average job', 'Margin %', 'Margin is', 'Last job', 'Owed']);
@@ -746,8 +857,8 @@
       WS.toast('Overheads saved.', 'ok'); O.render();
     };
     $('bzCsv').onclick = function () {
-      var r = curRange(), nm = { ov: 'business-overview', pl: 'profit-and-loss', cust: 'customer-spend', cash: 'cashflow', fc: 'revenue-forecast' }[B.tab] || 'business';
-      WS.download(nm + '-' + (B.tab === 'pl' || B.tab === 'cust' ? r.from + '-to-' + r.to : WS.day(0)) + '.csv', WS.csv(csvRows()));
+      var r = curRange(), nm = { ov: 'business-overview', pl: 'profit-and-loss', tech: 'per-technician', cust: 'customer-spend', cash: 'cashflow', fc: 'revenue-forecast' }[B.tab] || 'business';
+      WS.download(nm + '-' + (B.tab === 'pl' || B.tab === 'cust' || B.tab === 'tech' ? r.from + '-to-' + r.to : WS.day(0)) + '.csv', WS.csv(csvRows()));
     };
     // chart tooltips: hover with a mouse, tap on a phone
     var tipEl = $('bzTip'); if (!tipEl) { tipEl = WS.el('div', 'bz-tipbox'); tipEl.id = 'bzTip'; tipEl.setAttribute('role', 'status'); document.body.appendChild(tipEl); }
