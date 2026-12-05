@@ -419,7 +419,9 @@
     if (tooSoon('day:' + k)) return;
     var at = clockStamp(), f = myFitter(), e = dayOn(at);
     var a = WS.dayActive(e);
-    if (a && a.k === k && (!note || (k === 'clinic' && a.note === note))) { render(); return; }   // already on it (a double tap)
+    /* already on it: a double tap, or Start tapped again on a box an error left open (4 Dec: the same Other note 2 to 5 times,
+       a second apart). The same kind with the same note never starts again; a different note does */
+    if (a && a.k === k && (!note || String(a.note || '').trim().toLowerCase() === String(note).trim().toLowerCase())) { render(); return; }
     endStatus(e, at);
     var j = pauseJob(WS.DAY_KINDS[k].toLowerCase());
     e.st.push({ k: k, start: at, end: '', note: note || '', job: a && a.k === 'assist' ? (a.job || '') : j ? j.id : '' });

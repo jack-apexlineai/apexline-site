@@ -318,9 +318,30 @@
     saveT = setTimeout(function () { kset('state', WS.state); kset('me', NB.me); }, 400);
   }
 
-  var flushing = false, flushAgain = false, refusedShown = {}, flushAt = 0, flushGen = 0, heldShown = 0;
+  var flushing = false, flushAgain = false, flushAt = 0, flushGen = 0, heldShown = 0, solo = 0, soloFails = 0;
   /* the database said no because this sign in may not change it (row level security), or a job with work is never deleted */
-  NB.isRefusal = function (err) { return /row-level security|\brls\b|never deleted|not allowed|permission denied/i.test(String(err || '')); };
+  NB.isRefusal = function (err) { return /row-level security|\brls\b|never deleted|not allowed|permission denied|cannot give|only the owner can|has been deleted/i.test(String(err || '')); };
+  /* a fault that clears by itself (the database full or read only, a timeout, a restart): the change waits on this device for
+     as long as it takes. Anything else that fails the same way 5 times is a mistake that will never save: it is taken off the
+     queue, the screen gets the database's copy back, and Jack is told (audit B7: one such change sat "1 waiting" for ever) */
+  NB.isPassing = function (err) { return /read.?only|disk|space|full|timeout|timed out|connection|could not|deadlock|too many|restart|shutting|unavailable|recovery|lock|fetch|network/i.test(String(err || '')); };
+  NB.HOLD_TRIES = 5;
+  NB.BIG = 200000;   // a change bigger than this goes on its own, so one big record never takes a whole batch past the time limit (audit B6)
+  var refusedAt = {};
+  function refused(op, err) {
+    // the database's own copy back on this device, so the screen never shows a change that is not saved (audit B8)
+    if (op.op !== 'put' || NB.base[op.coll] && NB.base[op.coll][op.id] !== undefined) fetchRow(op.coll, op.id);
+    var k = op.coll;
+    if (refusedAt[k] && Date.now() - refusedAt[k] < 60000) return;
+    refusedAt[k] = Date.now();
+    console.warn('refused', op.coll, op.id, err);
+    var why = /has been deleted/i.test(String(err)) ? 'someone has deleted it' : /never deleted/i.test(String(err)) ? 'a job with work on it is never deleted'
+      : NB.isRefusal(err) ? 'your sign in is not allowed to change that' : 'the system would not take it. Jack has been told';
+    WS.toast('A change to ' + (NB.LABEL[op.coll] || op.coll) + ' was not saved: ' + why + '.', 'bad');
+  }
+  /* the database has this record with this text in it (a photo's path) and nothing for it is still waiting to send */
+  NB.serverHas = function (c, id, text) { return !pending[c + '|' + id] && !!NB.base[c] && typeof NB.base[c][id] === 'string' && NB.base[c][id].indexOf(text) >= 0; };
+  NB.LABEL = { jobs: 'a job', fitters: 'a technician', users: 'a user', operators: 'a customer', vehicles: 'a vehicle', settings: 'the settings', stock: 'a part', invoices: 'an invoice', prices: 'a price' };
   NB.flush = function () {
     if (!NB.me || !NB.outbox.length) { paintQueue(); return Promise.resolve(); }
     if (flushing) {
@@ -333,11 +354,18 @@
     flushing = true; flushAt = Date.now();
     var gen = ++flushGen;   // a send restarted by Refresh: the old one's late answer does not touch the new one's state
     var held = 0;
-    // anything this sign in may not change is dropped, not sent to be refused
+    // anything this sign in may not change is dropped, not sent to be refused (only once the users are loaded: before that
+    // every change looked not allowed, and a queue put back after signing in again was thrown away)
+    if (!WS.state || !(WS.state.users || []).length) { flushing = false; paintQueue(); return Promise.resolve(); }
     NB.outbox = NB.outbox.filter(function (o) { return o.op === 'delete' || NB.canWrite(o.coll, o.id); });
     rebuildPending();
     if (!NB.outbox.length) { flushing = false; saveQueue(); paintQueue(); return Promise.resolve(); }
-    var batch = NB.outbox.slice(0, 40);
+    var batch = [], bytes = 0;
+    for (var bi = 0; bi < NB.outbox.length && batch.length < (solo > 0 ? 1 : 40); bi++) {
+      var sz = NB.outbox[bi].op === 'delete' ? 0 : JSON.stringify(NB.outbox[bi].data || {}).length;
+      if (batch.length && (sz > NB.BIG || bytes + sz > NB.BIG)) break;   // a big change goes on its own
+      batch.push(NB.outbox[bi]); bytes += sz;
+    }
     /* each change is marked with the send that carries it. A send started again after 20 seconds leaves the old one's late
        answer with nothing to do: before (4 Dec, 68addb2a, JC16005), the old send failing late marked changes that were on
        their way in the new send as not sent, the next edit (Aiden's rectification) was added to one of them, and when the
@@ -355,34 +383,55 @@
            only or full, a fault) keeps it on this device to send again: 3 Dec 11:09, a full disk turned the database read
            only and those saves were dropped as if refused. */
         if (!res.ok && !NB.isRefusal(res.error)) {
-          delete op.sent; delete op.fl; held++;
-          if (!heldShown) { heldShown = 1; console.warn('held', op.coll, op.id, res.error); WS.toast('The system could not save just now. Your change is kept on this device and sends again by itself.', 'bad'); }
-          return;
+          op.tries = (op.tries || 0) + 1;
+          if (NB.isPassing(res.error) || op.tries < NB.HOLD_TRIES) {
+            delete op.sent; delete op.fl; held++;
+            if (!heldShown) { heldShown = 1; console.warn('held', op.coll, op.id, res.error); WS.toast('The system could not save just now. Your change is kept on this device and sends again by itself.', 'bad'); }
+            return;
+          }
+          if (WS.reportError) WS.reportError('Sync', new Error(String(res.error)), { coll: op.coll, id: op.id, op: op.op, tries: op.tries });
         }
         var at = NB.outbox.indexOf(op);
         if (at >= 0) NB.outbox.splice(at, 1);
         if (pending[op.coll + '|' + op.id] === op) delete pending[op.coll + '|' + op.id];
         // the database's copy after this change (it may hold someone else's edits to other fields)
         if (res.ok && res.updated_at && applyRow({ coll: op.coll, id: op.id, data: res.data || {}, deleted: op.op === 'delete', updated_at: res.updated_at })) changed = true;
-        if (!res.ok && !refusedShown[op.coll]) {
-          refusedShown[op.coll] = 1;
-          console.warn('refused', op.coll, op.id, res.error);
-          WS.toast('A change to ' + op.coll + ' was not saved: your sign in is not allowed to change that.', 'bad');
-        }
+        if (!res.ok) refused(op, res.error);
       });
       saveQueue();
       if (changed) notifyScreens();
+      if (solo > 0) solo--;
+      soloFails = 0;
     }).catch(function (e) {
       batch.forEach(function (o) { if (o.fl === gen) { delete o.sent; delete o.fl; } });
       if (gen !== flushGen) return;
+      var msg = String((e && e.message) || e || '');
+      if (e && /JWT|token|auth/i.test(msg)) NB.sb.auth.refreshSession().catch(function () { });
+      /* the database answered with an error for the whole send (audit B6, B7): that is not "No signal". The changes wait on
+         this device and go one at a time next, so one that cannot be saved never holds up the rest */
+      if (e && e.message && !/fetch|network|load failed|abort|offline|JWT|token/i.test(msg)) {
+        NB.online = true; held = batch.length;
+        if (batch.length > 1) { solo = NB.outbox.length; soloFails = 0; held = 0; }   // straight on, one at a time
+        if (/not signed in/i.test(msg)) { if (!heldShown) { heldShown = 1; WS.toast('Your sign in is not active, so changes are kept on this device. Ask the office to switch it back on.', 'bad'); } return; }
+        if (!heldShown) { heldShown = 1; console.warn('send failed', msg); WS.toast('The system could not save just now. Your change is kept on this device and sends again by itself.', 'bad'); }
+        if (batch.length === 1) {
+          // on its own and still failing: it goes to the back, so the changes behind it still send
+          var b0 = batch[0], bx = NB.outbox.indexOf(b0);
+          if (bx >= 0 && NB.outbox.length > 1) { NB.outbox.splice(bx, 1); NB.outbox.push(b0); saveQueue(); }
+          if (solo > 0) solo--;
+          // the rest go straight on; once every change waiting has failed on its own this round, wait for the next try
+          if (++soloFails < NB.outbox.length) held = 0; else soloFails = 0;
+          if (WS.reportError) WS.reportError('Sync', new Error(msg), { coll: b0.coll, id: b0.id, bytes: JSON.stringify(b0.data || {}).length });
+        }
+        return;
+      }
       NB.online = false;
-      if (e && /JWT|token|auth/i.test(e.message || '')) NB.sb.auth.refreshSession().catch(function () { });
     }).then(function () {
       if (gen !== flushGen) return;
       flushing = false; paintQueue();
       // changes held back by a fault wait for the next try (30 seconds, signal back, Refresh): no tight loop
       if (NB.online && !held && (flushAgain || NB.outbox.length)) { flushAgain = false; setTimeout(NB.flush, 50); }
-      if (!held) heldShown = 0;
+      if (!held && !solo) heldShown = 0;
     });
   };
   /* Refresh (George, 3 Dec 11:24: "a refresh button... the boys are saying there's a bit of lag between the office and them"):
@@ -393,12 +442,16 @@
      device reads back from the database its own clocks on today's jobs and its own day, and sends again whatever the
      database does not have. A newer copy from the office (a mended clock) is never sent over: the catch-up brings it in. */
   NB.myClockKey = function (list, fid, d) {
-    return (list || []).filter(function (c) { return c && c.fitterId === fid && (!c.end || String(c.start).slice(0, 10) === d); })
+    return (list || []).filter(function (c) { return c && c.fitterId === fid && (!c.end || String(c.start).slice(0, 10) === d || String(c.end).slice(0, 10) === d); })
       .map(function (c) { return String(c.start) + '>' + String(c.end || ''); }).sort().join(',');
   };
   NB.myDayKey = function (log, d) {
-    var e = (log || []).filter(function (x) { return x && x.date === d; })[0];
-    return e ? [e.on || '', e.off || '', (e.st || []).map(function (t) { return String(t.k) + String(t.start) + '>' + String(t.end || ''); }).join(','), (e.away || []).length].join('|') : '';
+    // today, and yesterday too: a callout clocked on before midnight is clocked off on today's date (audit B13)
+    var y = WS.day ? WS.day(-1) : '';
+    return [y, d].map(function (dd) {
+      var e = (log || []).filter(function (x) { return x && x.date === dd; })[0];
+      return e ? [e.on || '', e.off || '', (e.st || []).map(function (t) { return String(t.k) + String(t.start) + '>' + String(t.end || ''); }).join(','), (e.away || []).length].join('|') : '';
+    }).join('#').replace(/^#$/, '');
   };
   var checking = false;
   NB.checkMyClocks = function () {
@@ -525,18 +578,24 @@
     s[c] = data == null ? undefined : (isObj(data) && Object.keys(data).length === 1 && '_v' in data ? data._v : data);
   }
 
+  /* every page starts after the last row of the one before (updated_at, then coll, then id), never at a count: a row saved
+     while the first load was paging moved every later row along by one, and one was skipped (audit B12) */
+  NB.PAGE = 1000;
   function fetchAll(since) {
-    var rows = [], size = 1000;
-    function page(from) {
-      var q = NB.sb.from('records').select('coll,id,data,deleted,updated_at').order('updated_at', { ascending: true }).order('coll').order('id').range(from, from + size - 1);
-      if (since) q = q.gt('updated_at', since); else q = q.eq('deleted', false);
-      return q.then(function (r) {
+    var rows = [], size = NB.PAGE;
+    function q(s) { return '"' + String(s).replace(/(["\\])/g, '\\$1') + '"'; }
+    function page(last) {
+      var r0 = NB.sb.from('records').select('coll,id,data,deleted,updated_at').order('updated_at', { ascending: true }).order('coll').order('id').limit(size);
+      if (since) r0 = r0.gt('updated_at', since); else r0 = r0.eq('deleted', false);
+      if (last) { var u = q(last.updated_at), c = q(last.coll), i = q(last.id); r0 = r0.or('updated_at.gt.' + u + ',and(updated_at.eq.' + u + ',coll.gt.' + c + '),and(updated_at.eq.' + u + ',coll.eq.' + c + ',id.gt.' + i + ')'); }
+      return r0.then(function (r) {
         if (r.error) throw r.error;
-        rows = rows.concat(r.data || []);
-        return (r.data || []).length === size ? page(from + size) : rows;
+        var got = r.data || [];
+        rows = rows.concat(got);
+        return got.length === size ? page(got[got.length - 1]) : rows;
       });
     }
-    return page(0);
+    return page(null);
   }
 
   var notifyT = null;
@@ -926,13 +985,28 @@
           return open(false);
         }
         if (session && NB.me && okKind) return firstLoad(false);
-        // someone else's data on this device, or never signed in here
-        var clear = NB.me && NB.outbox.length ? Promise.resolve() : Promise.all([kdel('state'), kdel('base'), kdel('outbox'), kdel('since'), kdel('me')]);
+        // someone else's data on this device, or never signed in here, or the sign in ran out. Changes still waiting to send
+        // are never thrown away: they go back on the queue when the same person signs in, and are sent before anything is
+        // loaded (audit B1: an iPad whose sign in ran out with no signal lost the night's clock offs and notes). Someone else
+        // signing in keeps them on the device for that person.
+        var was = NB.me, waiting = NB.outbox.slice();
+        var keep = was && waiting.length ? kset('outbox:' + was.user_id, waiting) : null;
+        var clear = Promise.resolve(keep).then(function () { return Promise.all([kdel('state'), kdel('base'), kdel('outbox'), kdel('since'), kdel('me')]); });
         return clear.then(function () {
           NB.base = {}; NB.outbox.length = 0; NB.since = null; rebuildPending();
           return NB.sb.auth.signOut({ scope: 'local' }).catch(function () { });
         }).then(function () {
-          loginScreen(kind, function (me) { NB.me = me; kset('me', me); firstLoad(true); });
+          loginScreen(kind, function (me) {
+            NB.me = me; kset('me', me);
+            kget('outbox:' + me.user_id).then(function (box) {
+              if (!box || !box.length) return firstLoad(true);
+              box.forEach(function (o) { delete o.sent; delete o.fl; });
+              NB.outbox = box; rebuildPending(); saveQueue();
+              kdel('outbox:' + me.user_id);
+              // the first load lays them over the database's copy, and they send as soon as the app is open
+              return firstLoad(true);
+            }, function () { return firstLoad(true); });
+          });
         });
       });
 
@@ -944,10 +1018,13 @@
         NB.ver = {};
         rows.forEach(function (row) {
           NB.ver[row.coll + '|' + row.id] = us(row.updated_at);
-          (map[row.coll] = map[row.coll] || {})[row.id] = row.data;
+          var p = pending[row.coll + '|' + row.id];   // a change still waiting to send stays on the screens (audit B1)
+          if (!(p && p.op === 'delete')) (map[row.coll] = map[row.coll] || {})[row.id] = p && p.data ? Object.assign(p.op === 'put' ? {} : clone(row.data), p.data) : row.data;
           (NB.base[row.coll] = NB.base[row.coll] || {})[row.id] = canon(row.data);
           var ru = us(row.updated_at); if (ru > newestU) newestU = ru;
         });
+        // a new record still waiting to send is on the screens too
+        NB.outbox.forEach(function (o) { if (o.op === 'put' && o.data && !((map[o.coll] || {})[o.id])) (map[o.coll] = map[o.coll] || {})[o.id] = clone(o.data); });
         // a save still being written during this first load is picked up by the catch-ups that follow
         marks = [];
         if (newestU) { NB.since = stamp(newestU - NB.SINCE_LAG * 1000); marks.push({ at: tick(), u: newestU }); }

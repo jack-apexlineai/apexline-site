@@ -51,7 +51,7 @@
       '<b>' + esc(v ? v.reg : j.no) + '</b><span>' + (lock ? '<i class="vlk" aria-hidden="true"></i>' : '') + st + ' · ' + esc(j.type) + (j.dropOff ? ' ' + esc(j.dropOff) : '') + '</span></button>';
   }
   function bookedOn(iso) {
-    /* every job booked for a vehicle on that day: from the office, the portal, Truckfile or a drag on this calendar */
+    /* every job booked for a vehicle on that day: from the office, the portal, an import or a drag on this calendar */
     return WS.state.jobs.filter(function (j) { return j.date === iso && j.vehicleId && jobOk(j); });
   }
 
@@ -121,7 +121,7 @@
     var v = WS.vehicle(j.vehicleId), lock = WS.jobLock ? WS.jobLock(j) : '', time = startOf(j);
     var st = j.status === 'done' ? 'Done' : j.status === 'qc' ? 'Finished, QC' : j.status === 'in_progress' ? 'In progress' : j.date < WS.day(0) ? 'Booked, not done' : 'Booked';
     var f = j.fitterId && WS.fitter ? WS.fitter(j.fitterId) : null;
-    /* colour like the Truckfile week: green done, amber in progress, red booked or waiting */
+    /* colour like a workshop week planner: green done, amber in progress, red booked or waiting */
     var sc = j.status === 'done' || j.status === 'qc' ? ' st-done' : j.status === 'in_progress' ? ' st-prog' : ' st-wait';
     return '<button type="button" class="vchip bk vwk' + sc + (lock ? ' vlock' : '') + '" data-vdrag="job" data-vjob="' + j.id + '" data-vdate="' + j.date + '" title="' + esc(WS.bookingLine(j) + (lock ? ' · locked: ' + lock : '')) + '">' +
       '<span class="wk1"><b>' + (v && v.reg && WS.fleetLead ? WS.fleetLead(v) : '') + esc(vehId(v) || j.no) + (v && v.reg && WS.fleetTag ? WS.fleetTag(v) : '') + '</b>' + (time ? '<em>' + esc(time) + '</em>' : '') + '</span>' +

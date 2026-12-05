@@ -1,6 +1,6 @@
 /* Customer portal. What the operator logs into: their vehicles, what is in the
    workshop, the extra work waiting on their OK, their inspection sheets and bills.
-   Truckfile has nothing like this and AssetMinder's is read only. */
+   Most workshop systems have nothing like this, or a read only one. */
 (function () {
   var $ = WS.$, esc = WS.esc;
   var me = null, tab = 'fleet', pick = null, pinBuf = '', demoFor = '';

@@ -1158,7 +1158,7 @@
             var tm = O.termsRead('oT');   // 0 is due on receipt (4 Dec call: Save put 30 back)
             if (isNaN(tm)) { WS.toast('Payment terms: put in the number of days (1 to 365), or pick Due on receipt.', 'bad'); return; }
             /* only a box changed since it opened is written (Jack, 4 Dec: a Save with nothing changed changes nothing). Untouched: the
-               customer's own rate, markup, discount and terms stay exactly as they were (a Truckfile customer holding 97.75 keeps it).
+               customer's own rate, markup, discount and terms stay exactly as they were (an imported customer with their own rate keeps it).
                Emptied by hand: removed, so it follows the standard. Typed: that value, even when it equals the standard. */
             var ch = function (id) { return $(id).value !== at[id]; };
             ['oC', 'oP', 'oE'].forEach(function (id) { if (ch(id)) o[{ oC: 'contact', oP: 'phone', oE: 'email' }[id]] = $(id).value; });
@@ -1167,7 +1167,7 @@
             var mk = parseFloat($('oM').value); if (ch('oM')) { if (isNaN(mk)) delete o.markup; else o.markup = mk; }   // empty follows the standard markup, never NaN% (audit A9)
             var dc = parseFloat($('oD').value); if (ch('oD')) { if (isNaN(dc)) delete o.discount; else o.discount = dc; }
             if (tm !== at.terms) o.terms = tm;
-            var pin = String(($('oPin') && $('oPin').value) || o.portalPin || '').replace(/\D/g, '').slice(0, 4); if (pin) o.portalPin = pin;   // 4 Dec: customers brought in from Truckfile have no portal PIN, and this line threw before anything was saved
+            var pin = String(($('oPin') && $('oPin').value) || o.portalPin || '').replace(/\D/g, '').slice(0, 4); if (pin) o.portalPin = pin;   // 4 Dec: customers imported from the old system have no portal PIN, and this line threw before anything was saved
             WS.save(); O.closeModal(); O.render();
             WS.toast('Rate card saved.', 'ok');
           });

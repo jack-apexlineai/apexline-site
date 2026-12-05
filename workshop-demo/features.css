@@ -76,7 +76,7 @@ body.vdragging,body.vdragging *{cursor:grabbing !important}
   .vcal-grid .vc-day:hover,.vcal-week .vw-col:hover{background:var(--brand-l)}
 }
 
-/* ---------- Week view: status colours like the Truckfile week (green done, amber in progress, red booked or waiting) ---------- */
+/* ---------- Week view: status colours like a workshop week planner (green done, amber in progress, red booked or waiting) ---------- */
 .vcal-week .vchip.vwk.bk{border-width:1px;border-style:solid;border-left-width:4px}
 .vcal-week .vchip.vwk.st-done{background:var(--ok-l);border-color:var(--ok)}
 .vcal-week .vchip.vwk.st-prog{background:var(--warn-l);border-color:var(--warn)}

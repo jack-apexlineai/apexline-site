@@ -100,7 +100,7 @@
       if (here(j)) return true;
       return !(j.yard && j.yard.out) && !!j.date && j.date <= WS.day(14) && j.date >= WS.day(-7);
     });
-    /* 3 Dec: "how do we get rid of them if they have already been signed off on Truckfile". MOT jobs dated more
+    /* MOT jobs brought in from the old system and already signed off there, dated more
        than a week ago that never came through the yard sit apart, folded away, each with Done already. */
     L.motOld = jobs.filter(function (j) {
       return isMot(j) && !finished(j) && j.status !== 'cancelled' && !here(j) && !(j.yard && j.yard.out) && !!j.date && j.date < WS.day(-7);

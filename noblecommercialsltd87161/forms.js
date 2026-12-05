@@ -265,7 +265,7 @@ var WS = window.WS || {};
     Object.keys(o).forEach(function (k) { var v = o[k]; if (v && typeof v === 'object') pqMarks(v, q, out); });
     return out;
   }
-  var flushing = null, pqNext = null, pqTimer = null;
+  var flushing = null, pqNext = null, pqTimer = null, pqSoon = null;
   WS.photoQ = {
     /* keep the photo on this device first; resolves with the mark for the job only once it is safely stored */
     add: function (jobId, dataUrl, by) {
@@ -279,10 +279,13 @@ var WS = window.WS || {};
       if (pqMem[q]) return Promise.resolve(pqMem[q]);
       return pqDo('readonly', function (s) { return s.get(q); }).then(function (e) { if (e) pqMem[q] = e.dataUrl; return e ? e.dataUrl : ''; }, function () { return ''; });
     },
-    count: function () { return WS.photoQ.all().then(function (l) { return l.length; }); },
+    /* photos still waiting to go up. One already in the store stays on the device until the database has its path, but it
+       is not waiting any more */
+    count: function () { return WS.photoQ.all().then(function (l) { return l.filter(function (e) { return !e.up; }).length; }); },
     flush: function () {
       if (flushing) return pqNext || (pqNext = flushing.then(function () { pqNext = null; return WS.photoQ.flush(); }));   // a photo added mid round goes up straight after
       if (!(window.NB && NB.sb && NB.sb.storage) || (navigator && navigator.onLine === false) || !(WS.state && WS.state.jobs)) return Promise.resolve(0);
+      var recheck = false;
       flushing = WS.photoQ.all().then(function (list) {
         var done = 0;
         return list.reduce(function (p, e) {
@@ -291,20 +294,41 @@ var WS = window.WS || {};
             if (!j) return;   // the job is not on this device yet: next time
             var marks = pqMarks(j, e.q, []);
             var path = 'jobs/' + String(e.jobId).replace(/[^A-Za-z0-9._-]+/g, '-') + '/photos/' + e.q + '.jpg';
+            var upShown = function () {   // in the store: "Waiting to upload" comes off the photo
+              document.querySelectorAll('img[data-dpq="' + e.q + '"]').forEach(function (im) {
+                var w = im.parentNode; if (w && w.className === 'pqw') { var sm = w.querySelector('small'); if (sm) sm.remove(); }
+              });
+            };
+            var gone = function () {
+              return pqDo('readwrite', function (s) { return s['delete'](e.q); }).then(function () { done++; upShown(); });
+            };
+            /* in the store already: it stays on this device until the database has the job with the path on it (audit B10:
+               it was taken off as soon as the job was saved here, and a save that then failed left the job pointing at nothing) */
+            if (e.up) {
+              if (marks.length) { marks.forEach(function (m) { m.path = e.up; }); WS.save(); return; }   // the path went missing: put it back
+              if (window.NB && NB.serverHas && !NB.serverHas('jobs', String(e.jobId), e.up)) { recheck = true; return; }   // still on its way
+              return gone();
+            }
             // no mark left on the job (the job already has its path, or the defect was taken off): it still goes to the
             // store, so a photo is never lost, and the job is not touched
             return WS.putStorePhoto(e.jobId, e.dataUrl, path).then(function (r) {
-              if (marks.length) { marks.forEach(function (m) { m.path = r.path; }); WS.save(); }
-              return pqDo('readwrite', function (s) { return s['delete'](e.q); }).then(function () {
-                done++;
-                document.querySelectorAll('img[data-dpq="' + e.q + '"]').forEach(function (im) {
-                  var w = im.parentNode; if (w && w.className === 'pqw') { var sm = w.querySelector('small'); if (sm) sm.remove(); }
-                });
+              if (!marks.length) return gone();
+              marks.forEach(function (m) { m.path = r.path; }); WS.save();
+              e.up = r.path;
+              return pqDo('readwrite', function (s) { return s.put(e); }).then(function () {
+                done++; upShown();
+                if (window.NB && NB.serverHas && NB.serverHas('jobs', String(e.jobId), e.up)) return pqDo('readwrite', function (s) { return s['delete'](e.q); });
+                recheck = true;
               });
             }, function () { /* no signal or the store said no: it stays queued for the next try */ });
           });
         }, Promise.resolve()).then(function () { return done; });
-      }).then(function (n) { flushing = null; if (WS.photoQ.onChange) WS.photoQ.onChange(); return n; }, function () { flushing = null; return 0; });
+      }).then(function (n) {
+        flushing = null;
+        // uploaded, the job's save still on its way: look again shortly rather than at the 20 second round
+        if (recheck) { clearTimeout(pqSoon); pqSoon = setTimeout(WS.photoQ.flush, 3000); }
+        if (WS.photoQ.onChange) WS.photoQ.onChange(); return n;
+      }, function () { flushing = null; return 0; });
       return flushing;
     }
   };
