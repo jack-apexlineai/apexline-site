@@ -298,9 +298,9 @@
     var m = WS.creditMode();
     var opt = function (v, t, h) { return '<label class="inline" style="gap:8px;align-items:flex-start;margin-bottom:8px;cursor:pointer"><input type="radio" name="crMode" value="' + v + '"' + (m === v ? ' checked' : '') + ro() + ' style="margin-top:3px"><span><b>' + t + '</b><div class="muted sm">' + h + '</div></span></label>'; };
     return '<div class="card" id="crCard"><div class="ch"><h2>Credit limits</h2></div>' +
-      '<div class="hint" style="margin-bottom:10px">Each customer\'s limit is set on their rate card or their Customers page. When booking in, Pass QC or an invoice would take a customer to their limit, or they have an invoice past its due date, the office sees the figures. What happens next:</div>' +
+      '<div class="hint" style="margin-bottom:10px">Each customer\'s limit is set on their rate card or their Customers page. For a customer with a limit, when booking in, Pass QC or an invoice would take them to it, or they have an invoice past its due date, the office sees the figures. What happens next:</div>' +
       opt('warn', 'Warn, then carry on', 'The figures show and the office can carry on. It is written on the job.') +
-      opt('block', 'Stop until someone says go ahead', 'Only the owner, and anyone ticked Let work through over a credit limit on Team, can let it through. It is written on the job with their name.') +
+      opt('block', 'Stop until someone says go ahead', 'The owner, and anyone ticked Let work through over a credit limit on Team, can let it through. Anyone with Manage users can too, with a reason typed in. Office logins without See money see On stop, with no figures. It is all written on the job with their name.') +
       (canEdit() ? '<div><button class="btn" id="crSave">Save</button></div>' : '') + '</div>';
   }
   function wireCredit() {

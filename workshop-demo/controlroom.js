@@ -467,8 +467,9 @@
       '<div class="inline" style="gap:8px;flex-wrap:wrap"><a class="btn cr-call" id="crEmail" href="#">Email them</a><a class="btn cr-call" id="crCall" href="#">Call</a>' +
       '<button type="button" class="btn alt" id="crMsg">WhatsApp or other</button>' +
       '<button type="button" class="btn alt" id="crNoAns">No answer</button></div>' +
-      '<div class="hint" style="margin-top:12px">Once they know, tap I have told them. It ticks the board so nobody rings twice.</div>',
-      'I have told them', function () { var who = label(); keep(); markTold(u, 'by phone'); done(who + ' told ' + reg + ' is ready.'); });
+      '<div class="hint" id="crHint" style="margin-top:12px">Once they know, tap I have told them. It ticks the board so nobody rings twice.</div>',
+      'I have told them', function () { var who = label(); keep(); markTold(u, how); done(who + ' told ' + reg + ' is ready.'); });
+    var how = 'by phone';   // Email them sets 'by email' for the tick, which stays theirs to make
     function picked() { var n = $('crWho').value.trim().toLowerCase(); return n ? ops.filter(function (x) { return String(x.name).toLowerCase() === n; })[0] || null : null; }
     function label() { var o = picked(); return o ? (o.contact || o.name) : ($('crPh').value.trim() || $('crEm').value.trim() || 'They have been'); }
     function paint() {
@@ -504,16 +505,19 @@
     paint();
     $('crCall').onclick = function (e) { if (!$('crPh').value.trim()) { e.preventDefault(); WS.toast('Type a phone number, or pick a customer who has one.', 'bad'); } };
     /* 4 Dec call: "a button that said email or call for collection". Email them: one tap opens the collection email,
-       already written, in your own email to send; the board ticks Customer told (by email) so nobody chases twice. */
+       already written, in your own email to send. Opening it is noted on the job; Customer told is only ticked when they tap
+       I have told them, as an email that was opened may never have been sent. */
     $('crEmail').onclick = function (e) {
       var o = picked() || {}, em = $('crEm').value.trim();
       if (!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(em)) { e.preventDefault(); WS.toast('Type an email address, or pick a customer who has one.', 'bad'); return; }
       keep();
-      var to = { name: o.name || '', contact: o.contact || '', email: em }, who = label();
+      var to = { name: o.name || '', contact: o.contact || '', email: em }, by = who();
       this.href = (WS.mailto || function (t, s, b) { return 'mailto:' + t + '?subject=' + encodeURIComponent(s) + '&body=' + encodeURIComponent(b); })(em, reg + ' is ready for collection', readyText(u, to));
-      try { if (WS.notify) WS.notify([to.contact, to.name, em].filter(Boolean).join(', '), 'opened in your email', reg + ' is ready for collection', readyText(u, to), 'ready'); } catch (x) { }
-      markTold(u, 'by email');
-      setTimeout(function () { done(who + ': the collection email is open in your email. Press send there.'); }, 60);
+      hereJobs(u).forEach(function (j) { WS.audit(j, by, 'Collection email opened to ' + em + ' (not ticked as told yet)'); });
+      how = 'by email';
+      WS.save();
+      var h = $('crHint'); if (h) h.innerHTML = '<b>The email is open in your email. Press send there,</b> then tap I have told them to tick the board.';
+      WS.toast('The collection email is open in your email. Press send there, then tap I have told them.', 'ok');
     };
     $('crNoAns').onclick = function () {
       var by = who();
