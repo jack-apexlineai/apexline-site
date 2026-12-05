@@ -5,7 +5,12 @@
    Pass QC, with the technician's note as the write up. An entry with no end asks for the end first.
    The entry is marked (madeJob on the entry, fromEntry on the job, so either one is enough), the button goes, and its
    hours leave Other in the day split: the time is on the job now, never counted twice. Pay is from clock on to clock off
-   (or the larger of that and the job clocks), and the new clock sits inside the day, so pay does not change.
+   (or the larger of that and the job clocks), and the new clock sits inside the day, so pay does not change: an end after
+   their clock off, or over another clock of theirs, is refused (review 5 Dec), the day is mended first.
+   A made job that is cancelled keeps its clock, and a cancelled job's clocks still count in hours (WS.jobTimeOn), so the
+   time stays its: "Make it again" moves that clock to the new job, never a second clock for the same time.
+   Job numbers are made on each device, and now an iPad with no signal makes jobs too: two live jobs with one number are
+   put right on every device the same way (WS.fixJobNumbers, below).
    Reached from Mend a day and the Live view (office), and + Add a job on the iPad (George's voice note 55941).
    Shared by the office and the fitter app. */
 (function () {
@@ -16,19 +21,32 @@
   function stampNow() { return WS.nowStamp(); }
   function kindName(k) { return (WS.DAY_KINDS && WS.DAY_KINDS[k]) || k; }
   function regKey(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  /* the iPad loads neither reglookup.js nor settings-live.js: the same two rules here, so a reg and a task list come out
+     the same on every device (review 5 Dec) */
+  if (!WS.normReg) WS.normReg = function (s) {
+    var r = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    return /^[A-Z]{2}\d{2}[A-Z]{3}$/.test(r) ? r.slice(0, 4) + ' ' + r.slice(4) : r;
+  };
+  if (!WS.tasksFor) WS.tasksFor = function (type) {
+    var t = ((WS.state.settings || {}).jobTasks || {})[type];
+    return (t || (WS.JOB_TASKS || {})[type] || []).slice();
+  };
 
-  /* the job an entry was made into, or null. A job that has gone or been cancelled frees the entry again. */
+  function sameStart(a, b) { return ms(a) === ms(b) || String(a).slice(0, 16) === String(b).slice(0, 16); }   // the same minute: a start mended to the minute
+  function fromClocks(j, fid) { return (j.clockOns || []).filter(function (c) { return c.fromEntry && c.fitterId === fid; }); }
+  /* the job holding an entry's time, or null: a live job made from it, else a cancelled one that still has its clock
+     (that clock still counts in hours). A job that has gone, or a cancelled one with no clock left, frees the entry. */
   WS.madeJobOf = function (fid, p) {
     if (!p || !p.start) return null;
+    var mine = function (x) { return x && x.fromEntry && x.fromEntry.fitterId === fid && sameStart(x.fromEntry.start, p.start); };
     var j = p.madeJob ? WS.job(p.madeJob) : null;
     if (j && j.status !== 'cancelled') return j;
-    var t = ms(p.start);
-    return (WS.state.jobs || []).filter(function (x) {
-      var fe = x.fromEntry;
-      return fe && fe.fitterId === fid && (ms(fe.start) === t || String(fe.start).slice(0, 16) === String(p.start).slice(0, 16)) && x.status !== 'cancelled';   // the same minute: a start mended to the minute
-    })[0] || null;
+    var all = (WS.state.jobs || []).filter(mine);
+    return all.filter(function (x) { return x.status !== 'cancelled'; })[0] ||
+      (j && j.status === 'cancelled' && fromClocks(j, fid).length ? j : null) ||
+      all.filter(function (x) { return fromClocks(x, fid).length; })[0] || null;
   };
-  WS.canMakeJob = function (fid, p) { return !!(p && MAKE[p.k] && !WS.madeJobOf(fid, p)); };
+  WS.canMakeJob = function (fid, p) { var h = WS.madeJobOf(fid, p); return !!(p && MAKE[p.k] && (!h || h.status === 'cancelled')); };
 
   /* a vehicle by its reg or fleet number, on any customer's fleet */
   WS.vehicleByReg = function (reg) {
@@ -50,19 +68,24 @@
       list.filter(function (p) { return String(p.start).slice(0, 16) === String(start).slice(0, 16); })[0] || null;   // mended to the minute
   };
 
-  /* make the job. o = { fitterId, date, start, end (only when the entry has none), vehicleId, type, note, who, running, force }
+  /* make the job. o = { fitterId, date, start, end (only when the entry has none), vehicleId, newVehicle, type, note, who, running }
+     (force is no longer used: an overlap is always refused.)
      running: the iPad's + Add a job while the Other is still going, the clock runs on from the entry's start.
-     Returns { job } or { err } or { clash } (another clock of theirs overlaps: call again with force after asking). */
+     Returns { job } or { err } (with clash: another clock of theirs overlaps; offDay: the end is after their clock off). */
   WS.jobFromEntry = function (o) {
     var f = WS.fitter(o.fitterId), p = f && WS.entryOf(o.fitterId, o.date, o.start);
     if (!p) return { err: 'That time has changed since this opened. Open it again.' };
     if (!MAKE[p.k]) return { err: 'Only Other and Clinic time can be made into a job.' };
     var made = WS.madeJobOf(f.id, p);
-    if (made) return { err: 'That time is already on ' + made.no + '.', job: made, already: true };
+    if (made && made.status !== 'cancelled') return { err: 'That time is already on ' + made.no + '.', job: made, already: true };
+    var moving = made ? fromClocks(made, f.id) : [];   // made before, then cancelled: its clock moves to the new job
     var end = o.running ? '' : (p.end || o.end || '');
     if (!o.running && !end) return { err: 'Put in the time the work finished.', needEnd: true };
     if (end && !(ms(end) > ms(p.start))) return { err: 'The end has to be after ' + hm(p.start) + ', when it started.', needEnd: true };
     if (end && ms(end) > Date.now() + 5 * 60000) return { err: 'That end time is in the future.', needEnd: true };
+    var day = WS.dayEntry(f, o.date);
+    if (end && day && day.off && ms(end) > ms(day.off) + 60000)
+      return { err: f.name.split(' ')[0] + ' clocked off at ' + hm(day.off) + '. Mend the day first if the work ran later.', needEnd: true, offDay: true };
     var nv = o.newVehicle || null, v = nv || WS.vehicle(o.vehicleId);   // newVehicle: a reg on nobody's fleet, added only when the job is made
     if (!v) return { err: 'Pick the vehicle, or type its reg.' };
     if (nv && WS.vehicleByReg(nv.reg)) return { err: nv.reg + ' is already on a fleet. Look it up again.' };
@@ -70,15 +93,14 @@
     var type = String(o.type || '').trim();
     if (!type) return { err: 'Pick the job type.' };
     var a = ms(p.start), b = end ? ms(end) : Date.now();
-    if (!o.force) {
-      var clash = null;
-      (WS.state.jobs || []).forEach(function (j) { (j.clockOns || []).forEach(function (c) {
-        if (clash || c.fitterId !== f.id || !c.start) return;
-        var s = ms(c.start), e2 = c.end ? ms(c.end) : Date.now();
-        if (s < b && e2 > a) clash = { job: j, c: c };
-      }); });
-      if (clash) return { clash: clash, err: f.name + ' was clocked on ' + (((WS.vehicle(clash.job.vehicleId) || {}).reg) || clash.job.no) + ' ' + hm(clash.c.start) + ' to ' + (clash.c.end ? hm(clash.c.end) : 'now') + ' in that time. The overlap would count twice.' };
-    }
+    /* every clock of theirs counts in hours, a cancelled job's too, so an overlap would count twice: refused, mend that clock first */
+    var clash = null;
+    (WS.state.jobs || []).forEach(function (j) { (j.clockOns || []).forEach(function (c) {
+      if (clash || c.fitterId !== f.id || !c.start || moving.indexOf(c) >= 0) return;
+      var s = ms(c.start), e2 = c.end ? ms(c.end) : Date.now();
+      if (s < b && e2 > a) clash = { job: j, c: c };
+    }); });
+    if (clash) return { clash: clash, err: f.name.split(' ')[0] + ' was clocked on ' + (((WS.vehicle(clash.job.vehicleId) || {}).reg) || clash.job.no) + ' (' + clash.job.no + ') ' + hm(clash.c.start) + ' to ' + (clash.c.end ? hm(clash.c.end) : 'now') + ' in that time, so it would count twice. Mend that clock first.' };
     var who = o.who || 'Office', note = String(o.note != null ? o.note : p.note || '').trim();
     var tasks = (WS.tasksFor ? WS.tasksFor(type) : ((WS.JOB_TASKS || {})[type] || [])).map(function (x, i) { return { id: 't' + i, text: x, done: !o.running }; });
     var span = kindName(p.k) + (p.note ? ' (' + p.note + ')' : '') + ', ' + f.name + ' ' + WS.dateShort(o.date) + ' ' + hm(p.start) + ' to ' + (end ? hm(end) : 'now');
@@ -96,6 +118,11 @@
       audit: [{ at: WS.nowStamp(), who: who, what: 'Job card made from ' + span + (o.running ? '' : '. Ready for Pass QC') }]
     };
     if (nv) WS.state.vehicles.push(nv);
+    if (moving.length) {
+      made.clockOns = (made.clockOns || []).filter(function (c) { return moving.indexOf(c) < 0; });
+      WS.audit(made, who, 'Clock on ' + hm(p.start) + ' to ' + (moving[0].end ? hm(moving[0].end) : 'now') + ' moved to ' + j.no + ' (made again from the same time)');
+      j.audit.push({ at: WS.nowStamp(), who: who, what: 'Made again: ' + made.no + ' was cancelled, its clock moved here' });
+    }
     if (!p.end) p.end = end || stampNow();   // the Other ends here: the time is the job's now
     p.madeJob = j.id;
     if (o.running) { var e = WS.dayEntry(f, o.date); if (e) e.resume = ''; }
@@ -118,6 +145,67 @@
     return out;
   };
 
+  /* ---------------- one number, one job ----------------
+     Review 5 Dec: numbers are made on the device ('JC' + the highest + 1). An iPad with no signal and the office can both make
+     JC16051. Records are kept by id, so nothing is lost, but the number goes on the invoice and to Xero. After a load and
+     after every change (here or arriving), on every device by the same rule so they agree: in a group of live jobs with one
+     number, the one made first (createdAt, then id) keeps it, or the invoiced one if one is; every other one that has no
+     invoice gets the next free number, with a line in its history. An invoiced job is never touched: two invoiced ones are
+     left and reported once. Also two live jobs made from the same Other time (two office people at once): the later one is
+     marked (twinOf) and the job card says so; nothing is deleted. */
+  function invoiced(j) {
+    return !!j.invoiceId || (WS.state.invoices || []).some(function (i) { return i && i.jobId === j.id && !i.deleted; });
+  }
+  function order(a, b) { return String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || String(a.id).localeCompare(String(b.id)); }
+  WS.fixJobNumbers = function () {
+    var jobs = (WS.state.jobs || []).filter(function (j) { return j && j.id && j.no; }), by = {}, changed = 0, next = 0;
+    jobs.forEach(function (j) { var k = String(j.no).trim().toUpperCase(); (by[k] = by[k] || []).push(j); });
+    Object.keys(by).forEach(function (k) {
+      var g = by[k]; if (g.length < 2) return;
+      g.sort(order);
+      var keep = g.filter(invoiced)[0] || g[0];
+      g.forEach(function (j) {
+        if (j === keep) return;
+        if (invoiced(j)) {
+          var key = 'noble:dupNo:' + k;
+          try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { }
+          if (WS.reportError) WS.reportError('Job numbers', k + ' is on two invoiced jobs (' + keep.id + ', ' + j.id + '): left as they are, needs a look');
+          return;
+        }
+        if (!next) next = WS.nextNo(WS.state.jobs, 1000);
+        var was = j.no, pre = String(was).replace(/\d+\s*$/, '') || 'JC';
+        j.no = pre + next++;
+        var v = WS.vehicle(keep.vehicleId);
+        WS.audit(j, 'System', 'Job number ' + was + ' changed to ' + j.no + ': ' + was + ' was also given to ' + ((v && v.reg) || 'another job') + ' (' + (keep.source || 'made') + ', ' + String(keep.createdAt || '').replace('T', ' ').slice(0, 16) + '), made on two devices at once');
+        changed++;
+      });
+    });
+    /* two live jobs from the same Other time */
+    var seen = {};
+    jobs.filter(function (j) { return j.fromEntry && j.status !== 'cancelled'; }).sort(order).forEach(function (j) {
+      var k = j.fromEntry.fitterId + '|' + String(j.fromEntry.start).slice(0, 16);
+      if (!seen[k]) { seen[k] = j; if (j.twinOf) { delete j.twinOf; changed++; } return; }
+      if (j.twinOf !== seen[k].id) {
+        j.twinOf = seen[k].id;
+        WS.audit(j, 'System', 'Made from the same time as ' + seen[k].no + ' (made twice at once): check it is not the same work twice');
+        changed++;
+      }
+    });
+    return changed;
+  };
+  var fixT = null, fixing = false;
+  function fixSoon() {
+    if (fixing) return;
+    clearTimeout(fixT);
+    fixT = setTimeout(function () {
+      fixing = true;
+      try { if (WS.fixJobNumbers()) WS.save(); } catch (e) { console.error('fixJobNumbers', e); }
+      fixing = false;
+    }, 400);
+  }
+  if (WS.onChange) WS.onChange(fixSoon);
+  fixSoon();
+
   /* ---------------- the office ---------------- */
   if (!(WS.O && WS.O.WIRE)) return;
   var O = WS.O, $ = WS.$, esc = WS.esc;
@@ -131,9 +219,10 @@
   function itemHtml(f, d, p) {
     var mj = WS.madeJobOf(f.id, p);
     var txt = '<b>' + esc(kindName(p.k)) + '</b> ' + esc(hm(p.start)) + ' to ' + (p.end ? esc(hm(p.end)) : '<i>no end</i>') + (p.note ? ': ' + esc(p.note) : '');
+    var gone = mj && mj.status === 'cancelled';
     return '<div class="mj-it"><div class="t">' + txt + '</div>' + (mj
-      ? '<span class="pill ok">Made into ' + esc(mj.no) + '</span><button type="button" class="btn alt sm" data-mjopen="' + esc(mj.id) + '">Open</button>'
-      : '<button type="button" class="btn sm" data-mjf="' + esc(f.id) + '" data-mjd="' + esc(d) + '" data-mjs="' + esc(p.start) + '">Make this a job</button>') + '</div>';
+      ? '<span class="pill ' + (gone ? 'warn' : 'ok') + '">Made into ' + esc(mj.no) + (gone ? ', cancelled' : '') + '</span><button type="button" class="btn alt sm" data-mjopen="' + esc(mj.id) + '">Open</button>' : '') +
+      (!mj || gone ? '<button type="button" class="btn sm" data-mjf="' + esc(f.id) + '" data-mjd="' + esc(d) + '" data-mjs="' + esc(p.start) + '">' + (gone ? 'Make it again' : 'Make this a job') + '</button>' : '') + '</div>';
   }
   function wireItems(back) {
     document.querySelectorAll('[data-mjf]').forEach(function (b) { b.onclick = function (ev) { ev.stopPropagation(); WS.makeJobForm(b.dataset.mjf, b.dataset.mjd, b.dataset.mjs, back); }; });
@@ -147,7 +236,7 @@
     var f = WS.fitter(fid), p = WS.entryOf(fid, date, start);
     if (!f || !p) { WS.toast('That time has changed. Open it again.', 'bad'); return; }
     var mj = WS.madeJobOf(fid, p);
-    if (mj) { WS.toast('Already made into ' + mj.no + '.', ''); O.jobCard(mj.id); return; }
+    if (mj && mj.status !== 'cancelled') { WS.toast('Already made into ' + mj.no + '.', ''); O.jobCard(mj.id); return; }
     var guess = WS.regInNote(p.note), T = types();
     var defType = T.indexOf('Repair') >= 0 ? 'Repair' : T[0] || '';
     var opSel = guess ? guess.operatorId : '';
@@ -163,7 +252,7 @@
         '<label class="f"><span class="lb">Vehicle</span><select class="in" id="mjVeh"></select></label></div>' +
       '<label class="f"><span class="lb">Job type</span><select class="in" id="mjType">' + T.map(function (t) { return '<option' + (t === defType ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
       '<label class="f"><span class="lb">Write up (from ' + esc(f.name.split(' ')[0]) + '\'s note; goes on the invoice)</span><textarea class="in" id="mjNote" rows="3" maxlength="1500">' + esc(p.note || '') + '</textarea></label>',
-      'Make the job', function () { return save(false); }, 'mj-modal',
+      'Make the job', function () { return save(); }, 'mj-modal',
       back ? '<button class="btn alt" id="mjBack" style="margin-right:auto">Back</button>' : '');
     var looked = null;   // the DVLA answer for a reg not on any fleet, so a new vehicle gets its make and model
     function fillVeh(keep) {
@@ -196,7 +285,7 @@
     if (guess) fillVeh(guess.id); else fillVeh();
     if (guess) $('mjLookRes').innerHTML = '<div class="hint">Found ' + esc(guess.reg) + ' in the note: on ' + esc(WS.shortName((WS.operator(guess.operatorId) || {}).name)) + '\'s fleet.</div>';
 
-    function save(force) {
+    function save() {
       var end = '';
       if (!p.end) {
         var d = $('mjEndD').value, t = $('mjEndT').value;
@@ -214,16 +303,24 @@
         vid = nv.id;
       }
       if (!vid) { WS.toast('Pick the vehicle, or type its reg.', 'bad'); return false; }
-      var res = WS.jobFromEntry({ fitterId: fid, date: date, start: start, end: end, vehicleId: vid, newVehicle: nv, type: $('mjType').value, note: $('mjNote').value, who: me(), force: force });
-      if (res.clash && !force) {
-        if (confirm(res.err + '\n\nMake the job anyway?')) return save(true);
-        return false;
-      }
+      var res = WS.jobFromEntry({ fitterId: fid, date: date, start: start, end: end, vehicleId: vid, newVehicle: nv, type: $('mjType').value, note: $('mjNote').value, who: me() });
       if (res.err) { WS.toast(res.err, 'bad'); if (res.already && res.job) O.jobCard(res.job.id); return false; }
       WS.toast(res.job.no + ' made for ' + ((WS.vehicle(res.job.vehicleId) || {}).reg || '') + ', ready for Pass QC.', 'ok');
       setTimeout(function () { O.jobCard(res.job.id); }, 0);
       return false;
     }
+  };
+
+  /* the job card: a job made twice from the same time says so (made by two people at once, see fixJobNumbers) */
+  var jc0 = O.jobCard;
+  if (jc0) O.jobCard = function (id) {
+    var r = jc0.apply(this, arguments);
+    try {
+      var j = WS.job(id), t = j && j.twinOf && WS.job(j.twinOf), mb = document.querySelector('.modal .mb');
+      if (t && mb && !mb.querySelector('.mj-twin')) mb.insertAdjacentHTML('afterbegin', '<div class="flagbox mj-twin" style="margin-bottom:12px"><b>Made from the same time as ' + esc(t.no) + '.</b> Two people made a job from one stretch of ' +
+        esc((WS.fitter(j.fromEntry.fitterId) || {}).name || '') + '\'s time at once. Check it is not the same work twice, and cancel this one if it is.</div>');
+    } catch (x) { console.warn('makejob', x); }
+    return r;
   };
 
   /* Mend a day: the day's Other and Clinic time, each with Make this a job (or the job it was made into) */

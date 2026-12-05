@@ -1375,7 +1375,7 @@
         if (!v) {
           var op = $('ajOp').value;
           if (!op) { WS.toast(reg + ' is new to us: pick the customer. Not on the list? Ask the office to add them.', 'bad'); return false; }
-          nv = { id: WS.uid('v'), reg: reg, vin: '', make: '', model: '', year: '', type: '', operatorId: op, odometer: 0, pmiWeeks: 6, lastPmi: '', nextPmi: '', annualTest: '',
+          nv = { id: WS.uid('v'), reg: WS.normReg ? WS.normReg(reg) : reg, vin: '', make: '', model: '', year: '', type: '', operatorId: op, odometer: 0, pmiWeeks: 6, lastPmi: '', nextPmi: '', annualTest: '',
             brakeTest: '', tacho: '', loler: '', vor: false, notes: 'Added on the iPad by ' + me.name + ': fill in the make, model and dates on Vehicles.', docs: [] };
         } else if (!v.operatorId || !WS.operator(v.operatorId)) { WS.toast(reg + ' is not on a customer\'s fleet. Ask the office.', 'bad'); return false; }
         if (!type) { WS.toast('Pick the job type.', 'bad'); return false; }
@@ -1383,8 +1383,7 @@
         if (tooSoon('addjob')) return false;
         if (useOther && $('ajOther') && $('ajOther').checked) {
           var o = { fitterId: me.id, date: today(), start: useOther.start, vehicleId: v ? v.id : '', newVehicle: nv, type: type, note: note, who: me.name, running: true };
-          var res = WS.jobFromEntry(o);
-          if (res.clash && confirm(res.err + '\n\nAdd it anyway?')) { o.force = true; res = WS.jobFromEntry(o); }
+          var res = WS.jobFromEntry(o);   // an overlap with another clock of theirs is refused, with what to do
           if (res.err) { WS.toast(res.err, 'bad'); return false; }
           jobId = res.job.id; view = 'job';
           WS.toast(res.job.no + ' started on ' + ((WS.vehicle(res.job.vehicleId) || {}).reg || reg) + ', with your Other time since ' + String(useOther.start).slice(11, 16) + '.', 'ok');
@@ -1397,7 +1396,7 @@
           id: WS.uid('j'), no: 'JC' + WS.nextNo(WS.state.jobs, 1000), vehicleId: veh.id, operatorId: veh.operatorId,
           type: type, date: today(), bay: '', fitterId: me.id, estHours: WS.stdTime(type), order: 99, priority: 'normal',
           source: 'iPad', status: 'booked',
-          tasks: ((WS.JOB_TASKS || {})[type] || []).map(function (x, i) { return { id: 't' + i, text: x, done: false }; }),
+          tasks: (WS.tasksFor ? WS.tasksFor(type) : ((WS.JOB_TASKS || {})[type] || [])).map(function (x, i) { return { id: 't' + i, text: x, done: false }; }),
           notes: note, orderNo: '', parts: [], clockOns: [], photos: [], inspection: null, defects: [], qc: null, invoiceId: '',
           createdAt: WS.nowStamp(), audit: [{ at: WS.nowStamp(), who: me.name, what: 'Job card added on the iPad' }]
         };
