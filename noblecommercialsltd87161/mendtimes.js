@@ -168,7 +168,7 @@
     (WS.state.jobs || []).forEach(function (j) { (j.clockOns || []).forEach(function (c, i) { if (c.fitterId === f.id && String(c.start).slice(0, 10) === date) jobsToday.push({ j: j, c: c, i: i }); }); });
     jobsToday.sort(function (x, y) { return String(x.c.start).localeCompare(String(y.c.start)); });
     var log = (f.timeEdits || []).filter(function (x) { return x.date === date; }).slice(-8).reverse();
-    var st = e ? (e.st || []).map(function (p) { return { k: p.k, start: p.start, end: p.end, note: p.note || '', job: p.job || '', aj: p.aj }; }) : [];
+    var st = e ? (e.st || []).map(function (p) { return { k: p.k, start: p.start, end: p.end, note: p.note || '', job: p.job || '', aj: p.aj, madeJob: p.madeJob }; }) : [];
     O.modal('Mend a day',
       '<div class="mt-two"><label class="f"><span class="lb">Technician</span><select class="in" id="mdFit">' + F.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === f.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
       '<label class="f"><span class="lb">Day</span><input class="in" type="date" id="mdDate" value="' + esc(date) + '"></label></div>' +
@@ -230,6 +230,7 @@
   function readRows(st) {
     document.querySelectorAll('#mdSt [data-mtst]').forEach(function (r) {
       var p = st[+r.dataset.mtst]; if (!p) return;
+      if (!p._typed) p._was = { start: p.start, end: p.end };   // as kept, with the seconds
       p.k = r.querySelector('[data-mtk]').value;
       p.start = r.querySelector('[data-mts]').value; p.end = r.querySelector('[data-mte]').value; p.note = r.querySelector('[data-mtn]').value.trim();
       p._typed = true;
@@ -256,12 +257,16 @@
     var list = [], openN = 0;
     for (var i = 0; i < st.length; i++) {
       var p = st[i], s = p._typed ? at(p.start) : p.start, en = p._typed ? (p.end ? at(p.end) : '') : p.end;
+      /* a time not changed keeps its seconds (5 Dec: Save turned 13:28:07 into 13:28:00 on every entry of the day) */
+      var w = p._was || {}, same = function (x, y) { return x && y && String(x).slice(0, 16) === String(y).slice(0, 16); };
+      if (same(s, w.start)) s = w.start;
+      if (same(en, w.end)) en = w.end;
       var nm = K[p.k] || p.k;
       if (!s) { WS.toast(nm + ': put in the time it started.', 'bad'); return false; }
       if (en && ms(en) <= ms(s)) { WS.toast(nm + ': the end has to be after the start.', 'bad'); return false; }
       if (!en) { if (off) { WS.toast(nm + ' needs an end time: they clocked off at ' + hm(off) + '.', 'bad'); return false; } openN++; }
       if (p.k === 'clinic' && !p.note) { WS.toast('Clinic: put in the site.', 'bad'); return false; }
-      var q = { k: p.k, start: s, end: en, note: p.note || '', job: p.job || '' }; if (p.aj) q.aj = p.aj;
+      var q = { k: p.k, start: s, end: en, note: p.note || '', job: p.job || '' }; if (p.aj) q.aj = p.aj; if (p.madeJob) q.madeJob = p.madeJob;   // made into a job (makejob.js): the mark stays
       list.push(q);
     }
     if (openN > 1) { WS.toast('Only one of them can still be going.', 'bad'); return false; }

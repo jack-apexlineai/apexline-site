@@ -360,7 +360,7 @@
     var capCls = planned > cap ? 'bad' : planned >= cap - 0.5 ? 'warn' : 'ok';
     return '<div class="phead" style="margin-bottom:14px"><div><h1>My day</h1>' +
       '<div class="sub">' + esc(WS.dayName(WS.day(0))) + ' · ' + list.length + ' to do' + (done.length ? ', ' + done.length + ' finished' : '') + '</div></div>' +
-      '<div class="sp"><button type="button" class="btn alt sm" id="fMySig">' + ((myFitter() || {}).sig ? 'My signature' : 'Add my signature') + '</button>' +
+      '<div class="sp">' + (WS.jobFromEntry ? '<button type="button" class="btn sm" id="fAddJob">+ Add a job</button>' : '') + '<button type="button" class="btn alt sm" id="fMySig">' + ((myFitter() || {}).sig ? 'My signature' : 'Add my signature') + '</button>' +
         (WS.holMine ? '<button type="button" class="btn alt sm" id="fHol">Holidays</button>' : '') + '</div></div>' +
       daysStrip(list.length) +
       myTimeOff() +
@@ -685,6 +685,7 @@
     wireOvernight();
     wireDay();
     if ($('fMySig')) $('fMySig').onclick = mySignature;
+    if ($('fAddJob')) $('fAddJob').onclick = addJobSheet;
     if ($('fHol')) $('fHol').onclick = function () { WS.holMine(myFitter(), sheet, render); };
     if (WS.wireCollege) WS.wireCollege(myFitter(), sheet, render);
     if ($('fSoFar')) $('fSoFar').onclick = function () { hoursBack = 0; view = 'hours'; render(); };
@@ -1349,6 +1350,68 @@
   /* a double or triple tap on the SAME button is ignored for a second; a different button always works
      (Start and Pause are the same button on screen, so they share one key per job) */
   function tooSoon(k) { k = k || 'x'; var n = Date.now(); if (n - (lastFlip[k] || 0) < 1000) return true; lastFlip[k] = n; return false; }
+  /* ---------------- + Add a job (George's voice note 55941) ----------------
+     A job that is not on their list (a lorry that turned up, work they were sent out to): they type the reg, pick the
+     customer if it is a lorry we have never had, the job type and what the job is, and it starts. On Other, the time since
+     the Other started goes on the new job (makejob.js), so nothing is left under Other to mend. Customers are only picked:
+     a new customer is added in the office. */
+  function addJobSheet() {
+    var e = myDay(), a = WS.dayActive(e), useOther = a && a.k === 'other' && WS.canMakeJob(me.id, a) ? a : null;
+    var guess = useOther ? WS.regInNote(a.note) : null;
+    var T = Object.keys(WS.state.settings.standardTimes || {}), defType = T.indexOf('Repair') >= 0 ? 'Repair' : T[0] || '';
+    var ops = WS.pickOps().slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
+    sheet('Add a job',
+      (useOther ? '<label class="inline" style="gap:10px;align-items:flex-start;margin-bottom:12px"><input type="checkbox" id="ajOther" checked style="width:22px;height:22px;margin-top:1px">' +
+        '<span><b>Put my Other time on it</b><div class="muted sm">Since ' + esc(String(a.start).slice(11, 16)) + (a.note ? ': ' + esc(a.note) : '') + '</div></span></label>' : '') +
+      '<label class="f"><span class="lb">Reg</span><input class="in" id="ajReg" maxlength="12" autocapitalize="characters" placeholder="Like MK75 JZP" value="' + esc(guess ? guess.reg : '') + '"></label>' +
+      '<div class="hint" id="ajFound" style="margin:-4px 0 10px"></div>' +
+      '<label class="f" id="ajOpWrap"><span class="lb">Customer</span><select class="in" id="ajOp"><option value="">Pick the customer</option>' +
+        ops.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f"><span class="lb">Job type</span><select class="in" id="ajType">' + T.map(function (t) { return '<option' + (t === defType ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f"><span class="lb">What is the job</span><input class="in" id="ajNote" maxlength="200" value="' + esc(useOther ? a.note || '' : '') + '" placeholder="Like: exhaust replacement"></label>',
+      'Add and start', function () {
+        var reg = String($('ajReg').value).trim().toUpperCase(), v = WS.vehicleByReg(reg), nv = null, note = $('ajNote').value.trim(), type = $('ajType').value;
+        if (!regKey(reg)) { WS.toast('Type the reg.', 'bad'); return false; }
+        if (!v) {
+          var op = $('ajOp').value;
+          if (!op) { WS.toast(reg + ' is new to us: pick the customer. Not on the list? Ask the office to add them.', 'bad'); return false; }
+          nv = { id: WS.uid('v'), reg: reg, vin: '', make: '', model: '', year: '', type: '', operatorId: op, odometer: 0, pmiWeeks: 6, lastPmi: '', nextPmi: '', annualTest: '',
+            brakeTest: '', tacho: '', loler: '', vor: false, notes: 'Added on the iPad by ' + me.name + ': fill in the make, model and dates on Vehicles.', docs: [] };
+        } else if (!v.operatorId || !WS.operator(v.operatorId)) { WS.toast(reg + ' is not on a customer\'s fleet. Ask the office.', 'bad'); return false; }
+        if (!type) { WS.toast('Pick the job type.', 'bad'); return false; }
+        if (!note) { WS.toast('Say what the job is.', 'bad'); return false; }
+        if (tooSoon('addjob')) return false;
+        if (useOther && $('ajOther') && $('ajOther').checked) {
+          var o = { fitterId: me.id, date: today(), start: useOther.start, vehicleId: v ? v.id : '', newVehicle: nv, type: type, note: note, who: me.name, running: true };
+          var res = WS.jobFromEntry(o);
+          if (res.clash && confirm(res.err + '\n\nAdd it anyway?')) { o.force = true; res = WS.jobFromEntry(o); }
+          if (res.err) { WS.toast(res.err, 'bad'); return false; }
+          jobId = res.job.id; view = 'job';
+          WS.toast(res.job.no + ' started on ' + ((WS.vehicle(res.job.vehicleId) || {}).reg || reg) + ', with your Other time since ' + String(useOther.start).slice(11, 16) + '.', 'ok');
+          render();
+          return;
+        }
+        if (nv) WS.state.vehicles.push(nv);
+        var veh = nv || v;
+        var j = {
+          id: WS.uid('j'), no: 'JC' + WS.nextNo(WS.state.jobs, 1000), vehicleId: veh.id, operatorId: veh.operatorId,
+          type: type, date: today(), bay: '', fitterId: me.id, estHours: WS.stdTime(type), order: 99, priority: 'normal',
+          source: 'iPad', status: 'booked',
+          tasks: ((WS.JOB_TASKS || {})[type] || []).map(function (x, i) { return { id: 't' + i, text: x, done: false }; }),
+          notes: note, orderNo: '', parts: [], clockOns: [], photos: [], inspection: null, defects: [], qc: null, invoiceId: '',
+          createdAt: WS.nowStamp(), audit: [{ at: WS.nowStamp(), who: me.name, what: 'Job card added on the iPad' }]
+        };
+        WS.state.jobs.push(j);
+        jobId = j.id; view = 'job';
+        clockOn(j);   // saves, and ends lunch or waiting as any start does
+      });
+    var found = function () {
+      var v = WS.vehicleByReg($('ajReg').value), o = v && WS.operator(v.operatorId);
+      $('ajFound').textContent = v ? v.reg + (v.make ? ', ' + v.make : '') + (o ? ', ' + o.name : '') : regKey($('ajReg').value).length >= 4 ? 'Not one we have had before: pick the customer.' : '';
+      $('ajOpWrap').style.display = v ? 'none' : '';
+    };
+    $('ajReg').oninput = found; found();
+  }
   function parked(j) { return !!j && (j.status === 'hold' || j.status === 'cancelled'); }
   function clockOn(j, taskId) {
     if (tooSoon('clock:' + j.id)) return;

@@ -42,7 +42,7 @@
 /* live.js is fetched here, not with a plain tag, so a dropped request is tried again (4 more tries) and never leaves a blank page (5 Dec) */
 (function () {
   var SRC = 'live.js?v=29', WAITS = [400, 1000, 2000, 4000], KEY = 'noble:autoRetry', tries = 0;
-  function start() { NB.start('fitter', ['forms.js?v=18', 'daystatus.js?v=9', 'holidays.js?v=1', 'fitter.js?v=63', 'devices.js?v=3']); }
+  function start() { NB.start('fitter', ['forms.js?v=18', 'daystatus.js?v=9', 'makejob.js?v=1', 'holidays.js?v=1', 'fitter.js?v=64', 'devices.js?v=3']); }
   function used() { try { return +sessionStorage.getItem(KEY) || 0; } catch (e) { return 0; } }
   function fail() {
     try { localStorage.setItem('noble:loadFail', JSON.stringify({ file: SRC, tries: tries + 1, at: new Date().toISOString(), online: navigator.onLine })); } catch (e) { }
