@@ -50,7 +50,7 @@
       var mins = c.end ? (new Date(c.end) - new Date(c.start)) / 60000 : (Date.now() - new Date(c.start)) / 60000;
       return '<tr><td>' + esc(ff ? ff.name : '') + (c.assist ? ' <span class="pill">assisting</span>' : '') + '</td><td>' + WS.timeUK(c.start) + '</td>' +
         '<td>' + (c.end ? WS.timeUK(c.end) : '<span class="pill go">on it now</span>') + '</td>' +
-        '<td class="num">' + WS.hhmm(mins / 60) + (WS.topUpOf && WS.topUpOf(c) ? '<div class="muted sm" data-topup>+' + WS.dur(WS.topUpOf(c)) + ' to the book time</div>' : '') + '</td></tr>';
+        '<td class="num">' + WS.hhmm(mins / 60) + '</td></tr>';
     }).join('');
 
     var body =
@@ -142,6 +142,9 @@
 
       (clocks ? '<h3 style="margin:18px 0 8px">Clock ons</h3><div class="tablewrap"><table class="tbl">' +
         '<thead><tr><th>Fitter</th><th>On</th><th>Off</th><th class="num">Time</th></tr></thead><tbody>' + clocks + '</tbody></table></div>' : '') +
+      // finished early with a yes: billed at least the book time; the clocks above stay the real time (6 Dec review)
+      (j.finishEarly && j.finishEarly.ans === 'yes' ? '<div class="hint" data-billed style="margin-top:8px">Billed at least the book time, ' + esc(WS.dur(WS.feBook(j))) + ': ' +
+        esc(j.finishEarly.by || 'the technician') + ' finished early and said yes at Job done. Billed ' + esc(WS.dur(WS.hoursBilled(j))) + ', time really on the job ' + esc(WS.dur(WS.hoursTaken(j))) + '.</div>' : '') +
 
       ((j.photos || []).length ? '<h3 style="margin:18px 0 8px">Photos</h3><div class="thumbs">' +
         j.photos.map(function (src, i) { return '<img class="thumb" src="' + src + '" data-ph="' + i + '" alt="Job photo">'; }).join('') + '</div>' : '') +

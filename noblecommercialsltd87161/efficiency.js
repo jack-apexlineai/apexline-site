@@ -115,7 +115,8 @@
       }).join('') : '<tr><td colspan="12">' + empty('No fitters yet.') + '</td></tr>') + '</tbody></table></div>' +
       '<div class="hint" style="margin-top:10px">At work is the gate clock (in to out, less half an hour for lunch on a day over 6 hours), or their job clock ons if those add up to more. ' +
       'Productive is time on jobs out of time at work. Hours billed is the labour sold on their jobs, fixed price items included, in hours at that customer\'s labour rate, taken from the invoice once there is one. ' +
-      'Efficiency is hours billed out of hours on jobs: over 100% means they beat the time that was charged. ' +
+      'Efficiency is sold hours against clocked hours: hours billed out of hours on jobs, so over 100% means they beat the time that was charged. ' +
+      '<b data-effsold>A job billed at the book time counts at the book time</b> (finished early and completed to the book time), while on jobs stays the time really clocked. ' +
       'Against standard is the standard or estimated time for the jobs they finished, out of the time they took. Shared jobs are split by clocked time. ' +
       'Lunch, waiting on parts and workshop maintenance and clinic come from the fitter app; lunch is not part of at work, so it never counts as idle.</div></div>';
   };

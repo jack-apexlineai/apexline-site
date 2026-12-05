@@ -25,6 +25,7 @@ WS.tyreInfoOn = function (i) {
   if (!i) return false;
   var f = WS.form && WS.form(i.formId);
   if (f && f.tyreInfo === true) return true;
+  if (WS.state && WS.state.settings && WS.state.settings.tyreInfo === true) return true;   // the demo's one sheet: Settings, Inspection and service sheets
   return (i.axles || []).some(function (a) { return ['tsize', 'tdate'].some(function (k) { return a[k] && ['ns', 'os'].some(function (s) { return (a[k][s] || []).some(function (x) { return x !== '' && x != null; }); }); }); });
 };
 /* a DOT date code: '' (none), or { week, year, age (whole years at the sheet date), bad: 10 years or more } ; null when it is not one */

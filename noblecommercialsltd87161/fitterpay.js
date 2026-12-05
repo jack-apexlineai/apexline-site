@@ -92,13 +92,14 @@
      day for each day worked, half a day under 6 hours. Hours past the threshold are
      only paid once the office adds them as overtime, and a few minutes past it
      (under a quarter of an hour) is not flagged. */
-  function gateHours(c, raw) {
+  function gateHours(c, raw, f) {
     var st = WS.state.settings, s = new Date(c.start).getTime(), e;
     if (c.end) e = new Date(c.end).getTime();
     else e = Math.min(Date.now(), s + ((st.dayHours || 8) + 0.5) * 3600000);   // still on site: up to a normal day
     var h = (e - s) / 3600000;
     if (h <= 0) return 0;
-    return raw ? h : h > 6 ? h - 0.5 : h;
+    // a day marked no lunch taken (the day entry's noLunch, as on every other path) keeps the whole day (6 Dec review)
+    return raw ? h : h > 6 && !(f && WS.noLunchOn(f, c.date)) ? h - 0.5 : h;
   }
   /* the rules in force for a technician, or null: Settings > Pay rules switched on, and the office has put him on them */
   WS.payRulesOf = function (f) {
@@ -114,7 +115,7 @@
     if (!R) return out;
     var clocked = gateRawH || 0;
     if (!clocked && WS.daySplit) { var sp = WS.daySplit(f, d); if (sp.open) { out.open = true; return out; } clocked = sp.span != null ? sp.span : sp.onSite || 0; }
-    var jobs = WS.jobTimeOn ? WS.jobTimeOn(f.id, d).actual : 0;   // the time clocked: time made up to the book time is billed, not paid
+    var jobs = WS.jobTimeOn ? WS.jobTimeOn(f.id, d).actual : 0;   // the time clocked (the book time on a finish early yes is billed, never paid)
     var lunch = clocked > R.lunchAfter && !WS.noLunchOn(f, d) ? R.lunch : 0;
     // a college day (4 Dec, George: "they're still at work, still get paid for it") is paid as his normal day, on top of anything clocked
     var col = WS.collegeHours ? WS.collegeHours(f, d) : 0;
@@ -140,7 +141,7 @@
      the job clocks if more; plus a college day. On the daily rules, the rules' paid hours. */
   WS.dayPaidHours = function (f, dd) {
     var st = WS.state, set = st.settings, R = WS.payRulesOf ? WS.payRulesOf(f) : null, g = null, gr = 0;
-    (st.dayClocks || []).forEach(function (c) { if (c.fitterId === f.id && c.date === dd) { g = (g || 0) + gateHours(c); gr += gateHours(c, true); } });
+    (st.dayClocks || []).forEach(function (c) { if (c.fitterId === f.id && c.date === dd) { g = (g || 0) + gateHours(c, false, f); gr += gateHours(c, true); } });
     if (R) return WS.payDayOf(f, dd, R, gr).paid;
     if (g == null && WS.daySplit && set.payFromAppClock === true) {
       var sp = WS.daySplit(f, dd), on = sp.span != null ? sp.span : sp.onSite;
@@ -168,7 +169,7 @@
       var pay = WS.payOf(f), gate = {}, job = {};
       var gateRaw = {};
       (st.dayClocks || []).forEach(function (c) {
-        if (c.fitterId === f.id && c.date >= from && c.date <= to) { gate[c.date] = (gate[c.date] || 0) + gateHours(c); gateRaw[c.date] = (gateRaw[c.date] || 0) + gateHours(c, true); }
+        if (c.fitterId === f.id && c.date >= from && c.date <= to) { gate[c.date] = (gate[c.date] || 0) + gateHours(c, false, f); gateRaw[c.date] = (gateRaw[c.date] || 0) + gateHours(c, true); }
       });
       /* only when the owner has switched it on (Settings, Fitters' day): with no gate clock that day, the fitter's own Clock on
          and Clock off in their app, less the lunch they recorded (or half an hour on a day over 6 hours when they did not
@@ -249,16 +250,18 @@
     var set = WS.state.settings, t = p.totals;
     var rows = [['Fitter pay', set.name], ['Period', periodLabel(p)], [],
       ['Fitter', 'Role', 'Paid by', 'Rate', 'Days worked', 'Hours clocked, hours (decimal)', 'Basic hours, hours (decimal)', 'Basic pay',
-        'Overtime, hours (decimal)', 'Overtime rate', 'Overtime pay', 'Weekend, hours (decimal)', 'Weekend pay', 'Bank holiday worked, hours (decimal)', 'Bank holiday pay', 'Holiday, hours (decimal)', 'Holiday pay', 'Sick, hours (decimal)',
-        'College, hours (decimal)', 'Extras', 'Extras note', 'Total pay']];
+        'Overtime, hours (decimal)', 'Overtime rate', 'Overtime pay', 'Weekend, hours (decimal)', 'Weekend pay', 'Holiday, hours (decimal)', 'Holiday pay', 'Sick, hours (decimal)',
+        'College, hours (decimal)', 'Extras', 'Extras note', 'Total pay',
+        // new columns go on the end, so an accountant importing by position still finds every older column where it was
+        'Bank holiday worked, hours (decimal)', 'Bank holiday pay']];
     p.rows.forEach(function (r) {
       rows.push([r.fitter.name, r.fitter.role, r.pay.owner ? 'Owner' : r.pay.type === 'day' ? 'Day rate' : 'Hourly', r.pay.owner ? 'Owner, not paid' : r.missing ? 'No pay rate' : r2(r.pay.rate), r.days, r.hours,
-        r.basicHours, r.basic, r.otHours, r.otRate, r.otPay, r.weekendHours || 0, r.weekendPay || 0, r.bankHours || 0, r.bankPay || 0, r.holidayHours || 0, r.holidayPay || 0, r.sickHours || 0, r.collegeHours || 0, r.extra, r.note, r.total]);
+        r.basicHours, r.basic, r.otHours, r.otRate, r.otPay, r.weekendHours || 0, r.weekendPay || 0, r.holidayHours || 0, r.holidayPay || 0, r.sickHours || 0, r.collegeHours || 0, r.extra, r.note, r.total, r.bankHours || 0, r.bankPay || 0]);
     });
-    rows.push(['Total', '', '', '', t.days, t.hours, t.basicHours, t.basic, t.otHours, '', t.otPay, t.weekendHours || 0, t.weekendPay || 0, t.bankHours || 0, t.bankPay || 0, t.holidayHours || 0, t.holidayPay || 0, t.sickHours || 0, t.collegeHours || 0, t.extra, '', t.total]);
+    rows.push(['Total', '', '', '', t.days, t.hours, t.basicHours, t.basic, t.otHours, '', t.otPay, t.weekendHours || 0, t.weekendPay || 0, t.holidayHours || 0, t.holidayPay || 0, t.sickHours || 0, t.collegeHours || 0, t.extra, '', t.total, t.bankHours || 0, t.bankPay || 0]);
     return rows;
   };
-  var MONEY_COLS = [3, 7, 9, 10, 12, 14, 16, 19, 21];
+  var MONEY_COLS = [3, 7, 9, 10, 12, 14, 17, 19, 21];
   /* the hours by day, one row per technician per day, for the accountant (and the daily sign-off) */
   WS.payDayRows = function (p) {
     var set = WS.state.settings;

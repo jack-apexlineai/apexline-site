@@ -123,10 +123,7 @@ WS.taskHours = function (job, taskId) {
   });
   return t;
 };
-/* a job's hours: the time clocked, plus any time made up to the book time when it was finished early (c.topUp, hours, on the
-   clock that was running at Job done; 4 Dec call: "Done in 15 minutes, book time is 1 hour. Complete the hour?"). The customer
-   is billed it and the clock card shows it; pay and efficiency use WS.hoursTaken, the time actually clocked. */
-WS.topUpOf = function (c) { return c && c.end && +c.topUp > 0 ? +c.topUp : 0; };
+/* a job's hours: the time really clocked. Every screen a technician or pay looks at uses this (6 Dec review). */
 WS.hoursTaken = function (job, upToNow) {
   var t = 0, now = Date.now();
   (job && job.clockOns || []).forEach(function (c) {
@@ -136,8 +133,17 @@ WS.hoursTaken = function (job, upToNow) {
   });
   return t;
 };
-WS.hoursOn = function (job, upToNow) {
-  return WS.hoursTaken(job, upToNow) + (job && job.clockOns || []).reduce(function (s, c) { return s + WS.topUpOf(c); }, 0);
+WS.hoursOn = function (job, upToNow) { return WS.hoursTaken(job, upToNow); };
+/* finished early (4 Dec call, George: "Done in 15 minutes, book time is 1 hour. Complete the hour?"). The answer is kept on
+   the job (j.finishEarly = { ans: 'yes' or 'no', book, taken, by, at }), never as a frozen figure on a clock. Billing only
+   (the quote, Pass QC, the invoice, the job card's billed line) uses WS.hoursBilled: with a yes it is the book time or the
+   time really on the job, whichever is more, worked out each time it is billed, so later rectification or another
+   technician's minutes are billed once and a clock mended longer counts. Pay, Timesheets, My hours, the day screen, the
+   sign-off and efficiency use the real time. */
+WS.feBook = function (job) { var fe = job && job.finishEarly; return +(job && job.estHours) > 0 ? +job.estHours : fe && +fe.book > 0 ? +fe.book : 0; };
+WS.hoursBilled = function (job, upToNow) {
+  var t = WS.hoursTaken(job, upToNow), fe = job && job.finishEarly;
+  return fe && fe.ans === 'yes' ? Math.max(t, WS.feBook(job)) : t;
 };
 /* One way to show a length of time on screen: hours and minutes, "1h 30m", "1h 36m", "6m", "2h".
    Decimal hours only where money is worked out or in exports, labelled "hours (decimal)". */
@@ -260,7 +266,7 @@ WS.fitterStats = function () {
   var byFitter = {}, shop = {};
   WS.state.jobs.forEach(function (j) {
     if (j.status !== 'done' || !j.fitterId || !j.estHours) return;
-    var act = WS.hoursTaken(j);   // really clocked: time made up to the book time is not counted here
+    var act = WS.hoursTaken(j);   // really clocked
     if (act <= 0) return;
     byFitter[j.fitterId] = byFitter[j.fitterId] || {};
     var f = byFitter[j.fitterId][j.type] = byFitter[j.fitterId][j.type] || { n: 0, act: 0, std: 0 };
@@ -578,7 +584,7 @@ WS.jobHeaderHtml = function (j, fitterName) {
 /* ---------- invoice maths ---------- */
 WS.quoteJob = function (job) {
   var S = WS.state.settings, rc = WS.rateFor(job.operatorId);
-  var hours = Math.round(WS.hoursOn(job) * 100) / 100;
+  var hours = Math.round(WS.hoursBilled(job) * 100) / 100;   // with a finish early yes: at least the book time
   /* a fixed price from the price list covers the labour, unless the job card says to charge both */
   var fixedOnly = (job.priceLines || []).length && !job.chargeLabour;
   var labour = fixedOnly ? 0 : Math.round(hours * rc.rate * 100) / 100;
@@ -639,19 +645,19 @@ WS.weekStart = function (offset) {
    minute (Lily, 3 Dec 15:03). Before 3 Dec Timesheets counted a clock on the day the JOB was booked for, so a job booked for
    30 Nov and worked today showed under 30 Nov. Returns the day's total (rounded as Timesheets rounds a day) and each job. */
 WS.jobTimeOn = function (fitterId, day) {
-  var by = {}, list = [], tot = 0, act = 0, now = Date.now();
+  var by = {}, list = [], tot = 0, now = Date.now();
   (WS.state.jobs || []).forEach(function (j) {
     (j.clockOns || []).forEach(function (c) {
       if (c.fitterId !== fitterId || !c.start || String(c.start).slice(0, 10) !== day) return;
       var s = new Date(c.start).getTime(), e = c.end ? new Date(c.end).getTime() : now;
       if (!(e > s)) return;
-      var x = (e - s) / 3600000, up = WS.topUpOf(c); act += x; tot += x + up;
-      if (!by[j.id]) { by[j.id] = { job: j, h: 0, assist: 0, running: false, topUp: 0 }; list.push(by[j.id]); }
-      by[j.id].h += x + up; by[j.id].topUp += up; if (c.assist) by[j.id].assist += x; if (!c.end) by[j.id].running = true;
+      var x = (e - s) / 3600000; tot += x;
+      if (!by[j.id]) { by[j.id] = { job: j, h: 0, assist: 0, running: false }; list.push(by[j.id]); }
+      by[j.id].h += x; if (c.assist) by[j.id].assist += x; if (!c.end) by[j.id].running = true;
     });
   });
-  // total: the clock card (with any time made up to the book time); actual: the time clocked, which pay uses
-  return { total: Math.round(tot * 100) / 100, actual: Math.round(act * 100) / 100, jobs: list };
+  // the real time on jobs; actual is the same number (kept for the screens that read it)
+  return { total: Math.round(tot * 100) / 100, actual: Math.round(tot * 100) / 100, jobs: list };
 };
 WS.payroll = function (weekOffset) {
   var S = WS.state, start = WS.weekStart(weekOffset);

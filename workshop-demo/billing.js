@@ -182,7 +182,7 @@
   }
   function qcBody(j) {
     var rc = WS.rateFor(j.operatorId), sv = WS.serviceDefaults(j), dl = WS.defectLines(j), pl = WS.partLines(j), sund = WS.sundries();
-    var noSvc = !sv.length, clocked = r2(WS.hoursOn ? WS.hoursOn(j, false) : 0);
+    var noSvc = !sv.length, clocked = r2(WS.hoursBilled ? WS.hoursBilled(j, false) : WS.hoursOn(j, false));   // a finish early yes: at least the book time
     // a job with no service and nothing written up as a defect: the time clocked is the labour, as before
     if (noSvc && !dl.some(function (d) { return d.on; })) dl.unshift({ key: 'clock', desc: WS.labourDesc(j), hours: clocked, on: true });
     // no service on the job and one defect with no hours: the time clocked on the job is the time on that defect
@@ -192,6 +192,7 @@
     var opts = prices().filter(function (p) { return p.price != null && !/labour rates/i.test(p.section); })
       .map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.section + ': ' + p.name) + '</option>'; }).join('');
     return '<div class="hint">Tick what was sold. Services go at their price, only defect work goes on time, and every part needs a sell price. The invoice is built from this, line by line.</div>' +
+      (j.finishEarly && j.finishEarly.ans === 'yes' ? '<div class="hint" data-billed>Finished early, yes at Job done: the time on it is billed at least the book time, ' + esc(WS.dur(WS.feBook(j))) + ' (time really on the job ' + esc(WS.dur(WS.hoursTaken(j, false))) + ').</div>' : '') +
       axleWarning(j) +
       '<h3 class="bq-h">Services</h3><div class="tablewrap"><table class="tbl fitsm bq-t" id="bqSvc"><thead><tr><th>Service</th><th class="num">Qty</th><th class="num">Price each £</th><th class="num">Amount</th></tr></thead><tbody>' +
       sv.map(function (x) { return svcRow(j, x.priceId, x.qty, true, x.price); }).join('') + '</tbody></table></div>' +

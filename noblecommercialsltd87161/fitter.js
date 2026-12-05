@@ -1737,11 +1737,13 @@
         doneNow(j, undone, y ? early : null, early);
       });
   }
-  /* the book time against the time taken, counted as if every clock on it stopped now; null when not short by 5 minutes or more */
+  /* the book time against the time taken, counted as if every clock on it stopped now; null when not short by 5 minutes or
+     more. Only a job with its own book time (never a guessed one from the job type), never a fixed price job (the labour is
+     in the price, so it changes nothing), and only once: a job already answered keeps its answer (6 Dec review) */
   function earlyBy(j) {
-    var book = +j.estHours || (WS.stdTime ? WS.stdTime(j.type) : 0) || 0;
-    var taken = WS.hoursTaken ? WS.hoursTaken(j) : WS.hoursOn(j), had = (j.clockOns || []).reduce(function (s, c) { return s + (WS.topUpOf ? WS.topUpOf(c) : 0); }, 0);
-    if (!(book > 0) || !(taken > 0) || had > 0 || book - taken < 5 / 60) return null;
+    var book = +j.estHours > 0 ? +j.estHours : 0, fixed = (j.priceLines || []).length && !j.chargeLabour;
+    var taken = WS.hoursTaken(j);
+    if (!(book > 0) || fixed || j.finishEarly || !(taken > 0) || book - taken < 5 / 60) return null;
     return { book: book, taken: taken };
   }
   function mins(h) { var m = Math.round(h * 60), hh = Math.floor(m / 60), r = m % 60;
@@ -1753,12 +1755,10 @@
     var at = clockStamp(), mine = null;
     j.clockOns.forEach(function (c) { if (c.fitterId === me.id && !c.end) { c.end = at; mine = c; } });
     if (early) {
-      var taken = WS.hoursTaken(j), add = Math.round((early.book - taken) * 10000) / 10000;
-      if (top && add > 0) {
-        // on the clock that was running, else the last one of mine on it, else the job's last
-        var c = mine || j.clockOns.filter(function (x) { return x.fitterId === me.id && x.end; }).slice(-1)[0] || j.clockOns.filter(function (x) { return x.end; }).slice(-1)[0];
-        if (c) { c.topUp = add; WS.audit(j, me.name, 'Finished early: done in ' + mins(taken) + ', book time ' + mins(early.book) + '. Made up to the book time (+' + mins(add) + ')'); }
-      } else WS.audit(j, me.name, 'Finished early: done in ' + mins(taken) + ', book time ' + mins(early.book) + '. Kept the time taken');
+      // the answer goes on the job, not on a clock: billing works out max(time on the job, book time) each time it bills
+      var taken = WS.hoursTaken(j);
+      j.finishEarly = { ans: top ? 'yes' : 'no', book: early.book, taken: Math.round(taken * 10000) / 10000, by: me.name, at: at };
+      WS.audit(j, me.name, 'Finished early: done in ' + mins(taken) + ', book time ' + mins(early.book) + (top ? '. Bill the book time (at least ' + mins(early.book) + ')' : '. Kept the time taken'));
     }
     j.status = 'qc';
     WS.audit(j, me.name, 'Job marked done, sent to QC');

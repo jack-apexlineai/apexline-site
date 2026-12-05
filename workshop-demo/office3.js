@@ -852,6 +852,12 @@
           opt('off', 'Off', 'The reg or C number always first.') + '</div>';
       })() +
 
+      (function () {   // tyre size and date boxes on the inspection sheet (the demo has the one sheet), off until ticked, like the live system
+        return '<div class="card" id="shCard"><div class="ch"><h2>Inspection and service sheets</h2></div>' +
+          '<label class="inline" style="gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="shTyre"' + (st.tyreInfo === true ? ' checked' : '') + ' style="margin-top:3px">' +
+          '<span><b>Tyre size and date boxes</b><span class="muted sm" style="display:block">A size box and a DOT date box for every tyre on the sheet, next to the tread. A tyre 10 years old or more shows red. A sheet that already has them keeps showing them.</span></span></label></div>';
+      })() +
+
       (function () {   // credit limits: warn, or stop (4 Dec call)
         if (!WS.creditMode) return '';
         var m = WS.creditMode(), opt = function (v, t, h) { return '<label class="inline" style="gap:8px;align-items:flex-start;margin-bottom:8px;cursor:pointer"><input type="radio" name="crMode" value="' + v + '"' + (m === v ? ' checked' : '') + ' style="margin-top:3px"><span><b>' + t + '</b><div class="muted sm">' + h + '</div></span></label>'; };
@@ -1025,6 +1031,7 @@
       WS.toast(v === 'block' ? 'Saved. Over the limit or past due now stops until someone says go ahead.' : 'Saved. Over the limit or past due now warns, then carries on.', 'ok');
     };
     document.querySelectorAll('[name="vnOwn"]').forEach(function (r) { r.onchange = function () { st.ownNumberFirst = r.value; WS.save(); O.render(); WS.toast('Saved.', 'ok'); }; });
+    if ($('shTyre')) $('shTyre').onchange = function () { st.tyreInfo = this.checked; WS.save(); O.render(); WS.toast(this.checked ? 'Tyre size and date boxes on. New and open sheets show them.' : 'Tyre size and date boxes off.', 'ok'); };
 
     $('xConn').onclick = function () {
       var key = $('xKey').value.trim();
