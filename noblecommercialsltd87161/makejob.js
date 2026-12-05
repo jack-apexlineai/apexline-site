@@ -152,7 +152,7 @@
      number, the one made first (createdAt, then id) keeps it, or the invoiced one if one is; every other one that has no
      invoice gets the next free number, with a line in its history. An invoiced job is never touched: two invoiced ones are
      left and reported once. Also two live jobs made from the same Other time (two office people at once): the later one is
-     marked (twinOf) and the job card says so; nothing is deleted. */
+     marked (twinOf) and the job card says so; nothing is deleted. twinOf '' means no twin. */
   function invoiced(j) {
     return !!j.invoiceId || (WS.state.invoices || []).some(function (i) { return i && i.jobId === j.id && !i.deleted; });
   }
@@ -184,7 +184,7 @@
     var seen = {};
     jobs.filter(function (j) { return j.fromEntry && j.status !== 'cancelled'; }).sort(order).forEach(function (j) {
       var k = j.fromEntry.fitterId + '|' + String(j.fromEntry.start).slice(0, 16);
-      if (!seen[k]) { seen[k] = j; if (j.twinOf) { delete j.twinOf; changed++; } return; }
+      if (!seen[k]) { seen[k] = j; if (j.twinOf) { j.twinOf = ''; changed++; } return; }   // set to empty, never removed: a removed field can come back through a merge
       if (j.twinOf !== seen[k].id) {
         j.twinOf = seen[k].id;
         WS.audit(j, 'System', 'Made from the same time as ' + seen[k].no + ' (made twice at once): check it is not the same work twice');
@@ -316,8 +316,8 @@
   if (jc0) O.jobCard = function (id) {
     var r = jc0.apply(this, arguments);
     try {
-      var j = WS.job(id), t = j && j.twinOf && WS.job(j.twinOf), mb = document.querySelector('.modal .mb');
-      if (t && mb && !mb.querySelector('.mj-twin')) mb.insertAdjacentHTML('afterbegin', '<div class="flagbox mj-twin" style="margin-bottom:12px"><b>Made from the same time as ' + esc(t.no) + '.</b> Two people made a job from one stretch of ' +
+      var j = WS.job(id), t = j && j.twinOf && j.status !== 'cancelled' && WS.job(j.twinOf), mb = document.querySelector('.modal .mb');
+      if (t && t.status !== 'cancelled' && mb && !mb.querySelector('.mj-twin')) mb.insertAdjacentHTML('afterbegin', '<div class="flagbox mj-twin" style="margin-bottom:12px"><b>Made from the same time as ' + esc(t.no) + '.</b> Two people made a job from one stretch of ' +
         esc((WS.fitter(j.fromEntry.fitterId) || {}).name || '') + '\'s time at once. Check it is not the same work twice, and cancel this one if it is.</div>');
     } catch (x) { console.warn('makejob', x); }
     return r;
