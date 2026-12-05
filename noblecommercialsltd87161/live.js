@@ -1025,6 +1025,15 @@
           var fresh = r[7] && r[8] === r[7] && !NB.outbox.length, haveBase = Object.keys(NB.base).some(function (c) { return NB.base[c] && Object.keys(NB.base[c]).length; });
           if (!fresh && !haveBase && session) return firstLoad(false);
           if (fresh || !haveBase) { WS.state = cached; stateGen = baseGen; }
+          else if (r[7] == null) {
+            /* kept by a version before this one (no numbers to say which copy is newer): opened as that version opened it,
+               with the lists put right and one compare, so changes only on the screens' copy reach the queue (5 Dec, Aaron's
+               iPad: every Save threw in the compare, so what he did was kept on the screens' copy and never queued). From
+               here on the numbers decide. */
+            WS.state = cached; NB.fixLists();
+            try { NB.diff(); } catch (e) { console.error('first compare', e); }
+            saveQueue(); keepState();
+          }
           else {
             var rows = [];
             Object.keys(NB.base).forEach(function (c) { var b = NB.base[c] || {}; Object.keys(b).forEach(function (id) { if (typeof b[id] === 'string') { try { rows.push({ coll: c, id: id, data: JSON.parse(b[id]) }); } catch (e) { } } }); });
