@@ -147,7 +147,8 @@
     if (!e) return 'no day';
     var K = KINDS();
     return 'on ' + hm(e.on) + ', off ' + (e.off ? hm(e.off) : 'not yet') +
-      ((e.st || []).length ? '; ' + e.st.map(function (p) { return (K[p.k] || p.k) + (p.note ? ' (' + p.note + ')' : '') + ' ' + hm(p.start) + ' to ' + (p.end ? hm(p.end) : 'now'); }).join(', ') : '');
+      ((e.st || []).length ? '; ' + e.st.map(function (p) { return (K[p.k] || p.k) + (p.note ? ' (' + p.note + ')' : '') + ' ' + hm(p.start) + ' to ' + (p.end ? hm(p.end) : 'now'); }).join(', ') : '') +
+      (e.noLunch === true ? '; no lunch taken' : '');
   }
   function rowHtml(p, i) {
   var K = KINDS();
@@ -177,10 +178,13 @@
         '<label class="f"><span class="lb">Clocked off (blank if still on site)</span><input class="in" type="time" id="mdOff" value="' + esc(hm(e.off)) + '"></label></div>' +
         '<h3 style="margin:10px 0 8px">Lunch, clinic and the rest</h3><div id="mdSt">' + st.map(row).join('') + '</div>' +
         '<button type="button" class="btn alt sm" id="mdAddSt">+ Add one</button>' +
+        '<label class="inline" style="gap:8px;margin-top:12px;align-items:flex-start"><input type="checkbox" id="mdNoLunch"' + (e.noLunch === true ? ' checked' : '') + ' style="width:20px;height:20px">' +
+          '<span><b>No lunch taken this day</b><div class="muted sm">No unpaid lunch comes off this day\'s pay.</div></span></label>' +
         '<label class="f" style="margin-top:12px"><span class="lb">Why (kept with the change)</span><input class="in" id="mdWhy" maxlength="120" placeholder="Like: forgot to clock off, left at 17:00"></label>'
         : '<div class="card tight" style="margin:6px 0 12px"><b>' + esc(f.name) + ' has no day clock on ' + esc(WS.dateShort(date)) + '.</b>' +
           '<div class="mt-two" style="margin-top:10px"><label class="f"><span class="lb">Clocked on</span><input class="in" type="time" id="mdNewOn"></label>' +
           '<label class="f"><span class="lb">Clocked off (blank if still on site)</span><input class="in" type="time" id="mdNewOff"></label></div>' +
+          '<label class="f"><span class="lb">Took a lunch?</span><select class="in" id="mdNewLunch" style="max-width:260px"><option value="">Pick one</option><option value="yes">Yes, lunch taken</option><option value="no">No lunch taken</option></select></label>' +
           '<button type="button" class="btn sm" id="mdNew">Add the day</button></div>') +
       '<h3 style="margin:14px 0 8px">Job clock ons that day</h3>' +
       (jobsToday.length ? '<div class="tablewrap"><table class="tbl"><thead><tr><th>Job</th><th>On</th><th>Off</th><th class="num">Time</th><th></th></tr></thead><tbody>' +
@@ -214,8 +218,10 @@
       off = nextDayOff(on, off);
       if (ms(on) > Date.now() + 5 * 60000) { WS.toast('That time is in the future.', 'bad'); return; }
       if (off && ms(off) <= ms(on)) { WS.toast(offBefore(on, off), 'bad'); return; }
-      f.dayLog = (f.dayLog || []).concat([{ date: date, on: on, off: off, st: [] }]).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).slice(-62);
-      logDay(f, date, 'Day added in the office: on ' + hm(on) + ', off ' + (off ? hm(off) : 'not yet'));
+      var lch = $('mdNewLunch').value;
+      if (off && !lch) { WS.toast('Took a lunch? Pick yes or no.', 'bad'); return; }
+      f.dayLog = (f.dayLog || []).concat([{ date: date, on: on, off: off, st: [], noLunch: lch === 'no' }]).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).slice(-62);
+      logDay(f, date, 'Day added in the office: on ' + hm(on) + ', off ' + (off ? hm(off) : 'not yet') + (lch === 'no' ? ', no lunch taken' : lch === 'yes' ? ', lunch taken' : ''));
       WS.save(); WS.toast('Day added for ' + f.name + '.', 'ok'); reopen();
     };
     if ($('mdDelDay')) $('mdDelDay').onclick = function () {
@@ -290,10 +296,11 @@
       var pv = list[k - 1];
       if (!pv.end || ms(pv.end) > ms(list[k].start)) { WS.toast((K[pv.k] || pv.k) + ' and ' + (K[list[k].k] || list[k].k) + ' overlap.', 'bad'); return false; }
     }
-    var was = dayText(e);
-    var after = { date: e.date, on: on, off: off, st: list };
+    var was = dayText(e), nl = !!($('mdNoLunch') && $('mdNoLunch').checked);
+    var after = { date: e.date, on: on, off: off, st: list, noLunch: nl };
     if (dayText(after) === was) { WS.toast('Nothing changed.', ''); return false; }
     e.on = on; e.off = off; e.st = list;
+    if (nl || e.noLunch != null) e.noLunch = nl;   // set, never removed (a removed field can come back through a merge)
     if (off) e.at = '';
     logDay(f, date, 'Day mended in the office: was ' + was + '; now ' + dayText(e) + (why ? '. Why: ' + why : ''));
     WS.save();

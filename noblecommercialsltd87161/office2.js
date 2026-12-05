@@ -50,7 +50,7 @@
       var mins = c.end ? (new Date(c.end) - new Date(c.start)) / 60000 : (Date.now() - new Date(c.start)) / 60000;
       return '<tr><td>' + esc(ff ? ff.name : '') + (c.assist ? ' <span class="pill">assisting</span>' : '') + '</td><td>' + WS.timeUK(c.start) + '</td>' +
         '<td>' + (c.end ? WS.timeUK(c.end) : '<span class="pill go">on it now</span>') + '</td>' +
-        '<td class="num">' + WS.hhmm(mins / 60) + '</td></tr>';
+        '<td class="num">' + WS.hhmm(mins / 60) + (WS.topUpOf && WS.topUpOf(c) ? '<div class="muted sm" data-topup>+' + WS.dur(WS.topUpOf(c)) + ' to the book time</div>' : '') + '</td></tr>';
     }).join('');
 
     var body =

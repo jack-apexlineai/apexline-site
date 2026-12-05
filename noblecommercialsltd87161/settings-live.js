@@ -359,8 +359,8 @@
       '<div class="hint" style="margin-bottom:12px">Used by Fitter pay and Profit per fitter. Each fitter\'s own rate and overtime rate are on Money, Fitter and staff pay.</div>' +
       '<div class="row"><label class="f"><span class="lb">Overtime after (hours a day)</span><input class="in" id="pyAfter" type="number" step="0.5" value="' + (s.overtimeAfter || 8) + '"' + ro() + '></label>' +
       '<label class="f"><span class="lb">Overtime times normal rate (when a fitter has no overtime rate)</span><input class="in" id="pyX" type="number" step="0.05" value="' + (s.overtimeRate || 1.25) + '"' + ro() + '></label>' +
-      '<label class="f"><span class="lb">Bank holiday times normal rate</span><input class="in" id="pyBh" type="number" step="0.05" value="' + (s.bankHolidayRate || 1.5) + '"' + ro() + '></label>' +
-      '<label class="f"><span class="lb">Holiday days a year</span><input class="in" id="pyHol" type="number" step="0.5" value="' + (s.holidayDays || 28) + '"' + ro() + '></label></div>' +
+      '<label class="f"><span class="lb">Bank holiday worked (not booked off), times normal rate</span><input class="in" id="pyBh" type="number" step="0.05" value="' + (s.bankHolidayRate || 1.5) + '"' + ro() + '></label>' +
+      '<label class="f"><span class="lb">Holiday days a year (including bank holidays)</span><input class="in" id="pyHol" type="number" step="0.5" value="' + (s.holidayDays || 28) + '"' + ro() + '></label></div>' +
       rulesPart(s) +
       (canEdit() ? '<button class="btn" id="pySave">Save</button>' : '') + '</div>';
   }
@@ -375,7 +375,7 @@
       '<label class="f"><span class="lb">Lunch comes off on a day over (hours)</span><input class="in" id="prLunchAfter" type="number" step="0.5" min="0" value="' + (pr.lunchAfter != null ? pr.lunchAfter : 6) + '"' + ro() + '></label></div>' +
       '<label class="inline" style="gap:8px;margin-bottom:10px;cursor:pointer"><input type="checkbox" id="prSun"' + (pr.sundayAsSat !== false ? ' checked' : '') + ro() + '> Sunday hours paid like Saturday</label>' +
       '<div class="hint" style="margin-bottom:8px">Tick each technician paid this way and put their normal day: past it is overtime at their own overtime rate. Untick anyone paid differently: their overtime is added by hand as before. Paid weekly or monthly: Fitter pay shows the weekly staff on a week and the monthly staff on a month.</div>' +
-      '<div class="tablewrap"><table class="tbl" id="prTbl"><thead><tr><th>Technician</th><th>On the rules</th><th class="num">Normal day (hours)</th><th class="num">Holiday a year (days)</th><th>Paid</th></tr></thead><tbody>' + techs.map(function (f) {
+      '<div class="tablewrap"><table class="tbl" id="prTbl"><thead><tr><th>Technician</th><th>On the rules</th><th class="num">Normal day (hours)</th><th class="num">Holiday a year (days, incl. bank holidays)</th><th>Paid</th></tr></thead><tbody>' + techs.map(function (f) {
         return '<tr><td>' + esc(f.name) + '<div class="muted sm">' + esc(f.role || '') + '</div></td><td><input type="checkbox" data-pron="' + esc(f.id) + '"' + (f.onPayRules ? ' checked' : '') + ro() + ' style="width:18px;height:18px"></td>' +
           '<td class="num"><input class="in" data-prday="' + esc(f.id) + '" type="number" step="0.5" min="1" max="14" value="' + (+f.dayHours || 8) + '" style="max-width:90px"' + ro() + '></td>' +
           '<td class="num"><input class="in" data-prhol="' + esc(f.id) + '" type="number" step="0.5" min="0" max="60" value="' + (f.holidayDays != null && f.holidayDays !== '' ? +f.holidayDays : '') + '" placeholder="' + (s.holidayDays || 28) + '" style="max-width:90px"' + ro() + '></td>' +

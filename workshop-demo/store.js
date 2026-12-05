@@ -121,14 +121,21 @@ WS.taskHours = function (job, taskId) {
   });
   return t;
 };
-WS.hoursOn = function (job, upToNow) {
+/* a job's hours: the time clocked, plus any time made up to the book time when it was finished early (c.topUp, hours, on the
+   clock that was running at Job done; 4 Dec call: "Done in 15 minutes, book time is 1 hour. Complete the hour?"). The customer
+   is billed it and the clock card shows it; pay and efficiency use WS.hoursTaken, the time actually clocked. */
+WS.topUpOf = function (c) { return c && c.end && +c.topUp > 0 ? +c.topUp : 0; };
+WS.hoursTaken = function (job, upToNow) {
   var t = 0, now = Date.now();
-  (job.clockOns || []).forEach(function (c) {
+  (job && job.clockOns || []).forEach(function (c) {
     var s = new Date(c.start).getTime();
     var e = c.end ? new Date(c.end).getTime() : (upToNow === false ? s : now);
     if (e > s) t += (e - s) / 3600000;
   });
   return t;
+};
+WS.hoursOn = function (job, upToNow) {
+  return WS.hoursTaken(job, upToNow) + (job && job.clockOns || []).reduce(function (s, c) { return s + WS.topUpOf(c); }, 0);
 };
 /* One way to show a length of time on screen: hours and minutes, "1h 30m", "1h 36m", "6m", "2h".
    Decimal hours only where money is worked out or in exports, labelled "hours (decimal)". */
@@ -251,7 +258,7 @@ WS.fitterStats = function () {
   var byFitter = {}, shop = {};
   WS.state.jobs.forEach(function (j) {
     if (j.status !== 'done' || !j.fitterId || !j.estHours) return;
-    var act = WS.hoursOn(j);
+    var act = WS.hoursTaken(j);   // really clocked: time made up to the book time is not counted here
     if (act <= 0) return;
     byFitter[j.fitterId] = byFitter[j.fitterId] || {};
     var f = byFitter[j.fitterId][j.type] = byFitter[j.fitterId][j.type] || { n: 0, act: 0, std: 0 };
@@ -561,18 +568,19 @@ WS.weekStart = function (offset) {
    minute. Before 3 Dec Timesheets counted a clock on the day the JOB was booked for, so a job booked for
    30 Nov and worked today showed under 30 Nov. Returns the day's total (rounded as Timesheets rounds a day) and each job. */
 WS.jobTimeOn = function (fitterId, day) {
-  var by = {}, list = [], tot = 0, now = Date.now();
+  var by = {}, list = [], tot = 0, act = 0, now = Date.now();
   (WS.state.jobs || []).forEach(function (j) {
     (j.clockOns || []).forEach(function (c) {
       if (c.fitterId !== fitterId || !c.start || String(c.start).slice(0, 10) !== day) return;
       var s = new Date(c.start).getTime(), e = c.end ? new Date(c.end).getTime() : now;
       if (!(e > s)) return;
-      var x = (e - s) / 3600000; tot += x;
-      if (!by[j.id]) { by[j.id] = { job: j, h: 0, assist: 0, running: false }; list.push(by[j.id]); }
-      by[j.id].h += x; if (c.assist) by[j.id].assist += x; if (!c.end) by[j.id].running = true;
+      var x = (e - s) / 3600000, up = WS.topUpOf(c); act += x; tot += x + up;
+      if (!by[j.id]) { by[j.id] = { job: j, h: 0, assist: 0, running: false, topUp: 0 }; list.push(by[j.id]); }
+      by[j.id].h += x + up; by[j.id].topUp += up; if (c.assist) by[j.id].assist += x; if (!c.end) by[j.id].running = true;
     });
   });
-  return { total: Math.round(tot * 100) / 100, jobs: list };
+  // total: the clock card (with any time made up to the book time); actual: the time clocked, which pay uses
+  return { total: Math.round(tot * 100) / 100, actual: Math.round(act * 100) / 100, jobs: list };
 };
 WS.payroll = function (weekOffset) {
   var S = WS.state, start = WS.weekStart(weekOffset);

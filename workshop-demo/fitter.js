@@ -494,13 +494,28 @@
     }
     render();
   }
+  /* Clock off. No Lunch tapped today: ask whether they took one (asked for: "if they didn't take a lunch... a bar to
+     say no lunch was taken"), so the unpaid lunch does not come off a day they worked through. The office can change it on
+     Mend a day. */
   function dayOff() {
     var f = myFitter(), e = myDay(); if (!e || e.off) return;
-    var j = openJob();
-    if (!confirm('Clock off for the day' + (j ? ' and stop the clock on ' + ((WS.vehicle(j.vehicleId) || {}).reg || j.no) : '') + '?')) return;
+    var j = openJob(), q = 'Clock off for the day' + (j ? ' and stop the clock on ' + ((WS.vehicle(j.vehicleId) || {}).reg || j.no) : '') + '?';
+    var hadLunch = (e.st || []).some(function (p) { return p.k === 'lunch'; });
+    if (hadLunch) { if (!confirm(q)) return; offNow(f, e, null); return; }
+    sheet('Clock off', '<div style="margin-bottom:12px">' + esc(q) + '</div><div class="b" style="margin-bottom:8px">Did you take a lunch today?</div>' +
+      '<label class="inline" style="gap:10px;margin-bottom:10px"><input type="radio" name="offLunch" id="offLunchYes" value="yes" style="width:22px;height:22px"> Yes, I had lunch</label>' +
+      '<label class="inline" style="gap:10px"><input type="radio" name="offLunch" id="offLunchNo" value="no" style="width:22px;height:22px"> No lunch taken</label>', 'Clock off', function () {
+      var pick = document.querySelector('input[name="offLunch"]:checked');
+      if (!pick) { WS.toast('Did you take a lunch? Pick yes or no.', 'bad'); return false; }
+      if (e.off) return;
+      offNow(f, e, pick.value === 'no');
+    });
+  }
+  function offNow(f, e, noLunch) {
     var at = clockStamp();
     endStatus(e, at); pauseJob('clocked off for the day');
     e.off = at; e.at = '';
+    if (noLunch != null) e.noLunch = noLunch;
     saveDay(f);
     WS.toast('Clocked off. See you tomorrow.', 'ok');
     render();
@@ -513,7 +528,8 @@
     if (left) return '<div class="flagbox" style="margin-bottom:14px"><b>You did not clock off on ' + esc(WS.dayName(left.date)) + '.</b>' +
       '<div class="muted sm" style="margin:4px 0 8px">Put in the time you went home that day.</div>' +
       '<div class="inline" style="gap:8px;flex-wrap:wrap"><input class="in" type="time" id="fDayOffT" value="17:00" style="max-width:140px">' +
-      '<button type="button" class="btn sm" id="fDayOffGo" data-date="' + esc(left.date) + '">Clocked off then</button></div></div>';
+      '<button type="button" class="btn sm" id="fDayOffGo" data-date="' + esc(left.date) + '">Clocked off then</button></div>' +
+      '<label class="inline" style="gap:8px;margin-top:10px"><input type="checkbox" id="fDayOffNoL" style="width:20px;height:20px"> No lunch taken that day</label></div>';
     var e = myDay();
     if ((!e || !e.on) && open) {   // on a job but never clocked on for the day: on site from when that job started
       var oc = (open.clockOns || []).filter(function (c) { return c.fitterId === me.id && !c.end; })[0];
@@ -572,7 +588,7 @@
       var d = this.dataset.date, f = myFitter(), e = WS.dayEntry(f, d), t = $('fDayOffT').value || '17:00', at = d + 'T' + t + ':00';
       if (!e) { render(); return; }
       if (at <= e.on) { WS.toast('That is before you clocked on (' + String(e.on).slice(11, 16) + ').', 'bad'); return; }
-      endStatus(e, at); e.off = at; saveDay(f); WS.toast('Saved: clocked off at ' + t + '.', 'ok'); render();
+      endStatus(e, at); e.off = at; if ($('fDayOffNoL') && $('fDayOffNoL').checked) e.noLunch = true; saveDay(f); WS.toast('Saved: clocked off at ' + t + '.', 'ok'); render();
     };
   }
   /* a clock left running from an earlier day: say so and stop it at the time they really finished */
@@ -1682,10 +1698,45 @@
     if (waitingOk.length && !confirm('Extra work on this job is still waiting for the customer\'s OK (' + waitingOk.map(function (a) { return a.title; }).join(', ') + '). Send it to QC anyway?')) return;
     var undone = (j.tasks || []).filter(function (t) { return !t.done; });
     if (undone.length && !confirm(undone.length + ' not ticked yet:\n' + undone.slice(0, 8).map(function (t) { return '- ' + t.text; }).join('\n') + (undone.length > 8 ? '\n...' : '') + '\n\nAll done? They get ticked and it goes to QC.')) return;
-    if (undone.length) { undone.forEach(function (t) { t.done = true; }); WS.audit(j, me.name, 'Ticked ' + undone.length + ' left at Job done'); }
     if (j.status === 'qc' || j.status === 'done') { view = 'jobs'; render(); return; }   // a double tap
+    /* finished early (4 Dec call: "Done in 15 minutes, book time is 1 hour. Complete the hour?"): yes makes the job and
+       the clock card up to the book time and the customer is billed it; the time really taken stays for efficiency and pay */
+    var early = earlyBy(j);
+    if (!early) { doneNow(j, undone, null); return; }
+    var bk = mins(early.book), tk = mins(early.taken);
+    sheet('Job done',
+      '<div class="hint" style="margin-bottom:12px;font-size:16px" id="feAsk">Done in ' + esc(tk) + ', book time is ' + esc(bk) + '. Complete the ' + esc(early.book === 1 ? 'hour' : bk) + '?</div>' +
+      '<label class="inline" style="gap:10px;margin-bottom:10px"><input type="radio" name="feTop" id="feYes" value="yes" style="width:22px;height:22px"> Yes, put ' + esc(bk) + ' on the job</label>' +
+      '<label class="inline" style="gap:10px"><input type="radio" name="feTop" id="feNo" value="no" style="width:22px;height:22px"> No, keep ' + esc(tk) + '</label>',
+      'Job done', function () {
+        var y = document.getElementById('feYes').checked, n = document.getElementById('feNo').checked;
+        if (!y && !n) { WS.toast('Complete the book time? Pick yes or no.', 'bad'); return false; }
+        doneNow(j, undone, y ? early : null, early);
+      });
+  }
+  /* the book time against the time taken, counted as if every clock on it stopped now; null when not short by 5 minutes or more */
+  function earlyBy(j) {
+    var book = +j.estHours || (WS.stdTime ? WS.stdTime(j.type) : 0) || 0;
+    var taken = WS.hoursTaken ? WS.hoursTaken(j) : WS.hoursOn(j), had = (j.clockOns || []).reduce(function (s, c) { return s + (WS.topUpOf ? WS.topUpOf(c) : 0); }, 0);
+    if (!(book > 0) || !(taken > 0) || had > 0 || book - taken < 5 / 60) return null;
+    return { book: book, taken: taken };
+  }
+  function mins(h) { var m = Math.round(h * 60), hh = Math.floor(m / 60), r = m % 60;
+    return (hh ? hh + (hh === 1 ? ' hour' : ' hours') : '') + (hh && r ? ' ' : '') + (r || !hh ? r + (r === 1 ? ' minute' : ' minutes') : ''); }
+  function doneNow(j, undone, top, early) {
+    if (j.status === 'qc' || j.status === 'done') { view = 'jobs'; render(); return; }   // a double tap
+    if (undone.length) { undone.forEach(function (t) { t.done = true; }); WS.audit(j, me.name, 'Ticked ' + undone.length + ' left at Job done'); }
     j.clockOns = j.clockOns || [];
-    j.clockOns.forEach(function (c) { if (c.fitterId === me.id && !c.end) c.end = WS.nowStamp(); });
+    var at = WS.nowStamp(), mine = null;
+    j.clockOns.forEach(function (c) { if (c.fitterId === me.id && !c.end) { c.end = at; mine = c; } });
+    if (early) {
+      var taken = WS.hoursTaken(j), add = Math.round((early.book - taken) * 10000) / 10000;
+      if (top && add > 0) {
+        // on the clock that was running, else the last one of mine on it, else the job's last
+        var c = mine || j.clockOns.filter(function (x) { return x.fitterId === me.id && x.end; }).slice(-1)[0] || j.clockOns.filter(function (x) { return x.end; }).slice(-1)[0];
+        if (c) { c.topUp = add; WS.audit(j, me.name, 'Finished early: done in ' + mins(taken) + ', book time ' + mins(early.book) + '. Made up to the book time (+' + mins(add) + ')'); }
+      } else WS.audit(j, me.name, 'Finished early: done in ' + mins(taken) + ', book time ' + mins(early.book) + '. Kept the time taken');
+    }
     j.status = 'qc';
     WS.audit(j, me.name, 'Job marked done, sent to QC');
     WS.save();

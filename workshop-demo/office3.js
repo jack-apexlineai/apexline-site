@@ -742,8 +742,8 @@
     var sold = p.rows.reduce(function (s, r) { return s + r.value; }, 0);
 
     /* estimate against actual, the number that decides whether the standard times are right */
-    var dn = st.jobs.filter(function (j) { return j.status === 'done' && j.estHours && WS.hoursOn(j) > 0; });
-    var onTime = dn.filter(function (j) { return WS.hoursOn(j) <= j.estHours * 1.1; }).length;
+    var dn = st.jobs.filter(function (j) { return j.status === 'done' && j.estHours && WS.hoursTaken(j) > 0; });
+    var onTime = dn.filter(function (j) { return WS.hoursTaken(j) <= j.estHours * 1.1; }).length;
     var accuracy = dn.length ? Math.round(onTime / dn.length * 100) : 0;
 
     return head('Reports', 'Where the money and the hours actually go',

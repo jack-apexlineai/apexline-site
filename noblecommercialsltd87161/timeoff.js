@@ -33,6 +33,11 @@
         if (to < from) { WS.toast('The last day is before the first.', 'bad'); return; }
         var clash = (f.timeOff || []).filter(function (x) { return !x.removed && (!e0 || x.id !== e0.id) && x.from <= to && from <= (x.to || x.from); })[0];
         if (clash) { WS.toast(f.name.split(' ')[0] + ' is already off ' + span(clash) + ' (' + clash.kind + '). Change that one instead.', 'bad'); return; }
+        /* a holiday over a bank holiday not already booked: say it comes off the allowance (4 Dec call) */
+        if ($('toKind').value === 'Holiday' && WS.bankHolAsk) {
+          var nb = WS.bankHolsIn(from, to).filter(function (x) { return !(e0 && e0.kind === 'Holiday' && !e0.removed && e0.from <= x.date && x.date <= (e0.to || e0.from)); });
+          if (nb.length && !WS.bankHolAsk(f, nb[0].date, nb[nb.length - 1].date, f.name.split(' ')[0])) return;
+        }
         var e = e0 || { id: 'to' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), by: who(), at: WS.nowStamp() };
         e.kind = $('toKind').value; e.from = from; e.to = to; e.note = $('toNote').value.trim().slice(0, 120);
         if (hrs > 0) e.hours = Math.min(WS.dayHoursOf(f), Math.round(hrs * 2) / 2); else delete e.hours;
