@@ -1,18 +1,21 @@
 /* Noble live: keeps the app itself on the phone so it opens with no signal.
    Data is not cached here (live.js keeps it on the device and queues changes). */
-var CACHE = 'noble-live-v120';
+var CACHE = 'noble-live-v121';
 var CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
-    return c.addAll(['./', 'index.html', 'fitter.html', 'app.css?v=44', 'live.css?v=37', 'data.js?v=13', 'store.js?v=45', 'live.js?v=25', 'fitter.js?v=61', 'brand/noble-badge.png', CDN]).catch(function () { });
+    return c.addAll(['./', 'index.html', 'fitter.html', 'app.css?v=44', 'live.css?v=37', 'data.js?v=13', 'store.js?v=45', 'live.js?v=26', 'forms.js?v=17', 'daystatus.js?v=9', 'holidays.js?v=1', 'fitter.js?v=62', 'devices.js?v=3', 'brand/noble-badge.png', CDN]).catch(function () { });
   }));
   self.skipWaiting();
 });
+// the one previous copy is kept: a page that was mid-load when this version took over can still find its files (5 Dec)
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k.indexOf('noble-live-') === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+    var old = ks.filter(function (k) { return k.indexOf('noble-live-') === 0 && k !== CACHE; });
+    return Promise.all(old.slice(0, -1).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
+function isCode(r, u) { return r.destination === 'script' || r.destination === 'style' || /\.(js|css)$/.test(u.pathname); }
 self.addEventListener('fetch', function (e) {
   var r = e.request, u = new URL(r.url);
   if (r.method !== 'GET') return;
@@ -23,8 +26,13 @@ self.addEventListener('fetch', function (e) {
     if (res && res.ok) { var cp = res.clone(); caches.open(CACHE).then(function (c) { c.put(r, cp); }); }
     return res;
   }).catch(function () {
+    // no network: this exact file from any copy on the phone; for code, one more try after 400ms. Never another version
+    // of a code file: a stale file mixed into a new version is worse than the Try again screen (the page retries itself)
     return caches.match(r, { ignoreSearch: r.mode === 'navigate' }).then(function (m) {
-      return m || (r.mode === 'navigate' ? caches.match(u.pathname.indexOf('fitter') >= 0 ? 'fitter.html' : 'index.html') : undefined) || new Response('', { status: 504 });
-    });
+      if (m) return m;
+      if (r.mode === 'navigate') return caches.match(u.pathname.indexOf('fitter') >= 0 ? 'fitter.html' : 'index.html');
+      if (!isCode(r, u)) return undefined;
+      return new Promise(function (ok) { setTimeout(ok, 400); }).then(function () { return fetch(r); }).then(function (res) { return res && res.ok ? res : undefined; }, function () { return undefined; });
+    }).then(function (m) { return m || new Response('', { status: 504 }); });
   }));
 });

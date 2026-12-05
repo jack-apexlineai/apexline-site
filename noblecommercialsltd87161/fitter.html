@@ -38,9 +38,28 @@
 <script src="data.js?v=13"></script>
 <script src="store.js?v=45"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="live.js?v=25"></script>
 <script>
-NB.start('fitter', ['forms.js?v=17', 'daystatus.js?v=9', 'holidays.js?v=1', 'fitter.js?v=62', 'devices.js?v=3']);
+/* live.js is fetched here, not with a plain tag, so a dropped request is tried again (4 more tries) and never leaves a blank page (5 Dec) */
+(function () {
+  var SRC = 'live.js?v=26', WAITS = [400, 1000, 2000, 4000], KEY = 'noble:autoRetry', tries = 0;
+  function start() { NB.start('fitter', ['forms.js?v=17', 'daystatus.js?v=9', 'holidays.js?v=1', 'fitter.js?v=62', 'devices.js?v=3']); }
+  function used() { try { return +sessionStorage.getItem(KEY) || 0; } catch (e) { return 0; } }
+  function fail() {
+    try { localStorage.setItem('noble:loadFail', JSON.stringify({ file: SRC, tries: tries + 1, at: new Date().toISOString(), online: navigator.onLine })); } catch (e) { }
+    var d = document.getElementById('nbLoading') || document.body.appendChild(document.createElement('div')), gone = false, t = null;
+    d.id = 'nbLoading'; d.className = 'nb-loading';
+    d.innerHTML = '<img src="brand/noble-badge.png" alt=""><div>Could not reach the workshop system. Check the signal and try again.</div><button class="btn" type="button">Try again</button>';
+    function again(auto) { if (gone) return; gone = true; clearTimeout(t); if (auto) { try { sessionStorage.setItem(KEY, String(used() + 1)); } catch (e) { } } location.reload(); }
+    d.querySelector('button').onclick = function () { again(false); };
+    if (used() < 3) { t = setTimeout(function () { again(true); }, 15000); window.addEventListener('online', function () { setTimeout(function () { again(true); }, 1500); }); }
+  }
+  (function load() {
+    var s = document.createElement('script'); s.src = SRC;
+    s.onload = function () { if (window.NB && NB.start) start(); else fail(); };
+    s.onerror = function () { s.remove(); if (tries < WAITS.length) setTimeout(load, WAITS[tries++]); else fail(); };
+    document.body.appendChild(s);
+  })();
+})();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
 </script>
 </body>

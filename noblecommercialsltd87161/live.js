@@ -483,6 +483,8 @@
       return;
     }
     if (c === 'fitters' || c === 'fitter_pay') {
+      if (s.settings.fitters == null) s.settings.fitters = [];
+      if (!Array.isArray(s.settings.fitters)) return;   // never throw on a list in the wrong shape (5 Dec)
       var list = s.settings.fitters, f = list.filter(function (x) { return x.id === id; })[0];
       if (!data) { if (c === 'fitters' && f) list.splice(list.indexOf(f), 1); return; }
       if (!f) { if (c === 'fitter_pay') return; f = { id: id }; list.push(f); }
@@ -492,7 +494,9 @@
       return;
     }
     if (PER.indexOf(c) >= 0) {
-      var arr = s[c] = s[c] || [], at = -1;
+      if (s[c] == null) s[c] = [];
+      if (!Array.isArray(s[c])) { console.error('not a list', c); return; }   // 5 Dec: "arr.push is not a function" on a devices row
+      var arr = s[c], at = -1;
       for (var i = 0; i < arr.length; i++) if (String(arr[i].id) === id) { at = i; break; }
       if (!data) { if (at >= 0) arr.splice(at, 1); return; }
       if (at >= 0) refill(arr[at], data); else { arr.push(data); sortList(c, arr); }
@@ -827,16 +831,49 @@
   };
 
   /* ---------------------------------------------------------------- start */
+  /* the app's files, one after another. A file that does not come is tried again at the same address (4 more tries);
+     after that nothing later runs: the "could not reach" screen shows and tries again by itself (5 Dec: a missing ui.js
+     on George's office left every later file running without WS.O) */
+  var LOAD_WAITS = [400, 1000, 2000, 4000], AUTO_MAX = 3, AUTO_KEY = 'noble:autoRetry';
+  function autoUsed() { try { return +sessionStorage.getItem(AUTO_KEY) || 0; } catch (e) { return 0; } }
+  function autoCount(n) { try { if (n) sessionStorage.setItem(AUTO_KEY, String(n)); else sessionStorage.removeItem(AUTO_KEY); } catch (e) { } }
+  var failReported = false;
+  function cantStart(what, file, retry) {
+    if (!failReported) { failReported = true; WS.reportError('Loading', what + ' ' + file, { file: file, tries: LOAD_WAITS.length + 1, online: navigator.onLine }); }
+    var d = loadingScreen(''), timer = null, gone = false;
+    d.innerHTML = '<img src="brand/noble-badge.png" alt=""><div>Could not reach the workshop system. Check the signal and try again.</div><button class="btn" type="button">Try again</button>';
+    function again(auto) {
+      if (gone) return; gone = true;
+      clearTimeout(timer); window.removeEventListener('online', onLine);
+      if (auto) autoCount(autoUsed() + 1);
+      loadingScreen('Loading...');
+      retry();
+    }
+    function onLine() { setTimeout(function () { again(true); }, 1500); }
+    d.querySelector('button').onclick = function () { again(false); };
+    if (autoUsed() < AUTO_MAX) { timer = setTimeout(function () { again(true); }, 15000); window.addEventListener('online', onLine); }
+  }
   function loadScripts(list, done) {
     var i = 0;
     (function next() {
       if (i >= list.length) { done(); return; }
-      var s = document.createElement('script');
-      s.src = list[i++]; s.onload = next;
-      s.onerror = function () { console.error('could not load', s.src); next(); };
-      document.body.appendChild(s);
+      var src = list[i], tries = 0;
+      (function one() {
+        var s = document.createElement('script');
+        s.src = src;
+        s.onload = function () { i++; next(); };
+        s.onerror = function () {
+          s.remove();
+          if (tries < LOAD_WAITS.length) { setTimeout(one, LOAD_WAITS[tries++]); return; }
+          console.error('could not load', src);
+          cantStart('could not load', src, function () { tries = 0; one(); });
+        };
+        document.body.appendChild(s);
+      })();
     })();
   }
+  /* the list has run, but did the app start? (office: WS.O and O.boot; iPad: fitter.js's own functions) */
+  function started(kind) { return kind === 'office' ? !!(WS.O && typeof WS.O.boot === 'function') : typeof WS.fitterBusy === 'function'; }
 
   function loadingScreen(msg) {
     var d = $('nbLoading');
@@ -912,6 +949,11 @@
       try { sessionStorage.setItem('noble:who', NB.me.username); } catch (e) { }
       if (kind === 'fitter') { try { localStorage.setItem('noble:fitter', NB.me.fitter_id); } catch (e) { } }
       loadScripts(scripts, function () {
+        if (!started(kind)) { cantStart('app did not start after loading', kind, function () { location.reload(); }); return; }
+        var nb = $('nbLoading'); if (nb) nb.remove();
+        autoCount(0);
+        // the page itself could not fetch live.js on an earlier open: tell Jack now that it can
+        try { var lf = localStorage.getItem('noble:loadFail'); if (lf) { localStorage.removeItem('noble:loadFail'); lf = JSON.parse(lf); WS.reportError('Loading', 'could not load ' + lf.file + ' on an earlier open', lf); } } catch (e) { }
         if (NB.afterLoad) NB.afterLoad();
         subscribe();
         NB.flush();
@@ -978,7 +1020,7 @@
        to Jack and put on his HQ list), straight into support_requests if that fails, and kept on the device until there is
        signal. The same error is sent once an hour per device, so a loop cannot flood his inbox.
      One place, every form and every button, office and iPad. */
-  var errSent = {}, lastBtn = null, saveN = 0;
+  var errSent = {}, reportN = 0, lastBtn = null, saveN = 0;
   var save1 = WS.save;
   WS.save = function () { saveN++; return save1.apply(this, arguments); };
   document.addEventListener('click', function (e) {
@@ -1005,6 +1047,7 @@
     var screen = (WS.O && WS.O.screen) || NB.kind || '';
     var key = what + '|' + screen + '|' + msg, now = Date.now();
     if (errSent[key] && now - errSent[key] < 3600000) return false;
+    if (++reportN > 5) return false;   // at most 5 automatic reports from one page load; the first always goes
     errSent[key] = now;
     var ctx = Object.assign({ auto: true, what: what, error: msg, stack: String((err && err.stack) || '').slice(0, 1500), app: NB.kind || '',
       box: boxTitle(), url: location.pathname + location.hash, ua: String(navigator.userAgent).slice(0, 160), at: new Date().toISOString() }, extra || {});
