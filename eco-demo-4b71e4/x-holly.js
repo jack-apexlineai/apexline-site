@@ -31,11 +31,11 @@
     }
     function draft(t) {
       var F = facts(t);
-      return t.gxDraft != null ? t.gxDraft : 'Hi Holly,\n\nYes, no problem. A grab lorry for the clean soil at the ' + F.site + ' on ' + F.dayLong + ' is ' + money(F.sell) + ' + VAT.\n\nShall I book it in?\n\nCheers, Ben';
+      return t.gxDraft != null ? t.gxDraft : 'Hi Holly,\n\nYes, no problem. A grab lorry for the clean soil at the ' + F.site + ' on ' + F.dayLong + ' is ' + money(F.sell) + ' + VAT.\n\nShall I book it in?\n\nCheers, ' + CS.sig() + '';
     }
     function card(t) {
       var F = facts(t);
-      if (t.gx === 1) return '<div class="gx-line">' + ic('send') + '<span><b>Reply sent to Holly by email.</b> ' + (QUIET ? 'Her answer lands in this conversation, and one tap books it.' : 'Waiting for her answer.') + ' Demo, nothing is really sent.</span></div>';
+      if (t.gx === 1) return '<div class="gx-line">' + ic('send') + '<span><b>Reply sent to Holly by email.</b> ' + (QUIET ? 'Her answer lands in this conversation, and one tap books it.' : 'Waiting for her answer.') + '</span></div>';
       if (t.gx === 2) return '<div class="gx-h"><span class="gx-sp">' + ic('sparkles') + '</span><b>Holly wants to book</b><span class="tag ok">Ready to book</span></div><p class="gx-p">' + h(F.dayLong) + ', between 8 and 12, on account. A grab lorry at the ' + h(F.site) + ' with ' + h(F.supName) + '.</p><div class="gx-b"><button class="btn pri" data-act="gxBook">' + ic('check') + 'Open and book</button></div>';
       if (t.gx === 3) return '<div class="gx-line ok">' + ic('circle-check') + '<span><b>Booked' + (t.gxJob ? ', ' + h(t.gxJob) : '') + '.</b> Grab lorry, ' + h(F.dayLong) + ', 8 to 12, with ' + h(F.supName) + '.</span><button class="btn sm" data-act="go" data-v="orders">Open the diary</button></div>';
       return '<div class="gx-h"><span class="gx-sp">' + ic('sparkles') + '</span><b>Suggested reply</b><span class="tag bad">Hot</span><span class="gx-want">Wants a price</span></div>' +
@@ -48,7 +48,7 @@
     }
     /* Hannah's website enquiry and Nathan's WhatsApp get the same simple card: the facts, the money, a reply that reads like Ben wrote it, one button */
     var SIMPLE = { t3: 'quote', t15: 'book' };
-    function ago(ms) { var m = Math.max(1, Math.round((Date.now() - ms) / 60000)); return m < 60 ? m + (m === 1 ? ' minute' : ' minutes') + ' ago' : Math.round(m / 60) + ' hours ago'; }
+    function ago(ms) { var m = Math.max(1, Math.round((Date.now() - ms) / 60000)); return m < 60 ? m + (m === 1 ? ' minute' : ' minutes') + ' ago' : Math.round(m / 60) === 1 ? '1 hour ago' : Math.round(m / 60) + ' hours ago'; }
     function sfacts(t) {
       if (t.sxF) return t.sxF;
       var F = { sell: 0, cost: 0, sup: null, day: 1, idx: 0, pc: '', site: '' };
@@ -65,7 +65,7 @@
     function sdraft(t) {
       var F = sfacts(t);
       if (t.sxDraft != null) return t.sxDraft;
-      if (SIMPLE[t.id] === 'quote') return 'Hi Hannah,\n\nThanks for getting in touch. A 12 yard skip delivered to ' + F.pc + ' on ' + F.dayLong + ' is ' + money(F.sell) + ' + VAT.\n\nWant me to book it in?\n\nCheers, Ben';
+      if (SIMPLE[t.id] === 'quote') return 'Hi Hannah,\n\nThanks for getting in touch. A 12 yard skip delivered to ' + F.pc + ' on ' + F.dayLong + ' is ' + money(F.sell) + ' + VAT.\n\nWant me to book it in?\n\nCheers, ' + CS.sig() + '';
       return 'Hi Nathan, yes no problem mate. Grab booked in for tomorrow at the Garforth site, ' + money(F.sell) + ' + VAT. Have requested AM, will confirm the window as soon as possible.';
     }
     /* Undo: the whole state is saved just before an action and put back on Undo (kept in memory, so it lasts until a reload) */
@@ -89,7 +89,7 @@
     function lpick(t) { var L = lsups(t), s = L.filter(function (s) { return s.id === t.lxSup; })[0] || L[0] || { id: sfacts(t).sup, name: sfacts(t).supName, contact: 'there', cost: sfacts(t).cost, sell: sfacts(t).sell }; if (t.lxSell) s.sell = t.lxSell; return s; }
     function lsupMsg(t, s) {
       var F = sfacts(t);
-      return 'Hi ' + s.contact + ', can you do a grab lorry for soil and clay at ' + F.site + ', ' + F.pc + ' tomorrow, AM if possible? Confirming ' + money(s.cost) + ' as per your price. Ref ECO-' + CS.S.counters.job + '. Thanks, Ben (Eco-Cycle)';
+      return 'Hi ' + s.contact + ', can you do a grab lorry for soil and clay at ' + F.site + ', ' + F.pc + ' tomorrow, AM if possible? Confirming ' + money(s.cost) + ' as per your price. Ref ECO-' + CS.S.counters.job + '. Thanks, ' + CS.sig() + ' (Eco-Cycle)';
     }
     function lcustMsg(t) { var s = lpick(t); return t.lxDraft != null ? t.lxDraft : 'Hi Nathan, yes no problem mate. Grab booked in for tomorrow at the Garforth site, ' + money(s.sell) + ' + VAT. Have requested AM, will confirm the window as soon as possible.'; }
     /* their price can be typed over: the gross profit and the message change with it */
@@ -119,7 +119,7 @@
     function lcard(t) {
       var F = sfacts(t), c = CS.cust(t.party.id), s = lpick(t);
       if (t.lx === 3) return '<div class="gx-h"><span class="gx-sp">' + ic('circle-check') + '</span><b>Booked, tomorrow AM with ' + h(s.name) + '</b><span class="tag ok">Done</span></div>' + lhist(t, s) +
-        '<div class="gx-b">' + undoBtn(t.id) + '<button class="btn sm" data-act="xh2Dia" data-v="1">Open tomorrow</button><small>Demo, nothing is really sent.</small></div>';
+        '<div class="gx-b">' + undoBtn(t.id) + '<button class="btn sm" data-act="xh2Dia" data-v="1">Open tomorrow</button></div>';
       if (t.lx === 1) return '<div class="gx-h"><span class="gx-sp">' + ic('clock') + '</span><b>Waiting for ' + h(s.name) + '</b><span class="tag">Asked</span></div>' + lhist(t, s) + '<div class="gx-b">' + undoBtn(t.id) + '</div>';
       if (t.lx === 2) return '<div class="gx-h"><span class="gx-sp">' + ic('sparkles') + '</span><b>' + h(s.name) + ' can do it</b><span class="tag ok">Ready to book</span></div>' +
         lhist(t, s) + money3(s, 'lx') +
@@ -170,7 +170,7 @@
       snap(t.id);
       t.supOverride = { 0: s.id }; t.edits = null;
       var An = CS.analyse(t), ed = {}, jb = CS.S.counters.job;
-      (An.drafts || []).forEach(function (d, i) { if (d.to === 'customer') ed[i] = txt; else if (d.to === 'supplier') ed[i] = 'Thanks ' + s.contact + ', that\'s booked in. Ref {JOB}. Cheers, Ben (Eco-Cycle)'; });
+      (An.drafts || []).forEach(function (d, i) { if (d.to === 'customer') ed[i] = txt; else if (d.to === 'supplier') ed[i] = 'Thanks ' + s.contact + ', that\'s booked in. Ref {JOB}. Cheers, ' + CS.sig() + ' (Eco-Cycle)'; });
       try { CS.approve(t.id, ed); } catch (e) { return; }
       t.lx = 3; t.lxDoneAt = Date.now(); t.sxJob = CS.S.counters.job > jb ? 'ECO-' + jb : null; t.done = true; t.unread = false;
       var lj = t.sxJob ? CS.job(t.sxJob) : null; if (lj) { lj.mat = 'Soil and stones'; CS.jobLog(lj, 'Waste stream: Soil and stones, EWC 17 05 04'); }
@@ -194,7 +194,7 @@
       var F = sfacts(t);
       if (t.sx === 1) {
         var fu = CS.dayDate(CS.wd(3)).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
-        return '<div class="gx-line ok">' + ic('circle-check') + '<span><b>Quote sent at ' + at(t.sxAt) + ' by Ben, by email.</b> Follow-up due ' + h(fu) + ', it is on the Quotes page. Demo, nothing is really sent.</span>' + undoBtn(t.id) + '<button class="btn sm" data-act="go" data-v="quotes">Open quotes</button></div>';
+        return '<div class="gx-line ok">' + ic('circle-check') + '<span><b>Quote sent at ' + at(t.sxAt) + ' by Ben, by email.</b> Follow-up due ' + h(fu) + ', it is on the Quotes page.</span>' + undoBtn(t.id) + '<button class="btn sm" data-act="go" data-v="quotes">Open quotes</button></div>';
       }
       var first = t.msgs[0] || {}, lead = CS.party(t.party), ph = (t.form && t.form.Phone) || (lead && lead.phone) || '';
       return '<div class="gx-h"><span class="gx-sp">' + ic('sparkles') + '</span><b>Suggested reply</b><span class="tag bad">Hot</span><span class="gx-want">Wants a price</span></div>' +

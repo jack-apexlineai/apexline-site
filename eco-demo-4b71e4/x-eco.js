@@ -72,7 +72,7 @@
         var c = CS.cust(j.cust) || {}, su = CS.sup(j.sup) || {}, s1 = sec / 1000, mm = Math.floor(s1 / 60), ss = Math.round(s1 % 60), shown = s1 < 60 ? (Math.round(s1 * 10) / 10).toFixed(1) + '<i> seconds</i>' : mm + ':' + (ss < 10 ? '0' : '') + ss;
         var d = document.createElement('div'); d.id = 'ecoSw'; d.className = 'eco-sw'; d.setAttribute('role', 'status');
         d.innerHTML = '<div class="sw-t"><small>Order placed in</small><b>' + shown + '</b></div><ul>' +
-          '<li>' + ic('check') + h(su.name || 'Partner') + ' booked</li><li>' + ic('check') + h((c.first || c.name || 'Customer')) + ' sent the confirmation</li><li>' + ic('check') + 'Invoice raised</li></ul>' +
+          '<li>' + ic('check') + h(su.name || 'Partner') + ' booked</li><li>' + ic('check') + h(window.ECOSTAFF ? window.ECOSTAFF.first() : 'Ben') + ' sent ' + h((c.first || c.name || 'the customer')) + ' the confirmation ' + (c.email ? 'by email' : 'on WhatsApp') + '</li><li>' + ic('check') + 'Invoice raised</li></ul>' +
           '<button class="sw-x" data-act="ecoSwClose" aria-label="Close">' + ic('x') + '</button>';
         document.body.appendChild(d);
         clearTimeout(window.__ecoSwT); window.__ecoSwT = setTimeout(function () { d.classList.add('out'); setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 400); }, 9000);
@@ -90,21 +90,29 @@
       PR8: [53.63, -3.01], PR9: [53.66, -2.98], SE16: [51.495, -0.05], LS25: [53.78, -1.36], L37: [53.565, -3.06], M50: [53.47, -2.29], L23: [53.485, -3.02], L3: [53.41, -2.99] };
     var TOWN = { Warrington: [53.39, -2.59], 'Stoke-on-Trent': [53.00, -2.18], Norwich: [52.63, 1.30], Wigan: [53.55, -2.63], Manchester: [53.48, -2.24], Preston: [53.76, -2.70], Wolverhampton: [52.59, -2.13],
       Buxton: [53.26, -1.91], Barking: [51.54, 0.08], Croydon: [51.37, -0.10], Walsall: [52.59, -1.98], Oldham: [53.54, -2.12], Bootle: [53.45, -2.99], Leeds: [53.80, -1.55], Wakefield: [53.68, -1.50], 'St Helens': [53.45, -2.74], Runcorn: [53.34, -2.73] };
-    function where(j) {
-      var pc = String(CS.jobSite(j).pc || '').toUpperCase(), o = OUT[pc.split(' ')[0]] || [53.2, -1.9], k = X2.hash ? X2.hash(pc + j.id) : 0;
-      return [o[0] + ((k % 17) - 8) * 0.0022, o[1] + ((Math.floor(k / 17) % 17) - 8) * 0.0035];
+    function where(j, wide) {
+      var pc = String(CS.jobSite(j).pc || '').toUpperCase(), o = OUT[pc.split(' ')[0]] || [53.2, -1.9], k = X2.hash ? X2.hash(pc + j.id) : 0, f = wide ? 9 : 1;   /* the network's other sites spread round the area */
+      return [o[0] + ((k % 17) - 8) * 0.0022 * f, o[1] + ((Math.floor(k / 17) % 17) - 8) * 0.0035 * f];
     }
     var COL = { 0: '#F59E0B', 1: '#5B3FB0', 2: '#009EE2', 3: '#16A34A' };
     function boardData() {
       var moves = X2.movesOn(0).map(function (m) { var tk = X2.track(m.j, 0, m.what); return { m: m, j: m.j, tk: tk, st: tk[2] }; });
+      /* Ben sees the whole network today at real volume (v3.js today's orders) */
+      var osB = [];
+      if (window.ECOSTAFF && window.ECOSTAFF.as() === 'ben' && window.ECOV3) window.ECOV3.all().forEach(function (o) {
+        if (o.today && o.off === 0) { var tk = X2.track(o, 0, 'Delivery'); moves.push({ m: { what: 'Delivery' }, j: o, tk: tk, st: tk[2], bulk: 1 }); return; }
+        if (o.src === 'h' && o.off <= 0 && o.off > -14 && /^(skip|welfare|toilet|container)$/.test(o.svc) && osB.length < 160) osB.push(o);
+      });
       var os = X2.onSite(), now = new Date(), hr = now.getHours() + now.getMinutes() / 60;
+      var TY = window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler' && window.ECOROLES;   /* Tyler's board is his own jobs only */
+      if (TY) { moves = moves.filter(function (x) { return window.ECOROLES.jobMine(x.j); }); os = os.filter(function (x) { return window.ECOROLES.jobMine(x.j); }); }
       var looks = [];
       moves.forEach(function (x) { if (x.st === 0) looks.push({ ic: 'clock', t: x.j.id + ' waiting on ' + CS.sup(x.j.sup).name + ' to confirm', s: x.m.what + ' today, ' + X2.eta(x.j) + ', ' + CS.cust(x.j.cust).name, id: x.j.id, b: 'Chase' }); });
       os.filter(function (x) { return x.due; }).forEach(function (x) { looks.push({ ic: 'skip', t: CS.jobDesc(x.j) + ' past its hire, day ' + x.on + ' of ' + x.period, s: CS.cust(x.j.cust).name + ', ' + CS.jobSite(x.j).pc + '. Collection not booked', id: x.j.id, b: 'Book it' }); });
-      CS.S.jobs.filter(function (j) { return j.wtn === 'missing'; }).forEach(function (j) { looks.push({ ic: 'certificate', t: 'Transfer note not back for ' + j.id, s: CS.sup(j.sup).name + ', ' + CS.jobDesc(j), id: j.id, b: 'Chase' }); });
-      CS.S.invoices.filter(function (i) { return i.status !== 'paid' && i.due < -14; }).forEach(function (i) { looks.push({ ic: 'pound', t: i.id + ' is ' + (-i.due) + ' days late', s: CS.cust(i.cust).name + ', ' + money(i.amount), inv: i.id, b: 'Credit' }); });
+      CS.S.jobs.filter(function (j) { return j.wtn === 'missing' && (!TY || window.ECOROLES.jobMine(j)); }).forEach(function (j) { looks.push({ ic: 'certificate', t: 'Transfer note not back for ' + j.id, s: CS.sup(j.sup).name + ', ' + CS.jobDesc(j), id: j.id, b: 'Chase' }); });
+      if (!TY) CS.S.invoices.filter(function (i) { return i.status !== 'paid' && i.due < -14; }).forEach(function (i) { looks.push({ ic: 'pound', t: i.id + ' is ' + (-i.due) + ' days late', s: CS.cust(i.cust).name + ', ' + money(i.amount), inv: i.id, b: 'Credit' }); });
       var marg = moves.filter(function (x) { return x.m.what === 'Delivery'; }).reduce(function (a, x) { return a + (x.j.sell - x.j.cost); }, 0);
-      return { moves: moves, os: os, looks: looks, marg: marg, hr: hr,
+      return { moves: moves, os: os, osB: osB, looks: looks, marg: marg, hr: hr,
         n: { all: moves.length, done: moves.filter(function (x) { return x.st === 3; }).length, way: moves.filter(function (x) { return x.st === 2; }).length, wait: moves.filter(function (x) { return x.st === 0; }).length,
              skips: os.length, due: os.filter(function (x) { return x.due; }).length, parts: Object.keys(moves.reduce(function (a, x) { a[x.j.sup] = 1; return a; }, {})).length } };
     }
@@ -140,8 +148,9 @@
         window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, attribution: 'Tiles &copy; Esri' }).addTo(MAP);
         Object.keys(TOWN).forEach(function (t) { window.L.circleMarker(TOWN[t], { radius: 4, color: '#9CA3AF', weight: 1, fillColor: '#D1D5DB', fillOpacity: 1 }).bindTooltip('Partner depot, ' + t).addTo(MAP); });
         D.os.forEach(function (x) { var p = where(x.j); window.L.marker(p, { icon: window.L.divIcon({ className: 'eb-sq' + (x.due ? ' due' : ''), iconSize: [12, 12] }) }).bindTooltip(h(CS.jobDesc(x.j) + ', ' + CS.cust(x.j.cust).name + ', day ' + x.on + ' of ' + x.period)).on('click', function () { A.openJob({ dataset: { id: x.j.id } }); }).addTo(MAP); });
-        D.moves.forEach(function (x) { var p = where(x.j); window.L.marker(p, { icon: window.L.divIcon({ className: 'eb-pin s' + x.st, html: '<i style="background:' + COL[x.st] + '"></i>', iconSize: [18, 18] }) }).bindTooltip(h(x.j.id + ', ' + CS.jobDesc(x.j) + ', ' + x.tk[0] + ', ' + X2.eta(x.j))).on('click', function () { A.openJob({ dataset: { id: x.j.id } }); }).addTo(MAP); });
-        var pts = D.moves.map(function (x) { return where(x.j); }).concat(D.os.map(function (x) { return where(x.j); }));
+        (D.osB || []).forEach(function (o) { window.L.marker(where(o, 1), { icon: window.L.divIcon({ className: 'eb-sq', iconSize: [9, 9] }) }).bindTooltip(h(CS.jobDesc(o) + ', ' + CS.cust(o.cust).name + ', out since ' + CS.fmtDay(o.off))).on('click', function () { A.ordOpen({ dataset: { id: o.id } }); }).addTo(MAP); });
+        D.moves.forEach(function (x) { var p = where(x.j, x.bulk); window.L.marker(p, { icon: window.L.divIcon({ className: 'eb-pin s' + x.st, html: '<i style="background:' + COL[x.st] + '"></i>', iconSize: [18, 18] }) }).bindTooltip(h(x.j.id + ', ' + CS.jobDesc(x.j) + ', ' + x.tk[0] + ', ' + X2.eta(x.j))).on('click', function () { if (x.bulk) A.ordOpen({ dataset: { id: x.j.id } }); else A.openJob({ dataset: { id: x.j.id } }); }).addTo(MAP); });
+        var pts = D.moves.map(function (x) { return where(x.j, x.bulk); }).concat(D.os.map(function (x) { return where(x.j); }));
         setTimeout(function () { try { MAP.invalidateSize(); if (pts.length) MAP.fitBounds(pts, { padding: [40, 40], maxZoom: 8 }); } catch (e) {} }, 60);
       } catch (e) { svgMap(el, D); }
     }
@@ -151,7 +160,8 @@
       var o = '<svg viewBox="0 0 600 460" class="eb-svg"><rect width="600" height="460" rx="12" fill="var(--sunk)"/>';
       Object.keys(TOWN).forEach(function (t) { o += '<circle cx="' + X(TOWN[t][1]) + '" cy="' + Y(TOWN[t][0]) + '" r="3" fill="#C4C4CC"/><text x="' + (+X(TOWN[t][1]) + 6) + '" y="' + (+Y(TOWN[t][0]) + 4) + '" font-size="10" fill="#9CA3AF">' + t + '</text>'; });
       D.os.forEach(function (x) { var p = where(x.j); o += '<rect x="' + (X(p[1]) - 5) + '" y="' + (Y(p[0]) - 5) + '" width="10" height="10" rx="2" fill="' + (x.due ? '#DC2626' : '#6B7280') + '"/>'; });
-      D.moves.forEach(function (x) { var p = where(x.j); o += '<circle cx="' + X(p[1]) + '" cy="' + Y(p[0]) + '" r="7" fill="' + COL[x.st] + '" stroke="#fff" stroke-width="2"/>'; });
+      (D.osB || []).forEach(function (q) { var p = where(q, 1); o += '<rect x="' + (X(p[1]) - 4) + '" y="' + (Y(p[0]) - 4) + '" width="8" height="8" rx="2" fill="#6B7280"/>'; });
+      D.moves.forEach(function (x) { var p = where(x.j, x.bulk); o += '<circle cx="' + X(p[1]) + '" cy="' + Y(p[0]) + '" r="7" fill="' + COL[x.st] + '" stroke="#fff" stroke-width="2"/>'; });
       el.innerHTML = o + '</svg>';
     }
     if (window.MutationObserver) new MutationObserver(function () { if (ui.view === 'board') drawMap(); }).observe(document.getElementById('view'), { childList: true });
@@ -163,7 +173,7 @@
     var pw = UI.V.paperwork;
     if (pw) UI.V.paperwork = function () {
       var rows = TPL.map(function (t) { var su = CS.sup(t[0]); if (!su) return '';
-        return '<div class="tp-r' + (t[4] ? ' warn' : '') + '"><span class="tp-i">' + ic('certificate') + '</span><span class="tp-b"><b>' + h(su.name) + '</b><small>' + (t[4] ? h(t[4]) : 'Their transfer note, template ' + t[1] + ', ' + t[2] + ' fields mapped. Last note read ' + (t[3] < 60 ? t[3] + ' min' : Math.round(t[3] / 60) + ' hours') + ' ago') + '</small></span><button class="btn sm" data-act="tplOpen" data-id="' + t[0] + '">' + (t[4] ? 'Check it' : 'See the template') + '</button></div>'; }).join('');
+        return '<div class="tp-r' + (t[4] ? ' warn' : '') + '"><span class="tp-i">' + ic('certificate') + '</span><span class="tp-b"><b>' + h(su.name) + '</b><small>' + (t[4] ? h(t[4]) : 'Their transfer note, template ' + t[1] + ', ' + t[2] + ' fields mapped. Last note read ' + (t[3] < 60 ? t[3] + ' min' : Math.round(t[3] / 60) === 1 ? '1 hour' : Math.round(t[3] / 60) + ' hours') + ' ago') + '</small></span><button class="btn sm" data-act="tplOpen" data-id="' + t[0] + '">' + (t[4] ? 'Check it' : 'See the template') + '</button></div>'; }).join('');
       return '<section class="card tp-card"><div class="hd"><h2>' + ic('certificate') + 'Each supplier\'s own transfer note</h2><span class="muted">Their note, read with their template</span></div><p class="tp-p">Every supplier\'s waste transfer note looks different. The system keeps each one\'s template, so when a note comes in it knows exactly where the EWC code, the weight, the site and the signatures are on that supplier\'s paper. Nothing gets read into the wrong box.</p>' + rows + '</section>' + pw.apply(this, arguments);
     };
     A.tplOpen = function (el) {
@@ -171,7 +181,7 @@
       document.getElementById('layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal wide" role="dialog" aria-label="Transfer note template"><div class="mhd"><h2>' + ic('certificate') + h(su.name) + ', transfer note template ' + (t[1] || '') + '</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div><div class="mbd">' +
         '<p style="margin:0 0 10px;font-size:13.5px">Where each box sits on ' + h(su.name) + '\'s note, and what it is read into. Built from their first note, checked by a person, used on every note after.</p><div class="tw"><table class="t"><thead><tr><th>Their box</th><th>Read into</th><th>Example</th></tr></thead><tbody>' +
         FIELDS.map(function (f, i) { var unsure = t[4] && (i === 3 || i === 6); return '<tr' + (unsure ? ' class="tp-uns"' : '') + '><td>' + h(f[0]) + '</td><td>' + h(f[1]) + '</td><td>' + (unsure ? '<span class="tag amber">Check: moved on their new layout</span>' : h(f[2])) + '</td></tr>'; }).join('') +
-        '</tbody></table></div><small class="muted">Sample template in the demo. Live, it is built from each supplier\'s real notes the first time one comes in, and a person checks it.</small></div><div class="mft"><button class="btn pri" data-act="close">Done</button></div></div>';
+        '</tbody></table></div><small class="muted">Built from each supplier\'s own notes the first time one comes in, and a person checks it.</small></div><div class="mft"><button class="btn pri" data-act="close">Done</button></div></div>';
     };
 
     /* presenter guide steps for Ben's call */

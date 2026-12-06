@@ -7,7 +7,7 @@
   var Q = window.ECOQ = {}, H = null, D = null;
   function S() { return CS.S; }
   function c5(n) { return Math.ceil(n / 5) * 5; }
-  var SVC_ORDER = ['skip', 'grab', 'muck', 'aggregates', 'concrete', 'welfare', 'container', 'toilet'];
+  var SVC_ORDER = ['skip', 'grab', 'aggregates', 'concrete', 'welfare', 'container', 'toilet'];
   var SIZES = [4, 6, 8, 10, 12, 14, 16, 20, 40];
   var FLOOR = { skip: 25, grab: 30, muck: 30, welfare: 60, container: 30, toilet: 20, fencing: 40, sweeper: 25, concrete: 40, aggregates: 30, plant: 40 };
   var QTY = { grab: ['Loads', 1], muck: ['Loads', 1], aggregates: ['Loads', 1], welfare: ['Weeks', 4], container: ['Weeks', 4], toilet: ['Weeks', 4], fencing: ['Panels', 40], sweeper: ['Hours', 4], concrete: ['Cubic metres', 6], plant: ['Weeks', 1] };
@@ -161,7 +161,7 @@
   }
   function makeQuote(p, r, status) {
     var id = CS.nextId('quote', 'Q-');
-    var q = { id: id, desc: descOf(r.it) + ', ' + r.out, sell: r.sell, cost: r.lad.cost, status: status, day: 0, owner: 'ben', sup: r.pick.sup.id, pc: D.pc.toUpperCase(), fromDesk: true, item: CS.itemText(r.it), when: dayLabel(D.day), permit: !!r.permit };
+    var q = { id: id, desc: descOf(r.it) + ', ' + r.out, sell: r.sell, cost: r.lad.cost, status: status, day: 0, owner: CS.meId(), sup: r.pick.sup.id, pc: D.pc.toUpperCase(), fromDesk: true, item: CS.itemText(r.it), when: dayLabel(D.day), permit: !!r.permit };
     if (p.type === 'customer') q.cust = p.id; else q.lead = p.id;
     S().quotes.unshift(q);
     if (p.type === 'lead') { var l = CS.lead(p.id); l.stage = 'quoted'; l.value = r.sell; l.last = 0; l.lastWhat = 'Quote ' + id + ' ' + (status === 'sent' ? 'sent' : 'drafted'); l.next = 2; l.nextWhat = 'Follow up ' + id; }
@@ -170,7 +170,7 @@
   function quoteText(p, q, r, ch) {
     var lines = (ch === 'email' ? 'Hi ' + p.first + ',\n\nThanks for the call. Here\'s your price:\n\n' : 'Hi ' + p.first + ', thanks for the call. ') +
       descOf(r.it) + ' at ' + r.out + ', ' + dayLabel(D.day).toLowerCase() + ': ' + money(q.sell) + ' + VAT' + (r.permit ? ', council permit included' : '') + '.' +
-      (ch === 'email' ? '\n\nThat includes delivery, collection and the waste transfer note. The price is held for 14 days. Accept it in one tap at eco-cyclewaste.co.uk/q/' + q.id + ', reply to this email, or call 03300 248 680 and it\'s booked.\n\nCheers,\nBen Lukey\nEco-Cycle Waste Management\nA single point of contact.' : ' Delivery, collection and the waste transfer note all in. Price held for 14 days. Tap to accept and it\'s booked: eco-cyclewaste.co.uk/q/' + q.id + ' Cheers, Ben');
+      (ch === 'email' ? '\n\nThat includes delivery, collection and the waste transfer note. The price is held for 14 days. Accept it in one tap at eco-cyclewaste.co.uk/q/' + q.id + ', reply to this email, or call 03300 248 680 and it\'s booked.\n\nCheers,\n' + CS.signame() + '\nEco-Cycle Waste Management\nA single point of contact.' : ' Delivery, collection and the waste transfer note all in. Price held for 14 days. Tap to accept and it\'s booked: eco-cyclewaste.co.uk/q/' + q.id + ' Cheers, ' + CS.sig() + '');
     return lines;
   }
   function sendStep(ch) {
@@ -205,7 +205,7 @@
     var top = Object.keys(why).sort(function (a, b) { return why[b] - why[a]; })[0];
     var avg = function (l) { return l.length ? Math.round(l.reduce(function (a, q) { return a + CS.pct(q.sell - q.cost, q.sell); }, 0) / l.length) : 0; };
     return '<div class="card" style="margin-bottom:16px"><div class="bd"><div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-start"><span class="spark">' + ic('target') + '</span><div style="flex:1;min-width:240px"><b style="font-size:15px">Why you lose quotes</b>' +
-      '<p class="muted" style="margin:4px 0 0;font-size:13px">Won ' + won.length + ', lost ' + lost.length + '. Top reason: <b>' + h(top) + '</b> (' + why[top] + '). Lost quotes averaged ' + avg(lost) + '% margin against ' + avg(won) + '% on the ones you won' + (avg(lost) > avg(won) ? ', so there was room to come down towards your floor on some of them.' : '. Price was not the gap on margin, so look at speed and the supplier.') + '</p></div>' +
+      '<p class="muted" style="margin:4px 0 0;font-size:13px">' + (function () { var w = window.ECOSTAFF && window.ECOSTAFF.as(), qm = CS.quoteMonth(w === 'tyler' ? 'tyler' : null); return 'This month ' + qm.won + ' won of ' + qm.sent + ' sent (' + qm.rate + '%), ' + qm.lost + ' lost, ' + qm.open + ' still open. '; })() + 'Top reason lately: <b>' + h(top) + '</b>. Lost quotes averaged ' + avg(lost) + '% margin against ' + avg(won) + '% on the ones you won' + (avg(lost) > avg(won) ? ', so there was room to come down towards your floor on some of them.' : '. Price was not the gap on margin, so look at speed and the supplier.') + '</p></div>' +
       '<button class="btn" data-act="go" data-v="pricebook">' + ic('list') + 'Check your prices</button></div></div></div>';
   };
 
@@ -234,7 +234,7 @@
   };
   function uploadBody(kind) {
     return '<label class="drop" for="upFile">' + ic('download') + '<b>Drop the ' + (kind === 'supplier' ? 'supplier\'s price list' : 'customer\'s rate sheet') + ' here</b><span>PDF, Excel, CSV or a photo. Or forward the email to prices@eco-cyclewaste.co.uk.</span><input type="file" id="upFile" accept=".pdf,.csv,.xlsx,.xls,.png,.jpg,.jpeg" hidden></label>' +
-      '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><span class="muted" style="font-size:12.5px">No file to hand?</span><button class="btn sm" data-act="upSample" data-v="' + kind + '">' + ic('file-text') + 'Try the sample: ' + (kind === 'supplier' ? 'Brookvale Skip Hire, prices from 1 Jan.pdf' : 'Thornfield Homes agreed rates.xlsx') + '</button></div><div id="upRes" style="margin-top:12px"></div>';
+      '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><span class="muted" style="font-size:12.5px">No file to hand?</span><button class="btn sm" data-act="upSample" data-v="' + kind + '">' + ic('file-text') + 'Use the last one they sent: ' + (kind === 'supplier' ? 'Brookvale Skip Hire, prices from 1 Jan.pdf' : 'Thornfield Homes agreed rates.xlsx') + '</button></div><div id="upRes" style="margin-top:12px"></div>';
   }
   function upResult(kind) {
     if (kind === 'supplier') {
@@ -244,7 +244,7 @@
         '<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn pri" data-act="upApply" data-v="supplier">' + ic('check') + 'Update Brookvale\'s rates</button></div>';
     }
     return '<div class="note" style="background:var(--ok-l)">' + ic('circle-check') + '<span><b>Read 3 agreed rates for Thornfield Homes.</b> Every quote for Kate uses these from now on, with your margin shown against them.</span></div>' +
-      '<table class="dt" style="margin-top:10px"><thead><tr><th>Service</th><th class="r">Agreed price</th></tr></thead><tbody><tr><td>8 yard skip</td><td class="r">£265</td></tr><tr><td>12 yard skip</td><td class="r">£335</td></tr><tr><td>20 yard RoRo</td><td class="r">£525</td></tr></tbody></table>' +
+      '<table class="dt" style="margin-top:10px"><thead><tr><th>Service</th><th class="r">Agreed price</th></tr></thead><tbody><tr><td>8 yard skip</td><td class="r">£265</td></tr><tr><td>12 yard skip</td><td class="r">£335</td></tr><tr><td>20 yard RoRo, 2 tonnes in</td><td class="r">£330</td></tr></tbody></table>' +
       '<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn pri" data-act="upApply" data-v="customer">' + ic('check') + 'Save to Thornfield Homes\' account</button></div>';
   }
 
@@ -283,7 +283,7 @@
       var open = S().quotes.filter(function (x) { return x.status === 'sent'; });
       return { t: open.length + ' quotes out, ' + money(open.reduce(function (a, x) { return a + x.sell; }, 0)) + ' of work. ' + quiet().length + ' have gone quiet.', rows: open.slice(0, 5).map(function (x) { return [x.id, x.desc, money(x.sell)]; }), act: ['go', 'quotes', 'Open quotes'] };
     }
-    return { t: 'In the live build this goes to an AI model that reads your jobs, quotes, invoices and suppliers, so you can ask it anything. In the demo, try one of these.', rows: [], act: null };
+    return { t: 'Ask anything about your jobs, quotes, invoices and suppliers. Try one of these.', rows: [], act: null };
   }
   Q.answer = answer;   /* Skipper (x-skipper.js) answers with the same rules */
   function askBody(q) {
@@ -292,7 +292,7 @@
       '<div class="chips" style="margin:10px 0 4px">' + ASK_SUGG.map(function (s) { return '<button class="pk sm" data-act="askSugg" data-v="' + h(s) + '">' + h(s) + '</button>'; }).join('') + '</div>' +
       (a ? '<div class="askans"><p>' + h(a.t) + '</p>' + (a.rows.length ? '<table class="dt"><tbody>' + a.rows.map(function (r) { return '<tr><td><b>' + h(r[0]) + '</b><small>' + h(r[1]) + '</small></td><td class="r">' + h(r[2]) + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
         (a.act ? '<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn pri" data-act="askAct" data-k="' + a.act[0] + '" data-v="' + h(a.act[1]) + '">' + h(a.act[2]) + ic('arrow-right') + '</button></div>' : '') + '</div>' : '') +
-      '<p class="muted" style="font-size:12px;margin:10px 0 0">Demo answers come from the sample data by simple rules. Live, an AI model reads your own records and answers in plain English. It reads and suggests, it never sends on its own.</p>';
+      '';
   }
 
   /* ---------- wiring ---------- */
@@ -313,7 +313,7 @@
     A.dkSet = function (el) { D.sell = Number(el.dataset.v); refreshRes(); };
     A.dkAskCover = function () {
       var r = calc(), near = S().suppliers.filter(function (s) { return s.services.indexOf(r.it.svc) >= 0; }).slice(0, 3);
-      near.forEach(function (s) { var t = CS.threadFor({ type: 'supplier', id: s.id }, 'wa'); CS.addMsg(t, 'out', 'Hi ' + s.contact + ', do you cover ' + r.out + ' for ' + CS.itemText(r.it) + '? If so what\'s your price? Thanks, Ben (Eco-Cycle)', { by: 'Ben' }); });
+      near.forEach(function (s) { var t = CS.threadFor({ type: 'supplier', id: s.id }, 'wa'); CS.addMsg(t, 'out', 'Hi ' + s.contact + ', do you cover ' + r.out + ' for ' + CS.itemText(r.it) + '? If so what\'s your price? Thanks, ' + CS.sig() + ' (Eco-Cycle)', { by: 'Ben' }); });
       var p = party(); CS.saved(8); CS.commit();
       H.closeLayer(); H.toast('Asked ' + near.length + ' suppliers about ' + h(r.out) + '. ' + h(p.contact) + ' is saved, their answers land in the inbox.', 'whatsapp');
     };
@@ -343,12 +343,12 @@
       var q = makeQuote({ type: 'customer', id: c.id }, r, 'won');
       var id = CS.nextId('job', 'ECO-'), su = r.pick.sup;
       var j = { id: id, cust: c.id, site: null, siteName: D.pc.toUpperCase(), pc: D.pc.toUpperCase(), svc: r.it.svc, size: r.it.size, qty: r.it.qty || 1, weeks: r.it.weeks, panels: r.it.panels, ft: r.it.ft, m3: r.it.m3, mix: r.it.mix, ctype: r.it.ctype, pump: r.it.pump, prod: r.it.prod, aform: r.it.aform, hours: r.it.hours,
-        sup: su.id, cost: r.lad.cost, sell: r.sell, status: 'booked', day: D.day, bookedAt: Date.now(), wtn: /skip|grab|muck/.test(r.it.svc) ? 'pending' : null, owner: 'ben', log: [], permit: !!r.permit };
+        sup: su.id, cost: r.lad.cost, sell: r.sell, status: 'booked', day: D.day, bookedAt: Date.now(), wtn: /skip|grab|muck/.test(r.it.svc) ? 'pending' : null, owner: CS.meId(), log: [], permit: !!r.permit };
       CS.jobLog(j, 'Booked on the phone from ' + q.id); S().jobs.push(j); q.job = id;
       var ts = CS.threadFor({ type: 'supplier', id: su.id }, 'wa');
-      CS.addMsg(ts, 'out', 'Hi ' + su.contact + ', ' + CS.itemText(r.it) + ' for ' + c.name + ', ' + D.pc.toUpperCase() + ', ' + dayLabel(D.day).toLowerCase() + (r.permit ? ', on the road so permit needed' : '') + ' please. Ref ' + id + '. Thanks, Ben (Eco-Cycle)', { by: 'Ben' });
+      CS.addMsg(ts, 'out', 'Hi ' + su.contact + ', ' + CS.itemText(r.it) + ' for ' + c.name + ', ' + D.pc.toUpperCase() + ', ' + dayLabel(D.day).toLowerCase() + (r.permit ? ', on the road so permit needed' : '') + ' please. Ref ' + id + '. Thanks, ' + CS.sig() + ' (Eco-Cycle)', { by: 'Ben' });
       var tc = CS.threadFor({ type: 'customer', id: c.id }, 'wa');
-      CS.addMsg(tc, 'out', 'Hi ' + c.first + ', that\'s booked: ' + CS.itemText(r.it) + ' at ' + D.pc.toUpperCase() + ', ' + dayLabel(D.day).toLowerCase() + ', ' + money(r.sell) + ' + VAT. Ref ' + id + '. I\'ll confirm the window once the driver\'s allocated. Cheers, Ben', { by: 'Ben' });
+      CS.addMsg(tc, 'out', 'Hi ' + c.first + ', that\'s booked: ' + CS.itemText(r.it) + ' at ' + D.pc.toUpperCase() + ', ' + dayLabel(D.day).toLowerCase() + ', ' + money(r.sell) + ' + VAT. Ref ' + id + '. I\'ll confirm the window once the driver\'s allocated. Cheers, ' + CS.sig() + '', { by: 'Ben' });
       CS.feed('Booked ' + id + ' on the phone for ' + c.name, 'truck'); CS.saved(9); CS.commit(); H.closeLayer();
       H.toast(id + ' booked with ' + h(su.name) + ' and ' + h(c.first) + ' has the confirmation. Being chased until it\'s confirmed.', 'truck', { act: 'openJob', id: id, label: 'Open' });
     };
@@ -366,7 +366,7 @@
     A.upSample = function (el) { var b = H.$('#upRes'); if (!b) return; b.innerHTML = '<div class="note">' + ic('clock') + '<span>Reading the prices...</span></div>'; setTimeout(function () { var x = H.$('#upRes'); if (x) x.innerHTML = upResult(el.dataset.v); }, 900); };
     A.upApply = function (el) {
       if (el.dataset.v === 'supplier') { var sk = CS.sup('s13').rates.skip; [8, 10, 12].forEach(function (z) { sk[z] += 10; }); CS.feed('Brookvale Skip Hire price list read in, 3 rates up £10', 'warehouse'); H.toast('Brookvale\'s rates updated. Quotes and the price book follow.', 'warehouse'); }
-      else { S().agreed = S().agreed || {}; S().agreed.c2 = { 'skip-8': 265, 'skip-12': 335, 'skip-20': 525 }; CS.feed('Agreed rates saved for Thornfield Homes', 'lock'); H.toast('Thornfield Homes\' agreed rates saved. Every quote for Kate uses them.', 'lock'); }
+      else { S().agreed = S().agreed || {}; S().agreed.c2 = { 'skip-8': 265, 'skip-12': 335, 'skip-20': 330 }; CS.feed('Agreed rates saved for Thornfield Homes', 'lock'); H.toast('Thornfield Homes\' agreed rates saved. Every quote for Kate uses them.', 'lock'); }
       CS.saved(20); CS.commit(); H.closeLayer();
     };
     A.ask = function () { H.A.closeSide(); H.modal('Ask Eco-Cycle', askBody(''), null, true); setTimeout(function () { var i = H.$('#askQ'); if (i) i.focus(); }, 60); };
@@ -404,7 +404,7 @@
     document.addEventListener('change', function (e) {
       if (e.target.id === 'upFile' && e.target.files && e.target.files[0]) {
         var kind = /rate|agreed/i.test(e.target.files[0].name) ? 'customer' : 'supplier'; var b = H.$('#upRes');
-        if (b) { b.innerHTML = '<div class="note">' + ic('clock') + '<span>Reading ' + h(e.target.files[0].name) + '...</span></div>'; setTimeout(function () { var x = H.$('#upRes'); if (x) x.innerHTML = '<p class="muted" style="font-size:12.5px;margin:0 0 8px">Demo: your file stays on your computer. Here\'s what a read looks like, using the sample.</p>' + upResult(kind); }, 1100); }
+        if (b) { b.innerHTML = '<div class="note">' + ic('clock') + '<span>Reading ' + h(e.target.files[0].name) + '...</span></div>'; setTimeout(function () { var x = H.$('#upRes'); if (x) x.innerHTML = '<p class="muted" style="font-size:12.5px;margin:0 0 8px">Here\'s what was read.</p>' + upResult(kind); }, 1100); }
       }
     });
   };

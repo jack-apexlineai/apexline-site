@@ -142,13 +142,13 @@
       var t = C.type(k);
       return '<div class="cpcert"><div class="cpch"><b>' + (t.ins ? 'Certificate of insurance' : t.n) + '</b><small>' + h(x.file || '') + '</small></div><dl class="kv"><dt>Insured</dt><dd>' + h(name) + '</dd>' +
         (t.ins ? '<dt>Cover</dt><dd>' + C.cover(x.cover) + ' ' + (k === 'git' ? 'any one vehicle' : 'any one occurrence') + '</dd><dt>Period</dt><dd>' + C.dateOf(C.offOf(x.exp) - 365) + ' to ' + C.dateOf(C.offOf(x.exp)) + '</dd>' : '<dt>Number</dt><dd>' + h(x.no || '') + '</dd>') +
-        '</dl><small class="muted">Sample of what they uploaded. Live, this is their actual file.</small></div>';
+        '</dl><small class="muted">What they uploaded.</small></div>';
     }
     function regBox(r) {
       if (!r) return '';
       if (!r.ok) return '<div class="note bad">' + ic('alert') + '<span><b>' + (r.found === false ? 'Not found on the register.' : 'Does not match.') + '</b> ' + h(r.why || '') + '</span></div>';
       return '<div class="cpreg"><b>' + ic('shield-check') + 'On the Environment Agency register</b><dl class="kv"><dt>Number</dt><dd>' + h(r.no) + '</dd><dt>Holder</dt><dd>' + h(r.holder) + ' <span class="tag ok">' + ic('check') + 'Name matches</span></dd><dt>Tier</dt><dd>' + h(r.tier) + '</dd><dt>Type</dt><dd>' + h(r.type) + '</dd><dt>Runs to</dt><dd>' + C.dateOf(r.exp) + '</dd><dt>Checked</dt><dd>' + h(C.when(r.at)) + '</dd></dl>' +
-        '<small class="muted">Sample result in this demo. Live, the number is looked up on the Environment Agency\'s public register for England and the answer is saved here.</small></div>';
+        '<small class="muted">The number is looked up on the Environment Agency\'s public register for England and the answer is saved here.</small></div>';
     }
     function sigBox(sig) {
       if (!sig) return '<p class="muted">Not signed.</p>';
@@ -178,7 +178,7 @@
         '<div><div class="sec"><h3>What they do and where</h3></div><div class="chips">' + d.svcs.map(function (k) { return '<span class="tag brand">' + h(S().services[k].name) + '</span>'; }).join('') + (d.sizes && d.sizes.length ? '<span class="tag">' + d.sizes.join(', ') + ' yard</span>' : '') + '</div><div class="chips" style="margin-top:8px">' + d.areas.map(function (x) { return '<span class="tag">' + h(x) + '</span>'; }).join('') + '</div></div>' +
         '<div><div class="sec"><h3>Depots and tip sites</h3></div>' + d.depots.map(function (x) { return '<div class="rowline"><span class="cic">' + ic('truck') + '</span><div class="bd"><b>' + h(x.name) + '</b><small>Depot · ' + h(x.pc) + '</small></div></div>'; }).join('') +
         (d.tips || []).map(function (x) { var off = C.offOf(x.exp); return '<div class="rowline"><span class="cic">' + ic('map-pin') + '</span><div class="bd"><b>' + h(x.name) + '</b><small>Tip site · ' + h(x.kind) + ' ' + h(x.no) + (off != null ? ' · ' + dueWords(off) : '') + '</small></div>' + stTag(C.st({ exp: off })) + '</div>'; }).join('') + '</div>' +
-        '<div><div class="sec"><h3>Prices and credit terms</h3></div>' + (rates.length ? '<div class="ratesg">' + rates.map(function (r) { return '<span><small>' + h(r[0]) + '</small><b>' + money(r[1]) + '</b></span>'; }).join('') + '</div><p class="muted" style="font-size:12px;margin:6px 0 0">Read from ' + h(d.prices.file) + '. They checked the read on their phone. Sample read in this demo.</p>' : '<p class="muted" style="font-size:13px">Price list to follow.</p>') +
+        '<div><div class="sec"><h3>Prices and credit terms</h3></div>' + (rates.length ? '<div class="ratesg">' + rates.map(function (r) { return '<span><small>' + h(r[0]) + '</small><b>' + money(r[1]) + '</b></span>'; }).join('') + '</div><p class="muted" style="font-size:12px;margin:6px 0 0">Read from ' + h(d.prices.file) + '. They checked the read on their phone.</p>' : '<p class="muted" style="font-size:13px">Price list to follow.</p>') +
         '<dl class="kv" style="margin-top:10px"><dt>Credit terms</dt><dd><b>' + h(d.terms || 'Not given') + '</b>, used by the bill check once approved</dd></dl></div>' +
         '<div><div class="sec"><h3>Documents</h3></div>' + ['wcl', 'pl', 'el', 'git', 'fors', 'chas'].map(doc).join('') + '</div>' +
         '<div><div class="sec"><h3>What they agreed and signed</h3></div>' + consRows(d.cons, d.sig) + '</div>',
@@ -311,12 +311,12 @@
     A.cpAppChk = function (el) { var a = C.app(el.dataset.id); C.appCheck(a, el.dataset.k); commit(); toast('Recorded: ' + C.type(el.dataset.k).n.toLowerCase() + ' checked by ' + h(C.me()) + '.', 'eye'); redraw(); };
     A.cpAppReg = function (el) {
       var a = C.app(el.dataset.id); var btn = el; btn.disabled = true; btn.innerHTML = ic('clock') + 'Checking...';
-      setTimeout(function () { var r = C.appReg(a); commit(); toast(r.ok ? 'On the register, name matches. Sample result.' : 'Did not match the register.', r.ok ? 'shield-check' : 'alert'); if (q('#layer .drawer[data-cp]')) appDrawer(a.id, 'd-wcl'); else redraw(); }, 700);
+      setTimeout(function () { var r = C.appReg(a); commit(); toast(r.ok ? 'On the register, name matches.' : 'Did not match the register.', r.ok ? 'shield-check' : 'alert'); if (q('#layer .drawer[data-cp]')) appDrawer(a.id, 'd-wcl'); else redraw(); }, 700);
     };
     A.cpApprove = function (el) {
       var a = C.app(el.dataset.id); if (!a || C.appIssues(a).length) return;
       var su = C.approve(a); commit();
-      modal('Approved', ic('circle-check') + ' ' + h(su.name) + ' approved', '<ul class="xm-done">' + ['Added to the supplier handbook, with their contacts, depots, tip sites and prices', 'Bookable from now in New order, quotes and Find a supplier for ' + h(su.areas.join(', ')), 'Credit terms of ' + h(C.terms(su.id)) + ' saved, so the bill check knows when to pay them', 'Reminders set for every document, ' + C.S().set.remind + ' days before it runs out', 'Recorded in the audit trail: approved by ' + h(C.me()) + ', ' + h(C.when(Date.now()))].map(function (l) { return '<li>' + ic('circle-check') + '<span>' + l + '</span></li>'; }).join('') + '</ul><p class="muted" style="font-size:12.5px;margin:10px 0 0">Demo with sample data. Nothing is really sent.</p>',
+      modal('Approved', ic('circle-check') + ' ' + h(su.name) + ' approved', '<ul class="xm-done">' + ['Added to the supplier handbook, with their contacts, depots, tip sites and prices', 'Bookable from now in New order, quotes and Find a supplier for ' + h(su.areas.join(', ')), 'Credit terms of ' + h(C.terms(su.id)) + ' saved, so the bill check knows when to pay them', 'Reminders set for every document, ' + C.S().set.remind + ' days before it runs out', 'Recorded in the audit trail: approved by ' + h(C.me()) + ', ' + h(C.when(Date.now()))].map(function (l) { return '<li>' + ic('circle-check') + '<span>' + l + '</span></li>'; }).join('') + '</ul>',
         '<button class="btn" data-act="cpSup" data-id="' + su.id + '">' + ic('shield-check') + 'Their compliance record</button><span class="sp"></span><button class="btn pri" data-act="close">Done</button>');
     };
     A.cpApproveHand = function (el) { C.approveHand(el.dataset.id); commit(); toast('Approved. Recorded in the audit trail.', 'circle-check'); redraw(); };
@@ -329,11 +329,11 @@
     A.cpAppAsk = function (el) {
       var a = C.app(el.dataset.id), k = el.dataset.k, d = a.data || {}, nm = first((d.book && d.book.name) || a.who), t = k && C.type(k);
       var txt = 'Hi ' + nm + ', thanks for filling in the form for Eco-Cycle. Before we can book you on jobs we just need ' + (t ? 'your ' + t.n.toLowerCase() + (k === 'permit' ? '' : ' certificate') : 'one more thing') + '. You can add it on the same link: ' + link(a) + '\n\nThanks, Ben\nEco-Cycle Waste Management';
-      modal('Ask for something', ic('mail') + ' Ask ' + h(a.name), '<div class="field"><label for="cpAskTxt">Email to ' + h((d.book && d.book.email) || a.email) + '</label><textarea id="cpAskTxt" rows="6">' + h(txt) + '</textarea></div><p class="muted" style="font-size:12.5px;margin:0">Demo: nothing is sent.</p>',
+      modal('Ask for something', ic('mail') + ' Ask ' + h(a.name), '<div class="field"><label for="cpAskTxt">Email to ' + h((d.book && d.book.email) || a.email) + '</label><textarea id="cpAskTxt" rows="6">' + h(txt) + '</textarea></div>',
         '<button class="btn" data-act="close">Cancel</button><span class="sp"></span><button class="btn pri" data-act="cpAskGo" data-id="' + a.id + '" data-k="' + (k || '') + '">' + ic('send') + 'Send</button>');
     };
     A.cpAskGo = function (el) { var a = C.app(el.dataset.id), k = el.dataset.k; C.log(C.me(), a.id, 'Asked ' + a.name + ' for ' + (k ? 'the ' + C.type(k).n.toLowerCase() : 'more information'), 'chase'); commit(); close(); toast('Sent to ' + h(a.name) + '. Logged in the audit trail.', 'mail'); };
-    A.cpResend = function (el) { var a = C.app(el.dataset.id); a.sentAt = Date.now(); C.log(C.me(), a.id, 'Sent the onboarding link to ' + a.name + ' again', 'invite'); commit(); toast('Link sent to ' + h(a.name) + ' again. Demo: nothing is sent.', 'send'); };
+    A.cpResend = function (el) { var a = C.app(el.dataset.id); a.sentAt = Date.now(); C.log(C.me(), a.id, 'Sent the onboarding link to ' + a.name + ' again', 'invite'); commit(); toast('Link sent to ' + h(a.name) + ' again.', 'send'); };
     A.cpAsThem = function (el) { var a = C.app(el.dataset.id); openPhone('join.html?i=' + a.code, a.name + ' on their phone'); };
 
     /* send a supplier the link */
@@ -342,7 +342,7 @@
         '<div class="field"><label for="cpInvName">Company</label><input id="cpInvName" placeholder="For example Westfield Skips" autocomplete="off"></div>' +
         '<div class="grid g2" style="gap:0 12px"><div class="field"><label for="cpInvWho">Who to ask for</label><input id="cpInvWho" placeholder="First name" autocomplete="off"></div><div class="field"><label for="cpInvPh">Mobile, for WhatsApp</label><input id="cpInvPh" inputmode="tel" autocomplete="off"></div></div>' +
         '<div class="field"><label for="cpInvEm">Email</label><input id="cpInvEm" type="email" autocomplete="off"></div>',
-        '<button class="btn" data-act="cpInvSample">' + ic('sparkles') + 'Fill with a sample</button><span class="sp"></span><button class="btn pri" data-act="cpInvGo" data-ch="email">' + ic('mail') + 'Email it</button><button class="btn pri" data-act="cpInvGo" data-ch="wa">' + ic('whatsapp') + 'WhatsApp it</button>');
+        '<button class="btn" data-act="cpInvSample">' + ic('sparkles') + 'Fill it in for me</button><span class="sp"></span><button class="btn pri" data-act="cpInvGo" data-ch="email">' + ic('mail') + 'Email it</button><button class="btn pri" data-act="cpInvGo" data-ch="wa">' + ic('whatsapp') + 'WhatsApp it</button>');
       setTimeout(function () { var f = q('#cpInvName'); if (f) f.focus(); }, 40);
     };
     A.cpInvSample = function () { var v = { cpInvName: 'Westfield Skips', cpInvWho: 'Gary', cpInvPh: '07700 900451', cpInvEm: 'gary@westfieldskips.co.uk' }; Object.keys(v).forEach(function (k) { var f = q('#' + k); if (f) f.value = v[k]; }); };
@@ -355,7 +355,7 @@
       var a = C.invite(nm, who, em, ph); commit();
       var msg = 'Hi ' + (who || 'there') + ', it\'s Ben at Eco-Cycle Waste Management. To set you up as a supplier, could you fill this in? It takes about 10 minutes and a photo of your licence and insurance is fine.\n' + link(a);
       modal('Link sent', ic('circle-check') + ' Link sent to ' + h(nm), '<div class="cpmsg"><small>' + (ch === 'wa' ? ic('whatsapp') + 'WhatsApp to ' + h(ph) : ic('mail') + 'Email to ' + h(em)) + '</small><p>' + h(msg).replace(/\n/g, '<br>') + '</p></div>' +
-        '<p class="muted" style="font-size:12.5px;margin:10px 0 0">They show under Links sent until they fill it in, then in Awaiting approval. Demo: nothing is sent.</p>',
+        '<p class="muted" style="font-size:12.5px;margin:10px 0 0">They show under Links sent until they fill it in, then in Awaiting approval.</p>',
         '<button class="btn" data-act="cpAsThem" data-id="' + a.id + '">' + ic('mobile') + 'See what ' + h(who || 'they') + ' see</button><span class="sp"></span><button class="btn pri" data-act="close">Done</button>');
       var f2 = cp(); f2.tab = 'queue'; if (ui.view === 'compliance') UI.render();
     };
@@ -382,7 +382,7 @@
       toast(n ? 'Chased ' + plural(n, 'supplier') + ' for ' + plural(L.length, 'document') + '. Each one is in their conversation.' : 'Nothing to chase. Everything due was chased in the last hour.', 'bell'); redraw();
     };
     A.cpChk = function (el) { C.check(el.dataset.id, el.dataset.k); commit(); toast('Recorded: checked by ' + h(C.me()) + ', ' + h(C.when(Date.now())) + '.', 'eye'); redraw(); };
-    A.cpSupReg = function (el) { var r = C.supReg(el.dataset.id); commit(); toast(r && r.ok ? 'On the register. Sample result.' : 'Did not match the register.', 'shield-check'); redraw(); };
+    A.cpSupReg = function (el) { var r = C.supReg(el.dataset.id); commit(); toast(r && r.ok ? 'On the register.' : 'Did not match the register.', 'shield-check'); redraw(); };
     A.cpBlock = function (el) {
       var su = CS.sup(el.dataset.id);
       modal('Block by hand', ic('lock') + ' Block ' + h(su.name), '<div class="field"><label for="cpBlkWhy">Why, for the audit trail</label><input id="cpBlkWhy" placeholder="For example: missed three deliveries this month" autocomplete="off"></div><p class="muted" style="font-size:12.5px;margin:0">They stop showing on New order, quotes and Find a supplier until you unblock them. Jobs already booked stay booked.</p>',
@@ -393,7 +393,7 @@
     A.cpRenew = function (el) {
       var su = CS.sup(el.dataset.id), k = el.dataset.k, t = C.type(k), d = C.doc(su.id, k) || {};
       modal('New document', ic('download') + ' New ' + h(t.n.toLowerCase()), '<p style="margin:0 0 12px;font-size:13.5px">From ' + h(su.name) + '. Usually they send it back to the reminder, or add it on their link.</p>' +
-        '<label class="btn" for="cpRnFile" style="cursor:pointer">' + ic('paperclip') + 'Choose the file</label><input type="file" id="cpRnFile" class="vh" accept="image/*,.pdf,.doc,.docx"><span id="cpRnName" class="muted" style="font-size:12.5px;margin-left:8px">Or use a sample</span>' +
+        '<label class="btn" for="cpRnFile" style="cursor:pointer">' + ic('paperclip') + 'Choose the file</label><input type="file" id="cpRnFile" class="vh" accept="image/*,.pdf,.doc,.docx"><span id="cpRnName" class="muted" style="font-size:12.5px;margin-left:8px">Or use the one they sent</span>' +
         (t.ins ? '<div class="field" style="margin-top:12px"><label for="cpRnCover">Cover</label><select id="cpRnCover">' + (k === 'git' ? [25000, 50000, 100000] : k === 'el' ? [5e6, 10e6] : [1e6, 2e6, 5e6, 10e6]).map(function (x) { return '<option value="' + x + '"' + (x === d.cover ? ' selected' : '') + '>' + C.cover(x) + '</option>'; }).join('') + '</select></div>' : '<div class="field" style="margin-top:12px"><label for="cpRnNo">Number</label><input id="cpRnNo" value="' + h(d.no || '') + '" autocomplete="off"></div>') +
         '<div class="field"><label for="cpRnExp">Runs out on</label><input id="cpRnExp" type="date" value="' + C.iso((d.exp != null && d.exp > 0 ? d.exp : 0) + 365) + '" min="' + C.iso(1) + '"></div>' +
         (t.ins ? '<p class="muted" style="font-size:12.5px;margin:0">Saving files it as not checked yet. A person still ticks that they have looked at it.</p>' : ''),

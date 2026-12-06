@@ -1,7 +1,11 @@
-/* Quick order (Jack, 1 Dec): order processing is the core, so an order takes about 5 seconds.
-   One screen. Type a few letters of the customer, contact, phone or postcode, Enter. Their last order is ready to repeat with
-   the site, partner (best on price, rating and cover), next working day and time already filled. Enter places it.
-   Usual services are one-tap chips. A new customer is name, postcode, phone and a service.
+/* New order in the order of a real phone call (Jack, 6 Dec):
+   1 the postcode of the job (the cursor starts there), 2 the full address, 3 the service and its own options,
+   4 the price and partner (the quote), with Save as a quote or carry on to book, 5 the customer and the best number for the job,
+   6 the day, 7 how they pay, then Place order: all booked.
+   Save as a quote logs it in Quotes ("Quote added"): nothing is booked and nothing goes to a partner. A saved quote opens with
+   Place order, which carries everything over, so nothing is typed twice.
+   The first box also finds a customer you know (name, contact, phone or one of their site postcodes): three letters, Enter,
+   and their last order is ready to repeat with the site, partner, next working day and time filled. Enter places it.
    Placing goes through the same order engine as the full form, so the partner is booked, the customer gets the confirmation
    and the invoice, and the stopwatch shows the time. The full form is one click away. */
 (function () {
@@ -12,16 +16,47 @@
     function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function money(n) { var v = Math.round(n); return (v < 0 ? '-£' : '£') + Math.abs(v).toLocaleString('en-GB'); }
     function $(s) { return document.querySelector(s); }
+    function tx(v) { return String(v == null ? '' : v).trim(); }
     var TIMES = ['Any time', '7 to 8:30', '8 to 12', '12 to 4'];
-    var NEWSVC = [
-      { svc: 'skip', size: 8, qty: 1 }, { svc: 'skip', size: 12, qty: 1 }, { svc: 'grab', qty: 1 }, { svc: 'muck', qty: 1 },
-      { svc: 'aggregates', prod: 't1', aform: 'loose', qty: 1 }, { svc: 'skip', size: 40, qty: 1 }];
-    var Q = null;   /* the quick order on screen */
+    /* what they want: the service first, then its own options */
+    var MATS = ['Mixed general', 'Soil and stones', 'Concrete and rubble', 'Green waste', 'Wood', 'Plasterboard', 'Metal'], HEAVY = /soil|concrete|rubble/i;
+    var GRABMATS = ['Soil and stones', 'Concrete and rubble', 'Mixed general', 'Green waste'];
+    var SKIPS = [2, 4, 6, 8, 10, 12, 14, 16], ROROS = [20, 30, 35, 40];
+    var KINDS = [['skip', 'Skip', 'skip'], ['grab', 'Grab lorry', 'backhoe'], ['agg', 'Aggregates', 'stack'], ['roro', 'RoRo', 'truck']];
+    var UNITS = [['tonnes', 'Tonnes'], ['loose', 'Loads (20t)'], ['bags', 'Bulk bags']];
+    var PAYS = [['account', 'On account'], ['link', 'Send a payment link'], ['card', 'Take card now']];
+    function kindOf(it) { if (!it) return ''; if (it.svc === 'skip') return it.size >= 20 ? 'roro' : 'skip'; if (it.svc === 'grab') return 'grab'; if (it.svc === 'aggregates') return 'agg'; return it.svc; }
+    /* the waste stream goes on the order and the transfer note; one not given yet is the service's usual */
+    function withMat(it) {
+      if (!it || it.matO) return it;   /* Other: the material they typed */
+      if (it.svc === 'skip' && MATS.indexOf(it.mat) < 0) it.mat = 'Mixed general';
+      if (it.svc === 'grab' && GRABMATS.indexOf(it.mat) < 0) it.mat = 'Soil and stones';
+      return it;
+    }
+    function freshItem(k, old) {
+      var mat = old && !old.matO && old.mat;
+      if (k === 'skip') return withMat({ svc: 'skip', size: 8, qty: 1, mat: mat });
+      if (k === 'roro') return withMat({ svc: 'skip', size: 40, qty: 1, mat: mat });
+      if (k === 'grab') return withMat({ svc: 'grab', qty: 1, mat: mat });
+      if (k === 'agg') return { svc: 'aggregates', prod: 't1', aform: 'loose', qty: 1 };
+      return null;
+    }
+    function maxQty(it) { return it.svc === 'aggregates' && it.aform === 'tonnes' ? 999 : it.svc === 'skip' ? 20 : 99; }
+    /* a postcode or a phone number typed in */
+    function pcLike(t) {
+      var s = String(t || '').toUpperCase().replace(/\s+/g, '');
+      if (/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(s)) return s.slice(0, -3) + ' ' + s.slice(-3);
+      if (/^[A-Z]{1,2}\d[A-Z\d]?$/.test(s)) return s;
+      return '';
+    }
+    function fullPc(t) { var s = String(t || '').toUpperCase().replace(/\s+/g, ''); return /^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(s) ? s.slice(0, -3) + ' ' + s.slice(-3) : ''; }
+    function phoneLike(t) { var s = String(t || '').trim(); return /^(\+44|0)[\d\s]{8,}$/.test(s) ? s : ''; }
+    var Q = null;   /* the order on screen */
 
     /* ---------- the item, the price and the partner ---------- */
     function itemOf(d) {
       var it = { svc: d.svc, qty: 1 }, n = Number(d.qty) || 1;
-      if (d.svc === 'skip') it.size = Number(d.size) || 8;
+      if (d.svc === 'skip') { it.size = Number(d.size) || 8; if (n > 1) it.qty = Math.round(n); }
       if (/grab|muck|aggregates/.test(d.svc)) it.qty = n;
       if (/welfare|container|toilet|plant/.test(d.svc)) it.weeks = Number(d.weeks) || n;
       if (d.svc === 'fencing') { it.panels = Number(d.panels) || n; it.weeks = 4; }
@@ -29,16 +64,33 @@
       if (d.svc === 'concrete') { it.m3 = Number(d.m3) || n; it.mix = d.mix || 'C25'; it.ctype = d.ctype || 'readymix'; it.pump = !!d.pump; }
       if (d.svc === 'aggregates') { it.prod = d.prod || 't1'; it.aform = d.aform || 'loose'; }
       if (d.svc === 'container') it.ft = 20;
+      if (d.mat && /skip|grab|muck/.test(d.svc)) { it.mat = d.mat; if (d.matO) it.matO = true; }
+      if (d.svc === 'grab' && d.half) it.half = true;
+      if (d.svc === 'aggregates' && d.prod === 'other') it.pname = String(d.pname || '').trim();
       return it;
     }
-    function itemKey(it) { return it.svc + '|' + (it.size || '') + '|' + (it.prod || '') + '|' + (it.qty || 1); }
-    function itemTxt(it) { var t = CS.itemText(itemOf(it)).replace(/^(an|a|one) /i, ''); return t.charAt(0).toUpperCase() + t.slice(1); }
-    function pcOf() { if (!Q) return ''; if (Q.cust === 'new') return Q.pc || ''; var c = CS.cust(Q.cust); return c && c.sites[Q.site] ? c.sites[Q.site].pc : ''; }
+    function itemKey(it) { return [it.svc, it.size || '', it.prod || '', it.aform || '', it.pname || '', it.mat || '', it.matO ? 'o' : '', it.half ? 'h' : '', it.qty || 1].join('|'); }
+    function itemTxt(it) {
+      var t = CS.itemText(itemOf(it)).replace(/^(an|a|one) /i, '');
+      if (it.mat && /skip|grab/.test(it.svc)) t += ', ' + it.mat.toLowerCase();
+      return t.charAt(0).toUpperCase() + t.slice(1);
+    }
+    function known() { return Q && Q.cust && Q.cust !== 'new' ? CS.cust(Q.cust) : null; }
+    /* one of a known customer's own sites, or null when the job is at a new address */
+    function onSite() { var c = known(); return c && Q.site !== 'other' && c.sites[Q.site] ? c.sites[Q.site] : null; }
+    function pcOf() { if (!Q) return ''; var s = onSite(); return s ? s.pc : (Q.pc || ''); }
+    function addrLine() {
+      var hs = tx(Q.house), rd = tx(Q.addr), line = hs && rd ? (/^\d+[a-z]?$/i.test(hs) ? hs + ' ' + rd : hs + ', ' + rd) : (hs || rd);
+      return [line, tx(Q.town)].filter(Boolean).join(', ');
+    }
     function calc() {
       if (!Q || !Q.item) return null;
-      var pc = String(pcOf() || '').trim(); if (pc.replace(/\s/g, '').length < 5) return { pc: pc, ranked: [], pick: null };
+      if (Q.item.svc === 'aggregates' && Q.item.prod === 'other' && !tx(Q.item.pname)) return null;
+      if (Q.item.matO && !tx(Q.item.mat)) return null;
+      var pc = tx(pcOf()); if (pc.replace(/\s/g, '').length < 5) return { pc: pc, ranked: [], pick: null };
       var ranked = CS.lookup(pc, itemOf(Q.item)), pick = ranked.filter(function (r) { return r.sup.id === Q.sup; })[0] || ranked[0] || null;
-      return { pc: pc, ranked: ranked, pick: pick, sell: pick ? pick.sell : 0, cost: pick ? pick.cost : 0, margin: pick ? pick.sell - pick.cost : 0 };
+      var sell = Q.qsell != null ? Q.qsell : (pick ? pick.sell : 0);
+      return { pc: pc, ranked: ranked, pick: pick, sell: sell, cost: pick ? pick.cost : 0, margin: pick ? sell - pick.cost : 0, ro: pick ? CS.roro(pick.sup, itemOf(Q.item)) : null };
     }
 
     /* ---------- the customer's history: last order and usual services ---------- */
@@ -46,20 +98,21 @@
       var mine = CS.S.jobs.filter(function (j) { return j.cust === cid && j.svc; }).sort(function (a, b) { return (b.bookedAt || 0) - (a.bookedAt || 0) || b.day - a.day; });
       var last = mine[0] || null, seen = {}, use = [];
       V3.all().filter(function (o) { return o.cust === cid && o.svc; }).forEach(function (o) {
-        var it = { svc: o.svc, size: o.size, qty: o.qty || 1 }; if (o.svc === 'aggregates') { it.prod = 't1'; it.aform = 'loose'; }
+        var it = { svc: o.svc, size: o.size, qty: o.qty || 1 }; if (o.svc === 'aggregates') { it.prod = o.prod || 't1'; it.aform = o.aform || 'loose'; } withMat(it);
         var k = itemKey(it); if (!seen[k]) { seen[k] = { it: it, n: 0, site: o.site || 0 }; use.push(seen[k]); } seen[k].n++;
       });
-      mine.forEach(function (j) { var it = jobItem(j), k = itemKey(it); if (!seen[k]) { seen[k] = { it: it, n: 0, site: j.site || 0 }; use.push(seen[k]); } seen[k].n += 3; });
+      mine.forEach(function (j) { var it = withMat(jobItem(j)), k = itemKey(it); if (!seen[k]) { seen[k] = { it: it, n: 0, site: j.site || 0 }; use.push(seen[k]); } seen[k].n += 3; });
       use.sort(function (a, b) { return b.n - a.n; });
       return { last: last, usual: use.slice(0, 4) };
     }
-    function jobItem(j) { var it = { svc: j.svc, qty: j.qty || 1 }; ['size', 'prod', 'aform', 'weeks', 'panels', 'hours', 'm3', 'mix', 'ctype', 'pump', 'mat'].forEach(function (k) { if (j[k] != null) it[k] = j[k]; }); return it; }
+    function jobItem(j) { var it = { svc: j.svc, qty: j.qty || 1 }; ['size', 'prod', 'aform', 'weeks', 'panels', 'hours', 'm3', 'mix', 'ctype', 'pump', 'mat', 'matO', 'half', 'pname'].forEach(function (k) { if (j[k] != null) it[k] = j[k]; }); return it; }
     function nextDay() { return CS.wd(1); }
-    function dayChips() { var out = [0, CS.wd(1), CS.wd(2), CS.wd(3)]; return out.filter(function (d, i) { return out.indexOf(d) === i; }); }
+    function dayChips() { var out = [0, CS.wd(1), CS.wd(2), CS.wd(3)]; if (Q && Q.day != null && out.indexOf(Q.day) < 0) out.push(Q.day); return out.filter(function (d, i) { return out.indexOf(d) === i; }); }
     function dayLbl(d) { return d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : CS.fmtDay(d); }
-    function payOf(c) { return c && /card/i.test(c.terms || '') ? 'link' : 'account'; }
+    function payOf(c) { return c && !/card/i.test(c.terms || '') ? 'account' : 'link'; }
+    function me() { return CS.meId(); }
 
-    /* ---------- search ---------- */
+    /* ---------- search: a customer, contact, phone or one of their site postcodes ---------- */
     function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }
     function matches(text) {
       var t = norm(text); if (!t) return [];
@@ -75,150 +128,577 @@
       }).sort(function (a, b) { return a.score - b.score || a.c.name.localeCompare(b.c.name); }).slice(0, 6);
     }
 
-    /* ---------- drawing ---------- */
+    /* ---------- the postcode finds the road (postcodes.io for the place, OpenStreetMap for the road) ---------- */
+    var PCC = {};
+    function pcKey(v) { return fullPc(v).replace(/\s/g, ''); }
+    function addrSt() {
+      var k = pcKey(pcOf()), x = k && PCC[k]; if (!x || onSite()) return '';
+      if (x.st === 'busy') return '<span class="xwspin" aria-hidden="true"></span>Finding the road...';
+      if (x.st === 'ok') return ic('check') + 'Found from the postcode';
+      return '<span class="xwpcbad">Address not found. Type it in.</span>';
+    }
+    function paintAddrSt() { var s = $('#qoAddrSt'); if (s) s.innerHTML = addrSt(); }
+    function addrFill(k) {
+      var x = PCC[k]; if (!Q || !x || pcKey(pcOf()) !== k || onSite()) return;
+      if (x.st === 'ok') {
+        if (!tx(Q.addr) || Q.addr === Q.addrAuto) { Q.addr = x.road; Q.addrAuto = x.road; var a = $('#qoAddr'); if (a && a.value !== x.road) a.value = x.road; }
+        if (x.town && (!tx(Q.town) || Q.town === Q.townAuto)) { Q.town = x.town; Q.townAuto = x.town; var t = $('#qoTown'); if (t && t.value !== x.town) t.value = x.town; }
+        paintQuote();
+      }
+      paintAddrSt(); persist();
+    }
+    function getJ(u) {
+      var ac = window.AbortController ? new AbortController() : null, tm = setTimeout(function () { if (ac) ac.abort(); }, 7000);
+      return fetch(u, ac ? { signal: ac.signal } : undefined).then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }, function (e) { clearTimeout(tm); throw e; });
+    }
+    function addrLook() {
+      var k = pcKey(pcOf()); if (!k || onSite()) { paintAddrSt(); return; }
+      if (PCC[k]) { if (PCC[k].st === 'busy') paintAddrSt(); else addrFill(k); return; }
+      var x = PCC[k] = { st: 'busy' }, town0 = ''; paintAddrSt();
+      try {
+        getJ('https://api.postcodes.io/postcodes/' + encodeURIComponent(k)).then(function (j) {
+          var r = j && j.result; if (!r || r.latitude == null || r.longitude == null) throw new Error('no result');
+          town0 = r.admin_district || r.parish || '';
+          return getJ('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + r.latitude + '&lon=' + r.longitude + '&zoom=17');
+        }).then(function (n) {
+          var a = (n && n.address) || {}; if (!a.road) throw new Error('no road');
+          x.st = 'ok'; x.road = a.road; x.town = a.town || a.village || a.city || town0; addrFill(k);
+        }).catch(function () { x.st = 'fail'; addrFill(k); });
+      } catch (e) { x.st = 'fail'; addrFill(k); }
+    }
+
+    /* ---------- opening ---------- */
+    function blank() {
+      return { text: '', hits: [], hi: 0, drop: false, cust: '', site: 'other', pc: '', house: '', addr: '', town: '', item: null, sup: null,
+        name: '', phone: '', contact: 'same', cname: '', cphone: '', day: nextDay(), time: 'Any time', pay: 'link', repeat: false, mode: 'book', qsell: null, quote: null, kind: 'order' };
+    }
     function open(pre) {
-      Q = { text: '', hits: [], hi: 0, cust: '', site: 0, item: null, day: nextDay(), time: 'Any time', sup: null, repeat: false, pc: '', phone: '', name: '' };
-      document.getElementById('layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal wide qo" role="dialog" aria-label="New order"><div class="mhd"><h2>New order</h2><span class="qo-kbd">Type, Enter, Enter</span><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div>' +
-        '<div class="mbd"><div class="qo-s">' + ic('search') + '<input id="qoQ" autocomplete="off" spellcheck="false" placeholder="Customer, contact, phone or postcode" aria-label="Find the customer"></div><div id="qoB"></div></div>' +
+      Q = blank();
+      var isQ = !!(pre && pre.kind === 'quote'); if (isQ) { Q.kind = 'quote'; Q.mode = 'quote'; }
+      var ttl = isQ ? 'New quote' : 'New order';
+      document.getElementById('layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal wide qo' + (isQ ? ' qo-isq' : '') + '" role="dialog" aria-label="' + ttl + '"><div class="mhd"><h2>' + ttl + '</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div>' +
+        '<div class="mbd"><div class="qo-st qo-st1"><div class="qo-h"><i>1</i>Postcode of the job</div><div class="qo-s">' + ic('map-pin') + '<input id="qoQ" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="Postcode of the job, or a customer you know" aria-label="Postcode of the job, or a customer you know"></div><div id="qoD"></div></div><div id="qoB"></div></div>' +
         '<div class="mft" id="qoF"></div></div>';
       var inp = $('#qoQ');
-      inp.addEventListener('input', function () { arm(); Q.text = inp.value; if (Q.cust && Q.text) { Q.cust = ''; Q.item = null; } Q.hits = matches(Q.text); Q.hi = 0; draw(); });
+      inp.addEventListener('input', function () { arm(); typed(inp.value); });
       inp.addEventListener('keydown', key);
+      var md = document.querySelector('#layer .modal.qo');
+      wire(md);
       if (pre && pre.cust && CS.cust(pre.cust)) pickCust(pre.cust, 0); else draw();
+      /* a quote started from the price book or Ask: the area and the size are already in */
+      if (pre && (pre.svc || pre.pc)) {
+        if (pre.svc === 'skip') Q.item = withMat({ svc: 'skip', size: Number(pre.size) || 8, qty: 1 });
+        else if (pre.svc === 'grab' || pre.svc === 'muck') Q.item = withMat({ svc: 'grab', qty: 1 });
+        else if (pre.svc === 'aggregates') Q.item = freshItem('agg');
+        if (pre.pc) { inp.value = pre.pc; typed(pre.pc); Q.drop = false; paintDrop(); }
+        draw();
+      }
       window.ECOSW.start(); Q.armed = !(pre && pre.cust);
-      setTimeout(function () { var i = $('#qoQ'); if (i) i.focus(); }, 30);
+      inp.focus();
     }
     /* the clock starts at the first key or tap, so talking over an open screen never counts */
     function arm() { if (Q && Q.armed) { Q.armed = false; window.ECOSW.start(); } }
+    /* typing in the first box: a postcode goes straight in as the job's postcode, anything else searches the customers */
+    function typed(v) {
+      if (!Q) return;
+      Q.text = v; Q.drop = !!tx(v);
+      var fp = fullPc(v), c = known(), had = fullPc(pcOf());
+      if (fp) {
+        if (c) { var at = -1; c.sites.forEach(function (s, i) { if (fullPc(s.pc) === fp) at = i; }); if (at >= 0) { Q.site = at; Q.drop = false; } else { Q.site = 'other'; Q.pc = fp; } }
+        else Q.pc = fp;
+        Q.sup = null; if (had && had !== fp) Q.qsell = null;   /* a quote with no postcode yet keeps its quoted price */
+      } else if (!onSite()) Q.pc = '';
+      Q.hits = matches(v);
+      var exact = fp ? Q.hits.map(function (x) { return fullPc(x.c.sites[x.site].pc); }).indexOf(fp) : -1;
+      Q.hi = fp ? (exact >= 0 && Q.cust !== 'new' ? exact : Q.hits.length) : 0;   /* a caller already named as new keeps their job */
+      if (fp && exact > 0 && Q.cust !== 'new') { var e = Q.hits.splice(exact, 1)[0]; Q.hits.unshift(e); Q.hi = 0; }
+            paintDrop(); paintAddr(); paintQuote(); addrLook();
+    }
     function key(e) {
       if (!Q) return;
-      if (e.key === 'ArrowDown' && Q.hits.length) { e.preventDefault(); Q.hi = Math.min(Q.hits.length, Q.hi + 1); draw(); return; }
-      if (e.key === 'ArrowUp' && Q.hits.length) { e.preventDefault(); Q.hi = Math.max(0, Q.hi - 1); draw(); return; }
+      if (e.key === 'ArrowDown' && Q.drop && Q.hits.length) { e.preventDefault(); Q.hi = Math.min(Q.hits.length, Q.hi + 1); paintDrop(); return; }
+      if (e.key === 'ArrowUp' && Q.drop && Q.hits.length) { e.preventDefault(); Q.hi = Math.max(0, Q.hi - 1); paintDrop(); return; }
       if (e.key !== 'Enter') return;
-      e.preventDefault();
-      if (!Q.cust && Q.text.trim()) {
-        if (Q.hi < Q.hits.length) pickCust(Q.hits[Q.hi].c.id, Q.hits[Q.hi].site);
-        else if (Q.text.trim().length >= 2) newCust();
+      e.preventDefault(); e.stopPropagation();
+      var t = tx(Q.text);
+      if (Q.drop && t) {
+        if (Q.hi < Q.hits.length) { pickCust(Q.hits[Q.hi].c.id, Q.hits[Q.hi].site); return; }
+        if (fullPc(t)) { pcIn(); return; }
+        if (pcLike(t)) { go('#qoQ'); note('Put the full postcode in, all of it, for example L37 4HN.'); return; }
+        if (t.length >= 2) { newCust(); return; }
         return;
       }
-      if (Q.cust) place();
+      enter();
+    }
+    /* the postcode is in: on to the address */
+    function pcIn() {
+      Q.drop = false; Q.text = fullPc(Q.text) || Q.text; var i = $('#qoQ'); if (i) i.value = Q.text;
+      draw(); addrLook();
+      if (!onSite()) go('#qoHouse', true); else enter();
     }
     function pickCust(id, site) {
-      var c = CS.cust(id), H = history(id); Q.cust = id; Q.text = ''; Q.hits = []; Q.hi = 0; Q.hist = H; Q.sup = null;
-      var i = $('#qoQ'); if (i) { i.value = ''; i.placeholder = 'Change customer: type another name'; }
-      if (H.last) { Q.item = jobItem(H.last); Q.site = H.last.site != null && c.sites[H.last.site] ? H.last.site : site; Q.time = H.last.eta || 'Any time'; Q.repeat = true; }
+      var c = CS.cust(id), H = history(id); Q.cust = id; Q.hits = []; Q.hi = 0; Q.hist = H; Q.sup = null; Q.drop = false; Q.qsell = null; Q.mode = Q.kind === 'quote' ? 'quote' : 'book';
+      Q.contact = 'same'; Q.cname = ''; Q.cphone = ''; Q.pay = payOf(c); Q.name = ''; Q.phone = '';
+      if (H.last) { Q.item = withMat(jobItem(H.last)); Q.site = H.last.site != null && c.sites[H.last.site] ? H.last.site : site; Q.time = H.last.eta || 'Any time'; Q.repeat = true; }
       else if (H.usual.length) { Q.item = H.usual[0].it; Q.site = site; Q.repeat = false; }
-      else { Q.item = NEWSVC[0]; Q.site = site; Q.repeat = false; }
+      else { Q.item = null; Q.site = site; Q.repeat = false; }
       if (site && c.sites[site]) Q.site = site;
+      if (!c.sites[Q.site]) Q.site = 0;
+      Q.text = c.sites[Q.site] ? c.sites[Q.site].pc : ''; Q.pc = '';
       Q.day = nextDay(); draw();
-      setTimeout(function () { var x = $('#qoQ'); if (x) x.focus(); }, 0);
+      var x = $('#qoQ'); if (x) { x.value = Q.text; x.focus(); }
     }
+    /* someone the system does not know yet: the name (or phone number) typed in goes on the customer, never the postcode */
     function newCust() {
-      Q.cust = 'new'; Q.name = Q.text.trim(); Q.text = ''; Q.hits = []; Q.item = NEWSVC[0]; Q.repeat = false; Q.day = nextDay(); Q.time = 'Any time';
-      var i = $('#qoQ'); if (i) { i.value = ''; i.placeholder = 'Change customer: type another name'; }
-      draw(); setTimeout(function () { var p = $('#qoPc'); if (p) p.focus(); }, 0);
+      var t = tx(Q.text), ph = phoneLike(t), c = known(), s = onSite();
+      if (s) { Q.pc = fullPc(s.pc); Q.addr = s.name; }
+      Q.cust = 'new'; Q.site = 'other'; Q.hist = null; Q.repeat = false; Q.drop = false; Q.hits = [];
+      if (c) { Q.item = Q.item; Q.contact = 'same'; }
+      if (ph) Q.phone = ph; else Q.name = t;
+      Q.text = Q.pc || ''; Q.pay = 'link';
+      var i = $('#qoQ'); if (i) i.value = Q.text;
+      draw(); if (!Q.pc) go('#qoQ', true); else enter();
     }
     function pk(act, v, on, label, x) { return '<button type="button" class="pk' + (on ? ' on' : '') + '" data-act="' + act + '" data-v="' + h(v) + '"' + (x || '') + '>' + label + '</button>'; }
     /* a half-done order survives a reload */
     function persist() { try { if (Q) sessionStorage.setItem('eco-qo', JSON.stringify({ at: Date.now(), q: Q })); else sessionStorage.removeItem('eco-qo'); } catch (e) {} }
+
+    /* ---------- drawing ---------- */
+    function step(n, title, body, cls, id) { return '<section class="qo-st' + (cls ? ' ' + cls : '') + '"' + (id ? ' id="' + id + '"' : '') + '><div class="qo-h"><i>' + n + '</i>' + title + '</div>' + body + '</section>'; }
+    function paintDrop() {
+      var d = $('#qoD'); if (!d || !Q) return;
+      var t = tx(Q.text), c = known();
+      if (!Q.drop || !t) {
+        d.innerHTML = !t && !Q.cust ? '<div class="qo-rec"><small>Or a customer you know</small><div class="chips">' + recentCust().map(function (x) { return '<button type="button" class="pk" data-act="qoPick" data-id="' + x.id + '" data-site="0">' + h(x.name) + '</button>'; }).join('') + '</div></div>' : '';
+        return;
+      }
+      var list = Q.hits.map(function (x, i) {
+        var cc = x.c, s = cc.sites[x.site] || cc.sites[0];
+        return '<button type="button" class="qo-hit' + (i === Q.hi ? ' on' : '') + '" data-act="qoPick" data-id="' + cc.id + '" data-site="' + x.site + '"><b>' + h(cc.name) + '</b><small>' + h(cc.contact) + ' · ' + h(s.name) + ', ' + h(s.pc) + '</small>' + (i === Q.hi ? '<kbd>Enter</kbd>' : '') + '</button>';
+      }).join('');
+      var on = Q.hi >= Q.hits.length, fp = fullPc(t), pl = pcLike(t), ph = phoneLike(t), b, sm;
+      if (fp) { b = (c ? 'New address for ' + h(c.name) + ' at ' : 'New job at ') + h(fp); sm = 'Next, the full address'; }
+      else if (pl) { b = 'Postcode ' + h(pl) + '...'; sm = 'Put the full postcode in'; }
+      else if (ph) { b = 'New customer on ' + h(ph); sm = 'Their number goes on the customer. Next, the postcode of the job'; }
+      else { b = 'New customer: ' + h(t); sm = 'Their name goes on the customer. Next, the postcode of the job'; }
+      var nw = t.length >= 2 ? '<button type="button" class="qo-hit qo-new' + (on ? ' on' : '') + '" data-act="qoNew">' + ic(fp || pl ? 'map-pin' : 'plus') + '<b>' + b + '</b><small>' + sm + '</small>' + (on && !(pl && !fp) ? '<kbd>Enter</kbd>' : '') + '</button>' : '';
+      d.innerHTML = '<div class="qo-hits">' + list + nw + '</div>';
+    }
     function draw() {
       var b = $('#qoB'), f = $('#qoF'); if (!b || !Q) { persist(); return; }
       setTimeout(persist, 0);
-      if (!Q.cust) {
-        var list = Q.hits.map(function (x, i) {
-          var c = x.c, s = c.sites[x.site] || c.sites[0];
-          return '<button type="button" class="qo-hit' + (i === Q.hi ? ' on' : '') + '" data-act="qoPick" data-id="' + c.id + '" data-site="' + x.site + '"><b>' + h(c.name) + '</b><small>' + h(c.contact) + ' · ' + h(s.name) + ', ' + h(s.pc) + '</small>' + (i === Q.hi ? '<kbd>Enter</kbd>' : '') + '</button>';
-        }).join('');
-        var nw = Q.text.trim().length >= 2 ? '<button type="button" class="qo-hit qo-new' + (Q.hi >= Q.hits.length ? ' on' : '') + '" data-act="qoNew">' + ic('plus') + '<b>New customer: ' + h(Q.text.trim()) + '</b><small>Name, postcode, phone and what they want</small>' + (Q.hi >= Q.hits.length ? '<kbd>Enter</kbd>' : '') + '</button>' : '';
-        var recent = !Q.text.trim() ? '<div class="qo-rec"><small>Recent customers</small><div class="chips">' + recentCust().map(function (c) { return '<button type="button" class="pk" data-act="qoPick" data-id="' + c.id + '" data-site="0">' + h(c.name) + '</button>'; }).join('') + '</div></div>' : '';
-        b.innerHTML = '<div class="qo-hits">' + list + nw + '</div>' + recent;
-        f.innerHTML = '<button class="btn" data-act="qoFull">' + ic('file-text') + 'Full order form</button><span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn pri lg" disabled>Place order</button>';
-        return;
-      }
-      var r = calc(), c = Q.cust === 'new' ? null : CS.cust(Q.cust), H = Q.hist || { usual: [] }, stop = c && c.stop;
-      var head = c ? '<div class="qo-who"><div><b>' + h(c.name) + '</b><small>' + h(c.contact) + ' · ' + h(c.phone) + ' · ' + h(c.terms) + '</small></div>' +
-          (c.sites.length ? '<div class="chips">' + c.sites.map(function (s, i) { return pk('qoSite', i, Q.site === i, h(s.name) + ' <i>' + h(s.pc) + '</i>'); }).join('') + '</div>' : '') + '</div>'
-        : '<div class="qo-who qo-nw"><div class="qo-f"><label for="qoName">Customer</label><input id="qoName" value="' + h(Q.name) + '" autocomplete="off"></div><div class="qo-f"><label for="qoPc">Site postcode</label><input id="qoPc" value="' + h(Q.pc) + '" placeholder="For example L37 2EF" autocomplete="off"></div><div class="qo-f"><label for="qoPh">Phone</label><input id="qoPh" value="' + h(Q.phone) + '" inputmode="tel" placeholder="07..." autocomplete="off"></div></div>';
-      var last = H.last, rep = '';
-      if (last) {
+      paintDrop();
+      var c = known(), H = Q.hist || { usual: [] }, last = H.last, top = '';
+      if (Q.quote) {
+        var qq = CS.quote(Q.quote);
+        top = '<div class="note qo-fromq">' + ic('file-text') + '<span><b>From quote ' + h(Q.quote) + (Q.qsell != null ? ', ' + money(Q.qsell) + ' as quoted.' : '.') + '</b> Everything from the quote is filled in. Check the day and press Place order.' + (qq && Q.qsell == null ? ' The price has changed from the quote (' + money(qq.sell) + ') because the job changed.' : '') + '</span></div>';
+      } else if (c && last) {
         var ls = CS.jobSite(last), on = Q.repeat;
-        rep = '<button type="button" class="qo-rep' + (on ? ' on' : '') + '" data-act="qoRepeat">' + ic('refresh') + '<span><small>Repeat last order</small><b>' + h(itemTxt(jobItem(last))) + '</b><em>' + h(ls.name) + ', ' + h(ls.pc) + ' · last one ' + (last.day > 0 ? 'booked for ' : '') + h(/^(Today|Tomorrow)$/.test(CS.fmtDay(last.day)) ? CS.fmtDay(last.day).toLowerCase() : CS.fmtDay(last.day)) + ' with ' + h((CS.sup(last.sup) || {}).name || '') + '</em></span>' + (on ? '<kbd>Enter places it</kbd>' : '') + '</button>';
+        top = '<button type="button" class="qo-rep' + (on ? ' on' : '') + '" data-act="qoRepeat">' + ic('refresh') + '<span><small>Repeat last order for ' + h(c.name) + '</small><b>' + h(itemTxt(withMat(jobItem(last)))) + '</b><em>' + h(ls.name) + ', ' + h(ls.pc) + ' · last one ' + (last.day > 0 ? 'booked for ' : '') + h(/^(Today|Tomorrow)$/.test(CS.fmtDay(last.day)) ? CS.fmtDay(last.day).toLowerCase() : CS.fmtDay(last.day)) + ' with ' + h((CS.sup(last.sup) || {}).name || '') + '</em></span>' + (on ? '<kbd>Enter places it</kbd>' : '') + '</button>';
       }
-      var chips = (c ? H.usual.map(function (u) { return u.it; }) : NEWSVC).filter(function (it, i, a) { return a.map(itemKey).indexOf(itemKey(it)) === i; });
-      var usual = '<div class="qo-sec"><small>' + (c ? 'Their usual' : 'What they want') + '</small><div class="chips">' + chips.map(function (it) { return pk('qoItem', itemKey(it), !Q.repeat && Q.item && itemKey(Q.item) === itemKey(it), h(itemTxt(it)), ' data-it="' + h(JSON.stringify(it)) + '"'); }).join('') + '</div></div>';
-      var when = '<div class="qo-sec qo-when"><div><small>Day</small><div class="chips">' + dayChips().map(function (d) { return pk('qoDay', d, Q.day === d, dayLbl(d)); }).join('') + '</div></div>' +
-        '<div><small>Time on site</small><div class="chips">' + TIMES.concat(TIMES.indexOf(Q.time) < 0 ? [Q.time] : []).map(function (t) { return pk('qoTime', t, Q.time === t, h(t)); }).join('') + '</div></div></div>';
-      var right;
-      if (stop) right = '<div class="xwstop">' + ic('lock') + '<span><b>On stop. Speak to the accounts team.</b><small>Prices are hidden while this customer is on stop.</small></span></div>';
-      else if (!r || !r.pc || r.pc.replace(/\s/g, '').length < 5) right = '<div class="note">' + ic('map-pin') + '<span>Put the site postcode in and the best partner and price show here.</span></div>';
-      else if (!r.pick) right = '<div class="note">' + ic('alert') + '<span>No partner on file covers ' + h(CS.outward(r.pc)) + ' for this yet. Use Search for suppliers, or the full order form.</span></div>';
-      else {
-        var cr = c ? CS.credit(c.id, r.sell) : null;
-        right = '<div class="qo-sup"><small>Partner</small>' + r.ranked.slice(0, 3).map(function (x, i) {
+      b.innerHTML = top + '<div class="qo-grid"><div class="qo-l">' + step(2, 'Full address', '<div id="qoAd">' + addrHtml() + '</div>') + whatHtml() + '</div>' +
+        '<div class="qo-r">' + step(4, Q.kind === 'quote' ? 'The price' : 'The quote', '<div id="qoQt">' + quoteHtml() + '</div>', 'qo-st4') + custHtml() + whenHtml() + (Q.kind === 'quote' ? '' : payHtml()) + '</div></div>';
+      f.innerHTML = footHtml();
+    }
+    function paintAddr() { var a = $('#qoAd'); if (!a || !Q) return; var keep = document.activeElement && a.contains(document.activeElement) ? document.activeElement.id : ''; if (keep) return; a.innerHTML = addrHtml(); }
+    /* 2. the full address: a known customer's own sites, or the house, street and town (found from the postcode) */
+    function addrHtml() {
+      var c = known(), s = onSite(), pc = fullPc(pcOf());
+      var sites = c ? '<div class="chips qo-sites">' + c.sites.map(function (x, i) { return pk('qoSite', i, Q.site === i, h(x.name) + ' <i>' + h(x.pc) + '</i>'); }).join('') + pk('qoSite', 'other', !s, ic('plus') + 'New address') + '</div>' : '';
+      if (s) return sites + '<p class="qo-hint qo-adl">' + ic('map-pin') + h(s.name) + ', ' + h(s.pc) + '</p>';
+      return sites + '<div class="qo-adr"><div class="qo-f qo-fh"><label for="qoHouse">House or unit</label><input id="qoHouse" value="' + h(Q.house) + '" placeholder="15, or Unit 4" autocomplete="off"></div>' +
+        '<div class="qo-f"><label for="qoAddr">Street</label><input id="qoAddr" value="' + h(Q.addr) + '" placeholder="' + (pc ? 'Found from the postcode' : 'Postcode first') + '" autocomplete="off"></div>' +
+        '<div class="qo-f"><label for="qoTown">Town</label><input id="qoTown" value="' + h(Q.town) + '" placeholder="' + (pc ? 'Found from the postcode' : '') + '" autocomplete="off"></div></div>' +
+        '<div class="qo-adst" id="qoAddrSt" aria-live="polite">' + addrSt() + '</div>';
+    }
+    /* 3. What they want: Skip, Grab lorry, Aggregates or RoRo, then that service's own options */
+    function orow(lbl, inner, cls) { return '<div class="qo-o' + (cls ? ' ' + cls : '') + '"><label>' + lbl + '</label><div class="chips">' + inner + '</div></div>'; }
+    function numBox(lbl) {
+      var it = Q.item;
+      return '<span class="qo-num"><button type="button" class="pk" data-act="qoNum" data-v="-1" aria-label="One less"' + ((it.qty || 1) <= 1 ? ' disabled' : '') + '>&minus;</button><input id="qoN" inputmode="numeric" autocomplete="off" value="' + h(it.qty || 1) + '" aria-label="' + h(lbl) + '"><button type="button" class="pk" data-act="qoNum" data-v="1" aria-label="One more">+</button></span>';
+    }
+    function whatHtml() {
+      var it = Q.item, k = kindOf(it), list = KINDS.slice(), c = known(), H = Q.hist || { usual: [] };
+      if (it && !KINDS.some(function (x) { return x[0] === k; })) { var sv = CS.svc(it.svc); list.push([k, sv.short, sv.icon]); }
+      var chips = c ? H.usual.map(function (u) { return u.it; }).filter(function (x, i, a) { return a.map(itemKey).indexOf(itemKey(x)) === i; }) : [];
+      var usual = chips.length ? '<div class="qo-usual"><small>Their usual</small><div class="chips">' + chips.map(function (x) { return pk('qoItem', itemKey(x), !Q.repeat && Q.item && itemKey(Q.item) === itemKey(x), h(itemTxt(x)), ' data-it="' + h(JSON.stringify(x)) + '"'); }).join('') + '</div></div>' : '';
+      var tabs = '<div class="qo-svcs" role="group" aria-label="Service">' + list.map(function (x) {
+        return '<button type="button" class="qo-svc' + (k === x[0] ? ' on' : '') + '" data-act="qoSvc" data-v="' + x[0] + '" aria-pressed="' + (k === x[0]) + '">' + ic(x[2]) + '<span>' + h(x[1]) + '</span></button>';
+      }).join('') + '</div>';
+      var o = '';
+      if (k === 'skip' || k === 'roro') {
+        o = orow('Size', (k === 'skip' ? SKIPS : ROROS).map(function (z) { return pk('qoSize', z, it.size === z, z + ' yard'); }).join('')) +
+          orow(k === 'skip' ? 'Waste type' : 'Material', MATS.map(function (m) { return pk('qoMat', m, !it.matO && it.mat === m, h(m)); }).join('') + otherChip(it)) + otherBox(it) +
+          '<div class="qo-o qo-o2"><div><label for="qoN">How many</label>' + numBox('How many') + '</div></div>';
+        if (k === 'skip' && it.size > 8 && HEAVY.test(it.mat || '')) o += '<div class="note xwheavy qo-heavy" role="alert">' + ic('alert') + '<span><b>Too heavy to lift.</b> A ' + it.size + ' yard skip full of ' + h(it.mat.toLowerCase()) + ' is over the lorry\'s lifting weight. Suggest an 8 yard or smaller, or a grab.</span></div>';
+      } else if (k === 'grab') {
+        o = orow('Material', GRABMATS.map(function (m) { return pk('qoMat', m, !it.matO && it.mat === m, h(m)); }).join('') + otherChip(it)) + otherBox(it) +
+          '<div class="qo-o qo-o2"><div><label for="qoN">How many loads</label>' + numBox('How many loads') + '</div><div><label>Load</label><div class="chips">' + pk('qoHalf', '0', !it.half, 'Full load') + pk('qoHalf', '1', !!it.half, 'Half load') + '</div></div></div>';
+      } else if (k === 'agg') {
+        var other = it.prod === 'other';
+        o = orow('Material', Object.keys(CS.AGG).map(function (p) { return pk('qoProd', p, it.prod === p, h(CS.AGG[p][0])); }).join('') + pk('qoProd', 'other', other, ic('pencil') + 'Other')) +
+          (other ? '<div class="qo-o qo-oth"><input id="qoAgg" list="qoAggL" value="' + h(it.pname || '') + '" placeholder="Type your own, for example 10mm limestone" autocomplete="off" aria-label="Type the material"><datalist id="qoAggL">' + Object.keys(CS.AGG).map(function (p) { return '<option value="' + h(CS.AGG[p][0]) + '">'; }).join('') + '</datalist></div>' : '') +
+          '<div class="qo-o qo-o2"><div><label for="qoN">Quantity</label>' + numBox('Quantity') + '</div><div><label>In</label><div class="chips">' + UNITS.map(function (u) { return pk('qoUnit', u[0], (it.aform || 'loose') === u[0], u[1]); }).join('') + '</div></div></div>';
+      } else if (it && /muck/.test(it.svc)) {
+        o = '<div class="qo-o"><label for="qoN">How many loads</label>' + numBox('How many loads') + '</div>';
+      } else if (it) o = '<p class="qo-hint">' + h(itemTxt(it)) + '. Change it on the full order form.</p>';
+      return step(3, 'What they want', usual + tabs + (it ? '<div class="qo-opts">' + o + '</div>' : '<p class="qo-hint">Pick the service and its options open up.</p>'), 'qo-what');
+    }
+    /* every material list ends in Other: they type their own */
+    function otherChip(it) { return pk('qoMatO', '1', !!it.matO, ic('pencil') + 'Other'); }
+    function otherBox(it) { return it.matO ? '<div class="qo-o qo-oth"><input id="qoMatO" value="' + h(it.mat || '') + '" placeholder="Type your own, for example tyres or old carpet" autocomplete="off" aria-label="Type the material"></div>' : ''; }
+    function unitWord(it, n) {
+      if (it.svc === 'aggregates') return it.aform === 'tonnes' ? (n > 1 ? 'tonnes' : 'tonne') : it.aform === 'bags' ? (n > 1 ? 'bulk bags' : 'bulk bag') : (n > 1 ? 'loads' : 'load');
+      if (/grab|muck/.test(it.svc)) return (it.half ? 'half ' : '') + (n > 1 ? 'loads' : 'load');
+      return it.size >= 20 ? (n > 1 ? 'RoRos' : 'RoRo') : (n > 1 ? 'skips' : 'skip');
+    }
+    /* 4. the quote: partner, price, gross profit, then Save as a quote or carry on to book */
+    function quoteHtml() {
+      var r = calc(), c = known(), stop = c && c.stop, it = Q.item;
+      if (stop) return '<div class="xwstop">' + ic('lock') + '<span><b>On stop. Speak to the accounts team.</b><small>Prices are hidden while this customer is on stop.</small></span></div>';
+      if (!it) return '<div class="note">' + ic('list') + '<span>Pick what they want and the best partner and price show here.</span></div>';
+      if ((it.svc === 'aggregates' && it.prod === 'other' && !tx(it.pname)) || (it.matO && !tx(it.mat))) return '<div class="note">' + ic('pencil') + '<span>Type the material and the price shows here.</span></div>';
+      if (!r || !r.pc || r.pc.replace(/\s/g, '').length < 5) return '<div class="note">' + ic('map-pin') + '<span>Put the postcode of the job in and the best partner and price show here.</span></div>';
+      if (!r.pick) return '<div class="note">' + ic('alert') + '<span>No partner on file covers ' + h(CS.outward(r.pc)) + ' for ' + h(itemTxt(it).toLowerCase()) + ' yet.</span></div><button type="button" class="btn pri qo-find" data-act="qoFind">' + ic('search') + 'Find a partner for ' + h(CS.outward(r.pc)) + '</button>';
+      var cr = c ? CS.credit(c.id, r.sell) : null, n = Number(it.qty) || 1, ro = r.ro;
+      var each = n > 1 ? '<p class="qo-each">' + n + ' ' + unitWord(it, n) + ' at ' + money(r.sell / n) + ' each</p>' : '';
+      /* a RoRo: the flat rate includes the tonnage, then a rate per tonne over it, for the customer and the partner */
+      var roro = ro ? '<div class="qo-roro"><p><b>' + money(r.sell / n) + ' + VAT ' + (n > 1 ? 'each, ' : '') + 'includes ' + ro.allow + ' tonnes.</b> Over ' + ro.allow + ' tonnes: ' + money(ro.sell) + ' a tonne + VAT (partner ' + money(ro.cost) + ').</p>' +
+        '<p class="qo-gp">' + ic('trending-up') + '<span>Gross profit on this job: <b>' + money(r.margin) + '</b> on the flat rate, plus <b>' + money(ro.made) + '</b> made per tonne over ' + ro.allow + ' tonnes.</span></p></div>' : '';
+      return '<div class="qo-sup"><small>Partner</small>' + r.ranked.slice(0, 3).map(function (x, i) {
           return '<button type="button" class="qo-p' + (x.sup.id === r.pick.sup.id ? ' on' : '') + '" data-act="qoSup" data-v="' + x.sup.id + '"><b>' + h(x.sup.name) + (i === 0 ? ' <span class="tag ok">Best pick</span>' : '') + '</b><small>' + x.sup.onTime + '% on time · ' + (x.sup.rating ? x.sup.rating + ' stars · ' : '') + 'cost ' + money(x.cost) + '</small></button>';
-        }).join('') + '</div>' +
-          '<div class="qo-money"><div><small>Price</small><b>' + money(r.sell) + '</b></div><div><small>Partner</small><b>' + money(r.cost) + '</b></div><div class="m"><small>Margin</small><b>' + money(r.margin) + ' <i>' + String(CS.pct(r.margin, r.sell)).replace(/%$/, '') + '%</i></b></div></div>' +
-          (cr && cr.hold ? '<div class="note" style="background:var(--bad-l)">' + ic('alert') + '<span><b>' + h(c.name) + ' are on hold.</b> ' + h(cr.why) + ' You can still place it, it is your call.</span></div>' : '') +
-          '<p class="qo-auto">' + ic('sparkles') + '<span>Enter books ' + h(r.pick.sup.name) + ', raises the invoice and sends ' + h(c ? c.first : 'the customer') + ' the confirmation' + (c ? ' to ' + h(c.email) : '') + '. ' + (payOf(c) === 'account' ? 'On their account.' : 'With a pay by card link.') + '</span></p>';
+        }).join('') + '</div>' + (window.ECOOB && window.ECOOB.heldNote ? window.ECOOB.heldNote(r.ranked.held, true) : '') +
+        '<div class="qo-money"><div><small>' + (ro ? 'Flat rate' : 'Price') + (Q.qsell != null ? ' as quoted' : '') + '</small><b>' + money(r.sell) + '</b></div><div><small>Partner</small><b>' + money(r.cost) + '</b></div><div class="m"><small>Margin</small><b>' + money(r.margin) + ' <i>' + String(CS.pct(r.margin, r.sell)).replace(/%$/, '') + '%</i></b></div></div>' + each + roro +
+        (it.matO && it.svc === 'grab' ? '<p class="qo-each">' + h(it.mat) + ' is priced at the soil and stones rate. Check it with ' + h(r.pick.sup.name) + ' before it goes.</p>' : '') +
+        (it.prod === 'other' ? '<p class="qo-each">' + h(it.pname) + ' is priced at the Type 1 rate. Check it with ' + h(r.pick.sup.name) + ' before it goes.</p>' : '') +
+        (cr && cr.hold ? '<div class="note" style="background:var(--bad-l)">' + ic('alert') + '<span><b>' + h(c.name) + ' are on hold.</b> ' + h(cr.why) + ' You can still place it, it is your call.</span></div>' : '') +
+        (Q.quote || Q.kind === 'quote' ? '' : '<div class="qo-qa"><button type="button" class="btn" id="qoSaveQ" data-act="qoQuote">' + ic('file-text') + 'Save as a quote</button><button type="button" class="btn pri" id="qoBook" data-act="qoBook">Carry on to book' + ic('arrow-right') + '</button></div>' +
+          '<p class="qo-auto">' + ic('sparkles') + '<span>Save as a quote logs it in Quotes. Nothing is booked and nothing goes to a partner.</span></p>');
+    }
+    /* 5. the customer, and the best number for this job */
+    function custHtml() {
+      var c = known(), body;
+      var qn = Q.mode === 'quote' && !c && Q.kind !== 'quote' ? '<div class="note qo-need">' + ic('file-text') + '<span>Who is the quote for? Their name, and a number to follow it up on. Enter saves the quote.</span></div>' : '';
+      if (c) body = '<div class="qo-who"><div><b>' + h(c.name) + '</b><small>' + h(c.contact) + ' · ' + h(c.phone) + ' · ' + h(c.terms) + '</small></div><button type="button" class="lnk" data-act="qoNotThem">Not them</button></div>';
+      else body = qn + '<div class="qo-nw"><div class="qo-f' + (!tx(Q.name) && (Q.mode === 'quote' || calc() && calc().pick) ? ' need' : '') + '"><label for="qoName">Customer name</label><input id="qoName" value="' + h(Q.name) + '" placeholder="Who is it for? Name or company" autocomplete="off"><div id="qoND"></div></div>' +
+        '<div class="qo-f"><label for="qoPh">Their phone</label><input id="qoPh" value="' + h(Q.phone) + '" inputmode="tel" placeholder="07..." autocomplete="off"></div></div>';
+      var who = c ? c.first : (tx(Q.name) || 'The customer');
+      var sc = '<div class="qo-o qo-sc"><label>Best number for this job</label><div class="chips">' + pk('qoCon', 'same', Q.contact !== 'other', h(who) + (c ? ', ' + h(c.phone) : tx(Q.phone) ? ', ' + h(tx(Q.phone)) : '')) + pk('qoCon', 'other', Q.contact === 'other', 'Someone else on site') + '</div></div>' +
+        (Q.contact === 'other' ? '<div class="qo-nw qo-nw2"><div class="qo-f"><label for="qoCn">Site contact</label><input id="qoCn" value="' + h(Q.cname) + '" placeholder="Their name" autocomplete="off"></div><div class="qo-f"><label for="qoCp">Their number</label><input id="qoCp" value="' + h(Q.cphone) + '" inputmode="tel" placeholder="07..." autocomplete="off"></div></div>' : '');
+      if (Q.kind === 'quote') return step(5, 'Who the quote is for', body, 'qo-st5');
+      return step(5, 'Customer and site contact', body + sc, 'qo-st5');
+    }
+    function whenHtml() {
+      return step(6, Q.kind === 'quote' ? 'When they want it' : 'Day and time', '<div class="qo-when"><div class="chips">' + dayChips().map(function (d) { return pk('qoDay', d, Q.day === d, dayLbl(d)); }).join('') + '</div>' +
+        '<div class="chips">' + TIMES.concat(TIMES.indexOf(Q.time) < 0 ? [Q.time] : []).map(function (t) { return pk('qoTime', t, Q.time === t, h(t)); }).join('') + '</div></div>');
+    }
+    function payHtml() {
+      var c = known(), list = PAYS.filter(function (p) { return p[0] !== 'account' || (c && payOf(c) === 'account'); });
+      if (!list.some(function (p) { return p[0] === Q.pay; })) Q.pay = list[0][0];
+      var say = Q.pay === 'account' ? 'On their ' + h((c && c.terms || '').toLowerCase()) + '. The invoice goes with the confirmation.' : Q.pay === 'link' ? 'The invoice goes with a pay by card link.' : 'Place order opens the card screen. The card is taken, then it books.';
+      return step(7, 'Payment', '<div class="chips">' + list.map(function (p) { return pk('qoPay', p[0], Q.pay === p[0], p[1]); }).join('') + '</div><p class="qo-hint">' + say + '</p><div id="qoBk">' + booksHtml() + '</div>');
+    }
+    /* what Place order does, in one line */
+    function booksHtml() {
+      var r = calc(), c = known(); if (!r || !r.pick || (c && c.stop) || Q.kind === 'quote') return '';
+      var who = c ? c.first : (tx(Q.name) || 'the customer');
+      return '<p class="qo-auto qo-books">' + ic('sparkles') + '<span>Place order books ' + h(CS.itemText(itemOf(Q.item))) + ' with ' + h(r.pick.sup.name) + ', raises the invoice and sends ' + h(who) + ' the confirmation' + (c ? ' to ' + h(c.email) : '') + '.</span></p>';
+    }
+    /* what is still missing, in the order of the call. For a quote the address and phone can wait. */
+    var WORDS = { '#qoQ': 'the postcode of the job', '#qoHouse': 'the address', '#qoAddr': 'the street', '#qoB .qo-svc': 'what they want', '#qoAgg': 'the material', '#qoMatO': 'the material', '#qoName': 'their name', '#qoPh': 'their phone number', '#qoCn': 'the site contact', '#qoCp': 'the site contact\'s number' };
+    function nextNeed(mode) {
+      if (!Q) return null;
+      var c = known(), it = Q.item, r;
+      if (tx(pcOf()).replace(/\s/g, '').length < 5 || !fullPc(pcOf())) return ['#qoQ'];
+      /* a partner needs the street: a house number on its own is not an address */
+      if (mode !== 'quote' && !onSite() && !tx(Q.addr) && !(tx(Q.house) && !/^\d+[a-z]?$/i.test(tx(Q.house)))) return [tx(Q.house) ? '#qoAddr' : '#qoHouse'];
+      if (!it) return ['#qoB .qo-svc'];
+      if (it.prod === 'other' && !tx(it.pname)) return ['#qoAgg'];
+      if (it.matO && !tx(it.mat)) return ['#qoMatO'];
+      if (c && c.stop) return [null, 'on stop'];
+      r = calc(); if (!r || !r.pick) return [null, 'a partner for ' + CS.outward(pcOf())];
+      if (!c && !tx(Q.name)) return ['#qoName'];
+      if (mode !== 'quote' && !c && !tx(Q.phone)) return ['#qoPh'];
+      if (mode !== 'quote' && Q.contact === 'other') { if (!tx(Q.cname)) return ['#qoCn']; if (!tx(Q.cphone)) return ['#qoCp']; }
+      return null;
+    }
+    function footHtml() {
+      if (Q.kind === 'quote') {
+        var nq = nextNeed('quote'), cq = known(), sq = cq && cq.stop;
+        return '<span class="qo-next' + (nq ? '' : ' ok') + '">' + (sq ? 'On stop' : nq ? 'Next: ' + h(nq[1] || WORDS[nq[0]] || '') : 'Ready to save') + '</span><span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn pri lg" id="qoGo" data-act="qoQuote"' + (nq || sq ? ' disabled' : '') + '>' + ic('file-text') + 'Save quote <kbd>Enter</kbd></button>';
       }
-      b.innerHTML = head + '<div class="qo-grid"><div>' + rep + usual + when + '</div><div class="qo-r">' + right + '</div></div>';
-      var ready = r && r.pick && !stop && Q.day != null && (c || (Q.name.trim() && r.pc));
-      f.innerHTML = '<button class="btn" data-act="qoFull">' + ic('file-text') + 'Full order form</button><span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn pri lg" id="qoGo" data-act="qoPlace"' + (ready ? '' : ' disabled') + '>' + ic('send') + 'Place order <kbd>Enter</kbd></button>';
-      if (!c) ['qoName', 'qoPc', 'qoPh'].forEach(function (id) {
-        var el = document.getElementById(id); if (!el || el.__qo) return; el.__qo = true;
-        el.addEventListener('input', function () { if (id === 'qoName') Q.name = el.value; if (id === 'qoPh') Q.phone = el.value; if (id === 'qoPc') { Q.pc = el.value.toUpperCase(); Q.sup = null; redrawKeep(id); } });
-        el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); place(); } });
+      var n = nextNeed('book'), c = known(), stop = c && c.stop;
+      var hint = stop ? 'On stop' : n ? 'Next: ' + h(n[1] || WORDS[n[0]] || '') : 'Ready to book';
+      return '<button class="btn" data-act="qoFull">' + ic('file-text') + 'Full order form</button><span class="qo-next' + (n ? '' : ' ok') + '">' + hint + '</span><span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn pri lg" id="qoGo" data-act="qoPlace"' + (n || stop ? ' disabled' : '') + '>' + ic('send') + 'Place order <kbd>Enter</kbd></button>';
+    }
+    /* price, partner and the buttons follow what is typed without redrawing the box being typed in */
+    function paintQuote() {
+      if (!Q) return;
+      var r = $('#qoQt'), f = $('#qoF'), k = $('#qoBk'); if (r) r.innerHTML = quoteHtml(); if (f) f.innerHTML = footHtml(); if (k) k.innerHTML = booksHtml();
+      var nm = $('#qoName'); if (nm && nm.parentNode) nm.parentNode.classList.toggle('need', !tx(Q.name) && (Q.mode === 'quote' || !!(calc() && calc().pick)));
+      setTimeout(persist, 0);
+    }
+    function note(t) { var d = $('#qoD'); if (d) d.innerHTML = '<p class="qo-hint qo-bad">' + ic('alert') + t + '</p>'; }
+    function setQty(v) { var it = Q.item; if (!it) return; it.qty = Math.max(1, Math.min(maxQty(it), Math.round(Number(v)) || 1)); }
+    /* known customers typed into the name box: tap one to use them */
+    function paintND() {
+      var d = $('#qoND'); if (!d || !Q) return;
+      var t = tx(Q.name), m = t.length >= 3 ? matches(t).slice(0, 3) : [];
+      d.innerHTML = m.length ? '<div class="qo-nd"><small>Already a customer?</small>' + m.map(function (x) { return '<button type="button" class="pk" data-act="qoUse" data-id="' + x.c.id + '">' + h(x.c.name) + '</button>'; }).join('') + '</div>' : '';
+    }
+    /* typing in the boxes inside the order: one listener for them all */
+    function wire(B) {
+      if (!B || B.__qo) return; B.__qo = true;
+      B.addEventListener('input', function (e) {
+        var el = e.target, id = el.id; if (!Q || id === 'qoQ') return; arm();
+        if (id === 'qoName') { Q.name = el.value; paintND(); paintQuote(); }
+        else if (id === 'qoPh') { Q.phone = el.value; paintQuote(); }
+        else if (id === 'qoCn') { Q.cname = el.value; paintQuote(); }
+        else if (id === 'qoCp') { Q.cphone = el.value; paintQuote(); }
+        else if (id === 'qoHouse') { Q.house = el.value; paintQuote(); }
+        else if (id === 'qoAddr') { Q.addr = el.value; paintQuote(); }
+        else if (id === 'qoTown') { Q.town = el.value; persist(); }
+        else if (id === 'qoMatO' && Q.item) { Q.item.mat = el.value; Q.repeat = false; Q.sup = null; Q.qsell = null; paintQuote(); }
+        else if (id === 'qoN' && Q.item) { var d = el.value.replace(/[^\d]/g, ''); if (d !== el.value) el.value = d; if (d) { setQty(d); Q.repeat = false; Q.sup = null; Q.qsell = null; paintQuote(); var mn = document.querySelector('#qoB [data-act="qoNum"][data-v="-1"]'); if (mn) mn.disabled = Q.item.qty <= 1; } }
+        else if (id === 'qoAgg' && Q.item) {
+          var v = el.value, hit = Object.keys(CS.AGG).filter(function (p) { return CS.AGG[p][0].toLowerCase() === v.trim().toLowerCase(); })[0];
+          Q.repeat = false; Q.sup = null; Q.qsell = null;
+          if (hit) { Q.item.prod = hit; delete Q.item.pname; draw(); refocus(); return; }
+          Q.item.pname = v; paintQuote();
+        }
+      });
+      B.addEventListener('change', function (e) {
+        var el = e.target; if (!Q) return;
+        if (el.id === 'qoN' && Q.item) el.value = Q.item.qty || 1;
+      });
+      B.addEventListener('focusin', function (e) {
+        if (!Q || !Q.drop || e.target.id === 'qoQ' || (e.target.closest && e.target.closest('#qoD'))) return;
+        Q.drop = false; paintDrop();
+      });
+      B.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || !Q || e.target.id === 'qoQ') return;
+        if (/^(BUTTON|A|TEXTAREA)$/.test(e.target.tagName)) return;
+        e.preventDefault();
+        enter();
       });
     }
-    /* redraw without losing the caret in the field being typed in */
-    function redrawKeep(id) { var el = document.getElementById(id), pos = el ? el.selectionStart : null; draw(); var n = document.getElementById(id); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } }
+    /* Enter: on to the next thing the call needs, or save the quote, or place the order */
+    function enter() {
+      if (!Q) return;
+      var n = nextNeed(Q.mode);
+      if (n) { if (n[0]) go(n[0]); paintQuote(); return; }
+      if (Q.mode === 'quote') saveQuote(); else place();
+    }
+    function go(sel, quiet) {
+      var x = $(sel); if (!x) return;
+      x.focus(); try { x.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+      if (quiet) return;
+      x.classList.remove('qo-flash'); void x.offsetWidth; x.classList.add('qo-flash');
+    }
     function recentCust() {
       var seen = {}, out = [];
       CS.S.jobs.slice().sort(function (a, b) { return (b.bookedAt || 0) - (a.bookedAt || 0) || b.day - a.day; }).forEach(function (j) { var c = CS.cust(j.cust); if (c && !seen[c.id] && out.length < 5) { seen[c.id] = 1; out.push(c); } });
       return out;
     }
-    function refocus() { setTimeout(function () { var i = Q && Q.cust === 'new' ? null : $('#qoQ'); if (i) i.focus(); }, 0); }
+    /* the cursor goes back at once (a key pressed straight after a tap must not get lost) */
+    function refocus() {
+      if (!Q) return;
+      if (Q.item && Q.item.prod === 'other' && !tx(Q.item.pname)) { var a = $('#qoAgg'); if (a) { a.focus(); return; } }
+      if (Q.item && Q.item.matO && !tx(Q.item.mat)) { var m = $('#qoMatO'); if (m) { m.focus(); return; } }
+      if (onSite()) { var i = $('#qoQ'); if (i) i.focus(); }
+    }
 
     /* ---------- placing: the same engine as the full form ---------- */
     function place() {
-      if (!Q || !Q.cust) return;
-      var r = calc(), c = Q.cust === 'new' ? null : CS.cust(Q.cust);
-      if (c && c.stop) return;
-      if (!r || !r.pick) { var p = $('#qoPc'); if (p) p.focus(); return; }
-      if (!c && !Q.name.trim()) { var n = $('#qoName'); if (n) n.focus(); return; }
-      var it = Q.item, pre = { svc: it.svc, size: it.size || 8, qty: it.qty || '', day: Q.day, time: Q.time, sup: r.pick.sup.id, pay: payOf(c) };
-      ['prod', 'aform', 'mix', 'ctype', 'pump', 'mat'].forEach(function (k) { if (it[k] != null) pre[k] = it[k]; });
+      if (!Q) return;
+      Q.mode = 'book';
+      var n = nextNeed('book'); if (n) { if (n[0]) go(n[0]); paintQuote(); return; }
+      var r = calc(), c = known(), it = Q.item, s = onSite();
+      var pre = { svc: it.svc, size: it.size || 8, qty: it.qty || '', day: Q.day, time: Q.time, sup: r.pick.sup.id, pay: Q.pay };
+      ['prod', 'aform', 'mix', 'ctype', 'pump', 'mat', 'matO', 'half', 'pname'].forEach(function (k) { if (it[k] != null && it[k] !== false) pre[k] = it[k]; });
       if (it.weeks) pre.qty = it.weeks; if (it.panels) pre.qty = it.panels; if (it.hours) pre.qty = it.hours; if (it.m3) pre.qty = it.m3;
-      if (c) { pre.cust = c.id; pre.site = Q.site; pre.cname = c.contact; pre.cphone = c.phone; }
-      else { pre.cust = 'new'; pre.site = 'other'; pre.pc = r.pc.toUpperCase(); pre.newName = Q.name.trim(); pre.cname = Q.name.trim(); pre.cphone = Q.phone; pre.pay = 'link'; }
+      if (Q.qsell != null) pre.sell = Q.qsell;
+      if (Q.quote) pre.quote = Q.quote;
+      var other = Q.contact === 'other', cn = other ? tx(Q.cname) : (c ? c.contact : tx(Q.name)), cp = other ? tx(Q.cphone) : (c ? c.phone : tx(Q.phone));
+      if (!s) { pre.site = 'other'; pre.pc = fullPc(pcOf()); pre.house = tx(Q.house); pre.addr = tx(Q.addr); pre.town = tx(Q.town); }
+      if (c) { pre.cust = c.id; if (s) pre.site = Q.site; }
+      else { pre.cust = 'new'; pre.newName = tx(Q.name); pre.custContact = tx(Q.name); pre.custPhone = tx(Q.phone); }
+      pre.cname = cn; pre.cphone = cp;
       Q = null; persist();
       window.ECOSW.hold = true;
       try { V2.x.order(pre); } finally { window.ECOSW.hold = false; }
       A.ordPlace();
     }
+    /* a won quote: the order that came from it marks it won, and a new caller's lead moves on */
+    var op = A.ordPlace;
+    A.ordPlace = function () {
+      var O = V2.order && V2.order(), qid = O && O.quote, n = CS.S.jobs.length;
+      var out = op.apply(this, arguments);
+      if (CS.S.jobs.length > n) { var jr = CS.S.jobs[CS.S.jobs.length - 1]; if (jr && !jr.roro) { var ro = CS.roro(CS.sup(jr.sup), jr); if (ro) { jr.roro = ro; CS.commit(); } } }
+      if (qid && CS.S.jobs.length > n) {
+        var j = CS.S.jobs[CS.S.jobs.length - 1], q = CS.quote(qid);
+        if (q) {
+          q.status = 'won'; q.job = j.id; q.wonDay = 0;
+          if (q.lead) { var l = CS.lead(q.lead); if (l) { l.stage = 'trial'; l.last = 0; l.lastWhat = 'Quote ' + qid + ' won, ' + j.id + ' booked'; l.next = null; l.nextWhat = ''; } }
+          CS.jobLog(j, 'Booked from quote ' + qid); CS.commit();
+        }
+        O.quote = null;
+      }
+      return out;
+    };
+
+    /* ---------- Save as a quote: logged in Quotes, nothing booked, nothing sent to a partner ---------- */
+    function snapshot(r) {
+      var it = JSON.parse(JSON.stringify(Q.item));
+      return { cust: known() ? Q.cust : 'new', site: onSite() ? Q.site : 'other', pc: fullPc(pcOf()), house: tx(Q.house), addr: tx(Q.addr), town: tx(Q.town), item: it, sup: r.pick.sup.id,
+        name: tx(Q.name), phone: tx(Q.phone), contact: Q.contact, cname: tx(Q.cname), cphone: tx(Q.cphone), time: Q.time, pay: Q.pay };
+    }
+    function saveQuote() {
+      if (!Q) return;
+      Q.mode = 'quote';
+      var n = nextNeed('quote'); if (n) { if (n[0]) { draw(); go(n[0]); } else paintQuote(); return; }
+      var r = calc(), c = known(), it = Q.item, s = onSite(), qid = CS.nextId('quote', 'Q-'), lead = null;
+      var where = s ? s.name : (tx(Q.addr) ? tx(Q.addr) + (tx(Q.town) ? ', ' + tx(Q.town) : '') : '') || CS.outward(pcOf());
+      if (!c) {
+        lead = { id: 'l' + (CS.S.counters.lead++), company: tx(Q.name), contact: tx(Q.name), phone: tx(Q.phone), area: (tx(Q.town) ? tx(Q.town) + ' ' : '') + CS.outward(pcOf()), type: 'General builder', source: 'Phone', stage: 'quoted', value: r.sell, next: 3, nextWhat: 'Follow up ' + qid, last: 0, lastWhat: 'Quote ' + qid + ' given on the phone' };
+        CS.S.leads.unshift(lead);
+      }
+      var q = { id: qid, desc: itemTxt(it) + ', ' + where, sell: r.sell, cost: r.cost, status: 'sent', day: 0, owner: me(), sup: r.pick.sup.id, phone: true, order: snapshot(r) };
+      if (r.ro) q.roro = r.ro;
+      if (Q.kind === 'quote') q.when = dayLbl(Q.day);
+      if (c) q.cust = c.id; else q.lead = lead.id;
+      CS.S.quotes.unshift(q);
+      var who = c ? c.name : tx(Q.name), n = Number(it.qty) || 1;
+      CS.feed('Quote ' + qid + ' added for ' + who + ', ' + money(r.sell), 'file-text'); CS.saved(4); CS.commit();
+      Q = null; persist();
+      document.getElementById('layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-label="Quote added"><div class="mhd"><h2 class="qo-qh">' + ic('circle-check') + 'Quote added</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div>' +
+        '<div class="mbd"><div class="donecard qo-qdone" style="margin:0"><h3>' + ic('file-text') + h(qid) + ' for ' + h(who) + '</h3>' +
+        ['<b>' + h(q.desc) + '</b>, ' + money(r.sell) + ' + VAT' + (r.ro ? ', ' + h(CS.roroWords(r.ro, n)) : '') + ', with ' + h(r.pick.sup.name), 'Logged in Quotes. Nothing is booked and nothing has gone to a partner', 'If there is no answer in 3 days, it asks you to follow it up', 'When they say yes, open the quote and press Place order. Everything carries over'].map(function (x, i) { return '<div class="st" style="animation-delay:' + (i * 0.18) + 's">' + ic('check') + '<span>' + x + '</span></div>'; }).join('') + '</div></div>' +
+        '<div class="mft"><button class="btn" data-act="qoOpenQuotes">' + ic('file-text') + 'Open Quotes</button><span class="sp"></span>' + sendBtns(q) + '<button class="btn pri" data-act="close" id="qoQDone">Done</button></div></div>';
+      var d = $('#qoQDone'); if (d) d.focus();
+      if (UI.ui.view === 'quotes' && UI.render) UI.render();
+    }
+    /* send the quote to the customer: WhatsApp, or email when there is an address */
+    function quoteTo(q) {
+      var c = q.cust ? CS.cust(q.cust) : null, l = q.lead ? CS.lead(q.lead) : null;
+      return { party: c ? { type: 'customer', id: c.id } : { type: 'lead', id: q.lead }, first: c ? c.first : String((l && l.contact) || 'there').split(' ')[0], phone: c ? c.phone : (l && l.phone) || '', email: c ? c.email : (l && l.email) || '' };
+    }
+    function sendBtns(q) {
+      var t = quoteTo(q), b = '';
+      if (t.phone) b += '<button class="btn" data-act="qoSendQ" data-v="wa" data-id="' + h(q.id) + '">' + ic('whatsapp') + 'WhatsApp it</button>';
+      if (t.email) b += '<button class="btn" data-act="qoSendQ" data-v="email" data-id="' + h(q.id) + '">' + ic('mail') + 'Email it</button>';
+      return b;
+    }
+    function quoteWords(q, ch) {
+      var t = quoteTo(q), it = q.order && q.order.item, n = (it && Number(it.qty)) || 1;
+      var what = q.desc + (q.when ? ', ' + q.when.toLowerCase() : '') + ': ' + money(q.sell) + ' + VAT' + (q.roro ? ', ' + CS.roroWords(q.roro, n) : '') + '.';
+      var name = (window.ECOSTAFF && window.ECOSTAFF.first && window.ECOSTAFF.first()) || 'Ben';
+      if (ch === 'email') return 'Hi ' + t.first + ',\n\nThanks for the call. Here is your price:\n\n' + what + '\n\nThat includes delivery, collection and the waste transfer note. The price is held for 14 days. Reply to this email or call 03300 248 680 and it is booked.\n\nCheers,\n' + name + '\nEco-Cycle Waste Management';
+      return 'Hi ' + t.first + ', thanks for the call. ' + what + ' Delivery, collection and the waste transfer note all in. Price held for 14 days. Reply yes and it is booked. Cheers, ' + name;
+    }
+    A.qoSendQ = function (el) {
+      var q = CS.quote(el.dataset.id); if (!q) return; var ch = el.dataset.v === 'email' ? 'email' : 'wa', t = quoteTo(q);
+      var th = CS.threadFor(t.party, ch); if (ch === 'email') th.subject = 'Your quote from Eco-Cycle, ' + q.id;
+      CS.addMsg(th, 'out', quoteWords(q, ch), { by: (window.ECOSTAFF && window.ECOSTAFF.first && window.ECOSTAFF.first()) || 'Ben' });
+      q.sentVia = ch; CS.feed('Quote ' + q.id + ' sent to ' + t.first + (ch === 'email' ? ' by email' : ' on WhatsApp'), 'send'); CS.commit();
+      el.disabled = true; el.innerHTML = ic('check') + (ch === 'email' ? 'Emailed' : 'Sent on WhatsApp');
+    };
+    /* a saved quote back into New order with everything filled in. Older quotes give what their line says. */
+    function fromQuote(qid) {
+      var q = CS.quote(qid); if (!q) return;
+      var o = q.order || guess(q), c = q.cust ? CS.cust(q.cust) : null, l = q.lead ? CS.lead(q.lead) : null;
+      open();
+      if (c) { Q.cust = c.id; Q.hist = history(c.id); Q.pay = payOf(c); } else { Q.cust = 'new'; Q.pay = 'link'; }
+      ['site', 'pc', 'house', 'addr', 'town', 'name', 'phone', 'contact', 'cname', 'cphone', 'time', 'pay'].forEach(function (k) { if (o[k] != null && o[k] !== '') Q[k] = o[k]; });
+      if (!c) { Q.site = 'other'; if (l) { if (!tx(Q.name)) Q.name = l.company; if (!tx(Q.phone)) Q.phone = l.phone || ''; } }
+      if (c && Q.site !== 'other' && !c.sites[Q.site]) Q.site = 0;
+      Q.item = o.item ? withMat(JSON.parse(JSON.stringify(o.item))) : null; Q.sup = o.sup || q.sup || null;
+      Q.qsell = Q.item ? q.sell : null; Q.quote = q.id; Q.day = nextDay(); Q.repeat = false; Q.armed = false;
+      Q.text = pcOf(); var i = $('#qoQ'); if (i) i.value = Q.text;
+      draw(); addrLook();
+      var n = nextNeed('book'); if (n && n[0]) go(n[0], true); else { var g = $('#qoGo'); if (g) g.focus(); }
+    }
+    function guess(q) {
+      var c = q.cust ? CS.cust(q.cust) : null, d = String(q.desc || ''), m, it = null, site = 0;
+      if (c) c.sites.forEach(function (s, i) { var w = String(s.name).split(/[ ,]/)[0]; if (w.length > 3 && d.toLowerCase().indexOf(w.toLowerCase()) >= 0) site = i; });
+      if ((m = /(\d+) x (\d+) yard skips?/i.exec(d))) it = { svc: 'skip', size: +m[2], qty: +m[1] };
+      else if ((m = /(\d+) yard (skip|RoRo)/i.exec(d))) it = { svc: 'skip', size: +m[1], qty: 1 };
+      else if ((m = /muck away, (\d+) loads?/i.exec(d))) it = { svc: 'grab', qty: +m[1] };
+      else if ((m = /grab hire, (\d+) loads?/i.exec(d))) it = { svc: 'grab', qty: +m[1] };
+      return { site: c ? site : 'other', item: it ? withMat(it) : null, sup: q.sup };
+    }
 
     /* ---------- actions ---------- */
     var full = A.newOrder;
     A.newOrderFull = function (el) { Q = null; persist(); return full.apply(this, arguments); };
+    A.desk = function () { try { if (A.closeSide) A.closeSide(); } catch (e) {} open({ kind: 'quote' }); };
+    if (window.ECOQ) window.ECOQ.open = function (pre) { try { if (A.closeSide) A.closeSide(); } catch (e) {} var p = { kind: 'quote' }; if (pre) Object.keys(pre).forEach(function (k) { p[k] = pre[k]; }); open(p); };
     A.newOrder = function (el) { try { if (A.closeSide) A.closeSide(); } catch (e) {} open(el && el.dataset ? { cust: el.dataset.cust } : null); };
     A.qoPick = function (el) { arm(); pickCust(el.dataset.id, Number(el.dataset.site) || 0); };
-    A.qoNew = function () { if (Q && !Q.text.trim()) return; newCust(); };
-    A.qoSite = function (el) { Q.site = Number(el.dataset.v); Q.sup = null; draw(); refocus(); };
-    A.qoRepeat = function () { if (!Q || !Q.hist || !Q.hist.last) return; var l = Q.hist.last, c = CS.cust(Q.cust); Q.item = jobItem(l); Q.repeat = true; Q.time = l.eta || Q.time; if (c && c.sites[l.site]) Q.site = l.site; Q.sup = null; draw(); refocus(); };
-    A.qoItem = function (el) { try { Q.item = JSON.parse(el.dataset.it); } catch (e) { return; } Q.repeat = false; Q.sup = null; draw(); refocus(); };
-    A.qoDay = function (el) { Q.day = Number(el.dataset.v); draw(); refocus(); };
-    A.qoTime = function (el) { Q.time = el.dataset.v; draw(); refocus(); };
-    A.qoSup = function (el) { Q.sup = el.dataset.v; draw(); refocus(); };
+    A.qoNew = function () {
+      if (!Q || !tx(Q.text)) return; var t = tx(Q.text);
+      if (fullPc(t)) pcIn(); else if (pcLike(t)) go('#qoQ'); else newCust();
+    };
+    /* a name typed in step 5 that is already a customer: use them, and keep the job as it is */
+    A.qoUse = function (el) {
+      var c = CS.cust(el.dataset.id); if (!c || !Q) return; arm();
+      var pc = fullPc(pcOf()), at = -1; c.sites.forEach(function (s, i) { if (fullPc(s.pc) === pc) at = i; });
+      Q.cust = c.id; Q.hist = history(c.id); Q.site = at >= 0 ? at : 'other'; Q.pc = pc; Q.name = ''; Q.phone = ''; Q.pay = payOf(c); Q.sup = null; Q.repeat = false;
+      draw(); go('#qoGo', true);
+    };
+    A.qoNotThem = function () { if (!Q) return; var s = onSite(); if (s) { Q.pc = fullPc(s.pc); Q.addr = s.name; } Q.cust = 'new'; Q.site = 'other'; Q.hist = null; Q.repeat = false; Q.pay = 'link'; draw(); go('#qoName', true); };
+    A.qoSite = function (el) {
+      if (!Q) return; var v = el.dataset.v, c = known(); Q.sup = null; Q.qsell = null; Q.repeat = false;
+      if (v === 'other') { Q.site = 'other'; Q.pc = ''; Q.house = ''; Q.addr = ''; Q.town = ''; Q.text = ''; var i = $('#qoQ'); if (i) i.value = ''; draw(); go('#qoQ', true); return; }
+      Q.site = Number(v); Q.text = c && c.sites[Q.site] ? c.sites[Q.site].pc : ''; var x = $('#qoQ'); if (x) x.value = Q.text; draw(); refocus();
+    };
+    A.qoRepeat = function () { if (!Q || !Q.hist || !Q.hist.last) return; var l = Q.hist.last, c = known(); Q.item = withMat(jobItem(l)); Q.repeat = true; Q.time = l.eta || Q.time; if (c && c.sites[l.site]) { Q.site = l.site; Q.text = c.sites[l.site].pc; var i = $('#qoQ'); if (i) i.value = Q.text; } Q.sup = null; Q.qsell = null; draw(); refocus(); };
+    A.qoItem = function (el) { try { Q.item = withMat(JSON.parse(el.dataset.it)); } catch (e) { return; } Q.repeat = false; Q.sup = null; Q.qsell = null; draw(); refocus(); };
+    /* the service first; switching keeps the waste type where it still fits */
+    function edit(fn) { if (!Q) return; arm(); Q.drop = false; fn(Q.item); Q.repeat = false; Q.sup = null; Q.qsell = null; draw(); refocus(); }
+    A.qoSvc = function (el) { var k = el.dataset.v; edit(function (it) { if (kindOf(it) !== k) Q.item = freshItem(k, it) || it; }); };
+    A.qoSize = function (el) { edit(function (it) { it.size = Number(el.dataset.v); }); };
+    A.qoMat = function (el) { edit(function (it) { it.mat = el.dataset.v; delete it.matO; }); };
+    A.qoMatO = function () { edit(function (it) { if (!it.matO) { it.matO = true; it.mat = ''; } }); var x = $('#qoMatO'); if (x) x.focus(); };
+    A.qoHalf = function (el) { edit(function (it) { if (el.dataset.v === '1') it.half = true; else delete it.half; }); };
+    A.qoProd = function (el) { edit(function (it) { it.prod = el.dataset.v; if (it.prod !== 'other') delete it.pname; }); if (el.dataset.v === 'other') { var x = $('#qoAgg'); if (x) x.focus(); } };
+    A.qoUnit = function (el) { edit(function (it) { var to = el.dataset.v, from = it.aform || 'loose', n = it.qty || 1; if (to === from) return; it.aform = to; it.qty = to === 'tonnes' ? (from === 'loose' ? n * 20 : 10) : to === 'loose' ? (from === 'tonnes' ? Math.max(1, Math.ceil(n / 20)) : 1) : 1; }); };
+    A.qoNum = function (el) { edit(function (it) { setQty((it.qty || 1) + Number(el.dataset.v)); }); };
+    A.qoDay = function (el) { if (!Q) return; Q.day = Number(el.dataset.v); draw(); refocus(); };
+    A.qoTime = function (el) { if (!Q) return; Q.time = el.dataset.v; draw(); refocus(); };
+    A.qoSup = function (el) { if (!Q) return; Q.sup = el.dataset.v; paintQuote(); refocus(); };
+    A.qoCon = function (el) { if (!Q) return; arm(); Q.contact = el.dataset.v; draw(); if (Q.contact === 'other') go('#qoCn', true); else refocus(); };
+    A.qoPay = function (el) { if (!Q) return; Q.pay = el.dataset.v; draw(); refocus(); };
     A.qoPlace = function () { place(); };
+    A.qoQuote = function () { saveQuote(); };
+    A.qoBook = function () { if (!Q) return; Q.mode = 'book'; var n = nextNeed('book'); draw(); if (n && n[0]) go(n[0], true); else go('#qoGo', true); };
+    A.qoOpenQuotes = function () { try { A.close(); } catch (e) {} A.go({ dataset: { v: 'quotes' } }); };
+    A.qoFromQuote = function (el) { try { A.close(); } catch (e) {} fromQuote(el.dataset.id); };
+    /* nobody covers the postcode: straight to Find a supplier for that postcode and service */
+    A.qoFind = function () {
+      if (!Q || !Q.item) return; var it = Q.item, pc = pcOf();
+      try { A.close(); } catch (e) {} Q = null; persist();
+      UI.ui.wf = null; UI.ui.find = { pc: CS.outward(pc), svc: it.svc, size: it.size || 8, sort: 'best' }; A.go({ dataset: { v: 'find' } });
+    };
     A.qoFull = function () {
-      var q = Q, pre = null;
-      if (q && q.cust && q.cust !== 'new') { var c = CS.cust(q.cust); pre = { cust: c.id, site: q.site, cname: c.contact, cphone: c.phone, day: q.day, time: q.time, pay: payOf(c) }; if (q.item) { pre.svc = q.item.svc; pre.size = q.item.size || 8; pre.qty = q.item.qty || ''; } }
+      var q = Q, pre = null, c = known();
+      if (q && (c || q.cust === 'new' || q.pc)) {
+        pre = { day: q.day, time: q.time, pay: q.pay };
+        if (c) { pre.cust = c.id; pre.cname = c.contact; pre.cphone = c.phone; if (onSite()) pre.site = q.site; }
+        else { pre.cust = ''; pre.newName = tx(q.name); pre.cname = tx(q.name); pre.cphone = tx(q.phone); }
+        if (!onSite()) { pre.site = 'other'; pre.pc = fullPc(pcOf()) || q.pc; pre.house = tx(q.house); pre.addr = tx(q.addr); pre.town = tx(q.town); }
+        if (q.item) { pre.svc = q.item.svc; pre.size = q.item.size || 8; pre.qty = q.item.qty || ''; ['prod', 'aform', 'mat', 'half', 'pname'].forEach(function (k) { if (q.item[k] != null && q.item[k] !== false) pre[k] = q.item[k]; }); }
+      }
       Q = null; persist();
       if (pre) { window.ECOSW.hold = true; try { V2.x.order(pre); } finally { window.ECOSW.hold = false; } } else full();
     };
     var close0 = A.close; if (close0) A.close = function () { Q = null; persist(); return close0.apply(this, arguments); };
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && Q) { Q = null; persist(); } });
-    try { var sv = JSON.parse(sessionStorage.getItem('eco-qo') || 'null'); if (sv && sv.q && Date.now() - sv.at < 15 * 60000 && !document.querySelector('#layer .modal')) setTimeout(function () { open(); var keep = Q; Object.keys(sv.q).forEach(function (k) { keep[k] = sv.q[k]; }); keep.armed = false; var i = $('#qoQ'); if (i) i.value = keep.text || ''; draw(); }, 900); } catch (e) {}
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && Q) { Q = null; persist(); }
+      /* Enter after a tap (the cursor is nowhere) still moves the call on */
+      if (e.key === 'Enter' && Q && (document.activeElement === document.body || !document.activeElement) && $('#qoB')) { e.preventDefault(); enter(); }
+    });
+    try { var sv = JSON.parse(sessionStorage.getItem('eco-qo') || 'null'); if (sv && sv.q && Date.now() - sv.at < 15 * 60000 && !document.querySelector('#layer .modal')) setTimeout(function () { open({ kind: sv.q.kind }); var keep = Q; Object.keys(sv.q).forEach(function (k) { keep[k] = sv.q[k]; }); keep.armed = false; keep.drop = false; var i = $('#qoQ'); if (i) i.value = keep.text || ''; draw(); addrLook(); }, 900); } catch (e) {}
 
     /* the guide: the full form fill stays for the phone order, plus the 5 second order */
     var G = window.ECOG;
@@ -243,7 +723,7 @@
       setTimeout(typeOne, 400);
     };
     G.acts = Object.keys(G.RUN);
-    window.ECOQUICK = { open: open, matches: matches, history: history, state: function () { return Q; } };
+    window.ECOQUICK = { open: open, matches: matches, history: history, pcLike: pcLike, fromQuote: fromQuote, state: function () { return Q; } };
   }
   start(0);
 })();

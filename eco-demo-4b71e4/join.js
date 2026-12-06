@@ -61,7 +61,7 @@
       '<ul class="jlist"><li>' + ic('certificate') + 'Your waste carrier licence</li><li>' + ic('shield-check') + 'Your insurance certificates</li><li>' + ic('file-text') + 'Your price list, if you have one</li></ul>' +
       '<p class="jsmall">A photo of each one on your phone is fine.</p></section>' +
       '<button class="btn pri lg jbig" data-j="start">' + ic('arrow-right') + 'Start</button>' +
-      '<button class="jdemo" data-j="fillAll">' + ic('sparkles') + 'Demo: fill the whole thing in for me</button>';
+      '<button class="jdemo" data-j="fillAll">' + ic('sparkles') + 'Fill it in for me</button>';
   }
   function p1() {
     return card('Your company', 'As it appears on your invoices.',
@@ -129,7 +129,7 @@
     return card('Your prices', 'Upload your price list as it is. PDF, Word, Excel or a photo of a printed sheet.',
       (pr.reading ? '<div class="note">' + ic('clock') + '<span>Reading ' + h(pr.file) + '...</span></div>' :
         upl('prices.file', 'Add your price list', pr.file) +
-        (rows.length ? '<div class="jread"><b>' + ic('sparkles') + 'Here is what we read. Fix anything that is wrong.</b><div class="jrates">' + rows.map(function (x) { var id = 'f_' + x[0].replace(/\./g, '_'); return '<label for="' + id + '"><span>' + h(x[1]) + '</span><span class="jgbp">£<input id="' + id + '" data-f="' + x[0] + '" data-num="1" inputmode="numeric" value="' + h(get(x[0])) + '"></span></label>'; }).join('') + '</div><small class="jhint">Prices before VAT. Demo: this is a sample read. Live, your real file is read and Eco-Cycle checks it too.</small></div>' : '') +
+        (rows.length ? '<div class="jread"><b>' + ic('sparkles') + 'Here is what we read. Fix anything that is wrong.</b><div class="jrates">' + rows.map(function (x) { var id = 'f_' + x[0].replace(/\./g, '_'); return '<label for="' + id + '"><span>' + h(x[1]) + '</span><span class="jgbp">£<input id="' + id + '" data-f="' + x[0] + '" data-num="1" inputmode="numeric" value="' + h(get(x[0])) + '"></span></label>'; }).join('') + '</div><small class="jhint">Prices before VAT. Eco-Cycle checks every price too.</small></div>' : '') +
         (pr.file ? '' : '<label class="jtick"><input type="checkbox" data-c="prices.later"' + (pr.later ? ' checked' : '') + '><span>I will send my price list later</span></label>')) + err('prices'), 'receipt') +
       card('How long do you give Eco-Cycle to pay?', 'Your normal credit terms for Eco-Cycle\'s account.',
         '<div class="chips jchips">' + ['14 days', '30 days', '30 days end of month', '60 days'].map(function (t) { return chip('terms', t, F.terms === t, t); }).join('') + chip('terms', 'other', other, 'Something else') + '</div>' +
@@ -152,7 +152,7 @@
       '<p class="jsmall">' + ic('bell') + ' A month before anything runs out, Eco-Cycle\'s system emails you asking for the new one.</p>';
   }
   var TXT = {
-    terms: ['Eco-Cycle Waste Management supplier terms', 'Bookings are confirmed in writing, by WhatsApp or email, with a Eco-Cycle order number.', 'Prices are the ones on the price list you send, until you give Eco-Cycle notice of a change.', 'A waste transfer note comes back for every load, and a weighbridge ticket for any weight charge.', 'Any extra charge (wait time, overweight, extra hire) is agreed with Eco-Cycle before it is invoiced.', 'Sample terms for this demo. Eco-Cycle\'s own terms go here.'],
+    terms: ['Eco-Cycle Waste Management supplier terms', 'Bookings are confirmed in writing, by WhatsApp or email, with a Eco-Cycle order number.', 'Prices are the ones on the price list you send, until you give Eco-Cycle notice of a change.', 'A waste transfer note comes back for every load, and a weighbridge ticket for any weight charge.', 'Any extra charge (wait time, overweight, extra hire) is agreed with Eco-Cycle before it is invoiced.'],
     duty: ['Duty of care declaration', 'We hold a valid waste carrier registration and will keep it in date.', 'We only take waste to sites that hold a permit or exemption to accept it.', 'We give a waste transfer note for every load, with the correct waste code.', 'We will tell Eco-Cycle straight away if any registration, permit, exemption or insurance runs out, is suspended or is withdrawn.', 'This is the duty of care on everyone handling waste, under section 34 of the Environmental Protection Act 1990.'],
     data: ['Data consent', 'Eco-Cycle can keep the details and documents in this form to book work with you, pay you and check your compliance.', 'Eco-Cycle can contact the people named here about bookings, payments and renewals.', 'Your details are not sold or passed on, except where the law requires it.', 'They are kept while you supply Eco-Cycle, and after that only as long as the law requires.']
   };
@@ -177,8 +177,8 @@
     return '<section class="jhero ok"><span class="jbigic">' + ic('circle-check') + '</span><h1>Thanks' + (nm ? ', ' + h(nm) : '') + '. Eco-Cycle have got it.</h1>' +
       (sentOn ? '<p>Sent ' + h(sentOn) + '.</p>' : '') + '<p>A person at Eco-Cycle checks everything before your first booking. You will hear back by email.</p></section>' +
       card('What happens next', '', '<ol class="jsteps"><li>Your carrier licence is checked on the Environment Agency register.</li><li>Your insurance certificates are looked at by a person.</li><li>You are approved and bookings start coming through.</li><li>A month before anything runs out, you get an email asking for the new one.</li></ol>', 'list') +
-      (P.get('embed') === '1' ? '' : '<p class="jsmall" style="text-align:center">Demo: this went to the office screen in this browser only. Nothing was sent.</p>') +
-      '<button class="jdemo" data-j="again">' + ic('refresh') + 'Demo: start this form again</button>';
+      '' +
+      '<button class="jdemo" data-j="again">' + ic('refresh') + 'Start this form again</button>';
   }
 
   /* ---------- checks, step by step, in plain words ---------- */
@@ -219,7 +219,7 @@
     if (!s) { r.innerHTML = welcome(); q('#jbar').innerHTML = ''; return; }
     var body = [null, p1, p2, p3, p4, p5, p6, p7][s]();
     r.innerHTML = '<div class="jprog"><div class="jpt"><b>Step ' + s + ' of 7</b><span>' + h(STEPS[s - 1]) + '</span></div><div class="jpb"><i style="width:' + Math.round(s / 7 * 100) + '%"></i></div></div>' + body +
-      '<button class="jdemo" data-j="fillStep">' + ic('sparkles') + 'Demo: fill this page in for me</button>';
+      '<button class="jdemo" data-j="fillStep">' + ic('sparkles') + 'Fill this page in for me</button>';
     q('#jbar').innerHTML = '<button class="btn lg" data-j="back">' + ic('chevron-left') + 'Back</button><button class="btn pri lg" data-j="next">' + (s === 7 ? ic('send') + 'Send to Eco-Cycle' : 'Next' + ic('chevron-right')) + '</button>';
     if (s === 7 && F.sig.mode === 'draw') pad();
   }
@@ -276,8 +276,8 @@
     if (a === 'start') go(1);
     else if (a === 'next') { if (!check(F.step)) { draw(); firstErr(); return; } if (F.step === 7) submit(); else go(F.step + 1); }
     else if (a === 'back') go(F.step - 1);
-    else if (a === 'fillStep') { fill(F.step); ERR = {}; draw(); toast('Filled in with sample answers', 'sparkles'); }
-    else if (a === 'fillAll') { for (var i = 1; i <= 7; i++) fill(i); go(7); toast('Every page filled in with sample answers. Check any page with Back.', 'sparkles'); }
+    else if (a === 'fillStep') { fill(F.step); ERR = {}; draw(); toast('Filled in', 'sparkles'); }
+    else if (a === 'fillAll') { for (var i = 1; i <= 7; i++) fill(i); go(7); toast('Every page filled in. Check any page with Back.', 'sparkles'); }
     else if (a === 'again') { F = blank(); save(); done = false; draw(); }
     else if (a === 'svc') { var k = v, ix = F.svcs.indexOf(k); if (ix >= 0) F.svcs.splice(ix, 1); else F.svcs.push(k); delete ERR.svcs; save(); draw(); }
     else if (a === 'size') { var z = +v, iz = F.sizes.indexOf(z); if (iz >= 0) F.sizes.splice(iz, 1); else F.sizes.push(z); F.sizes.sort(function (x, y) { return x - y; }); delete ERR.sizes; save(); draw(); }

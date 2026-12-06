@@ -16,9 +16,10 @@
       var when = CS.dayDate(j.day).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
       var what = ''; try { what = CS.jobDesc(j); } catch (e) { what = 'Your order'; }
       var txt = 'Hi ' + (c.first || 'there') + ',\n\nYour booking is confirmed.\n\nOrder: ' + j.id + '\nWhat: ' + what + '\nSite: ' + (s.name || '') + (s.pc ? ', ' + s.pc : '') + '\nDate: ' + when + (j.time && !/any/i.test(j.time) ? ', ' + j.time : '') + '\nPrice: ' + money(j.sell) + ' + VAT' + (j.po ? '\nYour PO: ' + j.po : '') +
-        '\n\nThe order confirmation is attached. I will let you know the delivery window as soon as the supplier gives it.\n\nCheers, Ben\nEco-Cycle Waste Management';
-      try { var th = CS.newThread({ type: 'customer', id: c.id }, 'email', 'Order confirmation ' + j.id); CS.addMsg(th, 'out', txt, { by: 'Ben', att: [{ n: 'Order confirmation ' + j.id + '.pdf', t: 'doc' }], conf: j.id }); th.done = true; th.unread = false; } catch (e) {}
-      j.log = j.log || []; j.log.push({ t: 'Order confirmation emailed to ' + (c.email || c.contact || 'the customer'), at: Date.now() });
+        '\n\nThe order confirmation is attached. I will let you know the delivery window as soon as the supplier gives it.\n\nCheers, ' + CS.sig() + '\nEco-Cycle Waste Management';
+      var ch = c.email ? 'email' : 'wa';   /* only a mobile taken: it goes on WhatsApp */
+      try { var th = CS.newThread({ type: 'customer', id: c.id }, ch, 'Order confirmation ' + j.id); CS.addMsg(th, 'out', txt, { by: 'Ben', att: [{ n: 'Order confirmation ' + j.id + '.pdf', t: 'doc' }], conf: j.id }); th.done = true; th.unread = false; } catch (e) {}
+      j.log = j.log || []; j.log.push({ t: c.email ? 'Order confirmation emailed to ' + c.email : 'Order confirmation sent on WhatsApp to ' + (c.phone || c.contact || 'the customer'), at: Date.now() });
     }
     var ap = CS.approve;
     CS.approve = function (tid) {

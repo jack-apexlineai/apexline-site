@@ -1,0 +1,458 @@
+/* Separate logins, separate permissions (Jack's screen by screen notes, 6 Dec). Loaded last.
+   - Tyler, account manager: his own customers, his own suppliers, ordering and quotes. No money or business figures anywhere.
+   - Nicola, finance: the money only. No live board, quotes, ordering or team cover.
+   - Ben, the overview: summaries and what needs his approval. He can open anything, and is not prompted with the team's day to day.
+   Sample data. Nobody is really messaged or rung in the demo. */
+(function () {
+  function start(tries) {
+    var UI = window.ECOUI, CS = window.CS, V3 = window.ECOV3, V2 = window.ECOV2;
+    if (!(UI && UI.V && UI.A && UI.VIEWS && CS && CS.S && V3 && V3.all && V2 && V2.x && window.ECOSTAFF && window.ECOMD && window.ECOFIN && window.ECONAV && window.ECOPROFIT && window.ECONICOLA && window.ECOREPORT && window.ECOAUDIT)) { if ((tries || 0) < 240) setTimeout(function () { start((tries || 0) + 1); }, 60); return; }
+    if (window.ECOROLES) return;
+    var A = UI.A, ui = UI.ui, X2 = V2.x, ic = window.ic || function () { return ''; };
+    function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function toast(t, i, act) { var b = document.getElementById('toasts'); if (!b) return; var el = document.createElement('div'); el.className = 'toast'; el.innerHTML = ic(i || 'circle-check') + '<span>' + t + '</span>' + (act ? '<button class="tlink" data-act="' + act[0] + '">' + act[1] + '</button>' : ''); b.appendChild(el); setTimeout(function () { el.remove(); }, act ? 9000 : 4200); }
+    function me() { return window.ECOSTAFF.as(); }
+    /* Jack's tools (start again, live messages, message as a customer) stay hidden from the shared screen. Alt+J, or hold the logo for a second, shows them */
+    function jk(on) { document.body.classList.toggle('jk', !!on); try { sessionStorage.setItem('eco-jk', on ? '1' : ''); } catch (e) {} }
+    try { jk(sessionStorage.getItem('eco-jk') === '1' || /[?&](pin=0|jk=1)\b/.test(location.search)); } catch (e) {}
+    document.addEventListener('keydown', function (e) { if (e.altKey && e.code === 'KeyJ') { e.preventDefault(); jk(!document.body.classList.contains('jk')); } });
+    (function () { var tm; function up() { clearTimeout(tm); } document.addEventListener('pointerdown', function (e) { if (e.target.closest && e.target.closest('.logo')) { tm = setTimeout(function () { jk(!document.body.classList.contains('jk')); }, 900); } }); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up); })();
+    window.ECOJK = jk;
+    /* whoever is signed in sends it: a message logged as Ben while Tyler or Nicola is signed in goes out under their name */
+    if (!CS.addMsg.rl) { var addMsg0 = CS.addMsg; CS.addMsg = function (t, dir, text, o) { if (dir === 'out' && o && o.by === 'Ben' && me() !== 'ben') o = Object.assign({}, o, { by: window.ECOSTAFF.first() }); return addMsg0.call(this, t, dir, text, o); }; CS.addMsg.rl = 1; }
+    function dLong(off) { return CS.dayDate(off).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }
+    function layer(title, body, foot, icon) { document.getElementById('layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-label="' + h(title) + '"><div class="mhd"><h2>' + ic(icon || 'alert') + h(title) + '</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div><div class="mbd">' + body + '</div>' + (foot ? '<div class="mft">' + foot + '</div>' : '') + '</div>'; }
+    function R() { var s = CS.S.roles; if (!s) { s = CS.S.roles = { calls: [], dismissed: {} }; CS.save(); } return s; }
+
+    /* ---------- whose is what ---------- */
+    var LEADOWN = { l1: 'tyler', l2: 'sam', l3: 'tyler', l4: 'sam', l5: 'sam', l6: 'ben', l7: 'tyler', l8: 'ben', l9: 'tyler' };
+    function leadOwner(l) { return l.owner || LEADOWN[l.id] || 'tyler'; }
+    function myCust() { var a = (window.ECOFIN.myAcc() || []).slice(); CS.S.customers.forEach(function (c) { if (c.owner === 'tyler' && a.indexOf(c.id) < 0) a.push(c.id); }); return a; }
+    function custOf(c) { return myCust().indexOf(c.id) >= 0 ? 'tyler' : c.owner || 'ben'; }
+    function jobMine(j) {
+      if (!j) return false; if (myCust().indexOf(j.cust) >= 0) return true;
+      try { return window.ECOAUDIT.hist(j).some(function (e) { return e.what === 'Booked' && e.who === 'tyler'; }); } catch (e) { return false; }
+    }
+    function quoteMine(q) { return q.owner === 'tyler' || (!!q.cust && myCust().indexOf(q.cust) >= 0 && q.owner !== 'sam'); }
+    function byTyler(t) { return t.msgs && t.msgs.some(function (m) { return m.dir === 'out' && m.by === 'Tyler'; }); }
+    function tyThread(t) {
+      var p = t.party || {};
+      if (p.type === 'customer') return myCust().indexOf(p.id) >= 0 || t.to === 'sales' || byTyler(t);
+      if (p.type === 'lead' || p.type === 'newlead' || t.ch === 'web' || t.to === 'sales') return true;
+      if (p.type === 'supplier') { var jid = t.scn && t.scn.job; return byTyler(t) || (jid ? jobMine(CS.job(jid)) : false); }
+      return byTyler(t);
+    }
+    function nkThread(t) {
+      if (t.to === 'accounts') return true;
+      var k = ''; try { k = t.done ? '' : CS.analyse(t).kind; } catch (e) {}
+      return /^(paid|bill|hold)$/.test(k) || !!(t.scn && (t.scn.bill || t.scn.kind === 'paid' || t.scn.kind === 'bill'));
+    }
+    function benThread(t) {
+      var p = t.party || {};
+      if (t.to === 'ben') return true;
+      if (p.type === 'customer') { var c = CS.cust(p.id); return !!c && custOf(c) === 'ben' && t.to !== 'sales'; }
+      if (t.scn && t.scn.owner === 'ben') return true;
+      return p.type === 'supplier' && t.msgs && t.msgs.some(function (m) { return m.dir === 'out' && m.by === 'Ben'; });
+    }
+    function keepFor(r) { var f = r === 'tyler' ? tyThread : r === 'nicola' ? nkThread : ui.benAll ? null : benThread; return f && function (t) { return f(t) || t.id === ui.sel; }; }   /* the message you have open always shows */
+    /* Holly emails the general sales address, so it lands with the account managers */
+    var inc0 = CS.incoming;
+    CS.incoming = function (L) { var t = inc0.apply(this, arguments); try { if (t && L && L.party && L.party.id === 'c7' && L.ch === 'email') { t.to = 'sales'; CS.save(); } } catch (e) {} return t; };
+    CS.S.threads.forEach(function (t) { if (t.party && t.party.id === 'c7' && t.ch === 'email' && !t.to) t.to = 'sales'; });
+
+    /* run a page against only what this login should see, then put everything back */
+    function scoped(r, fn, self, args, k) {
+      var S = CS.S, keep = keepFor(r), th = S.threads, cu = S.customers, le = S.leads, qu = S.quotes, out;
+      if (r === 'tyler') S.quotes = qu.filter(quoteMine);
+      if (keep) S.threads = th.filter(keep);
+      if (r === 'tyler' && k !== 'quotes' && k !== 'chasing') {
+        var mc = myCust().slice(), ml = {};
+        if (k === 'inbox') S.threads.forEach(function (t) {   /* every message he can see still finds its customer, lead and job */
+          var p = t.party || {}; if (p.type === 'customer' && mc.indexOf(p.id) < 0) mc.push(p.id); if (p.type === 'lead') ml[p.id] = 1;
+          var j = t.scn && t.scn.job ? CS.job(t.scn.job) : null; if (j && mc.indexOf(j.cust) < 0) mc.push(j.cust);
+        });
+        S.customers = cu.filter(function (c) { return mc.indexOf(c.id) >= 0; }); S.leads = le.filter(function (l) { return leadOwner(l) === 'tyler' || ml[l.id]; });
+      }
+      var f0 = S.threads, c0 = S.customers, l0 = S.leads, q0 = S.quotes;
+      try { out = fn.apply(self, args); }
+      finally {
+        if (S.threads !== th) { f0.forEach(function (t) { if (th.indexOf(t) < 0) th.push(t); }); S.threads = th; }
+        if (S.customers !== cu) { c0.forEach(function (c) { if (cu.indexOf(c) < 0) cu.push(c); }); S.customers = cu; }
+        if (S.leads !== le) { l0.forEach(function (l) { if (le.indexOf(l) < 0) le.push(l); }); S.leads = le; }
+        if (S.quotes !== qu) { q0.forEach(function (q) { if (qu.indexOf(q) < 0) qu.unshift(q); }); S.quotes = qu; }
+      }
+      return out;
+    }
+
+    /* ---------- the menu for each login ---------- */
+    var MENU = {
+      tyler: ['home', 'review', 'inbox', 'sales', 'board', 'orders', 'quotes', 'chasing', 'day', 'cover', 'suppliers', 'find', 'paperwork', 'reports', 'customers', 'portal'],
+      nicola: ['home', 'review', 'inbox', 'day', 'money', 'bills', 'purchasing', 'credit', 'customers']
+    };
+    var UNDER = { history: 'orders', plan: 'orders', jobs: 'board', compliance: 'suppliers', today: 'home', pricebook: 'suppliers' };
+    var LOOSE = ['connections', 'import', 'pricebook', 'today', 'history', 'jobs', 'plan', 'compliance'];
+    function allowed(k, r) { var m = MENU[r || me()]; if (!m) return true; if (m.indexOf(k) >= 0) return true; return !!UNDER[k] && m.indexOf(UNDER[k]) >= 0; }
+    function menu() {
+      var r = me(), m = MENU[r];
+      UI.VIEWS.forEach(function (v) {
+        if (LOOSE.indexOf(v.k) >= 0) return;
+        v.hide = m ? m.indexOf(v.k) < 0 : v.k === 'profit';
+        if (v.k === 'cover') { v.n = r === 'tyler' ? 'Team' : 'Team cover'; if (r === 'ben') v.hide = true; }
+        if (v.k === 'day') v.n = 'My day';
+        if (v.k === 'paperwork' || v.k === 'reports') v.g = 'Compliance';
+      });
+      document.body.classList.toggle('as-ben', r === 'ben');
+    }
+    var ar = window.ECONAV.arrange; window.ECONAV.arrange = function () { ar.apply(this, arguments); menu(); };
+    var set0 = window.ECOSTAFF.set;
+    window.ECOSTAFF.set = function (id) { menu(); if (!allowed(ui.view, id)) ui.view = 'home'; var out = set0.apply(this, arguments); menu(); UI.render(); return out; };
+    var go0 = A.go;
+    A.go = function (el) {
+      var v = el && el.dataset && el.dataset.v;
+      if (v && !allowed(v)) { toast(me() === 'nicola' ? 'That isn\'t in Nicola\'s login. Finance only.' : 'That\'s in Ben\'s login.', 'lock'); return; }
+      return go0.apply(this, arguments);
+    };
+    ['newOrder', 'desk'].forEach(function (k) {
+      var f = A[k]; if (!f) return;
+      A[k] = function () { if (me() === 'nicola') { toast('Ordering isn\'t in Nicola\'s login.', 'lock'); return; } return f.apply(this, arguments); };
+    });
+    if (window.ECOQ && window.ECOQ.open) { var qo = window.ECOQ.open; window.ECOQ.open = function () { if (me() === 'nicola') return; return qo.apply(this, arguments); }; }
+    if (window.MutationObserver) new MutationObserver(function () { if (!allowed(ui.view)) { ui.view = 'home'; UI.render(); } }).observe(document.getElementById('view'), { childList: true });
+
+    /* the Inbox count in the menu counts only what this login sees */
+    function myUnread() { var keep = keepFor(me()); return CS.S.threads.filter(function (t) { return (!keep || keep(t)) && t.unread && !t.done; }).length; }
+    function fixNav() {
+      if (me() === 'ben' && ui.benAll) return;
+      var b = document.querySelector('#nav [data-v="inbox"]'); if (!b) return;
+      var n = myUnread(), c = b.querySelector('.cnt');
+      if (!n) { if (c) c.remove(); return; }
+      if (!c) { c = document.createElement('span'); c.className = 'cnt red'; b.appendChild(c); }
+      if (c.textContent !== String(n)) c.textContent = String(n);
+    }
+    if (window.MutationObserver) new MutationObserver(fixNav).observe(document.getElementById('nav'), { childList: true });
+
+    /* ---------- pages, cut to the login ---------- */
+    ['inbox', 'sales', 'customers', 'portal', 'reports', 'quotes', 'chasing'].forEach(function (k) {
+      var f = UI.V[k]; if (!f) return;
+      UI.V[k] = function () {
+        var r = me(), self = this, args = arguments;
+        if (k !== 'inbox' && r !== 'tyler') return (k === 'sales' && r === 'ben' ? window.ECOROLES.salesBen() : '') + f.apply(self, args);
+        var top = k === 'inbox' && r === 'ben' ? '<div class="rl-ibar"><div class="seg" role="tablist">' + [['mine', 'Mine'], ['all', 'Everyone\'s']].map(function (x) { return '<button data-act="rlInbox" data-v="' + x[0] + '" class="' + ((x[0] === 'all') === !!ui.benAll ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div><small class="muted">' + (ui.benAll ? 'Every message the team has, as they see it.' : 'Your customers and anything sent to you. The team\'s are under Everyone\'s.') + '</small></div>' :
+          k === 'inbox' && r === 'tyler' ? '<div class="rl-ibar"><small class="muted">' + ic('inbox') + 'Your WhatsApp, your email and the sales email.</small></div>' :
+          k === 'inbox' && r === 'nicola' ? '<div class="rl-ibar"><small class="muted">' + ic('inbox') + 'The accounts email: payments, remittances and partner bills.</small></div>' :
+          r === 'tyler' && k === 'customers' ? '<div class="rl-ibar"><small class="muted">' + ic('users') + 'Your customers only.</small></div>' :
+          r === 'tyler' && k === 'sales' ? '<div class="rl-ibar"><small class="muted">' + ic('target') + 'Your deals only.</small></div>' : '';
+        return top + scoped(r, f, self, args, k);
+      };
+    });
+    A.rlInbox = function (el) { ui.benAll = el.dataset.v === 'all'; ui.sel = null; UI.render(); };
+
+    /* ---------- Tyler never sees cost, margin, gross profit or what is owed: only the price his customer pays (Master Chat 7 Dec) ---------- */
+    var MONEYW = /gross profit|\bmargin\b|\bprofit\b|\bcosts?\b|their rate|overdue|\bowed\b|\bowes\b|turnover|\bspend\b|worth a month|this year|their year/i;
+    function noMoney(root) {
+      if (me() !== 'tyler' || !root) return;
+      root.querySelectorAll('table').forEach(function (t) {
+        var hs = [].slice.call(t.querySelectorAll('thead th')), drop = []; hs.forEach(function (th, i) { if (MONEYW.test(th.textContent)) drop.push(i); });
+        if (!drop.length) return;
+        t.querySelectorAll('tr').forEach(function (tr) { var cs = [].slice.call(tr.children); drop.slice().reverse().forEach(function (i) { if (cs[i]) cs[i].remove(); }); });
+      });
+      root.querySelectorAll('.kpi, .eb-k, .rl-k, .md-k, .xp-k, .pf-k, dl.kv dt, .qs-k, .stat').forEach(function (el) {
+        if (!MONEYW.test(el.textContent)) return;
+        if (el.tagName === 'DT') { var dd = el.nextElementSibling; if (dd && dd.tagName === 'DD') dd.remove(); el.remove(); return; }
+        el.remove();
+      });
+      var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n, L = [];
+      while ((n = w.nextNode())) L.push(n);
+      L.forEach(function (x) {
+        var t = x.nodeValue; if (MONEYW.test(t) && /[.!?]\s/.test(t)) { var ss = t.split(/(?<=[.!?])\s+/).filter(function (q) { return !MONEYW.test(q); }); if (ss.join(' ') !== t) { x.nodeValue = t = ss.join(' '); } }
+        var t2 = t.replace(/,?\s*-?£[\d,.]+k?\s*(gross profit|margin|profit)(\s*·\s*\d+%)?/gi, '').replace(/\s*·?\s*~?£[\d,]+\/mo\b/g, '').replace(/\s*·?\s*-?\d+% (gross profit|margin)/gi, '');
+        if (t2 !== t) x.nodeValue = t2;
+        if (/^\s*-?£[\d,.]+k?\s*$/.test(x.nodeValue)) { var e = x.parentElement, lab = e && e.parentElement ? e.parentElement.textContent : ''; if (MONEYW.test(lab)) x.nodeValue = ''; }
+        if (/^\s*(average |total |your )?(gross profit|margin|profit|costs?)( on won)?\s*$/i.test(x.nodeValue) && x.parentElement) { var pe = x.parentElement; (pe.parentElement && pe.parentElement.children.length <= 3 && pe.parentElement !== root ? pe.parentElement : pe).remove(); return; }
+        if (MONEYW.test(x.nodeValue) && x.parentElement && /^(SMALL|SPAN|B|P|I|LI|TD|DD)$/.test(x.parentElement.tagName) && /£/.test(x.parentElement.textContent)) x.parentElement.textContent = '';
+      });
+    }
+    if (window.MutationObserver) ['view', 'layer'].forEach(function (id) { var el = document.getElementById(id), q = 0; if (el) new MutationObserver(function () { if (me() !== 'tyler' || q) return; q = 1; Promise.resolve().then(function () { noMoney(el); setTimeout(function () { q = 0; }, 0); }); }).observe(el, { childList: true, subtree: true }); });
+
+    /* ---------- Tyler's Home: his work, no money ---------- */
+    function myMoves() { return X2.movesOn(0).filter(function (m) { return jobMine(m.j); }); }
+    function ordersOf(id) { return V3.all().filter(function (o) { return o.cust === id && o.off <= 0; }); }
+    function usual(list) {
+      var n = {}; list.forEach(function (o) { var d = CS.jobDesc(o).replace(/^\d+ x /, ''); n[d] = (n[d] || 0) + 1; });
+      var top = Object.keys(n).sort(function (a, b) { return n[b] - n[a]; })[0]; if (!top) return '';
+      var months = Math.max(1, Math.round((list[list.length - 1].off - list[0].off) / 30) || 1), per = Math.round(list.length / months);
+      return top + (per > 1 ? 's, about ' + per + ' a month' : '');
+    }
+    function quiet(ids) {
+      return ids.map(function (id) { var c = CS.cust(id), L = ordersOf(id); if (!c || !L.length) return null; var last = L[L.length - 1]; return last.off < -30 ? { c: c, last: last, n: L.length, usual: usual(L) } : null; })
+        .filter(Boolean).sort(function (a, b) { return b.last.off - a.last.off; });
+    }
+    function quietCard(ids) {
+      var Q = quiet(ids);
+      return '<section class="card rl-q"><div class="hd"><h2>' + ic('moon') + 'Customers gone quiet</h2><span class="muted">No order in over 30 days</span></div>' +
+        (Q.length ? Q.map(function (x) {
+          var called = R().calls.filter(function (k) { return k.cust === x.c.id; })[0];
+          return '<div class="rl-qr"><div class="rl-qb"><b>' + h(x.c.name) + '</b><small>' + h(x.c.contact) + ' · ' + h(x.c.phone) + '</small><small>Last order ' + h(dLong(x.last.off)) + ' (' + (-x.last.off) + ' days ago): ' + h(CS.jobDesc(x.last)) + '</small><small>Usually: ' + h(x.usual) + '</small>' +
+            (called ? '<small class="rl-done">' + ic('check') + h(called.what) + '</small>' : '') + '</div>' +
+            '<div class="rl-qa"><button class="btn sm" data-act="rlRing" data-id="' + x.c.id + '">' + ic('phone') + 'Ring</button><button class="btn sm" data-act="rlMsg" data-id="' + x.c.id + '">' + ic('whatsapp') + 'Message</button></div></div>';
+        }).join('') : '<p class="muted" style="margin:6px 0 0">' + ic('circle-check') + 'Everyone has ordered in the last 30 days.</p>') + '</section>';
+    }
+    A.rlRing = function (el) {
+      var c = CS.cust(el.dataset.id); if (!c) return; var x = quiet([c.id])[0];
+      ui.rlRing = c.id;
+      layer('Ring ' + c.first, '<div class="rl-ring"><b class="rl-num">' + h(c.phone) + '</b><span>' + h(c.contact) + ', ' + h(c.name) + '</span>' + (x ? '<small>Last order ' + h(dLong(x.last.off)) + ': ' + h(CS.jobDesc(x.last)) + '. Usually ' + h(x.usual) + '.</small>' : '') + '</div>' +
+        '<div class="field"><label for="rlNote">How did it go?</label><input id="rlNote" placeholder="Between jobs, new site starts in January, ring back then"></div><small class="muted">Rings from your phone or the office phone in the live system. The note goes on ' + h(c.name) + '\'s history.</small>',
+        '<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="rlRingSave">' + ic('check') + 'Save the call</button>', 'phone');
+      setTimeout(function () { var i = document.getElementById('rlNote'); if (i) i.focus(); }, 40);
+    };
+    A.rlRingSave = function () {
+      var c = CS.cust(ui.rlRing); if (!c) return; var note = ((document.getElementById('rlNote') || {}).value || '').trim() || 'Rang, no answer';
+      R().calls = R().calls.filter(function (k) { return k.cust !== c.id; }); R().calls.unshift({ cust: c.id, at: Date.now(), who: me(), what: 'Rang today: ' + note });
+      CS.feed(c.name + ': ' + window.ECOSTAFF.first() + ' rang. ' + note, 'phone'); CS.save(); A.close(); UI.render(); toast('Saved on ' + h(c.name) + '\'s history.', 'check');
+    };
+    A.rlMsg = function (el) {
+      var c = CS.cust(el.dataset.id); if (!c) return; var x = quiet([c.id])[0], who = window.ECOSTAFF.first();
+      var txt = 'Hi ' + c.first + ', it\'s ' + who + ' at Eco-Cycle. Not heard from you since ' + (x ? CS.dayDate(x.last.off).toLocaleDateString('en-GB', { month: 'long' }) : 'a while') + '. Anything coming up we can sort for you?';
+      A.msgParty({ dataset: { type: 'customer', id: c.id, ch: 'wa' } });
+      setTimeout(function () { var b = document.getElementById('compose'); if (b) { b.value = txt; b.dispatchEvent(new Event('input', { bubbles: true })); b.focus(); } }, 120);
+    };
+
+    function tyHome() {
+      var keep = tyThread, th = CS.S.threads.filter(keep), need = th.filter(function (t) { return CS.needsYou(t); }).length;
+      var qs = CS.S.quotes.filter(function (q) { return q.status === 'sent' && quoteMine(q); }).length;
+      var mv = myMoves(), done = mv.filter(function (m) { return X2.track(m.j, 0, m.what)[2] >= 3; }).length, wait = window.ECOTEAM ? window.ECOTEAM.flags().filter(function (f) { return f.k === 'sup'; }).length : mv.filter(function (m) { return m.j.status === 'booked'; }).length;
+      var greet = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening';
+      var unread = th.filter(function (t) { return t.unread && !t.done; }).length, dl = mv.filter(function (m) { return m.what === 'Delivery'; }), dDone = dl.filter(function (m) { return X2.track(m.j, 0, m.what)[2] >= 3; }).length, oth = mv.length - dl.length;
+      /* the same counts the Inbox tabs and the calendar show (Master Chat 7 Dec) */
+      var line = unread + ' unread, ' + need + ' need' + (need === 1 ? 's' : '') + ' you, ' + qs + ' quote' + (qs === 1 ? '' : 's') + ' waiting. ' + dl.length + ' deliver' + (dl.length === 1 ? 'y' : 'ies') + ' today, ' + dDone + ' done' + (oth ? ', plus ' + oth + (oth === 1 ? ' swap or collection' : ' swaps and collections') : '') + '.';
+      var kpi = function (n, t, s, act) { return '<button class="card kpi rl-k" ' + act + '><small>' + t + '</small><b>' + n + '</b><span class="muted">' + s + '</span></button>'; };
+      var head = '<div class="rl-head"><div><small class="xh2-date">' + h(CS.dayDate(0).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })) + '</small><h2 id="greet">' + greet + ', Tyler</h2><p class="rl-line">' + h(line) + '</p></div><button class="btn pri" data-act="newOrder">' + ic('plus') + 'New order</button></div>';
+      var kp = '<div class="grid g4 kpis rl-kpis">' + kpi(need, 'Messages need you', 'Every reply already drafted', 'data-act="go" data-v="inbox"') + kpi(qs, 'Quotes waiting', 'Waiting for a yes', 'data-act="go" data-v="quotes"') +
+        kpi(done + '<i>/' + mv.length + '</i>', 'Your jobs today', (mv.length - done) + ' still to go', 'data-act="go" data-v="orders"') + kpi(wait, 'Waiting on a partner', wait ? 'Not confirmed in time' : 'All confirmed', 'data-act="go" data-v="orders"') + '</div>';
+      return head + kp + '<div class="rl-cols"><div>' + looks() + mineCard() + '</div><div>' + sentCard() + quietCard(myCust()) + (window.ECOCHAT ? window.ECOCHAT.card() : '') + '</div></div>';
+    }
+    function looks() {
+      var L = [];
+      if (window.ECOTEAM) window.ECOTEAM.flags().forEach(function (f) { L.push([f.k === 'cust' ? 'message' : f.k === 'col' ? 'truck' : 'clock', 'amber', f.t, f.s, 'openJob', f.j.id]); });
+      else myMoves().forEach(function (m) { if (m.j.status === 'booked') L.push(['clock', 'amber', m.j.id + ' waiting on ' + CS.sup(m.j.sup).name + ' to confirm', CS.cust(m.j.cust).name + ', ' + X2.eta(m.j), 'openJob', m.j.id]); });
+      X2.onSite().forEach(function (o) { if (o.due && jobMine(o.j)) L.push(['skip', 'amber', CS.jobDesc(o.j) + ' past its hire, day ' + o.on + ' of ' + o.period, CS.cust(o.j.cust).name + ', ' + CS.jobSite(o.j).pc + '. Collection not booked', 'openJob', o.j.id]); });
+      CS.S.jobs.forEach(function (j) { if ((j.wtn === 'missing' || j.wtn === 'chased') && jobMine(j)) L.push(['certificate', 'amber', 'Transfer note not back for ' + j.id, CS.sup(j.sup).name + ', ' + CS.jobDesc(j), 'openJob', j.id]); });
+      if (window.ECOTEAM) { var g = {}; window.ECOTEAM.missing().forEach(function (m) { g[m[1]] = (g[m[1]] || 0) + 1; }); Object.keys(g).forEach(function (k) { var w = window.ECOTEAM.T().wtn[k] || {}; L.push(['certificate', 'amber', g[k] + ' transfer note' + (g[k] === 1 ? '' : 's') + ' not back from ' + CS.sup(k).name, w.st === 'asked' ? 'Asked by email, filed when they reply' : w.st === 'replied' ? 'They replied, ready to file' : 'Ask them in one click', 'rlDc', k]); }); }
+      (CS.S.addch || []).forEach(function (a) { var j = CS.job(a.job); if (!j || !jobMine(j) || !a.lines) return; var w = window.ECONICOLA && window.ECONICOLA.words ? window.ECONICOLA.words(a) : 'Extra items'; L.push(['receipt', 'brand', w.charAt(0).toUpperCase() + w.slice(1) + ' came back in ' + j.id, a.st === 'sent' ? 'Nicola has invoiced it' : 'Sent to Nicola to raise the invoice', 'openJob', j.id]); });
+      return '<section class="card"><div class="hd"><h2>' + ic('alert') + 'Needs a look</h2><span class="muted">Your jobs and customers</span></div>' + (L.length ? L.map(function (x) {
+        return '<button class="rl-nl" data-act="' + x[4] + '" data-id="' + h(x[5]) + '"><span class="tag ' + x[1] + '">' + ic(x[0]) + '</span><span><b>' + h(x[2]) + '</b><small>' + h(x[3]) + '</small></span>' + ic('chevron-right') + '</button>';
+      }).join('') : '<p class="muted">' + ic('circle-check') + 'Nothing needs a look.</p>') + '</section>';
+    }
+    function mineCard() {
+      var ids = myCust().filter(function (id) { var L = ordersOf(id); return L.length && L[L.length - 1].off >= -30; });
+      return '<section class="card"><div class="hd"><h2>' + ic('users') + 'My customers</h2><span class="muted">' + ids.length + ' ordering now</span></div><div class="rl-mc">' + ids.map(function (id) {
+        var c = CS.cust(id), all = V3.all().filter(function (o) { return o.cust === id; }), n30 = all.filter(function (o) { return o.off >= -29 && o.off <= 0; }).length,
+          next = all.filter(function (o) { return o.off >= 0; }).sort(function (a, b) { return a.off - b.off; })[0];
+        return '<button class="rl-mcc" data-act="openCust" data-id="' + id + '"><b>' + h(c.name) + '</b><small>' + h(c.contact) + ' · ' + h(c.phone) + '</small><span>' + n30 + ' orders in the last 30 days</span><span>' + (next ? (next.off === 0 ? 'Today' : next.off === 1 ? 'Tomorrow' : CS.fmtDay(next.off)) + ': ' + h(CS.jobDesc(next)) : 'Nothing booked') + '</span></button>';
+      }).join('') + '</div></section>';
+    }
+    function sentCard() {
+      var mine = window.ECOMD.reviews().filter(function (r) { return r.from === 'tyler'; }), w = mine.filter(function (r) { return r.st === 'waiting'; }), d = mine.filter(function (r) { return r.st !== 'waiting'; }).slice(0, 2);
+      return '<section class="card"><div class="hd"><h2>' + ic('send') + 'Sent to Ben</h2><button class="btn sm ghost" data-act="go" data-v="review">All</button></div>' +
+        (w.length ? w.map(function (r) { return '<div class="rl-sb"><span class="tag amber">' + ic('clock') + 'Waiting</span><span><b>' + h(r.title) + '</b><small>' + h(r.kind) + '</small></span><button class="btn sm" data-act="rlNudge" data-id="' + r.id + '">Nudge Ben</button></div>'; }).join('') : '<p class="muted">Nothing waiting on Ben.</p>') +
+        d.map(function (r) { return '<div class="rl-sb"><span class="tag ' + (r.st === 'approved' ? 'ok' : 'bad') + '">' + (r.st === 'approved' ? 'Approved' : 'Declined') + '</span><span><b>' + h(r.title) + '</b><small>' + h(r.notes.length ? 'Ben: ' + r.notes[r.notes.length - 1][1] : r.kind) + '</small></span></div>'; }).join('') + '</section>';
+    }
+    A.rlDc = function () { A.go({ dataset: { v: 'paperwork' } }); };
+    A.rlNudge = function (el) { var r = window.ECOMD.reviews().filter(function (x) { return x.id === el.dataset.id; })[0]; if (!r) return; r.nudged = Date.now(); CS.save(); toast('Ben has a nudge on his phone about ' + h(r.title) + '.', 'bell'); };
+
+    var home0 = UI.V.home;
+    UI.V.home = function () {
+      var r = me();
+      if (r === 'tyler') return tyHome();
+      var out = home0.apply(this, arguments);
+      if (r === 'ben') out += drill() + window.ECOROLES.reportsCard();
+      return out;
+    };
+
+    /* ---------- Ben: reports at the bottom of his Home ---------- */
+    function RP() { var s = CS.S.settings.reports; if (!s) s = CS.S.settings.reports = { daily: true, weekly: true, monthly: false }; return s; }
+    var RLIST = [['daily', 'Daily', 'Every working day at 7:00, on your phone'], ['weekly', 'Weekly', 'Monday at 7:00, by email'], ['monthly', 'Monthly', 'The 1st of the month, by email, with the month closed off']];
+    function reportsCard() {
+      var s = RP();
+      return '<section class="card rl-rep"><div class="hd"><h2>' + ic('trending-up') + 'Reports</h2><button class="btn pri" data-act="rlGen">' + ic('sparkles') + 'Generate report</button></div><div class="rl-sw">' + RLIST.map(function (x) {
+        return '<label class="rl-swi"><input type="checkbox" data-rlrep="' + x[0] + '"' + (s[x[0]] ? ' checked' : '') + '><span class="rl-tg"></span><span><b>' + x[1] + '</b><small>' + x[2] + '</small></span></label>';
+      }).join('') + '</div></section>';
+    }
+    document.addEventListener('change', function (e) {
+      var t = e.target; if (!t || !t.dataset || !t.dataset.rlrep) return;
+      RP()[t.dataset.rlrep] = t.checked; CS.save();
+      var x = RLIST.filter(function (y) { return y[0] === t.dataset.rlrep; })[0];
+      toast(x[1] + ' report ' + (t.checked ? 'on. ' + x[2] + '.' : 'off.'), t.checked ? 'check' : 'x');
+    });
+    A.rlGen = function () {
+      ui.rlPer = ui.rlPer || 'week';
+      layer('Generate a report', '<div class="seg rl-per" role="tablist">' + [['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['last', 'Last month']].map(function (x) { return '<button data-act="rlPer" data-v="' + x[0] + '" class="' + (ui.rlPer === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="rl-prev">' + window.ECOREPORT.html() + '</div>',
+        '<button class="btn" data-act="close">Close</button><button class="btn" data-act="rlPrint">' + ic('download') + 'Download PDF</button><button class="btn pri" data-act="rlMail">' + ic('mail') + 'Email it to me</button>', 'bar-chart');
+      var m = document.querySelector('#layer .modal'); if (m) m.classList.add('wide');
+    };
+    A.rlPer = function (el) { ui.rlPer = el.dataset.v; A.rlGen(); };
+    A.rlPrint = function () { toast('PDF saved: Eco-Cycle report, ' + { today: 'today', week: 'this week', month: 'this month', last: 'last month' }[ui.rlPer] + '.', 'download'); };
+    A.rlMail = function () { A.close(); toast('Report sent to your email.', 'mail'); };
+
+    /* ---------- chasing: each login chases its own ---------- */
+    function bookedByBen(j) { try { var b = window.ECOAUDIT.hist(j).filter(function (e) { return e.what === 'Booked'; })[0]; return !!b && b.who === 'ben'; } catch (e) { return false; } }
+    var ch0 = CS.chaseLists;
+    CS.chaseLists = function () {
+      var L = ch0.apply(this, arguments), r = me();
+      if (r === 'tyler') { L.sup = L.sup.filter(function (x) { return jobMine(x.j); }); L.wtn = L.wtn.filter(jobMine); L.pay = []; L.quotes = L.quotes.filter(quoteMine); L.nudge = L.nudge.filter(function (x) { var j = x.j || (x.job && CS.job(x.job)); return j ? jobMine(j) : true; }); }
+      else if (r === 'ben') { L.sup = L.sup.filter(function (x) { return bookedByBen(x.j); }); L.wtn = L.wtn.filter(bookedByBen); L.pay = []; L.quotes = L.quotes.filter(function (q) { return q.owner === 'ben'; }); L.nudge = []; }
+      else if (r === 'nicola') { L.sup = []; L.wtn = []; L.quotes = []; L.nudge = []; }
+      L.total = L.sup.length + L.wtn.length + L.pay.length + L.quotes.length + L.nudge.length;
+      return L;
+    };
+    var chv = UI.V.chasing;
+    if (chv) UI.V.chasing = function () {
+      var r = me(), top = r === 'ben' ? '<div class="rl-ibar"><small class="muted">' + ic('bell') + 'Only the jobs you booked yourself. The team chase their own.</small></div>' : r === 'tyler' ? '<div class="rl-ibar"><small class="muted">' + ic('bell') + 'Your jobs and customers.</small></div>' : '';
+      return top + chv.apply(this, arguments);
+    };
+
+    /* ---------- Ben's Team: profit per person first, then speed and wins, then holidays ---------- */
+    var SPEED = { tyler: [8, 5, 6, 8, 14, 24], sam: [10, 7, 7, 9, 11, 21], ellie: [5, 3, 4, 6, 6, 13], ben: [14, 9, 12, 15, 9, 14] };   /* first reply email, WhatsApp; job sent to partner WhatsApp, email; quotes won, sent this month (the same as their Team cards) */
+    Object.keys(SPEED).forEach(function (i) { var q = CS.QM && CS.QM[i]; if (q) { SPEED[i][4] = q[0]; SPEED[i][5] = q[1]; } });   /* quotes won and sent come from CS.QM, the same as every other screen */
+    function pname(id) { return id === 'sam' ? (CS.bde ? CS.bde() : 'Sam') : { ben: 'Ben Lukey', tyler: 'Tyler Sampson', ellie: 'Ellie Ward', nicola: 'Nicola Dexter', jess: 'Nicola Dexter' }[id] || id; }
+    function speedCard() {
+      var ids = ['tyler', 'sam', 'ellie', 'ben'], best = function (k) { return Math.min.apply(null, ids.map(function (i) { return SPEED[i][k]; })); };
+      var cell = function (v, k, unit) { return '<td class="r' + (v === best(k) ? ' rl-best' : '') + '">' + v + unit + '</td>'; };
+      return '<section class="card rl-spd"><div class="hd"><h2>' + ic('clock') + 'Speed to lead and quotes won</h2><span class="muted">This month, from every message and quote</span></div><div class="rl-tw"><table class="rl-t"><thead><tr><th>Who</th><th class="r">First reply, email</th><th class="r">First reply, WhatsApp</th><th class="r">Job to partner, WhatsApp</th><th class="r">Job to partner, email</th><th class="r">Quote win rate</th></tr></thead><tbody>' +
+        ids.map(function (i) { var s = SPEED[i], rate = Math.round(s[4] / s[5] * 100); return '<tr><td><b>' + h(pname(i)) + '</b></td>' + cell(s[0], 0, ' min') + cell(s[1], 1, ' min') + cell(s[2], 2, ' min') + cell(s[3], 3, ' min') + '<td class="r"><b>' + rate + '%</b> <small class="muted">' + s[4] + ' of ' + s[5] + '</small></td></tr>'; }).join('') +
+        '</tbody></table></div><small class="muted rl-foot">Average minutes from a new enquiry landing to the first reply, and from the order to the partner having it. Quickest in each column in green.</small></section>';
+    }
+    function HRq() { var H = window.ECONICOLA.hr(); if (!H.req) { H.req = [{ id: 'hq1', who: 'tyler', from: '2027-01-14', to: '2027-01-15', why: 'Moving house', st: 'waiting', at: Date.now() - 3 * 3600000 }]; CS.save(); } return H; }
+    function fromIso(s) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+    function wd(a, b) { var n = 0, d = new Date(a); while (d <= b) { var w = d.getDay(); if (w && w < 6) n++; d.setDate(d.getDate() + 1); } return n; }
+    function rngT(a, b) { var o = { weekday: 'short', day: 'numeric', month: 'short' }; return a.getTime() === b.getTime() ? a.toLocaleDateString('en-GB', o) : a.toLocaleDateString('en-GB', o) + ' to ' + b.toLocaleDateString('en-GB', o); }
+    function holLeft(who) { var H = HRq(); var bk = H.booked.filter(function (b) { return b.who === who; }).reduce(function (a, b) { return a + wd(fromIso(b.from), fromIso(b.to)); }, 0); return H.allow - (H.taken[who] || 0) - bk; }
+    function holCard(asStaff) {
+      var H = HRq(), w = H.req.filter(function (q) { return q.st === 'waiting' && (!asStaff || q.who === asStaff); }), d = H.req.filter(function (q) { return q.st !== 'waiting' && (!asStaff || q.who === asStaff); }).slice(-3).reverse();
+      return '<section class="card rl-hol"><div class="hd"><h2>' + ic('calendar') + (asStaff ? 'My holiday' : 'Holiday requests') + '</h2>' + (asStaff ? '<span class="muted">' + holLeft(asStaff) + ' days left this year</span><button class="btn sm" data-act="rlHolAsk">' + ic('plus') + 'Ask for holiday</button>' : '<span class="muted">Approve or decline. Nicola\'s pay run follows.</span>') + '</div>' +
+        (w.length ? w.map(function (q) { var a = fromIso(q.from), b = fromIso(q.to), n = wd(a, b);
+          return '<div class="rl-sb"><span class="tag amber">' + ic('clock') + 'Waiting</span><span><b>' + h(pname(q.who)) + ': ' + h(rngT(a, b)) + ', ' + n + ' day' + (n === 1 ? '' : 's') + '</b><small>' + h(q.why || 'No reason given') + ' · ' + (holLeft(q.who) - n) + ' days left after this</small></span>' +
+            (asStaff ? '<small class="muted">With Ben</small>' : '<span class="rl-qa"><button class="btn sm ok" data-act="rlHol" data-id="' + q.id + '" data-v="approved">' + ic('check') + 'Approve</button><button class="btn sm" data-act="rlHol" data-id="' + q.id + '" data-v="declined">' + ic('x') + 'Decline</button></span>') + '</div>';
+        }).join('') : '<p class="muted">' + ic('circle-check') + (asStaff ? 'Nothing waiting on Ben.' : 'No holiday waiting for you.') + '</p>') +
+        d.map(function (q) { var a = fromIso(q.from), b = fromIso(q.to); return '<div class="rl-sb"><span class="tag ' + (q.st === 'approved' ? 'ok' : 'bad') + '">' + (q.st === 'approved' ? 'Approved' : 'Declined') + '</span><span><b>' + h(pname(q.who)) + ': ' + h(rngT(a, b)) + '</b><small>' + (q.st === 'approved' ? 'Booked, on the pay run' : 'Ben said no') + '</small></span></div>'; }).join('') + '</section>';
+    }
+    A.rlHol = function (el) {
+      var H = HRq(), q = H.req.filter(function (x) { return x.id === el.dataset.id; })[0]; if (!q || q.st !== 'waiting') return;
+      q.st = el.dataset.v; q.ans = Date.now();
+      if (q.st === 'approved') H.booked.push({ id: 'h' + Date.now().toString(36), who: q.who, from: q.from, to: q.to });
+      CS.feed('Holiday ' + q.st + ' for ' + pname(q.who) + ', ' + rngT(fromIso(q.from), fromIso(q.to)), 'calendar'); CS.commit(); UI.render();
+      toast((q.st === 'approved' ? 'Approved. ' + h(pname(q.who).split(' ')[0]) + ' has been told and it\'s on Nicola\'s pay run.' : 'Declined. ' + h(pname(q.who).split(' ')[0]) + ' has been told.'), q.st === 'approved' ? 'check' : 'x');
+    };
+    A.rlHolAsk = function () {
+      var t = CS.dayDate(1), iso = function (d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+      layer('Ask Ben for holiday', '<div class="nk-dates"><label>From<input type="date" id="rlHf" value="' + iso(t) + '"></label><label>To<input type="date" id="rlHt" value="' + iso(t) + '"></label><label class="nk-why">Reason (optional)<input id="rlHw" placeholder="Family wedding"></label></div><small class="muted">' + holLeft(me()) + ' days left this year. Ben gets it on his Team page and his phone.</small>',
+        '<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="rlHolGo">' + ic('send') + 'Send to Ben</button>', 'calendar');
+    };
+    A.rlHolGo = function () {
+      var f = (document.getElementById('rlHf') || {}).value, t = (document.getElementById('rlHt') || {}).value, a = fromIso(f), b = fromIso(t);
+      if (!a || !b || b < a) { toast('Pick the dates, the first day first', 'alert'); return; }
+      var n = wd(a, b); if (!n) { toast('That\'s a weekend. Nothing to book.', 'alert'); return; }
+      if (n > holLeft(me())) { toast('That\'s ' + n + ' days and you have ' + holLeft(me()) + ' left.', 'alert'); return; }
+      HRq().req.push({ id: 'hq' + Date.now().toString(36), who: me(), from: f, to: t, why: ((document.getElementById('rlHw') || {}).value || '').trim(), st: 'waiting', at: Date.now() });
+      CS.commit(); A.close(); UI.render(); toast('Sent to Ben: ' + n + ' day' + (n === 1 ? '' : 's') + '. You\'ll get his answer here.', 'send');
+    };
+    var team0 = UI.V.team, profit0 = UI.V.profit;
+    UI.V.team = function () {
+      if (me() !== 'ben') return team0.apply(this, arguments);
+      return profit0.apply(this, arguments) + '<div class="rl-stack">' + speedCard() + holCard() + '</div><div class="pf-sub rl-sub">' + ic('users') + 'What each person tracks</div><div class="rl-tc">' + team0.apply(this, arguments) + '</div>';
+    };
+    /* Tyler's Team page: who's online, messages, his holiday */
+    var cov0 = UI.V.cover;
+    function tyCover(html) {   /* Tyler: no Ben's phone settings, no one else's out of office, no "You are" picker (Master Chat 7 Dec) */
+      var t = document.createElement('template'); t.innerHTML = html;
+      [].forEach.call(t.content.querySelectorAll('#cvRules, .cv-me'), function (e) { e.remove(); });
+      [].forEach.call(t.content.querySelectorAll('[data-act="cvOut"], [data-act="cvBack"]'), function (e) { if (e.dataset.id !== 'tyler') e.remove(); });
+      [].forEach.call(t.content.querySelectorAll('.cv-grid'), function (e) { e.classList.add('rl-one'); });
+      return t.innerHTML;
+    }
+    if (cov0) UI.V.cover = function () {
+      var r = me(); if (r === 'ben' || r === 'nicola') return cov0.apply(this, arguments);
+      try { var cs = window.ECOCOVER.state(); if (cs && cs.me !== 'tyler') cs.me = 'tyler'; } catch (e) {}
+      return '<div class="rl-two">' + (window.ECOCHAT ? window.ECOCHAT.card(true) : '') + holCard('tyler') + '</div><div class="pf-sub rl-sub">' + ic('users') + 'Team cover</div>' + tyCover(cov0.apply(this, arguments));
+    };
+    /* Ben: one Team section. Profit per person, speed and wins, holidays, then messages and cover (Master Chat 7 Dec) */
+    var teamB = UI.V.team;
+    UI.V.team = function () {
+      var out = teamB.apply(this, arguments); if (me() !== 'ben' || !cov0) return out;
+      return out + '<div class="pf-sub rl-sub" id="rlCover">' + ic('users') + 'Who\'s in, messages and cover</div>' + (window.ECOCHAT ? '<div class="rl-two">' + window.ECOCHAT.card(true) + '</div>' : '') + cov0.apply(this, arguments);
+    };
+
+    /* ---------- Ben's Sales: everyone's deals ---------- */
+    var STG = { new: 'New', contacted: 'Contacted', quoted: 'Quoted', trial: 'First job', won: 'Account opened' }, STO = ['new', 'contacted', 'quoted', 'trial', 'won'];
+    function salesBen() {
+      var L = CS.S.leads.filter(function (l) { return l.stage !== 'won'; }), sort = ui.rlSort || 'value', dir = ui.rlDir || -1;
+      var by = {}; L.forEach(function (l) { var o = leadOwner(l); by[o] = by[o] || { n: 0, v: 0 }; by[o].n++; by[o].v += l.value; });
+      var tot = L.reduce(function (a, l) { return a + l.value; }, 0);
+      L = L.slice().sort(function (a, b) {
+        var x = sort === 'who' ? pname(leadOwner(a)).localeCompare(pname(leadOwner(b))) : sort === 'stage' ? STO.indexOf(a.stage) - STO.indexOf(b.stage) : sort === 'next' ? (a.next == null ? 99 : a.next) - (b.next == null ? 99 : b.next) : a.value - b.value;
+        return x * dir || b.value - a.value;
+      });
+      var th = function (k, t, r) { return '<th class="' + (r ? 'r ' : '') + 'rl-sortable' + (sort === k ? ' on' : '') + '"><button data-act="rlSort" data-v="' + k + '">' + t + (sort === k ? (dir < 0 ? ' &#9660;' : ' &#9650;') : '') + '</button></th>'; };
+      return '<section class="card rl-sales"><div class="hd"><h2>' + ic('target') + 'Everyone\'s deals</h2><span class="muted">Pipeline <b>£' + tot.toLocaleString('en-GB') + ' a month</b> across ' + L.length + ' deals</span></div>' +
+        '<div class="rl-pp">' + Object.keys(by).sort(function (a, b) { return by[b].v - by[a].v; }).map(function (o) { return '<span><small>' + h(pname(o)) + '</small><b>£' + by[o].v.toLocaleString('en-GB') + '</b><small>' + by[o].n + ' deal' + (by[o].n === 1 ? '' : 's') + '</small></span>'; }).join('') + '</div>' +
+        '<div class="rl-tw"><table class="rl-t"><thead><tr><th>Company</th>' + th('who', 'Who') + th('stage', 'Stage') + th('value', 'Worth a month', true) + th('next', 'Next step') + '</tr></thead><tbody>' +
+        L.map(function (l) { return '<tr class="rl-click" data-act="openLead" data-id="' + l.id + '"><td><b>' + h(l.company) + '</b><small class="muted"> ' + h(l.area) + '</small></td><td>' + h(pname(leadOwner(l))) + '</td><td><span class="tag">' + h(STG[l.stage] || l.stage) + '</span></td><td class="r">£' + l.value.toLocaleString('en-GB') + '</td><td>' + (l.next != null ? h(l.next <= 0 ? (l.next < 0 ? 'Overdue: ' : 'Today: ') : CS.fmtDay(l.next) + ': ') : '') + h(l.nextWhat || '') + '</td></tr>'; }).join('') +
+        '</tbody></table></div></section>';
+    }
+    A.rlSort = function (el) { var k = el.dataset.v; if (ui.rlSort === k) ui.rlDir = -(ui.rlDir || -1); else { ui.rlSort = k; ui.rlDir = k === 'value' ? -1 : 1; } UI.render(); };
+
+    /* ---------- Ben's Live board: the simple numbers and the map ---------- */
+    function skipsOut() {   /* everything still on hire across the network: live jobs on site plus past orders inside their hire period */
+      var n = X2.onSite().length; V3.all().forEach(function (o) { if (o.src !== 'h' || o.off > 0) return; var su = CS.sup(o.sup) || {}, per = o.svc === 'skip' ? Math.min(su.hireDays || 14, 14) : o.weeks ? o.weeks * 7 : 0; if (per && o.off > -per && /^(skip|welfare|toilet|container|fencing)$/.test(o.svc)) n++; }); return n;
+    }
+    /* Tyler's board: his own jobs today, no money anywhere (Master Chat 7 Dec) */
+    function tyBoard(out) {
+      var D = window.ECOBOARD.data(), N = D.n, i = out.indexOf('<div class="eb-grid">');
+      var tabs = out.indexOf('<div class="sx-tabs"') === 0 ? out.slice(0, out.indexOf('</div>') + 6) : '';
+      if (i < 0) return out;
+      var k = function (n, l, s, cls) { return '<div class="card eb-k' + (cls ? ' ' + cls : '') + '"><b>' + n + '</b><span>' + l + '</span>' + (s ? '<small>' + s + '</small>' : '') + '</div>'; };
+      var body = out.slice(i).replace(/<small class="(ok|bad)">[^<]*<\/small>/g, '').replace('Today, across the country', 'Your jobs today').replace('Every job today', 'Your jobs today').replace('Map of today\'s jobs and skips on site', 'Map of your jobs today and your skips on site');
+      return tabs + '<div class="eb-kpis rl-bk">' + k(N.all, 'Your jobs today', N.done + ' done · ' + N.way + ' on the way') + k(N.wait, 'Waiting on a partner', N.wait ? 'chase is written' : 'all confirmed', N.wait ? 'warn' : '') +
+        k(N.skips, 'Your skips and units out', N.due ? N.due + ' past their hire' : 'none overdue', N.due ? 'bad' : '') + k(N.parts, 'Partners on your jobs', 'today') + '</div>' + body;
+    }
+    var board0 = UI.V.board;
+    UI.V.board = function () {
+      var out = board0.apply(this, arguments); if (me() === 'tyler') return tyBoard(out); if (me() !== 'ben') return out;
+      var D = window.ECOBOARD.data(), N = D.n, i = out.indexOf('<section class="card eb-mapc">'), j = out.indexOf('<div class="eb-side">');
+      var gp = D.moves.filter(function (x) { return x.m.what === 'Delivery'; }).reduce(function (a, x) { return a + (x.j.sell - x.j.cost); }, 0);
+      var k = function (n, l, s, cls) { return '<div class="card eb-k' + (cls ? ' ' + cls : '') + '"><b>' + n + '</b><span>' + l + '</span>' + (s ? '<small>' + s + '</small>' : '') + '</div>'; };
+      var tabs = out.indexOf('<div class="sx-tabs"') === 0 ? out.slice(0, out.indexOf('</div>') + 6) : '';
+      if (i < 0 || j < 0) return out;
+      return tabs + '<div class="eb-kpis rl-bk">' + k(N.all, 'Jobs out today', N.done + ' done so far') + k(N.parts, 'Partners working today', 'across the country') + k(skipsOut(), 'Skips and units out', 'on site now') + k('£' + Math.round(gp).toLocaleString('en-GB'), 'Gross profit today', 'on today\'s deliveries', 'hero') + '</div>' +
+        '<div class="rl-map">' + out.slice(i, j) + '</div>';
+    };
+
+    /* ---------- drill downs: where the profit comes from ---------- */
+    var DD = [['cust', 'Customer'], ['sup', 'Partner'], ['svc', 'Service'], ['size', 'Skip size']];
+    function drill() {
+      var k = ui.rlDD || 'cust', days = ui.rlDDd || 30, rows = {};
+      V3.all().forEach(function (o) {
+        if (o.off > 0 || o.off <= -days) return;
+        var key = k === 'cust' ? o.cust : k === 'sup' ? o.sup : k === 'svc' ? (o.svc === 'skip' && o.size >= 20 ? 'roro' : o.svc) : (o.svc === 'skip' ? o.size : null);
+        if (key == null) return; var r = rows[key] = rows[key] || { k: key, n: 0, rev: 0, gp: 0 }; r.n++; r.rev += o.sell; r.gp += o.sell - o.cost;
+      });
+      var L = Object.keys(rows).map(function (x) { return rows[x]; }).sort(function (a, b) { return b.gp - a.gp; }), mx = Math.max.apply(null, L.map(function (r) { return r.gp; }).concat([1])), tot = L.reduce(function (a, r) { return a + r.gp; }, 0);
+      var nm = function (r) { return k === 'cust' ? (CS.cust(r.k) || {}).name : k === 'sup' ? (CS.sup(r.k) || {}).name : k === 'svc' ? (r.k === 'roro' ? 'RoRo' : (CS.svc(r.k) || {}).name || r.k) : r.k + ' yard'; };
+      var act = function (r) { return k === 'cust' ? ' data-act="openCust" data-id="' + r.k + '"' : k === 'sup' ? ' data-act="openSup" data-id="' + r.k + '"' : ''; };
+      return '<section class="card rl-dd" id="rlDD"><div class="hd"><h2>' + ic('trending-up') + 'Where the profit comes from</h2><div class="seg">' + [[7, '7 days'], [30, '30 days'], [90, '90 days']].map(function (x) { return '<button data-act="rlDDd" data-v="' + x[0] + '" class="' + (days === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+        '<div class="rl-ddt"><div class="seg">' + DD.map(function (x) { return '<button data-act="rlDD" data-v="' + x[0] + '" class="' + (k === x[0] ? 'on' : '') + '">By ' + x[1].toLowerCase() + '</button>'; }).join('') + '</div><small class="muted">Gross profit, last ' + days + ' days, biggest first</small></div>' +
+        '<div class="rl-tw"><table class="rl-t"><thead><tr><th>' + DD.filter(function (x) { return x[0] === k; })[0][1] + '</th><th class="r">Orders</th><th class="r">Revenue</th><th class="r">Gross profit</th><th class="r">GP %</th><th class="rl-barh">Share of profit</th></tr></thead><tbody>' +
+        L.slice(0, 12).map(function (r) { var a = act(r); return '<tr' + (a ? ' class="rl-click"' + a : '') + '><td><b>' + h(nm(r)) + '</b></td><td class="r">' + r.n.toLocaleString('en-GB') + '</td><td class="r">£' + Math.round(r.rev).toLocaleString('en-GB') + '</td><td class="r"><b>£' + Math.round(r.gp).toLocaleString('en-GB') + '</b></td><td class="r">' + (r.rev ? Math.round(r.gp / r.rev * 100) : 0) + '%</td><td><span class="rl-bar"><i style="width:' + Math.max(2, Math.round(r.gp / mx * 100)) + '%"></i></span><small>' + (tot ? Math.round(r.gp / tot * 100) : 0) + '%</small></td></tr>'; }).join('') +
+        '</tbody></table></div>' + (L.length > 12 ? '<small class="muted rl-foot">And ' + (L.length - 12) + ' more.</small>' : '') + '</section>';
+    }
+    A.rlDD = function (el) { ui.rlDD = el.dataset.v; UI.render(); };
+    A.rlDDd = function (el) { ui.rlDDd = +el.dataset.v; UI.render(); };
+    var tr0 = UI.V.trends;
+    if (tr0) UI.V.trends = function () { return drill() + tr0.apply(this, arguments); };
+
+    window.ECOROLES = { me: me, myCust: myCust, jobMine: jobMine, tyThread: tyThread, allowed: allowed, quiet: quiet, quietCard: quietCard, reportsCard: reportsCard, leadOwner: leadOwner, custOf: custOf, salesBen: salesBen, menu: menu, drill: drill, speedCard: speedCard, holCard: holCard };
+    menu(); UI.render();
+  }
+  start(0);
+})();

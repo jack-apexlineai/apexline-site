@@ -18,7 +18,7 @@
   var MONL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var ST = { booked: ['Booked, confirming', 'amber'], confirmed: ['Confirmed', 'brand'], onhire: ['On site', 'ok'], exchange: ['Swap booked', 'mail'], collection: ['Collection booked', 'web'], done: ['Completed', ''] };
   var SIZES = [4, 6, 8, 12];
-  var OTHER = [['muck', 'Muck away'], ['toilet', 'Site toilet'], ['welfare', 'Welfare unit'], ['container', 'Storage container'], ['aggregates', 'Aggregates'], ['concrete', 'Readymix concrete']];
+  var OTHER = [['toilet', 'Site toilet'], ['welfare', 'Welfare unit'], ['container', 'Storage container'], ['aggregates', 'Aggregates'], ['concrete', 'Readymix concrete']];
 
   function $(s) { return document.querySelector(s); }
   function toast(t, i) { var b = $('#toasts'), el = document.createElement('div'); el.className = 'toast'; el.innerHTML = ic(i || 'circle-check') + '<span>' + t + '</span>'; b.appendChild(el); setTimeout(function () { el.style.transition = 'opacity .4s'; el.style.opacity = 0; setTimeout(function () { el.remove(); }, 400); }, 3600); }
@@ -57,7 +57,7 @@
     $('#ptabs').innerHTML = tabs.map(function (x) { return '<button data-act="' + (x[0] === 'book' ? 'book' : 'go') + '" data-v="' + x[0] + '" class="' + (view === x[0] ? 'on' : '') + (x[0] === 'book' ? ' main' : '') + '">' + ic(x[1]) + x[2] + '</button>'; }).join('');
   }
   function foot() {
-    return '<p class="cp-demo">Demo with sample data. Nothing is really sent. Requests go to the Eco-Cycle office and a person approves each one.' + (embed ? '' : ' <a class="link" href="index.html#customers">Back to the office</a>') + '</p>';
+    return '<p class="cp-demo">Requests go to the Eco-Cycle office and a person approves each one.' + (embed ? '' : ' <a class="link" href="index.html#customers">Back to the office</a>') + '</p>';
   }
   function go(v, keepScroll) {
     view = v; if (v === 'book' && !B) B = newB();
@@ -158,7 +158,7 @@
       '<div class="card cp-gk"><div class="hd"><h2>' + ic('map-pin') + 'Every site</h2></div><div class="tw"><table class="t"><thead><tr><th>Site</th><th class="r">Tonnes</th><th class="r">Loads</th><th class="r">Out of landfill</th></tr></thead><tbody>' +
       (sites.map(function (x) { return '<tr><td><b>' + h(x.n) + '</b></td><td class="r num">' + x.t + '</td><td class="r num">' + x.loads + '</td><td class="r"><span class="tag ' + (x.p >= 90 ? 'ok' : 'amber') + '">' + x.p + '%</span></td></tr>'; }).join('') || '<tr><td colspan="4">No notes on file yet.</td></tr>') +
       '</tbody></table></div></div>' +
-      '<p class="cp-note">Sample figures. Tonnes are the weighbridge weight when the supplier sends one, otherwise a typical weight for the container. Recovery is each recycling site\'s own reported rate. Carbon is an estimate from the UK government\'s 2026 conversion factors.</p>';
+      '<p class="cp-note">Tonnes are the weighbridge weight when the supplier sends one, otherwise a typical weight for the container. Recovery is each recycling site\'s own reported rate. Carbon is an estimate from the UK government\'s 2026 conversion factors.</p>';
   }
 
   /* ---------- orders ---------- */
@@ -239,7 +239,7 @@
   function docModal(title, body) {
     $('#layer').innerHTML = '<div class="scrim" data-act="closeL"></div><div class="modal cpdoc" role="dialog" aria-label="' + h(title) + '"><div class="mhd"><h2>' + h(title) + '</h2><button class="iconbtn" data-act="closeL" aria-label="Close">' + ic('x') + '</button></div><div class="mbd"><div class="doc">' + body + '</div></div></div>';
   }
-  function docHead(title, sub) { return '<div class="dochd"><img src="brand/eco-logo.svg" alt="Eco-Cycle Waste Management"><div><h4>' + title + '</h4><span>' + sub + ' · Sample document for the demo</span></div></div>'; }
+  function docHead(title, sub) { return '<div class="dochd"><img src="brand/eco-logo.svg" alt="Eco-Cycle Waste Management"><div><h4>' + title + '</h4><span>' + sub + '</span></div></div>'; }
   function bx(k, v) { return '<div class="bx"><small>' + k + '</small>' + v + '</div>'; }
   var D = {
     wtn: function (id) {
@@ -284,7 +284,7 @@
   };
 
   /* ---------- book a job ---------- */
-  function newB(site) { return { step: site != null ? 2 : 1, site: site != null ? site : null, addr: '', pc: '', svc: null, size: 8, loads: 1, other: 'muck', more: false, day: null, note: '', sent: null }; }
+  function newB(site) { return { step: site != null ? 2 : 1, site: site != null ? site : null, addr: '', pc: '', svc: null, size: 8, loads: 1, other: 'aggregates', more: false, day: null, note: '', sent: null }; }
   function item() { return B.svc === 'skip' ? { svc: 'skip', size: B.size, qty: 1 } : B.svc === 'grab' ? { svc: 'grab', qty: B.loads } : { svc: B.other }; }
   function itemLabel(it) {
     if (it.svc === 'skip') return it.size + ' yard skip';
@@ -380,11 +380,11 @@
     $('#cview').innerHTML = '<div class="phello"><h2>Hi ' + h(p.first) + '</h2><p>Here\'s your price from Eco-Cycle. One tap and it\'s booked.</p></div>' +
       '<div class="acard pquote"><small class="muted">Quote ' + h(q.id) + '</small><b class="pqi">' + h(q.desc) + '</b>' + (q.when ? '<span class="muted">' + h(q.when) + (q.pc ? ' · ' + h(q.pc) : '') + '</span>' : '') +
       '<div class="pqp">' + money(q.sell) + '<small> + VAT</small></div>' +
-      '<ul class="pqinc"><li>' + ic('check') + 'Delivery and collection</li><li>' + ic('check') + 'Waste transfer note, sent to you</li>' + (q.permit ? '<li>' + ic('check') + 'Council permit sorted</li>' : '') + '<li>' + ic('check') + 'Registered carrier CBDU555070</li></ul>' +
+      '<ul class="pqinc">' + (q.roro ? '<li>' + ic('check') + q.roro.allow + ' tonnes included. Over that, £' + q.roro.sell + ' a tonne + VAT</li>' : '') + '<li>' + ic('check') + 'Delivery and collection</li><li>' + ic('check') + 'Waste transfer note, sent to you</li>' + (q.permit ? '<li>' + ic('check') + 'Council permit sorted</li>' : '') + '<li>' + ic('check') + 'Registered carrier CBDU555070</li></ul>' +
       '<small class="muted">Price held until ' + held.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) + '</small>' +
       (q.accepted ? '<div class="note" style="background:var(--ok-l);margin-top:12px">' + ic('circle-check') + '<span><b>Accepted, thank you.</b> We\'ll confirm the delivery window on WhatsApp shortly.</span></div>' :
         '<div class="btns" style="margin-top:14px;grid-template-columns:1fr"><button class="btn pri" data-act="acceptQ" style="height:48px;font-size:15px">' + ic('check') + 'Accept and book it</button><a class="btn" href="tel:03300248680">' + ic('phone') + 'Ring us about it</a></div>') + '</div>' +
-      '<p class="muted" style="text-align:center;font-size:11.5px;margin:10px 0 0">A single point of contact for complex waste requirements.<br>Demo with sample data.</p>';
+      '<p class="muted" style="text-align:center;font-size:11.5px;margin:10px 0 0">A single point of contact for complex waste requirements.</p>';
   }
   function acceptQuote() {
     var q = CS.quote(qid); if (!q || q.accepted) return;
