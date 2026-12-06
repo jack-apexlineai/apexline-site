@@ -417,7 +417,7 @@
         if (!j || j.fitterId) return;
         j.fitterId = x.fitterId;
         j.order = WS.dayPlan(x.fitterId, d).length;
-        if (!j.bay && j.type !== 'Roadside callout' && j.type !== 'Collection / delivery') {
+        if (!j.bay && j.type !== 'Roadside callout' && j.type !== 'Breakdown' && j.type !== 'Collection / delivery') {
           j.bay = WS.freeBay(j, d);
         }
         WS.audit(j, 'Office', 'Planned to ' + WS.fitter(x.fitterId).name + ': ' + x.reason);
@@ -469,7 +469,7 @@
     if (fitterId) {
       j.order = WS.dayPlan(fitterId, day).length;
       j.fitterId = fitterId;
-      if (!j.bay && j.type !== 'Roadside callout' && j.type !== 'Collection / delivery') {
+      if (!j.bay && j.type !== 'Roadside callout' && j.type !== 'Breakdown' && j.type !== 'Collection / delivery') {
         j.bay = WS.freeBay(j, day);
       }
       WS.audit(j, 'Office', 'Planned to ' + f.name + ' for ' + WS.dayName(day));

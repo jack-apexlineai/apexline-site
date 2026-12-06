@@ -177,6 +177,7 @@ WS.seed = function () {
     logoMono: false,
     logoName: 'Northgate Commercial Repairs Ltd',
     address: 'Unit 4, Northgate Trade Park, Anytown AB1 2CD',
+    bdBase: { lat: 51.3925, lng: -0.1135 },   // the made up workshop's spot on the map, for Breakdown / call out
     phone: '01632 960418',
     email: 'workshop@example.co.uk',
     web: 'example.co.uk',
@@ -677,6 +678,25 @@ WS.seed = function () {
     notes: 'Broken down on the A23 at Purley. Reported as no air build up.',
     audit: [{ at: ago(85), who: 'Office', what: 'Job card created from a phone call' }] }));
 
+  /* a breakdown call out on its way (6 Dec): Lee accepted it and is driving there, the office sees him on the map */
+  (function () {
+    var b0 = { lat: 51.3925, lng: -0.1135 }, pt = { lat: 51.3378, lng: -0.1142 }, trail = [], k;
+    for (k = 0; k <= 8; k++) {
+      var f = k / 12, w = Math.sin(k * 1.3) * 0.0012;
+      trail.push({ lat: Math.round((b0.lat + (pt.lat - b0.lat) * f) * 1e5) / 1e5, lng: Math.round((b0.lng + (pt.lng - b0.lng) * f + w) * 1e5) / 1e5, acc: 12, at: ago(18 - k * 2) });
+    }
+    var bj = newJob({ vehicle: vIn(22), type: 'Breakdown', date: T, bay: '', fitterId: f3.id, status: 'in_progress', estHours: 2.5, order: -1, priority: 'high', source: 'Breakdown',
+      notes: 'Breakdown: no air build up, red warning on the dash. At the A23 Brighton Road, Purley',
+      clockOns: [{ fitterId: f3.id, start: ago(18), end: '' }],
+      audit: [{ at: ago(26), who: 'Office', what: 'Breakdown call out sent to ' + f3.name + ', urgent' }, { at: ago(24), who: f3.name, what: 'Breakdown accepted' },
+        { at: ago(18), who: f3.name, what: 'Breakdown: on my way' }] });
+    bj.breakdown = { loc: 'A23 Brighton Road, Purley, by the garage', lat: pt.lat, lng: pt.lng, place: 'A23 Brighton Road, Purley', postcode: '', how: 'pin', miles: 3.8,
+      cName: 'Jo Fleetdesk', cPhone: '01632 960555', dName: 'Kev', dPhone: '07700 900321', fault: 'No air build up, red warning on the dash. Parked up on the hard shoulder.' };
+    bj.bdSteps = { sent: { at: ago(26), by: 'Office' }, accepted: { at: ago(24), by: f3.name }, onway: { at: ago(18), by: f3.name }, gps: 'on' };
+    bj.bdTrail = trail; bj.bdSeen = trail[trail.length - 1]; bj.bdDemo = true;
+    jobs.push(bj);
+  })();
+
   jobs.push(newJob({ vehicle: vIn(14), type: 'Collection / delivery', date: T, bay: 'Mobile van', fitterId: '', status: 'booked', estHours: 1 }));
 
   /* unassigned, waiting to be planned */
@@ -919,7 +939,7 @@ WS.seed = function () {
       { id: 'pr_si4', section: 'Safety inspection', name: '4 axle', price: 190, unit: 'each' }, { id: 'pr_sit', section: 'Safety inspection', name: 'Trailer', price: 135, unit: 'each' },
       { id: 'pr_mot', section: 'MOT inspection', name: '2, 3, 4 axle', price: 175, unit: 'each' }, { id: 'pr_mott2', section: 'MOT inspection', name: 'Trailer 2 axle', price: 115, unit: 'each' },
       { id: 'pr_mott3', section: 'MOT inspection', name: 'Trailer 3 axle +', price: 135, unit: 'each' },
-      { id: 'pr_call', section: 'Breakdown service', name: 'Call out inc 1st hour', price: 120, unit: 'each' },
+      { id: 'pr_call', section: 'Breakdown service', name: 'Call out inc 1st hour', price: 120, unit: 'each' }, { id: 'pr_mile', section: 'Other services', name: 'Mileage', price: 0.6, unit: 'mile' },
       { id: 'pr_bt', section: 'Other services', name: 'Brake test', price: 25, unit: 'axle' }, { id: 'pr_hla', section: 'Other services', name: 'Headlight alignment', price: 35, unit: 'each' },
       { id: 'pr_sc', section: 'Other services', name: 'Steam clean (chassis and cab)', price: 130, unit: 'each' }, { id: 'pr_oil', section: 'Other services', name: 'Engine oil', price: 5.4, unit: 'litre' },
       { id: 'pr_od', section: 'Other services', name: 'Oil disposal', price: 11.5, unit: 'each' }

@@ -406,7 +406,7 @@
         if (!j || j.fitterId) return;
         j.fitterId = x.fitterId;
         j.order = WS.dayPlan(x.fitterId, d).length;
-        if (!j.bay && j.type !== 'Roadside callout' && j.type !== 'Collection / delivery') {
+        if (!j.bay && j.type !== 'Roadside callout' && j.type !== 'Breakdown' && j.type !== 'Collection / delivery') {
           var taken = WS.jobsOn(d).filter(function (y) { return y.bay && y.id !== j.id && y.status !== 'done'; }).map(function (y) { return y.bay; });
           j.bay = WS.state.settings.bays.filter(function (b2) { return taken.indexOf(b2) < 0; })[0] || '';
         }
@@ -459,7 +459,7 @@
     if (fitterId) {
       j.order = WS.dayPlan(fitterId, day).length;
       j.fitterId = fitterId;
-      if (!j.bay && j.type !== 'Roadside callout' && j.type !== 'Collection / delivery') {
+      if (!j.bay && j.type !== 'Roadside callout' && j.type !== 'Breakdown' && j.type !== 'Collection / delivery') {
         var taken = WS.jobsOn(day).filter(function (x) { return x.bay && x.id !== j.id && x.status !== 'done'; }).map(function (x) { return x.bay; });
         j.bay = WS.state.settings.bays.filter(function (b) { return taken.indexOf(b) < 0; })[0] || '';
       }

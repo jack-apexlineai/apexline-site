@@ -11,7 +11,11 @@
     return id;
   })(), linkUsed = false;
   function hello() { var h = new Date().getHours(); return h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening'; }
-  var quietAt = 0;     // a save that must not redraw the screen (notes saved as you leave the box: your next tap still lands)
+  var quietAt = 0;
+  /* what breakdown.js needs from this screen (6 Dec): who is signed in, the clock, a redraw and a quiet save */
+  WS.FA = { me: function () { return me; }, clockOn: function (j) { return clockOn(j); }, render: function () { render(); },
+    quiet: function () { quietAt = Date.now(); }, readPhoto: function (f, cb) { return readPhoto(f, cb); } };
+  function bdTop(j) { return !!(me && WS.isBreakdown && WS.isBreakdown(j) && WS.bdOpen(j) && j.fitterId === me.id); }   // shown red at the top of My day instead     // a save that must not redraw the screen (notes saved as you leave the box: your next tap still lands)
 
   WS.initTheme();
   (function () {
@@ -184,7 +188,7 @@
   function earlierJobs() {
     var T = WS.day(0), from = WS.day(-14);
     return WS.state.jobs.filter(function (j) {
-      return onIt(j) && j.date && j.date < T && j.date >= from && !/^(done|qc|cancelled|hold)$/.test(j.status || '');
+      return onIt(j) && j.date && j.date < T && j.date >= from && !/^(done|qc|cancelled|hold)$/.test(j.status || '') && !bdTop(j);
     }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
   }
   function openJob() {
@@ -341,7 +345,7 @@
   function jobsHtml() {
     if (ahead && Date.now() - aheadAt > 600000) ahead = 0;
     if (ahead > 0) return laterListHtml();
-    var list = myJobs(), open = openJob();
+    var list = myJobs().filter(function (j) { return !bdTop(j); }), open = openJob();
     var done = WS.state.jobs.filter(function (j) { return j.date === WS.day(0) && onIt(j) && (j.status === 'done' || j.status === 'qc'); });
     var plan = WS.dayPlan(me.id, WS.day(0));
     var planned = plan.reduce(function (s2, j) { return s2 + (j.estHours || 0); }, 0);
@@ -355,6 +359,7 @@
       daysStrip(list.length) +
       myTimeOff() +
       (WS.collegeCard ? WS.collegeCard(myFitter()) : '') +
+      (WS.bdFitterTop ? WS.bdFitterTop() : '') +
       dayCard(open) +
       overnight(open) +
       mySoFar() +
@@ -741,7 +746,7 @@
       '<div class="bigtimer" ' + (running ? 'data-start="' + running.start + '"' : '') + '>' + (running ? '00:00:00' : WS.hhmm(h)) + '</div></div>' +
       '<div class="right">' + (running
         ? '<button class="btn alt lg" id="jOff">Pause</button>'
-        : parked(j) ? '' : '<button class="btn lg" id="jOn">' + esc(startLabel(j)) + '</button>') + '</div></div>' +
+        : parked(j) || (WS.isBreakdown && WS.isBreakdown(j) && /^(sent|accepted)$/.test(WS.bdStage(j))) ? '' : '<button class="btn lg" id="jOn">' + esc(startLabel(j)) + '</button>') + '</div></div>' +
       (parked(j) ? '<div class="flagbox" style="margin-top:12px"><b>' + (j.status === 'hold' ? 'The office has put this job on hold' : 'The office has marked this one not coming in') + '.</b> ' +
         esc(((j.held || j.cancelled || {}).reason) || '') + ' Do not start it: ask the office if it is in front of you.</div>' : '') +
       '<div class="bar" style="margin-top:12px"><i class="' + (prog.state === 'over' ? 'bad' : prog.state === 'close' ? 'warn' : 'ok') + '" ' +
@@ -749,6 +754,8 @@
       '<div class="muted sm" style="margin-top:6px">You are allowed <b>' + WS.hrs(prog.est) + '</b> for this one' +
       (prog.state === 'over' ? ' · <b style="color:var(--bad)">over by ' + WS.hhmm(prog.over) + '</b>' : prog.actual ? ' · ' + WS.hhmm(Math.max(0, prog.est - prog.actual)) + ' left' : '') + '</div>' +
       '</div>' +
+
+      (WS.bdFitterCard ? WS.bdFitterCard(j) : '') +
 
       defectsHtml(j, running, bds) +
 
@@ -1336,6 +1343,7 @@
     });
     if ($('jProb2')) $('jProb2').onclick = function () { problem(j, 'waiting_parts'); };
     if ($('jDone')) $('jDone').onclick = function () { finish(j); };
+    if (WS.bdFitterWire) WS.bdFitterWire(j);
   }
 
   var lastFlip = {}, resumeAt = 0;
@@ -1672,6 +1680,7 @@
       WS.save(); WS.toast('Clocked off. ' + lead.split(' ')[0] + ' signs it off.', 'ok');
       view = 'jobs'; render(); return;
     }
+    if (WS.bdBeforeDone && !WS.bdBeforeDone(j)) return;   // a breakdown: what was found and recovery first
     if (j.type === 'PMI' && (!j.inspection || !j.inspection.lockedAt)) {
       var mf = myFitter();
       if (j.inspection && !sheetGaps(j.inspection) && mf && mf.sig) {
@@ -1719,6 +1728,7 @@
      in the price, so it changes nothing), and only once: a job already answered keeps its answer (6 Dec review) */
   function earlyBy(j) {
     var book = +j.estHours > 0 ? +j.estHours : 0, fixed = (j.priceLines || []).length && !j.chargeLabour;
+    if (WS.isBreakdown && WS.isBreakdown(j)) return null;   // a breakdown bills travel and on site time, not a book time
     var taken = WS.hoursTaken(j);
     if (!(book > 0) || fixed || j.finishEarly || !(taken > 0) || book - taken < 5 / 60) return null;
     return { book: book, taken: taken };
@@ -1737,6 +1747,7 @@
       j.finishEarly = { ans: top ? 'yes' : 'no', book: early.book, taken: Math.round(taken * 10000) / 10000, by: me.name, at: at };
       WS.audit(j, me.name, 'Finished early: done in ' + mins(taken) + ', book time ' + mins(early.book) + (top ? '. Bill the book time (at least ' + mins(early.book) + ')' : '. Kept the time taken'));
     }
+    if (WS.bdOnDone) WS.bdOnDone(j, at);   // a breakdown: Job done is the last step, and the location stops
     j.status = 'qc';
     WS.audit(j, me.name, 'Job marked done, sent to QC');
     WS.save();

@@ -1727,3 +1727,39 @@ body.modal-open .upops, body:has(> .mask) .upops{display:none !important}
 .mstep.done .mnum{background:var(--ok);border-color:var(--ok);color:#fff}
 .mstep.on .mnum{border-color:var(--brand);color:var(--brand)}
 .mstep.locked{opacity:.6}
+/* breakdown and call out (6 Dec): red everywhere it shows */
+.bd-tag{display:inline-block;background:var(--bad);color:#fff;font-weight:800;font-size:11px;letter-spacing:.04em;text-transform:uppercase;border-radius:6px;padding:2px 7px;margin-right:6px;vertical-align:middle}
+.bd-tagsm{font-size:10px;padding:1px 6px;margin:0 0 4px 0}
+.bdcard{border-color:var(--bad)!important;box-shadow:inset 4px 0 0 var(--bad)!important;background:var(--bad-l)!important}
+.bd-strip{display:flex;flex-direction:column;gap:6px;margin:0 0 14px}
+.bd-stripi{display:flex;align-items:center;gap:8px;flex-wrap:wrap;text-align:left;width:100%;border:1px solid var(--bad);background:var(--bad-l);color:var(--ink);border-radius:12px;padding:10px 12px;font:inherit;cursor:pointer}
+.bd-panel{border:2px solid var(--bad);border-radius:14px;padding:12px 14px;margin:0 0 16px;background:var(--card)}
+.bd-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.bd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.bd-fault{white-space:pre-wrap;font-weight:600}
+.bd-steps{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 8px}
+.bd-step{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.bd-step.on{color:var(--ink)}
+.bd-dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--line);flex:0 0 10px}
+.bd-step.on .bd-dot{background:var(--bad);border-color:var(--bad)}
+.bd-sl{font-weight:600}
+.bd-times{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline;margin:6px 0}
+.bd-times>div{display:flex;flex-direction:column}
+.bd-times b{font-size:18px}
+.bd-seen{margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--soft);font-weight:600}
+.bd-found{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.bd-map{height:300px;border-radius:12px;overflow:hidden;margin-top:10px;background:var(--soft);border:1px solid var(--line);position:relative;z-index:0}
+.bd-formmap{height:280px;margin-top:0}
+.bd-nomap{padding:24px 14px;color:var(--muted);text-align:center;font-size:14px}
+.bd-live{border:1px solid var(--bad);background:var(--bad-l);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.bdfjob{border:2px solid var(--bad)!important;background:var(--bad-l);padding:0 16px 15px!important;overflow:hidden}
+.bdfjob .bd-fhead{margin:0 -16px 12px;padding:9px 16px;border-radius:0}
+.bd-fhead{display:flex;justify-content:space-between;gap:8px;background:var(--bad);color:#fff;font-size:13px;font-weight:800;letter-spacing:.03em}
+.bd-fcard{border:2px solid var(--bad);padding:0 16px 16px!important;overflow:hidden}
+.bd-fcard .bd-fhead{margin:0 -16px 12px;padding:9px 16px;border-radius:0}
+.bd-fbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.bd-fbtns .btn{text-decoration:none;flex:1 1 140px;justify-content:center;text-align:center}
+.bd-fsteps{margin-top:14px}
+.bd-gps{padding:9px 11px;border-radius:10px;background:var(--soft);margin-bottom:10px;font-size:14px}
+.bd-tell{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.bd-rec button{min-width:90px}
