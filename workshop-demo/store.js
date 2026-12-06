@@ -1077,12 +1077,13 @@ WS.storePhotoUrl = function (path) {
   }, function () { return ''; });
 };
 WS.fillStorePhotos = function (root) {
+  if (WS.fillStoreVideos) WS.fillStoreVideos(root);
   ((root || document).querySelectorAll('img[data-dpx]:not([data-dpok])') || []).forEach(function (im) {
     im.setAttribute('data-dpok', '1');
   WS.storePhotoUrl(im.dataset.dpx).then(function (u) { if (u) { im.src = u; im.style.cursor = 'zoom-in'; im.onclick = function () { window.open(u, '_blank'); }; } else im.alt = 'photo (needs signal)'; });
   });
 };
-WS.storePhotoHtml = function (d) { return (d.photos || []).map(function (p) { return '<img class="thumb" data-dpx="' + WS.esc(p.path) + '" alt="defect photo">'; }).join(''); };
+WS.storePhotoHtml = function (d, rmKey) { return (d.photos || []).map(function (p) { return '<img class="thumb" data-dpx="' + WS.esc(p.path) + '" alt="defect photo">'; }).join('') + (d.videos || []).map(function (p, n) { return WS.storeVideoHtml(p, rmKey, n); }).join(''); };
 /* a photo as a data URL to the store: resolves with { path } */
 WS.putStorePhoto = function (jobId, dataUrl) {
   if (!(window.NB && NB.sb && NB.sb.storage)) return Promise.resolve({ path: dataUrl });   // the demo has no file store: the photo itself, so it is still there after a reload
@@ -1095,6 +1096,184 @@ WS.putStorePhoto = function (jobId, dataUrl) {
   });
 };
 WS.JOB_PHOTO_LIMIT = 700000;   // a job keeps its photos small, like the live system
+/* VIDEOS on defects and advisories, like the live system (4 Dec): clips of up to 60 seconds. The demo has no file store, so a
+   clip is kept in this browser's own database and plays on this device; the job keeps only { path: 'idb:<id>', kind, dur }. */
+WS.VIDEO_MAX_SECS = 60;
+WS.VIDEO_MAX_BYTES = 50 * 1024 * 1024;
+WS.VIDEO_STOP_BYTES = 45 * 1024 * 1024;   // the recorder stops itself here and keeps what it has (6 Dec, like live)
+WS.VIDEO_META_MS = 5000;
+(function () {
+  function vlen(n) { n = +n; if (!isFinite(n) || n < 0) return ''; n = Math.round(n); return Math.floor(n / 60) + ':' + ('0' + (n % 60)).slice(-2); }
+  function vext(type) { type = String(type || ''); return /quicktime/.test(type) ? 'mov' : /webm/.test(type) ? 'webm' : 'mp4'; }
+  WS.videoSize = function (n) { n = +n || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; };
+  function vlenTxt(p) { return p.dur > 0 ? ' (' + vlen(p.dur) + ')' : p.dur === null ? ' (length not known)' : ''; }
+  WS.videoType = function (type, name) {   // the three kinds the live store takes, like live
+    type = String(type || '').toLowerCase().split(';')[0].trim(); name = String(name || '').toLowerCase();
+    if (type === 'video/mp4' || type === 'video/x-m4v' || (!type && /\.(mp4|m4v)$/.test(name))) return 'video/mp4';
+    if (type === 'video/quicktime' || (!type && /\.mov$/.test(name))) return 'video/quicktime';
+    if (type === 'video/webm' || (!type && /\.webm$/.test(name))) return 'video/webm';
+    return '';
+  };
+  WS.videoLen = vlen;
+  if (typeof document !== 'undefined' && !document.getElementById('vclipCss')) {
+    var vcss = document.createElement('style'); vcss.id = 'vclipCss';
+    vcss.textContent = '.vclip{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;vertical-align:top}' +
+      '.vclip video{width:180px;height:120px;border-radius:10px;background:#000;border:1px solid var(--line,#ccc);object-fit:contain}' +
+      '.vclip .vprint{display:none}.vclip small{font-size:10px}' +
+      '@media print{.vclip video,.vclip small,.vclip .vwait,.vclip .vrm{display:none!important}.vclip .vprint{display:inline!important;font-size:12px}}';
+    (document.head || document.documentElement).appendChild(vcss);
+  }
+  function vdb(mode, fn) {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open('workshop-demo-videos', 1);
+      r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains('v')) r.result.createObjectStore('v', { keyPath: 'id' }); };
+      r.onerror = function () { rej(r.error); };
+      r.onsuccess = function () { var db = r.result, t = db.transaction('v', mode), out, rq = fn(t.objectStore('v')); if (rq) rq.onsuccess = function () { out = rq.result; };
+        t.oncomplete = function () { db.close(); res(out); }; t.onerror = t.onabort = function () { db.close(); rej(t.error); }; };
+    });
+  }
+  var urls = {};
+  WS.demoVideoAdd = function (blob, meta, by) {
+    var type = WS.videoType(blob && blob.type); if (!type) return Promise.reject(new Error('This kind of video cannot be added.'));
+    if (blob.size > WS.VIDEO_MAX_BYTES) return Promise.reject(new Error('That video is ' + WS.videoSize(blob.size) + ', too big to send.'));
+    if (blob.type !== type) blob = new Blob([blob], { type: type });
+    var d0 = meta && meta.dur, dur = isFinite(d0) && d0 > 0 ? Math.round(d0) : null;
+    var id = 'dv' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    return vdb('readwrite', function (st) { return st.put({ id: id, blob: blob }); }).then(function () {
+      return { path: 'idb:' + id, kind: 'video', dur: dur, size: blob.size, type: blob.type, at: WS.nowStamp ? WS.nowStamp() : new Date().toISOString(), by: by || '' };
+    });
+  };
+  function vurl(path) {
+    var id = String(path).replace(/^idb:/, ''); if (urls[id]) return Promise.resolve(urls[id]);
+    return vdb('readonly', function (st) { return st.get(id); }).then(function (e) { if (e && e.blob) urls[id] = URL.createObjectURL(e.blob); return urls[id] || ''; }, function () { return ''; });
+  }
+  WS.storeVideoHtml = function (p, rmKey, idx) {
+    var len = vlenTxt(p), rm = rmKey ? '<button type="button" class="btn alt sm vrm" data-dvrm="' + WS.esc(rmKey) + '" data-dvid="' + WS.esc(p.path || '') + '">Remove video</button>' : '';
+    return p.path ? '<span class="vclip"><video data-dvx="' + WS.esc(p.path) + '" controls playsinline preload="metadata" aria-label="defect video"></video>' +
+      '<small class="muted">Video' + len + '</small><span class="vprint">Video attached' + len + '</span>' + rm + '</span>' : '';
+  };
+  /* a video taken off: let go of it in this browser too */
+  WS.demoVideoDrop = function (path) { var id = String(path || '').replace(/^idb:/, ''); if (urls[id]) { try { URL.revokeObjectURL(urls[id]); } catch (e) { } delete urls[id]; } return vdb('readwrite', function (st) { return st['delete'](id); }).catch(function () { }); };
+  WS.fillStoreVideos = function (root) {
+    ((root || document).querySelectorAll('video[data-dvx]:not([data-dpok])') || []).forEach(function (v) {
+      v.setAttribute('data-dpok', '1');
+      vurl(v.dataset.dvx).then(function (u) {
+        if (u) { v.src = u; return; }
+        var sm = v.parentNode && v.parentNode.querySelector('small'); if (sm) sm.textContent = 'Video (on the iPad that took it)';
+      });
+    });
+  };
+  WS.canRecordVideo = function () { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); };
+  WS.videoBtnHtml = function (key, d) {
+    var lab = (d && (d.videos || []).length) ? '+ Add another video' : 'Add video';
+    return WS.canRecordVideo() ? '<button type="button" class="btn alt sm" data-dvd="' + WS.esc(key) + '">' + lab + '</button>'
+      : '<label class="btn alt sm">' + lab + '<input type="file" accept="video/*" capture="environment" data-dvf="' + WS.esc(key) + '" hidden></label>';
+  };
+  WS.videoFromFile = function (file, done) {
+    if (!file) return;
+    if (!/^video\//.test(file.type || '') && !/\.(mov|mp4|m4v|webm|3gp|3gpp|3g2|avi|mkv|wmv)$/i.test(file.name || '')) { WS.toast('That is not a video. Pick or record a video.', 'bad'); return; }
+    var type = WS.videoType(file.type, file.name);
+    if (!type) { WS.toast('This kind of video cannot be added. Record it in the app or with the iPad camera.', 'bad'); return; }
+    if (file.size > WS.VIDEO_MAX_BYTES) { WS.toast('That video is ' + Math.round(file.size / 1048576) + 'MB, too big to send. Keep it to ' + WS.VIDEO_MAX_SECS + ' seconds and record it again.', 'bad'); return; }
+    var blob = file.type === type ? file : new Blob([file], { type: type });
+    /* its length: the player is put on the page (hidden, muted, inline) because an iPad only reads a video's length then. A
+       length that never comes, or cannot be read, is "not known": the video is still taken on its size (6 Dec) */
+    var v = document.createElement('video'), u = URL.createObjectURL(blob), fin = false, seek = false, tmo = null;
+    v.muted = true; v.preload = 'metadata'; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.setAttribute('aria-hidden', 'true'); v.className = 'vmeta';
+    v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+    var go = function (dur) {
+      if (fin) return; fin = true; clearTimeout(tmo);
+      v.onloadedmetadata = v.ondurationchange = v.onerror = null; v.removeAttribute('src'); try { v.load(); } catch (e) { } if (v.parentNode) v.parentNode.removeChild(v); URL.revokeObjectURL(u);
+      var known = isFinite(dur) && dur > 0;
+      if (known && dur > WS.VIDEO_MAX_SECS + 2) { WS.toast('That video is ' + vlen(dur) + ' long. Keep it to ' + WS.VIDEO_MAX_SECS + ' seconds: record a shorter one.', 'bad'); return; }
+      done(blob, { dur: known ? dur : null });
+    };
+    var look = function () {
+      var d = v.duration;
+      if (isFinite(d) && d > 0) go(d);
+      else if (d === Infinity && !seek) { seek = true; try { v.currentTime = 1e101; } catch (e) { } }   // a recorded webm says Infinity until it is read to the end
+    };
+    v.onloadedmetadata = look; v.ondurationchange = look;
+    v.onerror = function () { go(NaN); };   // a format this browser cannot read: the size limit still holds
+    tmo = setTimeout(function () { go(NaN); }, WS.VIDEO_META_MS);
+    (document.body || document.documentElement).appendChild(v);
+    v.src = u;
+  };
+  WS.recordVideo = function (done) {
+    if (document.querySelector('.vrec')) return;   // already open: a second tap does nothing
+    var max = WS.VIDEO_MAX_SECS, ov = document.createElement('div'), stream = null, rec = null, chunks = [], bytes = 0, t0 = 0, tm = null, blob = null, dur = 0, mime = '', why = '', prev = '', saving = false;
+    ov.className = 'vrec';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;color:#fff';
+    ov.innerHTML = '<video id="vrLive" autoplay muted playsinline style="max-width:100%;max-height:62vh;border-radius:12px;background:#111"></video>' +
+      '<div id="vrMsg" style="font-size:16px;font-weight:700;text-align:center">Starting the camera</div>' +
+      '<div class="inline" style="gap:10px;flex-wrap:wrap;justify-content:center">' +
+      '<button type="button" class="btn" id="vrGo" disabled>Start recording</button><button type="button" class="btn" id="vrStop" hidden>Stop</button>' +
+      '<button type="button" class="btn" id="vrUse" hidden>Use this video</button><button type="button" class="btn alt" id="vrAgain" hidden>Record again</button>' +
+      '<label class="btn alt" id="vrPick" hidden>Use the iPad camera instead<input type="file" accept="video/*" capture="environment" id="vrFile" hidden></label>' +
+      '<button type="button" class="btn alt" id="vrX">Cancel</button></div>';
+    document.body.appendChild(ov);
+    var $v = function (id) { return ov.querySelector('#' + id); }, live = $v('vrLive'), msg = $v('vrMsg');
+    function show(ids) { ['vrGo', 'vrStop', 'vrUse', 'vrAgain'].forEach(function (id) { $v(id).hidden = ids.indexOf(id) < 0; }); }
+    function unprev() { live.removeAttribute('src'); if (prev) { try { URL.revokeObjectURL(prev); } catch (e) { } prev = ''; } }   // off the player first, then let go
+    function end() { clearInterval(tm); if (rec && rec.state === 'recording') { rec.onstop = null; try { rec.stop(); } catch (e) { } } unprev(); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); ov.remove(); }
+    function fallback(why) { msg.textContent = why + ' Use the iPad camera instead (' + max + ' seconds at most).'; show([]); $v('vrPick').hidden = false; }
+    $v('vrX').onclick = end;
+    $v('vrFile').onchange = function () { var f = this.files && this.files[0]; if (!f) return; end(); WS.videoFromFile(f, function (bl, m) { return done(bl, m, true); }); };
+    var want = { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } };
+    navigator.mediaDevices.getUserMedia({ video: want, audio: true })
+      .catch(function () { return navigator.mediaDevices.getUserMedia({ video: want }); })   // no microphone: video only
+      .then(function (st) {
+        stream = st; live.srcObject = st; msg.textContent = 'Point it at the problem, then Start recording. It stops by itself at ' + max + ' seconds.';
+        $v('vrGo').disabled = false; show(['vrGo']);
+      }, function () { fallback('The camera would not start in the app.'); });
+    function stopFor(w) { if (rec && rec.state === 'recording') { why = w; rec.stop(); } }
+    $v('vrGo').onclick = function () {
+      // H.264 mp4 first (plays everywhere, the office laptops included), webm where that is all the browser makes
+      rec = null; mime = '';
+      WS.VIDEO_MIMES.forEach(function (m) {
+        if (rec || !(MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m))) return;
+        try { rec = new MediaRecorder(stream, { mimeType: m, videoBitsPerSecond: WS.VIDEO_BPS, audioBitsPerSecond: 64000 }); mime = m; } catch (e) { rec = null; }
+      });
+      if (!rec) { fallback('This iPad cannot record in the app.'); return; }
+      chunks = []; bytes = 0; blob = null; why = '';
+      rec.ondataavailable = function (e) {   // a piece every second, counted as it comes
+        if (!e.data || !e.data.size) return;
+        chunks.push(e.data); bytes += e.data.size;
+        if (bytes >= WS.VIDEO_STOP_BYTES) stopFor('size');
+      };
+      rec.onstop = function () {
+        clearInterval(tm); dur = Math.min(max, (Date.now() - t0) / 1000);
+        var type = WS.videoType(rec.mimeType || mime) || WS.videoType(mime);
+        if (!type) { fallback('This kind of video cannot be added.'); return; }
+        blob = new Blob(chunks, { type: type }); chunks = [];
+        if (!blob.size) { msg.textContent = 'Nothing was recorded. Try again.'; show(['vrGo']); return; }
+        // the last check (a browser that hands the clip over in one piece is never stopped at 45MB): over the store's limit is refused
+        if (blob.size > WS.VIDEO_MAX_BYTES) { msg.textContent = 'That clip is ' + WS.videoSize(blob.size) + ', too big to send. Record again and keep it shorter.'; blob = null; show(['vrAgain']); return; }
+        live.srcObject = null; live.muted = false; live.controls = true; unprev(); prev = URL.createObjectURL(blob); live.src = prev;
+        var secs = Math.round(dur);
+        // its length, size and kind, so a real iPad can be checked (6 Dec)
+        msg.textContent = 'Video, ' + vlen(dur) + ', ' + WS.videoSize(blob.size) + ', ' + vext(type) + '. ' + (why === 'size' ? 'Stopped at ' + secs + ' seconds, that is as big as a video can be. ' : why === 'time' ? 'Stopped at ' + max + ' seconds, that is as long as a video can be. ' : '') + 'Use it, or record again.';
+        $v('vrUse').textContent = 'Use this video'; show(['vrUse', 'vrAgain']);
+      };
+      t0 = Date.now(); rec.start(1000); show(['vrStop']); msg.textContent = 'Recording 0:00 of ' + vlen(max);
+      tm = setInterval(function () { var s = (Date.now() - t0) / 1000; msg.textContent = 'Recording ' + vlen(Math.min(s, max)) + ' of ' + vlen(max); if (s >= max) stopFor('time'); }, 250);
+    };
+    $v('vrStop').onclick = function () { stopFor(''); };
+    $v('vrAgain').onclick = function () { unprev(); live.controls = false; live.muted = true; live.srcObject = stream; blob = null; msg.textContent = 'Ready. Start recording when you are.'; show(['vrGo']); };
+    /* Use: the recorder stays open until the clip is safely kept on the iPad; if that fails (storage full) the clip is still
+       here with Try again (6 Dec) */
+    $v('vrUse').onclick = function () {
+      var b = blob, d = dur; if (!b || saving) return;
+      saving = true; show([]); msg.textContent = 'Keeping the video on this iPad...';
+      Promise.resolve().then(function () { return done(b, { dur: d }); }).then(function () { saving = false; blob = null; end(); }, function (err) {
+        saving = false; msg.textContent = 'The video could not be kept on this iPad' + (err && err.message ? ' (' + err.message + ')' : '') + '. It is still here: Try again, or record again.';
+        $v('vrUse').textContent = 'Try again'; show(['vrUse', 'vrAgain']);
+      });
+    };
+  };
+  WS.VIDEO_BPS = 1500000;
+  WS.VIDEO_MIMES = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'];
+})();
 /* time off (a holiday planner, and so booking knows who is off that day).
    Kept on the technician: f.timeOff = [{ id, kind: Holiday | Sick | Other, from, to, hours (blank: the whole day), note, by, at }]. */
 WS.TIME_OFF_KINDS = ['Holiday', 'Sick', 'Other'];

@@ -89,11 +89,11 @@
           '<span class="cnt">' + (bad ? bad + ' defect' : 'all serviceable') + '</span></div>' +
           sec.items.map(function (i) {
             return '<div class="iitem" data-sym="' + esc(i.state === 'D' || i.state === 'A' || i.state === 'N/A' ? i.state : 'ok') + '">' + O.sheetSym(i.state) + '<div class="nm">' + esc(i.name) + '</div>' +
-              (i.state === 'A' && (i.note || i.photo || (i.photos || []).length) ? '<div class="dnote">' + esc(i.note || '') + (i.photo || (i.photos || []).length ? '<div style="margin-top:6px">' + (i.photo ? '<img class="thumb" src="' + i.photo + '" alt="advisory photo">' : '') + WS.storePhotoHtml(i) + '</div>' : '') + '</div>' : '') +
+              (i.state === 'A' && (i.note || i.photo || (i.photos || []).length || (i.videos || []).length) ? '<div class="dnote">' + esc(i.note || '') + (i.photo || (i.photos || []).length || (i.videos || []).length ? '<div style="margin-top:6px">' + (i.photo ? '<img class="thumb" src="' + i.photo + '" alt="advisory photo">' : '') + WS.storePhotoHtml(i) + '</div>' : '') + '</div>' : '') +
               // every defect under the item, each with its own photo and who rectified it when (3 Dec: several defects per item)
               (i.state === 'D' ? [i].concat(i.more || []).map(function (d, k) {
                 return '<div class="dnote"' + (k ? ' style="border-top:1px dashed var(--line);margin-top:8px;padding-top:8px"' : '') + '>' + (i.more && i.more.length ? '<div class="muted sm">Defect ' + (k + 1) + '</div>' : '') +
-                  '<b>' + esc(d.note) + '</b>' + (d.photo || (d.photos || []).length ? '<div style="margin-top:6px">' + (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') + (WS.storePhotoHtml ? WS.storePhotoHtml(d) : '') + '</div>' : '') +
+                  '<b>' + esc(d.note) + '</b>' + (d.photo || (d.photos || []).length || (d.videos || []).length ? '<div style="margin-top:6px">' + (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') + (WS.storePhotoHtml ? WS.storePhotoHtml(d) : '') + '</div>' : '') +
                   (d.rectBy && d.rectAt ? (d.fix ? '<div style="margin-top:4px">' + esc(d.fix) + '</div>' : '') + '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(d.rectBy) + ' on ' + WS.dateUK(d.rectAt) + '</div>' + O.defectTimeHtml(j, sec, i, d, k)
                     : '<div style="margin-top:4px;color:var(--bad);font-weight:700">Not rectified: the vehicle was reported off the road</div>') + '</div>';
               }).join('') : '') +
