@@ -27,8 +27,8 @@
 
     function drafts(o, reason) {
       var c = CS.cust(o.cust), su = CS.sup(o.sup), s = CS.jobSite(o.src === 'j' ? o.job : o), when = dayLong(o.off).replace(/^\w+ /, function (w) { return w; });
-      var supTxt = 'Hi ' + (su.contact || 'there') + ', please cancel ' + o.id + ', ' + desc(o).toLowerCase() + ' at ' + s.name + ', ' + s.pc + ' on ' + when + '. Sorry for the change. Thanks, Ben (Eco-Cycle)';
-      var custTxt = 'Hi ' + (c.first || c.contact || 'there') + ',\n\n' + (reason === 'Customer cancelled' ? 'As asked, I have cancelled ' : 'I have cancelled ') + o.id + ', ' + desc(o).toLowerCase() + ' at ' + s.name + ' on ' + when + '.' + (reason === 'Supplier cannot do it' ? ' I am sorry about this. If you still need it, reply and I will find another supplier for you.' : '') + '\n\nCheers, Ben\nEco-Cycle Waste Management';
+      var supTxt = 'Hi ' + (su.contact || 'there') + ', please cancel ' + o.id + ', ' + desc(o).toLowerCase() + ' at ' + s.name + ', ' + s.pc + ' on ' + when + '. Sorry for the change. Thanks, ' + CS.sig() + ' (Eco-Cycle)';
+      var custTxt = 'Hi ' + (c.first || c.contact || 'there') + ',\n\n' + (reason === 'Customer cancelled' ? 'As asked, I have cancelled ' : 'I have cancelled ') + o.id + ', ' + desc(o).toLowerCase() + ' at ' + s.name + ' on ' + when + '.' + (reason === 'Supplier cannot do it' ? ' I am sorry about this. If you still need it, reply and I will find another supplier for you.' : '') + '\n\nCheers, ' + CS.sig() + '\nEco-Cycle Waste Management';
       return { sup: supTxt, cust: custTxt, su: su, c: c };
     }
 
@@ -84,7 +84,7 @@
       if (rec.invPaid.length) lines.push('Invoice ' + rec.invPaid.join(', ') + ' was paid: flagged for a refund or credit');
       if (rec.feeInv) lines.push('Cancellation charge of ' + money(fee) + ' invoiced, ' + rec.feeInv);
       lines.push('Taken off the diary and Live jobs');
-      layer('<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-label="Order cancelled"><div class="mhd"><h2>' + ic('circle-check') + ' ' + h(o.id) + ' cancelled</h2><button class="iconbtn" data-act="close" aria-label="Close">&times;</button></div><div class="mbd"><ul class="xc-done">' + lines.map(function (l) { return '<li>' + ic('check') + '<span>' + l + '</span></li>'; }).join('') + '</ul><p class="xc-note">Demo, nothing is really sent.</p></div><div class="mft"><button class="btn" data-act="xcUndo" data-id="' + h(o.id) + '">' + ic('refresh') + 'Undo</button><span class="sp"></span><button class="btn pri" data-act="close">Done</button></div></div>');
+      layer('<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-label="Order cancelled"><div class="mhd"><h2>' + ic('circle-check') + ' ' + h(o.id) + ' cancelled</h2><button class="iconbtn" data-act="close" aria-label="Close">&times;</button></div><div class="mbd"><ul class="xc-done">' + lines.map(function (l) { return '<li>' + ic('check') + '<span>' + l + '</span></li>'; }).join('') + '</ul></div><div class="mft"><button class="btn" data-act="xcUndo" data-id="' + h(o.id) + '">' + ic('refresh') + 'Undo</button><span class="sp"></span><button class="btn pri" data-act="close">Done</button></div></div>');
     };
     A.xcUndo = function (el) {
       var s = S(), rec = store()[el.dataset.id]; if (!rec) return;

@@ -54,7 +54,7 @@
       var l = due(), n = l.length, worth = l.reduce(function (a, x) { return a + (x.sell || 0); }, 0);
       var label, note, off = !n;
       if (n) { label = ic('send') + '<span>Send all follow-ups due today</span><span class="xq-n" id="xqDueN">' + n + '</span>'; note = n + (n === 1 ? ' quote was' : ' quotes were') + ' sent 3 or more days ago with no answer. ' + money(worth) + ' of work.'; }
-      else if (doneToday()) { label = ic('check') + '<span>All followed up today</span>'; note = 'Every quote that had gone quiet has a follow-up ready. Nothing is sent in this demo.'; }
+      else if (doneToday()) { label = ic('check') + '<span>All followed up today</span>'; note = 'Every quote that had gone quiet has a follow-up ready.'; }
       else { label = ic('check') + '<span>No follow-ups due today</span>'; note = 'No quote is waiting on a follow-up today.'; }
       return '<div class="card xq-bar" id="xqBar" data-due="' + n + '"><div class="xq-bt"><b>' + ic('bell') + 'Follow-ups due today</b><small>' + h(note) + '</small></div>' +
         '<button type="button" class="btn pri xq-all" id="xqSendAll" data-act="xqSendAll"' + (off ? ' disabled aria-disabled="true"' : '') + '>' + label + '</button></div>';
@@ -91,7 +91,7 @@
       var l = due(), n = l.length; if (!n) return;
       l.forEach(function (x) { CS.chaseQuote(x.id); x.snoozed = true; });
       CS.commit();
-      toast(n + (n === 1 ? ' follow-up' : ' follow-ups') + ' ready. Nothing is sent in this demo.', 'send');
+      toast(n + (n === 1 ? ' follow-up' : ' follow-ups') + ' ready.', 'send');
     };
 
     /* ---------- duty of care: a filed note says which order it is filed on ---------- */

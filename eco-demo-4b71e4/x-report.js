@@ -4,6 +4,7 @@
    Every figure comes from the same numbers as his Home page (ECOMD.figures), so the phone and the office always agree.
    Sample data only. */
 (function () {
+  function ordn(n) { var v = n % 100, t = ['th', 'st', 'nd', 'rd']; return n + (t[(v - 20) % 10] || t[v] || t[0]); }
   function start(tries) {
     var UI = window.ECOUI, CS = window.CS, V3 = window.ECOV3;
     if (!(UI && UI.A && CS && CS.S && V3 && V3.all && window.ECOMD && window.ECOMD.figures && window.ECOPROFIT)) { if ((tries || 0) < 200) setTimeout(function () { start((tries || 0) + 1); }, 60); return; }
@@ -53,7 +54,7 @@
         (b.length ? '<path d="' + path(b) + '" fill="none" stroke="' + C2 + '" stroke-width="2" stroke-linejoin="round"><title>Last month: ' + k(b[b.length - 1][1]) + '</title></path>' : '') +
         '<path d="' + path(a) + '" fill="none" stroke="' + C1 + '" stroke-width="2.5" stroke-linejoin="round"><title>This month so far: ' + k(last[1]) + '</title></path>' +
         '<circle cx="' + xs(last[0]) + '" cy="' + ys(last[1]) + '" r="4" fill="' + C1 + '" stroke="#fff" stroke-width="2"><title>Day ' + last[0] + ': ' + k(last[1]) + ', last month by now ' + k(same[1]) + '</title></circle>' +
-        '<text x="' + padL + '" y="' + (H - 4) + '" class="rp-t">1st</text><text x="' + (W - padR) + '" y="' + (H - 4) + '" text-anchor="end" class="rp-t">' + Math.max(days, pd) + 'th</text>' +
+        '<text x="' + padL + '" y="' + (H - 4) + '" class="rp-t">1st</text><text x="' + (W - padR) + '" y="' + (H - 4) + '" text-anchor="end" class="rp-t">' + ordn(Math.max(days, pd)) + '</text>' +
         '</svg><div class="rp-leg"><span><i style="background:' + C1 + '"></i>This month</span><span><i style="background:' + C2 + '"></i>Last month</span><span><i class="dash"></i>Target</span></div>';
     }
     /* monthly bars, the current month picked out */
@@ -101,8 +102,9 @@
         var why = {}; lost.forEach(function (q) { var x = String(q.lostWhy || 'No reason given').split(',')[0]; why[x] = (why[x] || 0) + 1; });
         var top = Object.keys(why).sort(function (a, b) { return why[b] - why[a]; })[0];
         var tot = won.length + lost.length || 1;
-        out.push(card('quotes', 'Quotes won and lost', F.win + '% won', won.length + ' won, ' + lost.length + ' lost. ' + open.length + ' still open, worth ' + k(open.reduce(function (a, q) { return a + q.sell; }, 0)) + '.' + (top ? ' Most lost to: <b>' + h(top.toLowerCase()) + '</b>.' : ''),
-          '<div class="rp-split" role="img" aria-label="' + won.length + ' won, ' + lost.length + ' lost"><i style="width:' + (won.length / tot * 100) + '%;background:' + C1 + '" title="Won ' + won.length + '"></i><i style="width:' + (lost.length / tot * 100) + '%;background:' + C2 + '" title="Lost ' + lost.length + '"></i></div><div class="rp-leg"><span><i style="background:' + C1 + '"></i>Won ' + won.length + '</span><span><i style="background:' + C2 + '"></i>Lost ' + lost.length + '</span></div>'));
+        var qm = CS.quoteMonth();
+        out.push(card('quotes', 'Quotes won and lost', qm.rate + '% won', 'This month ' + qm.won + ' won of ' + qm.sent + ' sent, ' + qm.lost + ' lost. ' + open.length + ' still open, worth ' + k(open.reduce(function (a, q) { return a + q.sell; }, 0)) + '.' + (top ? ' Most lost to: <b>' + h(top.toLowerCase()) + '</b>.' : ''),
+          '<div class="rp-split" role="img" aria-label="' + qm.won + ' won, ' + qm.lost + ' lost"><i style="width:' + (qm.won / (qm.won + qm.lost || 1) * 100) + '%;background:' + C1 + '" title="Won ' + qm.won + '"></i><i style="width:' + (qm.lost / (qm.won + qm.lost || 1) * 100) + '%;background:' + C2 + '" title="Lost ' + qm.lost + '"></i></div><div class="rp-leg"><span><i style="background:' + C1 + '"></i>Won ' + qm.won + '</span><span><i style="background:' + C2 + '"></i>Lost ' + qm.lost + '</span></div>'));
       }
       if (on('overdue')) {
         out.push(card('overdue', 'Overdue', k(F.overdue), F.late + ' customer' + (F.late === 1 ? '' : 's') + ' late. Nicola\'s chase list is written and goes out today.',
@@ -121,9 +123,10 @@
       }
       if (on('partners')) {
         var ch = CS.chaseLists ? CS.chaseLists() : { wtn: [] }, bad = F.worst.filter(function (s) { return s.onTime < 90; });
+        var wtnN = window.ECOTEAM ? window.ECOTEAM.missing().length : CS.S.jobs.filter(function (j) { return j.wtn === 'missing' || j.wtn === 'chased'; }).length;   /* the same count Duty of care shows */
         out.push(card('partners', 'Partner problems', '', '',
           '<ul class="rp-list">' + bad.map(function (s) { return '<li>' + ic('clock') + '<span><b>' + h(s.name) + '</b> on time ' + s.onTime + '% of jobs</span></li>'; }).join('') +
-          '<li>' + ic('file-text') + '<span><b>' + ch.wtn.length + ' transfer notes</b> still to come back, all being chased</span></li>' +
+          '<li>' + ic('file-text') + '<span><b>' + wtnN + ' transfer note' + (wtnN === 1 ? '' : 's') + '</b> still to come back, all being chased</span></li>' +
           '<li>' + ic('truck') + '<span><b>' + F.fails + ' late or missed</b> jobs this month across all partners</span></li></ul>'));
       }
       if (!out.length) out.push('<p class="rp-sub">Nothing picked. Tap Choose what\'s on it.</p>');

@@ -56,7 +56,7 @@
   }
   function custCards(rows) {
     return '<div class="xp-grid" id="xpCust">' + rows.map(custCard).join('') + '</div>' +
-      '<p class="muted xp-foot">Sample data. An open site has something on it or booked. Tap a card for the sites, contacts and paperwork. Credit lives on the Credit control screen.</p>';
+      '<p class="muted xp-foot">An open site has something on it or booked. Tap a card for the sites, contacts and paperwork. Credit lives on the Credit control screen.</p>';
   }
   var oldCust = V.customers;
   V.customers = function () {
@@ -164,7 +164,7 @@
       bestCard('allround', 'star', 'Best all-round', 'Their scorecard, out of 100', all, function (r, s) { return s ? String(r.score) : 'Score ' + r.score + ' out of 100'; }) +
       bestCard('sameday', 'truck', 'Same day', 'Quickest to confirm, and 95% or more on time', same, function (r, s) { return '~' + r.su.resp + ' min' + (s ? '' : ', ' + r.su.onTime + '% on time'); });
     if (!out) return '';
-    return '<div class="xp-bar xp-besthd"><h2>' + ic('target') + 'Best for</h2><span class="tag">Sample figures</span><span class="muted xp-hint hide-sm">Who to send the work to. Tap one to open them.</span></div><div class="xp-best" id="xpBest">' + out + '</div>';
+    return '<div class="xp-bar xp-besthd"><h2>' + ic('target') + 'Best for</h2><span class="muted xp-hint hide-sm">Who to send the work to. Tap one to open them.</span></div><div class="xp-best" id="xpBest">' + out + '</div>';
   }
   function supTools(mode, n) {
     return '<div class="xp-bar" id="xpSupBar">' +
@@ -179,7 +179,7 @@
       '<div class="xp-bar xp-listhd"><h2>' + ic('warehouse') + 'Suppliers</h2><span class="muted" id="xpSupN">' + supCount(shown, rows.length, q) + '</span></div>' +
       '<div class="xp-grid" id="xpSup">' + rows.map(function (r) { return supCard(r, q); }).join('') + '</div>' +
       '<div class="card xp-none" id="xpSupNone"' + (shown ? ' hidden' : '') + '>' + ic('search') + 'No supplier matches that. Try a town, a service like skip or grab, or part of a name.</div>' +
-      '<p class="muted xp-foot">Sample figures. On time, confirm times and scores are samples in this demo. Price compares each supplier with the others who price the same job. Tap a card for contacts, hire period, fuel surcharge, prices, licences and insurance.</p>';
+      '<p class="muted xp-foot">Price compares each supplier with the others who price the same job. Tap a card for contacts, hire period, fuel surcharge, prices, licences and insurance.</p>';
   }
   var oldSup = V.suppliers;
   V.suppliers = function () {

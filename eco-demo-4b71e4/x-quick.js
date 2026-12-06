@@ -110,7 +110,7 @@
     function dayChips() { var out = [0, CS.wd(1), CS.wd(2), CS.wd(3)]; if (Q && Q.day != null && out.indexOf(Q.day) < 0) out.push(Q.day); return out.filter(function (d, i) { return out.indexOf(d) === i; }); }
     function dayLbl(d) { return d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : CS.fmtDay(d); }
     function payOf(c) { return c && !/card/i.test(c.terms || '') ? 'account' : 'link'; }
-    function me() { var s = window.ECOSTAFF && window.ECOSTAFF.as && window.ECOSTAFF.as(); return s === 'sam' ? 'sam' : 'ben'; }
+    function me() { return CS.meId(); }
 
     /* ---------- search: a customer, contact, phone or one of their site postcodes ---------- */
     function norm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ''); }
@@ -623,7 +623,7 @@
       if (c) c.sites.forEach(function (s, i) { var w = String(s.name).split(/[ ,]/)[0]; if (w.length > 3 && d.toLowerCase().indexOf(w.toLowerCase()) >= 0) site = i; });
       if ((m = /(\d+) x (\d+) yard skips?/i.exec(d))) it = { svc: 'skip', size: +m[2], qty: +m[1] };
       else if ((m = /(\d+) yard (skip|RoRo)/i.exec(d))) it = { svc: 'skip', size: +m[1], qty: 1 };
-      else if ((m = /muck away, (\d+) loads?/i.exec(d))) it = { svc: 'muck', qty: +m[1] };
+      else if ((m = /muck away, (\d+) loads?/i.exec(d))) it = { svc: 'grab', qty: +m[1] };
       else if ((m = /grab hire, (\d+) loads?/i.exec(d))) it = { svc: 'grab', qty: +m[1] };
       return { site: c ? site : 'other', item: it ? withMat(it) : null, sup: q.sup };
     }

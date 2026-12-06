@@ -123,7 +123,7 @@
     }
     function body() { return tab === 'pay' ? payBody() : tab === 'hol' ? holBody() : sickBody(); }
     function open(t) { tab = t || 'pay'; form = null; modal('Team pay, holiday and sick', body(), payFoot(), true); }
-    function repaint() { redraw(body(), payFoot()); }
+    function repaint() { redraw(body(), payFoot()); try { var y = window.scrollY; window.ECOUI.render(); window.scrollTo(0, y); } catch (e) {} }   /* the Home card behind says the same as the tab (Master Chat 7 Dec) */
     A.nkPay = function (el) { open(el.dataset.v); };
     A.nkTab = function (el) { tab = el.dataset.v; form = null; repaint(); };
     A.nkPaySend = function () { HR().pay.sent = hm(); CS.feed('Pay run sent to Xero Payroll', 'receipt'); CS.saved(45); CS.commit(); repaint(); toast('Pay run sent to Xero Payroll. Approve it there and the payslips go on pay day.', 'send'); };
@@ -214,17 +214,18 @@
     function acTot(a) { return a.lines.reduce(function (t, l) { return t + l.each * l.q; }, 0); }
     function acCost(a) { return a.lines.reduce(function (t, l) { return t + (l.cost || 0) * l.q; }, 0); }
     function qty(l) { return l.unit === '15 minutes' ? Math.round(l.q * 15) + ' minutes' : l.q + ' ' + l.unit + (l.q === 1 ? '' : 's'); }
-    function lineW(l) { return l.unit ? l.n.toLowerCase() + ', ' + qty(l) : (l.q > 1 ? l.q + ' x ' : '') + l.n.toLowerCase(); }
+    function pl(n) { return /\s/.test(n) ? n : n + (/(s|x|ch|sh)$/.test(n) ? 'es' : 's'); }
+    function lineW(l) { return l.unit ? l.n.toLowerCase() + ', ' + qty(l) : (l.q > 1 ? l.q + ' x ' + pl(l.n.toLowerCase()) : l.n.toLowerCase()); }
     function acWords(a) { return a.lines.map(lineW).join(', '); }
     function openInv(jid) { return CS.S.invoices.filter(function (i) { return i.status !== 'paid' && i.jobs && i.jobs.indexOf(jid) >= 0 && i.due > 0; })[0] || null; }
     function acCard() {
       var L = AC().filter(function (a) { return a.st === 'open'; }), done = AC().filter(function (a) { return a.st === 'sent'; });
       return card('Additional charges', 'receipt', (L.length ? L.map(function (a) {
         var j = CS.job(a.job) || {}, c = CS.cust(j.cust) || {};
-        return '<div class="fin-row"><span><b>' + h(c.name) + ' · ' + h(a.job) + (j.po ? ' · PO ' + h(j.po) : '') + '</b><small>' + h(CS.cap1(acWords(a))) + (a.typed ? ', added by ' + h(a.from) : ', on ' + h(a.from) + '\'s ticket') + (a.addTo ? ' · goes on ' + h(a.addTo) : '') + '</small></span><span class="fin-amt">' + money(acTot(a)) + '</span><button class="btn sm pri" data-act="nkAcSend" data-id="' + a.id + '">' + ic('send') + 'Invoice and send</button></div>';
+        return '<div class="fin-row"><span><b>' + h(c.name) + ' · ' + h(a.job) + (j.po ? ' · PO ' + h(j.po) : '') + '</b><small>' + h(CS.cap1(acWords(a))) + (a.typed ? ', added by ' + h(a.from) : ', on ' + h(a.from) + (/s$/.test(a.from) ? '\'' : '\'s') + ' ticket') + (a.addTo ? ' · goes on ' + h(a.addTo) : '') + '</small></span><span class="fin-amt">' + money(acTot(a)) + '</span><button class="btn sm pri" data-act="nkAcSend" data-id="' + a.id + '">' + ic('send') + 'Invoice and send</button></div>';
       }).join('') : '<p class="fin-l">Nothing waiting. Every extra is on an invoice.</p>') +
         (done.length ? '<p class="fin-sent">' + ic('check') + done.length + ' sent: ' + done.map(function (a) { return h(a.inv); }).join(', ') + '.</p>' : '') +
-        '<div class="fin-acts"><button class="btn sm" data-act="nkAcAdd">' + ic('plus') + 'Add a charge</button><button class="btn sm" data-act="nkAcRec">' + ic('checks') + 'Check against partner extras</button></div>', '', '<span class="muted">' + L.length + ' to invoice</span>');
+        '<div class="fin-acts"><button class="btn sm" data-act="nkAcAdd">' + ic('plus') + 'Add a charge</button><button class="btn sm" data-act="nkAcRec">' + ic('checks') + 'Check against partner extras</button></div>', '', '<span class="muted">' + L.length + ' to invoice</span>').replace('class="card md-c fin-c"', 'class="card md-c fin-c fin-wide"');
     }
     A.nkAcSend = function (el) {
       var a = AC().filter(function (x) { return x.id === el.dataset.id; })[0]; if (!a || a.st !== 'open') return;

@@ -122,7 +122,7 @@
     A.dyCal = function (el) {
       var d = D(), k = el.dataset.v; if (d.cal[k]) { toast('Already connected. Your meetings come straight in.', 'check'); return; }
       el.innerHTML = '<span class="wf-spin sm"></span><span>Connecting</span>';
-      setTimeout(function () { d.cal[k] = true; CS.save(); UI.render(); toast({ ms: 'Outlook', apple: 'Apple iCloud', google: 'Google' }[k] + ' calendar connected (demo). Meetings appear on your day.', 'calendar'); }, 900);
+      setTimeout(function () { d.cal[k] = true; CS.save(); UI.render(); toast({ ms: 'Outlook', apple: 'Apple iCloud', google: 'Google' }[k] + ' calendar connected. Meetings appear on your day.', 'calendar'); }, 900);
     };
     A.dyAdd = function () {
       document.getElementById('layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-label="Add a task"><div class="mhd"><h2>' + ic('plus') + 'Add a task</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div><div class="mbd">' +

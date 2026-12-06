@@ -72,7 +72,7 @@
         var c = CS.cust(j.cust) || {}, su = CS.sup(j.sup) || {}, s1 = sec / 1000, mm = Math.floor(s1 / 60), ss = Math.round(s1 % 60), shown = s1 < 60 ? (Math.round(s1 * 10) / 10).toFixed(1) + '<i> seconds</i>' : mm + ':' + (ss < 10 ? '0' : '') + ss;
         var d = document.createElement('div'); d.id = 'ecoSw'; d.className = 'eco-sw'; d.setAttribute('role', 'status');
         d.innerHTML = '<div class="sw-t"><small>Order placed in</small><b>' + shown + '</b></div><ul>' +
-          '<li>' + ic('check') + h(su.name || 'Partner') + ' booked</li><li>' + ic('check') + h((c.first || c.name || 'Customer')) + ' sent the confirmation</li><li>' + ic('check') + 'Invoice raised</li></ul>' +
+          '<li>' + ic('check') + h(su.name || 'Partner') + ' booked</li><li>' + ic('check') + h(window.ECOSTAFF ? window.ECOSTAFF.first() : 'Ben') + ' sent ' + h((c.first || c.name || 'the customer')) + ' the confirmation ' + (c.email ? 'by email' : 'on WhatsApp') + '</li><li>' + ic('check') + 'Invoice raised</li></ul>' +
           '<button class="sw-x" data-act="ecoSwClose" aria-label="Close">' + ic('x') + '</button>';
         document.body.appendChild(d);
         clearTimeout(window.__ecoSwT); window.__ecoSwT = setTimeout(function () { d.classList.add('out'); setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 400); }, 9000);
@@ -104,11 +104,13 @@
         if (o.src === 'h' && o.off <= 0 && o.off > -14 && /^(skip|welfare|toilet|container)$/.test(o.svc) && osB.length < 160) osB.push(o);
       });
       var os = X2.onSite(), now = new Date(), hr = now.getHours() + now.getMinutes() / 60;
+      var TY = window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler' && window.ECOROLES;   /* Tyler's board is his own jobs only */
+      if (TY) { moves = moves.filter(function (x) { return window.ECOROLES.jobMine(x.j); }); os = os.filter(function (x) { return window.ECOROLES.jobMine(x.j); }); }
       var looks = [];
       moves.forEach(function (x) { if (x.st === 0) looks.push({ ic: 'clock', t: x.j.id + ' waiting on ' + CS.sup(x.j.sup).name + ' to confirm', s: x.m.what + ' today, ' + X2.eta(x.j) + ', ' + CS.cust(x.j.cust).name, id: x.j.id, b: 'Chase' }); });
       os.filter(function (x) { return x.due; }).forEach(function (x) { looks.push({ ic: 'skip', t: CS.jobDesc(x.j) + ' past its hire, day ' + x.on + ' of ' + x.period, s: CS.cust(x.j.cust).name + ', ' + CS.jobSite(x.j).pc + '. Collection not booked', id: x.j.id, b: 'Book it' }); });
-      CS.S.jobs.filter(function (j) { return j.wtn === 'missing'; }).forEach(function (j) { looks.push({ ic: 'certificate', t: 'Transfer note not back for ' + j.id, s: CS.sup(j.sup).name + ', ' + CS.jobDesc(j), id: j.id, b: 'Chase' }); });
-      CS.S.invoices.filter(function (i) { return i.status !== 'paid' && i.due < -14; }).forEach(function (i) { looks.push({ ic: 'pound', t: i.id + ' is ' + (-i.due) + ' days late', s: CS.cust(i.cust).name + ', ' + money(i.amount), inv: i.id, b: 'Credit' }); });
+      CS.S.jobs.filter(function (j) { return j.wtn === 'missing' && (!TY || window.ECOROLES.jobMine(j)); }).forEach(function (j) { looks.push({ ic: 'certificate', t: 'Transfer note not back for ' + j.id, s: CS.sup(j.sup).name + ', ' + CS.jobDesc(j), id: j.id, b: 'Chase' }); });
+      if (!TY) CS.S.invoices.filter(function (i) { return i.status !== 'paid' && i.due < -14; }).forEach(function (i) { looks.push({ ic: 'pound', t: i.id + ' is ' + (-i.due) + ' days late', s: CS.cust(i.cust).name + ', ' + money(i.amount), inv: i.id, b: 'Credit' }); });
       var marg = moves.filter(function (x) { return x.m.what === 'Delivery'; }).reduce(function (a, x) { return a + (x.j.sell - x.j.cost); }, 0);
       return { moves: moves, os: os, osB: osB, looks: looks, marg: marg, hr: hr,
         n: { all: moves.length, done: moves.filter(function (x) { return x.st === 3; }).length, way: moves.filter(function (x) { return x.st === 2; }).length, wait: moves.filter(function (x) { return x.st === 0; }).length,
@@ -171,7 +173,7 @@
     var pw = UI.V.paperwork;
     if (pw) UI.V.paperwork = function () {
       var rows = TPL.map(function (t) { var su = CS.sup(t[0]); if (!su) return '';
-        return '<div class="tp-r' + (t[4] ? ' warn' : '') + '"><span class="tp-i">' + ic('certificate') + '</span><span class="tp-b"><b>' + h(su.name) + '</b><small>' + (t[4] ? h(t[4]) : 'Their transfer note, template ' + t[1] + ', ' + t[2] + ' fields mapped. Last note read ' + (t[3] < 60 ? t[3] + ' min' : Math.round(t[3] / 60) + ' hours') + ' ago') + '</small></span><button class="btn sm" data-act="tplOpen" data-id="' + t[0] + '">' + (t[4] ? 'Check it' : 'See the template') + '</button></div>'; }).join('');
+        return '<div class="tp-r' + (t[4] ? ' warn' : '') + '"><span class="tp-i">' + ic('certificate') + '</span><span class="tp-b"><b>' + h(su.name) + '</b><small>' + (t[4] ? h(t[4]) : 'Their transfer note, template ' + t[1] + ', ' + t[2] + ' fields mapped. Last note read ' + (t[3] < 60 ? t[3] + ' min' : Math.round(t[3] / 60) === 1 ? '1 hour' : Math.round(t[3] / 60) + ' hours') + ' ago') + '</small></span><button class="btn sm" data-act="tplOpen" data-id="' + t[0] + '">' + (t[4] ? 'Check it' : 'See the template') + '</button></div>'; }).join('');
       return '<section class="card tp-card"><div class="hd"><h2>' + ic('certificate') + 'Each supplier\'s own transfer note</h2><span class="muted">Their note, read with their template</span></div><p class="tp-p">Every supplier\'s waste transfer note looks different. The system keeps each one\'s template, so when a note comes in it knows exactly where the EWC code, the weight, the site and the signatures are on that supplier\'s paper. Nothing gets read into the wrong box.</p>' + rows + '</section>' + pw.apply(this, arguments);
     };
     A.tplOpen = function (el) {
@@ -179,7 +181,7 @@
       document.getElementById('layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal wide" role="dialog" aria-label="Transfer note template"><div class="mhd"><h2>' + ic('certificate') + h(su.name) + ', transfer note template ' + (t[1] || '') + '</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div><div class="mbd">' +
         '<p style="margin:0 0 10px;font-size:13.5px">Where each box sits on ' + h(su.name) + '\'s note, and what it is read into. Built from their first note, checked by a person, used on every note after.</p><div class="tw"><table class="t"><thead><tr><th>Their box</th><th>Read into</th><th>Example</th></tr></thead><tbody>' +
         FIELDS.map(function (f, i) { var unsure = t[4] && (i === 3 || i === 6); return '<tr' + (unsure ? ' class="tp-uns"' : '') + '><td>' + h(f[0]) + '</td><td>' + h(f[1]) + '</td><td>' + (unsure ? '<span class="tag amber">Check: moved on their new layout</span>' : h(f[2])) + '</td></tr>'; }).join('') +
-        '</tbody></table></div><small class="muted">Sample template in the demo. Live, it is built from each supplier\'s real notes the first time one comes in, and a person checks it.</small></div><div class="mft"><button class="btn pri" data-act="close">Done</button></div></div>';
+        '</tbody></table></div><small class="muted">Built from each supplier\'s own notes the first time one comes in, and a person checks it.</small></div><div class="mft"><button class="btn pri" data-act="close">Done</button></div></div>';
     };
 
     /* presenter guide steps for Ben's call */

@@ -143,7 +143,7 @@
     }
     function flagCard() {
       var F = flags();
-      return '<section class="card tf-card"><div class="hd"><h2>' + ic('clock') + 'Your jobs to chase</h2><span class="muted">' + (F.length ? F.length + ' in orange on the calendar' : 'All green') + '</span></div>' +
+      return '<section class="card tf-card"><div class="hd"><h2>' + ic('clock') + 'Your jobs to chase</h2><span class="muted">' + (F.length ? (ui.tfShown != null && ui.tfShown !== F.length ? F.length + ' to chase, ' + ui.tfShown + ' of them on this week' : F.length + ' in orange on the calendar') : 'All green') + '</span></div>' +
         (F.length ? F.map(function (f) {
           var su = CS.sup(f.j.sup);
           return '<div class="tf-r"><span class="tag amber">' + ic(f.k === 'cust' ? 'message' : f.k === 'col' ? 'truck' : 'clock') + '</span><span class="tf-b"><b>' + h(f.t) + '</b><small>' + h(f.s) + '</small></span><span class="tf-a">' +
@@ -181,7 +181,8 @@
         });
         out = tp.innerHTML;
       } catch (e) {}
-      flags().forEach(function (f) { out = out.split('data-id="' + f.j.id + '"').join('data-id="' + f.j.id + '" data-or="1"'); });
+      var shown = 0; flags().forEach(function (f) { var parts = out.split('data-id="' + f.j.id + '"'); if (parts.length > 1 && /ocard/.test(parts[0].slice(-200))) shown++; out = parts.join('data-id="' + f.j.id + '" data-or="1"'); });
+      ui.tfShown = shown;   /* the card says how many orange cards are on the calendar you are looking at */
       return flagCard() + out;
     };
 
@@ -204,7 +205,7 @@
       var n = v('nsName'); if (!n) { toast('Put the company name in.', 'alert'); var f = document.getElementById('nsName'); if (f) f.focus(); return; }
       var svcs = [].map.call(document.querySelectorAll('#nsSvc .pk.on'), function (x) { return x.textContent; });
       var docs = [].filter.call(document.querySelectorAll('[data-doc]'), function (x) { return x.files && x.files[0]; }).map(function (x) { return x.dataset.doc; });
-      var areas = v('nsAreas') || 'to follow', cb = v('nsCbdu');
+      var areas = v('nsAreas') || '', cb = v('nsCbdu');
       var ns = { id: 'ns' + Date.now().toString(36), name: n, contact: v('nsContact'), svcs: svcs, areas: areas, cbdu: cb, permit: v('nsPermit'), ins: v('nsIns'), docs: docs, by: me(), at: Date.now(), st: 'waiting' };
       T().newSups.unshift(ns);
       var r = { id: 'rv' + Date.now().toString(36), kind: 'New partner to approve', from: me(), at: Date.now(), title: n + (v('nsBase') ? ', ' + v('nsBase') : ''), why: 'Added by ' + window.ECOSTAFF.first() + ' with their papers. ' + (docs.length ? docs.join(', ') + ' attached.' : 'Documents to follow.'), nums: [['Services', svcs.join(', ') || 'To follow'], ['Covers', areas], ['Carrier licence', cb || 'To follow']], ref: ['go', 'suppliers'], st: 'waiting', notes: [], ns: ns.id };
@@ -214,11 +215,20 @@
     function nsCard() {
       var L = T().newSups.filter(function (x) { return me() === 'ben' || x.by === me(); }); if (!L.length) return '';
       return '<section class="card ts-card"><div class="hd"><h2>' + ic('warehouse') + 'New suppliers</h2><span class="muted">Ben approves every one</span></div>' + L.map(function (x) {
-        return '<div class="rl-sb"><span class="tag ' + (x.st === 'approved' ? 'ok' : x.st === 'declined' ? 'bad' : 'amber') + '">' + (x.st === 'approved' ? 'Approved by Ben' : x.st === 'declined' ? 'Declined' : 'Waiting for Ben') + '</span><span><b>' + h(x.name) + '</b><small>' + h((x.svcs.join(', ') || 'Services to follow') + ' · ' + x.areas + (x.docs.length ? ' · ' + x.docs.length + ' document' + (x.docs.length === 1 ? '' : 's') : '')) + '</small>' + (x.st === 'approved' ? '<small>Prices go in next, then they can be booked.</small>' : '') + '</span></div>';
+        return '<div class="rl-sb"><span class="tag ' + (x.st === 'approved' ? 'ok' : x.st === 'declined' ? 'bad' : 'amber') + '">' + (x.st === 'approved' ? 'Approved by Ben' : x.st === 'declined' ? 'Declined' : 'Waiting for Ben') + '</span><span><b>' + h(x.name) + '</b><small>' + h([x.svcs.join(', '), x.areas && x.areas !== 'to follow' ? x.areas : ''].filter(Boolean).join(' · ') + (!x.svcs.length && (!x.areas || x.areas === 'to follow') ? 'Services and areas to follow' : '') + (x.docs.length ? ' · ' + x.docs.length + ' document' + (x.docs.length === 1 ? '' : 's') : '')) + '</small>' + (x.st === 'approved' ? '<small>Prices go in next, then they can be booked.</small>' : '') + '</span></div>';
       }).join('') + '</section>';
     }
     var sup0 = UI.V.suppliers;
-    if (sup0) UI.V.suppliers = function () { var out = sup0.apply(this, arguments); return me() === 'nicola' ? out : nsCard() + out; };
+    /* Tyler's suppliers: the partners on his own customers' work, plus anyone new he asked Ben to approve (Master Chat 7 Dec) */
+    function mySups() { var mc = RL.myCust(), o = {}; V3.all().forEach(function (x) { if (x.off > -120 && (mc.indexOf(x.cust) >= 0 || (x.job && RL.jobMine(x.job)))) o[x.sup] = 1; }); CS.S.jobs.forEach(function (j) { if (RL.jobMine(j)) o[j.sup] = 1; }); return o; }
+    function tySups(html) {
+      var mine = mySups(), t = document.createElement('template'); t.innerHTML = html;
+      [].forEach.call(t.content.querySelectorAll('.xp-grid > [data-act="openSup"], tr[data-act="openSup"], .xp-best > [data-act="openSup"]'), function (e) { if (!mine[e.dataset.id]) e.remove(); });
+      [].forEach.call(t.content.querySelectorAll('[data-act="openSup"]'), function (e) { if (!mine[e.dataset.id]) e.remove(); });
+      [].forEach.call(t.content.querySelectorAll('.card.alert, .note'), function (e) { var ids = [].map.call(e.querySelectorAll('[data-id]'), function (x) { return x.dataset.id; }).filter(function (x) { return /^s\d+$/.test(x); }); if (ids.length && !ids.some(function (x) { return mine[x]; })) e.remove(); });
+      return t.innerHTML;
+    }
+    if (sup0) UI.V.suppliers = function () { var out = sup0.apply(this, arguments); return me() === 'nicola' ? out : me() === 'tyler' ? nsCard() + '<div class="rl-ibar"><small class="muted">' + ic('truck') + 'The partners on your customers\' work, and anyone new Ben has approved for you.</small></div>' + tySups(out) : nsCard() + out; };
     var rvDo0 = A.rvDo;
     A.rvDo = function (el) {
       var r = window.ECOMD.reviews().filter(function (x) { return x.id === el.dataset.id; })[0];
@@ -306,7 +316,7 @@
       ui.dcTpl = k;
       var F = [['Ticket number', 'MWS-' + (40210 + parseInt(m[0].slice(-3), 10)), 'top right'], ['Date and time', dShort(o.off) + ' ' + m[2], 'top right, under the number'], ['Customer', CS.cust(o.cust).name, 'box 2, producer'], ['Site and postcode', m[3] + ', ' + CS.jobSite(o).pc, 'box 2, address'], ['Waste description', 'Mixed construction and demolition', 'box 3'], ['EWC code', '17 09 04', 'box 3, right'], ['Weight', '3.2 t', 'handwritten, bottom of box 3'], ['Our job number', m[0], 'their "your ref" box']];
       layer(s.name + ', set up their template', '<p style="margin:0 0 10px;font-size:13.5px">This is the first note in their layout. Check what was read from each box. It\'s saved as ' + h(s.name) + '\'s template and used on every note after.</p><div class="tw"><table class="t"><thead><tr><th>Field</th><th>Read as</th><th class="hide-sm">Where on their note</th></tr></thead><tbody>' +
-        F.map(function (f, i) { return '<tr><td>' + h(f[0]) + '</td><td><input class="dc-in" value="' + h(f[1]) + '" aria-label="' + h(f[0]) + '"></td><td class="hide-sm muted">' + h(f[2]) + (i === 6 ? ' <span class="tag amber">Check</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div><small class="muted">Sample note. Live, it is read from their real PDF and a person checks it once.</small>',
+        F.map(function (f, i) { return '<tr><td>' + h(f[0]) + '</td><td><input class="dc-in" value="' + h(f[1]) + '" aria-label="' + h(f[0]) + '"></td><td class="hide-sm muted">' + h(f[2]) + (i === 6 ? ' <span class="tag amber">Check</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div><small class="muted">Read from their PDF. A person checks it once.</small>',
         '<button class="btn" data-act="close">Later</button><button class="btn pri" data-act="dcTplOk">' + ic('check') + 'Looks right, save and file their notes</button>', 'certificate', 'wide');
     };
     A.dcTplOk = function () { var k = ui.dcTpl; T().tpl[k] = Date.now(); CS.save(); A.close(); toast('Template saved for ' + h(CS.sup(k).name) + '.', 'check'); setTimeout(function () { file(k); }, 900); UI.render(); };
@@ -353,11 +363,17 @@
     A.wcPdf = function (el) { var x = T().wc.filter(function (y) { return y.id === el.dataset.id; })[0]; if (!x) return; A.custGreen({ dataset: { id: x.cust } }); };
     A.wcSend = function (el) { var x = T().wc.filter(function (y) { return y.id === el.dataset.id; })[0]; if (!x) return; var c = CS.cust(x.cust); x.sent = Date.now(); CS.feed(c.name + ': waste and carbon report, ' + x.per + ', emailed to ' + c.contact, 'leaf'); CS.save(); UI.render(); toast('Emailed to ' + h(c.contact) + ' at ' + h(c.name) + ' with the PDF attached.', 'send'); };
     var rep0 = UI.V.reports;
-    if (rep0) UI.V.reports = function () { var out = rep0.apply(this, arguments); return me() === 'tyler' ? wcCard() + out : out; };
+    if (rep0) UI.V.reports = function () {
+      var out = rep0.apply(this, arguments); if (me() !== 'tyler') return out;
+      /* Tyler only requests: no send all, no monthly auto-send, no send from the report itself (Master Chat 7 Dec) */
+      out = out.replace(/<span class="muted"[^>]*>Monthly reports go out on the 1st<\/span>/, '').replace(/<button class="switch[^"]*" data-act="toggle" data-k="autoReports"[^>]*><\/button>/, '').replace(/<button class="btn sm pri" data-act="sendAllReports">[\s\S]*?<\/button>/, '');
+      return wcCard() + out;
+    };
+    ['sendReport', 'sendAllReports'].forEach(function (k) { var f = A[k]; if (f) A[k] = function () { if (me() === 'tyler') { A.close && A.close(); toast('Reports go to Ben first. Use Request report, then send it when he approves.', 'leaf'); return; } return f.apply(this, arguments); }; });
 
     /* Ben's profit per person now lives at the top of Team */
     var go0 = A.go;
-    A.go = function (el) { if (me() === 'ben' && el && el.dataset && el.dataset.v === 'profit') return go0.call(this, { dataset: { v: 'team' } }); return go0.apply(this, arguments); };
+    A.go = function (el) { var v = el && el.dataset && el.dataset.v; if (me() === 'ben' && v === 'profit') return go0.call(this, { dataset: { v: 'team' } }); if (me() === 'ben' && v === 'cover') { var out = go0.call(this, { dataset: { v: 'team' } }); setTimeout(function () { var c = document.getElementById('rlCover'); if (c) c.scrollIntoView({ block: 'start' }); }, 80); return out; } return go0.apply(this, arguments); };
 
     /* Needs a look on Tyler's Home: notes still missing from his suppliers */
     window.ECOTEAM = { flags: flags, missing: missing, expiring: expiring, T: T };

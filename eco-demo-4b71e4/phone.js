@@ -42,7 +42,7 @@
     return '<div class="phello"><h2>' + greeting() + ', Ben</h2><p>' + (needs.length ? needs.length + ' need you. Each one is ready to approve.' : 'Nothing needs you. Inbox clear.') + '</p></div>' +
       '<div class="ptiles"><button class="ptile" data-act="tab" data-v="inbox"><small>Needs you</small><b>' + st.needs + '</b></button><button class="ptile" data-act="tab" data-v="jobs"><small>Jobs today</small><b>' + st.today + '</b></button><button class="ptile hero" data-act="tab" data-v="money"><small>Margin, month</small><b>£' + (mtd.margin / 1000).toFixed(1) + 'k</b></button></div>' +
       '<div class="psec">' + ic('sparkles') + 'Ready for you</div>' + (needs.length ? needs.slice(0, 5).map(card).join('') : '<div class="acard"><div class="empty">' + ic('circle-check') + 'All done. Enjoy the brew.</div></div>') +
-      '<button class="btn lg" data-act="test" style="width:100%">' + ic('whatsapp') + 'Send a test message as a customer</button>' +
+      '<button class="btn lg" data-act="test" style="width:100%">' + ic('whatsapp') + 'Message as a customer</button>' +
       '<div class="psec">' + ic('hourglass') + 'Done for you today</div><div class="acard"><b style="font-size:26px">' + Math.floor(S.saved.mins / 60) + 'h ' + (S.saved.mins % 60) + 'm</b><span class="muted" style="font-size:13px">of admin, ' + S.saved.actions + ' tasks. Estimate.</span></div>';
   };
   V.inbox = function () {
@@ -105,7 +105,7 @@
     noop: function () { toast('Attachment stored on the job', 'paperclip'); },
     test: function () {
       var opts = S.customers.map(function (c) { return '<option value="' + c.id + '">' + h(c.contact) + ', ' + h(c.name) + '</option>'; }).join('');
-      document.getElementById('layer').innerHTML = '<div class="scrim" data-act="closeL"></div><div class="modal" role="dialog" aria-label="Send a test message"><div class="mhd"><h2>Send as a customer</h2><button class="iconbtn" data-act="closeL" aria-label="Close">' + ic('x') + '</button></div><div class="mbd"><div class="field"><label for="ptWho">From</label><select id="ptWho">' + opts + '</select></div><div class="field"><label for="ptText">WhatsApp message</label><input id="ptText" value="need an 8 yarder in WA5 Tuesday"></div></div><div class="mft"><button class="btn pri" data-act="testSend">' + ic('send') + 'Send</button></div></div>';
+      document.getElementById('layer').innerHTML = '<div class="scrim" data-act="closeL"></div><div class="modal" role="dialog" aria-label="Message as a customer"><div class="mhd"><h2>Send as a customer</h2><button class="iconbtn" data-act="closeL" aria-label="Close">' + ic('x') + '</button></div><div class="mbd"><div class="field"><label for="ptWho">From</label><select id="ptWho">' + opts + '</select></div><div class="field"><label for="ptText">WhatsApp message</label><input id="ptText" value="need an 8 yarder in WA5 Tuesday"></div></div><div class="mft"><button class="btn pri" data-act="testSend">' + ic('send') + 'Send</button></div></div>';
     },
     closeL: function () { document.getElementById('layer').innerHTML = ''; },
     testSend: function () {

@@ -51,7 +51,7 @@
         { name: 'Office and accounts', syn: ['office', 'accounts', 'admin', 'administrator', 'bookkeeper', 'finance', 'credit control', 'office manager'] },
         { name: 'Business Development Executive', syn: ['bde', 'bdm', 'business development', 'sales', 'sales executive', 'sales rep', 'business development manager'] }
       ],
-      handNote: 'On your system each person signs in with their username and starting PIN, then has to choose their own PIN straight away. This demo has no sign in, so nothing is sent to anyone.',
+      handNote: 'On your system each person signs in with their username and starting PIN, then has to choose their own PIN straight away.',
       existing: function () {
         var bde = String(CS.bde() || '').split(' ');
         return [{ username: 'b.lukey', first: 'Ben', last: 'Lukey' }, { username: 'bde', first: bde[0] || '', last: bde.slice(1).join(' ') }]
@@ -225,7 +225,7 @@
         var known = (S().suppliers[0] || {}).name || 'Mersey Valley Skips';
         return [['Supplier', 'Contact', 'Telephone', 'Town', 'What they do', 'Covers', 'Standard hire', 'Accounts name', 'Accounts email', 'Waste carrier licence'],
           ['Fylde Coast Skips', 'Becky', '07700 900401', 'Blackpool', 'Skip hire', 'FY1, FY4, PR4', '28', 'Kelly', 'accounts@fyldecoastskips.example', 'CBDU204418'],
-          ['Wirral Grab and Tipper', 'Liam', '07700 900412', 'Birkenhead', 'Grab hire, muck away', 'CH41, CH42, CH43', '', '', '', ''],
+          ['Wirral Grab and Tipper', 'Liam', '07700 900412', 'Birkenhead', 'Grab hire', 'CH41, CH42, CH43', '', '', '', ''],
           ['', 'Nobody', '', '', '', '', '', '', '', ''],
           [known, 'New bookings contact', '07700 900423', '', '', '', '28', '', '', ''],
           ['Ribble Loos', 'Jo', '07700 900434', 'Preston', 'Portable loos', 'PR1, PR2', '', '', 'jo at ribbleloos', '']];
@@ -235,7 +235,7 @@
   };
 
   function view() {
-    return '<div class="note" style="margin-bottom:16px">' + ic('download') + '<span><b>You bring your own data in, we never ask you to send it to us.</b> Download the template, fill it in, upload it, and check it before anything is added. In this demo the file is read in this browser and goes nowhere.</span></div>' +
+    return '<div class="note" style="margin-bottom:16px">' + ic('download') + '<span><b>You bring your own data in, we never ask you to send it to us.</b> Download the template, fill it in, upload it, and check it before anything is added.</span></div>' +
       '<div class="apxi" id="apxiRoot">' + APXI.html() + '</div>' +
       '<div class="card pad" style="margin-top:16px" id="impPrices"><div class="row" style="flex-wrap:wrap;gap:10px"><div style="flex:1;min-width:240px"><h2>' + ic('pound') + 'Supplier prices</h2>' +
       '<p class="muted" style="margin:6px 0 0;font-size:13px">Prices come in from the sheet each supplier already sends you. Open a supplier in the handbook and upload their price sheet.</p></div>' +
@@ -249,7 +249,7 @@
     APXI.setup({
       rootId: 'apxiRoot', kinds: KINDS, order: ['team', 'customers', 'sites', 'suppliers'], kind: 'team',
       google: GOOGLE_TEMPLATES, printTitle: 'Eco-Cycle sign in details',
-      note: 'In this demo the file is read in this browser. Nothing is uploaded anywhere.',
+      note: 'The file is read on this screen first. Nothing is added until you check it.',
       toast: function (msg, tone) { H.toast(h(msg), tone === 'bad' ? 'alert' : 'check'); }
     });
     H.V.import = view;

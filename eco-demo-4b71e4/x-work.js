@@ -93,7 +93,7 @@
     modal('Text the customer', ic('message') + ' On the way' + ADDON,
       '<p class="xwq" id="xwAsk">Text the customer that the driver is on the way?</p>' +
       '<dl class="kv"><dt>Job</dt><dd>' + j.id + ' · ' + h(CS.jobDesc(j)) + '</dd><dt>To</dt><dd>' + h(ct.name) + (ct.phone ? ' · ' + h(ct.phone) : '') + '</dd></dl>' +
-      '<p class="muted" style="font-size:12.5px;margin:12px 0 0">The text message service is an optional add-on. This is a demo with sample data, so nothing is sent.</p>',
+      '<p class="muted" style="font-size:12.5px;margin:12px 0 0">The text message service is an optional add-on.</p>',
       '<button class="btn" data-act="xwTextNo" id="xwNo">No</button><button class="btn pri" data-act="xwTextYes" data-id="' + j.id + '" id="xwYes">' + ic('check') + 'Yes</button>');
   }
   A.xwTextNo = function () { closeLayer(); };
@@ -103,9 +103,9 @@
     CS.jobLog(j, 'On the way text drafted for ' + X.first(ct.name || 'the customer')); CS.save();
     modal('Text drafted', ic('message') + ' Text drafted' + ADDON,
       '<p class="muted" style="font-size:13px;margin:0 0 10px">To ' + h(ct.name) + (ct.phone ? ' · ' + h(ct.phone) : '') + '</p><div class="xwsms" id="xwSms">' + h(text) + '</div>' +
-      '<p class="muted" style="font-size:12.5px;margin:12px 0 0">Drafted and ready. Nothing is sent in this demo. With the text message add-on switched on, this goes to the customer when the job is set to On the way.</p>',
+      '<p class="muted" style="font-size:12.5px;margin:12px 0 0">Drafted and ready. With the text message add-on switched on, this goes to the customer when the job is set to On the way.</p>',
       '<span class="sp"></span><button class="btn pri" data-act="close">Done</button>');
-    toast('Text to ' + h(X.first(ct.name || 'the customer')) + ' drafted and ready. Nothing is sent in this demo.', 'message');
+    toast('Text to ' + h(X.first(ct.name || 'the customer')) + ' drafted and ready.', 'message');
   };
   document.addEventListener('change', function (e) {
     var el = e.target, id = el && el.getAttribute && el.getAttribute('data-xwst'); if (!id) return;

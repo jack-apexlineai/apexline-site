@@ -675,3 +675,15 @@ body.as-staff .xm-dwt{display:none !important}
 @media (max-width:700px){.tc-wrap{grid-template-columns:1fr}.tc-list{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:0 0 8px}.tc-p{flex:none}.tf-r,.dc-new,.dc-card .dc-r{grid-template-columns:auto minmax(0,1fr)}.tf-a,.dc-new .btn,.dc-r .btn,.dc-r>.tag:last-child{grid-column:1/-1;justify-content:flex-start}.ts-docs{grid-template-columns:1fr}}
 .card>.rl-nl,.card>.tc-row{width:calc(100% - 32px)}
 .dc-f>.tag{align-self:start;height:auto}
+
+/* Jack's tools hidden from the shared screen (Alt+J or hold the logo) */
+body:not(.jk) #skDemo,body:not(.jk) .jk-only{display:none!important}
+.st-pinm .st-pinwho{display:flex;gap:12px;align-items:center;margin:0 0 14px}.st-pinm .st-pinwho .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--c);font-weight:700}.st-pinm .st-pinwho small{display:block;color:var(--muted)}.st-pinl{display:grid;gap:6px;font-weight:600}.st-pinl input{font-size:22px;letter-spacing:10px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;width:160px}.st-err{color:#c0262d;font-size:13px;min-height:18px;margin-top:6px}
+.rv-see .rv-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.rv-see .rv-n{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0}.rv-see .rv-n span{display:grid}.rv-see .rv-n small{color:var(--muted);font-size:12px}.rv-sh{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:14px 0 6px}.rv-kv{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;margin:0}.rv-kv dt{color:var(--muted)}.rv-kv dd{margin:0}
+.cv-grid.rl-one{grid-template-columns:1fr!important}
+.pu-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}.pu-k b{font-size:26px;display:block}.pu-k.pu-go{border-color:var(--brand)}.pu-card .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pu-card .sp{flex:1}.pu-p{font-size:13px;margin:4px 16px 10px}.pu-ck{list-style:none;margin:0;padding:0;display:grid;gap:6px}.pu-ck li{display:flex;gap:8px;align-items:flex-start}.pu-ck li.ok .ic{color:var(--ok,#16a34a)}.pu-ck li.bad .ic{color:#c0262d}@media(max-width:900px){.pu-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Ben's longer menu fits above his name card on a 900 high screen (Master Chat 7 Dec) */
+@media (max-height:980px){body.as-ben #nav>button:not(.navg){padding-top:2px;padding-bottom:2px}body.as-ben #nav .navg{padding-top:5px}}
+/* Nicola's additional charges card: two columns wide so each line reads on one row */
+@media (min-width:1100px){.fin-c.fin-wide{grid-column:span 2}}
+.fin-c.fin-wide .fin-row b{white-space:normal}

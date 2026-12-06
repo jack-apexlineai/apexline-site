@@ -89,7 +89,7 @@
   function supName(s, id) { var x = (s.suppliers || []).filter(function (q) { return q.id === id; })[0]; return x ? x.name : 'supplier'; }
 
   var CLK = (window.ECOCLOCK && window.ECOCLOCK.shift) || 0;
-  var DV = '20261215';
+  var DV = '20261217';
   CS.load = function () {
     var s = null;
     try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
@@ -102,6 +102,16 @@
   CS.save = function () { try { localStorage.setItem(KEY, JSON.stringify(CS.S)); } catch (e) {} };
   CS.reset = function () { CS.S = seed(); CS.S.clk = CLK; CS.S.dv = DV; CS.save(); CS.emit(); };
   CS.bde = function () { return (CS.S && CS.S.settings && CS.S.settings.bde) || 'Sam'; };
+  /* quotes won and sent this month, per person: the one source for Team, Quotes, the control room and the reports (Master Chat 7 Dec) */
+  CS.QM = { tyler: [14, 24], sam: [11, 21], ellie: [6, 13], ben: [9, 14] };
+  CS.quoteMonth = function (who) {
+    var ids = who ? [who] : Object.keys(CS.QM), won = 0, sent = 0;
+    ids.forEach(function (i) { var q = CS.QM[i]; if (q) { won += q[0]; sent += q[1]; } });
+    var open = (CS.S.quotes || []).filter(function (q) { return q.status === 'sent' && (!who || q.owner === who); }).length;
+    return { won: won, sent: sent, open: open, lost: Math.max(0, sent - won - open), rate: sent ? Math.round(won / sent * 100) : 0 };
+  };
+  CS.meId = function () { var s = window.ECOSTAFF && window.ECOSTAFF.as && window.ECOSTAFF.as(); return s || 'ben'; };
+  CS.ownName = function (o) { return o === 'sam' ? CS.bde() : { tyler: 'Tyler', nicola: 'Nicola', ellie: 'Ellie' }[o] || 'Ben'; };
   CS.renameBde = function (name) {
     name = String(name || '').trim().split(/\s+/)[0]; if (!name) return;
     var old = CS.bde(); if (old === name) return;
@@ -266,7 +276,7 @@
     if (!CS.svc('sweeper').hide && has(/sweep/)) r.items.push({ svc: 'sweeper', hours: hours || null });
     if (!CS.svc('plant').hide && has(/digger|excavator|dumper|telehandler|roller|plant hire/)) r.items.push({ svc: 'plant', qty: 1, weeks: weeks || 1 });
     if (has(/\bgrab/)) r.items.push({ svc: 'grab', qty: loads || 1 });
-    if (has(/muck|tipper|spoil/) && !has(/\bgrab/)) r.items.push({ svc: 'muck', qty: loads || 1 });
+    if (has(/muck|tipper|spoil/) && !has(/\bgrab/)) r.items.push({ svc: 'grab', qty: loads || 1 });   /* muck away is a grab job (Jack, 6 Dec) */
     if (has(/skip|yarder|\d\s*yds?\b|\d\s*-?\s*yard|roro|ro-ro|roll on/) || (size && !r.items.length)) r.items.unshift({ svc: 'skip', size: size, qty: skipQty || 1 });
     // postcode
     var full = /\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/gi, pc = null, out = null;
@@ -339,9 +349,12 @@
   };
 
   /* ---------- drafts ---------- */
-  function sig(owner) { return owner === 'sam' ? CS.bde() : 'Ben'; }
+  /* drafts are signed by whoever is signed in (Tyler signs as Tyler, Master Chat 7 Dec) */
+  function me() { var st = window.ECOSTAFF; return st && st.as && st.as() !== 'ben' ? st : null; }
+  function sig(owner) { var m = me(); return m ? m.first() : owner === 'sam' ? CS.bde() : 'Ben'; }
+  CS.sig = sig; CS.signame = function () { var m = me(); return m ? m.name() : 'Ben Lukey'; };
   function greet(first) { return CS.S.settings.tone === 'formal' ? 'Hello ' + first + ',' : 'Hi ' + first + ','; }
-  function signoff(owner) { return CS.S.settings.tone === 'formal' ? 'Kind regards, ' + (owner === 'sam' ? CS.bde() : 'Ben Lukey') + ', Eco-Cycle Waste Management' : 'Cheers, ' + sig(owner); }
+  function signoff(owner) { var m = me(); return CS.S.settings.tone === 'formal' ? 'Kind regards, ' + (m ? m.name() : owner === 'sam' ? CS.bde() : 'Ben Lukey') + ', Eco-Cycle Waste Management' : 'Cheers, ' + sig(owner); }
   CS.itemText = function (it) {
     switch (it.svc) {
       case 'skip': return (it.qty > 1 ? it.qty + ' x ' : ([8, 11, 18].indexOf(it.size) >= 0 ? 'an ' : 'a ')) + (it.size >= 20 ? it.size + ' yard RoRo' : it.size + ' yard skip') + (it.qty > 1 ? 's' : '') + (it.waitLoad ? ' (wait and load)' : '');
@@ -781,7 +794,7 @@
   CS.chaseWtn = function (jid) {
     var j = CS.job(jid), su = CS.sup(j.sup);
     var t = CS.threadFor({ type: 'supplier', id: su.id }, 'wa');
-    CS.addMsg(t, 'out', 'Hi ' + su.contact + ', still need the WTN for ' + j.id + ' (' + CS.jobSite(j).pc + ') please. Cheers, Ben (Eco-Cycle)', { by: 'Chase' });
+    CS.addMsg(t, 'out', 'Hi ' + su.contact + ', still need the WTN for ' + j.id + ' (' + CS.jobSite(j).pc + ') please. Cheers, ' + sig() + ' (Eco-Cycle)', { by: 'Chase' });
     j.wtn = 'chased'; CS.jobLog(j, 'WTN chased'); CS.saved(2); CS.feed('Chased the WTN for ' + j.id, 'certificate');
   };
   CS.remind = function (iid) {
@@ -921,6 +934,9 @@
   };
   CS.report = function (custId) {
     var js = CS.S.jobs.filter(function (j) { return j.cust === custId && j.wtn === 'received' && CS.tonnes(j) > 0; });
+    /* plus every finished load in the last 30 days of order history, so the figures match the volume (Master Chat 7 Dec) */
+    var hx = window.ECOV3 && window.ECOV3.all ? window.ECOV3.all().filter(function (o) { return o.src === 'h' && o.cust === custId && o.off <= 0 && o.off > -30 && (o.svc === 'skip' || o.svc === 'grab') && CS.tonnes(o) > 0; }) : [];
+    js = js.concat(hx);
     var c = CS.cust(custId), r = { jobs: js, moves: js.length, tonnes: 0, diverted: 0, co2: 0, sites: {}, streams: {} };
     js.forEach(function (j) {
       var t = CS.tonnes(j), rec = (CS.sup(j.sup).recov || 90) / 100, soil = j.svc !== 'skip';
@@ -931,7 +947,7 @@
       r.streams[st] = (r.streams[st] || 0) + t;
     });
     r.pct = r.tonnes ? Math.round(r.diverted / r.tonnes * 100) : 0; r.tonnes = Math.round(r.tonnes * 10) / 10; r.co2 = Math.round(r.co2);
-    r.wtnAll = CS.S.jobs.filter(function (j) { return j.cust === custId && j.wtn && j.status !== 'booked' && j.status !== 'confirmed'; }).length;
+    r.wtnAll = CS.S.jobs.filter(function (j) { return j.cust === custId && j.wtn && j.status !== 'booked' && j.status !== 'confirmed'; }).length + hx.length;
     r.cust = c; return r;
   };
   /* The last six months, built from the loads themselves: tonnes and % kept out of landfill per month.

@@ -133,7 +133,7 @@
   }
 
   /* ---------- placing an order ---------- */
-  var SVCS = ['skip', 'grab', 'muck', 'aggregates', 'concrete', 'welfare', 'container', 'toilet'];
+  var SVCS = ['skip', 'grab', 'aggregates', 'concrete', 'welfare', 'container', 'toilet'];
   var SIZES = [4, 6, 8, 10, 12, 14, 16, 20, 30, 35, 40];
   var QTY = { grab: ['Loads', 1], muck: ['Loads', 1], aggregates: ['Loads', 1], bags: ['Bulk bags', 6], welfare: ['Weeks', 4], container: ['Weeks', 4], toilet: ['Weeks', 4], fencing: ['Panels', 40], sweeper: ['Hours', 4], concrete: ['Cubic metres', 6], plant: ['Weeks', 1] };
   var TIMES = ['Any time', '7 to 8:30', '8 to 12', '12 to 4'];
@@ -273,7 +273,7 @@
       (cr && cr.hold && !(c && c.stop) ? '<div class="note" style="margin-top:10px;background:var(--bad-l)">' + ic('alert') + '<span><b>' + h(c.name) + ' are on hold.</b> ' + h(cr.why) + ' You can still place it, it is your call.</span></div>' : '') +
       '<div class="field" style="margin-top:14px"><label>How they pay</label><div class="chips">' + pk('ordPay', 'account', O.pay === 'account', 'On account') + pk('ordPay', 'link', O.pay === 'link', 'Send a payment link') + pk('ordPay', 'card', O.pay === 'card', 'Take card now') + '</div></div>' +
       (O.pay === 'account' ? '<div class="field" id="ordInvWhen"><label>When to invoice</label><div class="chips">' + pk('ordInv', 'now', !later, 'Invoice now') + pk('ordInv', 'later', later, 'Invoice when the job is complete') + '</div></div>' : '') +
-      '<p class="xwsendby" id="ordSendBy">' + ic('mail') + '<span>' + (later ? 'Confirmation goes by email to ' + h((c && c.email) || 'the customer') + '. The invoice follows by email when the job is complete.' : 'Confirmation and invoice go by email to ' + h((c && c.email) || 'the customer')) + '</span></p>' +
+      '<p class="xwsendby" id="ordSendBy">' + ic('mail') + '<span>' + (c && !c.email ? (later ? 'Confirmation goes on WhatsApp to their mobile. The invoice follows when the job is complete.' : 'Confirmation and invoice go on WhatsApp to their mobile') : later ? 'Confirmation goes by email to ' + h((c && c.email) || 'the customer') + '. The invoice follows by email when the job is complete.' : 'Confirmation and invoice go by email to ' + h((c && c.email) || 'the customer')) + '</span></p>' +
       (later ? '<div class="note" id="ordInvNote">' + ic('sparkles') + '<span>One tap books it with ' + h(r.pick.sup.name) + ' and sends ' + h(first(O.cname || (c ? c.first : 'the customer'))) + ' the order confirmation. No invoice yet. It is raised when the job is marked complete.</span></div>' : '') +
       (later ? '' : '<div class="note">' + ic('sparkles') + '<span>One tap books it with ' + h(r.pick.sup.name) + ', raises the invoice, and sends ' + h(first(O.cname || (c ? c.first : 'the customer'))) + ' the order confirmation' + (O.pay === 'account' ? ' and the invoice.' : O.pay === 'link' ? ' and the invoice with a pay by card link.' : '. The card is taken first.') + '</span></div>');
   }
@@ -311,7 +311,7 @@
     }
     var other = O.site === 'other', id = CS.nextId('job', 'ECO-'), su = r.pick.sup, it = r.it;
     var j = { id: id, cust: c.id, site: other ? null : Number(O.site), siteName: other ? (fullAddr() || r.pc.toUpperCase()) : null, pc: other ? r.pc.toUpperCase() : null, addr: other ? fullAddr() : '', svc: it.svc, size: it.size, qty: it.qty || 1, weeks: it.weeks, panels: it.panels, ft: it.ft, m3: it.m3, mix: it.mix, ctype: it.ctype, pump: it.pump, prod: it.prod, aform: it.aform, hours: it.hours, half: it.half || undefined, pname: it.pname || undefined,
-      sup: su.id, cost: r.cost, sell: r.sell, status: 'booked', day: O.day, bookedAt: Date.now(), wtn: /skip|grab|muck/.test(it.svc) ? 'pending' : null, owner: 'ben', log: [],
+      sup: su.id, cost: r.cost, sell: r.sell, status: 'booked', day: O.day, bookedAt: Date.now(), wtn: /skip|grab|muck/.test(it.svc) ? 'pending' : null, owner: CS.meId(), log: [],
       contact: { name: O.cname || c.contact, phone: O.cphone || c.phone }, note: [O.mat && wasteSvc(it.svc) ? O.mat + ' (EWC ' + CS.ewcOf(O.mat) + ')' : '', O.note].filter(Boolean).join('. '), eta: O.time === 'Any time' ? null : O.time };
     if (O.mat && wasteSvc(it.svc)) j.mat = O.mat;
     var ro = CS.roro && CS.roro(su, it); if (ro) j.roro = ro;   /* a RoRo: the flat rate includes the tonnes, then a rate per tonne over */
@@ -326,14 +326,14 @@
     }
     var site = CS.jobSite(j), when = CS.fmtDayLong(O.day) + (j.eta ? ', ' + j.eta : '');
     var ts = CS.threadFor({ type: 'supplier', id: su.id }, su.pref === 'email' ? 'email' : 'wa');
-    CS.addMsg(ts, 'out', 'Hi ' + su.contact + ', can you do ' + CS.itemText(it) + ' at ' + (j.addr ? j.addr + ', ' : '') + site.pc + ', ' + when + ' please. Site contact ' + j.contact.name + ' ' + (j.contact.phone || '') + '.' + (j.note ? ' ' + j.note + '.' : '') + ' Ref ' + id + '. Thanks, Ben (Eco-Cycle)', { by: 'Ben' });
+    CS.addMsg(ts, 'out', 'Hi ' + su.contact + ', can you do ' + CS.itemText(it) + ' at ' + (j.addr ? j.addr + ', ' : '') + site.pc + ', ' + when + ' please. Site contact ' + j.contact.name + ' ' + (j.contact.phone || '') + '.' + (j.note ? ' ' + j.note + '.' : '') + ' Ref ' + id + '. Thanks, ' + CS.sig() + ' (Eco-Cycle)', { by: 'Ben' });
     CS.schedule(6 + Math.random() * 2, { type: 'supReply', sup: su.id, job: id, text: 'Yes no problem, ' + CS.dayPhrase(O.day).replace(/^on /, '') + (j.eta ? ' ' + j.eta : ' AM') + ' for ' + id });
     /* the confirmation is always its own email, the standard template, never a reply in the customer's conversation */
-    var ch = 'email', tc = CS.newThread({ type: 'customer', id: c.id }, ch, 'Order confirmation ' + id);
+    var ch = c.email ? 'email' : 'wa', tc = CS.newThread({ type: 'customer', id: c.id }, ch, 'Order confirmation ' + id);   /* no email taken: it goes to their mobile on WhatsApp (Master Chat 7 Dec) */
     var body = 'Hi ' + c.first + ',\n\nYour order is booked.\n\nOrder: ' + id + '\nWhat: ' + CS.cap1(CS.itemText(it)) + '\nSite: ' + (j.addr ? j.addr + ', ' : (site.name && site.name !== site.pc ? site.name + ', ' : '')) + site.pc + '\nDate: ' + CS.cap1(when) + (j.eta ? ', ' + j.eta : '') + '\nPrice: ' + money(r.sell) + ' + VAT (' + money(r.sell * 1.2) + ' with VAT)' + (j.roro ? ', ' + CS.roroWords(j.roro, it.qty || 1) : '') + (j.po ? '\nYour PO: ' + j.po : '') + '\n\n';
-    if (later) CS.addMsg(tc, 'out', body + 'Your order confirmation is attached. The invoice follows once the job is complete.\n\nThanks,\nBen\nEco-Cycle Waste Management',
+    if (later) CS.addMsg(tc, 'out', body + 'Your order confirmation is attached. The invoice follows once the job is complete.\n\nThanks,\n' + CS.sig() + '\nEco-Cycle Waste Management',
       { by: 'Ben', conf: id, att: [{ n: 'Order-confirmation-' + id + '.pdf', t: 'order', job: id }] });
-    else CS.addMsg(tc, 'out', body + 'Your order confirmation and invoice ' + inv + ' are attached' + (O.pay === 'link' ? '. You can pay by card with the link on the invoice.' : paid ? '. Paid by card, thank you. Your receipt is attached.' : ', on your account.') + '\n\nThanks,\nBen\nEco-Cycle Waste Management',
+    else CS.addMsg(tc, 'out', body + 'Your order confirmation and invoice ' + inv + ' are attached' + (O.pay === 'link' ? '. You can pay by card with the link on the invoice.' : paid ? '. Paid by card, thank you. Your receipt is attached.' : ', on your account.') + '\n\nThanks,\n' + CS.sig() + '\nEco-Cycle Waste Management',
       { by: 'Ben', conf: id, att: [{ n: 'Order-confirmation-' + id + '.pdf', t: 'order', job: id }, { n: inv + '.pdf', t: 'inv', job: inv }] });
     tc.done = true; tc.unread = false;
     CS.feed('Order ' + id + ' placed for ' + c.name + ', ' + money(r.sell), 'truck'); CS.saved(12); CS.commit();
@@ -529,14 +529,14 @@
   }
   function upBox(id, label, sample, act, sid) {
     return '<div class="upbox"><label class="btn" for="' + id + '">' + ic('download') + label + '</label><input type="file" id="' + id + '" data-id="' + sid + '" hidden><button class="btn dark" data-act="' + act + '" data-id="' + sid + '">' + ic('play') + sample + '</button></div><div id="hbRes"></div>' +
-      '<p class="muted" style="font-size:12px;margin:10px 0 0">Demo: nothing is uploaded, your file stays on your computer and the sample is shown. Live, the file is read for you and you check it before anything is saved.</p>';
+      '<p class="muted" style="font-size:12px;margin:10px 0 0">The file is read for you and you check it before anything is saved.</p>';
   }
   function reading(text, then) { var b = q('#hbRes'); if (!b) return; b.innerHTML = '<div class="note" style="margin-top:12px">' + ic('clock') + '<span>' + h(text) + '</span></div>'; setTimeout(function () { var x = q('#hbRes'); if (x) x.innerHTML = '<div style="margin-top:12px">' + then() + '</div>'; }, 900); }
 
   /* ---------- waste transfer notes that file themselves ---------- */
   function wtnCard() {
     var d = D(), miss = wtnMissing(), filed = S().jobs.filter(function (j) { return j.wtn === 'received'; }).slice(-3).reverse();
-    return '<div class="card" style="margin-bottom:16px"><div class="hd"><h2>' + ic('mail') + 'Waste transfer notes file themselves</h2><span class="tag ok hide-sm">' + ic('check') + 'Inbox linked (sample)</span><button class="btn sm" data-act="wtnPull">' + ic('refresh') + 'Check the inbox now</button></div><div class="bd">' +
+    return '<div class="card" style="margin-bottom:16px"><div class="hd"><h2>' + ic('mail') + 'Waste transfer notes file themselves</h2><span class="tag ok hide-sm">' + ic('check') + 'Inbox linked</span><button class="btn sm" data-act="wtnPull">' + ic('refresh') + 'Check the inbox now</button></div><div class="bd">' +
       '<p style="margin:0 0 10px;font-size:13.5px">When a supplier emails a waste transfer note, it is picked up from your inbox, read, matched to the job and filed. You do nothing.</p>' +
       filed.map(function (j) { var su = CS.sup(j.sup); return '<div class="rowline"><span class="tag ok">' + ic('certificate') + 'Filed</span><div class="bd"><b>' + h(su.name) + ' · ' + j.id + '</b><small>' + h(CS.jobDesc(j)) + ' · net ' + (Math.round(CS.tonnes(j) * 100) / 100) + ' t · read from their email</small></div><button class="btn sm" data-act="viewWtn" data-id="' + j.id + '">' + ic('eye') + '<span class="hide-sm">View</span></button></div>'; }).join('') +
       '<div class="sec" style="margin-top:14px"><h3>Not back after ' + d.wtnAsk + ' days <span class="muted">' + miss.length + '</span></h3><div class="seg">' + [7, 14].map(function (n) { return '<button data-act="wtnAsk" data-v="' + n + '" class="' + (d.wtnAsk === n ? 'on' : '') + '">' + (n / 7) + ' week' + (n > 7 ? 's' : '') + '</button>'; }).join('') + '</div></div>' +
@@ -622,8 +622,8 @@
     var salesV = V.sales; V.sales = function () { return salesView(salesV()); };
 
     A.jobTab = function (el) { H.closeLayer(); H.ui.jobTab = el.dataset.v; if (H.ui.view !== 'jobs') H.go('jobs'); else H.render(); };
-    A.askEta = function (el) { var j = CS.job(el.dataset.id), su = CS.sup(j.sup), t = CS.threadFor({ type: 'supplier', id: su.id }, 'wa'); CS.addMsg(t, 'out', 'Hi ' + su.contact + ', have you got an ETA for ' + j.id + ' at ' + CS.jobSite(j).pc + ' please? Thanks, Ben (Eco-Cycle)', { by: 'Ben' }); CS.saved(2); CS.commit(); H.toast('Asked ' + h(su.name) + ' for an ETA on ' + j.id + '. Their answer lands in the inbox.', 'whatsapp'); };
-    A.skCollect = function (el) { var j = CS.job(el.dataset.id), su = CS.sup(j.sup); j.status = 'collection'; j.colDay = CS.wd(1); CS.jobLog(j, 'Collection booked for ' + CS.fmtDay(j.colDay)); var t = CS.threadFor({ type: 'supplier', id: su.id }, 'wa'); CS.addMsg(t, 'out', 'Hi ' + su.contact + ', please collect ' + j.id + ' at ' + CS.jobSite(j).pc + ' ' + CS.dayPhrase(j.colDay) + '. Thanks, Ben (Eco-Cycle)', { by: 'Ben' }); CS.saved(4); CS.commit(); H.toast('Collection booked with ' + h(su.name) + ' for ' + CS.fmtDay(j.colDay), 'archive'); };
+    A.askEta = function (el) { var j = CS.job(el.dataset.id), su = CS.sup(j.sup), t = CS.threadFor({ type: 'supplier', id: su.id }, 'wa'); CS.addMsg(t, 'out', 'Hi ' + su.contact + ', have you got an ETA for ' + j.id + ' at ' + CS.jobSite(j).pc + ' please? Thanks, ' + CS.sig() + ' (Eco-Cycle)', { by: 'Ben' }); CS.saved(2); CS.commit(); H.toast('Asked ' + h(su.name) + ' for an ETA on ' + j.id + '. Their answer lands in the inbox.', 'whatsapp'); };
+    A.skCollect = function (el) { var j = CS.job(el.dataset.id), su = CS.sup(j.sup); j.status = 'collection'; j.colDay = CS.wd(1); CS.jobLog(j, 'Collection booked for ' + CS.fmtDay(j.colDay)); var t = CS.threadFor({ type: 'supplier', id: su.id }, 'wa'); CS.addMsg(t, 'out', 'Hi ' + su.contact + ', please collect ' + j.id + ' at ' + CS.jobSite(j).pc + ' ' + CS.dayPhrase(j.colDay) + '. Thanks, ' + CS.sig() + ' (Eco-Cycle)', { by: 'Ben' }); CS.saved(4); CS.commit(); H.toast('Collection booked with ' + h(su.name) + ' for ' + CS.fmtDay(j.colDay), 'archive'); };
 
     A.newOrder = function (el) { H.A.closeSide(); freshOrder(el && el.dataset && el.dataset.cust ? { cust: el.dataset.cust, cname: CS.cust(el.dataset.cust).contact, cphone: CS.cust(el.dataset.cust).phone } : null); ordDraw(); };
     A.ordSvc = function (el) { O.svc = el.dataset.v; O.qty = ''; O.sup = null; O.sell = null; ordDraw(); };
@@ -687,10 +687,10 @@
     function reSup(id) { A.openSup({ dataset: { id: id } }); }
     A.hbAsk = function (el) {
       var su = CS.sup(el.dataset.id), d = docs(su).filter(function (x) { return x.k === el.dataset.k; })[0], t = CS.threadFor({ type: 'supplier', id: su.id }, 'wa');
-      CS.addMsg(t, 'out', 'Hi ' + su.contact + ', our records show your ' + d.n.toLowerCase() + ' ' + d.no + ' runs out on ' + dateOf(d.exp) + '. Can you send the new one over when it comes through? Thanks, Ben (Eco-Cycle)', { by: 'Ben' });
+      CS.addMsg(t, 'out', 'Hi ' + su.contact + ', our records show your ' + d.n.toLowerCase() + ' ' + d.no + ' runs out on ' + dateOf(d.exp) + '. Can you send the new one over when it comes through? Thanks, ' + CS.sig() + ' (Eco-Cycle)', { by: 'Ben' });
       hb(su).asked[d.k] = true; su.checked = true; CS.saved(3); CS.commit(); H.toast('Asked ' + h(su.name) + ' for the new ' + h(d.n.toLowerCase()) + '.', 'shield-check'); if (document.querySelector('#layer .drawer')) reSup(su.id);
     };
-    A.hbPrices = function (el) { var su = CS.sup(el.dataset.id); H.modal('Price sheet from ' + h(su.name), '<p style="margin:0 0 12px;font-size:13.5px">Upload the spreadsheet or PDF they sent. Every price is read and shown next to what you have now, so you can check it before it saves.</p>' + upBox('hbFile', 'Choose their price sheet', 'Use a sample sheet', 'hbPriceSample', su.id), null, true); };
+    A.hbPrices = function (el) { var su = CS.sup(el.dataset.id); H.modal('Price sheet from ' + h(su.name), '<p style="margin:0 0 12px;font-size:13.5px">Upload the spreadsheet or PDF they sent. Every price is read and shown next to what you have now, so you can check it before it saves.</p>' + upBox('hbFile', 'Choose their price sheet', 'Use the last sheet they emailed', 'hbPriceSample', su.id), null, true); };
     A.hbPriceSample = function (el) { var su = CS.sup(el.dataset.id); reading('Reading ' + su.name + '\'s prices...', function () { return priceReview(su); }); };
     A.hbPriceSave = function () {
       var rv = W._rev; if (!rv) return; var su = CS.sup(rv.id), ch = 0; su.rates = JSON.parse(JSON.stringify(su.rates));
@@ -699,14 +699,14 @@
       CS.feed(su.name + ' price sheet read in, ' + ch + ' prices changed', 'warehouse'); CS.saved(20); CS.commit(); H.closeLayer();
       H.toast(h(su.name) + '\'s price list is updated. ' + ch + ' prices changed, fuel surcharge now ' + x.fuel + '%. New quotes use them straight away.', 'warehouse', { act: 'openSup', id: su.id, label: 'Open' });
     };
-    A.hbDoc = function (el) { var su = CS.sup(el.dataset.id); H.modal('Licence or insurance from ' + h(su.name), '<p style="margin:0 0 12px;font-size:13.5px">Upload the certificate. The number and the end date are read off it, and you get a reminder before it runs out.</p>' + upBox('hbDocFile', 'Choose the document', 'Use a sample certificate', 'hbDocSample', su.id), null, false); };
+    A.hbDoc = function (el) { var su = CS.sup(el.dataset.id); H.modal('Licence or insurance from ' + h(su.name), '<p style="margin:0 0 12px;font-size:13.5px">Upload the certificate. The number and the end date are read off it, and you get a reminder before it runs out.</p>' + upBox('hbDocFile', 'Choose the document', 'Use the one they emailed', 'hbDocSample', su.id), null, false); };
     A.hbDocSample = function (el) {
       var su = CS.sup(el.dataset.id), d = docs(su).filter(function (x) { return x.exp != null; }).sort(function (a, b) { return a.exp - b.exp; })[0];
       reading('Reading the certificate...', function () { var ne = d.exp + (d.k === 'lic' ? 1095 : 365); W._doc = { id: su.id, k: d.k, exp: ne };
         return '<dl class="kv"><dt>Document</dt><dd>' + h(d.n) + '</dd><dt>Number</dt><dd>' + h(d.no) + '</dd><dt>Ends</dt><dd>' + dateOf(ne) + '</dd></dl><div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="hbDocSave">' + ic('check') + 'Right, save it</button></div>'; });
     };
     A.hbDocSave = function () { var dd = W._doc; if (!dd) return; var su = CS.sup(dd.id); if (dd.k === 'lic') su.licExp = dd.exp; else hb(su).insExp = dd.exp; delete hb(su).asked[dd.k]; W._doc = null; CS.feed('New certificate filed for ' + su.name, 'shield-check'); CS.commit(); H.closeLayer(); H.toast('Filed. ' + h(su.name) + ' is in date until ' + dateOf(dd.exp) + ', and you get a reminder before then.', 'shield-check'); };
-    A.hbWtn = function (el) { var su = CS.sup(el.dataset.id); H.modal('Set up ' + h(su.name) + '\'s waste transfer note', '<p style="margin:0 0 12px;font-size:13.5px">You do this once per supplier. Upload one of their notes. The system shows you what it thinks each part is, you put right anything it got wrong, and from then on every note from them is read the same way.</p>' + upBox('hbWtnFile', 'Choose one of their notes', 'Use a sample note', 'hbWtnSample', su.id), null, true); };
+    A.hbWtn = function (el) { var su = CS.sup(el.dataset.id); H.modal('Set up ' + h(su.name) + '\'s waste transfer note', '<p style="margin:0 0 12px;font-size:13.5px">You do this once per supplier. Upload one of their notes. The system shows you what it thinks each part is, you put right anything it got wrong, and from then on every note from them is read the same way.</p>' + upBox('hbWtnFile', 'Choose one of their notes', 'Use a note they sent', 'hbWtnSample', su.id), null, true); };
     A.hbWtnSample = function (el) { var su = CS.sup(el.dataset.id); reading('Reading the note...', function () { return wtnReview(su); }); };
     A.hbWtnSave = function (el) {
       var sel = document.querySelectorAll('#layer select[data-wmap]'), empty = Array.prototype.filter.call(sel, function (s) { return !s.value; })[0];
@@ -735,7 +735,7 @@
     A.dealStage = function (el) { if (setStage(el.dataset.id, el.dataset.v)) A.openLead({ dataset: { id: el.dataset.id } }); };
     A.dealMsg = function (el) {
       var l = deal(CS.lead(el.dataset.id)), ch = el.dataset.v, by = l.stage === 'new' ? 'thanks for getting in touch' : 'just following up';
-      var text = ch === 'email' ? 'Hi ' + first(l.contact) + ',\n\n' + cap(by) + ' about ' + (l.nextWhat ? l.nextWhat.toLowerCase().replace(/^(send|follow up|chase) /, '') : 'your sites') + ' around ' + l.area + '. When is a good time for a quick call this week?\n\nThanks, Ben\nEco-Cycle Waste Management' : 'Hi ' + first(l.contact) + ', Ben at Eco-Cycle here, ' + by + '. When is a good time for a quick call this week?';
+      var text = ch === 'email' ? 'Hi ' + first(l.contact) + ',\n\n' + cap(by) + ' about ' + (l.nextWhat ? l.nextWhat.toLowerCase().replace(/^(send|follow up|chase) /, '') : 'your sites') + ' around ' + l.area + '. When is a good time for a quick call this week?\n\nThanks, ' + CS.sig() + '\nEco-Cycle Waste Management' : 'Hi ' + first(l.contact) + ', Ben at Eco-Cycle here, ' + by + '. When is a good time for a quick call this week?';
       H.modal((ch === 'email' ? 'Email ' : 'WhatsApp ') + h(l.contact), '<p class="muted" style="margin:0 0 8px;font-size:13px">To ' + h(ch === 'email' ? l.email : l.phone) + ' · ' + h(l.company) + '</p><div class="field"><label for="dealText">Message</label><textarea id="dealText" rows="' + (ch === 'email' ? 7 : 4) + '">' + h(text) + '</textarea></div>',
         '<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="dealSend" data-id="' + l.id + '" data-v="' + ch + '">' + ic('send') + 'Send</button>');
       setTimeout(function () { var x = q('#dealText'); if (x) x.focus(); }, 60);

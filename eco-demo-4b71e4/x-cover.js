@@ -102,7 +102,7 @@
         var ben = who('ben'), imp = ben && ben.st === 'out' ? important(t, text) : null;
         if (imp) { var said = String(t.subject || text).replace(/\s+/g, ' ').trim(); ping(imp.why + ': ' + imp.name + (imp.sub ? ', ' + imp.sub : '') + '. "' + said.slice(0, 80) + (said.length > 80 ? '...' : '') + '" Tap to open it in Eco-Cycle.'); }
         save();
-        if ((ui.view === 'cover' || ui.view === 'home') && !document.getElementById('layer').innerHTML) setTimeout(UI.render, 0);
+        if ((ui.view === 'cover' || ui.view === 'home' || (ui.view === 'team' && document.getElementById('rlCover'))) && !document.getElementById('layer').innerHTML) setTimeout(UI.render, 0);
       } catch (e) { if (window.console) console.error(e); }
       return t;
     };
@@ -327,7 +327,7 @@
     }
     addRuns(0);
     window.ECOCOVER = { strip: strip, state: C, fresh: fresh, take: take, setOut: setOut, setBack: setBack, escalate: escalate, important: important, script: SCRIPT };
-    if (ui.view === 'home' || ui.view === 'cover') UI.render();
+    if (ui.view === 'home' || ui.view === 'cover' || (ui.view === 'team' && document.getElementById('rlCover'))) UI.render();
   }
   start(0);
 })();
