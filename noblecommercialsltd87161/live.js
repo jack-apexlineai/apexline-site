@@ -327,6 +327,22 @@
     var now = new Date().toISOString(), n = 0, seq = Date.now();
     PER.forEach(function (c) { if (Array.isArray(WS.state[c])) WS.state[c].forEach(function (it, i) { if (it && it._seq == null) it._seq = seq + i / 1000; }); });
     var cur = splitSafe(WS.state, errs);
+    /* a list that is not a list is never read as empty (review 6 Dec): nothing in it is deleted and no single "_" record is
+       sent for it. Missing (an older device's copy from before the list existed): no deletes. Any other shape: a fault too. */
+    var noDel = {};
+    PER.forEach(function (c) {
+      var v = WS.state[c];
+      if (Array.isArray(v)) return;
+      delete cur[c]; noDel[c] = 1;
+      if (v != null) errs.push({ c: c, id: '', e: new Error(c + ' is not a list') });
+    });
+    // the technicians list lives inside settings: a fault in settings, or a technicians list that is not a list, is a fault
+    // for the technicians too (before, it was read as "no technicians" and only the 2 record net stopped every one going)
+    var fl = WS.state.settings && WS.state.settings.fitters;
+    if (!Array.isArray(fl) || errs.some(function (x) { return x.c === 'settings'; })) {
+      noDel.fitters = noDel.fitter_pay = 1;
+      if (!Array.isArray(fl)) { delete cur.fitters; delete cur.fitter_pay; if (fl != null) errs.push({ c: 'fitters', id: '', e: new Error('technicians is not a list') }); }
+    }
     Object.keys(cur).forEach(function (c) {
       var b = NB.base[c] = NB.base[c] || {};
       Object.keys(cur[c]).forEach(function (id) {
@@ -351,7 +367,7 @@
     });
     Object.keys(NB.base).forEach(function (c) {
       if (PER.indexOf(c) < 0 && c !== 'fitters') return;   // whole records are never removed this way
-      if (!cur[c] && errs.some(function (x) { return x.c === c; })) return;   // a list that could not be read is never taken as empty
+      if (noDel[c] || (!cur[c] && errs.some(function (x) { return x.c === c; }))) return;   // a list that could not be read is never taken as empty
       var have = cur[c] || {};
       // safety net: a list that has gone from several records to none on this screen is a fault here, not the office
       // deleting everything, so nothing is deleted from the server
@@ -383,6 +399,10 @@
      are changes a person made on this device. */
   var saveT = null, baseGen = 0, stateGen = -1;
   function keepBase(extra) {
+    /* kept for a reload: the database's copy on the device stays at the number the screens' copy was kept with, so the
+       opening compare still runs (review 6 Dec: a send answering inside the 3 seconds bumped the number and a change only
+       on the screen was never compared). The waiting queue is still written (saveQueue writes it first). */
+    if (NB.reloading) return Promise.resolve(false);
     baseGen++;
     var o = { base: NB.base, ver: NB.ver, gen: baseGen };
     if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
@@ -588,6 +608,9 @@
     if (!want.length) return Promise.resolve(0);
     checking = true;
     var sent = 0;
+    /* one small read per record (the clock fields only). Left one per record on purpose (review 6 Dec): a technician has a
+       handful of jobs with a clock in 7 days, so the 10 minute pass is a few tiny reads; one .in('id', ...) read per
+       collection would need the test server taught .in first. Batch it if a technician ever has dozens. */
     return Promise.all(want.map(function (w) {
       if (pending[w.coll + '|' + w.id]) return null;   // already waiting to send: the send does it
       return NB.sb.from('records').select('coll,id,deleted,updated_at,clockOns:data->clockOns,dayLog:data->dayLog').eq('coll', w.coll).eq('id', w.id).then(function (r) {   // the clocks only, never a job's photos
@@ -920,7 +943,7 @@
     el.classList.toggle('wait', !!n);
     t.textContent = n ? n + ' waiting to send' + (NB.online ? '' : ', no signal') : NB.online ? 'Live' + (NB.lastSync ? ', updated ' + NB.hhmm(NB.lastSync) : '') : 'No signal, saved on this device';
     el.title = n ? 'Saved on this device. It sends as soon as there is signal.' : NB.online ? 'Everything is saved' : 'You can keep working. Changes send when signal comes back.';
-    showFix();
+    try { showFix(); } catch (e) { console.error('red bar', e); }   // paintQueue runs inside the send: never let the bar stop it
   }
   NB.paintQueue = paintQueue;
 
@@ -990,6 +1013,8 @@
      (every kind) and by the red bar. */
   NB.keepAndReload = function (why) {
     if (NB.reloading) return;
+    // anything only on the screen is compared and queued first, while the device copy can still move on
+    if (NB.me && WS.state) { try { NB.rescue(); } catch (e) { } }
     NB.reloading = true;
     try { if (NB.channel) { var ch = NB.channel; NB.channel = null; var rm = NB.sb.removeChannel(ch); if (rm && rm.catch) rm.catch(function () { }); } } catch (e) { }
     try { localStorage.setItem('noble:keepScreens', JSON.stringify({ at: Date.now(), why: why || '' })); } catch (e) { }
@@ -1003,8 +1028,14 @@
     if (!NB.sb || !NB.me) return Promise.resolve(null);
     return Promise.resolve(NB.sb.from('records').select('coll,id,data,deleted').eq('coll', 'app_version').eq('id', '_')).then(function (r) {
       if (!r || r.error) return null;
+      NB.reachedAt = Date.now();   // the database answered (the full screen update needs this, review 6 Dec)
       var row = (r.data || []).filter(function (x) { return x.coll === 'app_version' && String(x.id) === '_' && !x.deleted; })[0];
-      return row && row.data ? row.data : null;
+      // no row, or the row taken away: no minimum (review 6 Dec: a device that had read a minimum kept it for ever, and a
+      // row removed by hand never reaches a device on the live feed, so its copy of the old minimum goes here too)
+      if (row && row.data) return row.data;
+      if (WS.state && WS.state.app_version) WS.state.app_version = undefined;
+      if (NB.base && NB.base.app_version) delete NB.base.app_version;
+      return {};
     }).catch(function () { return null; });
   };
   /* the time on the workshop's clock: data.js already puts the device on UK wall clock time */
@@ -1468,10 +1499,20 @@
     sendErr(r).catch(function () { errQ(function (l) { l.push(r); return l; }); });
     return true;
   };
+  /* the rescue compare after an error: at most once every 5 seconds, and one more at the next quiet moment after a burst
+     (review 6 Dec: a screen throwing in a loop ran a full compare on every error) */
+  NB.RESCUE_MS = 5000;
+  var rescueAt = 0, rescueT = null;
+  function rescueSoon() {
+    var wait = rescueAt + NB.RESCUE_MS - Date.now();
+    if (wait <= 0) { clearTimeout(rescueT); rescueT = null; rescueAt = Date.now(); return NB.rescue(); }
+    if (!rescueT) rescueT = setTimeout(function () { rescueT = null; rescueAt = Date.now(); try { if (NB.me && WS.state) NB.rescue(); } catch (e) { } }, wait);
+    return 0;
+  }
   function guardHit(err) {
     if (err && err.__nbGuarded) return;
     var queued = !!(err && err.__nbQueued), part = !!(err && err.__nbPart);
-    if (!queued && NB.me && WS.state) { try { queued = NB.rescue() > 0; } catch (e) { } }
+    if (!queued && NB.me && WS.state) { try { queued = rescueSoon() > 0; } catch (e) { } }
     var b = lastBtn && Date.now() - lastBtn.at < 2000 ? lastBtn : null, label = b ? btnText(b.el) : '';
     var okBtn = !!(b && b.el.matches && b.el.matches('[data-ok], .btn:not(.alt)'));
     var saving = okBtn || /save|add|update|done|book|mend|send|next|confirm|create|apply|move|set|keep|record|sign|pay|remove|delete/i.test(label);
@@ -1649,11 +1690,19 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
      3. Without a minimum: a new version that has waited two hours goes at the first safe moment in the same way.
      It only forces when the site itself has the newer live.js (so a minimum set before the push can never make a loop), and
      never twice inside ten minutes. */
-  U.MUST = 30 * 60000; U.STALE = 2 * 3600000; U.CALM = 10000; U.min = 0; U.minAt = 0; U.mustVis = 0; U.siteLive = 0; U.siteAt = 0; U.lastTick = Date.now();
+  U.MUST = 30 * 60000; U.STALE = 2 * 3600000; U.CALM = 10000; U.REACH = 2 * 60000; U.min = 0; U.minAt = 0; U.mustVis = 0; U.siteLive = 0; U.siteAt = 0; U.lastTick = Date.now();
   function liveOf(html) { var m = /live\.js\?v=(\d+)/.exec(String(html || '')); return m ? +m[1] : 0; }
   U.liveOf = liveOf;
   function minNow() { var a = window.WS && WS.state && WS.state.app_version; return Math.max(+(a && a.min_live) || 0, U.min || 0); }
   U.minNow = minNow;
+  /* signal AND the database answered in the last 2 minutes (the catch-up every 30 seconds, the live feed, the minimum read).
+     navigator.onLine says true on Wi-Fi with no internet behind it, so it is never enough on its own (review 6 Dec) */
+  function reachable() {
+    if (!navigator.onLine || NB.online === false) return false;
+    var t = Math.max(+NB.lastSync || 0, +NB.reachedAt || 0);
+    return !!t && Date.now() - t < U.REACH;
+  }
+  U.reachable = reachable;
   /* below the minimum, and the site has something at or above it to update to */
   U.below = function () { var m = minNow(); return !!m && NB.CODE && NB.CODE.live > 0 && NB.CODE.live < m; };
   U.can = function () { return U.below() && U.siteLive >= minNow(); };
@@ -1661,7 +1710,7 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
     if (!force && Date.now() - U.minAt < U.EVERY) return Promise.resolve(minNow());
     U.minAt = Date.now();
     return (NB.readMin ? NB.readMin() : Promise.resolve(null)).then(function (d) {
-      if (d) U.min = +d.min_live || 0;
+      if (d) U.min = +d.min_live || 0;   // {} (no row, or deleted) is no minimum; null (not read) keeps the last
       if (!U.below() || Date.now() - U.siteAt < U.GAP) return minNow();
       return U.site().then(function () { return minNow(); });
     }).then(function (m) { U.mustTick(); return m; });
@@ -1710,18 +1759,20 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
   /* the first safe moment: none of the above, nothing being typed, no box open, not dragging, signal, and 10 seconds untouched */
   U.mustBlocked = function () {
     return never() || typingNow() || dirty() || !!document.querySelector('.mask, .vmodal:not([hidden])') ||
-      !!(window.WS && WS.O && WS.O.dragging) || !navigator.onLine || Date.now() - U.act < U.CALM;
+      !!(window.WS && WS.O && WS.O.dragging) || !reachable() || Date.now() - U.act < U.CALM;
   };
   function mustScreen(show) {
     var m = document.getElementById('nbMust');
     if (!show) { if (m) m.remove(); return; }
+    /* never with no signal or no answer from the database (review 6 Dec: it showed with the button greyed out and nothing
+       the person could do); it goes the moment the signal does, and comes back when the signal is back */
+    if (!reachable()) { if (m) m.remove(); return; }
     var where = NB.kind === 'fitter' ? 'This iPad' : 'This computer';
-    var off = !navigator.onLine;
     var html = '<div style="max-width:420px;width:100%;background:#fff;color:#0f172a;border-radius:18px;padding:26px 22px;box-shadow:0 20px 60px rgba(0,0,0,.4);text-align:center">' +
       '<div style="font:800 22px/1.25 system-ui,-apple-system,sans-serif;margin-bottom:8px">Update needed</div>' +
       '<div style="font:500 15px/1.45 system-ui,-apple-system,sans-serif;color:#334155;margin-bottom:18px">' + where + ' is on an old version (v' + (NB.CODE.live || '?') + '). ' +
-      (off ? 'Connect to the Wi-Fi, then tap to update.' : 'It takes 5 seconds. Nothing you have done is lost and your clock keeps running.') + '</div>' +
-      '<button type="button" id="nbMustGo" style="display:block;width:100%;min-height:54px;border:0;border-radius:14px;background:#0f766e;color:#fff;font:800 17px/1.2 system-ui,-apple-system,sans-serif;cursor:pointer"' + (off ? ' disabled' : '') + '>Tap to update</button></div>';
+      'It takes 5 seconds. Nothing you have done is lost and your clock keeps running.' + '</div>' +
+      '<button type="button" id="nbMustGo" style="display:block;width:100%;min-height:54px;border:0;border-radius:14px;background:#0f766e;color:#fff;font:800 17px/1.2 system-ui,-apple-system,sans-serif;cursor:pointer">Tap to update</button></div>';
     if (!m) {
       m = document.createElement('div'); m.id = 'nbMust'; m.setAttribute('role', 'alertdialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Update needed');
       m.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:10000;background:rgba(15,23,42,.88);display:flex;align-items:center;justify-content:center;padding:20px;' +
@@ -1730,14 +1781,14 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
       m.addEventListener('click', function (e) {
         e.stopPropagation();
         if (!e.target || e.target.id !== 'nbMustGo') return;
-        if (!navigator.onLine) { mustScreen(true); return; }
+        if (!reachable()) { mustScreen(false); return; }
         try { localStorage.setItem(U.KEY, String(Date.now())); } catch (x) { }
         if (NB.keepAndReload && NB.me) NB.keepAndReload('must'); else location.reload();
       });
       document.addEventListener('keydown', function (e) { if (document.getElementById('nbMust') && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); } }, true);
       document.body.appendChild(m);
     }
-    if (m.getAttribute('data-off') !== String(off)) { m.innerHTML = html; m.setAttribute('data-off', String(off)); }
+    if (!m.firstChild) m.innerHTML = html;
   }
   U.mustScreen = mustScreen;
   U.mustTick = function () {
@@ -1745,6 +1796,7 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
     U.lastTick = now;
     if (!U.below()) { mustScreen(false); return false; }
     if (document.visibilityState === 'visible') U.mustVis += dt;
+    if (!reachable()) { mustScreen(false); return false; }   // no signal, or the database not answering: never the full screen
     if (!U.can()) { if (Date.now() - U.siteAt > U.GAP) U.site(); return false; }
     // past 30 minutes on screen: the full screen, unless a PIN, a voice card, a video or a photo is under way, or someone is typing
     if (U.mustVis >= U.MUST) { if (!never() && !(typingNow() && Date.now() - U.act < 60000)) mustScreen(true); }
@@ -1758,5 +1810,6 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
     U.reload(); return true;
   };
   setInterval(function () { U.minCheck(false); if (!U.mustTick()) U.staleTick(); }, 20000);
+  window.addEventListener('offline', function () { mustScreen(false); });
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { U.lastTick = Date.now(); U.minCheck(true); } });
 })();
