@@ -1,0 +1,391 @@
+/* Billing at QC (2 Dec): a safety inspection, MOT prep, brake test and the like are SERVICES at their
+   price list price (the customer's own price where they have one), not hours. Only the work on defects is charged on time,
+   one labour line per defect at the customer's hourly rate. Every part used goes on with a sell price, the ones typed on the
+   job card too. A sundries line goes on every invoice when Settings has a figure.
+   At Pass QC the office ticks the services sold (ticked for them from the job type and the vehicle's axles), checks the hours
+   on each defect and the price on each part, and passes it. That is kept on the job (j.billing) and the invoice is built from
+   it, line by line, and goes to Xero the same way. Time clocked on the service itself is still kept, for efficiency.
+   Loaded after office2.js and before office3.js. */
+(function () {
+  var $ = WS.$, esc = WS.esc, O = WS.O;
+  function r2(n) { return Math.round((+n || 0) * 100) / 100; }
+  function veh(j) { return WS.vehicle(j.vehicleId) || {}; }
+  function prices() { return WS.state.prices || []; }
+  /* the price list helpers (the live system has them in its price list module) */
+  if (!WS.priceItem) WS.priceItem = function (id) { return prices().filter(function (p) { return p.id === id; })[0] || null; };
+  if (!WS.priceFor) WS.priceFor = function (pid, opId) {
+    var own = (WS.state.customer_prices || []).filter(function (c) { return c.priceId === pid && c.operatorId === opId; })[0], p = WS.priceItem(pid);
+    return own ? { price: +own.price, own: true, item: p } : { price: p ? +p.price : 0, own: false, item: p };
+  };
+  if (!WS.xeroCodeFor) WS.xeroCodeFor = function (l) { var p = l && l.priceId ? WS.priceItem(l.priceId) : null; return (l && l.xeroCode) || (p && p.xeroCode) || ''; };
+  if (!WS.isTrailer) WS.isTrailer = function (v) { return !!v && (/trailer/i.test(v.class || '') || /trailer/i.test(v.type || '')); };
+
+
+  /* how many axles a vehicle has, from its type, class or weight (a 32t rigid is an 8x4, four axles; 24 to 28t a six
+     wheeler, three; a trailer three unless it says two). Used to start the inspection sheet and to price the service. */
+  WS.expectedAxles = function (v) {
+    if (!v) return 2;
+    var t = String(v.type || '') + ' ' + String(v.class || '') + ' ' + String(v.model || ''), m = /(\d+(?:\.\d+)?)\s*t\b/i.exec(t), w = m ? +m[1] : (+v.weightKg ? +v.weightKg / 1000 : 0);
+    if (/\b8x[24]\b|4 axle/i.test(t)) return 4;
+    if (/\b6x[24]\b|3 axle|tri[- ]?axle/i.test(t)) return 3;
+    if (WS.isTrailer && WS.isTrailer(v)) return /2 axle|tandem/i.test(t) ? 2 : /single axle|1 axle/i.test(t) ? 1 : 3;
+    if (/tractor/i.test(t) || w > 36) return 3;   // an artic tractor unit (a 44t is the train weight): usually a 6x2
+    if (w >= 30) return 4;
+    if (w >= 23) return 3;
+    return 2;
+  };
+  WS.axleLayoutFor = function (v) {
+    if (WS.isTrailer && WS.isTrailer(v)) { var n = WS.expectedAxles(v), out = []; for (var i = 0; i < n; i++) out.push('single'); return out; }
+    return { 4: ['steer', 'steer', 'twin', 'twin'], 3: ['steer', 'twin', 'twin'] }[WS.expectedAxles(v)] || ['steer', 'twin'];
+  };
+  /* how many axles: the inspection sheet (counted there), then the vehicle's remembered layout, then its type */
+  WS.axleCount = function (j) {
+    var i = j.inspection, v = veh(j), n = (i && i.axles && i.axles.length) || (v.axleLayout && v.axleLayout.length) || WS.expectedAxles(v);
+    return Math.max(1, Math.min(6, n));
+  };
+  /* the sheet's axles against what the vehicle should have: a 32t on a 2 axle sheet is a 2 axle price by mistake */
+  function axleWarning(j) {
+    var i = j.inspection, v = veh(j), n = i && i.axles && i.axles.length, want = WS.expectedAxles(v);
+    if (!n || n === want) return '';
+    return '<div class="flagbox" id="bqAxleWarn" style="margin:8px 0">The inspection sheet has <b>' + n + ' axle' + (n === 1 ? '' : 's') + '</b>, but ' + esc(v.reg || 'this vehicle') +
+      ' (' + esc(String(v.type || v.class || 'vehicle')) + ') usually has <b>' + want + '</b>. The service is priced on ' + n + ': check the vehicle before you pass it.</div>';
+  }
+  function findPrice(section, re) { return prices().filter(function (p) { return p.section === section && p.price != null && re.test(p.name); })[0] || null; }
+  /* the services a job is ticked for at QC: from its type and the vehicle */
+  WS.serviceDefaults = function (j) {
+    var v = veh(j), out = [], ax = WS.axleCount(j), tr = WS.isTrailer(v), psv = /psv|bus|coach/i.test(String(v.class || '') + ' ' + String(v.type || ''));
+    var t = String(j.type || '').toLowerCase();
+    function add(p, qty) { if (p && !out.some(function (x) { return x.priceId === p.id; })) out.push({ priceId: p.id, qty: qty || 1 }); }
+    if (/pmi|safety/.test(t)) {
+      add(tr ? findPrice('Safety inspection', /trailer/i) : psv ? findPrice('Safety inspection', /psv/i) : findPrice('Safety inspection', new RegExp('^' + Math.min(4, Math.max(2, ax)) + ' axle', 'i')));
+      var i = j.inspection;
+      if (i && i.brake && ((i.brake.service !== '' && i.brake.service != null) || i.brake.photo)) { var bt = findPrice('Other services', /brake test/i); add(bt, bt && /axle/i.test(bt.unit || '') ? ax : 1); }
+    } else if (/mot/.test(t)) {
+      add(tr ? findPrice('MOT inspection', ax >= 3 ? /trailer 3/i : /trailer 2/i) : findPrice('MOT inspection', /2, 3, 4 axle/i));
+    } else if (/callout|call out|breakdown|roadside/.test(t)) add(findPrice('Breakdown service', /call out/i));
+    // services booked in, or added on the job card from the price list, at the price on the job
+    (j.priceLines || []).forEach(function (l) {
+      if (!l || !l.priceId || !WS.priceItem(l.priceId)) return;
+      var have = out.filter(function (x) { return x.priceId === l.priceId; })[0];
+      if (have) { if (have.price == null && l.price != null) have.price = +l.price; return; }
+      out.push({ priceId: l.priceId, qty: +l.qty || 1, price: l.price == null ? null : +l.price });
+    });
+    return out;
+  };
+  function stockMatch(p) {
+    var no = String(p.partNo || '').trim().toLowerCase(), nm = String(p.desc || p.name || '').trim().toLowerCase();
+    return (WS.state.stock || []).filter(function (s) { return no && String(s.partNo || '').toLowerCase() === no; })[0] ||
+      (WS.state.stock || []).filter(function (s) { return nm && String(s.name || '').toLowerCase() === nm; })[0] || null;
+  }
+  /* what the technician wrote they did (a customer, 4 Dec: "basic labour line on invoice, and nothing from the write up from the
+     technician"). Each labour line is the defect or job item, then what was done, then hours x rate. The write up comes from
+     the defect's own Done note, the work written up on the job card, or the Rectification notes. "Rectified (on the sheet)"
+     is not a write up. Where there is none, the line stays as it was. */
+  function oneLine(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+  function realFix(f) { f = oneLine(f); return f && !/^rectified \(on the sheet\)$/i.test(f) ? f : ''; }
+  WS.jobWriteUp = function (j) {
+    var out = [], seen = {};
+    function add(s) { s = oneLine(s).replace(/[.\s]+$/, ''); var k = s.toLowerCase(); if (s && !seen[k]) { seen[k] = 1; out.push(s); } }
+    (j.tasks || []).forEach(function (t) { if (t.bd && realFix(t.fix)) add((t.desc || String(t.text || '').replace(/\s*\(\d+m\)\s*$/, '')) + ': ' + realFix(t.fix)); });
+    (j.work || []).forEach(function (w) { var f = oneLine(w.fix); if (f) add([oneLine(w.concern), f].filter(Boolean).join(': ')); });
+    add(j.fitterNotes);
+    return out.join('. ').slice(0, 1500);
+  };
+  /* the one labour line on an invoice not passed at QC: Workshop labour, then the write up */
+  WS.labourDesc = function (j) { var w = j ? WS.jobWriteUp(j) : ''; return 'Workshop labour' + (w ? ': ' + w : ''); };
+  /* each defect, with its hours: booked defects, work written up on the job card, and defects off the inspection sheet */
+  WS.defectLines = function (j) {
+    var out = [];
+    (j.tasks || []).forEach(function (t) {
+      if (!t.bd) return;
+      var clocked = WS.taskHours ? Math.round(WS.taskHours(j, t.id) * 100) / 100 : 0, base = t.desc || String(t.text || '').replace(/\s*\(\d+m\)\s*$/, '');
+      if (t.sd) { out.push({ key: 'task:' + t.id, desc: base + (t.fix ? ': ' + t.fix : ''), hours: clocked, on: clocked > 0 || !!t.done, sheet: true, base: base, wu: !!realFix(t.fix),
+        note: 'found on the inspection sheet, clocked ' + (clocked > 0 ? WS.dur(clocked) : 'nothing') + ' on it' }); return; }
+      out.push({ key: 'task:' + t.id, desc: base + (t.fix ? ': ' + t.fix : ''), hours: clocked > 0 ? clocked : +t.hours || 0, on: true, base: base, wu: !!realFix(t.fix),
+        note: 'booked ' + (+t.hours > 0 ? WS.dur(+t.hours) : 'no time') + ', clocked ' + (clocked > 0 ? WS.dur(clocked) : 'nothing') + ' on it' });
+    });
+    (j.work || []).forEach(function (w) { out.push({ key: 'work:' + w.id, desc: [w.concern, w.fix].filter(Boolean).join(': ') || 'Work on the job card', hours: parseFloat(w.labour) || 0, on: true, wu: !!oneLine(w.fix), note: w.extraWhy ? 'took longer: ' + w.extraWhy : '' }); });
+    var sdOn = {}; (j.tasks || []).forEach(function (t) { if (t.sd) sdOn[String(t.item).toLowerCase()] = 1; });
+    (j.defects || []).forEach(function (d, k) { if (sdOn[String(d.item).toLowerCase()]) return; var df = realFix(d.fix); out.push({ key: 'sheet:' + k, desc: df ? (d.item || 'Defect') + (d.note ? ' (' + oneLine(d.note) + ')' : '') + ': ' + df : (d.item || 'Defect') + (d.note ? ': ' + d.note : ''), hours: 0, on: !!(d.rectBy && d.rectAt), sheet: true, wu: !!df }); });
+    var rn = oneLine(j.fitterNotes).replace(/[.\s]+$/, ''), bare = out.filter(function (l) { return !l.wu && l.on; });   // a line that will be charged
+    if (rn && bare.length && !out.some(function (l) { return oneLine(l.desc).toLowerCase().indexOf(rn.toLowerCase()) >= 0; })) {
+      var l0 = bare[0]; l0.desc = (l0.base || String(l0.desc).replace(/:\s*rectified \(on the sheet\)$/i, '')) + ': ' + rn; l0.wu = true;
+    }
+    return out;
+  };
+  /* every part used: from stock (cost known, sell at the markup), and the ones typed on the job card (priced from stock if it has them) */
+  WS.partLines = function (j) {
+    var mk = WS.rateFor(j.operatorId).markup || 0;
+    var out = (j.parts || []).map(function (p, k) { var c = p.noCost || p.cost === '' || p.cost == null || !(+p.cost > 0) ? '' : +p.cost;
+      return { key: 'part:' + k, name: p.name, partNo: p.partNo || '', qty: +p.qty || 1, cost: c, sell: p.sell != null && p.sell !== '' ? +p.sell : c === '' ? '' : r2(c * (1 + mk / 100)), on: true }; });
+    (j.work || []).forEach(function (w) {
+      (w.parts || []).forEach(function (p, k) {
+        if (!p || !(p.desc || p.partNo)) return;
+        var s = stockMatch(p);
+        out.push({ key: 'work:' + w.id + ':' + k, name: (p.desc || p.partNo) + (WS.partUnitName(p.unit) ? ' (' + WS.partUnitName(p.unit) + ')' : ''), partNo: p.partNo || '', qty: parseFloat(p.qty) || 1, cost: s ? +s.cost : '', sell: s ? (+s.sell > 0 ? r2(+s.sell) : r2(s.cost * (1 + mk / 100))) : '', on: true });
+      });
+    });
+    return out;
+  };
+  WS.sundries = function () { var v = parseFloat((WS.state.settings || {}).sundries); return v > 0 ? r2(v) : 0; };
+
+  /* the invoice figures from what was ticked at QC */
+  var q0 = WS.quoteJob;
+  /* not passed at QC: the parts written on work lines are on the invoice too (audit C13: INV-1001 missed Pads 199722), at the
+     shelf's sell price, or cost plus the customer's markup */
+  function withWorkParts(job, q) {
+    if (!q || !job || !(job.work || []).length || !WS.partLines) return q;
+    var wp = WS.partLines(job).filter(function (p) { return /^work:/.test(p.key); }).map(function (p) { var c = p.cost === '' ? 0 : +p.cost; return { name: p.name, partNo: p.partNo || '', qty: p.qty, cost: c, noCost: p.cost === '', sell: p.sell === '' ? 0 : +p.sell, unpriced: p.sell === '', fromWork: true }; });
+    if (!wp.length) return q;
+    var add = r2(wp.reduce(function (s, p) { return s + r2(p.sell * p.qty); }, 0)), S = WS.state.settings;
+    var gross = r2((q.net || 0) + (q.discount || 0) + add), discount = Math.round(gross * (q.discountPct || 0)) / 100, net = r2(gross - discount), vat = Math.round(net * S.vat) / 100;
+    var cost = r2((q.cost || 0) + wp.reduce(function (s, p) { return s + p.cost * p.qty; }, 0));
+    return Object.assign({}, q, { workParts: wp, partsNet: r2((q.partsNet || 0) + add), discount: discount, net: net, vat: vat, total: r2(net + vat), cost: cost, margin: net > 0 ? Math.round((net - cost) / net * 1000) / 10 : 0 });
+  }
+  WS.quoteJob = function (job) {
+    var b = job && job.billing;
+    if (!b) return withWorkParts(job, q0.apply(this, arguments));
+    var S = WS.state.settings, rc = WS.rateFor(job.operatorId);
+    var labourLines = (b.labour || []).map(function (l) { return { desc: l.desc, hours: r2(l.hours), rate: r2(l.rate), amount: r2(l.hours * l.rate) }; });
+    var labour = r2(labourLines.reduce(function (s, l) { return s + l.amount; }, 0)), hours = r2(labourLines.reduce(function (s, l) { return s + l.hours; }, 0));
+    var priceLines = (b.services || []).map(function (x) { var l = { priceId: x.priceId, name: x.name, qty: +x.qty || 1, price: r2(x.price) }; var c = WS.xeroCodeFor ? WS.xeroCodeFor(l) : ''; if (c) l.xeroCode = c; return l; });
+    if (+b.sundries > 0) priceLines.push({ name: 'Sundries', qty: 1, price: r2(b.sundries), sundries: true });
+    var fixedNet = r2(priceLines.reduce(function (s, l) { return s + r2(l.price * l.qty); }, 0));
+    var parts = (b.parts || []).map(function (p) { return { name: p.name, partNo: p.partNo || '', qty: +p.qty || 1, cost: p.cost === '' || p.cost == null ? 0 : r2(p.cost), noCost: p.cost === '' || p.cost == null, sell: r2(p.sell) }; });
+    var partsNet = r2(parts.reduce(function (s, p) { return s + r2(p.sell * p.qty); }, 0));
+    var gross = r2(labour + fixedNet + partsNet), discount = Math.round(gross * (rc.discount || 0)) / 100, net = r2(gross - discount), vat = Math.round(net * S.vat) / 100;
+    var cost = r2(parts.reduce(function (s, p) { return s + p.cost * p.qty; }, 0));
+    var bq = { billed: true, hours: hours, rate: rc.rate, labour: labour, labourLines: labourLines, partsNet: partsNet, parts: parts, fixedNet: fixedNet, priceLines: priceLines,
+      labourCovered: false, discount: discount, discountPct: rc.discount || 0, net: net, vat: vat, total: r2(net + vat), cost: cost, margin: net > 0 ? Math.round((net - cost) / net * 1000) / 10 : 0 };
+    return WS.oohApply ? WS.oohApply(job, bq) : bq;   // the out of hours rate, as on an invoice not passed at QC (audit C17)
+  };
+
+  /* how a price list unit is counted (audit C15, review 4 Dec): hours in quarters; litres, miles, metres and kilos in any
+     amount above 0; each, per axle and anything else in whole numbers (0.25 of a per axle brake test is refused) */
+  WS.unitQty = function (unit) {
+    var u = String(unit || '').toLowerCase();
+    if (/hour|\bhr/.test(u)) return { whole: false, min: '0.25', step: '0.25' };
+    if (/litre|liter|\bltr|\bmile|metre|meter|\bkg|kilo/.test(u)) return { whole: false, min: '0.01', step: 'any' };
+    return { whole: true, min: '1', step: '1' };
+  };
+  /* ---------------- Pass QC: tick the services, check the hours and the prices ---------------- */
+  function priceOf(pid, j) { var pr = WS.priceFor ? WS.priceFor(pid, j.operatorId) : { price: (WS.priceItem && WS.priceItem(pid) || {}).price || 0 }; return pr; }
+  function svcRow(j, pid, qty, on, price) {
+    var p = WS.priceItem ? WS.priceItem(pid) : null; if (!p) return '';
+    var pr = priceOf(pid, j);
+    if (price != null && !isNaN(+price)) pr = { price: +price, own: pr.own && +price === +pr.price };
+    return '<tr data-svc="' + esc(pid) + '"><td><label class="inline" style="gap:8px"><input type="checkbox" class="bqOn"' + (on ? ' checked' : '') + '> ' + esc(p.section + ': ' + p.name) + '</label>' +
+      (pr.own ? '<div class="muted sm">their own price</div>' : '') + '</td>' +
+      '<td class="num"><input class="in bqQty" type="number" min="' + WS.unitQty(p.unit).min + '" step="' + WS.unitQty(p.unit).step + '" value="' + qty + '" style="width:70px" aria-label="How many"></td>' +
+      '<td class="num"><input class="in bqPrice" type="number" min="0" step="0.01" value="' + r2(pr.price) + '" style="width:96px" aria-label="Price each"></td>' +
+      '<td class="num bqAmt"></td></tr>';
+  }
+  function qcBody(j) {
+    var rc = WS.rateFor(j.operatorId), sv = WS.serviceDefaults(j), dl = WS.defectLines(j), pl = WS.partLines(j), sund = WS.sundries();
+    var noSvc = !sv.length, clocked = r2(WS.hoursBilled ? WS.hoursBilled(j, false) : WS.hoursOn(j, false));   // a finish early yes: at least the book time
+    // a job with no service and nothing written up as a defect: the time clocked is the labour, as before
+    if (noSvc && !dl.some(function (d) { return d.on; })) dl.unshift({ key: 'clock', desc: WS.labourDesc(j), hours: clocked, on: true });
+    // no service on the job and one defect with no hours: the time clocked on the job is the time on that defect
+    var onNoHrs = dl.filter(function (d) { return d.on && !d.hours; });
+    if (noSvc && dl.filter(function (d) { return d.on; }).length === 1 && onNoHrs.length === 1 && clocked > 0) onNoHrs[0].hours = clocked;
+    var me0 = WS.me && WS.me() ? (WS.me().first + ' ' + WS.me().last) : '';
+    var opts = prices().filter(function (p) { return p.price != null && !/labour rates/i.test(p.section); })
+      .map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.section + ': ' + p.name) + '</option>'; }).join('');
+    return '<div class="hint">Tick what was sold. Services go at their price, only defect work goes on time, and every part needs a sell price. The invoice is built from this, line by line.</div>' +
+      (j.finishEarly && j.finishEarly.ans === 'yes' ? '<div class="hint" data-billed>Finished early, yes at Job done: the time on it is billed at least the book time, ' + esc(WS.dur(WS.feBook(j))) + ' (time really on the job ' + esc(WS.dur(WS.hoursTaken(j, false))) + ').</div>' : '') +
+      axleWarning(j) +
+      '<h3 class="bq-h">Services</h3><div class="tablewrap"><table class="tbl fitsm bq-t" id="bqSvc"><thead><tr><th>Service</th><th class="num">Qty</th><th class="num">Price each £</th><th class="num">Amount</th></tr></thead><tbody>' +
+      sv.map(function (x) { return svcRow(j, x.priceId, x.qty, true, x.price); }).join('') + '</tbody></table></div>' +
+      '<div class="inline" style="gap:8px;margin:6px 0 4px;flex-wrap:wrap"><select class="in" id="bqAdd" style="max-width:340px"><option value="">Add another service</option>' + opts + '</select></div>' +
+      (sv.length ? '<div class="muted sm">Ticked from the job type (' + esc(j.type || '') + '), the services booked on the job and the vehicle: ' + WS.axleCount(j) + ' axle' + (WS.axleCount(j) === 1 ? '' : 's') + (WS.isTrailer(veh(j)) ? ', trailer' : '') + '. Time clocked on the service is not charged.</div>' : '') +
+      '<h3 class="bq-h">Labour on defects</h3><div class="tablewrap"><table class="tbl fitsm bq-t" id="bqLab"><thead><tr><th>Work</th><th class="num">Hours</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>' +
+      (dl.length ? dl.map(function (d) {
+        return '<tr data-lab="' + esc(d.key) + '"><td><label class="inline" style="gap:8px;align-items:flex-start"><input type="checkbox" class="bqOn"' + (d.on ? ' checked' : '') + '><input class="in bqDesc" value="' + esc(d.desc) + '" aria-label="What was done"></label>' + (d.note ? '<div class="muted sm bqNote">' + esc(d.note) + '</div>' : '') + '</td>' +
+          '<td class="num"><input class="in bqHrs" type="number" min="0" step="0.05" value="' + (d.hours || '') + '" placeholder="0" style="width:76px" aria-label="Hours"></td>' +
+          '<td class="num">' + WS.money(rc.rate) + '</td><td class="num bqAmt"></td></tr>';
+      }).join('') : '<tr><td colspan="4" class="muted">No defects on this job.</td></tr>') + '</tbody></table></div>' +
+      '<div class="muted sm">At ' + esc(WS.operator(j.operatorId) ? WS.operator(j.operatorId).name + '\'s' : 'the') + ' rate of ' + WS.money(rc.rate) + ' an hour. Clocked on the job: ' + WS.hrsDec(clocked) + ' hours (kept for efficiency).</div>' +
+      '<h3 class="bq-h">Parts</h3><div class="tablewrap"><table class="tbl fitsm bq-t" id="bqParts"><thead><tr><th>Part</th><th class="num">Qty</th><th class="num">Cost each £</th><th class="num">Sell each £</th><th class="num">Amount</th></tr></thead><tbody>' +
+      (pl.length ? pl.map(function (p) {
+        return '<tr data-part="' + esc(p.key) + '"><td><label class="inline" style="gap:8px"><input type="checkbox" class="bqOn"' + (p.on ? ' checked' : '') + '> ' + esc(p.name) + (p.partNo ? ' <span class="muted">' + esc(p.partNo) + '</span>' : '') + '</label></td>' +
+          '<td class="num"><input class="in bqQty" type="number" min="0.01" step="any" value="' + p.qty + '" style="width:66px" aria-label="How many"></td>' +
+          '<td class="num"><input class="in bqCost" type="number" min="0" step="0.01" value="' + (p.cost === '' ? '' : p.cost) + '" placeholder="not known" style="width:90px" aria-label="Cost each"></td>' +
+          '<td class="num"><input class="in bqSell" type="number" min="0" step="0.01" value="' + (p.sell === '' ? '' : p.sell) + '" placeholder="needed" style="width:90px" aria-label="Sell each"></td>' +
+          '<td class="num bqAmt"></td></tr>';
+      }).join('') : '<tr><td colspan="5" class="muted">No parts used.</td></tr>') + '</tbody></table></div>' +
+      (sund ? '<label class="inline" style="gap:8px;margin-top:10px"><input type="checkbox" id="bqSund"' + ((WS.operator(j.operatorId) || {}).noSundries ? '' : ' checked') + '> Sundries, ' + WS.money(sund) +
+        ((WS.operator(j.operatorId) || {}).noSundries ? ' <span class="muted sm">(off for this customer)</span>' : '') + '</label>' : '<div class="muted sm" style="margin-top:8px">No sundries line: set the figure in Settings, Invoices.</div>') +
+      '<div class="money" id="bqTot" style="margin-top:12px"></div>' +
+      '<div class="row" style="margin-top:10px"><label class="f"><span class="lb">Who is signing it off</span><input class="in" id="qBy" value="' + esc(me0) + '"></label>' +
+      '<label class="f"><span class="lb">Note</span><input class="in" id="qNote" placeholder="Checked and road tested"></label></div>';
+  }
+  /* what the form says now */
+  function readForm(j) {
+    var rc = WS.rateFor(j.operatorId), out = { services: [], labour: [], parts: [], sundries: 0, bad: '', zero: [] };
+    document.querySelectorAll('#bqSvc tr[data-svc]').forEach(function (tr) {
+      var on = tr.querySelector('.bqOn').checked, qty = parseFloat(tr.querySelector('.bqQty').value), price = parseFloat(tr.querySelector('.bqPrice').value), p = WS.priceItem(tr.dataset.svc);
+      var amt = on && qty > 0 && price >= 0 ? r2(qty * price) : 0; tr.querySelector('.bqAmt').textContent = on ? WS.money(amt) : '-';
+      if (!on) return;
+      if (!(qty > 0) || !(price >= 0) || isNaN(price)) { out.bad = out.bad || 'Check the quantity and price on ' + p.name + '.'; return; }
+      if (WS.unitQty(p.unit).whole && Math.round(qty) !== qty) { out.bad = out.bad || p.name + ' is counted in whole ' + (/axle/i.test(p.unit || '') ? 'axles' : 'numbers') + ', not ' + qty + '.'; return; }   // audit C15: 0.25 of a per axle brake test
+      out.services.push({ priceId: p.id, name: p.section + ': ' + p.name, qty: qty, price: r2(price) });
+    });
+    document.querySelectorAll('#bqLab tr[data-lab]').forEach(function (tr) {
+      var on = tr.querySelector('.bqOn').checked, h = parseFloat(tr.querySelector('.bqHrs').value) || 0, d = tr.querySelector('.bqDesc').value.trim();
+      tr.querySelector('.bqAmt').textContent = on && h > 0 ? WS.money(r2(h * rc.rate)) : '-';
+      tr.querySelector('.bqHrs').classList.toggle('brlow', on && !(h > 0));
+      if (on && !(h > 0)) out.zero.push(d || 'Defect work');
+      if (!on || !(h > 0)) return;
+      if (h > 24) { out.bad = out.bad || 'Hours on a defect are 24 or less.'; return; }
+      out.labour.push({ desc: d || 'Defect work', hours: r2(h), rate: r2(rc.rate) });
+    });
+    document.querySelectorAll('#bqParts tr[data-part]').forEach(function (tr) {
+      var on = tr.querySelector('.bqOn').checked, nm = tr.querySelector('label').textContent.trim(), qty = parseFloat(tr.querySelector('.bqQty').value);
+      var cRaw = tr.querySelector('.bqCost').value.trim(), sRaw = tr.querySelector('.bqSell').value.trim(), sell = parseFloat(sRaw), cost = cRaw === '' ? '' : parseFloat(cRaw);
+      tr.querySelector('.bqAmt').textContent = on && qty > 0 && sell >= 0 ? WS.money(r2(qty * sell)) : '-';
+      tr.querySelector('.bqSell').classList.toggle('brlow', on && sRaw === '');
+      if (!on) return;
+      if (sRaw === '' || isNaN(sell) || sell < 0) { out.bad = out.bad || 'Put a sell price on ' + nm + ' (0 if there is no charge).'; return; }
+      if (!(qty > 0) || (cost !== '' && (isNaN(cost) || cost < 0))) { out.bad = out.bad || 'Check the quantity and cost on ' + nm + '.'; return; }
+      var row = tr.dataset.part, src = pl0[row] || {};
+      out.parts.push({ name: src.name || nm, partNo: src.partNo || '', qty: qty, cost: cost === '' ? '' : r2(cost), sell: r2(sell) });
+    });
+    if ($('bqSund') && $('bqSund').checked) out.sundries = WS.sundries();
+    return out;
+  }
+  var pl0 = {};
+  function paintTotal(j) {
+    var f = readForm(j), b = Object.assign({}, f), q = WS.quoteJob({ operatorId: j.operatorId, clockOns: j.clockOns, billing: b });
+    $('bqTot').innerHTML = '<div><span>Services' + (f.sundries ? ' and sundries' : '') + '</span><b>' + WS.money(q.fixedNet) + '</b></div><div><span>Labour on defects, ' + WS.hrsDec(q.hours) + ' hours</span><b>' + WS.money(q.labour) + '</b></div>' +
+      (q.outHours ? '<div id="bqOoh"><span>Out of hours, ' + WS.hrsDec(q.outHours) + ' hours at the difference</span><b>' + WS.money(r2(q.labourLines[q.labourLines.length - 1].amount)) + '</b></div>' : '') +
+      '<div><span>Parts</span><b>' + WS.money(q.partsNet) + '</b></div>' + (q.discount ? '<div><span>Contract discount</span><b>-' + WS.money(q.discount) + '</b></div>' : '') +
+      '<div class="g"><span>Invoice, with VAT</span><span>' + WS.money(q.total) + '</span></div>' + (f.bad ? '<div class="flagbox" style="margin-top:8px">' + esc(f.bad) + '</div>' : '');
+    return f;
+  }
+  O.qcPass = function (j) {
+    pl0 = {}; WS.partLines(j).forEach(function (p) { pl0[p.key] = p; });
+    O.modal('Pass QC on ' + j.no, qcBody(j), 'Pass it', function () {
+      var f = paintTotal(j);
+      if (f.bad) { WS.toast(f.bad, 'bad'); return false; }
+      if (f.zero.length && !confirm(f.zero.join(', ') + (f.zero.length > 1 ? ' have' : ' has') + ' 0 hours. Charge nothing for ' + (f.zero.length > 1 ? 'them' : 'it') + '?')) return false;
+      // defect work charged and no part at all (audit C17: none of the first 20 invoices had a part line)
+      var fixes = f.labour.filter(function (l) { return !/^Workshop labour/.test(l.desc); });
+      if (fixes.length && !f.parts.length && !confirm('No parts on this invoice, with ' + fixes.length + ' defect' + (fixes.length > 1 ? 's' : '') + ' charged (' + fixes.map(function (l) { return l.desc; }).join('; ').slice(0, 160) + ').\n\nPass it with no parts?')) return false;
+      if (!f.services.length && !f.labour.length && !f.parts.length && !f.sundries) { WS.toast('Nothing is ticked to charge. Tick a service, some labour or a part.', 'bad'); return false; }
+      if (!f.services.length && !f.labour.length && !f.parts.length && f.sundries && !confirm('Only sundries are ticked. Is that right?')) return false;
+      j.billing = { services: f.services, labour: f.labour, parts: f.parts, sundries: f.sundries, by: $('qBy').value || 'Office', at: WS.nowStamp() };
+      j.qc = { by: $('qBy').value || 'Office', at: WS.nowStamp(), note: $('qNote').value };
+      j.status = 'done';
+      WS.audit(j, j.qc.by, 'QC signed off');
+      var qq = WS.quoteJob(j);
+      WS.audit(j, j.qc.by, 'Charged: ' + [f.services.map(function (s) { return s.name; }).join(', '), f.labour.length ? f.labour.length + ' defect line' + (f.labour.length > 1 ? 's' : '') : '', f.parts.length ? f.parts.length + ' part' + (f.parts.length > 1 ? 's' : '') : '', f.sundries ? 'sundries' : ''].filter(Boolean).join(', ') + ', ' + WS.money(qq.total) + ' with VAT');
+      var vv = WS.vehicle(j.vehicleId), oo = WS.operator(j.operatorId);
+      var readyTx = vv ? vv.reg + ' has passed ' + (j.type === 'PMI' ? 'its safety inspection' : 'its ' + String(j.type || 'work').toLowerCase()) + ' and is ready for collection.' : '';
+      WS.save(); O.closeModal(); O.render();
+      if (vv && oo && window.NB && O.sendYourself) {
+        WS.toast('QC passed.', 'ok');
+        O.sendYourself(oo, vv.reg + ' is ready', 'Hi ' + (String(oo.contact || '').split(' ')[0] || 'there') + ',\n\n' + readyTx + '\n\nThanks,\n' + WS.shortName(WS.state.settings.name), null, 'Tell ' + (oo.contact || oo.name) + ' it is ready');
+        return;
+      }
+      if (vv && oo && WS.notify) WS.notify(oo.contact + ', ' + oo.name, WS.channels(), 'Vehicle ready', readyTx, 'ready');
+      WS.toast('QC passed.', 'ok');
+    }, 'wide');
+    var m = document.querySelector('.modal');
+    if (m) {
+      m.addEventListener('input', function () { paintTotal(j); });
+      m.addEventListener('change', function () { paintTotal(j); });
+    }
+    $('bqAdd').onchange = function () {
+      var id = this.value; this.value = ''; if (!id) return;
+      if (document.querySelector('#bqSvc tr[data-svc="' + id + '"]')) { WS.toast('That one is already on the list.', ''); return; }
+      var p = WS.priceItem(id);
+      $('bqSvc').querySelector('tbody').insertAdjacentHTML('beforeend', svcRow(j, id, p && /axle/i.test(p.unit || '') ? WS.axleCount(j) : 1, true));
+      paintTotal(j);
+    };
+    paintTotal(j);
+  };
+
+
+
+  /* ---------------- add a part: type to find it (stock and the price list), or type one that is not in stock ---------------- */
+  WS.partSearch = function (q, withPrices) {
+    var words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return [];
+    var hit = function (txt) { txt = txt.toLowerCase(); return words.every(function (w) { return txt.indexOf(w) >= 0; }); };
+    var out = (WS.state.stock || []).filter(function (s) { return hit((s.name || '') + ' ' + (s.partNo || '') + ' ' + (s.supplier || '')); })
+      .map(function (s) { return { kind: 'stock', id: s.id, name: s.name, partNo: s.partNo || '', cost: +s.cost || 0, sell: +s.sell > 0 ? +s.sell : 0, qty: +s.qty || 0, bin: s.bin || '', min: s.min }; });
+    if (withPrices) (WS.state.prices || []).filter(function (p) { return p.price != null && /other services/i.test(p.section || '') && !/hour/i.test(p.unit || '') && hit(p.name); })
+      .forEach(function (p) { out.push({ kind: 'price', id: p.id, name: p.name, partNo: '', sell: +p.price, unit: p.unit || 'each' }); });
+    return out.slice(0, 12);
+  };
+  O.addPart = function (j, after) {
+    var mk = WS.rateFor(j.operatorId).markup || 0, picked = null;
+    O.modal('Add a part to ' + j.no,
+      '<label class="f"><span class="lb">Find a part</span><input class="in" id="apFind" placeholder="Type a name or part number, like bulb or filter" autocomplete="off"></label>' +
+      '<div id="apList" class="aplist" role="listbox" aria-label="Parts found"></div>' +
+      '<div class="hint" id="apPicked" style="margin:6px 0 10px">Pick one from the list, or fill in a part that is not in stock below.</div>' +
+      '<div class="row"><label class="f"><span class="lb">Part name</span><input class="in" id="apName"></label>' +
+      '<label class="f"><span class="lb">Part number</span><input class="in" id="apNo"></label></div>' +
+      '<div class="row"><label class="f"><span class="lb">How many</span><input class="in" id="apQty" type="number" min="0.01" step="any" value="1"></label>' +
+      '<label class="f"><span class="lb">Cost each £</span><input class="in" id="apCost" type="number" min="0" step="0.01" placeholder="What it cost us"></label>' +
+      '<label class="f"><span class="lb">Sell each £</span><input class="in" id="apSell" type="number" min="0" step="0.01" placeholder="Blank: cost plus ' + mk + '%"></label></div>' +
+      '<div id="apFlag"></div>',
+      'Add it', function () {
+        var name = $('apName').value.trim(), qty = parseFloat($('apQty').value), cRaw = String($('apCost').value).trim(), sRaw = String($('apSell').value).trim();
+        if (!name) { WS.toast('Find a part, or type its name.', 'bad'); return; }
+        if (!(qty > 0)) { WS.toast('How many is more than 0.', 'bad'); return; }
+        if ((cRaw !== '' && !(parseFloat(cRaw) >= 0)) || (sRaw !== '' && !(parseFloat(sRaw) >= 0))) { WS.toast('Cost and sell are amounts in pounds.', 'bad'); return; }
+        var cost = cRaw === '' ? '' : Math.round(parseFloat(cRaw) * 100) / 100;
+        var sell = sRaw !== '' ? Math.round(parseFloat(sRaw) * 100) / 100 : cost !== '' && cost > 0 ? Math.round(cost * (1 + mk / 100) * 100) / 100 : '';
+        var part = { name: name, partNo: $('apNo').value.trim(), qty: qty, cost: cost === '' ? 0 : cost };
+        if (cost === '' || (cost === 0 && sell === '')) part.noCost = true;
+        if (sell !== '') part.sell = sell;
+        // off the shelf count when the count has some; a count at 0 or below (wrong today) is left as it is, the part still goes on
+        var none = false;   // the count goes below 0 if it has to, and is flagged for a count (audit C18)
+        if (picked && picked.kind === 'stock') { var s = WS.stockItem(picked.id); if (s) { part.stockId = s.id; none = WS.stockOut(s, qty); } }
+        j.parts = j.parts || []; j.parts.push(part);
+        WS.audit(j, 'Office', 'Added ' + qty + ' x ' + name + (sell !== '' ? ' at ' + WS.money(sell) + ' each' : ''));
+        WS.save(); O.closeModal();
+        WS.toast(name + ' added' + (picked && picked.kind === 'stock' ? (none ? ' and taken out of stock. Stock now shows below 0: it is flagged on Parts and stock for a count.' : ' and taken out of stock.') : '.'), 'ok');
+        if (after) after();
+      });
+    var list = [];
+    function paint() {
+      list = WS.partSearch($('apFind').value, true);
+      $('apList').innerHTML = list.length ? list.map(function (r, i) {
+        return '<button type="button" class="apitem" role="option" data-api="' + i + '"><b>' + esc(r.name) + '</b>' + (r.partNo ? ' <span class="muted">' + esc(r.partNo) + '</span>' : '') +
+          '<span class="muted sm">' + (r.kind === 'stock' ? esc((r.qty > 0 ? r.qty + ' in stock' : 'none in stock') + (r.bin ? ', bin ' + r.bin : '') + ', cost ' + WS.money(r.cost) + (r.sell > 0 ? ', sell ' + WS.money(r.sell) : '')) : esc('price list, ' + WS.money(r.sell) + (r.unit !== 'each' ? ' a ' + r.unit : ''))) + '</span></button>';
+      }).join('') : String($('apFind').value).trim() ? '<div class="muted sm" style="padding:6px 2px">Nothing in stock or on the price list called that. Fill it in below as a new part.</div>' : '';
+      document.querySelectorAll('[data-api]').forEach(function (b) {
+        b.onclick = function () {
+          var r = list[+b.dataset.api]; picked = r;
+          $('apName').value = r.name; $('apNo').value = r.partNo || '';
+          $('apCost').value = r.kind === 'stock' ? r.cost : ''; $('apSell').value = r.sell > 0 ? r.sell : '';
+          $('apPicked').innerHTML = 'Picked: <b>' + esc(r.name) + '</b>' + (r.kind === 'stock' ? ', from stock' : ', from the price list') +
+            (r.sell > 0 ? '. It goes on the job at <b>' + WS.money(r.sell) + '</b> each.' : r.kind === 'stock' ? '. No sell price: cost plus ' + mk + '%.' : '.');
+          var flag = $('apFlag'); flag.innerHTML = '';
+          if (r.kind === 'stock') {
+            if (r.qty <= 0) flag.innerHTML = '<div class="flagbox">Stock shows none of these' + (r.qty < 0 ? ' (the count says ' + r.qty + ')' : '') + '. You can still add it to the job; the count is left as it is.</div>';
+            else if (r.qty <= r.min) flag.innerHTML = '<div class="flagbox">Only ' + r.qty + ' left, minimum is ' + r.min + '.</div>';
+            var wf = WS.warrantyFlag ? WS.warrantyFlag(j.vehicleId, r.name) : null;
+            if (wf) flag.innerHTML += '<div class="note" style="margin-top:8px"><b>Warranty check.</b> One of these was fitted to this vehicle ' + wf.monthsAgo + ' months ago on ' + esc(wf.job.no) + ', inside the ' + wf.warranty + ' month warranty. Claim it before you charge for it.</div>';
+          }
+          $('apQty').focus();
+        };
+      });
+    }
+    $('apFind').oninput = paint;
+    $('apName').oninput = function () { if (picked && this.value !== picked.name) { picked = null; $('apPicked').textContent = 'A part that is not in stock.'; } };
+    setTimeout(function () { var f = $('apFind'); if (f) f.focus(); }, 50);
+  };
+
+  function install() {
+    var jc0 = O.jobCard;
+    if (jc0) O.jobCard = function (id) {
+      var r = jc0.apply(this, arguments), j = WS.job(id), b = $('jQc');
+      if (b && j) b.onclick = function () { O.closeModal(); O.qcPass(j); };
+      return r;
+    };
+  }
+  var boot0 = O.boot;
+  O.boot = function () { install(); return boot0.apply(this, arguments); };
+})();

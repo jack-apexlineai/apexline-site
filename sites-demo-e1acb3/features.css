@@ -1,0 +1,142 @@
+/* Vehicle calendar drag and drop, Week view cards, DVLA and DVSA lookups: the same as the live workshop system */
+/* vehicle calendar: drag and drop */
+[data-vdrag]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.vchip[data-vdrag]{cursor:grab}
+body.vdragging,body.vdragging *{cursor:grabbing !important}
+.vdrag-ghost{position:fixed;z-index:300;pointer-events:none;transform:translate(-50%,-115%);box-shadow:0 10px 28px rgba(16,24,40,.28);opacity:.95;margin:0}
+.vdrag-src{opacity:.35}
+.vdrop{outline:2px dashed var(--brand,#C03028);outline-offset:-2px;background:rgba(192,48,40,.07) !important}
+.vchip.vlock{opacity:.72}
+.vlk::before{content:"\1F512";font-style:normal;font-size:10px;margin-right:3px}
+.vc-dn{background:none;border:0;padding:0 2px;margin:0;font:inherit;color:inherit;cursor:pointer;border-radius:5px}
+.vc-dn:hover{background:var(--line,#e3e7ee);text-decoration:underline}
+.vc-dn.wk{font-weight:700}
+.vc-hint{color:var(--muted);font-size:12px;margin-left:auto}
+.vl-strip{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 10px;margin-bottom:6px;position:sticky;top:0;z-index:5;background:var(--card,#fff);-webkit-overflow-scrolling:touch}
+.vl-pill{flex:0 0 auto;min-width:48px;border:1px solid var(--line,#e3e7ee);border-radius:10px;background:var(--card,#fff);color:var(--ink);padding:6px 4px;display:flex;flex-direction:column;align-items:center;font-size:11px;cursor:pointer}
+.vl-pill b{font-size:16px}
+.vl-pill.today{border-color:var(--brand,#C03028);color:var(--brand,#C03028)}
+.vl-pill.wkend{opacity:.65}
+.vl-tbl .vl-day td{background:var(--bg,#f3f5f9);font-weight:700;padding-top:7px;padding-bottom:7px}
+.vl-tbl tr.vlock{opacity:.7}
+.toast .tundo{margin-left:6px;flex:0 0 auto;padding:3px 10px}
+@media (max-width:700px){.vc-hint{display:none}}
+
+/* DVLA lookup */
+.rl-dvla{margin:8px 0 4px;padding:8px 10px;border-radius:9px;font-size:13px;background:var(--soft,#f5f6f9)}
+.rl-dvla.warn{background:var(--warn-l,#fff4e5)}
+.rl-dvla.bad{background:var(--bad-l,#fdecea)}
+.rl-v.bad{color:var(--bad);font-weight:700}
+.rl-v.warn{color:var(--warn);font-weight:700}
+
+/* DVSA MOT history */
+.mh-last{margin-top:6px}
+.mh-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mh-list{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+.mh-test{border:1px solid var(--line,#e3e7ee);border-radius:10px;padding:8px 10px}
+.mh-defs{margin:6px 0 0;padding:0 0 0 2px;list-style:none;font-size:13px}
+.mh-defs li{margin:3px 0;line-height:1.35}
+.mh-t{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;margin-right:6px;color:var(--muted)}
+.mh-t.bad{color:var(--bad)} .mh-t.warn{color:var(--warn)}
+
+/* vehicle calendar Week view: a card per job */
+.vcal-week .vchip.vwk{display:flex;flex-direction:column;align-items:stretch;gap:1px;padding:7px 8px;border-radius:9px;line-height:1.28;font-size:11.5px}
+.vcal-week .vchip.vwk span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;color:var(--muted)}
+.vcal-week .vchip.vwk .wk1{display:flex;justify-content:space-between;gap:6px;color:var(--ink)}
+.vcal-week .vchip.vwk .wk1 b{font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
+.vcal-week .vchip.vwk .wk1 em{font-style:normal;font-weight:700;color:var(--ink);flex:0 0 auto}
+.vcal-week .vchip.vwk .wk2{color:var(--ink);font-weight:600}
+.vcal-week .vchip.vwk .wk5{font-size:11px}
+@media (max-width:1180px) and (min-width:701px){
+  .vcal-week{grid-template-columns:repeat(7,minmax(150px,1fr));overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+}
+
+/* ---------- vehicle calendar: customer filter, click a day to book in ---------- */
+.vcf{position:relative;display:inline-flex;align-items:center;gap:4px}
+.vcf-btn{display:inline-flex;align-items:center;gap:6px;max-width:300px}
+.vcf-btn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.vcf-btn .vcf-l{color:var(--muted);font-weight:600}
+.vcf-btn.on{border-color:var(--brand-ink);box-shadow:inset 0 0 0 1px var(--brand-ink)}
+.vcf-c{font-size:10px;color:var(--muted)}
+.vcf-x{border:0;background:transparent;color:var(--muted);font-size:20px;line-height:1;padding:2px 6px;border-radius:8px;cursor:pointer}
+.vcf-x:hover{color:var(--ink);background:var(--soft)}
+.vcf-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:40;width:min(340px,86vw);background:var(--card,var(--bg));border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:8px}
+.vcf-pop[hidden]{display:none}
+.vcf-list{max-height:320px;overflow-y:auto;margin-top:6px;display:flex;flex-direction:column;gap:1px}
+.vcf-o{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;border:0;background:transparent;color:var(--ink);padding:8px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13.5px}
+.vcf-o span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.vcf-o em{font-style:normal;font-size:11.5px;color:var(--muted);flex:0 0 auto}
+.vcf-o.hi,.vcf-o:hover{background:var(--soft)}
+.vcf-o.sel{font-weight:700}
+.vcf-none{padding:10px;color:var(--muted);font-size:13px}
+.vfnote{margin-bottom:14px}
+.pjob.vfdim{opacity:.35}
+@media (hover:hover){
+  .vcal-grid .vc-day,.vcal-week .vw-col{cursor:pointer}
+  .vcal-grid .vc-day:hover,.vcal-week .vw-col:hover{background:var(--brand-l)}
+}
+
+/* ---------- Week view: status colours like a workshop week planner (green done, amber in progress, red booked or waiting) ---------- */
+.vcal-week .vchip.vwk.bk{border-width:1px;border-style:solid;border-left-width:4px}
+.vcal-week .vchip.vwk.st-done{background:var(--ok-l);border-color:var(--ok)}
+.vcal-week .vchip.vwk.st-prog{background:var(--warn-l);border-color:var(--warn)}
+.vcal-week .vchip.vwk.st-wait{background:var(--bad-l);border-color:var(--bad)}
+.vcal-week .vchip.vwk:not(.bk){background:var(--card);border:1px dashed var(--line)}
+.vcal-week .vchip.vwk:not(.bk) .wk1 b{color:var(--ink)}
+.vcal-week .vchip.vwk.vlock{opacity:.88;background-image:repeating-linear-gradient(135deg,transparent 0 7px,rgba(127,127,127,.10) 7px 9px)}
+.vc-key i.st-done{background:var(--ok-l);border:1px solid var(--ok);border-left-width:3px}
+.vc-key i.st-prog{background:var(--warn-l);border:1px solid var(--warn);border-left-width:3px}
+.vc-key i.st-wait{background:var(--bad-l);border:1px solid var(--bad);border-left-width:3px}
+.vc-key i.due{background:var(--card);border:1px dashed var(--muted)}
+.vc-key i.lk{background:repeating-linear-gradient(135deg,var(--soft) 0 3px,rgba(127,127,127,.35) 3px 4px);border:1px solid var(--line)}
+.vcal-week .vchip.vwk.bad:not(.bk) .wk2{color:var(--bad)}
+.vcal-week .vchip.vwk.warn:not(.bk) .wk2{color:var(--warn)}
+
+/* Back, at the start of the top bar */
+.dbar .navback{display:inline-flex;align-items:center;gap:3px;padding:3px 9px 3px 5px;margin-right:4px;font-weight:700}
+.dbar .navback:disabled{opacity:.38;cursor:default}
+.dbar .navback:disabled:hover{background:var(--in-bg)}
+/* pay: the owner's alone, blurred until he types his PIN (paylock.js) */
+body.paylock .payv,
+body.paylock .payzone td:not(:first-child), body.paylock .payzone .stat .v, body.paylock .payzone .stat .f,
+body.paylock .payzone .hint, body.paylock .payzone .flagbox, body.paylock .payzone .note,
+body.paylock .payzone input, body.paylock .payzone select{filter:blur(7px);user-select:none;-webkit-user-select:none}
+body.paylock .payv, body.paylock .payzone{cursor:pointer}
+body.paylock .payzone td:not(:first-child) *, body.paylock .payzone input{pointer-events:none}
+.paybar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;background:var(--warn-l);border:1px solid var(--warn);border-radius:12px;padding:10px 13px;margin-bottom:12px;font-size:13.5px}
+.paybar.on{background:var(--ok-l);border-color:var(--ok)}
+.paypin{position:fixed;inset:0;background:rgba(10,14,22,.55);display:grid;place-items:center;z-index:300;padding:16px}
+.paypin-c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;width:100%;max-width:340px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+/* defects on a booking, each with its own time (defects.js) */
+.dfx{margin:2px 0 14px}
+.dfx-r{display:grid;grid-template-columns:minmax(0,1fr) 88px auto;gap:8px;margin-bottom:6px;align-items:center}
+/* On hold and Not coming in, at the top of the vehicle calendar (onhold.js) */
+.hold-strip{display:grid;gap:8px;margin-bottom:12px}
+.hold-strip summary{cursor:pointer;padding:4px 2px}
+.hold-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--line)}
+.hold-r .m{flex:1 1 220px;min-width:0}
+/* inspection report: two signatures (reportsign.js) */
+.rs-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.rs-box{border:1px solid var(--line);border-radius:12px;padding:10px 12px;break-inside:avoid}
+.rs-sig{display:block;height:56px;max-width:100%;object-fit:contain;margin:6px 0;background:#fff;border-radius:6px}
+.rs-typed{font-style:italic;font-size:20px;line-height:56px;color:var(--ink)}
+.rs-none{line-height:56px;color:var(--muted);font-size:13px}
+
+/* workshop board by fitter (boardfit.js) */
+.bf-tog{margin:0 0 12px}
+.bf-tog button{padding:6px 12px;font-size:13px}
+.bf-board .jcard.bf-fin{opacity:.72}
+/* a long fleet number and reg on a board card wraps instead of pushing the page past a phone's edge (5 Dec, 79278X-EVC05 · C611020) */
+.jcard .r1 .rg{min-width:0;overflow-wrap:anywhere}
+
+/* the fitter's day: clock on, lunch, waiting on parts, workshop maintenance (fitter.js, daystatus.js) */
+.daycard{border-color:var(--brand);margin-bottom:14px}
+.daycard .dayon{margin-top:12px;min-height:56px;font-size:17px}
+.daynow{font-size:17px;margin-top:2px}
+.daynow.warn{color:var(--warn)}
+.daybtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.daybtns .daybtn{min-height:52px;font-size:15px;white-space:normal;line-height:1.2}
+.daybtns .daybtn[data-dayk="clinic"]{grid-column:1 / -1}
+.dstat{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700}
+.dstat.warn{color:var(--warn)}
+.dstat.go{color:var(--ok)}
