@@ -1,7 +1,7 @@
 /* Supplier bills already in Xero (HubDoc puts them there), shown on Money: Bills to pay next, Bills in, the supplier bills
    line and the VAT card. Read from Xero by the workshop's own server every hour and on Read bills now (read only, nothing
    ever goes back to Xero): each one is a 'xero_bills' record (owner and See money only, written only by the server).
-   Switch on Settings, Xero: "Show bills from Xero" (on unless switched off; owner or Send to Xero may change it).
+   Switch on Settings, Xero: "Show bills from Xero" (on unless switched off; the owner, or See money and Send to Xero, may change it).
    No double counting:
    - a Purchasing bill already sent to Xero (the purchase has the Xero id) and the same bill read back are ONE bill;
    - a bill here (typed in, imported or from Purchasing) with the same supplier and invoice number as one in Xero is ONE
@@ -17,7 +17,8 @@
   function supKey(s) { var l = L(); return l ? l.supKey(s) : key(String(s == null ? '' : s).replace(/\b(ltd|limited|plc|llp|uk|the|co|company)\b\.?/gi, ' ')); }
   function sameNo(a, b) { var l = L(); return l ? l.sameNo(a, b) : (key(a) && key(a) === key(b)); }
   function moneyMe() { if (!WS.me) return true; var u = WS.me(); return !!(u && (u.owner || (u.perms && u.perms.money))); }
-  WS.canXeroSwitch = function () { if (!WS.me) return true; var u = WS.me(); return !!(u && (u.owner || (u.perms && u.perms.xero))); };
+  /* who may change the switch: the owner, or See money AND Send to Xero (saving settings_money needs owner or See money) */
+  WS.canXeroSwitch = function () { if (!WS.me) return true; var u = WS.me(); return !!(u && (u.owner || (u.perms && u.perms.money && u.perms.xero))); };
   WS.xeroBillsOn = function () { var x = (WS.state.settings && WS.state.settings.xero) || {}; return x.bills !== false; };
   var STATUS = { DRAFT: 'draft in Xero', SUBMITTED: 'awaiting approval in Xero', AUTHORISED: 'awaiting payment in Xero', PAID: 'paid in Xero' };
 
@@ -136,7 +137,7 @@
       '<div class="muted sm" style="margin-bottom:8px">The supplier bills already in Xero (from HubDoc or typed in Xero) show on Money: Bills in, Bills to pay next and the VAT card, with their due dates. ' +
       'Read only: nothing is ever changed in Xero. Read every hour, paid in Xero shows as paid here.</div>' +
       '<label class="inline" style="margin-bottom:8px"><input type="checkbox" id="xbOn"' + (on ? ' checked' : '') + (can ? '' : ' disabled') + '> <b>Show bills from Xero</b> <span class="muted sm">(saves as soon as you tick or untick it)</span></label>' +
-      (can ? '' : '<div class="muted sm" style="margin-bottom:8px">Only the owner or someone with Send to Xero can change this.</div>') +
+      (can ? '' : '<div class="muted sm" style="margin-bottom:8px">Only the owner, or someone with See money and Send to Xero, can change this.</div>') +
       '<div class="muted sm" style="margin-bottom:8px" id="xbState">' + esc(xbStateText(on, st)) + '</div>' +
       (st && st.connected ? '<div class="inline" id="xbReadRow" style="gap:8px;flex-wrap:wrap' + (on ? '' : ';display:none') + '"><button class="btn alt" id="xbRead">Read bills now</button></div>' : '') + '</div>';
   };
