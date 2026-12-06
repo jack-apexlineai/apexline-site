@@ -88,11 +88,16 @@
      iPad that was out of signal when the office clocked him off can send its older copy back and open the day again. Every
      device puts it right from the note: a day still open with the same clock on, nothing on it started after that clock off
      and not clocked on again since, is clocked off at that time again, and the job clocks it stopped are stopped again.
-     A day he clocked on again himself, or one the office mended by hand (the note goes), is left as it is. */
+     A day he clocked on again himself, or one the office mended by hand (the note goes), is left as it is.
+     Only the office's devices and his own iPad put it right (review, 7 Dec): another technician's iPad would send his
+     job's clocks whole. It runs once when the app opens, so a day reopened overnight is put right when the office opens,
+     and again whenever the data changes. */
   WS.officeOffFix = function () {
     var F = WS.state && WS.state.settings && WS.state.settings.fitters, hit = false;
     if (!Array.isArray(F)) return false;
+    var me = window.NB && NB.kind === 'fitter' ? String((NB.me && NB.me.fitter_id) || '') : null;   // a fitter iPad: only its own technician
     F.forEach(function (f) {
+      if (me !== null && (!f || f.id !== me)) return;
       var oo = f && f.officeOff; if (!oo || typeof oo !== 'object') return;
       Object.keys(oo).forEach(function (d) {
         var x = oo[d]; if (!x || !x.off || !x.on) return;
@@ -124,6 +129,7 @@
     }, 400);
   }
   if (WS.onChange) WS.onChange(offFixSoon);
+  offFixSoon();   // once when the app opens
 
   /* the office: Live view shows where each fitter is when they are not on a job */
   if (WS.O && WS.O.WIRE) {
