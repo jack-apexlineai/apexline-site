@@ -264,6 +264,10 @@
   NB.outbox = [];    // [{ coll, id, op, data, at }]
   NB.me = null;      // { user_id, username, fitter_id, role }
   NB.online = navigator.onLine;
+  /* a request to the database that failed: the full screen "Update needed" goes at once and stays away until the database
+     answers again (review 6 Dec: navigator.onLine can say true for minutes after the signal has gone) */
+  NB.netFailAt = 0; NB.reachedAt = 0;
+  NB.netFail = function () { NB.netFailAt = Date.now(); try { if (NB.upd && NB.upd.mustScreen) NB.upd.mustScreen(false); } catch (e) { } };
   var pending = {};  // coll|id -> outbox entry
 
   function rebuildPending() { pending = {}; NB.outbox.forEach(function (o) { pending[o.coll + '|' + o.id] = o; }); }
@@ -505,7 +509,7 @@
     var payload = batch.map(function (o) { return { coll: o.coll, id: o.id, op: o.op, data: o.data, at: o.at }; });
     return NB.sb.rpc('apply_changes', { changes: payload }).then(function (r) {
       if (r.error) throw r.error;
-      NB.online = true;
+      NB.online = true; NB.reachedAt = Date.now();
       var changed = false;
       (r.data || []).forEach(function (res, i) {
         var op = batch[i];
@@ -557,7 +561,7 @@
         }
         return;
       }
-      NB.online = false;
+      NB.online = false; NB.netFail();
     }).then(function () {
       if (gen !== flushGen) return;
       flushing = false; paintQueue();
@@ -786,7 +790,7 @@
       NB.lastSync = Date.now();
       if (changed) { keepBase(); notifyScreens(); }
       paintQueue();
-    }).catch(function () { NB.online = false; paintQueue(); });
+    }).catch(function () { NB.online = false; NB.netFail(); paintQueue(); });
   };
 
   /* one record read straight from the database, for a row the live feed sent without its data */
@@ -1027,7 +1031,7 @@
   NB.readMin = function () {
     if (!NB.sb || !NB.me) return Promise.resolve(null);
     return Promise.resolve(NB.sb.from('records').select('coll,id,data,deleted').eq('coll', 'app_version').eq('id', '_')).then(function (r) {
-      if (!r || r.error) return null;
+      if (!r || r.error) { NB.netFail(); return null; }
       NB.reachedAt = Date.now();   // the database answered (the full screen update needs this, review 6 Dec)
       var row = (r.data || []).filter(function (x) { return x.coll === 'app_version' && String(x.id) === '_' && !x.deleted; })[0];
       // no row, or the row taken away: no minimum (review 6 Dec: a device that had read a minimum kept it for ever, and a
@@ -1036,7 +1040,7 @@
       if (WS.state && WS.state.app_version) WS.state.app_version = undefined;
       if (NB.base && NB.base.app_version) delete NB.base.app_version;
       return {};
-    }).catch(function () { return null; });
+    }).catch(function () { NB.netFail(); return null; });
   };
   /* the time on the workshop's clock: data.js already puts the device on UK wall clock time */
   NB.hhmm = function (ms) { var d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -1506,13 +1510,21 @@
   function rescueSoon() {
     var wait = rescueAt + NB.RESCUE_MS - Date.now();
     if (wait <= 0) { clearTimeout(rescueT); rescueT = null; rescueAt = Date.now(); return NB.rescue(); }
-    if (!rescueT) rescueT = setTimeout(function () { rescueT = null; rescueAt = Date.now(); try { if (NB.me && WS.state) NB.rescue(); } catch (e) { } }, wait);
-    return 0;
+    if (!rescueT) rescueT = setTimeout(rescueNow, wait);
+    return -1;   // a compare is on its way within 5 seconds (and at once if the app is put away): the change is on its way
   }
+  function rescueNow() {
+    clearTimeout(rescueT); rescueT = null; rescueAt = Date.now();
+    try { if (NB.me && WS.state) NB.rescue(); } catch (e) { }
+  }
+  NB.rescuePending = function () { return !!rescueT; };
+  // an app put away or closed in the 5 seconds runs the waiting compare first (review 6 Dec)
+  window.addEventListener('pagehide', function () { if (rescueT) rescueNow(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && rescueT) rescueNow(); });
   function guardHit(err) {
     if (err && err.__nbGuarded) return;
     var queued = !!(err && err.__nbQueued), part = !!(err && err.__nbPart);
-    if (!queued && NB.me && WS.state) { try { queued = rescueSoon() > 0; } catch (e) { } }
+    if (!queued && NB.me && WS.state) { try { var rn = rescueSoon(); queued = rn > 0 || rn < 0; } catch (e) { } }
     var b = lastBtn && Date.now() - lastBtn.at < 2000 ? lastBtn : null, label = b ? btnText(b.el) : '';
     var okBtn = !!(b && b.el.matches && b.el.matches('[data-ok], .btn:not(.alt)'));
     var saving = okBtn || /save|add|update|done|book|mend|send|next|confirm|create|apply|move|set|keep|record|sign|pay|remove|delete/i.test(label);
@@ -1700,6 +1712,7 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
   function reachable() {
     if (!navigator.onLine || NB.online === false) return false;
     var t = Math.max(+NB.lastSync || 0, +NB.reachedAt || 0);
+    if ((+NB.netFailAt || 0) > t) return false;   // the latest request failed: not until the database answers again
     return !!t && Date.now() - t < U.REACH;
   }
   U.reachable = reachable;
@@ -1761,6 +1774,8 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
     return never() || typingNow() || dirty() || !!document.querySelector('.mask, .vmodal:not([hidden])') ||
       !!(window.WS && WS.O && WS.O.dragging) || !reachable() || Date.now() - U.act < U.CALM;
   };
+  function boxOpen() { return !!document.querySelector('.mask, .vmodal:not([hidden])') || dirty(); }
+  U.boxOpen = boxOpen;
   function mustScreen(show) {
     var m = document.getElementById('nbMust');
     if (!show) { if (m) m.remove(); return; }
@@ -1768,10 +1783,12 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
        the person could do); it goes the moment the signal does, and comes back when the signal is back */
     if (!reachable()) { if (m) m.remove(); return; }
     var where = NB.kind === 'fitter' ? 'This iPad' : 'This computer';
+    var risky = boxOpen();
     var html = '<div style="max-width:420px;width:100%;background:#fff;color:#0f172a;border-radius:18px;padding:26px 22px;box-shadow:0 20px 60px rgba(0,0,0,.4);text-align:center">' +
       '<div style="font:800 22px/1.25 system-ui,-apple-system,sans-serif;margin-bottom:8px">Update needed</div>' +
       '<div style="font:500 15px/1.45 system-ui,-apple-system,sans-serif;color:#334155;margin-bottom:18px">' + where + ' is on an old version (v' + (NB.CODE.live || '?') + '). ' +
-      'It takes 5 seconds. Nothing you have done is lost and your clock keeps running.' + '</div>' +
+      (risky ? 'It takes 5 seconds. Everything you have saved is kept and your clock keeps running. Anything typed in the box that is open now is lost.'
+        : 'It takes 5 seconds. Nothing you have done is lost and your clock keeps running.') + '</div>' +
       '<button type="button" id="nbMustGo" style="display:block;width:100%;min-height:54px;border:0;border-radius:14px;background:#0f766e;color:#fff;font:800 17px/1.2 system-ui,-apple-system,sans-serif;cursor:pointer">Tap to update</button></div>';
     if (!m) {
       m = document.createElement('div'); m.id = 'nbMust'; m.setAttribute('role', 'alertdialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Update needed');
@@ -1782,21 +1799,24 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
         e.stopPropagation();
         if (!e.target || e.target.id !== 'nbMustGo') return;
         if (!reachable()) { mustScreen(false); return; }
+        // the same check as the red bar (review 6 Dec): a box open or a form part filled in is said out loud first
+        if (boxOpen() && !window.confirm('Anything typed in the box that is open now is lost. Everything you have saved is kept. Update now?')) return;
         try { localStorage.setItem(U.KEY, String(Date.now())); } catch (x) { }
         if (NB.keepAndReload && NB.me) NB.keepAndReload('must'); else location.reload();
       });
       document.addEventListener('keydown', function (e) { if (document.getElementById('nbMust') && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); } }, true);
       document.body.appendChild(m);
     }
-    if (!m.firstChild) m.innerHTML = html;
+    if (!m.firstChild || m.getAttribute('data-risky') !== String(risky)) { m.innerHTML = html; m.setAttribute('data-risky', String(risky)); }
   }
   U.mustScreen = mustScreen;
   U.mustTick = function () {
     var now = Date.now(), dt = Math.max(0, Math.min(now - U.lastTick, 30000));   // a locked iPad's frozen timers never count
     U.lastTick = now;
     if (!U.below()) { mustScreen(false); return false; }
-    if (document.visibilityState === 'visible') U.mustVis += dt;
     if (!reachable()) { mustScreen(false); return false; }   // no signal, or the database not answering: never the full screen
+    // only time on screen with the database answering counts (review 6 Dec: it could pop up the moment signal came back)
+    if (document.visibilityState === 'visible') U.mustVis += dt;
     if (!U.can()) { if (Date.now() - U.siteAt > U.GAP) U.site(); return false; }
     // past 30 minutes on screen: the full screen, unless a PIN, a voice card, a video or a photo is under way, or someone is typing
     if (U.mustVis >= U.MUST) { if (!never() && !(typingNow() && Date.now() - U.act < 60000)) mustScreen(true); }
