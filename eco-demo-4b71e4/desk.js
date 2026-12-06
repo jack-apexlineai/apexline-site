@@ -244,7 +244,7 @@
         '<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn pri" data-act="upApply" data-v="supplier">' + ic('check') + 'Update Brookvale\'s rates</button></div>';
     }
     return '<div class="note" style="background:var(--ok-l)">' + ic('circle-check') + '<span><b>Read 3 agreed rates for Thornfield Homes.</b> Every quote for Kate uses these from now on, with your margin shown against them.</span></div>' +
-      '<table class="dt" style="margin-top:10px"><thead><tr><th>Service</th><th class="r">Agreed price</th></tr></thead><tbody><tr><td>8 yard skip</td><td class="r">£265</td></tr><tr><td>12 yard skip</td><td class="r">£335</td></tr><tr><td>20 yard RoRo</td><td class="r">£525</td></tr></tbody></table>' +
+      '<table class="dt" style="margin-top:10px"><thead><tr><th>Service</th><th class="r">Agreed price</th></tr></thead><tbody><tr><td>8 yard skip</td><td class="r">£265</td></tr><tr><td>12 yard skip</td><td class="r">£335</td></tr><tr><td>20 yard RoRo, 2 tonnes in</td><td class="r">£330</td></tr></tbody></table>' +
       '<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn pri" data-act="upApply" data-v="customer">' + ic('check') + 'Save to Thornfield Homes\' account</button></div>';
   }
 
@@ -366,7 +366,7 @@
     A.upSample = function (el) { var b = H.$('#upRes'); if (!b) return; b.innerHTML = '<div class="note">' + ic('clock') + '<span>Reading the prices...</span></div>'; setTimeout(function () { var x = H.$('#upRes'); if (x) x.innerHTML = upResult(el.dataset.v); }, 900); };
     A.upApply = function (el) {
       if (el.dataset.v === 'supplier') { var sk = CS.sup('s13').rates.skip; [8, 10, 12].forEach(function (z) { sk[z] += 10; }); CS.feed('Brookvale Skip Hire price list read in, 3 rates up £10', 'warehouse'); H.toast('Brookvale\'s rates updated. Quotes and the price book follow.', 'warehouse'); }
-      else { S().agreed = S().agreed || {}; S().agreed.c2 = { 'skip-8': 265, 'skip-12': 335, 'skip-20': 525 }; CS.feed('Agreed rates saved for Thornfield Homes', 'lock'); H.toast('Thornfield Homes\' agreed rates saved. Every quote for Kate uses them.', 'lock'); }
+      else { S().agreed = S().agreed || {}; S().agreed.c2 = { 'skip-8': 265, 'skip-12': 335, 'skip-20': 330 }; CS.feed('Agreed rates saved for Thornfield Homes', 'lock'); H.toast('Thornfield Homes\' agreed rates saved. Every quote for Kate uses them.', 'lock'); }
       CS.saved(20); CS.commit(); H.closeLayer();
     };
     A.ask = function () { H.A.closeSide(); H.modal('Ask Eco-Cycle', askBody(''), null, true); setTimeout(function () { var i = H.$('#askQ'); if (i) i.focus(); }, 60); };

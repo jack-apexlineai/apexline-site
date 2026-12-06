@@ -387,7 +387,7 @@
         '<p class="muted" style="font-size:12.5px;margin:10px 0 0">Their prices go in next: upload their price sheet, or forward their email and it gets read in. Until then they get starter prices you can change.</p>';
     }
     A.addSup = function () { NS = { svc: { skip: true } }; modal('Add a supplier', ic('warehouse') + ' Add a supplier', nsBody(), '<button class="btn" data-act="close">Cancel</button><span class="sp"></span><button class="btn pri" data-act="saveSup" id="nsSave">' + ic('check') + 'Add supplier</button>', true); };
-    var NSR = { 4: 160, 6: 190, 8: 215, 10: 250, 12: 275, 14: 300, 16: 325, 20: 430, 40: 575 }, NSA = ['WA1', 'WA5', 'WA7', 'WA8', 'L24', 'L25', 'CH65', 'WA4', 'L37'];
+    var NSR = { 4: 160, 6: 190, 8: 215, 10: 250, 12: 275, 14: 300, 16: 325, 20: 275, 40: 330 }, NSA = ['WA1', 'WA5', 'WA7', 'WA8', 'L24', 'L25', 'CH65', 'WA4', 'L37'];
     function nsRead(name) {
       var box = q('#nsRead'); if (!box) return;
       box.innerHTML = '<div class="note" style="margin-top:10px">' + ic('sparkles') + '<span>Reading ' + h(name) + '...</span></div>';

@@ -204,21 +204,28 @@
     function phone() {
       var old = document.getElementById('apPhone'), again = !!old; if (old) old.remove();
       var t = today(), now = new Date(), th = new Date(now.getTime() + 7 * 3600000), its = items(), rv = window.ECOMD.reviews().filter(function (r) { return r.st === 'waiting'; }).length;
+      var tab = P().ptab === 'auto' ? 'auto' : 'report', waiting = its.filter(function (x) { return !P().done[x.id]; }).length + (rv ? 1 : 0);
       var el = document.createElement('div'); el.id = 'apPhone'; el.className = 'cv-phone ap-phone'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Ben\'s phone, in Thailand');
       el.innerHTML = '<button class="cv-px" data-act="apPhoneClose" aria-label="Close Ben\'s phone">' + ic('x') + '</button><div class="cv-ph ap-ph"><div class="cv-notch"></div>' +
         '<div class="ap-sb"><span>Hua Hin ' + hm(th) + '</span><span>Liverpool ' + hm(now) + '</span></div>' +
-        '<div class="ap-app"><div class="ap-ah"><img src="brand/eco-logo.svg" alt="Eco-Cycle"><span class="ap-badge">' + ic('sparkles') + 'Autopilot</span></div>' +
-        '<div class="ap-ps"><small>Today so far</small><b>' + t.all + ' messages</b><div class="ap-pn"><span><b>' + t.auto + '</b>handled</span><span><b>' + t.tap + '</b>one tap</span><span><b>' + t.person + '</b>a person</span></div><em>' + t.pct + '% handled by Autopilot · saved about ' + t.hours + ' hours</em></div>' +
+        '<div class="ap-app" id="apApp"><div class="ap-ah"><img src="brand/eco-logo.svg" alt="Eco-Cycle"><span class="ap-badge">' + ic('sparkles') + 'Autopilot</span></div>' +
+        /* two tabs: the morning report, then what came in and what Autopilot handled */
+        '<div class="ap-tabs" role="tablist">' + [['report', 'Morning report'], ['auto', 'Autopilot']].map(function (x) { return '<button role="tab" class="ap-tab' + (tab === x[0] ? ' on' : '') + '" aria-selected="' + (tab === x[0]) + '" data-act="apTab" data-v="' + x[0] + '">' + x[1] + (x[0] === 'auto' && waiting ? ' <i>' + waiting + '</i>' : '') + '</button>'; }).join('') + '</div>' +
+        (tab === 'report' && window.ECOREPORT ? window.ECOREPORT.html() : '<div class="ap-ps"><small>Today so far</small><b>' + t.all + ' messages</b><div class="ap-pn"><span><b>' + t.auto + '</b>handled</span><span><b>' + t.tap + '</b>one tap</span><span><b>' + t.person + '</b>a person</span></div><em>' + t.pct + '% handled by Autopilot · saved about ' + t.hours + ' hours</em></div>' +
         '<div class="ap-pq"><small>Waiting for you</small>' + its.map(function (it) {
           var done = P().done[it.id];
           return '<div class="ap-pi' + (done ? ' done' : '') + '"><b>' + h(tName(it.t)) + ': ' + h(it.who) + '</b><span>' + h(it.does.split('. ')[0]) + '</span>' + (done ? '<em>' + ic('check') + 'Done</em>' : '<button class="ap-pb" data-act="apApprove" data-id="' + it.id + '">Approve</button>') + '</div>';
         }).join('') +
         (rv ? '<div class="ap-pi"><b>For your review</b><span>' + rv + ' from the team: a tender, a discount, a partner, a credit limit</span><button class="ap-pb alt" data-act="apReviewGo">Open</button></div>' : '') + '</div>' +
-        '<div class="ap-pf">' + ic('user') + '<span>' + t.person + ' went to the team, including ' + PERSON.filter(function (x) { return x.t === 'complaint'; }).length + ' complaint. Tyler has it.</span></div></div>' +
+        '<div class="ap-pf">' + ic('user') + '<span>' + t.person + ' went to the team, including ' + PERSON.filter(function (x) { return x.t === 'complaint'; }).length + ' complaint. Tyler has it.</span></div>') + '</div>' +
         '<div class="cv-cap">Ben\'s phone · the Eco-Cycle app</div></div>';
       if (again) el.style.animation = 'none';
       document.body.appendChild(el);
     }
+    A.apTab = function (el) { P().ptab = el.dataset.v; CS.save(); phone(); var a = document.getElementById('apApp'); if (a) a.scrollTop = 0; };
+    /* Ben's phone button in the top bar opens his phone: the morning report first, then Autopilot */
+    var phone0 = A.phone;
+    A.phone = function () { if (isBen() && window.innerWidth >= 900) { try { A.closeSide(); } catch (e) {} if (document.getElementById('apPhone')) { A.apPhoneClose(); return; } P().ptab = 'report'; phone(); return; } return phone0.apply(this, arguments); };
     A.apPhoneClose = function () { var x = document.getElementById('apPhone'); if (x) x.remove(); };
     A.apReviewGo = function () { A.apPhoneClose(); A.go({ dataset: { v: 'review' } }); };
 

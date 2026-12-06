@@ -141,7 +141,7 @@
   var MATS = ['Mixed general', 'Soil and stones', 'Concrete and rubble', 'Green waste', 'Wood', 'Plasterboard', 'Metal'], HEAVY = /soil|concrete|hardcore|rubble/i;
   var EWC = { 'Mixed general': '17 09 04', 'Soil and stones': '17 05 04', 'Concrete and rubble': '17 01 07', 'Green waste': '20 02 01', 'Wood': '17 02 01', 'Plasterboard': '17 08 02', 'Metal': '17 04 07' };
   function wasteSvc(svc) { return svc === 'skip' || svc === 'grab' || svc === 'muck'; }
-  CS.ewcOf = function (m) { return EWC[m] || ''; };
+  CS.ewcOf = function (m) { return EWC[m] || (m ? 'to confirm' : ''); };
   function heavyWarn() {
     if (O.svc !== 'skip' || !O.mat || !HEAVY.test(O.mat) || !(O.size > 8) || O.size >= 20) return '';
     return '<div class="note xwheavy" id="ordHeavy" role="alert" style="background:var(--warn-l,#FEF3C7);margin-top:8px">' + ic('alert') + '<span><b>Too heavy to lift.</b> A ' + O.size + ' yard skip full of ' + h(O.mat.toLowerCase()) + ' is over the lorry\'s lifting weight. Suggest an 8 yard or smaller, or a grab. If they want the ' + O.size + ' yard, it can only be half filled.</span></div>';
@@ -244,7 +244,7 @@
         '<div class="frow"><div class="field" style="flex:1"><label for="ordHouse">House name or number</label><input id="ordHouse" value="' + h(O.house || '') + '" placeholder="15, or Rose Cottage"></div><div class="field" style="flex:1.4"><label for="ordAddr">Street</label><input id="ordAddr" value="' + h(O.addr) + '" placeholder="Found from the postcode"></div><div class="field" style="flex:1"><label for="ordTown">Town</label><input id="ordTown" value="' + h(O.town || '') + '" placeholder="Found from the postcode"></div></div>' : '') +
       '<div class="frow"><div class="field" style="flex:1"><label for="ordCn">Site contact name</label><input id="ordCn" value="' + h(O.cname) + '"></div><div class="field" style="flex:1"><label for="ordCp">Site contact number</label><input id="ordCp" value="' + h(O.cphone) + '" inputmode="tel"></div></div>' +
       (c ? '' : '<div class="field"><label for="ordEmail">Email, for the confirmation and receipt</label><input id="ordEmail" type="email" value="' + h(O.email || '') + '" placeholder="name@example.com" autocomplete="off"></div>') +
-      '<div class="field"><label>Service</label><div class="chips">' + SVCS.map(function (k) { return pk('ordSvc', k, O.svc === k, h(S().services[k].short)); }).join('') + '</div></div>' +
+      '<div class="field"><label>Service</label><div class="chips">' + SVCS.filter(function (k) { return k !== 'muck' || O.svc === 'muck'; }).map(function (k) { return pk('ordSvc', k, O.svc === k, h(S().services[k].short)); }).join('') + '</div></div>' +
       (O.svc === 'skip' ? '<div class="field"><label>Size</label><div class="chips">' + SIZES.map(function (z) { return pk('ordSize', z, O.size === z, z + ' yd'); }).join('') + '</div></div>' +
         ''
         : (O.svc === 'aggregates' ? '<div class="field"><label>Product</label><div class="chips">' + Object.keys(CS.AGG).map(function (k) { return pk('ordProd', k, (O.prod || 't1') === k, h(CS.AGG[k][0])); }).join('') + '</div></div>' +
@@ -252,7 +252,7 @@
           (O.svc === 'concrete' ? '<div class="field"><label>Mix</label><div class="chips">' + Object.keys(CS.MIX).map(function (k) { return pk('ordMix', k, (O.mix || 'C25') === k, k); }).join('') + '</div></div>' +
             '<div class="field"><label>How it comes</label><div class="chips">' + pk('ordCtype', 'readymix', (O.ctype || 'readymix') === 'readymix', 'Readymix drum') + pk('ordCtype', 'volumetric', O.ctype === 'volumetric', 'Volumetric, mixed on site') + pk('ordPump', '1', !!O.pump, 'Pump needed') + '</div></div>' : '') +
           '<div class="field" style="max-width:220px"><label for="ordQty">' + (O.svc === 'aggregates' ? (O.aform === 'bags' ? 'Bulk bags' : O.aform === 'tonnes' ? 'Tonnes' : 'Loads (20 tonnes each)') : q2[0]) + '</label><input id="ordQty" inputmode="numeric" value="' + h(O.qty || q2[1]) + '"></div>') +
-      (wasteSvc(O.svc) ? '<div class="field"><label>Waste stream</label><div class="chips">' + MATS.map(function (m) { return pk('ordMat', m, O.mat === m, h(m)); }).join('') + '</div>' + (O.mat ? '<small class="muted" style="display:block;margin-top:6px">EWC ' + EWC[O.mat] + ', goes on the order, the supplier\'s booking and the waste transfer note</small>' : '') + heavyWarn() + '</div>' : '') +
+      (wasteSvc(O.svc) ? '<div class="field"><label>Waste stream</label><div class="chips">' + MATS.map(function (m) { return pk('ordMat', m, !O.matO && O.mat === m, h(m)); }).join('') + pk('ordMat', '__other', !!O.matO, 'Other') + '</div>' + (O.matO ? '<input id="ordMatO" value="' + h(O.mat || '') + '" placeholder="Type your own, for example tyres or old carpet" style="margin-top:8px;max-width:340px" autocomplete="off">' : '') + (O.mat ? '<small class="muted" style="display:block;margin-top:6px">EWC ' + CS.ewcOf(O.mat) + ', goes on the order, the supplier\'s booking and the waste transfer note</small>' : '') + heavyWarn() + '</div>' : '') +
       dayField() +
       '<div class="field"><label>Time on site</label><div class="chips">' + TIMES.map(function (t) { return pk('ordTime', t, O.time === t, t); }).join('') + pk('ordTime', '__custom', O.timeC, 'Custom time') + '</div>' +
         (O.timeC ? '<input id="ordTimeC" value="' + h(O.timeC === true ? '' : O.timeC) + '" placeholder="For example 10:30 to 11:30, or before 7am" style="margin-top:8px;max-width:320px" autocomplete="off">' : '') + '</div>' +
@@ -294,8 +294,8 @@
     var c = CS.cust(j.cust), s = CS.jobSite(j), ct = contact(j), inv = S().invoices.filter(function (i) { return i.jobs.indexOf(j.id) >= 0; })[0];
     return '<div class="doc v2doc"><div class="dh2"><img src="brand/eco-logo.svg" alt="Eco-Cycle Waste Management"><div><b>Order confirmation</b><small>' + j.id + ' · ' + dateOf(0) + '</small></div></div>' +
       '<dl class="kv"><dt>Customer</dt><dd>' + h(c.name) + '</dd><dt>Site address</dt><dd>' + h(j.addr ? j.addr + ', ' : (s.name && s.name !== s.pc ? s.name + ', ' : '')) + h(s.pc) + '</dd><dt>Site contact</dt><dd>' + h(ct.name) + ' · ' + h(ct.phone || '') + '</dd>' +
-      (j.po ? '<dt>PO number</dt><dd>' + h(j.po) + '</dd>' : '') + '<dt>What</dt><dd>' + h(CS.jobDesc(j)) + '</dd>' + (j.mat ? '<dt>Waste stream</dt><dd>' + h(j.mat) + ', EWC ' + h(EWC[j.mat] || '') + '</dd>' : '') + '<dt>When</dt><dd>' + CS.fmtDayLong(j.day) + (eta(j) !== 'Any time' ? ', ' + h(eta(j)) : '') + '</dd>' + (j.note ? '<dt>Notes</dt><dd>' + h(j.note) + '</dd>' : '') +
-      '<dt>Price</dt><dd>' + money(j.sell, true) + ' + VAT (' + money(j.sell * 1.2, true) + ' with VAT)</dd><dt>Invoice</dt><dd>' + (inv ? inv.id + (inv.status === 'paid' ? ', paid by card' : inv.pay === 'link' ? ', pay by card link on the invoice' : ', on your ' + h(c.terms.toLowerCase())) : j.invLater ? 'Raised when the job is complete' : 'To follow') + '</dd></dl>' +
+      (j.po ? '<dt>PO number</dt><dd>' + h(j.po) + '</dd>' : '') + '<dt>What</dt><dd>' + h(CS.jobDesc(j)) + '</dd>' + (j.mat ? '<dt>Waste stream</dt><dd>' + h(j.mat) + ', EWC ' + h(CS.ewcOf(j.mat)) + '</dd>' : '') + '<dt>When</dt><dd>' + CS.fmtDayLong(j.day) + (eta(j) !== 'Any time' ? ', ' + h(eta(j)) : '') + '</dd>' + (j.note ? '<dt>Notes</dt><dd>' + h(j.note) + '</dd>' : '') +
+      '<dt>Price</dt><dd>' + money(j.sell, true) + ' + VAT (' + money(j.sell * 1.2, true) + ' with VAT)' + (j.roro ? ', ' + h(CS.roroWords(j.roro, j.qty || 1)) : '') + '</dd><dt>Invoice</dt><dd>' + (inv ? inv.id + (inv.status === 'paid' ? ', paid by card' : inv.pay === 'link' ? ', pay by card link on the invoice' : ', on your ' + h(c.terms.toLowerCase())) : j.invLater ? 'Raised when the job is complete' : 'To follow') + '</dd></dl>' +
       '<p style="color:#666;font-size:12.5px;margin:12px 0 0">We will confirm the delivery window once the driver is planned. Your waste transfer note follows after delivery. Any changes, reply to this message or call 03300 248 680.</p></div>';
   }
   function place() {
@@ -312,8 +312,9 @@
     var other = O.site === 'other', id = CS.nextId('job', 'ECO-'), su = r.pick.sup, it = r.it;
     var j = { id: id, cust: c.id, site: other ? null : Number(O.site), siteName: other ? (fullAddr() || r.pc.toUpperCase()) : null, pc: other ? r.pc.toUpperCase() : null, addr: other ? fullAddr() : '', svc: it.svc, size: it.size, qty: it.qty || 1, weeks: it.weeks, panels: it.panels, ft: it.ft, m3: it.m3, mix: it.mix, ctype: it.ctype, pump: it.pump, prod: it.prod, aform: it.aform, hours: it.hours, half: it.half || undefined, pname: it.pname || undefined,
       sup: su.id, cost: r.cost, sell: r.sell, status: 'booked', day: O.day, bookedAt: Date.now(), wtn: /skip|grab|muck/.test(it.svc) ? 'pending' : null, owner: 'ben', log: [],
-      contact: { name: O.cname || c.contact, phone: O.cphone || c.phone }, note: [O.mat && wasteSvc(it.svc) ? O.mat + ' (EWC ' + EWC[O.mat] + ')' : '', O.note].filter(Boolean).join('. '), eta: O.time === 'Any time' ? null : O.time };
+      contact: { name: O.cname || c.contact, phone: O.cphone || c.phone }, note: [O.mat && wasteSvc(it.svc) ? O.mat + ' (EWC ' + CS.ewcOf(O.mat) + ')' : '', O.note].filter(Boolean).join('. '), eta: O.time === 'Any time' ? null : O.time };
     if (O.mat && wasteSvc(it.svc)) j.mat = O.mat;
+    var ro = CS.roro && CS.roro(su, it); if (ro) j.roro = ro;   /* a RoRo: the flat rate includes the tonnes, then a rate per tonne over */
     var po = String(O.po || '').trim(); if (po) j.po = po;
     if (!other) { delete j.siteName; delete j.pc; }
     CS.jobLog(j, 'Order placed by Ben'); s.jobs.push(j);
@@ -329,7 +330,7 @@
     CS.schedule(6 + Math.random() * 2, { type: 'supReply', sup: su.id, job: id, text: 'Yes no problem, ' + CS.dayPhrase(O.day).replace(/^on /, '') + (j.eta ? ' ' + j.eta : ' AM') + ' for ' + id });
     /* the confirmation is always its own email, the standard template, never a reply in the customer's conversation */
     var ch = 'email', tc = CS.newThread({ type: 'customer', id: c.id }, ch, 'Order confirmation ' + id);
-    var body = 'Hi ' + c.first + ',\n\nYour order is booked.\n\nOrder: ' + id + '\nWhat: ' + CS.cap1(CS.itemText(it)) + '\nSite: ' + (j.addr ? j.addr + ', ' : (site.name && site.name !== site.pc ? site.name + ', ' : '')) + site.pc + '\nDate: ' + CS.cap1(when) + (j.eta ? ', ' + j.eta : '') + '\nPrice: ' + money(r.sell) + ' + VAT (' + money(r.sell * 1.2) + ' with VAT)' + (j.po ? '\nYour PO: ' + j.po : '') + '\n\n';
+    var body = 'Hi ' + c.first + ',\n\nYour order is booked.\n\nOrder: ' + id + '\nWhat: ' + CS.cap1(CS.itemText(it)) + '\nSite: ' + (j.addr ? j.addr + ', ' : (site.name && site.name !== site.pc ? site.name + ', ' : '')) + site.pc + '\nDate: ' + CS.cap1(when) + (j.eta ? ', ' + j.eta : '') + '\nPrice: ' + money(r.sell) + ' + VAT (' + money(r.sell * 1.2) + ' with VAT)' + (j.roro ? ', ' + CS.roroWords(j.roro, it.qty || 1) : '') + (j.po ? '\nYour PO: ' + j.po : '') + '\n\n';
     if (later) CS.addMsg(tc, 'out', body + 'Your order confirmation is attached. The invoice follows once the job is complete.\n\nThanks,\nBen\nEco-Cycle Waste Management',
       { by: 'Ben', conf: id, att: [{ n: 'Order-confirmation-' + id + '.pdf', t: 'order', job: id }] });
     else CS.addMsg(tc, 'out', body + 'Your order confirmation and invoice ' + inv + ' are attached' + (O.pay === 'link' ? '. You can pay by card with the link on the invoice.' : paid ? '. Paid by card, thank you. Your receipt is attached.' : ', on your account.') + '\n\nThanks,\nBen\nEco-Cycle Waste Management',
@@ -637,7 +638,10 @@
       if (el.dataset.v === '__custom') { O.timeC = O.timeC || true; O.time = typeof O.timeC === 'string' ? O.timeC : 'Any time'; ordDraw(); var f = q('#ordTimeC'); if (f) f.focus(); return; }
       O.timeC = false; O.time = el.dataset.v; ordDraw();
     };
-    A.ordMat = function (el) { O.mat = O.mat === el.dataset.v ? '' : el.dataset.v; ordDraw(); };
+    A.ordMat = function (el) {
+      if (el.dataset.v === '__other') { if (!O.matO) { O.matO = true; O.mat = ''; } ordDraw(); var f = q('#ordMatO'); if (f) f.focus(); return; }
+      O.matO = false; O.mat = O.mat === el.dataset.v ? '' : el.dataset.v; ordDraw();
+    };
     A.ordSup = function (el) { O.sup = el.dataset.v; O.sell = null; ordRes(); };
     A.ordPay = function (el) { O.pay = el.dataset.v; ordRes(); };
     A.ordInv = function (el) { O.inv = el.dataset.v === 'later' ? 'later' : 'now'; ordRes(); };
@@ -757,6 +761,7 @@
         if (el.id === 'ordCp') O.cphone = el.value;
         if (el.id === 'ordNote') O.note = el.value;
         if (el.id === 'ordPo') O.po = el.value;
+        if (el.id === 'ordMatO') { O.mat = el.value; }
         if (el.id === 'ordTimeC') { O.timeC = el.value || true; O.time = el.value.trim() || 'Any time'; }
         if (el.id === 'ordQty') { O.qty = el.value; O.sell = null; ordRes(); }
       }

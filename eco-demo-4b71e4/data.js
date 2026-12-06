@@ -17,18 +17,18 @@
   };
 
   /* Eco-Cycle work through partners all over the country. Every partner here is made up. */
-  var NW_SKIP = { 4: 150, 6: 180, 8: 205, 10: 240, 12: 265, 14: 290, 16: 315, 20: 420, 30: 495, 35: 530, 40: 560 };
+  var NW_SKIP = { 2: 112, 4: 150, 6: 180, 8: 205, 10: 240, 12: 265, 14: 290, 16: 315, 20: 265, 30: 295, 35: 308, 40: 320 };
   var SUPPLIERS = [
     { id: 's1', recov: 94, hireDays: 14, weekRate: 25, name: 'Mersey Valley Skips', contact: 'Sarah', phone: '07700 900141', base: 'Warrington', services: ['skip'],
-      areas: ['WA', 'L', 'PR', 'WN', 'CH'], rates: { skip: NW_SKIP },
+      areas: ['WA', 'L', 'PR', 'WN', 'CH'], rates: { skip: NW_SKIP, roroT: 85 },
       resp: 14, onTime: 97, wtn: 99, jobs: 61, cbdu: 'CBDU418027', licExp: 640, preferred: true },
     { id: 's13', pref: 'email', recov: 88, hireDays: 28, weekRate: 25, name: 'Brookvale Skip Hire', contact: 'Gav', phone: '07700 900162', base: 'Stoke-on-Trent', services: ['skip'],
       areas: ['WA', 'CW', 'ST', 'B', 'WS', 'CV'],
-      rates: { skip: { 4: 145, 6: 172, 8: 195, 10: 232, 12: 255, 14: 280, 16: 305, 20: 410, 30: 480, 35: 515, 40: 545 } },
+      rates: { skip: { 2: 107, 4: 145, 6: 172, 8: 195, 10: 232, 12: 255, 14: 280, 16: 305, 20: 268, 30: 298, 35: 310, 40: 325 }, roroT: 88 },
       resp: 35, onTime: 91, wtn: 84, jobs: 38, cbdu: 'CBDU377415', licExp: 38 },
     { id: 's3', pref: 'email', recov: 86, hireDays: 28, weekRate: 25, name: 'Yarebank Waste', contact: 'Martin', phone: '07700 900118', base: 'Norwich', services: ['skip'],
       areas: ['NR', 'IP', 'PE'],
-      rates: { skip: { 4: 155, 6: 185, 8: 210, 10: 245, 12: 270, 14: 295, 16: 320, 20: 430, 30: 505, 35: 540, 40: 575 } },
+      rates: { skip: { 2: 117, 4: 155, 6: 185, 8: 210, 10: 245, 12: 270, 14: 295, 16: 320, 20: 280, 30: 310, 35: 325, 40: 340 }, roroT: 90 },
       resp: 41, onTime: 88, wtn: 81, jobs: 44, cbdu: 'CBDU402891', licExp: 410 },
     { id: 's2', recov: 97, hireDays: 14, weekRate: 25, name: 'Northway Grab and Haulage', contact: 'Dean', phone: '07700 900127', base: 'Wigan', services: ['grab', 'muck', 'aggregates'],
       areas: ['WA', 'WN', 'L', 'M', 'PR', 'CH', 'LS', 'WF', 'NR', 'PE'], rates: { grab: 275, muck: 320, aggregates: 360 },
@@ -46,33 +46,33 @@
       areas: ['L', 'WA', 'M', 'SK', 'LS', 'B', 'NR', 'PE', 'PR', 'WN', 'CH', 'ST'], rates: { aggregates: 340 },
       resp: 48, onTime: 90, wtn: null, jobs: 11, cbdu: 'n/a (supply only)', licExp: null },
     { id: 's7', recov: 92, hireDays: 28, weekRate: 25, name: 'Riverlight Skips', contact: 'Ray', phone: '07700 900184', base: 'Barking', services: ['skip'],
-      areas: ['E', 'N', 'SE', 'IG', 'RM', 'EC'], rates: { skip: { 4: 240, 6: 280, 8: 320, 10: 360, 12: 395, 14: 430, 16: 460 } },
+      areas: ['E', 'N', 'SE', 'IG', 'RM', 'EC'], rates: { skip: { 2: 202, 4: 240, 6: 280, 8: 320, 10: 360, 12: 395, 14: 430, 16: 460 } },
       resp: 18, onTime: 94, wtn: 95, jobs: 22, cbdu: 'CBDU288140', licExp: 290 },
     { id: 's8', recov: 95, hireDays: 14, weekRate: 25, name: 'Ashvale Grab Hire', contact: 'Dev', phone: '07700 900190', base: 'Croydon', services: ['grab', 'muck'],
       areas: ['SW', 'W', 'SE', 'CR', 'KT', 'E'], rates: { grab: 330, muck: 395 },
       resp: 33, onTime: 92, wtn: 90, jobs: 9, cbdu: 'CBDU301877', licExp: 700 },
     { id: 's9', recov: 90, hireDays: 14, weekRate: 25, name: 'Tamebridge Skips', contact: 'Paula', phone: '07700 900115', base: 'Walsall', services: ['skip', 'grab', 'muck'],
-      areas: ['B', 'WS', 'WV', 'DY', 'CV'], rates: { skip: { 4: 175, 6: 210, 8: 255, 10: 290, 12: 320, 14: 350, 16: 380 }, grab: 300, muck: 345 },
+      areas: ['B', 'WS', 'WV', 'DY', 'CV'], rates: { skip: { 2: 137, 4: 175, 6: 210, 8: 255, 10: 290, 12: 320, 14: 350, 16: 380 }, grab: 300, muck: 345 },
       resp: 24, onTime: 93, wtn: 92, jobs: 14, cbdu: 'CBDU366502', licExp: 455 },
     { id: 's10', recov: 93, hireDays: 28, weekRate: 25, name: 'Edgecroft Grab and Skip', contact: 'Shaun', phone: '07700 900122', base: 'Oldham', services: ['skip', 'grab', 'muck'],
-      areas: ['M', 'SK', 'OL', 'BL', 'WN'], rates: { skip: { 4: 170, 6: 205, 8: 245, 10: 280, 12: 310, 14: 340, 16: 370 }, grab: 290, muck: 340 },
+      areas: ['M', 'SK', 'OL', 'BL', 'WN'], rates: { skip: { 2: 132, 4: 170, 6: 205, 8: 245, 10: 280, 12: 310, 14: 340, 16: 370 }, grab: 290, muck: 340 },
       resp: 21, onTime: 95, wtn: 94, jobs: 12, cbdu: 'CBDU349918', licExp: 980 },
     { id: 's11', pref: 'email', recov: 89, hireDays: 14, weekRate: 25, name: 'Dockrell Skips', contact: 'Carl', phone: '07700 900137', base: 'Bootle', services: ['skip'],
-      areas: ['L', 'CH', 'WA', 'PR'], rates: { skip: { 4: 165, 6: 198, 8: 235, 10: 270, 12: 300, 14: 330, 16: 360 } },
+      areas: ['L', 'CH', 'WA', 'PR'], rates: { skip: { 2: 127, 4: 165, 6: 198, 8: 235, 10: 270, 12: 300, 14: 330, 16: 360 } },
       resp: 52, onTime: 89, wtn: 86, jobs: 8, cbdu: 'CBDU412360', licExp: 21 },
     /* Yorkshire, so a Leeds quote has two partners to choose between */
     { id: 's14', recov: 93, hireDays: 14, weekRate: 25, name: 'Aireside Skips', contact: 'Nina', phone: '07700 900146', base: 'Leeds', services: ['skip'],
-      areas: ['LS', 'WF', 'BD', 'HD', 'HG'], rates: { skip: { 4: 160, 6: 192, 8: 220, 10: 255, 12: 280, 14: 305, 16: 330, 20: 440, 30: 515, 35: 550, 40: 580 } },
+      areas: ['LS', 'WF', 'BD', 'HD', 'HG'], rates: { skip: { 2: 122, 4: 160, 6: 192, 8: 220, 10: 255, 12: 280, 14: 305, 16: 330, 20: 275, 30: 305, 35: 318, 40: 330 }, roroT: 86 },
       resp: 16, onTime: 97, wtn: 96, jobs: 31, cbdu: 'CBDU377214', licExp: 510 },
     { id: 's15', recov: 90, hireDays: 14, weekRate: 25, name: 'Calderway Grab and Skip', contact: 'Dean', phone: '07700 900152', base: 'Wakefield', services: ['skip', 'grab', 'muck'],
-      areas: ['LS', 'WF', 'HD', 'S'], rates: { skip: { 4: 168, 6: 198, 8: 228, 10: 262, 12: 290, 14: 318, 16: 345 }, grab: 295, muck: 345 },
+      areas: ['LS', 'WF', 'HD', 'S'], rates: { skip: { 2: 130, 4: 168, 6: 198, 8: 228, 10: 262, 12: 290, 14: 318, 16: 345 }, grab: 295, muck: 345 },
       resp: 41, onTime: 90, wtn: 88, jobs: 7, cbdu: 'CBDU390566', licExp: 365 },
     /* two that are not good: slow to confirm, often late, dear. They show in red and amber so the good ones stand out */
     { id: 's16', pref: 'email', recov: 70, hireDays: 14, weekRate: 35, name: 'Redgate Skip and Grab', contact: 'Terry', phone: '07700 900196', base: 'St Helens', services: ['skip', 'grab'],
-      areas: ['WA', 'L', 'WN', 'PR'], rates: { skip: { 4: 185, 6: 220, 8: 250, 10: 290, 12: 320, 14: 350, 16: 380, 20: 495, 30: 570, 35: 605, 40: 640 }, grab: 340 },
+      areas: ['WA', 'L', 'WN', 'PR'], rates: { skip: { 2: 147, 4: 185, 6: 220, 8: 250, 10: 290, 12: 320, 14: 350, 16: 380, 20: 262, 30: 292, 35: 305, 40: 320 }, roroT: 85, grab: 340 },
       resp: 240, onTime: 32, wtn: 41, jobs: 6, cbdu: 'CBDU412688', licExp: 120 },
     { id: 's17', pref: 'email', recov: 84, hireDays: 14, weekRate: 30, name: 'Marshside Waste Services', contact: 'Mick', phone: '07700 900203', base: 'Runcorn', services: ['skip', 'muck'],
-      areas: ['WA', 'L', 'CH'], rates: { skip: { 4: 200, 6: 235, 8: 265, 10: 300, 12: 330, 14: 360, 16: 390, 20: 500, 30: 580, 35: 615, 40: 650 }, muck: 395 },
+      areas: ['WA', 'L', 'CH'], rates: { skip: { 2: 162, 4: 200, 6: 235, 8: 265, 10: 300, 12: 330, 14: 360, 16: 390, 20: 272, 30: 302, 35: 316, 40: 330 }, roroT: 88, muck: 395 },
       resp: 95, onTime: 78, wtn: 76, jobs: 14, cbdu: 'CBDU397215', licExp: 260 }
   ];
 
@@ -115,7 +115,7 @@
     job('ECO-29034', 'c6', 1, 'welfare', null, 1, 's4', 905, 1210, 'onhire', -10, null, { weeks: 5 }),
     job('ECO-29035', 'c6', 0, 'muck', null, 1, 's2', 320, 390, 'done', -5, 'received'),
     job('ECO-29036', 'c5', 0, 'skip', 8, 1, 's7', 320, 425, 'done', -6, 'received', { t: 4.1, permit: true }),
-    job('ECO-29037', 'c3', 0, 'skip', 20, 1, 's13', 410, 545, 'onhire', -4, 'missing'),
+    job('ECO-29037', 'c3', 0, 'skip', 20, 1, 's13', 268, 335, 'onhire', -4, 'missing'),
     job('ECO-29038', 'c4', 0, 'skip', 6, 1, 's1', 180, 240, 'collection', -2, 'received', { colDay: 1 }),
     job('ECO-29039', 'c2', 0, 'skip', 8, 1, 's3', 210, 280, 'onhire', -6, 'missing'),
     job('ECO-29040', 'c7', 0, 'toilet', null, 2, 's4', 309, 432, 'onhire', -14, null, { weeks: 6 }),
@@ -161,7 +161,7 @@
   JOBS.forEach(function (j) { if (j.cust === 'c7' || j.cust === 'c8' || j.cust === 'c9' || j.cust === 'c10') j.owner = 'sam'; });
 
   var QUOTES = [
-    { id: 'Q-2218', cust: 'c3', desc: '20 yard RoRo, Coventry Road', sell: 545, cost: 410, status: 'won', day: -6, job: 'ECO-29037', owner: 'ben' },
+    { id: 'Q-2218', cust: 'c3', desc: '20 yard RoRo, Coventry Road', sell: 335, cost: 268, status: 'won', day: -6, job: 'ECO-29037', owner: 'ben' },
     { id: 'Q-2221', cust: 'c8', desc: 'Muck away, 4 loads, Kings Heath', sell: 1700, cost: 1380, status: 'sent', day: -3, owner: 'sam' },
     { id: 'Q-2223', lead: 'l2', desc: '2 x 8 yard skips, monthly account', sell: 560, cost: 410, status: 'lost', day: -5, owner: 'sam', lostWhy: 'Went with their usual firm' },
     { id: 'Q-2224', cust: 'c6', desc: 'Heras fencing, 60 panels, 12 weeks', sell: 1475, cost: 1093, status: 'lost', day: -7, owner: 'ben', lostWhy: 'Job put back to the spring' },
@@ -197,7 +197,7 @@
     { id: 'MV-2291', sup: 's1', job: 'ECO-29041', expected: 205, billed: 205, status: 'matched' },
     { id: 'NW-1180', sup: 's2', job: 'ECO-29035', expected: 320, billed: 320, status: 'matched' },
     { id: 'AS-7734', sup: 's14', job: 'ECO-29031', expected: 220, billed: 220, status: 'matched' },
-    { id: 'BV-0417', sup: 's13', job: 'ECO-29037', expected: 410, billed: 410, status: 'matched' }
+    { id: 'BV-0417', sup: 's13', job: 'ECO-29037', expected: 268, billed: 268, status: 'matched' }
   ];
 
   var LEADS = [

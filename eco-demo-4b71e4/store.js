@@ -89,16 +89,18 @@
   function supName(s, id) { var x = (s.suppliers || []).filter(function (q) { return q.id === id; })[0]; return x ? x.name : 'supplier'; }
 
   var CLK = (window.ECOCLOCK && window.ECOCLOCK.shift) || 0;
+  var DV = '20261213';
   CS.load = function () {
     var s = null;
     try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
     /* the sample data is rebuilt if the demo clock has changed (see clock.js), so no message is stamped in the future */
-    if (!s || s.seededDay !== dayKey(today0()) || !s.threads || (s.clk || 0) !== CLK) { s = seed(); s.clk = CLK; CS.S = s; CS.save(); }
+    /* and when the sample data itself changes (DV), so a browser left open picks up new prices */
+    if (!s || s.seededDay !== dayKey(today0()) || !s.threads || (s.clk || 0) !== CLK || s.dv !== DV) { s = seed(); s.clk = CLK; s.dv = DV; CS.S = s; CS.save(); }
     CS.S = s;
     return s;
   };
   CS.save = function () { try { localStorage.setItem(KEY, JSON.stringify(CS.S)); } catch (e) {} };
-  CS.reset = function () { CS.S = seed(); CS.S.clk = CLK; CS.save(); CS.emit(); };
+  CS.reset = function () { CS.S = seed(); CS.S.clk = CLK; CS.S.dv = DV; CS.save(); CS.emit(); };
   CS.bde = function () { return (CS.S && CS.S.settings && CS.S.settings.bde) || 'Sam'; };
   CS.renameBde = function (name) {
     name = String(name || '').trim().split(/\s+/)[0]; if (!name) return;
@@ -172,6 +174,17 @@
   CS.HALF = 0.65;
   CS.MIX = { C20: 0.96, C25: 1, C30: 1.05, C35: 1.1, GEN1: 0.94, ST2: 0.97, RC32: 1.07 };
   CS.PUMP = { cost: 320, sell: 395 };
+  /* RoRos: a flat rate that includes a tonnage allowance, then a rate per tonne over it. The partner charges the same way,
+     so the office sees the profit on both parts. Sample figures: 2 tonnes in, then £150 a tonne + VAT over. */
+  CS.RORO = { allow: 2, perT: 150 };
+  CS.roro = function (sup, it) {
+    if (!it || it.svc !== 'skip' || (Number(it.size) || 0) < 20) return null;
+    var st = (CS.S && CS.S.settings && CS.S.settings.roro) || {}, allow = Number(st.allow) || CS.RORO.allow, perT = Number(st.perT) || CS.RORO.perT;
+    var cost = (sup && sup.rates && Number(sup.rates.roroT)) || 85;
+    return { allow: allow, sell: perT, cost: cost, made: perT - cost };
+  };
+  /* the customer's wording: what the flat rate includes and the rate over it */
+  CS.roroWords = function (ro, n) { if (!ro) return ''; return (n > 1 ? 'each includes ' : 'includes ') + ro.allow + ' tonnes, then £' + ro.sell + ' a tonne + VAT over ' + ro.allow + ' tonnes'; };
   CS.aggName = function (it) { if (it.prod === 'other' && String(it.pname || '').trim()) return String(it.pname).trim(); return (CS.AGG[it.prod] || CS.AGG.t1)[0]; };
   /* ---------- pricing ---------- */
   CS.cost = function (sup, it) {
@@ -180,8 +193,9 @@
     switch (it.svc) {
       case 'skip': {
         var size = it.size || 8, sizes = Object.keys(r).map(Number).sort(function (a, b) { return a - b; });
-        var pick = sizes.filter(function (x) { return x >= size; })[0] || sizes[sizes.length - 1];
-        return r[pick] * q;
+        /* the size asked for, or the next one up. A firm without RoRos is never priced up as one. */
+        var pick = sizes.filter(function (x) { return x >= size && (size < 20) === (x < 20); })[0];
+        return pick == null ? null : r[pick] * q;
       }
       case 'aggregates': { var am = (CS.AGG[it.prod] || CS.AGG.t1)[1]; return it.aform === 'bags' ? Math.round(r * 0.15 * am) * q : it.aform === 'tonnes' ? Math.round(r * am / 20 * q) : Math.round(r * am) * q; }
       case 'grab': return Math.round(r * (it.half ? CS.HALF : 1) * (CS.GRABMAT[it.mat] || 1)) * q;
@@ -664,7 +678,7 @@
       CS.feed('Moved ' + j5.id + ' to ' + CS.fmtDay(S.day), 'calendar');
     } else if (k === 'paid') {
       var inv = CS.inv(S.inv); inv.status = 'paid'; inv.paidDay = 0;
-      steps.push(inv.id + ' marked paid'); steps.push('Ready to go to Sage'); steps.push('Removed from the chase list');
+      steps.push(inv.id + ' marked paid'); steps.push('Ready to go to Xero'); steps.push('Removed from the chase list');
       CS.feed(inv.id + ' paid, ' + CS.money(inv.amount, true), 'pound');
     } else if (k === 'pack') {
       drafts[0].att = S.att; sendDraft(drafts[0]);

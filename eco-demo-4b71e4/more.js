@@ -69,8 +69,9 @@
   }
   X.invoiceDoc = function (i) {
     var c = CS.cust(i.cust), lines = [], sum = 0;
-    i.jobs.forEach(function (id) { var j = CS.job(id); if (!j) return; sum += j.sell; lines.push([CS.jobDesc(j), CS.jobSite(j).name + ' · ' + j.id, j.sell]); });
-    if (i.extra) lines = [[i.extra + ' charge', lines.length ? lines[0][1] : '', i.amount]];
+    i.jobs.forEach(function (id) { var j = CS.job(id); if (!j) return; sum += j.sell; lines.push([CS.jobDesc(j) + (j.roro ? ', ' + j.roro.allow + ' tonnes in' : ''), CS.jobSite(j).name + ' · ' + j.id + (j.roro ? ' · over ' + j.roro.allow + ' tonnes: £' + j.roro.sell + ' a tonne + VAT, from the weighbridge ticket' : ''), j.sell]); });
+    if (i.lines) lines = i.lines.slice();   /* one line per item, for additional charges */
+    else if (i.extra) lines = [[i.extra + ' charge', lines.length ? lines[0][1] : '', i.amount]];
     else if (Math.abs(sum - i.amount) > 0.5) lines.push([lines.length ? 'Extras recharged' : 'Services in the period', lines.length ? 'See job timeline' : 'Job list attached', i.amount - sum]);
     var svc = {}; i.jobs.forEach(function (id) { var j = CS.job(id); if (j) svc[CS.svc(j.svc).short] = 1; });
     var kinds = Object.keys(svc);
@@ -170,7 +171,7 @@
     A.sendStatement = function (el) {
       var c = CS.cust(el.dataset.id), a = CS.aged(c.id), t = CS.threadFor({ type: 'customer', id: c.id }, 'email');
       t.subject = t.subject || 'Statement from Eco-Cycle';
-      CS.addMsg(t, 'out', 'Hi ' + c.first + ',\n\nStatement attached. Balance ' + money(a.total, true) + (a.d30 + a.d60 > 0 ? ', of which ' + money(a.d30 + a.d60, true) + ' is past due' : '') + '.\n\nCheers, Ben', { by: 'Ben', att: [{ n: 'Statement-' + c.name.replace(/[^A-Za-z]+/g, '-') + '.pdf', t: 'doc' }] });
+      CS.addMsg(t, 'out', 'Hi ' + c.first + ',\n\nStatement attached. Balance ' + money(a.total, true) + (a.d30 + a.d60 > 0 ? ', of which ' + money(a.d30 + a.d60, true) + ' is past due' : '') + '.\n\nCheers, ' + ((window.ECOSTAFF && window.ECOSTAFF.first && window.ECOSTAFF.first()) || 'Ben'), { by: (window.ECOSTAFF && window.ECOSTAFF.first && window.ECOSTAFF.first()) || 'Ben', att: [{ n: 'Statement-' + c.name.replace(/[^A-Za-z]+/g, '-') + '.pdf', t: 'doc' }] });
       CS.saved(8); CS.commit(); H.closeLayer(); H.toast('Statement emailed to ' + h(c.first) + ' (demo, nothing really sent)', 'send');
     };
     A.siteReport = function (el) {

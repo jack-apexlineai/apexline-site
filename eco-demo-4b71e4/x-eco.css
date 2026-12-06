@@ -503,3 +503,57 @@
 .modal.qo .mhd,.modal.qo .mft{flex:none}
 .modal.qo .mbd{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
 .qo-qh{display:flex;align-items:center;gap:8px}.qo-qh svg{width:22px;height:22px;color:#0E9F6E}
+/* RoRo: flat rate with tonnes in, then a rate per tonne over (6 Dec) */
+.qo-roro{margin:-2px 0 10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line2,#E4E0F2);font-size:13px}
+.qo-roro p{margin:0}.qo-roro p+p{margin-top:6px}
+.qo-gp{display:flex;gap:8px;align-items:flex-start;color:#0E7A55}.qo-gp svg{width:16px;height:16px;flex:none;margin-top:2px}
+/* Ben's phone: Morning report and Autopilot tabs (6 Dec) */
+.ap-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:11px;background:#F3F1FA;flex:none}
+.ap-tab{border:0;background:none;border-radius:8px;padding:7px 4px;font-size:12px;font-weight:800;color:#4B4566;cursor:pointer;font-family:inherit}
+.ap-tab.on{background:#fff;color:#1E1448;box-shadow:0 1px 3px rgba(30,20,72,.12)}
+.ap-tab i{font-style:normal;display:inline-block;min-width:17px;padding:1px 5px;margin-left:3px;border-radius:9px;background:#E5007E;color:#fff;font-size:10.5px}
+.rp{display:flex;flex-direction:column;gap:10px}
+.rp-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.rp-hd small,.rp-c>small,.rp-l{display:block;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#6B6488}
+.rp-hd b{display:block;font-size:15px;line-height:1.25}.rp-hd span{font-size:11px;color:#6B6488}
+.rp-pick{display:flex;align-items:center;gap:4px;border:1px solid #E7E3F3;background:#fff;border-radius:9px;padding:6px 8px;font-size:11.5px;font-weight:800;color:#1E1448;cursor:pointer;font-family:inherit;flex:none}
+.rp-pick svg{width:13px;height:13px}
+.rp-c{border:1px solid #E7E3F3;border-radius:14px;padding:10px 11px}
+.rp-big{display:block;font-size:22px;line-height:1.2;margin-top:2px;font-variant-numeric:tabular-nums}
+.rp-sub{margin:3px 0 6px;font-size:11.5px;color:#4B4566;line-height:1.4}
+.rp-svg{display:block;width:100%;height:auto;overflow:visible}
+.rp-t{font-size:9.5px;fill:#6B6488;font-family:inherit}.rp-t.b{fill:#1E1448;font-weight:800}
+.rp-leg{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:10.5px;color:#4B4566}
+.rp-leg span{display:flex;align-items:center;gap:4px}.rp-leg i{width:12px;height:3px;border-radius:2px;display:inline-block}
+.rp-leg i.dash{background:repeating-linear-gradient(90deg,#1E1448 0 3px,transparent 3px 6px)}
+.rp-ar{font-style:normal;font-size:12px;font-weight:800;vertical-align:middle}.rp-ar.up{color:#0E7A55}.rp-ar.down{color:#D92D20}
+.rp-pc{font-style:normal;font-size:13px;color:#6B6488}
+.rp-split{display:flex;gap:2px;height:12px;margin-top:4px}.rp-split i{display:block;height:100%;border-radius:4px}
+.rp-hb{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.rp-hr{display:grid;grid-template-columns:76px 1fr auto;gap:6px;align-items:center;font-size:11px}
+.rp-hl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#4B4566}
+.rp-hbar{height:8px;background:#F3F1FA;border-radius:4px;overflow:hidden}.rp-hbar i{display:block;height:100%;border-radius:0 4px 4px 0}
+.rp-hr b{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rp-warn{display:flex;gap:6px;margin:8px 0 0;padding:7px 8px;border-radius:9px;background:#FFF4E5;font-size:11px;line-height:1.4}.rp-warn svg{width:14px;height:14px;flex:none;color:#B54708;margin-top:1px}
+.rp-list{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:11.5px}
+.rp-list li{display:flex;gap:6px;align-items:flex-start;line-height:1.35}.rp-list svg{width:14px;height:14px;flex:none;color:#6B6488;margin-top:1px}
+.rp-opts{display:flex;flex-direction:column;gap:6px}
+.rp-opt{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid #E7E3F3;background:#fff;border-radius:11px;padding:8px 9px;font-size:12px;font-weight:700;color:#1E1448;cursor:pointer;font-family:inherit}
+.rp-opt i{width:18px;height:18px;border-radius:6px;border:1.5px solid #CFC9E4;display:flex;align-items:center;justify-content:center;flex:none}
+.rp-opt.on i{background:#E5007E;border-color:#E5007E;color:#fff}.rp-opt i svg{width:12px;height:12px}
+.rp-at{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.rp-tm{border:1px solid #E7E3F3;background:#fff;border-radius:8px;padding:6px 0;font-size:11.5px;font-weight:800;cursor:pointer;font-family:inherit;color:#1E1448}.rp-tm.on{background:#1E1448;color:#fff;border-color:#1E1448}
+.rp-done{display:flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:11px;padding:10px;background:#E5007E;color:#fff;font-weight:800;font-size:13px;cursor:pointer;font-family:inherit}.rp-done svg{width:15px;height:15px}
+/* Nicola: statements, bank match, bills to Xero, pay, holiday and sick (6 Dec) */
+.nk-g{margin-top:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:1280px){.nk-g{grid-template-columns:1fr 1fr}}
+@media (max-width:900px){.nk-g{grid-template-columns:1fr}}
+.nk-tabs{margin-bottom:10px}.nk-p{font-size:13px;margin:0 0 10px;line-height:1.45}
+.nk-h{font-size:13px;margin:16px 0 4px;font-weight:800}
+.nk-ok{margin-top:12px;background:var(--ok-l,#E7F6EF)}
+.nk-form{border:1px solid var(--line2,#E4E0F2);border-radius:12px;padding:12px;margin:0 0 12px;display:flex;flex-direction:column;gap:10px;background:var(--panel2,#FAF9FE)}
+.nk-dates{display:flex;flex-wrap:wrap;gap:10px}.nk-dates label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--mut,#6B6488)}
+.nk-dates input{border:1px solid var(--line2,#E4E0F2);border-radius:10px;padding:8px 10px;font-size:14px;background:var(--panel,#fff);color:inherit;font-family:inherit}
+.nk-why{flex:1;min-width:180px}
+.nk-n{margin:0;font-size:13px}.nk-n.bad{color:var(--bad,#D92D20);font-weight:700}
+.nk-bx{margin:8px 0}.nk-bx .fin-l{margin:0 0 6px}

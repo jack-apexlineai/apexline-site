@@ -253,7 +253,12 @@
       ui.cvUntil = isBen ? '15:00' : '14:00';
     };
     A.cvUntil = function (el) { ui.cvUntil = el.dataset.v; [].forEach.call(document.querySelectorAll('[data-act="cvUntil"]'), function (b) { b.classList.toggle('on', b.dataset.v === ui.cvUntil); }); };
-    A.cvOutGo = function (el) { var w = document.getElementById('cvWhy'); A.close(); setOut(el.dataset.id, ui.cvUntil, w ? w.value.trim() : ''); };
+    A.cvOutGo = function (el) {
+      var w = document.getElementById('cvWhy'), id = el.dataset.id; A.close(); setOut(id, ui.cvUntil, w ? w.value.trim() : '');
+      /* no guide needed: while Tyler is out a customer of his messages him, and while Ben is out a tender comes in (once each, about 12 seconds later) */
+      var k = id === 'tyler' ? 0 : id === 'ben' ? 1 : -1, c = C(); c.came = c.came || {};
+      if (k >= 0 && !c.came[k]) { c.came[k] = true; save(); setTimeout(function () { if (who(id).st !== 'out') return; CS.incoming(SCRIPT[k]); CS.save(); UI.render(); }, 12000); }
+    };
     A.cvBack = function (el) { setBack(el.dataset.id); };
     A.cvTake = function (el) {
       var c = C(), ok = take(el.dataset.id, c.me);
