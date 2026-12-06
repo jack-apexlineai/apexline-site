@@ -112,7 +112,8 @@
   NB.canWrite = function (c, id) {
     var u = myUser(); if (!u) return false;
     var p = u.perms || {}, own = !!u.owner;
-    if (c === 'overrides' || c === 'xero_owed' || c === 'xero_sales') return false;   // only the server writes the override log and what it reads from Xero
+    if (c === 'overrides' || c === 'xero_owed' || c === 'xero_sales') return false;
+    if (id === '_' && PER.indexOf(c) >= 0) return false;   // a list is never saved as one record   // only the server writes the override log and what it reads from Xero
     if (MONEY_C.indexOf(c) >= 0) return own || !!p.money;
     if (OWNER_PAY.indexOf(c) >= 0) return own;
     if (PAY_C.indexOf(c) >= 0) return own || !!p.pay || !!p.money;
@@ -187,7 +188,8 @@
       return Object.assign(clone(map.fitters[id]), clone(pay[id] || {}));
     }));
     s.settings = withDefaults(set);
-    PER.forEach(function (c) { s[c] = sortList(c, Object.keys(map[c] || {}).map(function (id) { return clone(map[c][id]); })); });
+    /* a list is never a record called _ (left by a device on an older version that kept the list as one object) */
+    PER.forEach(function (c) { s[c] = sortList(c, Object.keys(map[c] || {}).filter(function (id) { return id !== '_'; }).map(function (id) { return clone(map[c][id]); })); });
     Object.keys(map).forEach(function (c) {
       if (c === 'settings' || c === 'settings_money' || c === 'fitters' || c === 'fitter_pay' || PER.indexOf(c) >= 0) return;
       var d = (map[c] || {})._;
@@ -611,6 +613,7 @@
       return;
     }
     if (PER.indexOf(c) >= 0) {
+      if (id === '_') return;   // a list's stray single record (an older device's save): never a second copy in the list
       if (s[c] == null) s[c] = [];
       if (!Array.isArray(s[c])) { NB.fixLists(); if (!Array.isArray(s[c])) { console.error('not a list', c); return; } }   // 5 Dec: "arr.push is not a function" on a devices row
       var arr = s[c], at = -1;

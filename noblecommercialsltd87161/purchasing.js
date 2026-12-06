@@ -29,6 +29,11 @@
   function who() { var u = me(); return (u.first ? u.first + (u.last ? ' ' + u.last : '') : u.name) || 'Office'; }
   function canSee() { var u = me(); return !!(u.owner || (u.perms && u.perms.money) || (!LIVE && !WS.me)); }
   function canEdit() { return canSee() && (!LIVE || !NB.canWrite || NB.canWrite('purchases', 'x')); }
+  /* sending a bill to Xero: See money AND Send to Xero, the same rule the purchasing function checks (purchase_can_send) */
+  function canSend() { return canEdit() && (!WS.can || WS.can('xero')); }
+  /* a send to Xero under way here, or claimed on another device in the last 10 minutes: Undo approval waits for it */
+  var sending = {};
+  function inFlight(p) { return !!(p && (sending[p.id] || (p.xeroClaim && Date.now() - new Date(p.xeroClaim).getTime() < 600000))); }
   function canSettings() { var u = me(); return !!(u.owner || (u.perms && u.perms.users)) && (!LIVE || !NB.canWrite || NB.canWrite('settings', '_')); }
   function list() { return WS.state.purchases || (WS.state.purchases = []); }
   function bills() { return WS.state.bills || (WS.state.bills = []); }
@@ -109,7 +114,7 @@
     }, Promise.resolve()).then(function () {
       if (ids.length) WS.toast(ids.length + (ids.length === 1 ? ' invoice' : ' invoices') + ' in. Reading ' + (ids.length === 1 ? 'it' : 'them') + ' now.', 'ok');
       if (bad.length) WS.toast(bad.join(' '), 'bad');
-      return ids.reduce(function (pr, id) { return pr.then(function () { return O.purRead(id); }); }, Promise.resolve()).then(function () { return ids; });
+      return ids.reduce(function (pr, id) { return pr.then(function () { return O.purRead(id, { queued: true }); }); }, Promise.resolve()).then(function () { return ids; });
     });
   };
 
@@ -135,9 +140,14 @@
       })();
     });
   }
-  O.purRead = function (id) {
+  /* A read only ever fills a purchase that is still waiting for it. Once someone has typed it in (Save for later), approved it
+     or rejected it, a read that lands late changes nothing: in a 50 file upload the last ones wait minutes for their turn. */
+  O.purRead = function (id, opt) {
     var p = get(id); if (!p || !p.file || !p.file.path) return Promise.resolve(false);
-    p.status = 'reading'; p.readFrom = new Date().toISOString();
+    if (opt && opt.queued ? p.status !== 'reading' : (p.status !== 'check' && p.status !== 'reading')) return Promise.resolve(false);
+    var tok = WS.uid('rd');
+    p.status = 'reading'; p.readFrom = new Date().toISOString(); p.readTok = tok;
+    WS.save();
     var path = p.file.path;
     var call = LIVE ? onServer(id, path).then(function (there) {
       if (!there) return { ok: false, reason: 'Not saved to the system yet (no signal?). Press Read again in a minute.' };
@@ -146,8 +156,9 @@
         return r ? r.data : null;
       });
     }) : new Promise(function (ok) { setTimeout(function () { ok({ ok: true, read: demoRead(p), model: 'demo' }); }, 700); });
+    function mine(q) { return q && q.status === 'reading' && q.readTok === tok; }
     return call.then(function (d) {
-      var q = get(id); if (!q) return false;
+      var q = get(id); if (!mine(q)) return false;
       if (d && d.ok && d.read) {
         var f = L.fromRead(d.read);
         ['supplier', 'supplierVat', 'invoiceNo', 'date', 'due', 'net', 'vat', 'total', 'credit', 'docType', 'currency', 'addressedTo', 'lines'].forEach(function (k) { q[k] = f[k]; });
@@ -157,13 +168,13 @@
       } else {
         q.read = { ok: false, at: WS.nowStamp(), error: (d && d.reason) || 'It could not be read: type the figures in.' };
       }
-      q.status = 'check'; delete q.readFrom;
+      q.status = 'check'; delete q.readFrom; delete q.readTok;
       WS.save();
       if (O.screen === 'purchasing' && !document.querySelector('.mask')) O.render();
       return true;
     }, function () {
-      var q = get(id); if (!q) return false;
-      q.status = 'check'; delete q.readFrom;
+      var q = get(id); if (!mine(q)) return false;
+      q.status = 'check'; delete q.readFrom; delete q.readTok;
       q.read = { ok: false, at: WS.nowStamp(), error: 'No signal to read it: press Read again, or type the figures in.' };
       WS.save();
       if (O.screen === 'purchasing' && !document.querySelector('.mask')) O.render();
@@ -363,10 +374,11 @@
       q.supplier = v('puSup').slice(0, 120); q.invoiceNo = v('puNo').slice(0, 60); q.date = L.dateOk(v('puDate')); q.due = L.dateOk(v('puDue'));
       q.net = n('puNet'); q.vat = n('puVat'); q.total = n('puTot'); q.type = v('puTypeSel') || 'Parts'; q.notes = v('puNotes').slice(0, 300);
       q.notDup = !!($('puNotDup') && $('puNotDup').checked);
+      q.vatMix = !!($('puVatMix') && $('puVatMix').checked);
     }
     return q;
   }
-  function keep(p, q) { ['supplier', 'invoiceNo', 'date', 'due', 'net', 'vat', 'total', 'type', 'notes', 'notDup'].forEach(function (k) { p[k] = q[k]; }); }
+  function keep(p, q) { ['supplier', 'invoiceNo', 'date', 'due', 'net', 'vat', 'total', 'type', 'notes', 'notDup', 'vatMix'].forEach(function (k) { p[k] = q[k]; }); }
 
   O.purOpen = function (id) {
     var p = get(id); if (!p) { WS.toast('That purchase invoice is not here any more.', 'bad'); return; }
@@ -389,12 +401,13 @@
         '<label class="f"><span class="lb">Type</span><select class="in" id="puTypeSel">' + O.opts(L.TYPES, p.type || 'Parts') + '</select></label></div>' +
         '<div class="row">' + field('puNet', 'Before VAT £', p.net, 'number', ' step="0.01" inputmode="decimal"') + field('puVat', 'VAT £', p.vat, 'number', ' step="0.01" inputmode="decimal"') + field('puTot', 'Total £', p.total, 'number', ' step="0.01" inputmode="decimal"') + '</div>' +
         '<label class="f"><span class="lb">Notes (optional)</span><input class="in" id="puNotes" value="' + esc(p.notes || '') + '" maxlength="300"></label>' +
-        '<label class="inline" id="puNotDupRow" style="margin-top:8px;' + (dup ? '' : 'display:none') + '"><input type="checkbox" id="puNotDup"' + (p.notDup ? ' checked' : '') + '> I have checked: this is not a duplicate</label>';
+        '<label class="inline" id="puNotDupRow" style="margin-top:8px;' + (dup ? '' : 'display:none') + '"><input type="checkbox" id="puNotDup"' + (p.notDup ? ' checked' : '') + '> I have checked: this is not a duplicate</label>' +
+        '<label class="inline" id="puVatMixRow" style="margin-top:8px;' + (/^(five|part)$/.test(L.vatPart(p)) ? '' : 'display:none') + '"><input type="checkbox" id="puVatMix"' + (p.vatMix ? ' checked' : '') + '> Part of it has 20% VAT and the rest has no VAT (so it goes to Xero as two lines)</label>';
     var cfx = cfg();
     var extra = '';
     if (p.status === 'approved') {
-      if (!p.xeroId && canEdit()) extra += '<button class="btn alt" id="puUndo">Undo approval</button>';
-      if (cfx.xeroBills && !p.xeroId && canEdit() && !(+p.total < 0)) extra += '<button class="btn alt" id="puXero">Send to Xero</button>';
+      if (!p.xeroId && !inFlight(p) && canEdit()) extra += '<button class="btn alt" id="puUndo">Undo approval</button>';
+      if (cfx.xeroBills && !p.xeroId && !inFlight(p) && canSend() && !(+p.total < 0)) extra += '<button class="btn alt" id="puXero">Send to Xero</button>';
       if ((p.lines || []).length && O.goodsIn && !bookedIn(p) && canEdit()) extra += '<button class="btn alt" id="puBook">Book parts in</button>';
       extra += '<button class="btn alt" id="puShowX">What goes to Xero</button>';
     } else if (p.status === 'rejected') {
@@ -416,6 +429,7 @@
       if (box) box.outerHTML = checksHtml(l2);
       var d2 = l2.filter(function (x) { return x.k === 'dup'; })[0];
       var row = $('puNotDupRow'); if (row) row.style.display = d2 ? '' : 'none';
+      var mix = $('puVatMixRow'); if (mix) mix.style.display = /^(five|part)$/.test(L.vatPart(q)) ? '' : 'none';
     }
     ['puSup', 'puNo', 'puDate', 'puDue', 'puNet', 'puVat', 'puTot', 'puNotDup'].forEach(function (k) { var e = $(k); if (e) { e.addEventListener('input', live); e.addEventListener('change', live); } });
     /* net and VAT typed in: the total fills itself if it is empty */
@@ -429,19 +443,20 @@
       if (b.length) { WS.toast(b[0].msg, 'bad'); var el = document.querySelector('[data-pck="' + b[0].k + '"]'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); return; }
       keep(cur, q);
       var sup = (WS.state.suppliers || []).filter(function (s) { return L.supKey(s.name) === L.supKey(cur.supplier); })[0];
-      cur.status = 'approved'; cur.approvedBy = who(); cur.approvedAt = WS.nowStamp(); delete cur.readFrom;
+      cur.status = 'approved'; cur.approvedBy = who(); cur.approvedAt = WS.nowStamp(); delete cur.readFrom; delete cur.readTok;
       var bill = L.billFrom(cur, sup && sup.terms);
       var bl = bills(), at0 = -1; bl.forEach(function (x, k) { if (x && x.id === bill.id) at0 = k; });
       if (at0 >= 0) bl[at0] = bill; else bl.push(bill);
       cur.billId = bill.id;
       WS.save(); O.closeModal(); O.render();
       WS.toast('Approved: ' + cur.supplier + ' ' + cur.invoiceNo + ', ' + WS.money(cur.total) + '. It is on Money, Bills in.', 'ok');
-      if (cfg().xeroBills && !(+cur.total < 0)) O.purXero(cur.id);
+      if (cfg().xeroBills && !(+cur.total < 0)) { if (canSend()) O.purXero(cur.id); else WS.toast('Someone with Send to Xero sends it to Xero.', ''); }
     }
     function on(idb, fn) { var e = $(idb); if (e) e.onclick = fn; }
     on('puSave', function () {
       var cur = get(id); if (!cur) return;
-      keep(cur, fromForm(cur)); if (cur.status === 'reading' && stuck(cur)) cur.status = 'check';
+      keep(cur, fromForm(cur));
+      if (cur.status === 'reading') { cur.status = 'check'; delete cur.readFrom; delete cur.readTok; }   // typed in by a person: a read still to come leaves it alone
       WS.save(); O.closeModal(); O.render();
       WS.toast('Saved. It stays on To check.', 'ok');
     });
@@ -480,9 +495,11 @@
     var cur = get(id); if (!cur) return;
     var b = bills().filter(function (x) { return x && x.id === cur.billId; })[0];
     if (cur.xeroId) { WS.toast('It is in Xero already: change it there.', 'bad'); return; }
+    if (inFlight(cur)) { WS.toast('It is being sent to Xero right now. Wait a minute, then look again.', 'bad'); return; }
     if (b && b.paid) { WS.toast('That bill is marked paid on Bills in, so the approval stays.', 'bad'); return; }
     O.modal('Undo the approval?', '<div class="hint">It goes back on To check and comes off Money, Bills in and the VAT.</div>', 'Undo approval', function () {
       var c2 = get(id); if (!c2) return;
+      if (c2.xeroId || inFlight(c2)) { O.closeModal(); WS.toast(c2.xeroId ? 'It went to Xero meanwhile: change it there.' : 'It is being sent to Xero right now. Wait a minute, then look again.', 'bad'); return; }
       WS.state.bills = bills().filter(function (x) { return !(x && x.id === c2.billId && !x.paid); });
       c2.status = 'check'; c2.undoneBy = who(); c2.undoneAt = WS.nowStamp(); delete c2.billId;
       WS.save(); O.closeModal(); O.render(); WS.toast('Approval undone. It is back on To check.', 'ok');
@@ -524,6 +541,8 @@
     if (!c.xeroBills) { WS.toast('Sending to Xero is off in Purchasing settings.', 'bad'); return Promise.resolve(false); }
     var x = L.xeroBill(cur, { account: c.account, noVatTax: c.noVatTax, status: c.status });
     if (x.error) { cur.xeroError = x.error; WS.save(); WS.toast('Not sent to Xero: ' + x.error, 'bad'); if (O.screen === 'purchasing' && !document.querySelector('.mask')) O.render(); return Promise.resolve(false); }
+    if (sending[id]) return Promise.resolve(false);
+    sending[id] = 1;
     var call = LIVE ? onServer(id, '"status":"approved"').then(function (there) {
       if (!there) return { ok: false, reason: 'The approval has not reached the system yet (no signal?). Press Send to Xero again in a minute.' };
       return NB.sb.functions.invoke('purchasing', { body: { action: 'xero', id: id } }).then(function (r) { if (r && r.error) throw new Error('net'); return r ? r.data : null; });
@@ -533,16 +552,19 @@
       var q = get(id); if (!q) return false;
       if (d && d.ok && d.xeroId) {
         q.xeroId = d.xeroId; q.xeroStatus = d.status || c.status; q.xeroAt = WS.nowStamp(); q.xeroError = ''; q.xeroAttached = !!d.attached;
-        q.xeroNote = d.linked ? 'It was already in Xero (from HubDoc or by hand): linked, not sent again.' : d.attached === false ? 'The invoice file did not attach: Xero needs connecting again once to allow attachments.' : '';
+        q.xeroNote = d.linked ? 'It was already in Xero (from HubDoc or by hand): linked, not sent again.' : d.attached === false ? 'The bill is in Xero but the invoice file did not attach: Xero needs connecting again once to allow attachments (Settings, Xero: Disconnect, then Connect to Xero).' : '';
         WS.save();
         WS.toast(d.linked ? q.supplier + ' ' + q.invoiceNo + ' was already in Xero: linked, not sent twice.' : 'In Xero: ' + q.supplier + ' ' + q.invoiceNo + '.', 'ok');
       } else {
         q.xeroError = (d && d.reason) || 'Xero did not take it.'; WS.save();
         WS.toast('Not sent to Xero: ' + q.xeroError, 'bad');
       }
-      if (O.screen === 'purchasing' && !document.querySelector('.mask')) O.render();
       return !!(d && d.ok);
-    }, function () { WS.toast('No signal to reach Xero. Press Send to Xero again in a minute.', 'bad'); return false; });
+    }, function () { WS.toast('No signal to reach Xero. Press Send to Xero again in a minute.', 'bad'); return false; }).then(function (r) {
+      delete sending[id];
+      if (O.screen === 'purchasing' && !document.querySelector('.mask')) O.render();
+      return r;
+    });
   };
 
   /* ---------------------------------------------------------------- typed in by hand (no file) */

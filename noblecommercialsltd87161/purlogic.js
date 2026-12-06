@@ -125,6 +125,8 @@
       add('sum', money(p.net) + ' plus VAT ' + money(p.vat) + ' is ' + money(r2(+p.net + +p.vat)) + ', but the total says ' + money(p.total) + '.', 1);
     if (has(p.net) && has(p.vat) && Math.abs(+p.vat) > Math.abs(+p.net) * 0.2 + 0.02) add('vatHigh', 'The VAT is more than 20% of the amount before VAT. Check the figures.', 1);
     if (has(p.net) && has(p.total) && ((+p.net < 0) !== (+p.total < 0)) && +p.net !== 0 && +p.total !== 0) add('signs', 'The amount before VAT and the total are not both plus or both minus.', 1);
+    if (has(p.net) && has(p.vat) && +p.net !== 0 && +p.vat !== 0 && ((+p.net < 0) !== (+p.vat < 0))) add('vatSign', 'The VAT is minus but the amount before VAT is plus (or the other way round). Check the figures.', 1);
+    if (L.vatPart(p) === 'part') add('vatMix', 'The VAT is not 20% of the amount before VAT: it may be 5% VAT, or part of it may have no VAT.', 0);
     if (p.docType && p.docType !== 'invoice' && p.docType !== 'credit_note')
       add('notInvoice', 'This looks like a ' + String(p.docType).replace(/_/g, ' ') + ', not an invoice. Reject it unless it really is a bill.', 0);
     if (p.currency && p.currency !== 'GBP') add('currency', 'This invoice is in ' + p.currency + ', not pounds. Put the pound amounts in.', 0);
@@ -195,6 +197,16 @@
      a second line with no VAT for any part of the amount the VAT does not cover (a mixed invoice). The supplier's invoice
      number is the InvoiceNumber (for a bill Xero keeps it as the supplier's number; Reference is for sales only).
      o: { account, noVatTax, status, contactId }. Returns { bill, total } or { error }. */
+  /* how the VAT sits against the amount before VAT: 'none' (no VAT), 'std' (20%), 'five' (5%), 'part' (anything else below 20%) */
+  L.vatPart = function (p) {
+    if (!has(p.net) || !has(p.vat)) return '';
+    var net = Math.abs(r2(p.net)), vat = Math.abs(r2(p.vat));
+    if (vat === 0) return 'none';
+    if (net === 0 || vat > net * 0.2 + 0.02) return '';
+    if (Math.abs(vat - r2(net * 0.2)) <= 0.05) return 'std';
+    if (Math.abs(vat - r2(net * 0.05)) <= 0.02) return 'five';
+    return 'part';
+  };
   L.xeroBill = function (p, o) {
     o = o || {};
     if (!p || p.status !== 'approved') return { error: 'Only an approved purchase invoice goes to Xero.' };
@@ -203,7 +215,10 @@
     if (c.length) return { error: c[0].msg };
     var acc = String(o.account || '300').slice(0, 10), noVat = ['NONE', 'ZERORATEDINPUT', 'EXEMPTINPUT'].indexOf(o.noVatTax) >= 0 ? o.noVatTax : 'NONE';
     var net = r2(p.net), vat = r2(p.vat), words = (txt(p.type) || 'Purchase') + ': ' + txt(p.supplier) + ' invoice ' + txt(p.invoiceNo, 60);
-    var lines = [];
+    var lines = [], vp = L.vatPart(p);
+    if ((vp === 'five' || vp === 'part') && p.vatMix !== true) return { error: vp === 'five'
+      ? 'The VAT is 5% of the amount before VAT. Send to Xero only does 20% VAT and no VAT, so put this one in Xero by hand. If part of it is at 20% and the rest has no VAT, tick that on the invoice and send it again.'
+      : 'The VAT is not 20% of the amount before VAT. If part of it is at 20% and the rest has no VAT, tick that on the invoice and send it again. If it is another rate, put it in Xero by hand.' };
     if (vat === 0) lines.push({ Description: words, Quantity: 1, UnitAmount: net, AccountCode: acc, TaxType: noVat, TaxAmount: 0 });
     else {
       var std = Math.min(net, r2(vat / 0.2)), rest = r2(net - std);
