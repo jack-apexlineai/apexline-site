@@ -200,65 +200,142 @@
 
     /* ---------- additional charges: things in the skip that cost extra (sofas, mattresses, plasterboard), from the partner's
        ticket or typed in from the order or PO number, put on an invoice with one line per item and sent ---------- */
-    var ITEMS = [['Mattress', 35, 20], ['Sofa', 45, 25], ['Fridge or freezer', 50, 30], ['Plasterboard, per bag', 40, 25], ['Tyre', 15, 8], ['Gas bottle', 30, 15]];
-    function price(n) { return ITEMS.filter(function (x) { return x[0] === n; })[0] || [n, 0, 0]; }
+    var ITEMS = [['Sofa', 45, 25, ''], ['Mattress', 35, 20, ''], ['Plasterboard', 40, 25, 'bag'], ['Fridge or freezer', 50, 30, ''], ['Extra tonnage', 150, 85, 'tonne'], ['Wait time', 20, 12, '15 minutes'], ['Exchange', 95, 75, ''], ['Tyre', 15, 8, ''], ['Gas bottle', 30, 15, '']];
+    function price(n) { return ITEMS.filter(function (x) { return x[0] === n; })[0] || [n, 0, 0, '']; }
+    function unitW(l) { return !l.unit ? ' each' : l.unit === '15 minutes' ? ' per 15 minutes' : ' a ' + l.unit; }
     function AC() {
       if (!CS.S.addch) {
         var jobs = CS.S.jobs.filter(function (j) { return j.svc === 'skip' && j.size < 20 && (j.status === 'done' || j.status === 'onhire') && !/card/i.test((CS.cust(j.cust) || {}).terms || ''); }).slice(0, 3);
-        var sets = [[['Mattress', 2], ['Sofa', 1]], [['Plasterboard, per bag', 1]], [['Fridge or freezer', 1], ['Tyre', 2]]];
-        CS.S.addch = jobs.map(function (j, i) { return { id: 'a' + (i + 1), job: j.id, lines: sets[i].map(function (x) { return { n: x[0], q: x[1], each: price(x[0])[1], cost: price(x[0])[2] }; }), from: (CS.sup(j.sup) || {}).name || 'the partner', st: 'open' }; });
+        var sets = [[['Mattress', 2], ['Sofa', 1]], [['Plasterboard', 1]], [['Fridge or freezer', 1], ['Tyre', 2]]];
+        CS.S.addch = jobs.map(function (j, i) { return { id: 'a' + (i + 1), job: j.id, lines: sets[i].map(function (x) { var p = price(x[0]); return { n: x[0], q: x[1], each: p[1], cost: p[2], unit: p[3] }; }), from: (CS.sup(j.sup) || {}).name || 'the partner', st: 'open' }; });
       }
       return CS.S.addch;
     }
     function acTot(a) { return a.lines.reduce(function (t, l) { return t + l.each * l.q; }, 0); }
-    function acWords(a) { return a.lines.map(function (l) { return (l.q > 1 ? l.q + ' x ' : '') + l.n.toLowerCase(); }).join(', '); }
+    function acCost(a) { return a.lines.reduce(function (t, l) { return t + (l.cost || 0) * l.q; }, 0); }
+    function qty(l) { return l.unit === '15 minutes' ? Math.round(l.q * 15) + ' minutes' : l.q + ' ' + l.unit + (l.q === 1 ? '' : 's'); }
+    function lineW(l) { return l.unit ? l.n.toLowerCase() + ', ' + qty(l) : (l.q > 1 ? l.q + ' x ' : '') + l.n.toLowerCase(); }
+    function acWords(a) { return a.lines.map(lineW).join(', '); }
+    function openInv(jid) { return CS.S.invoices.filter(function (i) { return i.status !== 'paid' && i.jobs && i.jobs.indexOf(jid) >= 0 && i.due > 0; })[0] || null; }
     function acCard() {
       var L = AC().filter(function (a) { return a.st === 'open'; }), done = AC().filter(function (a) { return a.st === 'sent'; });
       return card('Additional charges', 'receipt', (L.length ? L.map(function (a) {
         var j = CS.job(a.job) || {}, c = CS.cust(j.cust) || {};
-        return '<div class="fin-row"><span><b>' + h(c.name) + ' · ' + h(a.job) + (j.po ? ' · PO ' + h(j.po) : '') + '</b><small>' + h(CS.cap1(acWords(a))) + (a.typed ? ', added by hand' : ', on ' + h(a.from) + '\'s ticket') + '</small></span><span class="fin-amt">' + money(acTot(a)) + '</span><button class="btn sm pri" data-act="nkAcSend" data-id="' + a.id + '">' + ic('send') + 'Invoice and send</button></div>';
+        return '<div class="fin-row"><span><b>' + h(c.name) + ' · ' + h(a.job) + (j.po ? ' · PO ' + h(j.po) : '') + '</b><small>' + h(CS.cap1(acWords(a))) + (a.typed ? ', added by ' + h(a.from) : ', on ' + h(a.from) + '\'s ticket') + (a.addTo ? ' · goes on ' + h(a.addTo) : '') + '</small></span><span class="fin-amt">' + money(acTot(a)) + '</span><button class="btn sm pri" data-act="nkAcSend" data-id="' + a.id + '">' + ic('send') + 'Invoice and send</button></div>';
       }).join('') : '<p class="fin-l">Nothing waiting. Every extra is on an invoice.</p>') +
         (done.length ? '<p class="fin-sent">' + ic('check') + done.length + ' sent: ' + done.map(function (a) { return h(a.inv); }).join(', ') + '.</p>' : '') +
-        '<div class="fin-acts"><button class="btn sm" data-act="nkAcAdd">' + ic('plus') + 'Add a charge from an order or PO</button></div>', '', '<span class="muted">' + L.length + ' to invoice</span>');
+        '<div class="fin-acts"><button class="btn sm" data-act="nkAcAdd">' + ic('plus') + 'Add a charge</button><button class="btn sm" data-act="nkAcRec">' + ic('checks') + 'Check against partner extras</button></div>', '', '<span class="muted">' + L.length + ' to invoice</span>');
     }
     A.nkAcSend = function (el) {
       var a = AC().filter(function (x) { return x.id === el.dataset.id; })[0]; if (!a || a.st !== 'open') return;
-      var j = CS.job(a.job), c = CS.cust(j.cust), tot = acTot(a), id = CS.nextId('inv', 'INV-');
-      var inv = { id: id, cust: c.id, amount: tot, issued: 0, due: 30, status: 'unpaid', jobs: [j.id], extra: 'Additional items', lines: a.lines.map(function (l) { return [(l.q > 1 ? l.q + ' x ' : '') + l.n + ' in the skip', j.id + (j.po ? ' · PO ' + j.po : '') + ' · ' + money(l.each) + ' each', l.each * l.q]; }) };
-      CS.S.invoices.unshift(inv);
-      var t = CS.newThread({ type: 'customer', id: c.id }, 'email', 'Invoice ' + id + ', additional charges on ' + j.id);
-      CS.addMsg(t, 'out', 'Hi ' + c.first + ',\n\nThe partner found ' + acWords(a) + ' in the skip on ' + j.id + (j.po ? ' (your PO ' + j.po + ')' : '') + ' at ' + CS.jobSite(j).name + '. These cost extra to dispose of, so invoice ' + id + ' for ' + money(tot) + ' + VAT is attached, one line per item.\n\nThanks,\nNicola\nEco-Cycle Waste Management', { by: 'Nicola', att: [{ n: id + '.pdf', t: 'inv', job: id }] });
+      var j = CS.job(a.job), c = CS.cust(j.cust), tot = acTot(a), po = j.po ? ' · PO ' + j.po : '';
+      var nl = a.lines.map(function (l) { return [l.unit ? l.n + ', ' + qty(l) : (l.q > 1 ? l.q + ' x ' : '') + l.n + (l.n === 'Exchange' ? '' : j.svc === 'skip' ? ' in the skip' : ' in the load'), j.id + po + ' · ' + money(l.each) + unitW(l), l.each * l.q]; });
+      var inv = a.addTo ? CS.S.invoices.filter(function (i) { return i.id === a.addTo && i.status !== 'paid'; })[0] : null, added = !!inv;
+      if (inv) {
+        if (!inv.lines) inv.lines = [[inv.extra || (inv.jobs || []).map(function (x) { var jj = CS.job(x); return jj ? CS.jobDesc(jj) : x; }).join(', '), (inv.jobs || []).join(', ') + po, inv.amount]];
+        inv.lines = inv.lines.concat(nl); inv.amount += tot;
+      } else {
+        inv = { id: CS.nextId('inv', 'INV-'), cust: c.id, amount: tot, issued: 0, due: 30, status: 'unpaid', jobs: [j.id], extra: 'Additional charges', lines: nl, po: j.po || '' };
+        CS.S.invoices.unshift(inv);
+      }
+      var t = CS.newThread({ type: 'customer', id: c.id }, 'email', (added ? 'Updated invoice ' : 'Invoice ') + inv.id + ', additional charges on ' + j.id);
+      CS.addMsg(t, 'out', 'Hi ' + c.first + ',\n\n' + (a.typed ? 'On ' : 'The partner\'s ticket for ') + j.id + (j.po ? ' (your PO ' + j.po + ')' : '') + ' at ' + CS.jobSite(j).name + ' ' + (a.typed ? 'there were extras: ' : 'shows ') + acWords(a) + '. ' +
+        (added ? 'I\'ve added them to invoice ' + inv.id + ', now ' + money(inv.amount) + ' + VAT. The updated copy is attached, one line per item.' : 'Invoice ' + inv.id + ' for ' + money(tot) + ' + VAT is attached, one line per item.') + '\n\nThanks,\nNicola\nEco-Cycle Waste Management', { by: 'Nicola', att: [{ n: inv.id + '.pdf', t: 'inv', job: inv.id }] });
       t.done = true; t.unread = false;
-      j.sell += tot; j.cost += a.lines.reduce(function (s2, l) { return s2 + l.cost * l.q; }, 0); CS.jobLog(j, 'Additional charges invoiced, ' + id + ', ' + money(tot));
-      a.st = 'sent'; a.inv = id; CS.feed('Additional charges ' + id + ' sent to ' + c.name + ', ' + money(tot), 'receipt'); CS.saved(8); CS.commit(); UI.render();
-      toast(id + ' sent to ' + h(c.first) + ', ' + money(tot) + ' + VAT, one line per item. It goes to Xero with the rest.', 'send');
+      j.sell += tot; j.cost += acCost(a); CS.jobLog(j, 'Additional charges ' + (added ? 'added to ' : 'invoiced, ') + inv.id + ', ' + money(tot));
+      a.st = 'sent'; a.inv = inv.id; a.sentAt = Date.now(); CS.feed('Additional charges ' + inv.id + ' sent to ' + c.name + ', ' + money(tot), 'receipt'); CS.saved(8); CS.commit(); UI.render();
+      toast((added ? 'Added to ' + inv.id + ' and the updated copy sent to ' : inv.id + ' sent to ') + h(c.first) + ', ' + money(tot) + ' + VAT, one line per item. It goes to Xero with the rest.', 'send');
     };
     var acF = null;
-    function acBody() {
-      var f = acF, j = f.job ? CS.job(f.job) : null, c = j ? CS.cust(j.cust) : null, tot = f.lines.reduce(function (t, l) { return t + l.each * l.q; }, 0);
-      return '<div class="field"><label for="nkAcQ">Order or PO number</label><input id="nkAcQ" value="' + h(f.q) + '" placeholder="For example ECO-29036 or the customer\'s PO" autocomplete="off"></div>' +
-        '<p class="nk-n" id="nkAcJ">' + (j ? ic('check') + '<b>' + h(j.id) + '</b>, ' + h(c.name) + ', ' + h(CS.jobDesc(j)) + ' at ' + h(CS.jobSite(j).name) + (j.po ? ', PO ' + h(j.po) : '') : f.q ? 'No order or PO found yet.' : 'Type the order number or the PO.') + '</p>' +
-        '<div class="field"><label>What was in it</label><div class="chips">' + ITEMS.map(function (x) { return '<button type="button" class="pk' + (f.item === x[0] ? ' on' : '') + '" data-act="nkAcItem" data-v="' + h(x[0]) + '">' + h(x[0]) + ' <i class="muted">' + money(x[1]) + '</i></button>'; }).join('') + '</div></div>' +
-        '<div class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap"><div class="field" style="margin:0;width:90px"><label for="nkAcN">How many</label><input id="nkAcN" inputmode="numeric" value="' + h(f.n) + '"></div><button class="btn" data-act="nkAcLine"' + (f.item ? '' : ' disabled') + '>' + ic('plus') + 'Add line</button></div>' +
-        (f.lines.length ? '<table class="dt" style="margin-top:12px"><tbody>' + f.lines.map(function (l) { return '<tr><td>' + (l.q > 1 ? l.q + ' x ' : '') + h(l.n) + '</td><td class="r">' + money(l.each * l.q) + '</td></tr>'; }).join('') + '<tr><td><b>Total</b></td><td class="r"><b>' + money(tot) + ' + VAT</b></td></tr></tbody></table>' : '');
+    function matches(q) {
+      var t = String(q || '').trim().toLowerCase(); if (t.length < 3) return [];
+      var exact = CS.S.jobs.filter(function (x) { return x.id.toLowerCase() === t || x.id.toLowerCase() === 'eco-' + t || (x.po && String(x.po).toLowerCase() === t); });
+      if (exact.length) return exact;
+      return CS.S.jobs.filter(function (x) { var c = CS.cust(x.cust) || {}, st = CS.jobSite(x); return x.day <= 0 && ((c.name || '').toLowerCase().indexOf(t) >= 0 || (st.name || '').toLowerCase().indexOf(t) >= 0 || (st.pc || '').toLowerCase().replace(/\s/g, '').indexOf(t.replace(/\s/g, '')) >= 0 || (x.po && String(x.po).toLowerCase().indexOf(t) >= 0) || x.id.toLowerCase().indexOf(t) >= 0); })
+        .sort(function (a, b) { return b.day - a.day; }).slice(0, 6);
     }
-    function acFoot() { return '<span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="nkAcSave"' + (acF.job && acF.lines.length ? '' : ' disabled') + '>' + ic('check') + 'Add to the list</button>'; }
-    function acFind(q) { var t = String(q || '').trim().toLowerCase(); if (t.length < 3) return null; var j = CS.S.jobs.filter(function (x) { return x.id.toLowerCase() === t || (x.po && String(x.po).toLowerCase() === t); })[0]; return j ? j.id : null; }
-    A.nkAcAdd = function () { acF = { q: '', job: null, item: '', n: '1', lines: [] }; modal('Add a charge', acBody(), acFoot()); var i = document.getElementById('nkAcQ'); if (i) i.focus(); };
-    A.nkAcItem = function (el) { acF.item = el.dataset.v; redraw(acBody(), acFoot()); };
-    A.nkAcLine = function () { var x = price(acF.item), q = Math.max(1, parseInt(acF.n, 10) || 1); acF.lines.push({ n: x[0], q: q, each: x[1], cost: x[2] }); acF.item = ''; acF.n = '1'; redraw(acBody(), acFoot()); };
-    A.nkAcSave = function () {
-      if (!acF || !acF.job || !acF.lines.length) return; var j = CS.job(acF.job);
-      AC().unshift({ id: 'a' + Date.now().toString(36), job: j.id, lines: acF.lines, from: 'Nicola', typed: true, st: 'open' });
-      acF = null; CS.commit(); A.close(); UI.render(); toast('Added. Press Invoice and send when you are ready.', 'check');
+    function jobLine(j) { var c = CS.cust(j.cust) || {}; return '<b>' + h(j.id) + '</b>, ' + h(c.name) + ', ' + h(CS.jobDesc(j)) + ' at ' + h(CS.jobSite(j).name) + (j.po ? ', PO ' + h(j.po) : '') + ', ' + h(CS.fmtDay(j.day)); }
+    function acFound() {
+      var f = acF, j = f.job ? CS.job(f.job) : null;
+      if (j) return '<p class="nk-n">' + ic('check') + jobLine(j) + ' <button class="btn sm ghost" data-act="nkAcPick" data-id="">Change</button></p>';
+      var M = matches(f.q);
+      if (!f.q) return '<p class="nk-n muted">Type the order number, the PO, the customer or the site.</p>';
+      if (!M.length) return '<p class="nk-n">Nothing found for that yet.</p>';
+      return '<div class="nk-pick">' + M.map(function (x) { return '<button class="nk-pj" data-act="nkAcPick" data-id="' + h(x.id) + '">' + jobLine(x) + '</button>'; }).join('') + '</div>';
+    }
+    function acBody() {
+      var f = acF, j = f.job ? CS.job(f.job) : null, tot = f.lines.reduce(function (t, l) { return t + l.each * l.q; }, 0), oi = j ? openInv(j.id) : null, it = f.item ? price(f.item) : null;
+      return '<div class="field"><label for="nkAcQ">Find the order</label><input id="nkAcQ" value="' + h(f.q) + '" placeholder="ECO-29036, a PO, Thornfield, or the site" autocomplete="off"></div><div id="nkAcJ">' + acFound() + '</div>' +
+        '<div class="field"><label>Add a line</label><div class="chips">' + ITEMS.map(function (x) { return '<button type="button" class="pk' + (f.item === x[0] ? ' on' : '') + '" data-act="nkAcItem" data-v="' + h(x[0]) + '">' + h(x[0]) + '</button>'; }).join('') + '<button type="button" class="pk' + (f.item === '__other' ? ' on' : '') + '" data-act="nkAcItem" data-v="__other">' + ic('pencil') + 'Other</button></div></div>' +
+        (f.item ? '<div class="row nk-lf">' + (f.item === '__other' ? '<div class="field"><label for="nkAcO">What it is</label><input id="nkAcO" value="' + h(f.other || '') + '" placeholder="Carpet, 3 rolls"></div>' : '') +
+          '<div class="field nk-sm"><label for="nkAcN">' + (it && it[3] === 'tonne' ? 'Tonnes' : it && it[3] === '15 minutes' ? 'Lots of 15 min' : it && it[3] === 'bag' ? 'Bags' : 'How many') + '</label><input id="nkAcN" inputmode="decimal" value="' + h(f.n) + '"></div>' +
+          '<div class="field nk-sm"><label for="nkAcP">Price, £' + h(unitW({ unit: it ? it[3] : '' })) + '</label><input id="nkAcP" inputmode="decimal" value="' + h(f.p != null ? f.p : it ? it[1] : '') + '"></div>' +
+          '<button class="btn" data-act="nkAcLine">' + ic('plus') + 'Add line</button></div>' : '') +
+        (f.lines.length ? '<table class="dt" style="margin-top:12px"><tbody>' + f.lines.map(function (l, i) { return '<tr><td>' + h(CS.cap1(lineW(l))) + ' <small class="muted">' + money(l.each) + unitW(l) + '</small></td><td class="r">' + money(l.each * l.q) + '</td><td class="r"><button class="iconbtn" data-act="nkAcDel" data-i="' + i + '" aria-label="Remove">' + ic('x') + '</button></td></tr>'; }).join('') + '<tr><td><b>Total</b></td><td class="r"><b>' + money(tot) + ' + VAT</b></td><td></td></tr></tbody></table>' : '') +
+        (j && oi ? '<div class="field" style="margin-top:12px"><label>Invoice</label><div class="chips"><button type="button" class="pk' + (!f.addTo ? ' on' : '') + '" data-act="nkAcInv" data-v="">New invoice</button><button type="button" class="pk' + (f.addTo === oi.id ? ' on' : '') + '" data-act="nkAcInv" data-v="' + h(oi.id) + '">Add to ' + h(oi.id) + ' (' + money(oi.amount) + ', not due yet)</button></div></div>' : j ? '<small class="muted">A new invoice, linked to ' + h(j.id) + (j.po ? ' and PO ' + h(j.po) : '') + '.</small>' : '');
+    }
+    function acFoot() { return '<span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn" data-act="nkAcSave"' + (acF.job && acF.lines.length ? '' : ' disabled') + '>' + ic('check') + 'Save for later</button><button class="btn pri" data-act="nkAcSave" data-go="1"' + (acF.job && acF.lines.length ? '' : ' disabled') + '>' + ic('send') + 'Raise and send</button>'; }
+    function acRedraw(focus) { var a2 = document.activeElement, id = a2 && a2.id, pos = a2 && a2.selectionStart; redraw(acBody(), acFoot()); var el = document.getElementById(focus || id); if (el) { el.focus(); try { if (pos != null) el.setSelectionRange(pos, pos); } catch (e) {} } }
+    A.nkAcAdd = function (el) { var jid = el && el.dataset && el.dataset.job; acF = { q: jid || '', job: jid || null, item: '', n: '1', p: null, lines: [], addTo: null }; modal('Add a charge', acBody(), acFoot()); var i = document.getElementById(jid ? 'nkAcQ' : 'nkAcQ'); if (i && !jid) i.focus(); };
+    A.nkAcPick = function (el) { acF.job = el.dataset.id || null; if (!acF.job) { acF.q = ''; acF.addTo = null; } else acF.q = acF.job; acRedraw(acF.job ? null : 'nkAcQ'); };
+    A.nkAcItem = function (el) { acF.item = el.dataset.v; acF.p = null; acF.other = ''; acF.n = '1'; redraw(acBody(), acFoot()); var f = document.getElementById(acF.item === '__other' ? 'nkAcO' : 'nkAcN'); if (f) { f.focus(); if (f.select) f.select(); } };
+    A.nkAcInv = function (el) { acF.addTo = el.dataset.v || null; acRedraw(); };
+    A.nkAcDel = function (el) { acF.lines.splice(+el.dataset.i, 1); acRedraw(); };
+    A.nkAcLine = function () {
+      var oth = acF.item === '__other', x = oth ? [(acF.other || '').trim(), 0, 0, ''] : price(acF.item), q = parseFloat(String(acF.n).replace(/[^\d.]/g, '')) || 0, p = parseFloat(String(acF.p != null ? acF.p : x[1]).replace(/[^\d.]/g, ''));
+      if (oth && !x[0]) { toast('Say what it is', 'alert'); return; } if (!(q > 0)) { toast('How many?', 'alert'); return; } if (!(p > 0)) { toast('Put the price in', 'alert'); return; }
+      acF.lines.push({ n: CS.cap1(x[0]), q: Math.round(q * 100) / 100, each: Math.round(p * 100) / 100, cost: oth ? 0 : Math.round(x[2] * p / (x[1] || p) * 100) / 100, unit: x[3] }); acF.item = ''; acF.n = '1'; acF.p = null; acF.other = ''; redraw(acBody(), acFoot());
     };
+    A.nkAcSave = function (el) {
+      if (!acF || !acF.job || !acF.lines.length) return; var j = CS.job(acF.job), go = el && el.dataset && el.dataset.go;
+      var a = { id: 'a' + Date.now().toString(36), job: j.id, lines: acF.lines, from: window.ECOSTAFF ? window.ECOSTAFF.first() : 'Nicola', typed: true, st: 'open', addTo: acF.addTo || null };
+      AC().unshift(a); CS.jobLog(j, 'Additional charge added: ' + acWords(a)); acF = null; CS.commit(); A.close();
+      if (go) A.nkAcSend({ dataset: { id: a.id } }); else { UI.render(); toast('Saved. Press Invoice and send when you are ready.', 'check'); }
+    };
+    /* reconciling: every extra a partner charged us, and whether it went on to the customer */
+    function recRows() {
+      var R = [];
+      AC().filter(function (a) { return !a.typed; }).forEach(function (a) { R.push({ job: a.job, what: CS.cap1(acWords(a)), from: a.from, cost: acCost(a), sell: acTot(a), st: a.st === 'sent' ? 'charged' : 'waiting', inv: a.inv, id: a.id, k: 'ac' }); });
+      (CS.S.leaks || []).forEach(function (l) { var j = CS.job(l.job); if (!j) return; R.push({ job: l.job, what: l.type, from: (CS.sup(j.sup) || {}).name, cost: l.cost, sell: l.recharge, st: l.status === 'recharged' ? 'charged' : l.status === 'absorbed' ? 'absorbed' : 'missed', id: l.id, k: 'lk', note: l.note }); });
+      return R;
+    }
+    A.nkAcRec = function () {
+      var R = recRows(), sum = function (st, k) { return R.filter(function (r) { return !st || r.st === st; }).reduce(function (a, r) { return a + r[k]; }, 0); };
+      var miss = R.filter(function (r) { return r.st === 'missed'; }), wait = R.filter(function (r) { return r.st === 'waiting'; });
+      var lab = { charged: ['ok', 'Charged on'], waiting: ['amber', 'Ready to invoice'], missed: ['bad', 'Not charged on'], absorbed: ['', 'We paid it'] };
+      modal('Partner extras against what we charged', '<div class="rl-pp nk-rs"><span><small>Partners charged us</small><b>' + money(sum(null, 'cost')) + '</b><small>' + R.length + ' extras</small></span><span><small>Charged on to customers</small><b>' + money(sum('charged', 'sell')) + '</b><small>' + R.filter(function (r) { return r.st === 'charged'; }).length + ' done</small></span><span><small>Ready to invoice</small><b>' + money(sum('waiting', 'sell')) + '</b><small>' + wait.length + ' in the list</small></span><span class="' + (miss.length ? 'bad' : '') + '"><small>Not charged on yet</small><b>' + money(sum('missed', 'sell')) + '</b><small>' + miss.length + ' found</small></span></div>' +
+        '<div class="rl-tw"><table class="rl-t"><thead><tr><th>Order</th><th>Extra</th><th>Partner</th><th class="r">They charged</th><th class="r">We charge</th><th>Status</th><th></th></tr></thead><tbody>' + R.map(function (r) {
+          var c = CS.cust((CS.job(r.job) || {}).cust) || {};
+          return '<tr><td><b>' + h(r.job) + '</b><small class="muted"> ' + h(c.name || '') + '</small></td><td>' + h(r.what) + (r.note ? '<small class="muted"> ' + h(r.note.split('. ')[0]) + '</small>' : '') + '</td><td>' + h(r.from || '') + '</td><td class="r">' + money(r.cost) + '</td><td class="r">' + money(r.sell) + '</td><td><span class="tag ' + lab[r.st][0] + '">' + lab[r.st][1] + (r.inv ? ', ' + h(r.inv) : '') + '</span></td><td class="r">' +
+            (r.st === 'missed' ? '<button class="btn sm pri" data-act="nkAcLeak" data-id="' + h(r.id) + '">Charge it</button>' : r.st === 'waiting' ? '<button class="btn sm" data-act="nkAcSendR" data-id="' + h(r.id) + '">Invoice and send</button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div><small class="muted">From every partner bill and ticket this month, matched to the order. Anything not charged on shows here, so nothing is missed.</small>',
+        '<span class="sp"></span><button class="btn" data-act="close">Close</button>' + (miss.length ? '<button class="btn pri" data-act="nkAcLeakAll">' + ic('send') + 'Charge all ' + miss.length + ' on</button>' : ''), true);
+    };
+    A.nkAcLeak = function (el) { var inv = CS.recharge(el.dataset.id); CS.commit(); A.nkAcRec(); toast('Charged on' + (inv ? ', on ' + h(inv.id) : '') + '. The customer has a message with the reason.', 'check'); };
+    A.nkAcLeakAll = function () { var n = 0; recRows().filter(function (r) { return r.st === 'missed'; }).forEach(function (r) { if (CS.recharge(r.id)) n++; }); CS.commit(); A.nkAcRec(); toast(n + ' extras charged on. Each customer has a message with the reason.', 'check'); };
+    A.nkAcSendR = function (el) { A.close(); A.nkAcSend(el); };
     document.addEventListener('input', function (e) {
       if (!acF) return;
-      if (e.target.id === 'nkAcQ') { acF.q = e.target.value; var was = acF.job; acF.job = acFind(acF.q); if (was !== acF.job) { var pj = document.getElementById('nkAcJ'); if (pj) { var tmp = document.createElement('div'); tmp.innerHTML = acBody(); pj.innerHTML = tmp.querySelector('#nkAcJ').innerHTML; } var ft = document.querySelector('#layer .modal.nk .mft'); if (ft) ft.innerHTML = acFoot(); } }
+      if (e.target.id === 'nkAcQ') { acF.q = e.target.value; var ex = matches(acF.q); acF.job = ex.length === 1 && (ex[0].id.toLowerCase() === acF.q.trim().toLowerCase() || (ex[0].po && String(ex[0].po).toLowerCase() === acF.q.trim().toLowerCase())) ? ex[0].id : null; var pj = document.getElementById('nkAcJ'); if (pj) pj.innerHTML = acFound(); var ft = document.querySelector('#layer .modal.nk .mft'); if (ft) ft.innerHTML = acFoot(); }
       if (e.target.id === 'nkAcN') acF.n = e.target.value;
+      if (e.target.id === 'nkAcP') acF.p = e.target.value;
+      if (e.target.id === 'nkAcO') acF.other = e.target.value;
     });
+    document.addEventListener('keydown', function (e) { if (acF && e.key === 'Enter' && /^nkAc[NPO]$/.test(e.target.id || '')) { e.preventDefault(); A.nkAcLine(); } });
+    /* every order shows its extras */
+    var oj = A.openJob;
+    A.openJob = function (el) {
+      var out = oj.apply(this, arguments), id = el && el.dataset && el.dataset.id, d = document.querySelector('#layer .drawer .dbd'); if (!d || !id || d.querySelector('.nk-oj')) return out;
+      var L = AC().filter(function (a) { return a.job === id; }), K = (CS.S.leaks || []).filter(function (l) { return l.job === id; }), me = window.ECOSTAFF ? window.ECOSTAFF.as() : 'ben';
+      if (!L.length && !K.length && me !== 'nicola') return out;
+      d.insertAdjacentHTML('beforeend', '<div class="sec nk-oj"><h3>' + ic('receipt') + 'Additional charges</h3>' + (L.length || K.length ? L.map(function (a) { return '<div class="fin-row"><span><b>' + h(CS.cap1(acWords(a))) + '</b><small>' + (a.st === 'sent' ? 'Invoiced on ' + h(a.inv) : 'With Nicola to invoice') + '</small></span><span class="fin-amt">' + money(acTot(a)) + '</span></div>'; }).join('') +
+        K.map(function (l) { return '<div class="fin-row"><span><b>' + h(l.type) + '</b><small>' + (l.status === 'recharged' ? 'Charged on' : l.status === 'absorbed' ? 'We paid it' : 'On the partner\'s bill, not charged on yet') + '</small></span><span class="fin-amt">' + money(l.recharge) + '</span></div>'; }).join('') : '<p class="muted">None on this order.</p>') +
+        (me === 'nicola' ? '<button class="btn sm" data-act="nkAcAddJ" data-job="' + h(id) + '">' + ic('plus') + 'Add a charge</button>' : '') + '</div>');
+      return out;
+    };
+    A.nkAcAddJ = function (el) { A.close(); A.nkAcAdd(el); };
 
-    window.ECONICOLA = { acCard: acCard, payCard: payCard, stmtCard: stmtCard, billsLine: billsLine, recBtn: function () { return '<button class="btn sm" data-act="nkRec">' + ic('check') + 'Match the bank' + (F().rec ? ', done ' + h(F().rec) : '') + '</button>'; }, hr: HR, open: open };
+    window.ECONICOLA = { words: acWords, acCard: acCard, payCard: payCard, stmtCard: stmtCard, billsLine: billsLine, recBtn: function () { return '<button class="btn sm" data-act="nkRec">' + ic('check') + 'Match the bank' + (F().rec ? ', done ' + h(F().rec) : '') + '</button>'; }, hr: HR, open: open };
     if (UI.ui.view === 'home') UI.render();
   }
   start(0);

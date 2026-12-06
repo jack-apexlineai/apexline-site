@@ -89,7 +89,7 @@
   function supName(s, id) { var x = (s.suppliers || []).filter(function (q) { return q.id === id; })[0]; return x ? x.name : 'supplier'; }
 
   var CLK = (window.ECOCLOCK && window.ECOCLOCK.shift) || 0;
-  var DV = '20261213';
+  var DV = '20261215';
   CS.load = function () {
     var s = null;
     try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }

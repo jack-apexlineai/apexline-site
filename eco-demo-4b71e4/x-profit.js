@@ -131,7 +131,7 @@
       perDay: ['Profit a working day', function (r) { return money(r.perDay); }]
     };
     var DEF = { ben: ['rev', 'profit', 'orders'], tyler: ['rev', 'profit', 'conv'], sam: ['rev', 'profit', 'comm'], ellie: ['rev', 'profit', 'msgs'], jess: ['msgs', 'reply'] };
-    var EXTRA = { ben: { won: 9, conv: 64, reply: 11, msgs: 41, cash: 0 }, tyler: { won: 14, conv: 58, reply: 6, msgs: 128, cash: 0 }, sam: { won: 11, conv: 52, reply: 8, msgs: 112, cash: 0 }, ellie: { won: 6, conv: 47, reply: 4, msgs: 236, cash: 0 }, jess: { won: 0, conv: 0, reply: 9, msgs: 88, cash: 148200 } };
+    var EXTRA = { ben: { won: 9, conv: 64, reply: 11, msgs: 41, cash: 0 }, tyler: { won: 14, conv: 58, reply: 6, msgs: 128, cash: 0 }, sam: { won: 11, conv: 52, reply: 8, msgs: 112, cash: 0 }, ellie: { won: 6, conv: 46, reply: 4, msgs: 236, cash: 0 }, jess: { won: 0, conv: 0, reply: 9, msgs: 88, cash: 148200 } };
     function myStats(id) { var s = CS.S.teamStats = CS.S.teamStats || {}; if (!s[id]) s[id] = DEF[id].slice(); return s[id]; }
     UI.V.team = function () {
       var F = figures(ui.pfPer || 'month'), by = {}; F.list.forEach(function (r) { by[r.p.id] = r; }); by.jess = F.jess; F.jess.profit = -F.jess.wage; F.jess.perDay = F.jess.profit / F.days;

@@ -90,13 +90,19 @@
       PR8: [53.63, -3.01], PR9: [53.66, -2.98], SE16: [51.495, -0.05], LS25: [53.78, -1.36], L37: [53.565, -3.06], M50: [53.47, -2.29], L23: [53.485, -3.02], L3: [53.41, -2.99] };
     var TOWN = { Warrington: [53.39, -2.59], 'Stoke-on-Trent': [53.00, -2.18], Norwich: [52.63, 1.30], Wigan: [53.55, -2.63], Manchester: [53.48, -2.24], Preston: [53.76, -2.70], Wolverhampton: [52.59, -2.13],
       Buxton: [53.26, -1.91], Barking: [51.54, 0.08], Croydon: [51.37, -0.10], Walsall: [52.59, -1.98], Oldham: [53.54, -2.12], Bootle: [53.45, -2.99], Leeds: [53.80, -1.55], Wakefield: [53.68, -1.50], 'St Helens': [53.45, -2.74], Runcorn: [53.34, -2.73] };
-    function where(j) {
-      var pc = String(CS.jobSite(j).pc || '').toUpperCase(), o = OUT[pc.split(' ')[0]] || [53.2, -1.9], k = X2.hash ? X2.hash(pc + j.id) : 0;
-      return [o[0] + ((k % 17) - 8) * 0.0022, o[1] + ((Math.floor(k / 17) % 17) - 8) * 0.0035];
+    function where(j, wide) {
+      var pc = String(CS.jobSite(j).pc || '').toUpperCase(), o = OUT[pc.split(' ')[0]] || [53.2, -1.9], k = X2.hash ? X2.hash(pc + j.id) : 0, f = wide ? 9 : 1;   /* the network's other sites spread round the area */
+      return [o[0] + ((k % 17) - 8) * 0.0022 * f, o[1] + ((Math.floor(k / 17) % 17) - 8) * 0.0035 * f];
     }
     var COL = { 0: '#F59E0B', 1: '#5B3FB0', 2: '#009EE2', 3: '#16A34A' };
     function boardData() {
       var moves = X2.movesOn(0).map(function (m) { var tk = X2.track(m.j, 0, m.what); return { m: m, j: m.j, tk: tk, st: tk[2] }; });
+      /* Ben sees the whole network today at real volume (v3.js today's orders) */
+      var osB = [];
+      if (window.ECOSTAFF && window.ECOSTAFF.as() === 'ben' && window.ECOV3) window.ECOV3.all().forEach(function (o) {
+        if (o.today && o.off === 0) { var tk = X2.track(o, 0, 'Delivery'); moves.push({ m: { what: 'Delivery' }, j: o, tk: tk, st: tk[2], bulk: 1 }); return; }
+        if (o.src === 'h' && o.off <= 0 && o.off > -14 && /^(skip|welfare|toilet|container)$/.test(o.svc) && osB.length < 160) osB.push(o);
+      });
       var os = X2.onSite(), now = new Date(), hr = now.getHours() + now.getMinutes() / 60;
       var looks = [];
       moves.forEach(function (x) { if (x.st === 0) looks.push({ ic: 'clock', t: x.j.id + ' waiting on ' + CS.sup(x.j.sup).name + ' to confirm', s: x.m.what + ' today, ' + X2.eta(x.j) + ', ' + CS.cust(x.j.cust).name, id: x.j.id, b: 'Chase' }); });
@@ -104,7 +110,7 @@
       CS.S.jobs.filter(function (j) { return j.wtn === 'missing'; }).forEach(function (j) { looks.push({ ic: 'certificate', t: 'Transfer note not back for ' + j.id, s: CS.sup(j.sup).name + ', ' + CS.jobDesc(j), id: j.id, b: 'Chase' }); });
       CS.S.invoices.filter(function (i) { return i.status !== 'paid' && i.due < -14; }).forEach(function (i) { looks.push({ ic: 'pound', t: i.id + ' is ' + (-i.due) + ' days late', s: CS.cust(i.cust).name + ', ' + money(i.amount), inv: i.id, b: 'Credit' }); });
       var marg = moves.filter(function (x) { return x.m.what === 'Delivery'; }).reduce(function (a, x) { return a + (x.j.sell - x.j.cost); }, 0);
-      return { moves: moves, os: os, looks: looks, marg: marg, hr: hr,
+      return { moves: moves, os: os, osB: osB, looks: looks, marg: marg, hr: hr,
         n: { all: moves.length, done: moves.filter(function (x) { return x.st === 3; }).length, way: moves.filter(function (x) { return x.st === 2; }).length, wait: moves.filter(function (x) { return x.st === 0; }).length,
              skips: os.length, due: os.filter(function (x) { return x.due; }).length, parts: Object.keys(moves.reduce(function (a, x) { a[x.j.sup] = 1; return a; }, {})).length } };
     }
@@ -140,8 +146,9 @@
         window.L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, attribution: 'Tiles &copy; Esri' }).addTo(MAP);
         Object.keys(TOWN).forEach(function (t) { window.L.circleMarker(TOWN[t], { radius: 4, color: '#9CA3AF', weight: 1, fillColor: '#D1D5DB', fillOpacity: 1 }).bindTooltip('Partner depot, ' + t).addTo(MAP); });
         D.os.forEach(function (x) { var p = where(x.j); window.L.marker(p, { icon: window.L.divIcon({ className: 'eb-sq' + (x.due ? ' due' : ''), iconSize: [12, 12] }) }).bindTooltip(h(CS.jobDesc(x.j) + ', ' + CS.cust(x.j.cust).name + ', day ' + x.on + ' of ' + x.period)).on('click', function () { A.openJob({ dataset: { id: x.j.id } }); }).addTo(MAP); });
-        D.moves.forEach(function (x) { var p = where(x.j); window.L.marker(p, { icon: window.L.divIcon({ className: 'eb-pin s' + x.st, html: '<i style="background:' + COL[x.st] + '"></i>', iconSize: [18, 18] }) }).bindTooltip(h(x.j.id + ', ' + CS.jobDesc(x.j) + ', ' + x.tk[0] + ', ' + X2.eta(x.j))).on('click', function () { A.openJob({ dataset: { id: x.j.id } }); }).addTo(MAP); });
-        var pts = D.moves.map(function (x) { return where(x.j); }).concat(D.os.map(function (x) { return where(x.j); }));
+        (D.osB || []).forEach(function (o) { window.L.marker(where(o, 1), { icon: window.L.divIcon({ className: 'eb-sq', iconSize: [9, 9] }) }).bindTooltip(h(CS.jobDesc(o) + ', ' + CS.cust(o.cust).name + ', out since ' + CS.fmtDay(o.off))).on('click', function () { A.ordOpen({ dataset: { id: o.id } }); }).addTo(MAP); });
+        D.moves.forEach(function (x) { var p = where(x.j, x.bulk); window.L.marker(p, { icon: window.L.divIcon({ className: 'eb-pin s' + x.st, html: '<i style="background:' + COL[x.st] + '"></i>', iconSize: [18, 18] }) }).bindTooltip(h(x.j.id + ', ' + CS.jobDesc(x.j) + ', ' + x.tk[0] + ', ' + X2.eta(x.j))).on('click', function () { if (x.bulk) A.ordOpen({ dataset: { id: x.j.id } }); else A.openJob({ dataset: { id: x.j.id } }); }).addTo(MAP); });
+        var pts = D.moves.map(function (x) { return where(x.j, x.bulk); }).concat(D.os.map(function (x) { return where(x.j); }));
         setTimeout(function () { try { MAP.invalidateSize(); if (pts.length) MAP.fitBounds(pts, { padding: [40, 40], maxZoom: 8 }); } catch (e) {} }, 60);
       } catch (e) { svgMap(el, D); }
     }
@@ -151,7 +158,8 @@
       var o = '<svg viewBox="0 0 600 460" class="eb-svg"><rect width="600" height="460" rx="12" fill="var(--sunk)"/>';
       Object.keys(TOWN).forEach(function (t) { o += '<circle cx="' + X(TOWN[t][1]) + '" cy="' + Y(TOWN[t][0]) + '" r="3" fill="#C4C4CC"/><text x="' + (+X(TOWN[t][1]) + 6) + '" y="' + (+Y(TOWN[t][0]) + 4) + '" font-size="10" fill="#9CA3AF">' + t + '</text>'; });
       D.os.forEach(function (x) { var p = where(x.j); o += '<rect x="' + (X(p[1]) - 5) + '" y="' + (Y(p[0]) - 5) + '" width="10" height="10" rx="2" fill="' + (x.due ? '#DC2626' : '#6B7280') + '"/>'; });
-      D.moves.forEach(function (x) { var p = where(x.j); o += '<circle cx="' + X(p[1]) + '" cy="' + Y(p[0]) + '" r="7" fill="' + COL[x.st] + '" stroke="#fff" stroke-width="2"/>'; });
+      (D.osB || []).forEach(function (q) { var p = where(q, 1); o += '<rect x="' + (X(p[1]) - 4) + '" y="' + (Y(p[0]) - 4) + '" width="8" height="8" rx="2" fill="#6B7280"/>'; });
+      D.moves.forEach(function (x) { var p = where(x.j, x.bulk); o += '<circle cx="' + X(p[1]) + '" cy="' + Y(p[0]) + '" r="7" fill="' + COL[x.st] + '" stroke="#fff" stroke-width="2"/>'; });
       el.innerHTML = o + '</svg>';
     }
     if (window.MutationObserver) new MutationObserver(function () { if (ui.view === 'board') drawMap(); }).observe(document.getElementById('view'), { childList: true });

@@ -96,7 +96,14 @@
     { id: 'c9', limit: 0, name: 'Halden Construction', contact: 'Matt Ellison', first: 'Matt', phone: '07700 900294', email: 'matt@haldenconstruction.co.uk', type: 'General builder', terms: 'Card on order', owner: 'sam',
       sites: [{ name: 'Salford Quays refurb', pc: 'M50 3AZ' }] },
     { id: 'c10', limit: 20000, name: 'Marsh Lane Builders', contact: 'Chris Hughes', first: 'Chris', phone: '07700 900298', email: 'chris@marshlanebuilders.co.uk', type: 'General builder', terms: '30 day account', owner: 'sam',
-      sites: [{ name: 'Crosby terrace', pc: 'L23 5SE' }] }
+      sites: [{ name: 'Crosby terrace', pc: 'L23 5SE' }] },
+    /* gone quiet: used to order every month, nothing in over 30 days (v3.js QUIETW) */
+    { id: 'c11', limit: 15000, name: 'Seaforth Scaffolding', contact: 'Dean Price', first: 'Dean', phone: '07700 900311', email: 'dean@seaforthscaffolding.co.uk', type: 'Scaffolding', terms: '30 day account', owner: 'tyler',
+      sites: [{ name: 'Crosby yard', pc: 'L23 0RQ' }] },
+    { id: 'c12', limit: 10000, name: 'Ainsdale Driveways', contact: 'Megan Lloyd', first: 'Megan', phone: '07700 900322', email: 'megan@ainsdaledriveways.co.uk', type: 'Driveways', terms: '30 day account', owner: 'tyler',
+      sites: [{ name: 'Ainsdale depot', pc: 'PR8 3LT' }] },
+    { id: 'c13', limit: 8000, name: 'Birkdale Joinery', contact: 'Rob Kenyon', first: 'Rob', phone: '07700 900333', email: 'rob@birkdalejoinery.co.uk', type: 'Joinery', terms: '30 day account', owner: 'sam',
+      sites: [{ name: 'Birkdale workshop', pc: 'PR8 4AB' }] }
   ];
 
   function job(id, cust, site, svc, size, qty, sup, cost, sell, status, day, wtn, extra) {

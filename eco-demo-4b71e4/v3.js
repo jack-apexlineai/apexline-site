@@ -31,10 +31,12 @@
   var SIZEW = [[8, 40], [12, 20], [6, 15], [4, 8], [16, 7], [20, 6], [14, 4]];
   var DAYW = [0, 1.25, 1.1, 1, 1, 0.8, 0.15];
   var HIRE = { skip: 1, welfare: 1, toilet: 1, container: 1, fencing: 1, plant: 1 }, WASTE = { skip: 1, grab: 1, muck: 1 };
-  function makeOrder(r, mi) {
+  /* customers who used to order and have gone quiet: [id, orders a month, last month they ordered, counted back from this one] */
+  var QUIETW = [['c11', 4, 2], ['c12', 3, 3], ['c13', 3, 2]];
+  function makeOrder(r, mi, forced) {
     var pool = CUSTW.filter(function (c) { return c[2] <= mi && CS.cust(c[0]); }).map(function (c) { return [c[0], c[1]]; });
     for (var t = 0; t < 6; t++) {
-      var cid = pick(r, pool), c = CS.cust(cid), site = Math.floor(r() * c.sites.length), svc = t < 4 ? pick(r, SVCW) : 'skip';
+      var cid = forced || pick(r, pool), c = CS.cust(cid), site = Math.floor(r() * c.sites.length), svc = forced ? 'skip' : t < 4 ? pick(r, SVCW) : 'skip';
       var o = { src: 'h', cust: cid, site: site, svc: svc, qty: 1, status: 'done', owner: c.owner || 'ben' };
       if (svc === 'skip') o.size = pick(r, SIZEW);
       if (svc === 'grab' || svc === 'muck') o.qty = 1 + Math.floor(r() * 3);
@@ -54,9 +56,10 @@
     return null;
   }
   var cache = null;
+  var BULKN = 36, BULKX = ['c1', 'c6', 'c10', 'c11', 'c12', 'c13'];
   function hist() {
     var s = S(); if (cache && cache.key === s.seededDay) return cache.list;
-    var N = s.months.length, now = date(0), list = [];
+    var N = s.months.length, now = date(0), list = [], todayB = [];
     for (var i = 0; i < N; i++) {
       var first = new Date(now.getFullYear(), now.getMonth() - (N - 1 - i), i === 0 ? 3 : 1), y = first.getFullYear(), m = first.getMonth();
       var cur = i === N - 1, a = offOf(first), b = cur ? -1 : offOf(new Date(y, m, monthLen(y, m)));
@@ -65,8 +68,14 @@
       var R = s.months[i].rev, M = s.months[i].margin;
       s.jobs.forEach(function (j) { var d = date(j.day); if (j.day <= 0 && d.getMonth() === m && d.getFullYear() === y) { R -= j.sell; M -= (j.sell - j.cost); } });
       if (R < 400) continue;
+      var quiet = [], rq = rng(y * 100 + m + 71);   /* own random numbers, so everyone else's orders stay as they were */
+      QUIETW.forEach(function (q) { if (!CS.cust(q[0]) || i > N - 1 - q[2]) return; for (var n = 0; n < q[1]; n++) { var qo = makeOrder(rq, i, q[0]); if (qo) { quiet.push(qo); R -= qo.sell; M -= qo.sell - qo.cost; } } });
+      /* today, the rest of the network's work (Ben's view at real volume, Master Chat 6 Dec). Tyler's own customers stay as they are */
+      var bulk = [];
+      if (cur && date(0).getDay() % 6) { var rb = rng(y * 100 + m + 93), tb = 0; while (bulk.length < BULKN && tb++ < 600) { var bo = makeOrder(rb, i); if (!bo || BULKX.indexOf(bo.cust) >= 0 || (CS.cust(bo.cust) || {}).owner === 'tyler') continue; bo.today = 1; bulk.push(bo); R -= bo.sell; M -= bo.sell - bo.cost; } }
       var r = rng(y * 100 + m + 17), ords = [], sum = 0, miss = 0;
       while (ords.length < 1500 && miss < 14) { var o = makeOrder(r, i); if (!o || sum + o.sell > R) { miss++; continue; } ords.push(o); sum += o.sell; }
+      if (quiet.length) { R += quiet.reduce(function (t, x) { return t + x.sell; }, 0); M += quiet.reduce(function (t, x) { return t + x.sell - x.cost; }, 0); sum += quiet.reduce(function (t, x) { return t + x.sell; }, 0); ords = ords.concat(quiet); }
       if (!ords.length) continue;
       var big = ords.filter(function (x) { return x.svc !== 'skip'; }).sort(function (p, q2) { return q2.sell - p.sell; })[0] || ords[0];
       big.sell += R - sum;
@@ -75,10 +84,14 @@
       flex.forEach(function (x) { x.cost = Math.round(x.cost * g); }); ords.forEach(function (x) { c1 += x.cost; }); big.cost += want - c1;
       ords.forEach(function (x) { x.off = pick(r, days); });
       list = list.concat(ords);
+      if (bulk.length) { bulk.forEach(function (x) { x.off = 0; }); todayB = bulk; }
     }
     list.sort(function (p, q2) { return p.off - q2.off; });
     var base = 29021 - list.length, ib = 52200 - list.length;
     list.forEach(function (o, k) { o.id = 'ECO-' + String(base + k).padStart(4, '0'); o.inv = 'INV-' + (ib + k); o.pay = o.off + o.payDays <= -1 ? 'paid' : 'unpaid'; });   /* paid once their terms have run, so this month is not all paid already */
+    var BW = ['6 to 7', '6:30 to 8', '7 to 8:30', '7 to 8:30', '7 to 9', '8 to 10', '9 to 11', '10 to 12', '12 to 2', '1 to 3'];   /* most of the network's deliveries go out first thing */
+    todayB.forEach(function (o, k) { o.id = 'ECO-' + (29300 + k); o.inv = null; o.pay = 'none'; o.status = 'confirmed'; o.eta = BW[(k * 7) % BW.length]; });
+    list = list.concat(todayB);
     cache = { key: s.seededDay, list: list };
     return list;
   }
