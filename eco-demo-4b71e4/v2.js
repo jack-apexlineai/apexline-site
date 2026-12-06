@@ -148,7 +148,7 @@
   }
   function itemOf(d) {
     var it = { svc: d.svc, qty: 1 }, n = Number(d.qty) || (QTY[d.svc] || [0, 1])[1];
-    if (d.svc === 'skip') it.size = Number(d.size) || 8;
+    if (d.svc === 'skip') { it.size = Number(d.size) || 8; if (Number(d.qty) > 1) it.qty = Math.round(Number(d.qty)); }
     if (/grab|muck|aggregates/.test(d.svc)) it.qty = n;
     if (/welfare|container|toilet|plant/.test(d.svc)) it.weeks = n;
     if (d.svc === 'fencing') { it.panels = n; it.weeks = 4; }
@@ -306,7 +306,7 @@
     O.send = 'email';
     if (!c) {
       var nm = (O.newName || '').trim(); if (!nm) { H.toast('Put the customer\'s name in', 'alert'); var f = q('#ordNew'); if (f) f.focus(); return; }
-      c = { id: 'c' + (s.customers.length + 40), limit: 0, name: nm, contact: O.cname || nm, first: first(O.cname || nm), phone: O.cphone, email: String(O.email || '').trim(), type: 'Builder', terms: 'Card on order', owner: 'ben', sites: [{ name: fullAddr() || CS.outward(r.pc), pc: r.pc.toUpperCase() }] };
+      c = { id: 'c' + (s.customers.length + 40), limit: 0, name: nm, contact: O.custContact || O.cname || nm, first: first(O.custContact || O.cname || nm), phone: O.custPhone || O.cphone, email: String(O.email || '').trim(), type: 'Builder', terms: 'Card on order', owner: 'ben', sites: [{ name: fullAddr() || CS.outward(r.pc), pc: r.pc.toUpperCase() }] };
       s.customers.push(c); O.site = 0;
     }
     var other = O.site === 'other', id = CS.nextId('job', 'ECO-'), su = r.pick.sup, it = r.it;
