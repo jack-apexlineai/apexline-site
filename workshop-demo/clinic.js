@@ -190,7 +190,7 @@
   }
   function weekText(d) { return dshort(d.week) + ' to ' + dshort(d.to); }
   function heldText(h) {
-    return h.name + ', ' + dshort(h.date) + ': at ' + h.site + ' from ' + hm(h.start) + (h.running ? ', still going' : ', no end put in. Mend the day in Timesheets and it comes onto this invoice');
+    return h.name + ', ' + dshort(h.date) + ': at ' + h.site + ' from ' + hm(h.start) + (h.running ? ', still going' : ', no end put in. Mend the day in Timesheets and it comes onto a clinic invoice to review');
   }
   /* clinic time on two clinic invoices, or more hours on clinic invoices than were worked (the time was changed after) */
   WS.clinicClashes = function () {
@@ -215,7 +215,7 @@
   };
   function clashCard() {
     var c = WS.clinicClashes(); if (!c.length) return '';
-    return '<div class="flagbox" id="ciClash" style="margin-bottom:10px"><b>Check these clinic invoices:</b> the same clinic time is on more than one, or more than was worked. Cancel or credit the one that is wrong.<br>' + c.slice(0, 12).map(esc).join('<br>') + '</div>';
+    return '<div class="flagbox" id="ciClash" style="margin-bottom:10px"><b>Check these clinic invoices:</b> the same clinic time is on more than one, or more than was worked. Tell Jack and we will put it right.<br>' + c.slice(0, 12).map(esc).join('<br>') + '</div>';
   }
   function listCard() {
     if (!canBill()) return '';
@@ -324,15 +324,27 @@
       if (bad) { WS.toast('Every ticked line needs hours and a rate above 0. Untick a line to leave it off.', 'bad'); return false; }
       /* read the server first: the time may have gone on an invoice on another device since this opened */
       var okB = mask.querySelector('[data-ok]'); busy = true; if (okB) { okB.disabled = true; okB.textContent = 'Checking...'; }
-      var pulled = window.NB && NB.pull ? Promise.resolve().then(function () { return NB.pull(); }).catch(function () { }) : Promise.resolve();
-      pulled.then(function () {
+      var live = !!(window.NB && NB.pull), done = false;
+      var pulled = live ? Promise.resolve().then(function () { return NB.pull(); }).then(function () { return NB.online !== false; }, function () { return false; }) : Promise.resolve(true);
+      var timer = setTimeout(function () { finish(false); }, WS.clinicPullMs || 15000);   // never stuck on Checking
+      pulled.then(function (ok) { finish(ok); });
+      function finish(ok) {
+        if (done) return; done = true; clearTimeout(timer);
         busy = false; if (okB) { okB.disabled = false; okB.textContent = 'Raise invoice'; }
         if (!document.body.contains(mask)) return;
+        if (!ok) { WS.toast('Could not reach the office, try again.', 'bad'); return; }
         raise(mask, on);
-      });
+      }
       return false;
     }, 'wide');
     function raise(mask, on) {
+      /* who the site is billed to may have changed on another device: never raise it to the old customer */
+      var now = WS.clinicCustomer(d.site);
+      if (!now || now.id !== d.op.id) {
+        WS.toast(now ? d.site + ' is now billed to ' + now.name + ', not ' + d.op.name + '. The review is opened again for ' + now.name + '.' : 'Who ' + d.site + ' is billed to has just been taken off on another device. Pick the customer again.', 'bad');
+        O.closeModal(); if (now) O.clinicReview(d.id); else O.render();
+        return false;
+      }
       var fresh = WS.clinicDrafts().filter(function (x) { return x.id === d.id; })[0], rz = raised();
       var gone = d.lines.filter(function (l) {
         var f = fresh && fresh.lines.filter(function (x) { return x.key === l.key; })[0];
@@ -389,7 +401,7 @@
     /* Pass QC builds lines from the job's defects and clocks: on a clinic invoice's job it would put back one empty
        Workshop labour line and lose each technician's day. Its lines are set on the clinic review. */
     var qc0 = O.qcPass;
-    if (qc0 && !qc0._clinic) { O.qcPass = function (j) { if (j && j.clinic) { WS.toast(j.no + ' is a clinic invoice: its lines come from the clinic review. To change it, cancel it and the time comes back to review.', 'bad'); return; } return qc0.apply(this, arguments); }; O.qcPass._clinic = true; }
+    if (qc0 && !qc0._clinic) { O.qcPass = function (j) { if (j && j.clinic) { WS.toast(j.no + ' is a clinic invoice: its lines come from the clinic review. To change it, tell Jack and we will put it right.', 'bad'); return; } return qc0.apply(this, arguments); }; O.qcPass._clinic = true; }
     var s0 = S.invoices, w0 = W.invoices;
     if (s0) S.invoices = function () {
       var h = s0.apply(this, arguments), c = listCard();
