@@ -34,7 +34,8 @@
   /* collections kept one record per item; everything else is kept whole under its own name */
   var PER = ['operators', 'suppliers', 'vehicles', 'drivers', 'jobs', 'invoices', 'quotes', 'approvals', 'stock',
     'pos', 'bills', 'checks', 'campaigns', 'library', 'notifications', 'users', 'followUps', 'paySent',
-    'prices', 'customer_prices', 'chases', 'forms', 'bookings', 'templates', 'pinRequests', 'overrides', 'xero_owed', 'xero_sales', 'devices', 'signoffs', 'purchases', 'xero_bills'];   // xero_bills: supplier bills read from Xero (server only)
+    'prices', 'customer_prices', 'chases', 'forms', 'bookings', 'templates', 'pinRequests', 'overrides', 'xero_owed', 'xero_sales', 'devices', 'signoffs', 'purchases', 'xero_bills',
+    'taskBoards', 'tasks', 'taskSeen'];   // xero_bills: supplier bills read from Xero (server only)
   var NEWEST_FIRST = { notifications: 1, paySent: 1, chases: 1, overrides: 1 };
   var SKIP = { v: 1, rev: 1, seedDay: 1, seededAt: 1, template: 1, walkaround: 1 };
   var MONEY_SETTINGS = ['bank', 'xero', 'overheads'];   // overheads: typed in on Business, See money only
@@ -123,6 +124,7 @@
   var MONEY_C = ['invoices', 'bills', 'settings_money', 'prices', 'customer_prices', 'credit', 'chases', 'debts', 'purchases'];
   var PAY_C = ['dayClocks'];
   var OWNER_PAY = ['fitter_pay', 'payExtras', 'paySent'];   // money about people: the owner only (the database says the same)
+  var TASK_C = ['taskBoards', 'tasks', 'taskSeen'];
   var FITTER_C = ['jobs', 'approvals', 'checks', 'vehicles', 'stock', 'notifications', 'followUps', 'pos', 'quotes'];
   function myUser() { return WS.state && NB.me ? (WS.state.users || []).filter(function (u) { return u.id === NB.me.user_id; })[0] : null; }
   NB.canWrite = function (c, id) {
@@ -131,6 +133,9 @@
     if (c === 'overrides' || c === 'xero_owed' || c === 'xero_sales' || c === 'xero_bills') return false;
     if (c === 'app_version') return false;   // the minimum version: only Jack raises it, on the server
     if (id === '_' && PER.indexOf(c) >= 0) return false;   // a list is never saved as one record   // only the server writes the override log and what it reads from Xero
+    /* team tasks: the office team only (never a technician, driver or the wall screen); what you have read is yours alone.
+       Who is on which board the database decides (noble_team_tasks.sql) */
+    if (TASK_C.indexOf(c) >= 0) return !(u.role === 'Fitter' || u.role === 'Driver' || u.role === 'Screen' || p.fitterOnly || p.driverOnly || p.screenOnly) && (c !== 'taskSeen' || id === u.id);
     if (MONEY_C.indexOf(c) >= 0) return own || !!p.money;
     if (OWNER_PAY.indexOf(c) >= 0) return own;
     if (PAY_C.indexOf(c) >= 0) return own || !!p.pay || !!p.money;
@@ -476,7 +481,7 @@
   }
   /* the database has this record with this text in it (a photo's path) and nothing for it is still waiting to send */
   NB.serverHas = function (c, id, text) { return !pending[c + '|' + id] && !!NB.base[c] && typeof NB.base[c][id] === 'string' && NB.base[c][id].indexOf(text) >= 0; };
-  NB.LABEL = { jobs: 'a job', fitters: 'a technician', users: 'a user', operators: 'a customer', vehicles: 'a vehicle', settings: 'the settings', stock: 'a part', invoices: 'an invoice', prices: 'a price' };
+  NB.LABEL = { jobs: 'a job', fitters: 'a technician', users: 'a user', operators: 'a customer', vehicles: 'a vehicle', settings: 'the settings', stock: 'a part', invoices: 'an invoice', prices: 'a price', tasks: 'a team task', taskBoards: 'a team tasks board' };
   NB.flush = function () {
     if (!NB.me || !NB.outbox.length) { paintQueue(); return Promise.resolve(); }
     if (flushing) {
@@ -791,6 +796,25 @@
       if (changed) { keepBase(); notifyScreens(); }
       paintQueue();
     }).catch(function () { NB.online = false; NB.netFail(); paintQueue(); });
+  };
+
+  /* rows a screen read straight from the database (team tasks: the tasks on a board this sign in has just been put on) */
+  NB.takeRows = function (rows) {
+    var changed = false;
+    (rows || []).forEach(function (r) { if (r && r.coll && r.id != null && applyRow(r)) changed = true; });
+    if (changed) { keepBase(); notifyScreens(); }
+    return changed;
+  };
+  /* a record this sign in can no longer see (taken off a team tasks board): it leaves this device, and nothing is sent, so it is
+     never deleted on the server. Anything of it still waiting to send would be refused, so it goes too */
+  NB.forget = function (c, id) {
+    id = String(id);
+    var k = c + '|' + id, p = pending[k];
+    if (p) { var i = NB.outbox.indexOf(p); if (i >= 0) NB.outbox.splice(i, 1); delete pending[k]; }
+    if (NB.base[c]) delete NB.base[c][id];
+    delete NB.ver[k];
+    if (WS.state) putInState(c, id, null);
+    saveQueue(); paintQueue(); notifyScreens();
   };
 
   /* one record read straight from the database, for a row the live feed sent without its data */
