@@ -115,6 +115,8 @@
       (j.defects && j.defects.length ? '<h3 style="margin:16px 0 8px">Defects found</h3>' +
         j.defects.map(function (d) {
           return '<div class="flagbox"><b>' + esc(d.item) + '</b><br>' + esc(d.note) +
+            // the defect's photos and videos from the iPad, to look at and play here (videos: Lily 55915, 4 Dec)
+            ((d.photos || []).length || (d.videos || []).length ? '<div class="inline" style="margin-top:6px;flex-wrap:wrap">' + WS.storePhotoHtml(d) + '</div>' : '') +
             (d.rectBy ? '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(d.rectBy) + ' on ' + WS.dateUK(d.rectAt) + '</div>' : '') + '</div>';
         }).join('') : '') +
 
@@ -297,6 +299,7 @@
     m.querySelectorAll('[data-ph]').forEach(function (img) {
       img.onclick = function () { O.modal('Photo', '<img src="' + img.src + '" style="width:100%;border-radius:12px">'); };
     });
+    if (WS.fillStorePhotos) WS.fillStorePhotos(m);
   };
 
   /* add a part, with a stock level and warranty check */

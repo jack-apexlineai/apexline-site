@@ -199,6 +199,7 @@ var WS = window.WS || {};
     }, function () { return ''; });
   };
   WS.fillStorePhotos = function (root) {
+    WS.fillStoreVideos(root);
     ((root || document).querySelectorAll('img[data-dpx]:not([data-dpok])') || []).forEach(function (im) {
       im.setAttribute('data-dpok', '1');
       WS.storePhotoUrl(im.dataset.dpx).then(function (u) { if (u) { im.src = u; im.style.cursor = 'zoom-in'; im.onclick = function () { window.open(u, '_blank'); }; } else im.alt = 'photo (needs signal)'; });
@@ -214,13 +215,228 @@ var WS = window.WS || {};
       });
     });
   };
-  WS.storePhotoHtml = function (d) {
-    return (d.photos || []).map(function (p) {
+  WS.storePhotoHtml = function (d, rmKey) {
+    var ph = d.photos || [];
+    return ph.concat(d.videos || []).map(function (p, n) {
+      if (p && p.kind === 'video') return WS.storeVideoHtml(p, rmKey, n - ph.length);
       if (p && p.path) return '<img class="thumb" data-dpx="' + WS.esc(p.path) + '" alt="defect photo">';
       if (p && p.q) return '<span class="pqw" style="display:inline-flex;flex-direction:column;align-items:center;gap:2px"><img class="thumb" data-dpq="' + WS.esc(p.q) + '" alt="photo waiting to upload"><small class="muted" style="font-size:10px">Waiting to upload</small></span>';
       return '';
     }).join('');
   };
+  /* VIDEOS on defects and advisories (Lily 55915, 4 Dec: "we need to be able to add videos as well as photos to show the office
+     what's wrong with the truck"). Clips of up to 60 seconds, kept on the iPad in the same queue as photos and uploaded by
+     themselves to jobs/<job>/videos/. The job keeps only a mark { q or path, kind: 'video', dur, size, at, by } in d.videos.
+     dur is null when the length could not be read (6 Dec). On screen the office plays them; on paper and the PDF they are
+     "Video attached (0:24)" with a link that plays it. */
+  WS.VIDEO_MAX_SECS = 60;
+  WS.VIDEO_MAX_BYTES = 50 * 1024 * 1024;   // the job-docs bucket's file limit for videos
+  WS.VIDEO_STOP_BYTES = 45 * 1024 * 1024;  // the in-app recorder stops itself here and keeps what it has (6 Dec)
+  WS.VIDEO_LINK_SECS = 7 * 24 * 3600;      // a printed or PDF link plays for 7 days
+  WS.VIDEO_META_MS = 5000;                 // how long a picked video has to say how long it is
+  var dvCache = {};
+  function vlen(n) { n = +n; if (!isFinite(n) || n < 0) return ''; n = Math.round(n); return Math.floor(n / 60) + ':' + ('0' + (n % 60)).slice(-2); }
+  function vext(type) { type = String(type || ''); return /quicktime/.test(type) ? 'mov' : /webm/.test(type) ? 'webm' : 'mp4'; }
+  function vlenTxt(p) { return p.dur > 0 ? ' (' + vlen(p.dur) + ')' : p.dur === null ? ' (length not known)' : ''; }
+  /* the three kinds the store takes (6 Dec): every video is one of them or is not added at all, so nothing sits in the queue
+     that the store will refuse for ever. An iPad .m4v is an mp4. */
+  WS.videoType = function (type, name) {
+    type = String(type || '').toLowerCase().split(';')[0].trim(); name = String(name || '').toLowerCase();
+    if (type === 'video/mp4' || type === 'video/x-m4v' || (!type && /\.(mp4|m4v)$/.test(name))) return 'video/mp4';
+    if (type === 'video/quicktime' || (!type && /\.mov$/.test(name))) return 'video/quicktime';
+    if (type === 'video/webm' || (!type && /\.webm$/.test(name))) return 'video/webm';
+    return '';
+  };
+  if (typeof document !== 'undefined' && !document.getElementById('vclipCss')) {
+    var vcss = document.createElement('style'); vcss.id = 'vclipCss';
+    vcss.textContent = '.vclip{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;vertical-align:top}' +
+      '.vclip video{width:180px;height:120px;border-radius:10px;background:#000;border:1px solid var(--line,#ccc);object-fit:contain}' +
+      '.vclip .vprint{display:none}.vclip small{font-size:10px;max-width:180px}' +
+      '@media print{.vclip video,.vclip small,.vclip .vwait,.vclip .vrm{display:none!important}.vclip .vprint{display:inline!important;font-size:12px}}';
+    (document.head || document.documentElement).appendChild(vcss);
+  }
+  WS.storeVideoHtml = function (p, rmKey, idx) {
+    var len = vlenTxt(p);
+    var rm = rmKey ? '<button type="button" class="btn alt sm vrm" data-dvrm="' + WS.esc(rmKey) + '" data-dvid="' + WS.esc(p.q || p.path || '') + '">Remove video</button>' : '';
+    if (p.path) return '<span class="vclip"><video data-dvx="' + WS.esc(p.path) + '" controls playsinline preload="metadata" aria-label="defect video"></video>' +
+      '<small class="muted">Video' + len + '</small><a class="vprint" data-dvl="' + WS.esc(p.path) + '" target="_blank" rel="noopener">Video attached' + len + '</a>' + rm + '</span>';
+    if (p.q) { var wt = WS.videoWaitText(p.q);
+      return '<span class="vclip"><video data-dvq="' + WS.esc(p.q) + '" controls playsinline preload="metadata" aria-label="video waiting to upload"></video>' +
+        '<small class="muted">Video' + len + ', waiting to upload' + (wt ? ': ' + WS.esc(wt) : '') + '</small><span class="vprint">Video attached' + len + ', still uploading from the iPad</span>' + rm + '</span>'; }
+    return '';
+  };
+  WS.storeVideoUrl = function (path, secs) {
+    secs = secs || 3600;
+    var k = path + '|' + secs, c = dvCache[k]; if (c && Date.now() - c.at < secs * 500) return Promise.resolve(c.url);
+    if (!(window.NB && NB.sb && NB.sb.storage)) return Promise.resolve('');
+    return NB.sb.storage.from('job-docs').createSignedUrl(path, secs).then(function (r) {
+      var u = r && r.data && (r.data.signedUrl || r.data.signedURL) || '';
+      if (u) { var old = dvCache[k]; if (old && old.url !== u && /^blob:/.test(old.url)) try { URL.revokeObjectURL(old.url); } catch (e) { }   // a replaced link is let go
+        dvCache[k] = { url: u, at: Date.now() }; }
+      return u;
+    }, function () { return ''; });
+  };
+  WS.videoCacheSize = function () { return Object.keys(dvCache).length; };
+  /* a video's path from the job it is on (its queue entry has gone: it is in the store) */
+  function vPathOf(q) {
+    var out = '';
+    (function walk(o) { if (out || !o || typeof o !== 'object') return; if (Array.isArray(o)) { o.forEach(walk); return; }
+      if (o.q === q && o.path) { out = o.path; return; } Object.keys(o).forEach(function (k) { if (o[k] && typeof o[k] === 'object') walk(o[k]); }); })(WS.state && WS.state.jobs);
+    return out;
+  }
+  function vPlay(v, path) {   // a player switched to the store's link
+    v.removeAttribute('data-dvq'); v.setAttribute('data-dvx', path); v.setAttribute('data-dpok', '1');
+    return WS.storeVideoUrl(path).then(function (u) { if (u) v.src = u; else { var sm = v.parentNode && v.parentNode.querySelector('small'); if (sm) sm.textContent = 'Video (needs signal to play)'; } });
+  }
+  WS.fillStoreVideos = function (root) {
+    root = root || document;
+    (root.querySelectorAll('video[data-dvx]:not([data-dpok])') || []).forEach(function (v) {
+      v.setAttribute('data-dpok', '1');
+      WS.storeVideoUrl(v.dataset.dvx).then(function (u) { if (u) v.src = u; else { var sm = v.parentNode && v.parentNode.querySelector('small'); if (sm) sm.textContent = 'Video (needs signal to play)'; } });
+    });
+    (root.querySelectorAll('a[data-dvl]:not([data-dpok])') || []).forEach(function (a) {
+      a.setAttribute('data-dpok', '1');
+      WS.storeVideoUrl(a.dataset.dvl, WS.VIDEO_LINK_SECS).then(function (u) { if (u) { a.href = u; if (!/play/.test(a.textContent)) a.textContent += ', tap to play (link works for 7 days)'; } });
+    });
+    (root.querySelectorAll('video[data-dvq]:not([data-dpok])') || []).forEach(function (v) {
+      v.setAttribute('data-dpok', '1');
+      WS.photoQ.src(v.dataset.dvq).then(function (u) {
+        if (u) { v.src = u; return; }
+        var p = vPathOf(v.dataset.dvq); if (p) return vPlay(v, p);   // already in the store: this iPad plays it from there too
+        var s = document.createElement('span'); s.className = 'thumb pqwait vwait'; s.textContent = 'Video on its way from the iPad';
+        s.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;text-align:center;font-size:11px;padding:4px;width:180px;height:60px;border:1px dashed var(--line,#ccc);color:var(--muted,#777)';
+        if (v.parentNode) v.parentNode.replaceChild(s, v);
+      });
+    });
+  };
+  /* a video Blob to the store at its path (a retry lands on the same file). Afterwards it plays from the store's link, so the
+     clip is not held in memory (6 Dec) */
+  WS.putStoreVideo = function (jobId, blob, path, type) {
+    if (!(window.NB && NB.sb && NB.sb.storage) || (navigator && navigator.onLine === false)) return Promise.reject(new Error('signal'));
+    type = type || blob.type || 'video/mp4';
+    return NB.sb.storage.from('job-docs').upload(path, blob, { contentType: type, upsert: false }).then(function (r) {
+      if (r && r.error && !/exist|duplicate|409/i.test((r.error.message || '') + ' ' + (r.error.statusCode || r.error.status || ''))) throw new Error(r.error.message || 'upload');
+      return { path: path };
+    });
+  };
+  WS.videoLen = vlen;
+  WS.videoExt = vext;
+  WS.videoSize = function (n) { n = +n || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; };
+
+  /* recording on the iPad: the app's own recorder where the browser has one (rear camera, asks for 1280x720 at up to 30 frames,
+     1.5 Mbps video and 64 kbps sound, so 60 seconds is about 12MB; H.264 mp4 where the browser makes it, which iPad Safari does).
+     It stops by itself at 60 seconds, or near the size limit, and KEEPS what it recorded (6 Dec: a full minute is never thrown
+     away). Else, or if the camera will not start, the iPad's own camera, checked for kind, length and size before it is kept. */
+  WS.canRecordVideo = function () { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); };
+  WS.videoBtnHtml = function (key, d) {
+    var lab = (d && (d.videos || []).length) ? '+ Add another video' : 'Add video';
+    return WS.canRecordVideo() ? '<button type="button" class="btn alt sm" data-dvd="' + WS.esc(key) + '">' + lab + '</button>'
+      : '<label class="btn alt sm">' + lab + '<input type="file" accept="video/*" capture="environment" data-dvf="' + WS.esc(key) + '" hidden></label>';
+  };
+  WS.videoFromFile = function (file, done) {
+    if (!file) return;
+    if (!/^video\//.test(file.type || '') && !/\.(mov|mp4|m4v|webm|3gp|3gpp|3g2|avi|mkv|wmv)$/i.test(file.name || '')) { WS.toast('That is not a video. Pick or record a video.', 'bad'); return; }
+    var type = WS.videoType(file.type, file.name);
+    if (!type) { WS.toast('This kind of video cannot be added. Record it in the app or with the iPad camera.', 'bad'); return; }
+    if (file.size > WS.VIDEO_MAX_BYTES) { WS.toast('That video is ' + Math.round(file.size / 1048576) + 'MB, too big to send. Keep it to ' + WS.VIDEO_MAX_SECS + ' seconds and record it again.', 'bad'); return; }
+    var blob = file.type === type ? file : new Blob([file], { type: type });
+    /* its length: the player is put on the page (hidden, muted, inline) because an iPad only reads a video's length then. A
+       length that never comes, or cannot be read, is "not known": the video is still taken on its size (6 Dec) */
+    var v = document.createElement('video'), u = URL.createObjectURL(blob), fin = false, seek = false, tmo = null;
+    v.muted = true; v.preload = 'metadata'; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.setAttribute('aria-hidden', 'true'); v.className = 'vmeta';
+    v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+    var go = function (dur) {
+      if (fin) return; fin = true; clearTimeout(tmo);
+      v.onloadedmetadata = v.ondurationchange = v.onerror = null; v.removeAttribute('src'); try { v.load(); } catch (e) { } if (v.parentNode) v.parentNode.removeChild(v); URL.revokeObjectURL(u);
+      var known = isFinite(dur) && dur > 0;
+      if (known && dur > WS.VIDEO_MAX_SECS + 2) { WS.toast('That video is ' + vlen(dur) + ' long. Keep it to ' + WS.VIDEO_MAX_SECS + ' seconds: record a shorter one.', 'bad'); return; }
+      done(blob, { dur: known ? dur : null });
+    };
+    var look = function () {
+      var d = v.duration;
+      if (isFinite(d) && d > 0) go(d);
+      else if (d === Infinity && !seek) { seek = true; try { v.currentTime = 1e101; } catch (e) { } }   // a recorded webm says Infinity until it is read to the end
+    };
+    v.onloadedmetadata = look; v.ondurationchange = look;
+    v.onerror = function () { go(NaN); };   // a format this browser cannot read: the size limit still holds
+    tmo = setTimeout(function () { go(NaN); }, WS.VIDEO_META_MS);
+    (document.body || document.documentElement).appendChild(v);
+    v.src = u;
+  };
+  WS.recordVideo = function (done) {
+    if (document.querySelector('.vrec')) return;   // already open: a second tap does nothing
+    var max = WS.VIDEO_MAX_SECS, ov = document.createElement('div'), stream = null, rec = null, chunks = [], bytes = 0, t0 = 0, tm = null, blob = null, dur = 0, mime = '', why = '', prev = '', saving = false;
+    ov.className = 'vrec';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;color:#fff';
+    ov.innerHTML = '<video id="vrLive" autoplay muted playsinline style="max-width:100%;max-height:62vh;border-radius:12px;background:#111"></video>' +
+      '<div id="vrMsg" style="font-size:16px;font-weight:700;text-align:center">Starting the camera</div>' +
+      '<div class="inline" style="gap:10px;flex-wrap:wrap;justify-content:center">' +
+      '<button type="button" class="btn" id="vrGo" disabled>Start recording</button><button type="button" class="btn" id="vrStop" hidden>Stop</button>' +
+      '<button type="button" class="btn" id="vrUse" hidden>Use this video</button><button type="button" class="btn alt" id="vrAgain" hidden>Record again</button>' +
+      '<label class="btn alt" id="vrPick" hidden>Use the iPad camera instead<input type="file" accept="video/*" capture="environment" id="vrFile" hidden></label>' +
+      '<button type="button" class="btn alt" id="vrX">Cancel</button></div>';
+    document.body.appendChild(ov);
+    var $v = function (id) { return ov.querySelector('#' + id); }, live = $v('vrLive'), msg = $v('vrMsg');
+    function show(ids) { ['vrGo', 'vrStop', 'vrUse', 'vrAgain'].forEach(function (id) { $v(id).hidden = ids.indexOf(id) < 0; }); }
+    function unprev() { live.removeAttribute('src'); if (prev) { try { URL.revokeObjectURL(prev); } catch (e) { } prev = ''; } }   // off the player first, then let go
+    function end() { clearInterval(tm); if (rec && rec.state === 'recording') { rec.onstop = null; try { rec.stop(); } catch (e) { } } unprev(); if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); ov.remove(); }
+    function fallback(why) { msg.textContent = why + ' Use the iPad camera instead (' + max + ' seconds at most).'; show([]); $v('vrPick').hidden = false; }
+    $v('vrX').onclick = end;
+    $v('vrFile').onchange = function () { var f = this.files && this.files[0]; if (!f) return; end(); WS.videoFromFile(f, function (bl, m) { return done(bl, m, true); }); };
+    var want = { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } };
+    navigator.mediaDevices.getUserMedia({ video: want, audio: true })
+      .catch(function () { return navigator.mediaDevices.getUserMedia({ video: want }); })   // no microphone: video only
+      .then(function (st) {
+        stream = st; live.srcObject = st; msg.textContent = 'Point it at the problem, then Start recording. It stops by itself at ' + max + ' seconds.';
+        $v('vrGo').disabled = false; show(['vrGo']);
+      }, function () { fallback('The camera would not start in the app.'); });
+    function stopFor(w) { if (rec && rec.state === 'recording') { why = w; rec.stop(); } }
+    $v('vrGo').onclick = function () {
+      // H.264 mp4 first (plays everywhere, the office laptops included), webm where that is all the browser makes
+      rec = null; mime = '';
+      WS.VIDEO_MIMES.forEach(function (m) {
+        if (rec || !(MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m))) return;
+        try { rec = new MediaRecorder(stream, { mimeType: m, videoBitsPerSecond: WS.VIDEO_BPS, audioBitsPerSecond: 64000 }); mime = m; } catch (e) { rec = null; }
+      });
+      if (!rec) { fallback('This iPad cannot record in the app.'); return; }
+      chunks = []; bytes = 0; blob = null; why = '';
+      rec.ondataavailable = function (e) {   // a piece every second, counted as it comes
+        if (!e.data || !e.data.size) return;
+        chunks.push(e.data); bytes += e.data.size;
+        if (bytes >= WS.VIDEO_STOP_BYTES) stopFor('size');
+      };
+      rec.onstop = function () {
+        clearInterval(tm); dur = Math.min(max, (Date.now() - t0) / 1000);
+        var type = WS.videoType(rec.mimeType || mime) || WS.videoType(mime);
+        if (!type) { fallback('This kind of video cannot be added.'); return; }
+        blob = new Blob(chunks, { type: type }); chunks = [];
+        if (!blob.size) { msg.textContent = 'Nothing was recorded. Try again.'; show(['vrGo']); return; }
+        // the last check (a browser that hands the clip over in one piece is never stopped at 45MB): over the store's limit is refused
+        if (blob.size > WS.VIDEO_MAX_BYTES) { msg.textContent = 'That clip is ' + WS.videoSize(blob.size) + ', too big to send. Record again and keep it shorter.'; blob = null; show(['vrAgain']); return; }
+        live.srcObject = null; live.muted = false; live.controls = true; unprev(); prev = URL.createObjectURL(blob); live.src = prev;
+        var secs = Math.round(dur);
+        // its length, size and kind, so a real iPad can be checked (6 Dec)
+        msg.textContent = 'Video, ' + vlen(dur) + ', ' + WS.videoSize(blob.size) + ', ' + vext(type) + '. ' + (why === 'size' ? 'Stopped at ' + secs + ' seconds, that is as big as a video can be. ' : why === 'time' ? 'Stopped at ' + max + ' seconds, that is as long as a video can be. ' : '') + 'Use it, or record again.';
+        $v('vrUse').textContent = 'Use this video'; show(['vrUse', 'vrAgain']);
+      };
+      t0 = Date.now(); rec.start(1000); show(['vrStop']); msg.textContent = 'Recording 0:00 of ' + vlen(max);
+      tm = setInterval(function () { var s = (Date.now() - t0) / 1000; msg.textContent = 'Recording ' + vlen(Math.min(s, max)) + ' of ' + vlen(max); if (s >= max) stopFor('time'); }, 250);
+    };
+    $v('vrStop').onclick = function () { stopFor(''); };
+    $v('vrAgain').onclick = function () { unprev(); live.controls = false; live.muted = true; live.srcObject = stream; blob = null; msg.textContent = 'Ready. Start recording when you are.'; show(['vrGo']); };
+    /* Use: the recorder stays open until the clip is safely kept on the iPad; if that fails (storage full) the clip is still
+       here with Try again (6 Dec) */
+    $v('vrUse').onclick = function () {
+      var b = blob, d = dur; if (!b || saving) return;
+      saving = true; show([]); msg.textContent = 'Keeping the video on this iPad...';
+      Promise.resolve().then(function () { return done(b, { dur: d }); }).then(function () { saving = false; blob = null; end(); }, function (err) {
+        saving = false; msg.textContent = 'The video could not be kept on this iPad' + (err && err.message ? ' (' + err.message + ')' : '') + '. It is still here: Try again, or record again.';
+        $v('vrUse').textContent = 'Try again'; show(['vrUse', 'vrAgain']);
+      });
+    };
+  };
+  WS.VIDEO_BPS = 1500000;
+  WS.VIDEO_MIMES = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'];
   /* a photo as a data URL to the store: resolves with { path }. A path can be given, so a retry lands on the same file */
   WS.putStorePhoto = function (jobId, dataUrl, path0) {
     if (!(window.NB && NB.sb && NB.sb.storage) || (navigator && navigator.onLine === false)) return Promise.reject(new Error('signal'));
@@ -266,8 +482,122 @@ var WS = window.WS || {};
     Object.keys(o).forEach(function (k) { var v = o[k]; if (v && typeof v === 'object') pqMarks(v, q, out); });
     return out;
   }
-  var flushing = null, pqNext = null, pqTimer = null, pqSoon = null;
+  var flushing = null, pqNext = null, pqTimer = null, pqSoon = null, vRun = null, vUrl = {}, vSaving = 0;
+  /* VIDEOS in the queue (6 Dec):
+     - a refused video (too big for the bucket, a type it does not take, no bucket) is tried again after 1, 2, 4 ... minutes, at
+       most every 30, never every 20 second round. The wait is kept in this device's storage beside the queue (not in the queue
+       entry, so the video itself is not written again), so a reload or an update does not send them all again on start.
+     - photos go first every round; video uploads run on their own, so a photo never waits behind a slow video.
+     - once a video is in the store its entry keeps no video, only where it went, until the database has the path.
+     - a video whose job has gone from this device (deleted) for a day is dropped. Photos wait for their job as before. */
+  var VW_KEY = 'noble-video-wait', vWait = {};
+  try { vWait = JSON.parse(localStorage.getItem(VW_KEY) || '{}') || {}; } catch (e) { vWait = {}; }
+  function vwSave() { try { localStorage.setItem(VW_KEY, JSON.stringify(vWait)); } catch (e) { } }
+  function vwDrop(q) { if (vWait[q]) { delete vWait[q]; vwSave(); } }
+  function vFree(q) { if (vUrl[q]) { try { URL.revokeObjectURL(vUrl[q]); } catch (e) { } delete vUrl[q]; } }
+  WS.VIDEO_RETRY_MS = 60000; WS.VIDEO_RETRY_MAX = 30 * 60000; WS.VIDEO_ORPHAN_MS = 24 * 3600000;
+  function vwWhy(m) {
+    m = String(m || '');
+    return /size|exceed|too large|payload/i.test(m) ? 'too big for the store' : /mime|type/i.test(m) ? 'the store does not take this kind of video'
+      : /bucket/i.test(m) ? 'the store is not set up for videos yet' : /row-level|policy|denied|unauthori|forbidden|40[13]/i.test(m) ? 'the store would not take it from this login' : 'the store said no';
+  }
+  WS.videoWaitText = function (q) {
+    var w = vWait[q]; if (!w || !w.until) return '';
+    var d = new Date(w.until); return 'the store refused it (' + vwWhy(w.why) + '), trying again at ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  };
+  function vwShow(q) {
+    document.querySelectorAll('video[data-dvq="' + q + '"]').forEach(function (v) {
+      var sm = v.parentNode && v.parentNode.querySelector('small'), wt = WS.videoWaitText(q);
+      if (sm) sm.textContent = sm.textContent.replace(/, waiting to upload.*$/, '') + ', waiting to upload' + (wt ? ': ' + wt : '');
+    });
+  }
+  function isVid(e) { return !!(e && (e.kind === 'video' || e.blob)); }
+  function pqReady() { return !!(window.NB && NB.sb && NB.sb.storage) && !(navigator && navigator.onLine === false) && !!(WS.state && WS.state.jobs); }
+  function pqDel(q, keepLink) { if (!keepLink) vFree(q); vwDrop(q); return pqDo('readwrite', function (s) { return s['delete'](q); }); }
+  var vDropped = {};   // videos taken off by hand: an upload already going is not written back
+  /* one queue entry: to the store, the job gets where it is */
+  function pqOne(e, r) {
+    var vid = isVid(e), j = WS.job ? WS.job(e.jobId) : null;
+    if (!j) {
+      /* the job is not on this device (not here yet, or deleted). A photo waits for it. A video whose job has been gone a day
+         goes to the store at its own path anyway and is then cleared: nothing is thrown away, and the bytes leave the iPad */
+      if (!vid || !WS.state.jobs.length) return;
+      var w0 = vWait[e.q] || (vWait[e.q] = {});
+      if (!w0.orphan) { w0.orphan = Date.now(); vwSave(); return; }
+      if (Date.now() - w0.orphan <= WS.VIDEO_ORPHAN_MS) return;
+    } else if (vid && vWait[e.q] && vWait[e.q].orphan) { delete vWait[e.q].orphan; if (!vWait[e.q].until) delete vWait[e.q]; vwSave(); }   // it came back
+    var marks = j ? pqMarks(j, e.q, []) : [];
+    var jp = 'jobs/' + String(e.jobId).replace(/[^A-Za-z0-9._-]+/g, '-');
+    var path = vid ? jp + '/videos/' + e.q + '.' + vext(e.type) : jp + '/photos/' + e.q + '.jpg';
+    var upShown = function (p) {   // in the store: "Waiting to upload" comes off the photo or video; a video plays from the store
+      document.querySelectorAll('img[data-dpq="' + e.q + '"]').forEach(function (im) {
+        var w = im.parentNode; if (w && w.className === 'pqw') { var sm = w.querySelector('small'); if (sm) sm.remove(); }
+      });
+      if (!vid) return;
+      var vs = [].slice.call(document.querySelectorAll('video[data-dvq="' + e.q + '"]'));
+      vs.forEach(function (v) { var sm = v.parentNode && v.parentNode.querySelector('small'); if (sm) sm.textContent = sm.textContent.replace(/, waiting to upload.*$/, ''); });
+      if (!p) { if (!vs.length) vFree(e.q); return; }
+      Promise.all(vs.map(function (v) { return vPlay(v, p); })).then(function () { vFree(e.q); }, function () { vFree(e.q); });
+    };
+    var gone = function (p) { return pqDel(e.q, true).then(function () { r.done++; upShown(p); }); };   // the tile switches to the store first, then the local link goes
+    /* in the store already: it stays on this device until the database has the job with the path on it (audit B10:
+       it was taken off as soon as the job was saved here, and a save that then failed left the job pointing at nothing) */
+    if (e.up) {
+      if (marks.length) { marks.forEach(function (m) { m.path = e.up; }); WS.save(); return; }   // the path went missing: put it back
+      if (!j) return gone(e.up);   // its job has gone (a video, after a day): it is in the store, nothing to wait for
+      if (window.NB && NB.serverHas && !NB.serverHas('jobs', String(e.jobId), e.up)) { r.recheck = true; return; }   // still on its way
+      return gone(e.up);
+    }
+    if (vid && vWait[e.q] && vWait[e.q].until && Date.now() < vWait[e.q].until) return;   // a refused video waits its turn
+    if (vid && !e.blob) return pqDel(e.q);   // nothing left to send
+    // no mark left on the job (the job already has its path, or the defect was taken off): it still goes to the
+    // store, so a photo is never lost, and the job is not touched
+    return (vid ? WS.putStoreVideo(e.jobId, e.blob, path, e.type) : WS.putStorePhoto(e.jobId, e.dataUrl, path)).then(function (res) {
+      /* taken off while it was going up: not written back. The file stays in the store (the logins have no delete rights there) */
+      if (vid && vDropped[e.q]) { vwDrop(e.q); return; }
+      if (vid) vwDrop(e.q);
+      if (!marks.length) return gone(res.path);
+      marks.forEach(function (m) { m.path = res.path; }); WS.save();
+      e.up = res.path;
+      if (vid) { delete e.blob; e.size = 0; }   // the video is in the store: the entry keeps only where it went
+      return pqDo('readwrite', function (s) { return s.put(e); }).then(function () {
+        r.done++; upShown(res.path);
+        if (window.NB && NB.serverHas && NB.serverHas('jobs', String(e.jobId), e.up)) return pqDel(e.q);
+        r.recheck = true;
+      });
+    }, function (err) {   // no signal or the store said no: it stays queued for the next try
+      if (vid && err && !(err instanceof TypeError) && err.message !== 'signal') {   // the store said no (no signal or a dropped line is just the next round)
+        var n = ((vWait[e.q] || {}).n || 0) + 1;
+        vWait[e.q] = { n: n, until: Date.now() + Math.min(WS.VIDEO_RETRY_MAX, WS.VIDEO_RETRY_MS * Math.pow(2, n - 1)), why: String(err && err.message || err || '') };
+        vwSave(); vwShow(e.q);
+      }
+    });
+  }
+  function pqAfter(r, photos) {
+    // uploaded, the job's save still on its way: look again shortly rather than at the 20 second round
+    // backing off (5 Dec): 3, 10 then 30 seconds, then only the normal 20 second round, so a job whose save is parked or
+    // stuck is not looked at every 3 seconds all day; a round with nothing left to check, or a new photo, starts it again
+    if (r.recheck) { if (pqBack < WS.PQ_BACK.length) { clearTimeout(pqSoon); pqSoon = setTimeout(WS.photoQ.flush, WS.PQ_BACK[pqBack++]); } }
+    else if (photos) pqBack = 0;
+    if (WS.photoQ.onChange) WS.photoQ.onChange();
+  }
+  /* the video uploads: one at a time, on their own, so the photo rounds never wait for them */
+  function videoRun() {
+    if (vRun) return vRun;
+    var r = { done: 0, recheck: false };
+    vRun = WS.photoQ.all().then(function (list) {
+      return list.filter(function (e) { return isVid(e) && !e.up; }).reduce(function (p, e0) {
+        return p.then(function () {   // read again just before it goes: taken off or sent in the meantime, it is left alone
+          if (!pqReady() || vDropped[e0.q]) return null;
+          return pqDo('readonly', function (s) { return s.get(e0.q); }).then(function (e) { return e && !e.up && !vDropped[e.q] ? pqOne(e, r) : null; });
+        });
+      }, Promise.resolve());
+    }).then(function () { vRun = null; pqAfter(r, false); return r.done; }, function () { vRun = null; return 0; });
+    return vRun;
+  }
   WS.photoQ = {
+    videoWait: function () { return vWait; },
+    videoBusy: function () { return !!vRun; },
     /* keep the photo on this device first; resolves with the mark for the job only once it is safely stored */
     add: function (jobId, dataUrl, by) {
       pqBack = 0;
@@ -276,65 +606,56 @@ var WS = window.WS || {};
       pqMem[q] = dataUrl;
       return pqDo('readwrite', function (s) { return s.put(e); }).then(function () { return { q: q, at: e.at, by: e.by }; });
     },
+    /* a video clip (a Blob): kept on this device first, like a photo; the mark says it is a video. Only the three kinds the
+       store takes go in (6 Dec). It is not held in memory: it is read back from this device's database when it is played. */
+    addVideo: function (jobId, blob, by, meta) {
+      var type = WS.videoType(blob && blob.type);
+      if (!type) return Promise.reject(new Error('This kind of video cannot be added.'));
+      if (blob.size > WS.VIDEO_MAX_BYTES) return Promise.reject(new Error('That video is ' + WS.videoSize(blob.size) + ', too big to send.'));
+      if (blob.type !== type) blob = new Blob([blob], { type: type });
+      var d = meta && meta.dur, dur = isFinite(d) && d > 0 ? Math.round(d) : null;
+      var q = 'pv' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      var e = { q: q, jobId: jobId, blob: blob, type: type, kind: 'video', dur: dur, size: blob.size, at: WS.nowStamp ? WS.nowStamp() : new Date().toISOString(), by: by || '' };
+      vSaving++;
+      return pqDo('readwrite', function (s) { return s.put(e); }).then(function () {
+        vSaving--; return { q: q, kind: 'video', dur: dur, size: blob.size, type: type, at: e.at, by: e.by };
+      }, function (err) { vSaving--; throw err; });
+    },
+    /* a video being written to this iPad's database: an update must not reload now */
+    saving: function () { return vSaving > 0; },
+    /* a video taken off before it went: it is not sent at all */
+    /* (its tile goes on the redraw, then its link is let go) */
+    drop: function (q) { vDropped[q] = true; setTimeout(function () { vFree(q); }, 0); return pqDel(q, true).then(function () { if (WS.photoQ.onChange) WS.photoQ.onChange(); }, function () { }); },
     all: function () { return pqDo('readonly', function (s) { return s.getAll(); }).then(function (l) { return l || []; }, function () { return []; }); },
     src: function (q) {
       if (pqMem[q]) return Promise.resolve(pqMem[q]);
-      return pqDo('readonly', function (s) { return s.get(q); }).then(function (e) { if (e) pqMem[q] = e.dataUrl; return e ? e.dataUrl : ''; }, function () { return ''; });
+      if (vUrl[q]) return Promise.resolve(vUrl[q]);
+      return pqDo('readonly', function (s) { return s.get(q); }).then(function (e) {
+        if (!e) return '';
+        if (e.blob) { vUrl[q] = URL.createObjectURL(e.blob); return vUrl[q]; }   // a video, from this device's database
+        if (e.dataUrl) { pqMem[q] = e.dataUrl; return e.dataUrl; }
+        return '';
+      }, function () { return ''; });
     },
+    videoUrls: function () { return Object.keys(vUrl).length; },
     /* photos still waiting to go up. One already in the store stays on the device until the database has its path, but it
        is not waiting any more */
     count: function () { return WS.photoQ.all().then(function (l) { return l.filter(function (e) { return !e.up; }).length; }); },
     flush: function () {
       if (flushing) return pqNext || (pqNext = flushing.then(function () { pqNext = null; return WS.photoQ.flush(); }));   // a photo added mid round goes up straight after
-      if (!(window.NB && NB.sb && NB.sb.storage) || (navigator && navigator.onLine === false) || !(WS.state && WS.state.jobs)) return Promise.resolve(0);
-      var recheck = false;
-      flushing = WS.photoQ.all().then(function (list) {
-        var done = 0;
-        return list.reduce(function (p, e) {
-          return p.then(function () {
-            var j = WS.job ? WS.job(e.jobId) : null;
-            if (!j) return;   // the job is not on this device yet: next time
-            var marks = pqMarks(j, e.q, []);
-            var path = 'jobs/' + String(e.jobId).replace(/[^A-Za-z0-9._-]+/g, '-') + '/photos/' + e.q + '.jpg';
-            var upShown = function () {   // in the store: "Waiting to upload" comes off the photo
-              document.querySelectorAll('img[data-dpq="' + e.q + '"]').forEach(function (im) {
-                var w = im.parentNode; if (w && w.className === 'pqw') { var sm = w.querySelector('small'); if (sm) sm.remove(); }
-              });
-            };
-            var gone = function () {
-              return pqDo('readwrite', function (s) { return s['delete'](e.q); }).then(function () { done++; upShown(); });
-            };
-            /* in the store already: it stays on this device until the database has the job with the path on it (audit B10:
-               it was taken off as soon as the job was saved here, and a save that then failed left the job pointing at nothing) */
-            if (e.up) {
-              if (marks.length) { marks.forEach(function (m) { m.path = e.up; }); WS.save(); return; }   // the path went missing: put it back
-              if (window.NB && NB.serverHas && !NB.serverHas('jobs', String(e.jobId), e.up)) { recheck = true; return; }   // still on its way
-              return gone();
-            }
-            // no mark left on the job (the job already has its path, or the defect was taken off): it still goes to the
-            // store, so a photo is never lost, and the job is not touched
-            return WS.putStorePhoto(e.jobId, e.dataUrl, path).then(function (r) {
-              if (!marks.length) return gone();
-              marks.forEach(function (m) { m.path = r.path; }); WS.save();
-              e.up = r.path;
-              return pqDo('readwrite', function (s) { return s.put(e); }).then(function () {
-                done++; upShown();
-                if (window.NB && NB.serverHas && NB.serverHas('jobs', String(e.jobId), e.up)) return pqDo('readwrite', function (s) { return s['delete'](e.q); });
-                recheck = true;
-              });
-            }, function () { /* no signal or the store said no: it stays queued for the next try */ });
-          });
-        }, Promise.resolve()).then(function () { return done; });
-      }).then(function (n) {
-        flushing = null;
-        // uploaded, the job's save still on its way: look again shortly rather than at the 20 second round
-        // backing off (5 Dec): 3, 10 then 30 seconds, then only the normal 20 second round, so a job whose save is parked or
-        // stuck is not looked at every 3 seconds all day; a round with nothing left to check, or a new photo, starts it again
-        if (recheck) { if (pqBack < WS.PQ_BACK.length) { clearTimeout(pqSoon); pqSoon = setTimeout(WS.photoQ.flush, WS.PQ_BACK[pqBack++]); } }
-        else pqBack = 0;
-        if (WS.photoQ.onChange) WS.photoQ.onChange(); return n;
-      }, function () { flushing = null; return 0; });
-      return flushing;
+      if (!pqReady()) return Promise.resolve(0);
+      var r = { done: 0, recheck: false };
+      // photos first, every round (and the quick checks on videos already in the store); the video uploads run on their own
+      var f = flushing = WS.photoQ.all().then(function (list) {
+        return list.filter(function (e) { return !(isVid(e) && !e.up); }).reduce(function (p, e) {
+          return p.then(function () { return pqOne(e, r); });
+        }, Promise.resolve()).then(function () { if (list.some(function (e) { return isVid(e) && !e.up; })) videoRun(); return r.done; });
+      }).then(function (n) { flushing = null; pqAfter(r, true); return n; }, function () { flushing = null; return 0; });
+      return f;   // done when the photos are: a video upload goes on by itself (6 Dec)
+    },
+    /* the photos, then any video upload (started now or already going): for "is it in the store yet?" after adding a video */
+    flushAll: function () {
+      return WS.photoQ.flush().then(function (n) { var v = vRun || (pqReady() ? videoRun() : null); return v ? v.then(function (m) { return n + m; }) : n; });
     }
   };
   if (typeof window !== 'undefined' && window.indexedDB && !pqTimer) {

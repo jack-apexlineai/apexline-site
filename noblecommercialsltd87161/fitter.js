@@ -4,11 +4,12 @@
   var $ = WS.$, esc = WS.esc;
   var me = null, view = 'jobs', jobId = null, pinBuf = '', pickFitter = null, openSec = {};
   /* in the middle of a job, a sheet, a spoken card or typing a PIN: an update waits (see the end of live.js) */
-  WS.fitterBusy = function () { return view !== 'jobs' || !!pinBuf || (typeof vs !== 'undefined' && !!vs && vs.stage !== 'idle' && vs.stage !== 'done'); };
+  WS.fitterBusy = function () { return view !== 'jobs' || !!pinBuf || (typeof vs !== 'undefined' && !!vs && vs.stage !== 'idle' && vs.stage !== 'done') || WS.fitterRisky(); };
   /* what an update would actually lose: a PIN half typed or a spoken card being made. Being inside a job or a sheet loses
      nothing (every tick and clock is saved as it happens), so the update can be taken there (George, 3 Dec 13:44: an iPad was
      five versions behind because its technician never left his job). The job or sheet he was on opens again after it. */
-  WS.fitterRisky = function () { return !!pinBuf || (typeof vs !== 'undefined' && !!vs && vs.stage !== 'idle' && vs.stage !== 'done'); };
+  WS.fitterRisky = function () { return !!pinBuf || (typeof vs !== 'undefined' && !!vs && vs.stage !== 'idle' && vs.stage !== 'done') ||
+    !!document.querySelector('.vrec, .vmeta') || !!(WS.photoQ && WS.photoQ.saving && WS.photoQ.saving()); };   // a video being recorded, read or kept (6 Dec): a reload would lose it
   WS.fitterKeepPlace = function () { try { sessionStorage.setItem('noble:back', JSON.stringify({ view: view, jobId: jobId, at: Date.now() })); } catch (e) { } };
   var newPin = null;   // set while someone is choosing their own PIN on first sign in
   var quietAt = 0;     // a save that must not redraw the screen (notes saved as you leave the box: your next tap still lands)
@@ -2016,8 +2017,8 @@
             '<button class="n' + (it.state === 'N/A' ? ' on' : '') + '" data-set="' + si + '|' + ii + '|N/A"' + (locked ? ' disabled' : '') + '>N/A</button>' +
             '</div>' +
             (it.state === 'A' ? '<div class="dnote"><textarea class="in" data-note="' + si + '|' + ii + '" placeholder="What to keep an eye on"' + (locked ? ' disabled' : '') + '>' + esc(it.note) + '</textarea>' +
-              '<div class="inline" style="margin-top:8px">' + (it.photo ? '<img class="thumb" src="' + it.photo + '" alt="advisory photo">' : '') + WS.storePhotoHtml(it) +
-              (locked ? '' : '<label class="btn alt sm">' + (it.photo || (it.photos || []).length ? '+ Add another photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + si + '|' + ii + '" hidden></label>') + '</div></div>' : '') +
+              '<div class="inline" style="margin-top:8px">' + (it.photo ? '<img class="thumb" src="' + it.photo + '" alt="advisory photo">' : '') + WS.storePhotoHtml(it, locked ? '' : si + '|' + ii) +
+              (locked ? '' : '<label class="btn alt sm">' + (it.photo || (it.photos || []).length ? '+ Add another photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + si + '|' + ii + '" hidden></label>' + WS.videoBtnHtml(si + '|' + ii, it)) + '</div></div>' : '') +
             (it.state === 'D' ? defBlock(si, ii, it, 0, locked) + (it.more || []).map(function (d, k) { return defBlock(si, ii, d, k + 1, locked); }).join('') +
               (locked ? '' : '<button type="button" class="btn alt sm" data-dadd="' + si + '|' + ii + '" style="margin-top:8px">+ Add another defect</button>') : '') +
             '</div>';
@@ -2218,8 +2219,13 @@
           var rt = redReadings(i).filter(function (r) { return /tyre/.test(r); });
           if (rt.length && !confirm('A tyre reads below 1mm (' + rt.join(', ') + '). Mark tread depth N/A anyway?')) return;
         }
+        /* photos or videos would come off: asked first, every time (6 Dec) */
+        var media = function (d) { return d ? (d.photo ? 1 : 0) + (d.photos || []).length + (d.videos || []).length : 0; }, lose = 0;
+        if (p[2] !== 'D' && it.state !== p[2]) { if (p[2] !== 'A') lose += media(it); (it.more || []).forEach(function (d) { lose += media(d); }); }
+        if (lose && !confirm('Mark ' + it.name + ' ' + (p[2] === 'S' ? 'serviceable' : p[2] === 'A' ? 'an advisory' : 'not applicable') + '? That takes ' + lose + (lose === 1 ? ' photo or video' : ' photos and videos') + ' off it.')) return;
+        if (lose) { var offV = []; if (p[2] !== 'A') offV = offV.concat(it.videos || []); (it.more || []).forEach(function (d) { offV = offV.concat(d.videos || []); }); dropVideos(offV); }
         it.state = p[2];
-        if (p[2] !== 'D') { if (p[2] !== 'A') { it.note = ''; it.photo = ''; delete it.photos; } it.rectBy = ''; it.rectAt = ''; delete it.more; }   // an Advisory keeps its note and photo
+        if (p[2] !== 'D') { if (p[2] !== 'A') { it.note = ''; it.photo = ''; delete it.photos; delete it.videos; } it.rectBy = ''; it.rectAt = ''; delete it.more; }   // an Advisory keeps its note and photo
         // a defect starts NOT rectified: the fitter says who fixed it and when (Rectified now, or type it)
         WS.audit(j, me.name, it.name + ' marked ' + (p[2] === 'S' ? 'serviceable' : p[2] === 'D' ? 'a defect' : p[2] === 'A' ? 'an advisory' : 'not applicable'));
         syncSheetJob(j);
@@ -2256,7 +2262,9 @@
     document.querySelectorAll('[data-ddel]').forEach(function (b) {
       b.onclick = function () {
         var x = defAt(i, b.dataset.ddel); if (!x.k || !x.d) return;
-        if ((x.d.note || x.d.photo) && !confirm('Take defect ' + (x.k + 1) + ' off ' + x.it.name + '?')) return;
+        var nm = (x.d.photo ? 1 : 0) + (x.d.photos || []).length + (x.d.videos || []).length;   // with photos or videos: asked every time (6 Dec)
+        if ((x.d.note || nm) && !confirm('Take defect ' + (x.k + 1) + ' off ' + x.it.name + '?' + (nm ? ' Its ' + nm + (nm === 1 ? ' photo or video comes' : ' photos and videos come') + ' off too.' : ''))) return;
+        dropVideos(x.d.videos);
         x.it.more.splice(x.k - 1, 1); if (!x.it.more.length) delete x.it.more;
         syncSheetJob(j);
         save('Defect ' + (x.k + 1) + ' taken off ' + x.it.name); render();
@@ -2286,6 +2294,41 @@
           }, function () { WS.toast('That photo could not be kept on this iPad. Take it again.', 'bad'); });
         });
       };
+    });
+
+    /* a video on a defect or advisory (Lily 55915, 4 Dec): recorded here (60 seconds at most), kept on this iPad, uploads by
+       itself like the photos */
+    /* videos taken off (by a state change or Take this one off): one not sent yet is not sent at all (6 Dec) */
+    function dropVideos(list) { (list || []).forEach(function (v) { if (v && v.q && !v.path) WS.photoQ.drop(v.q); }); }
+    function addVideo(x, blob, meta, viaRec) {
+      var what = (x.it.state === 'A' ? 'Advisory' : 'Defect') + ' video added: ' + x.it.name + (x.k ? ' (defect ' + (x.k + 1) + ')' : '');
+      var p = WS.photoQ.addVideo(j.id, blob, me.name, meta).then(function (m) {
+        x.d.videos = (x.d.videos || []).concat([m]);
+        syncSheetJob(j); save(what); render();
+        WS.photoQ.flushAll().then(function () { if (!m.path) WS.toast('Video saved on this iPad. It uploads by itself when there is signal.', 'ok'); });
+        return m;
+      });
+      // the in-app recorder shows a failure itself and keeps the clip; from the iPad camera it is said here
+      if (!viaRec) p.catch(function (err) { WS.toast(/kind of video|too big/.test(String(err && err.message)) ? err.message : 'That video could not be kept on this iPad. Record it again.', 'bad'); });
+      return p;
+    }
+    document.querySelectorAll('[data-dvd]').forEach(function (b) {
+      b.onclick = function () { var x = defAt(i, b.dataset.dvd); WS.recordVideo(function (blob, meta, fromFile) { return addVideo(x, blob, meta, !fromFile); }); };
+    });
+    /* a wrong video taken off before sign off (6 Dec): asked first; one not sent yet is not sent at all */
+    document.querySelectorAll('[data-dvrm]').forEach(function (b) {
+      b.onclick = function () {
+        var x = defAt(i, b.dataset.dvrm), id = b.dataset.dvid, n = x.d ? (x.d.videos || []).findIndex(function (v) { return (v.q || v.path) === id; }) : -1, v = n >= 0 ? x.d.videos[n] : null;
+        if (!v) return;   // found by what it is at the tap, never by its place in the list
+        var where = x.it.name + (x.k ? ' (defect ' + (x.k + 1) + ')' : '');
+        if (!confirm('Remove this video from ' + where + '? It cannot be put back.')) return;
+        x.d.videos.splice(n, 1);
+        if (v.q) WS.photoQ.drop(v.q);
+        syncSheetJob(j); save((x.it.state === 'A' ? 'Advisory' : 'Defect') + ' video removed: ' + where); render();
+      };
+    });
+    document.querySelectorAll('[data-dvf]').forEach(function (inp) {
+      inp.onchange = function () { var x = defAt(i, inp.dataset.dvf); WS.videoFromFile(inp.files[0], function (blob, meta) { addVideo(x, blob, meta); }); };
     });
 
     // another photo on a defect: to the file store, the job keeps where it is
@@ -2511,8 +2554,8 @@
       (k ? '<div class="inline" style="justify-content:space-between;margin-bottom:6px"><b class="sm">Defect ' + (k + 1) + '</b>' + (locked ? '' : '<button type="button" class="btn alt sm" data-ddel="' + key + '">Take this one off</button>') + '</div>' : '') +
       '<textarea class="in" data-note="' + key + '" placeholder="What is wrong"' + (locked ? ' disabled' : '') + '>' + esc(d.note) + '</textarea>' +
       '<div class="inline" style="margin-top:8px">' +
-      (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') + WS.storePhotoHtml(d) +
-      (locked ? '' : '<label class="btn alt sm">' + (d.photo || (d.photos || []).length ? '+ Add another photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + key + '" hidden></label>') +
+      (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') + WS.storePhotoHtml(d, locked ? '' : key) +
+      (locked ? '' : '<label class="btn alt sm">' + (d.photo || (d.photos || []).length ? '+ Add another photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + key + '" hidden></label>' + WS.videoBtnHtml(key, d)) +
       '</div>' +
       '<div class="row" style="margin-top:8px">' +
       '<label class="f" style="margin:0"><span class="lb">Rectified by</span><input class="in" data-rb="' + key + '" value="' + esc(d.rectBy) + '"' + (locked ? ' disabled' : '') + '></label>' +
@@ -2586,7 +2629,7 @@
     ((j.motSteps || []).map(function (x) { return x.inspection; }).concat([i])).forEach(function (sh) {   // an MOT job: every step's defects
       (sh.sections || []).forEach(function (s) {
         s.items.forEach(function (it) {
-          eachDefect(it, function (d) { j.defects.push({ item: it.name, note: d.note, rectBy: d.rectBy, rectAt: d.rectAt, photo: d.photo, photos: d.photos || [] }); });
+          eachDefect(it, function (d) { j.defects.push({ item: it.name, note: d.note, rectBy: d.rectBy, rectAt: d.rectAt, photo: d.photo, photos: d.photos || [], videos: d.videos || [] }); });
         });
       });
     });

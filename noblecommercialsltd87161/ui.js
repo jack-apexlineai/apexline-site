@@ -820,7 +820,8 @@
     var m = document.querySelector('.mask .modal'), t1 = Date.now();
     if (WS.fillStorePhotos && m) WS.fillStorePhotos(m);
     (function go() {
-      var wait = m ? [].slice.call(m.querySelectorAll('img[data-dpx],img[data-dpq]')).filter(function (im) { return !im.complete || !im.getAttribute('src'); }) : [];
+      var wait = m ? [].slice.call(m.querySelectorAll('img[data-dpx],img[data-dpq]')).filter(function (im) { return !im.complete || !im.getAttribute('src'); })
+        .concat([].slice.call(m.querySelectorAll('a[data-dvl]')).filter(function (a) { return !a.getAttribute('href'); })) : [];   // a video's play link on the paper too
       if (wait.length && Date.now() - t1 < 6000) { setTimeout(go, 150); return; }
       window.print();
     })();
