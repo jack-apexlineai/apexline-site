@@ -216,15 +216,17 @@
   function vatCard() {
     var c = cfg(), q = L.quarter(today(), c.qEnd, O.purBack);
     var t = L.vatTotals(q, list(), WS.state.invoices || []);
+    var xb = O.xeroBillsVat ? O.xeroBillsVat(q) : { inN: 0, inVat: 0, checkN: 0, checkVat: 0 };   // bills read from Xero, not already counted here
+    if (xb.inN || xb.checkN) { t.inN += xb.inN; t.inVat = L.r2(t.inVat + xb.inVat); t.checkN += xb.checkN; t.checkVat = L.r2(t.checkVat + xb.checkVat); t.toPay = L.r2(t.outVat - t.inVat); }
     return '<div class="card" id="purVat"><div class="ch"><h2>VAT ' + esc(q.label) + '</h2><div class="sp">' +
       '<div class="seg" id="purQ"><button type="button" data-pq="0"' + (O.purBack === 0 ? ' class="on"' : '') + '>This quarter</button><button type="button" data-pq="1"' + (O.purBack === 1 ? ' class="on"' : '') + '>Last quarter</button></div>' +
       '<button class="btn alt sm" id="purCsv">Download</button></div></div>' +
       '<div class="grid g4">' +
       O.stat('VAT on sales', WS.money0(t.outVat), t.outN + (t.outN === 1 ? ' invoice' : ' invoices') + ' raised here') +
-      O.stat('VAT on purchases', WS.money0(t.inVat), t.inN + ' approved') +
-      O.stat('Still to check', WS.money0(t.checkVat), t.checkN + (t.checkN === 1 ? ' invoice' : ' invoices') + ', not counted yet', t.checkN ? 'warn' : '') +
+      O.stat('VAT on purchases', WS.money0(t.inVat), t.inN + ' approved' + (xb.inN ? ', ' + xb.inN + ' of them from Xero' : '')) +
+      O.stat('Still to check', WS.money0(t.checkVat), t.checkN + (t.checkN === 1 ? ' invoice' : ' invoices') + (xb.checkN ? ' (' + xb.checkN + ' not approved in Xero yet)' : '') + ', not counted yet', t.checkN ? 'warn' : '') +
       O.stat(t.toPay >= 0 ? 'VAT to pay (estimate)' : 'VAT back (estimate)', WS.money0(Math.abs(t.toPay)), 'sales VAT less purchase VAT', t.toPay > 0 ? 'warn' : 'ok') +
-      '</div><div class="muted sm" style="margin-top:8px">From the invoices in this system, by invoice date. Your accountant\'s VAT return from Xero is the real figure.</div></div>';
+      '</div><div class="muted sm" style="margin-top:8px">From the invoices in this system and the supplier bills read from Xero (each bill once), by invoice date. Your accountant\'s VAT return from Xero is the real figure.</div></div>';
   }
   function settingsLine() {
     var c = cfg();

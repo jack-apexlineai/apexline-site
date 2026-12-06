@@ -34,7 +34,7 @@
   /* collections kept one record per item; everything else is kept whole under its own name */
   var PER = ['operators', 'suppliers', 'vehicles', 'drivers', 'jobs', 'invoices', 'quotes', 'approvals', 'stock',
     'pos', 'bills', 'checks', 'campaigns', 'library', 'notifications', 'users', 'followUps', 'paySent',
-    'prices', 'customer_prices', 'chases', 'forms', 'bookings', 'templates', 'pinRequests', 'overrides', 'xero_owed', 'xero_sales', 'devices', 'signoffs', 'purchases'];
+    'prices', 'customer_prices', 'chases', 'forms', 'bookings', 'templates', 'pinRequests', 'overrides', 'xero_owed', 'xero_sales', 'devices', 'signoffs', 'purchases', 'xero_bills'];   // xero_bills: supplier bills read from Xero (server only)
   var NEWEST_FIRST = { notifications: 1, paySent: 1, chases: 1, overrides: 1 };
   var SKIP = { v: 1, rev: 1, seedDay: 1, seededAt: 1, template: 1, walkaround: 1 };
   var MONEY_SETTINGS = ['bank', 'xero', 'overheads'];   // overheads: typed in on Business, See money only
@@ -128,7 +128,7 @@
   NB.canWrite = function (c, id) {
     var u = myUser(); if (!u) return false;
     var p = u.perms || {}, own = !!u.owner;
-    if (c === 'overrides' || c === 'xero_owed' || c === 'xero_sales') return false;
+    if (c === 'overrides' || c === 'xero_owed' || c === 'xero_sales' || c === 'xero_bills') return false;
     if (c === 'app_version') return false;   // the minimum version: only Jack raises it, on the server
     if (id === '_' && PER.indexOf(c) >= 0) return false;   // a list is never saved as one record   // only the server writes the override log and what it reads from Xero
     if (MONEY_C.indexOf(c) >= 0) return own || !!p.money;

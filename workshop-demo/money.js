@@ -25,7 +25,11 @@
   function sum(list, k) { return r2(list.reduce(function (s, x) { return s + (+x[k] || 0); }, 0)); }
   function inMonth(d) { return String(d || '').slice(0, 7) === WS.day(0).slice(0, 7); }
   function overdue(x) { return !x.paid && x.due < WS.day(0); }
-  function bills() { return WS.state.bills || (WS.state.bills = []); }
+  function bills() { return WS.state.bills || (WS.state.bills = []); }   // the bills kept here (changed here)
+  function allBills() { return WS.billsAll ? WS.billsAll() : bills(); }  // what Money shows: with the bills read from Xero, each bill once (xero-bills.js)
+  function owe(b) { return WS.billOwed ? WS.billOwed(b) : (b.paid ? 0 : +b.total || 0); }
+  function sumOwe(list) { return r2(list.reduce(function (s, b) { return s + owe(b); }, 0)); }
+  function bpill(b) { return WS.billPill ? WS.billPill(b) : ''; }
   function byDue(a, b) { return a.due.localeCompare(b.due); }
   function n(k, one, many) { return k + ' ' + (k === 1 ? one : many); }
 
@@ -86,7 +90,7 @@
 
   /* ============================ overview ============================ */
   function overview() {
-    var st = WS.state, inv = st.invoices, bl = bills();
+    var st = WS.state, inv = st.invoices, bl = allBills();
     var invM = inv.filter(function (i) { return inMonth(i.date); });
     var paidIn = inv.filter(function (i) { return i.paid && inMonth(i.paid); });
     var billM = bl.filter(function (b) { return inMonth(b.date); });
@@ -114,8 +118,8 @@
       stat('Owed to us', WS.money0(sum(owedUs, 'total')),
         n(owedUs.length, 'unpaid invoice', 'unpaid invoices') + ' · ' + (owedUsLate.length ? WS.money0(sum(owedUsLate, 'total')) + ' overdue' : 'nothing overdue'),
         owedUsLate.length ? 'bad' : '', 'invoices') +
-      stat('Owed by us', WS.money0(sum(owedBy, 'total')),
-        n(owedBy.length, 'bill', 'bills') + ' to pay · ' + (owedByLate.length ? WS.money0(sum(owedByLate, 'total')) + ' overdue' : 'nothing overdue'),
+      stat('Owed by us', WS.money0(sumOwe(owedBy)),
+        n(owedBy.length, 'bill', 'bills') + ' to pay · ' + (owedByLate.length ? WS.money0(sumOwe(owedByLate)) + ' overdue' : 'nothing overdue'),
         owedByLate.length ? 'warn' : '', 'bills') +
       '</div>' +
 
@@ -137,10 +141,10 @@
         }).join('') + '</tbody></table></div>' : empty('Every invoice is paid.')) +
       '</div>' +
       '<div class="card"><div class="ch"><h2>Bills to pay next</h2><div class="sp"><button class="btn alt sm" data-go="bills">All bills</button></div></div>' +
-      (owedBy.length ? '<div class="tablewrap"><table class="tbl"><tbody>' +
+      (owedBy.length ? '<div class="tablewrap"><table class="tbl" id="mBillsNext"><tbody>' +
         owedBy.slice(0, 6).map(function (b) {
-          return '<tr><td>' + esc(b.supplier) + '<div class="muted sm">' + esc(b.type) + ' · ' + esc(b.ref) + '</div></td>' +
-            '<td class="num b">' + WS.money(b.total) + '<div>' + dueTag(b) + '</div></td></tr>';
+          return '<tr' + (b.fromXero ? ' data-xbill="' + esc(b.xeroId) + '"' : '') + '><td>' + esc(b.supplier) + '<div class="muted sm">' + esc(b.type) + ' · ' + esc(b.ref) + bpill(b) + '</div></td>' +
+            '<td class="num b">' + WS.money(owe(b)) + (owe(b) !== r2(b.total) ? '<div class="muted sm">of ' + WS.money(b.total) + '</div>' : '') + '<div>' + dueTag(b) + '</div></td></tr>';
         }).join('') + '</tbody></table></div>' : empty('No bills waiting to be paid.')) +
       '</div></div>';
   }
@@ -160,7 +164,7 @@
   var FILTERS = [['all', 'All'], ['topay', 'To pay'], ['overdue', 'Overdue'], ['paid', 'Paid']];
 
   function billsScreen() {
-    var bl = bills(), T = WS.day(0);
+    var bl = allBills(), T = WS.day(0), fx = bl.filter(function (b) { return b.fromXero; }).length;
     var unpaid = bl.filter(function (b) { return !b.paid; });
     var late = unpaid.filter(overdue);
     var soon = unpaid.filter(function (b) { return b.due >= T && WS.daysBetween(T, b.due) <= 7; });
@@ -174,11 +178,13 @@
     });
 
     return head('Bills in', n(bl.length, 'supplier bill', 'supplier bills') + ' · ' + unpaid.length + ' to pay',
+      (WS.XERO_LINK && window.NB && WS.xeroBillsOn && WS.xeroBillsOn() ? '<button class="btn alt" id="bXRead">Read from Xero</button>' : '') +
+      (O.importBillsCsv ? '<button class="btn alt" id="bXCsv">Import Xero CSV</button>' : '') +
       '<button class="btn alt" id="bExp">Export CSV</button><button class="btn" id="bAdd">Add a bill</button>') +
       '<div class="grid g4" style="margin-bottom:16px">' +
-      stat('Owed by us', WS.money0(sum(unpaid, 'total')), n(unpaid.length, 'bill', 'bills') + ' to pay', '') +
-      stat('Overdue', WS.money0(sum(late, 'total')), late.length ? n(late.length, 'bill', 'bills') + ' past the due date' : 'nothing overdue', late.length ? 'bad' : 'ok') +
-      stat('Due in the next 7 days', WS.money0(sum(soon, 'total')), n(soon.length, 'bill', 'bills'), soon.length ? 'warn' : '') +
+      stat('Owed by us', WS.money0(sumOwe(unpaid)), n(unpaid.length, 'bill', 'bills') + ' to pay', '') +
+      stat('Overdue', WS.money0(sumOwe(late)), late.length ? n(late.length, 'bill', 'bills') + ' past the due date' : 'nothing overdue', late.length ? 'bad' : 'ok') +
+      stat('Due in the next 7 days', WS.money0(sumOwe(soon)), n(soon.length, 'bill', 'bills'), soon.length ? 'warn' : '') +
       stat('Paid this month', WS.money0(sum(paidM, 'total')), n(paidM.length, 'bill', 'bills'), 'ok') +
       '</div>' +
       '<div class="card tight" style="margin-bottom:14px"><div class="seg" id="bFilt">' + FILTERS.map(function (x) {
@@ -187,19 +193,23 @@
       '<div class="tablewrap"><table class="tbl" id="bTbl"><thead><tr><th>Supplier</th><th class="hide-sm">Their ref</th><th class="hide-sm">Type</th>' +
       '<th class="num">Total</th><th>Status</th></tr></thead><tbody>' +
       (list.length ? list.map(function (b) {
-        return '<tr data-blrow="' + b.id + '"><td><b>' + esc(b.supplier) + '</b><div class="muted sm">' + esc(b.detail) + '</div>' +
+        return '<tr data-blrow="' + esc(b.id) + '"><td><b>' + esc(b.supplier) + '</b>' + bpill(b) + '<div class="muted sm">' + esc(b.detail) + '</div>' +
+          (b.note ? '<div class="muted sm" data-bnote>' + esc(b.note) + '</div>' : '') +
           '<div class="muted sm only-sm">' + esc(b.ref) + ' · ' + WS.dateShort(b.date) + '</div></td>' +
           '<td class="hide-sm">' + esc(b.ref) + '<div class="muted sm">' + WS.dateShort(b.date) + '</div></td>' +
           '<td class="hide-sm">' + esc(b.type) + '</td>' +
-          '<td class="num b">' + WS.money(b.total) + '<div class="muted sm">' + WS.money(b.net) + ' + VAT</div></td>' +
+          '<td class="num b">' + WS.money(b.total) + '<div class="muted sm">' + (b.noVat ? 'VAT not in the file' : WS.money(b.net) + ' + VAT') + '</div>' +
+          (!b.paid && owe(b) !== r2(b.total) ? '<div class="muted sm">' + WS.money(owe(b)) + ' still to pay</div>' : '') + '</td>' +
           '<td>' + dueTag(b) +
           (overdue(b) ? '<div class="muted sm">was due ' + WS.dateShort(b.due) + '</div>' : '') +
-          (b.paid ? '' : '<div style="margin-top:6px"><button class="btn alt sm" data-bpay="' + b.id + '">Mark paid</button></div>') +
+          (b.paid || b.fromXero ? '' : '<div style="margin-top:6px"><button class="btn alt sm" data-bpay="' + esc(b.id) + '">Mark paid</button></div>') +
           '</td></tr>';
       }).join('') : '<tr><td colspan="5">' + empty('No bills here.') + '</td></tr>') +
       '</tbody></table></div>' +
       '<div class="note" style="margin-top:14px"><b>Where these come from.</b> Supplier invoices for parts, tyres, oil, test fees and subcontract work. ' +
-      'On the live system they come in from Xero, or you add them here, so what you owe sits next to what you are owed.</div>';
+      'On the live system they come in from Xero, or you add them here, so what you owe sits next to what you are owed.' +
+      (fx || (WS.xeroBillsOn && WS.xeroBillsOn() && WS.XERO_LINK) ? ' Bills marked from Xero are read from Xero every hour (paid in Xero shows paid here); change those in Xero.' : '') +
+      ' Import Xero CSV takes the export from Xero (Business, Bills to pay, Export, or the Aged Payables report) and never adds the same bill twice.</div>';
   }
 
   function wireBills() {
@@ -216,15 +226,17 @@
       };
     });
     $('bExp').onclick = function () {
-      var rows = [['Supplier', 'Their ref', 'Type', 'Details', 'Bill date', 'Due', 'Net', 'VAT', 'Total', 'Paid']];
-      bills().forEach(function (b) {
-        rows.push([b.supplier, b.ref, b.type, b.detail, WS.dateUK(b.date), WS.dateUK(b.due), b.net, b.vat, b.total,
-          b.paid ? WS.dateUK(String(b.paid).slice(0, 10)) : '']);
+      var rows = [['Supplier', 'Their ref', 'Type', 'Details', 'Bill date', 'Due', 'Net', 'VAT', 'Total', 'Paid', 'Still to pay', 'Where from']];
+      allBills().forEach(function (b) {
+        rows.push([b.supplier, b.ref, b.type, b.detail, WS.dateUK(b.date), WS.dateUK(b.due), b.net, b.noVat ? '' : b.vat, b.total,
+          b.paid ? WS.dateUK(String(b.paid).slice(0, 10)) : '', owe(b), b.fromXero ? 'Xero' : b.inXero ? 'Here and in Xero' : b.source === 'xero-csv' ? 'Xero file' : 'Here']);
       });
       WS.download('supplier-bills-' + WS.day(0) + '.csv', WS.csv(rows));
       WS.toast('Supplier bills downloaded.', 'ok');
     };
     $('bAdd').onclick = addBill;
+    if ($('bXCsv')) $('bXCsv').onclick = function () { O.importBillsCsv(); };
+    if ($('bXRead')) $('bXRead').onclick = function () { var b = $('bXRead'); WS.readXeroBillsToast(b, function () { O.render(); }); };
   }
 
   function addBill() {

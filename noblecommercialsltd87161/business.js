@@ -97,7 +97,7 @@
     net: 'Gross profit less overheads. An estimate: overheads are your typed monthly figures.',
     paidIn: 'Invoices marked paid, and payments on Xero invoices, on the date paid, with VAT (the money that reached the bank).',
     payOut: 'Fitter pay for the week worked, from Fitter pay.',
-    billsOut: 'Bills in marked paid, on the date paid, with VAT.',
+    billsOut: 'Bills in marked paid (or paid in Xero), on the date paid, with VAT.',
     ohOut: 'Your monthly overheads, a week\'s worth (12 months over 52 weeks).',
     owed: 'Unpaid invoices raised here, plus what is unpaid in Xero (when Xero is connected).',
     booked: 'Jobs booked in for the weeks ahead, not done yet: estimated hours (or the standard time) at that customer\'s labour rate, price list items on the job, plus the typical parts for that kind of job.',
@@ -264,7 +264,8 @@
   function monday(d) { var x = WS.parse(d), dow = (x.getDay() + 6) % 7; return add(d, -dow); }
   WS.bizCash = function () {
     var T = WS.day(0), wk0 = monday(T), weeks = [], ohM = overheadsMonthly(), ohW = ohM == null ? null : r2(ohM * 12 / 52), own = owner();
-    var pays = [], bills = (WS.state.bills || []).filter(function (b) { return b && b.paid; });
+    var allB = WS.billsAll ? WS.billsAll() : (WS.state.bills || []);   // with the bills read from Xero, each bill once (xero-bills.js)
+    var pays = [], bills = allB.filter(function (b) { return b && b.paid; });
     invs().forEach(function (i) { (i.fromXero ? i.payments : payOf(i)).forEach(function (q) { if (q.date && q.amount) pays.push(q); }); });
     for (var k = 11; k >= 0; k--) {
       var f = add(wk0, -7 * k), t = add(f, 6), tt = t > T ? T : t;
@@ -284,11 +285,11 @@
     var avgPay = null;
     if (own) { var pw = weeks.slice(-5, -1).map(function (w) { return w.pay || 0; }); avgPay = pw.length ? r2(pw.reduce(function (s, x) { return s + x; }, 0) / pw.length) : 0; }
     var ahead = [];
-    var unpaidBills = (WS.state.bills || []).filter(function (b) { return b && !b.paid; });
+    var unpaidBills = allB.filter(function (b) { return b && !b.paid; });
     for (var a = 0; a < 4; a++) {
       var af = add(wk0, 7 * a), at = add(af, 6);
       var expIn = r2(owedList.filter(function (x) { return x.due >= af && x.due <= at && x.due >= T; }).reduce(function (s, x) { return s + x.total; }, 0));
-      var expBills = r2(unpaidBills.filter(function (b) { return b.due >= af && b.due <= at; }).reduce(function (s, b) { return s + (+b.total || 0); }, 0));
+      var expBills = r2(unpaidBills.filter(function (b) { return b.due >= af && b.due <= at; }).reduce(function (s, b) { return s + (WS.billOwed ? WS.billOwed(b) : (+b.total || 0)); }, 0));
       var expOut = r2(expBills + (ohW || 0) + (avgPay || 0));
       ahead.push({ from: af, to: at, inn: expIn, bills: expBills, oh: ohW, pay: avgPay, out: expOut, net: r2(expIn - expOut) });
     }

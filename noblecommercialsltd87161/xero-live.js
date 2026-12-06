@@ -81,7 +81,7 @@
         : '<button class="btn" id="xlOn">Connect to Xero</button>') + '</div>';
     var recent = (s.recent || []).length ? '<details style="margin-top:6px"><summary class="muted sm">Recent Xero activity</summary><ul class="clist" style="margin-top:6px">' +
       s.recent.map(function (r) { return '<li><span class="muted sm">' + esc(when(r.at)) + '</span> ' + (r.ok ? '' : '<b style="color:var(--bad)">Problem:</b> ') + esc(r.detail || r.kind) + '</li>'; }).join('') + '</ul></details>' : '';
-    return top + line + btns + (s.connected || s.status === 'needs_reconnect' ? optsHtml() : '') + recent;
+    return top + line + btns + (O.xeroBillsBlock ? O.xeroBillsBlock(s) : '') + (s.connected || s.status === 'needs_reconnect' ? optsHtml() : '') + recent;
   }
   function wireCard() {
     var box = $('xLive'); if (!box) return;
@@ -89,6 +89,7 @@
     refresh(true).then(paint);
     function wireCard2() {
       var on = $('xlOn'), off = $('xlOff'), push = $('xlPush'), sync = $('xlSync'), sv = $('xoSave');
+      if (O.wireXeroBillsBlock) O.wireXeroBillsBlock();   // supplier bills from Xero: the switch (xero-bills.js)
       if (on) on.onclick = function () {
         on.disabled = true; on.textContent = 'Opening Xero...';
         call('connect').then(function (r) {
