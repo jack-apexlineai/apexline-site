@@ -203,8 +203,9 @@
     var net = Math.abs(r2(p.net)), vat = Math.abs(r2(p.vat));
     if (vat === 0) return 'none';
     if (net === 0 || vat > net * 0.2 + 0.02) return '';
-    if (Math.abs(vat - r2(net * 0.2)) <= 0.05) return 'std';
-    if (Math.abs(vat - r2(net * 0.05)) <= 0.02) return 'five';
+    // differences in whole pence (r2), so exactly 5p off is in: 200 - 199.95 is 0.05000000000001 in floating point
+    if (r2(Math.abs(vat - r2(net * 0.2))) <= 0.05) return 'std';
+    if (r2(Math.abs(vat - r2(net * 0.05))) <= 0.02) return 'five';
     return 'part';
   };
   L.xeroBill = function (p, o) {
@@ -221,8 +222,9 @@
       : 'The VAT is not 20% of the amount before VAT. If part of it is at 20% and the rest has no VAT, tick that on the invoice and send it again. If it is another rate, put it in Xero by hand.' };
     if (vat === 0) lines.push({ Description: words, Quantity: 1, UnitAmount: net, AccountCode: acc, TaxType: noVat, TaxAmount: 0 });
     else {
+      /* VAT within 5p of 20% is always one 20% line, never a 20% line plus a few pence with no VAT */
       var std = Math.min(net, r2(vat / 0.2)), rest = r2(net - std);
-      if (Math.abs(rest) <= 0.05) lines.push({ Description: words, Quantity: 1, UnitAmount: net, AccountCode: acc, TaxType: 'INPUT2', TaxAmount: vat });
+      if (vp === 'std' || Math.abs(rest) <= 0.05) lines.push({ Description: words, Quantity: 1, UnitAmount: net, AccountCode: acc, TaxType: 'INPUT2', TaxAmount: vat });
       else {
         lines.push({ Description: words + ' (VAT at 20%)', Quantity: 1, UnitAmount: std, AccountCode: acc, TaxType: 'INPUT2', TaxAmount: vat });
         lines.push({ Description: words + ' (no VAT)', Quantity: 1, UnitAmount: rest, AccountCode: acc, TaxType: noVat, TaxAmount: 0 });

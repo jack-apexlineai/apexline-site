@@ -543,7 +543,9 @@
     if (x.error) { cur.xeroError = x.error; WS.save(); WS.toast('Not sent to Xero: ' + x.error, 'bad'); if (O.screen === 'purchasing' && !document.querySelector('.mask')) O.render(); return Promise.resolve(false); }
     if (sending[id]) return Promise.resolve(false);
     sending[id] = 1;
-    var call = LIVE ? onServer(id, '"status":"approved"').then(function (there) {
+    /* sending[id] is let go in every case (a finally): whatever throws below, Send to Xero comes back */
+    function done() { delete sending[id]; if (O.screen === 'purchasing' && !document.querySelector('.mask')) O.render(); }
+    var call = LIVE ? Promise.resolve().then(function () { return onServer(id, '"status":"approved"'); }).then(function (there) {
       if (!there) return { ok: false, reason: 'The approval has not reached the system yet (no signal?). Press Send to Xero again in a minute.' };
       return NB.sb.functions.invoke('purchasing', { body: { action: 'xero', id: id } }).then(function (r) { if (r && r.error) throw new Error('net'); return r ? r.data : null; });
     })
@@ -560,11 +562,8 @@
         WS.toast('Not sent to Xero: ' + q.xeroError, 'bad');
       }
       return !!(d && d.ok);
-    }, function () { WS.toast('No signal to reach Xero. Press Send to Xero again in a minute.', 'bad'); return false; }).then(function (r) {
-      delete sending[id];
-      if (O.screen === 'purchasing' && !document.querySelector('.mask')) O.render();
-      return r;
-    });
+    }, function () { WS.toast('No signal to reach Xero. Press Send to Xero again in a minute.', 'bad'); return false; })
+      .then(function (r) { done(); return r; }, function (e) { done(); throw e; });
   };
 
   /* ---------------------------------------------------------------- typed in by hand (no file) */
