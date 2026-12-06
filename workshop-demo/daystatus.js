@@ -83,6 +83,48 @@
     return out;
   };
 
+  /* A clock off from the office's Live view (mendtimes.js, 6 Dec) leaves a note on the technician's record:
+     f.officeOff[date] = { on, off, jobs: [{ id, start }], noLunch }. His iPad sends his day and his job clocks whole, so an
+     iPad that was out of signal when the office clocked him off can send its older copy back and open the day again. Every
+     device puts it right from the note: a day still open with the same clock on, nothing on it started after that clock off
+     and not clocked on again since, is clocked off at that time again, and the job clocks it stopped are stopped again.
+     A day he clocked on again himself, or one the office mended by hand (the note goes), is left as it is. */
+  WS.officeOffFix = function () {
+    var F = WS.state && WS.state.settings && WS.state.settings.fitters, hit = false;
+    if (!Array.isArray(F)) return false;
+    F.forEach(function (f) {
+      var oo = f && f.officeOff; if (!oo || typeof oo !== 'object') return;
+      Object.keys(oo).forEach(function (d) {
+        var x = oo[d]; if (!x || !x.off || !x.on) return;
+        var t = ms(x.off), e = WS.dayEntry(f, d);
+        if (e && e.on && !e.off && String(e.on) === String(x.on) &&
+          !(e.away || []).some(function (g) { return g && g.to && ms(g.to) > t; }) &&
+          !(e.st || []).some(function (p) { return p && p.start && ms(p.start) > t; })) {
+          (e.st || []).forEach(function (p) { if (p && !p.end) p.end = x.off; });
+          e.off = x.off; e.at = '';
+          if (x.noLunch != null && e.noLunch == null) e.noLunch = x.noLunch;
+          hit = true;
+        }
+        (x.jobs || []).forEach(function (r) {
+          var j = r && WS.job ? WS.job(r.id) : null; if (!j) return;
+          (j.clockOns || []).forEach(function (c) { if (c && c.fitterId === f.id && !c.end && String(c.start) === String(r.start)) { c.end = x.off; hit = true; } });
+        });
+      });
+    });
+    return hit;
+  };
+  var offT = null, offFixing = false;
+  function offFixSoon() {
+    if (offFixing) return;
+    clearTimeout(offT);
+    offT = setTimeout(function () {
+      offFixing = true;
+      try { if (WS.officeOffFix()) { console.warn('office clock off put back'); WS.save(); } } catch (x) { console.error('officeOffFix', x); }
+      offFixing = false;
+    }, 400);
+  }
+  if (WS.onChange) WS.onChange(offFixSoon);
+
   /* the office: Live view shows where each fitter is when they are not on a job */
   if (WS.O && WS.O.WIRE) {
     var O = WS.O, W = O.WIRE, boot0 = O.boot;
