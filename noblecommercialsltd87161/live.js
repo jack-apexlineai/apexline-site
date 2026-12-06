@@ -14,6 +14,22 @@
   NB.URL = 'https://gqndktkpasendasoeiqc.supabase.co';
   NB.KEY = 'sb_publishable_ELTVLRtrOaDfnoNx0QTbMQ_3-Rnh9mB';
   NB.VERSION = '1.0';
+  /* Which version this device is running, in words (6 Dec: Aaron Hunt's iPad sat on live.js v26 for a day and nobody could
+     see it). live: the number on live.js in the page (live.js?v=31 is v31). sw: the newest copy of the app the service
+     worker keeps on this device (noble-live-v130). Both go in every automatic report and in Settings > Devices and versions. */
+  NB.CODE = { live: 0, sw: '' };
+  (function () {
+    var s = (document.currentScript && document.currentScript.src) || '';
+    if (!/live\.js\?v=\d+/.test(s)) { var all = document.getElementsByTagName('script'); for (var i = 0; i < all.length; i++) if (/live\.js\?v=\d+/.test(all[i].src || '')) s = all[i].src; }
+    var m = /live\.js\?v=(\d+)/.exec(s); NB.CODE.live = m ? +m[1] : 0;
+    try {
+      if (window.caches && caches.keys) caches.keys().then(function (ks) {
+        var n = 0; ks.forEach(function (k) { var x = /^noble-live-v(\d+)$/.exec(k); if (x && +x[1] > n) n = +x[1]; });
+        if (n) NB.CODE.sw = 'noble-live-v' + n;
+      }).catch(function () { });
+    } catch (e) { }
+  })();
+  NB.verText = function () { return 'v' + (NB.CODE.live || '?') + (NB.CODE.sw ? ', ' + NB.CODE.sw : ''); };
 
   /* collections kept one record per item; everything else is kept whole under its own name */
   var PER = ['operators', 'suppliers', 'vehicles', 'drivers', 'jobs', 'invoices', 'quotes', 'approvals', 'stock',
@@ -113,6 +129,7 @@
     var u = myUser(); if (!u) return false;
     var p = u.perms || {}, own = !!u.owner;
     if (c === 'overrides' || c === 'xero_owed' || c === 'xero_sales') return false;
+    if (c === 'app_version') return false;   // the minimum version: only Jack raises it, on the server
     if (id === '_' && PER.indexOf(c) >= 0) return false;   // a list is never saved as one record   // only the server writes the override log and what it reads from Xero
     if (MONEY_C.indexOf(c) >= 0) return own || !!p.money;
     if (OWNER_PAY.indexOf(c) >= 0) return own;
@@ -260,6 +277,7 @@
       if (cur.op === 'put' && op.op === 'merge') { cur.data = Object.assign(cur.data || {}, op.data); cur.at = op.at; return; }
       NB.outbox.splice(NB.outbox.indexOf(cur), 1);
     }
+    op.q = (cur && cur.q) || Date.now();   // when this record first started waiting to send (Settings > Devices, the red "not reaching the office")
     NB.outbox.push(op); pending[k] = op;
   }
 
@@ -283,23 +301,47 @@
     return hit;
   };
   /* compare the screens' state with what the database has, queue the difference */
+  /* Every record that can be sent is sent (6 Dec, Jack: "even if something's live or on an old version, it all saves to the
+     server"). Before, one fault anywhere in the compare (Aaron's iPad: one list in the wrong shape) stopped every record,
+     so nothing at all was queued. Now each collection and each record is compared on its own: a record whose difference
+     cannot be worked out is sent whole (merged over the database's copy), and only a record that cannot be written out at
+     all is left, reported, and shown on the red bar. The queue is kept and sent before the first fault is passed on. */
+  function splitSafe(s, errs) {
+    try { return split(s); } catch (e0) { }
+    var out = {};
+    Object.keys(s).forEach(function (k) {
+      if (SKIP[k]) return;
+      var one = {}; one[k] = s[k];
+      try { var part = split(one); Object.keys(part).forEach(function (c) { out[c] = Object.assign(out[c] || {}, part[c]); }); return; } catch (e1) { }
+      if (PER.indexOf(k) >= 0 && Array.isArray(s[k])) {
+        out[k] = out[k] || {};
+        s[k].forEach(function (it) { try { if (it && it.id != null) { canon(it); out[k][String(it.id)] = clean(k === 'users' ? omit(it, USER_SECRET) : it); } } catch (e2) { errs.push({ c: k, id: it && it.id, e: e2 }); } });
+      } else errs.push({ c: k, id: '', e: new Error('could not write out ' + k) });
+    });
+    return out;
+  }
   NB.diff = function () {
     if (!WS.state || !NB.me) return 0;
-    NB.fixLists();
+    var errs = [];
+    try { NB.fixLists(); } catch (e) { errs.push({ c: 'lists', id: '', e: e }); }
     var now = new Date().toISOString(), n = 0, seq = Date.now();
-    PER.forEach(function (c) { (WS.state[c] || []).forEach(function (it, i) { if (it && it._seq == null) it._seq = seq + i / 1000; }); });
-    var cur = split(WS.state);
+    PER.forEach(function (c) { if (Array.isArray(WS.state[c])) WS.state[c].forEach(function (it, i) { if (it && it._seq == null) it._seq = seq + i / 1000; }); });
+    var cur = splitSafe(WS.state, errs);
     Object.keys(cur).forEach(function (c) {
       var b = NB.base[c] = NB.base[c] || {};
       Object.keys(cur[c]).forEach(function (id) {
-        var d = cur[c][id], j = canon(d);
+        var d = cur[c][id], j;
+        try { j = canon(d); } catch (e) { errs.push({ c: c, id: id, e: e }); return; }   // cannot be written out: nothing to send
         if (b[id] === j) return;
         if (!NB.canWrite(c, id)) return;   // not theirs to change: the screen copy stays, nothing is sent
         if (b[id] === undefined) enqueue({ coll: c, id: id, op: 'put', data: d, at: now });
         else {
-          var old = JSON.parse(b[id]), patch = {};
-          Object.keys(d).forEach(function (k) { if (canon(d[k]) !== canon(old[k])) patch[k] = d[k]; });
-          Object.keys(old).forEach(function (k) { if (!(k in d)) patch[k] = null; });
+          var patch = null;
+          try {
+            var old = JSON.parse(b[id]); patch = {};
+            Object.keys(d).forEach(function (k) { if (canon(d[k]) !== canon(old[k])) patch[k] = d[k]; });
+            Object.keys(old).forEach(function (k) { if (!(k in d)) patch[k] = null; });
+          } catch (e) { patch = JSON.parse(j); errs.push({ c: c, id: id, e: e, whole: true }); }   // the difference cannot be worked out: the whole record goes
           // nothing in it has changed: nothing is sent (an empty change still rewrote the record on the server)
           if (!Object.keys(patch).length) { b[id] = j; return; }
           enqueue({ coll: c, id: id, op: 'merge', data: patch, at: now });
@@ -309,6 +351,7 @@
     });
     Object.keys(NB.base).forEach(function (c) {
       if (PER.indexOf(c) < 0 && c !== 'fitters') return;   // whole records are never removed this way
+      if (!cur[c] && errs.some(function (x) { return x.c === c; })) return;   // a list that could not be read is never taken as empty
       var have = cur[c] || {};
       // safety net: a list that has gone from several records to none on this screen is a fault here, not the office
       // deleting everything, so nothing is deleted from the server
@@ -316,10 +359,20 @@
       Object.keys(NB.base[c]).forEach(function (id) {
         // a key with nothing in it was left by a row that arrived without its data: tidy it up, never delete the record
         if (NB.base[c][id] === undefined || NB.base[c][id] === null) { delete NB.base[c][id]; return; }
+        if (errs.some(function (x) { return x.c === c && String(x.id) === String(id); })) return;   // could not be read: never deleted
         if (have[id] === undefined && NB.canWrite(c, id)) { enqueue({ coll: c, id: id, op: 'delete', at: now }); delete NB.base[c][id]; n++; }
       });
     });
     if (n) { saveQueue(); paintQueue(); NB.flush(); }
+    var hard = errs.filter(function (x) { return !x.whole; });
+    if (errs.length) console.warn('compare', errs.map(function (x) { return x.c + ' ' + x.id + (x.whole ? ' sent whole' : '') + ': ' + String(x.e && x.e.message || x.e); }).join('; '));
+    if (hard.length) {
+      // the rest has been queued and is sending; the fault still goes to the person (the red bar) and to Jack
+      var err = hard[0].e instanceof Error ? hard[0].e : new Error(String(hard[0].e));
+      err.__nbQueued = n; err.__nbPart = true;
+      err.message = String(err.message) + ' (' + hard[0].c + (hard[0].id ? ' ' + hard[0].id : '') + '; ' + n + ' other changes queued)';
+      throw err;
+    }
     return n;
   };
 
@@ -346,7 +399,7 @@
   }
   function saveState() { clearTimeout(saveT); saveT = setTimeout(keepState, 400); }
   // iOS freezes a page that is put away with its timers still waiting: the screens' copy is kept the moment it goes
-  function keepNow() { if (saveT || stateGen !== baseGen) keepState(); }
+  function keepNow() { try { if (NB.queueMyClocks) NB.queueMyClocks(); } catch (e) { } if (saveT || stateGen !== baseGen) keepState(); }
   window.addEventListener('pagehide', keepNow);
   document.addEventListener('visibilitychange', function () { if (document.hidden) keepNow(); });
 
@@ -372,6 +425,19 @@
     return p;
   }
   NB.parked = function () { return parkQ.then(function () { return kget('parked'); }).then(function (l) { return l || []; }); };
+  /* a change that can never save takes nobody's clock with it: the clock fields go again on their own, once */
+  function clockAlone(op) {
+    if (op.clk || op.op === 'delete' || !op.data) return;
+    var f = op.coll === 'jobs' ? NB.CLOCK_JOB : op.coll === 'fitters' ? NB.CLOCK_FIT : null;
+    if (!f) return;
+    var d = {};
+    f.forEach(function (k) { if (op.data[k] !== undefined) d[k] = op.data[k]; });
+    if (!Object.keys(d).length || Object.keys(d).length === Object.keys(op.data).length) return;
+    var o = { coll: op.coll, id: op.id, op: 'merge', data: d, at: op.at || new Date().toISOString(), clk: true };
+    var k = op.coll + '|' + op.id;
+    if (pending[k] && pending[k] !== op) return;
+    NB.outbox.push(o); pending[k] = o; o.q = Date.now();
+  }
   function refused(op, err) {
     park(op, err);
     // the database's own copy back on this device, so the screen never shows a change that is not saved (audit B8)
@@ -442,7 +508,7 @@
         if (pending[op.coll + '|' + op.id] === op) delete pending[op.coll + '|' + op.id];
         // the database's copy after this change (it may hold someone else's edits to other fields)
         if (res.ok && res.updated_at && applyRow({ coll: op.coll, id: op.id, data: res.data || {}, deleted: op.op === 'delete', updated_at: res.updated_at })) changed = true;
-        if (!res.ok) refused(op, res.error);
+        if (!res.ok) { clockAlone(op); refused(op, res.error); }
       });
       saveQueue();
       if (changed) notifyScreens();
@@ -487,26 +553,38 @@
      said Live, but the start never reached the database, so the wall screen showed him idle). Every catch-up, a technician's
      device reads back from the database its own clocks on today's jobs and its own day, and sends again whatever the
      database does not have. A newer copy from the office (a mended clock) is never sent over: the catch-up brings it in. */
-  NB.myClockKey = function (list, fid, d) {
-    return (list || []).filter(function (c) { return c && c.fitterId === fid && (!c.end || String(c.start).slice(0, 10) === d || String(c.end).slice(0, 10) === d); })
+  /* 6 Dec: Aaron's clock started on Saturday and paused on Sunday was outside "today" on the old version, so the read back
+     never sent it. Now every pass covers today and yesterday, and a wider pass (the last 7 days) runs on opening and every
+     10 minutes, so a clock from an earlier day that never reached the database is sent when the device next has signal. */
+  NB.CLOCK_BACK = 1; NB.CLOCK_WIDE = 7; NB.CLOCK_WIDE_MS = 600000;
+  function clockDays(d, back) {
+    var out = [d];
+    for (var i = 1; i <= (back == null ? NB.CLOCK_BACK : back); i++) out.push(WS.day ? WS.day(-i) : '');
+    return out;
+  }
+  NB.myClockKey = function (list, fid, d, back) {
+    var days = clockDays(d, back);
+    return (list || []).filter(function (c) { return c && c.fitterId === fid && (!c.end || days.indexOf(String(c.start).slice(0, 10)) >= 0 || days.indexOf(String(c.end).slice(0, 10)) >= 0); })
       .map(function (c) { return String(c.start) + '>' + String(c.end || ''); }).sort().join(',');
   };
-  NB.myDayKey = function (log, d) {
+  NB.myDayKey = function (log, d, back) {
     // today, and yesterday too: a callout clocked on before midnight is clocked off on today's date (audit B13)
-    var y = WS.day ? WS.day(-1) : '';
-    return [y, d].map(function (dd) {
+    return clockDays(d, back).reverse().map(function (dd) {
       var e = (log || []).filter(function (x) { return x && x.date === dd; })[0];
       return e ? [e.on || '', e.off || '', (e.st || []).map(function (t) { return String(t.k) + String(t.start) + '>' + String(t.end || ''); }).join(','), (e.away || []).length].join('|') : '';
-    }).join('#').replace(/^#$/, '');
+    }).join('#').replace(/^#+$/, '');
   };
-  var checking = false;
-  NB.checkMyClocks = function () {
+  var checking = false, wideAt = 0;
+  NB.checkMyClocks = function (wide) {
     if (NB.kind !== 'fitter' || checking || !NB.me || !NB.me.fitter_id || !WS.state || !NB.online || !NB.sb) return Promise.resolve(0);
     var fid = NB.me.fitter_id, d = WS.day(0), now = new Date().toISOString();
-    var jobs = (WS.state.jobs || []).filter(function (j) { return NB.myClockKey(j.clockOns, fid, d); });
+    if (wide !== true && Date.now() - wideAt > NB.CLOCK_WIDE_MS) wide = true;   // on opening, and every 10 minutes
+    var back = wide === true ? NB.CLOCK_WIDE : NB.CLOCK_BACK;
+    if (back === NB.CLOCK_WIDE) wideAt = Date.now();
+    var jobs = (WS.state.jobs || []).filter(function (j) { return NB.myClockKey(j.clockOns, fid, d, back); });
     var f = ((WS.state.settings || {}).fitters || []).filter(function (x) { return x.id === fid; })[0];
-    var want = jobs.map(function (j) { return { coll: 'jobs', id: String(j.id), key: NB.myClockKey(j.clockOns, fid, d), rec: j }; });
-    if (f && NB.myDayKey(f.dayLog, d)) want.push({ coll: 'fitters', id: fid, key: NB.myDayKey(f.dayLog, d), rec: f });
+    var want = jobs.map(function (j) { return { coll: 'jobs', id: String(j.id), key: NB.myClockKey(j.clockOns, fid, d, back), rec: j }; });
+    if (f && NB.myDayKey(f.dayLog, d, back)) want.push({ coll: 'fitters', id: fid, key: NB.myDayKey(f.dayLog, d, back), rec: f });
     if (!want.length) return Promise.resolve(0);
     checking = true;
     var sent = 0;
@@ -520,7 +598,7 @@
         var k = w.coll + '|' + w.id;
         if (NB.ver[k] && us(row.updated_at) > NB.ver[k]) return;   // the database has a newer copy than this device: the catch-up brings it in first
         if (pending[k]) return;
-        var have = w.coll === 'jobs' ? NB.myClockKey(rd.clockOns, fid, d) : NB.myDayKey(rd.dayLog, d);
+        var have = w.coll === 'jobs' ? NB.myClockKey(rd.clockOns, fid, d, back) : NB.myDayKey(rd.dayLog, d, back);
         if (have === w.key) return;
         var patch = w.coll === 'jobs' ? { clockOns: clone(w.rec.clockOns || []), status: w.rec.status } : { dayLog: clone(w.rec.dayLog || []) };
         if (w.coll === 'jobs' && w.rec.fitterId) patch.fitterId = w.rec.fitterId;
@@ -554,6 +632,7 @@
     // the live feed leaves a row's data out once the record is over 1MB (photos on a job card). A row with no data is
     // never read as an empty record: that took the job off every screen and the next save then deleted it (JC15995, 2 Dec)
     if (!row.deleted && (row.data === undefined || row.data === null)) return false;
+    if (NB.reloading) return false;   // the screens' copy has been kept for a reload: nothing more comes in until it opens again
     var c = row.coll, id = row.id, j = canon(row.data), k = c + '|' + id, t = us(row.updated_at);
     if (NB.ver[k] && t && t < NB.ver[k]) return false;   // an older copy arriving late
     if (t) NB.ver[k] = t;
@@ -722,11 +801,12 @@
       if (ch !== NB.channel) return;   // an old feed being closed
       if (status === 'SUBSCRIBED') {
         NB.liveUp = true;
+        if (NB.upd && NB.upd.minCheck) NB.upd.minCheck(true);   // every time the live feed joins: is this version still allowed
         if (everJoined) { NB.pull(); NB.flush(); }
         everJoined = true;
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
         NB.liveUp = false;
-        if (NB.signingOut) return;
+        if (NB.signingOut || NB.reloading) return;
         clearTimeout(rejoinT);
         rejoinT = setTimeout(function () {
           if (ch !== NB.channel) return;
@@ -745,10 +825,64 @@
   WS.reset = function () { WS.toast('This is the live system: there is no reset.', 'bad'); return WS.state; };
   WS.watch = function () { };
   var save0 = WS.save;
+  /* Clocks first (6 Dec, Jack: "it all saves to the server everything that is necessary for this system to work"). Before
+     anything else in a save runs, a technician's own clock on, clock off, pause and day status are compared with the
+     database's copy on this device and put on the queue, each in a try of its own: a fault later in the save, in the
+     screens or in the full compare can never stop them. Only those few fields go, so nothing else rides on them. */
+  NB.CLOCK_JOB = ['clockOns', 'status', 'fitterId'];
+  NB.CLOCK_FIT = ['dayLog'];
+  NB.queueMyClocks = function () {
+    var n = 0;
+    if (!WS.state || !NB.me || !NB.me.fitter_id) return 0;
+    var fid = NB.me.fitter_id, now = new Date().toISOString();
+    function one(c, rec, fields) {
+      try {
+        if (!rec || rec.id == null) return;
+        var id = String(rec.id), b = NB.base[c] && NB.base[c][id];
+        if (typeof b !== 'string' || !NB.canWrite(c, id)) return;   // a record the database has never had goes whole with the compare
+        var old = JSON.parse(b), patch = {};
+        fields.forEach(function (k) {
+          var v = rec[k] === undefined ? null : JSON.parse(JSON.stringify(rec[k]));
+          if (canon(v) !== canon(old[k] === undefined ? null : old[k])) { patch[k] = v; old[k] = v; }
+        });
+        if (!Object.keys(patch).length) return;
+        enqueue({ coll: c, id: id, op: 'merge', data: patch, at: now });
+        NB.base[c][id] = canon(old);   // the database's copy on this device now counts those fields as sent
+        n++;
+      } catch (e) { console.warn('clock check', c, rec && rec.id, e); }
+    }
+    try {
+      (WS.state.jobs || []).forEach(function (j) {
+        if (j && (j.clockOns || []).some(function (x) { return x && x.fitterId === fid; })) one('jobs', j, NB.CLOCK_JOB);
+      });
+    } catch (e) { console.warn('clock check jobs', e); }
+    try { one('fitters', ((WS.state.settings || {}).fitters || []).filter(function (x) { return x && x.id === fid; })[0], NB.CLOCK_FIT); } catch (e) { }
+    if (n) { try { saveQueue(); paintQueue(); NB.flush(); } catch (e) { } }
+    return n;
+  };
   WS.save = function () {
-    NB.payPurge();      // a new fitter added by the office carries no pay rate on their device
-    save0();            // bumps the revision, keeps users in step, tells the screens
-    NB.diff();
+    var clk = 0, ok = false, err = null;
+    try { clk = NB.queueMyClocks(); } catch (e) { }
+    try { NB.payPurge(); } catch (e) { err = err || e; }   // a new fitter added by the office carries no pay rate on their device
+    /* each step on its own: a fault in the screens' part of the save (revision, screens' copy, redraw) never stops the
+       compare, and a fault in the compare still queues every other record (NB.diff). A save that threw (Aaron's iPad, 5 and
+       6 Dec) is told to the person on the screen at once, not only to Jack, unless everything it changed is on its way. */
+    try { save0(); } catch (e) { err = err || e; }   // bumps the revision, keeps users in step, tells the screens
+    try { NB.diff(); ok = true; } catch (e) { NB.saveFailed(e); err = e; }
+    if (ok) NB.saveOk();
+    if (err) {
+      if (ok || err.__nbQueued || clk) err.__nbQueued = err.__nbQueued || clk || 1;   // the change itself is on its way to the office
+      if (!ok) err.__nbPart = true;   // but something on this device is not
+      throw err;
+    }
+  };
+  /* a mistake in a screen's code before it reached Save (a button that throws half way) never leaves a clock or a change on
+     the screen unsent: the guard runs the clocks and the compare once (below) */
+  NB.rescue = function () {
+    var n = 0;
+    try { n += NB.queueMyClocks(); } catch (e) { }
+    try { n += NB.diff(); } catch (e) { n += e && e.__nbQueued || 0; }
+    return n;
   };
   WS.ensureUsers = function () { return false; };
   /* who can sign into the fitter app: anyone active with a fitter record */
@@ -786,8 +920,93 @@
     el.classList.toggle('wait', !!n);
     t.textContent = n ? n + ' waiting to send' + (NB.online ? '' : ', no signal') : NB.online ? 'Live' + (NB.lastSync ? ', updated ' + NB.hhmm(NB.lastSync) : '') : 'No signal, saved on this device';
     el.title = n ? 'Saved on this device. It sends as soon as there is signal.' : NB.online ? 'Everything is saved' : 'You can keep working. Changes send when signal comes back.';
+    showFix();
   }
   NB.paintQueue = paintQueue;
+
+  /* ---------------------------------------------------------------- not reaching the office (6 Dec, Jack: "make sure shit like
+     this doesn't happen again"). Aaron Hunt's iPad failed every save for a day and said nothing to him. Now, the moment a save
+     fails on this device, or a change has been waiting more than 3 minutes while the database is answering (so it is not a
+     signal problem), a red bar across the top says so plainly, with one tap that keeps everything and opens the app again.
+     No signal is not this: the queue chip already says "no signal" and the changes wait on the device as they should. */
+  var H = NB.health = { failAt: 0, failN: 0, err: '', told: 0, upSince: 0 };
+  NB.STUCK_SEND_MS = 3 * 60000;
+  NB.saveFailed = function (e) { H.failAt = Date.now(); H.failN++; H.err = String((e && e.message) || e || '').slice(0, 200); showFix(); };
+  NB.saveOk = function () { if (H.failAt) { H.failAt = 0; H.failN = 0; H.err = ''; showFix(); } };
+  /* the oldest change still waiting to send: when it first started waiting (ms), 0 for none */
+  NB.oldestWait = function () {
+    var o = 0;
+    (NB.outbox || []).forEach(function (x) { var t = x.q || Date.parse(x.at || '') || 0; if (t && (!o || t < o)) o = t; });
+    return o;
+  };
+  /* '' all well, 'save' a save failed on this device, 'send' changes are held while the database answers */
+  /* the 3 minutes only count while there is signal and the database answers: a device back from an hour with no signal is
+     not "stuck" while its queue goes */
+  function upNow() { if (NB.online && navigator.onLine) { if (!H.upSince) H.upSince = Date.now(); } else H.upSince = 0; return H.upSince; }
+  NB.stuck = function () {
+    if (H.failAt) return 'save';
+    var o = NB.oldestWait(), up = upNow();
+    return o && up && Date.now() - Math.max(o, up) > NB.STUCK_SEND_MS ? 'send' : '';
+  };
+  function fixTried() { try { var t = +localStorage.getItem('noble:fixAt') || 0; return t && Date.now() - t < 15 * 60000; } catch (e) { return false; } }
+  function showFix() {
+    if (!document.body) return;
+    var why = NB.me ? NB.stuck() : '', b = document.getElementById('nbFix');
+    if (!why || NB.reloading) {
+      if (b) { b.remove(); document.body.style.paddingTop = ''; }
+      return;
+    }
+    var again = fixTried(), where = NB.kind === 'fitter' ? 'this iPad' : 'this computer';
+    var head = again ? 'Your changes are still not reaching the office.' : 'Your changes are not reaching the office.';
+    var sub = again ? 'Everything is kept on ' + where + ' and Jack has been told. Tap to try again.' : 'Tap here to fix. Everything is kept on ' + where + '.';
+    if (!b) {
+      b = document.createElement('button'); b.type = 'button'; b.id = 'nbFix'; b.setAttribute('role', 'alert');
+      b.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:9999;display:block;width:100%;border:0;margin:0;background:#b91c1c;color:#fff;text-align:center;' +
+        'padding:calc(10px + env(safe-area-inset-top)) 16px 10px;font:700 15px/1.3 system-ui,-apple-system,sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25)';
+      b.onclick = function () {
+        var risky = !!document.querySelector('.mask, .vmodal:not([hidden])') || (NB.upd && NB.upd.dirty && NB.upd.dirty());
+        if (risky && !window.confirm('Anything typed in the box that is open now is lost. Everything you have saved is kept. Fix it now?')) return;
+        try { localStorage.setItem('noble:fixAt', String(Date.now())); } catch (e) { }
+        NB.keepAndReload('fix');
+      };
+      document.body.appendChild(b);
+    }
+    var html = '<span style="display:block">' + head + '</span><span style="display:block;font-weight:500;font-size:13px;margin-top:2px">' + sub + '</span>';
+    if (b.innerHTML !== html) b.innerHTML = html;
+    document.body.style.paddingTop = b.offsetHeight + 'px';
+    if (H.told !== why) {
+      H.told = why;
+      var o = NB.oldestWait();
+      if (WS.reportError) WS.reportError('Not reaching the office', new Error(why === 'save' ? 'a save failed: ' + H.err : (NB.outbox || []).length + ' changes waiting ' + Math.round((Date.now() - o) / 60000) + ' minutes while the database answers'),
+        { stuck: why, waiting: (NB.outbox || []).length, first: (NB.outbox || [])[0] ? NB.outbox[0].coll + ' ' + NB.outbox[0].id : '' });
+    }
+  }
+  NB.showFix = showFix;
+  setInterval(showFix, 20000);
+
+  /* Open the app again keeping everything: the waiting queue and the screens' copy are written to the device first, the live
+     feed is stopped so nothing changes in between, and the next open compares the screens' copy once (as the first open after
+     an older version does, a460de1), so a change that was only on the screens still reaches the queue. Used by the update
+     (every kind) and by the red bar. */
+  NB.keepAndReload = function (why) {
+    if (NB.reloading) return;
+    NB.reloading = true;
+    try { if (NB.channel) { var ch = NB.channel; NB.channel = null; var rm = NB.sb.removeChannel(ch); if (rm && rm.catch) rm.catch(function () { }); } } catch (e) { }
+    try { localStorage.setItem('noble:keepScreens', JSON.stringify({ at: Date.now(), why: why || '' })); } catch (e) { }
+    if (WS.fitterKeepPlace) try { WS.fitterKeepPlace(); } catch (e) { }
+    var done = false, go = function () { if (done) return; done = true; location.reload(); };
+    Promise.all([kput({ outbox: NB.outbox }), keepState()]).then(go, go);
+    setTimeout(go, 3000);   // a device store that never answers still opens again
+  };
+  /* the minimum version, read straight from the database (records app_version/_, raised by Jack only) */
+  NB.readMin = function () {
+    if (!NB.sb || !NB.me) return Promise.resolve(null);
+    return Promise.resolve(NB.sb.from('records').select('coll,id,data,deleted').eq('coll', 'app_version').eq('id', '_')).then(function (r) {
+      if (!r || r.error) return null;
+      var row = (r.data || []).filter(function (x) { return x.coll === 'app_version' && String(x.id) === '_' && !x.deleted; })[0];
+      return row && row.data ? row.data : null;
+    }).catch(function () { return null; });
+  };
   /* the time on the workshop's clock: data.js already puts the device on UK wall clock time */
   NB.hhmm = function (ms) { var d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 
@@ -1029,8 +1248,17 @@
           // open straight away from this device, then catch up. A screens' copy kept before the latest database copy, or
           // with changes still waiting, is built again from the database copy and the waiting queue, never compared and sent
           var fresh = r[7] && r[8] === r[7] && !NB.outbox.length, haveBase = Object.keys(NB.base).some(function (c) { return NB.base[c] && Object.keys(NB.base[c]).length; });
+          /* opened again by keepAndReload (an update or the red bar): the screens' copy was kept at the same moment as the
+             database's copy (same number), so it is compared once and anything only on the screens reaches the queue */
+          var kept = null; try { kept = JSON.parse(localStorage.getItem('noble:keepScreens') || 'null'); localStorage.removeItem('noble:keepScreens'); } catch (e) { }
+          kept = kept && Date.now() - (+kept.at || 0) < 3600000 && r[7] != null && r[8] === r[7] && haveBase;
           if (!fresh && !haveBase && session) return firstLoad(false);
-          if (fresh || !haveBase) { WS.state = cached; stateGen = baseGen; }
+          if (kept) {
+            WS.state = cached; stateGen = baseGen; NB.fixLists();
+            try { NB.diff(); } catch (e) { console.error('kept compare', e); NB.saveFailed(e); }
+            saveQueue(); keepState();
+          }
+          else if (fresh || !haveBase) { WS.state = cached; stateGen = baseGen; }
           else if (r[7] == null) {
             /* kept by a version before this one (no numbers to say which copy is newer): opened as that version opened it,
                with the lists put right and one compare, so changes only on the screens' copy reach the queue (5 Dec, Aaron's
@@ -1137,8 +1365,8 @@
         subscribe();
         NB.flush();
         if (!fresh) NB.pull();
-        setInterval(function () { NB.pull().then(NB.checkMyClocks); NB.flush(); }, 30000);
-        document.addEventListener('visibilitychange', function () { if (!document.hidden) { NB.pull().then(NB.checkMyClocks); NB.flush(); } });
+        setInterval(function () { NB.pull().then(function () { return NB.checkMyClocks(); }); NB.flush(); }, 30000);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) { NB.pull().then(function () { return NB.checkMyClocks(); }); NB.flush(); } });
         NB.sb.auth.onAuthStateChange(function (ev) {
           if (ev === 'SIGNED_OUT' && !NB.signingOut) { /* session gone on the server: keep working, ask to sign in when signal is back */ }
         });
@@ -1187,7 +1415,8 @@
   NB.loginStatus = function () { return NB.sb.rpc('staff_login_status').then(function (r) { return r.data || []; }); };
   NB.unlock = function (userId) { return NB.sb.rpc('unlock_user', { p_user_id: userId }).then(function (r) { if (r.error) throw r.error; return r.data; }); };
   NB.ask = function (kind, body, screen, context) {
-    return NB.sb.from('support_requests').insert({ kind: kind, body: body, screen: screen || '', context: context || {}, user_id: NB.me && NB.me.user_id });
+    var ctx = Object.assign({ live: NB.CODE.live, sw: NB.CODE.sw }, context || {});   // which version sent it, on every report
+    return NB.sb.from('support_requests').insert({ kind: kind, body: body, screen: screen || '', context: ctx, user_id: NB.me && NB.me.user_id });
   };
 
   /* ---------------------------------------------------------------- the save guard (4 Dec, Jack: "I'm a bit fed up with
@@ -1201,7 +1430,9 @@
      One place, every form and every button, office and iPad. */
   var errSent = {}, reportN = 0, lastBtn = null, saveN = 0;
   var save1 = WS.save;
-  WS.save = function () { saveN++; return save1.apply(this, arguments); };
+  // counted once the save has gone through: a save that threw is never "Saved" (6 Dec, the red bar said not reaching the office
+  // while this said "Saved, but the screen did not refresh")
+  WS.save = function () { var r = save1.apply(this, arguments); saveN++; return r; };
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest && e.target.closest('button, [role=button], a, label.btn, input[type=checkbox], select');
     if (b) lastBtn = { el: b, at: Date.now(), saves: saveN };
@@ -1229,22 +1460,26 @@
     if (++reportN > 5) return false;   // at most 5 automatic reports from one page load; the first always goes
     errSent[key] = now;
     var ctx = Object.assign({ auto: true, what: what, error: msg, stack: String((err && err.stack) || '').slice(0, 1500), app: NB.kind || '',
-      box: boxTitle(), url: location.pathname + location.hash, ua: String(navigator.userAgent).slice(0, 160), at: new Date().toISOString() }, extra || {});
-    var r = { text: 'Automatic report: ' + what + ' went wrong' + (screen ? ' on ' + screen : '') + (ctx.box ? ' (' + ctx.box + ')' : '') + '. ' + msg, screen: screen, ctx: ctx };
+      box: boxTitle(), url: location.pathname + location.hash, ua: String(navigator.userAgent).slice(0, 160), at: new Date().toISOString(),
+      ver: 'v' + (NB.CODE.live || '?'), live: NB.CODE.live, sw: NB.CODE.sw }, extra || {});
+    /* the version first, so an old device shows at a glance in the report list (6 Dec: Aaron's reports were v26 for a day) */
+    var r = { text: 'Automatic report: [' + NB.verText() + '] ' + what + ' went wrong' + (screen ? ' on ' + screen : '') + (ctx.box ? ' (' + ctx.box + ')' : '') + '. ' + msg, screen: screen, ctx: ctx };
     try { console.error('[save guard]', r.text, err); } catch (e) { }
     sendErr(r).catch(function () { errQ(function (l) { l.push(r); return l; }); });
     return true;
   };
   function guardHit(err) {
     if (err && err.__nbGuarded) return;
+    var queued = !!(err && err.__nbQueued), part = !!(err && err.__nbPart);
+    if (!queued && NB.me && WS.state) { try { queued = NB.rescue() > 0; } catch (e) { } }
     var b = lastBtn && Date.now() - lastBtn.at < 2000 ? lastBtn : null, label = b ? btnText(b.el) : '';
     var okBtn = !!(b && b.el.matches && b.el.matches('[data-ok], .btn:not(.alt)'));
     var saving = okBtn || /save|add|update|done|book|mend|send|next|confirm|create|apply|move|set|keep|record|sign|pay|remove|delete/i.test(label);
     if (b) {
-      var saved = saveN > b.saves;
-      WS.toast(saved ? 'Saved, but the screen did not refresh. Jack has been told.' : saving ? 'That didn\'t save. Jack has been told.' : 'That didn\'t work. Jack has been told.', saved ? '' : 'bad');
+      var saved = saveN > b.saves || queued;
+      WS.toast(saved && part ? 'Your change is on its way to the office, but something else on this device is not. Jack has been told.' : saved ? 'Saved, but the screen did not refresh. Jack has been told.' : saving ? 'That didn\'t save. Jack has been told.' : 'That didn\'t work. Jack has been told.', saved ? '' : 'bad');
     }
-    WS.reportError(b ? (saving ? 'Save' : 'Button') + ' "' + label + '"' : 'Page', err, { saved: !!(b && saveN > b.saves) });
+    WS.reportError(b ? (saving ? 'Save' : 'Button') + ' "' + label + '"' : 'Page', err, { saved: !!(b && saveN > b.saves), queued: queued });
   }
   window.addEventListener('error', function (e) {
     // harmless browser noise has no error object: a ResizeObserver loop, or a cross-origin "Script error." (review 4 Dec)
@@ -1299,6 +1534,7 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
       !!(window.WS && WS.O && WS.O.dragging) || !!(window.WS && WS.fitterBusy && WS.fitterBusy()) || !navigator.onLine;
   }
   U.busy = busy;
+  U.dirty = dirty;
   /* Tapping the button in the middle of something would throw away whatever was half done (Jack, 3 Dec: "if a technician's
      on a job and he updates it, will it crash out of the job?"). So the button only shows when nothing would be lost: not
      inside a job on the fitter app, not with a form half filled in, a box open, something still waiting to send, a drag
@@ -1336,7 +1572,8 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
   function go() {
     try { localStorage.setItem(U.KEY, String(Date.now())); } catch (e) { }
     if (window.WS && WS.fitterKeepPlace) WS.fitterKeepPlace();   // the iPad opens the same job or sheet again
-    location.reload();
+    // the queue and the screens' copy are written first and compared once on opening, so nothing is lost (6 Dec)
+    if (NB.keepAndReload && NB.me) NB.keepAndReload('update'); else location.reload();
   }
   U.reload = go;
   function bar() {
@@ -1399,4 +1636,127 @@ WS.setStartPin = function (rec) { if (rec) { delete rec.pin; delete rec.startPin
     lastFetch = Date.now();
     return check0();
   };
+
+  /* ------------------------------------------------ A device can never sit on an old version for long (6 Dec, Aaron Hunt's
+     iPad ran live.js v26 for a day after v27 went up, so every save failed and nobody could see it).
+     1. A minimum version Jack can raise on the server (records app_version/_ { min_live }), read on opening, every time the
+        live feed joins, every 3 minutes, and as it changes. A device below it updates at the first safe moment: being inside
+        a job or something still waiting to send no longer holds it back, because the queue and the screens' copy are kept
+        and compared again on opening (keepAndReload). It never goes mid PIN, mid voice card, mid video, mid photo, while a
+        box is being typed in, or with no signal.
+     2. If it has not updated after 30 minutes of the screen being on, a full screen "Update needed" covers the app and
+        cannot be closed: one tap updates, nothing is lost. It still waits for a PIN, a voice card or a video to finish.
+     3. Without a minimum: a new version that has waited two hours goes at the first safe moment in the same way.
+     It only forces when the site itself has the newer live.js (so a minimum set before the push can never make a loop), and
+     never twice inside ten minutes. */
+  U.MUST = 30 * 60000; U.STALE = 2 * 3600000; U.CALM = 10000; U.min = 0; U.minAt = 0; U.mustVis = 0; U.siteLive = 0; U.siteAt = 0; U.lastTick = Date.now();
+  function liveOf(html) { var m = /live\.js\?v=(\d+)/.exec(String(html || '')); return m ? +m[1] : 0; }
+  U.liveOf = liveOf;
+  function minNow() { var a = window.WS && WS.state && WS.state.app_version; return Math.max(+(a && a.min_live) || 0, U.min || 0); }
+  U.minNow = minNow;
+  /* below the minimum, and the site has something at or above it to update to */
+  U.below = function () { var m = minNow(); return !!m && NB.CODE && NB.CODE.live > 0 && NB.CODE.live < m; };
+  U.can = function () { return U.below() && U.siteLive >= minNow(); };
+  U.minCheck = function (force) {
+    if (!force && Date.now() - U.minAt < U.EVERY) return Promise.resolve(minNow());
+    U.minAt = Date.now();
+    return (NB.readMin ? NB.readMin() : Promise.resolve(null)).then(function (d) {
+      if (d) U.min = +d.min_live || 0;
+      if (!U.below() || Date.now() - U.siteAt < U.GAP) return minNow();
+      return U.site().then(function () { return minNow(); });
+    }).then(function (m) { U.mustTick(); return m; });
+  };
+  /* what live.js the site serves now (the same page fetch the Update button uses) */
+  U.site = function () {
+    U.siteAt = Date.now();
+    return fetch(location.pathname + '?upd=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (t) { var v = sig(t) ? liveOf(t) : 0; if (v) U.siteLive = v; return U.siteLive; })
+      .catch(function () { return U.siteLive; });
+  };
+  /* a video being recorded, or the camera open for one */
+  var recN = 0;
+  try {
+    if (window.MediaRecorder && MediaRecorder.prototype && MediaRecorder.prototype.start) {
+      var st0 = MediaRecorder.prototype.start;
+      MediaRecorder.prototype.start = function () {
+        var r = st0.apply(this, arguments), me = this, done = false;
+        recN++;
+        var end = function () { if (done) return; done = true; recN = Math.max(0, recN - 1); };
+        try { me.addEventListener('stop', end); me.addEventListener('error', end); } catch (e) { }
+        return r;
+      };
+    }
+  } catch (e) { }
+  function recording() {
+    if (recN > 0) return true;
+    if (window.WS && WS.recBusy && WS.recBusy()) return true;
+    var v = document.querySelectorAll('video');
+    for (var i = 0; i < v.length; i++) if (v[i].srcObject && v[i].srcObject.active) return true;
+    return false;
+  }
+  U.recording = recording;
+  /* the camera or photo library open for a photo: the page is away until it comes back with the picture */
+  document.addEventListener('click', function (e) { var t = e.target; if (t && t.tagName === 'INPUT' && t.type === 'file') U.picking = Date.now(); }, true);
+  document.addEventListener('change', function (e) { var t = e.target; if (t && t.tagName === 'INPUT' && t.type === 'file') U.picking = 0; }, true);
+  function picking() { return !!U.picking && Date.now() - U.picking < 180000; }
+  function typingNow() {
+    var a = document.activeElement;
+    return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.disabled && !/^(checkbox|radio|button|submit|file)$/.test(a.type || '');
+  }
+  /* never: mid PIN, mid voice card, a video, a photo being taken */
+  function never() { return fitterRisky() || recording() || picking(); }
+  U.never = never;
+  /* the first safe moment: none of the above, nothing being typed, no box open, not dragging, signal, and 10 seconds untouched */
+  U.mustBlocked = function () {
+    return never() || typingNow() || dirty() || !!document.querySelector('.mask, .vmodal:not([hidden])') ||
+      !!(window.WS && WS.O && WS.O.dragging) || !navigator.onLine || Date.now() - U.act < U.CALM;
+  };
+  function mustScreen(show) {
+    var m = document.getElementById('nbMust');
+    if (!show) { if (m) m.remove(); return; }
+    var where = NB.kind === 'fitter' ? 'This iPad' : 'This computer';
+    var off = !navigator.onLine;
+    var html = '<div style="max-width:420px;width:100%;background:#fff;color:#0f172a;border-radius:18px;padding:26px 22px;box-shadow:0 20px 60px rgba(0,0,0,.4);text-align:center">' +
+      '<div style="font:800 22px/1.25 system-ui,-apple-system,sans-serif;margin-bottom:8px">Update needed</div>' +
+      '<div style="font:500 15px/1.45 system-ui,-apple-system,sans-serif;color:#334155;margin-bottom:18px">' + where + ' is on an old version (v' + (NB.CODE.live || '?') + '). ' +
+      (off ? 'Connect to the Wi-Fi, then tap to update.' : 'It takes 5 seconds. Nothing you have done is lost and your clock keeps running.') + '</div>' +
+      '<button type="button" id="nbMustGo" style="display:block;width:100%;min-height:54px;border:0;border-radius:14px;background:#0f766e;color:#fff;font:800 17px/1.2 system-ui,-apple-system,sans-serif;cursor:pointer"' + (off ? ' disabled' : '') + '>Tap to update</button></div>';
+    if (!m) {
+      m = document.createElement('div'); m.id = 'nbMust'; m.setAttribute('role', 'alertdialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Update needed');
+      m.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:10000;background:rgba(15,23,42,.88);display:flex;align-items:center;justify-content:center;padding:20px;' +
+        'padding-top:calc(20px + env(safe-area-inset-top));padding-bottom:calc(20px + env(safe-area-inset-bottom))';
+      // it cannot be closed: taps around the card, Escape and the back gesture do nothing
+      m.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (!e.target || e.target.id !== 'nbMustGo') return;
+        if (!navigator.onLine) { mustScreen(true); return; }
+        try { localStorage.setItem(U.KEY, String(Date.now())); } catch (x) { }
+        if (NB.keepAndReload && NB.me) NB.keepAndReload('must'); else location.reload();
+      });
+      document.addEventListener('keydown', function (e) { if (document.getElementById('nbMust') && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); } }, true);
+      document.body.appendChild(m);
+    }
+    if (m.getAttribute('data-off') !== String(off)) { m.innerHTML = html; m.setAttribute('data-off', String(off)); }
+  }
+  U.mustScreen = mustScreen;
+  U.mustTick = function () {
+    var now = Date.now(), dt = Math.max(0, Math.min(now - U.lastTick, 30000));   // a locked iPad's frozen timers never count
+    U.lastTick = now;
+    if (!U.below()) { mustScreen(false); return false; }
+    if (document.visibilityState === 'visible') U.mustVis += dt;
+    if (!U.can()) { if (Date.now() - U.siteAt > U.GAP) U.site(); return false; }
+    // past 30 minutes on screen: the full screen, unless a PIN, a voice card, a video or a photo is under way, or someone is typing
+    if (U.mustVis >= U.MUST) { if (!never() && !(typingNow() && Date.now() - U.act < 60000)) mustScreen(true); }
+    if (held() || U.mustBlocked()) return false;
+    if (NB.reloading) return true;
+    U.reload(); return true;
+  };
+  /* without a minimum: a version waiting two hours goes at the first safe moment too */
+  U.staleTick = function () {
+    if (!U.ready || !U.readyAt || Date.now() - U.readyAt < U.STALE || held() || U.mustBlocked()) return false;
+    U.reload(); return true;
+  };
+  setInterval(function () { U.minCheck(false); if (!U.mustTick()) U.staleTick(); }, 20000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { U.lastTick = Date.now(); U.minCheck(true); } });
 })();
