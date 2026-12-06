@@ -8,7 +8,8 @@
                       split by who clocked the time; from the invoice once there is one, else the job card
      efficiency     = hours billed out of hours on jobs
      against standard = the standard or estimated time for the jobs they finished, out of the time they took
-   Shared jobs are split by clocked time. Loaded after fitterpay.js, before office3.js. */
+   Shared jobs are split by clocked time. Clinic time (6 Dec) counts as on jobs and as hours billed, not idle: the clinic
+   invoice's hours once it is raised, before that the hours at the clinic. Loaded after fitterpay.js, before office3.js. */
 (function () {
   var $ = WS.$, esc = WS.esc, O = WS.O;
   var head = O.head, empty = O.empty, stat = O.stat, pill = O.pill;
@@ -44,6 +45,7 @@
     var p = periodDates(kind), st = WS.state, F = st.settings.fitters || [], rows = {};
     F.forEach(function (f) { rows[f.id] = { f: f, atWork: 0, onJobs: 0, billed: 0, std: 0, tookOnDone: 0, done: {}, jobs: {} }; });
     st.jobs.forEach(function (j) {
+      if (j.clinic) return;   // a clinic invoice's job: its hours come from the clinic time below
       var cl = j.clockOns || [], tot = cl.reduce(function (s, c) { return s + span(c); }, 0), sold = null;
       var fin = j.status === 'done' || j.status === 'qc';
       if (tot > 0) cl.forEach(function (c) {
@@ -62,6 +64,12 @@
       var r = rows[x.fitter.id]; if (!r) return;
       r.atWork = x.hours; r.onJobs = x.labour;
     });
+    /* clinic time is sold time (6 Dec): on jobs, and hours billed as on the clinic invoice once it is raised, else the
+       hours worked there (clinic.js) */
+    if (WS.clinicByFitter) {
+      var cb = WS.clinicByFitter(p.from, p.to);
+      Object.keys(cb).forEach(function (fid) { var r = rows[fid], c = cb[fid]; if (!r) return; r.onJobs += c.worked; r.billed += c.soldH; r.clinicSold = r2(c.soldH); });
+    }
     /* the day statuses from the fitter app: lunch (not idle, and not in at work), waiting on parts, workshop maintenance */
     if (WS.daySplit) F.forEach(function (f) {
       var r = rows[f.id]; r.lunch = 0; r.parts = 0; r.maint = 0; r.other = 0; r.clinic = 0;
@@ -118,7 +126,7 @@
       'Efficiency is sold hours against clocked hours: hours billed out of hours on jobs, so over 100% means they beat the time that was charged. ' +
       '<b data-effsold>A job billed at the book time counts at the book time</b> (finished early and completed to the book time), while on jobs stays the time really clocked. ' +
       'Against standard is the standard or estimated time for the jobs they finished, out of the time they took. Shared jobs are split by clocked time. ' +
-      'Lunch, waiting on parts and workshop maintenance and clinic come from the fitter app; lunch is not part of at work, so it never counts as idle.</div></div>';
+      'Lunch, waiting on parts and workshop maintenance and clinic come from the fitter app; lunch is not part of at work, so it never counts as idle. Clinic time is billable: it counts as on jobs and as hours billed.</div></div>';
   };
 
   O.wireEff = function () {

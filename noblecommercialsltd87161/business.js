@@ -194,6 +194,7 @@
        discounts       each invoice's contract discount, the part of it on labour and price list work (the rest is on parts)
        sold            labour and price list work, less those discounts: what the invoices really charged for the work
        difference      sold, less pay
+     A clinic invoice goes to the technicians on its lines (their amounts, and their hours for hours sold).
      An invoice goes to whoever clocked time on its job, split by the time each clocked (shared jobs); a job with no time
      clocked goes to the technician it was given to; anything else (no job, or from Xero) is "Not linked to a technician".
      Split to the penny, so every column adds up to Profit and loss for the same dates: labour, price list work, and the
@@ -222,8 +223,15 @@
       var soldH = (+i.hours > 0 ? +i.hours : rate > 0 ? lab / rate : 0) + (rate > 0 ? fixed / rate : 0);
       var dsc = +i.discount || 0, base = lab + fixed + (+i.partsNet || 0), dWork = dsc > 0 && base > 0 ? r2(dsc * (lab + fixed) / base) : 0;   // the discount is on the whole invoice: the work's share
       discParts += dsc - dWork;
-      var j = i.jobId && WS.job(i.jobId), parts = [];
-      if (j) {
+      var j = i.jobId && WS.job(i.jobId), parts = [], hParts = null;
+      if (j && j.clinic) {
+        /* a clinic invoice (6 Dec): each line is a technician's day, so the money goes by each one's lines and the hours by
+           their hours; a line added by hand has no technician */
+        var la = {}, ha = {}, lt = 0, ht = 0;
+        ((j.billing || {}).labour || []).forEach(function (l) { var k = l.fitterId || '', a = r2((+l.hours || 0) * (+l.rate || 0)); la[k] = (la[k] || 0) + a; lt += a; ha[k] = (ha[k] || 0) + (+l.hours || 0); ht += +l.hours || 0; });
+        if (lt > 0) parts = Object.keys(la).sort().map(function (k) { return [k, la[k] / lt]; });
+        if (ht > 0) hParts = Object.keys(la).sort().map(function (k) { return [k, (ha[k] || 0) / ht]; });
+      } else if (j) {
         var by = {}, tot = 0;
         (j.clockOns || []).forEach(function (c) { var h = clockSpan(c); if (h > 0 && c.fitterId) { by[c.fitterId] = (by[c.fitterId] || 0) + h; tot += h; } });
         if (tot > 0) parts = Object.keys(by).sort().map(function (k) { return [k, by[k] / tot]; });
@@ -231,7 +239,7 @@
       }
       if (!parts.length) parts = [['', 1]];
       parts.forEach(function (x) { if (!rows[x[0]]) row(x[0], x[0] ? 'No longer on the team' : 'Not linked to a technician'); rows[x[0]].invs[i.id] = 1; });
-      var L = splitPence(lab, parts), X = splitPence(fixed, parts), H = splitPence(soldH, parts), D = splitPence(dWork, parts);
+      var L = splitPence(lab, parts), X = splitPence(fixed, parts), H = splitPence(soldH, hParts || parts), D = splitPence(dWork, parts);
       Object.keys(L).forEach(function (k) { var r = rows[k]; r.labour += L[k]; r.services += X[k]; r.soldH += H[k]; r.disc += D[k]; });
     });
     /* pay and paid hours, from Fitter pay for the days so far */

@@ -256,6 +256,7 @@
     function dayRow(r, d) { return r.day[d] || (r.day[d] = { labour: 0, parts: 0, pay: 0 }); }
     /* the money, by the day each fitter clocked the work */
     st.jobs.forEach(function (j) {
+      if (j.clinic) return;   // a clinic invoice's job: its money comes from the clinic days below
       var cl = j.clockOns || [], tot = cl.reduce(function (s, c) { return s + span(c); }, 0), m = null;
       function add(fid, d, share) {
         var r = rows[fid]; if (!r || share <= 0) return;
@@ -271,6 +272,15 @@
       });
       else if ((j.status === 'done' || j.status === 'qc') && j.fitterId && j.date >= p.from && j.date <= p.to) add(j.fitterId, j.date, 1);
     });
+    /* clinic time (6 Dec): billable, by the day it was worked: the clinic invoice's lines once raised, else the hours at the
+       customer's rate (not invoiced yet) */
+    if (WS.clinicByFitterDay) {
+      var cd = WS.clinicByFitterDay(p.from, p.to);
+      Object.keys(cd).forEach(function (fid) {
+        var r = rows[fid]; if (!r) return;
+        Object.keys(cd[fid]).forEach(function (d) { var c = cd[fid][d], dr = dayRow(r, d); r.hours += c.worked; r.labour += c.money; dr.labour += c.money; r.notInv += c.notInv; if (c.money > 0) r.jobs['clinic|' + d] = 1; });
+      });
+    }
     /* the pay: basic off the clock a day at a time, exactly as Fitter pay works it out */
     var many = D.length > 62;
     (many ? [[p.from, p.to]] : D.map(function (d) { return [d, d]; })).forEach(function (rg) {
