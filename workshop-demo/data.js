@@ -204,7 +204,25 @@ WS.seed = function () {
       'Vehicle swap': 0.75, 'Workshop duties': 1, 'MOT': 4.5
     },
     sundries: 12.5,   // on every invoice (Settings, Rates)
-    overheads: { rent: 3200, utilities: 650, vans: 900, insurance: 420, other: 380 },   // sample monthly overheads for Business
+    /* sample overheads for Business, one row per outgoing (made-up figures): the day each comes out, the amount, VAT-able,
+       the category */
+    overheads: { rows: [
+      { id: 'ohd1', name: 'Unit rent', cat: 'Main creditors', freq: 'monthly', day: 1, amount: 2880, vat: true },
+      { id: 'ohd2', name: 'Business rates', cat: 'Main creditors', freq: 'monthly', day: 15, amount: 450, vat: false },
+      { id: 'ohd3', name: 'Insurance (monthly premium)', cat: 'Main creditors', freq: 'monthly', day: 5, amount: 380, vat: false },
+      { id: 'ohd4', name: 'Electric', cat: 'Main creditors', freq: 'monthly', day: 12, amount: 360, vat: true },
+      { id: 'ohd5', name: 'Gas', cat: 'Main creditors', freq: 'monthly', day: 12, amount: 120, vat: true },
+      { id: 'ohd6', name: 'Water', cat: 'Main creditors', freq: 'monthly', day: 18, amount: 60, vat: false },
+      { id: 'ohd7', name: 'Phones and broadband', cat: 'Main creditors', freq: 'monthly', day: 9, amount: 144, vat: true },
+      { id: 'ohd8', name: 'Software and subscriptions', cat: 'Main creditors', freq: 'monthly', day: 3, amount: 180, vat: true },
+      { id: 'ohd9', name: 'Recovery truck finance', cat: 'Main creditors', freq: 'monthly', day: 20, amount: 520, vat: false },
+      { id: 'ohd10', name: 'Ramp and lift hire', cat: 'Main creditors', freq: '4weekly', date: WS.day(-11), amount: 300, vat: true },
+      { id: 'ohd11', name: 'Accountant', cat: 'General expenses', freq: 'quarterly', date: WS.day(24), amount: 900, vat: true },
+      { id: 'ohd12', name: 'Waste oil and filters collection', cat: 'General expenses', freq: 'monthly', day: 26, amount: 120, vat: true },
+      { id: 'ohd13', name: 'Fuel cards', cat: 'Fuel', freq: 'weekly', date: WS.day(-6), amount: 150, vat: true },
+      { id: 'ohd14', name: 'Parts (expected each week)', cat: 'Parts', freq: 'weekly', date: WS.day(-7), amount: 3500, vat: true },
+      { id: 'ohd15', name: 'Owner drawings', cat: 'Personal drawings', freq: 'weekly', date: WS.day(-3), amount: 1200, vat: false }
+    ] },
     xero: {
       connected: false, key: '', tenant: '', tenantName: '',
       salesAccount: '200', partsAccount: '310', taxType: 'OUTPUT2',

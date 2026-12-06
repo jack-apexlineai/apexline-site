@@ -38,7 +38,7 @@
     'taskBoards', 'tasks', 'taskSeen'];   // xero_bills: supplier bills read from Xero (server only)
   var NEWEST_FIRST = { notifications: 1, paySent: 1, chases: 1, overrides: 1 };
   var SKIP = { v: 1, rev: 1, seedDay: 1, seededAt: 1, template: 1, walkaround: 1 };
-  var MONEY_SETTINGS = ['bank', 'xero', 'overheads'];   // overheads: typed in on Business, See money only
+  var MONEY_SETTINGS = ['bank', 'xero', 'overheads', 'cashflow', 'overheadsSuggest'];   // overheads: the rows on Business, Overheads; cashflow: the Cash flow screen; overheadsSuggest: rows from their sheet waiting for a Save. See money only
   var PAY_FIELDS = ['payType', 'payRate', 'costRate', 'otRate', 'holidayRate', 'sickPay'];
   var USER_SECRET = ['pin', 'secret', 'startPin'];
 
