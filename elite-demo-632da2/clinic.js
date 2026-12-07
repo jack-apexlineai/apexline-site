@@ -1,0 +1,424 @@
+/* Clinic invoices (6 Dec): clinic time adds up per site into a weekly invoice the office reviews and raises, and clinic
+   counts as billable hours, not idle.
+   Clinic time comes from the fitter app (the Clinic day status and its site, daystatus.js). For each technician, day and
+   site, the hours to bill are the clinic time with an end, less any time they were clocked on a job then (that is billed
+   on the job), and never time made into a job with Make this a job (billed on that job). A clinic entry with no end is
+   held, with a note, until the day is mended, like pay.
+   Each clinic site is billed to a customer, picked once on the list below and kept on the customer (o.clinicSites). One
+   draft a week (Monday to Sunday) for each site, so two sites of one customer are two invoices.
+   Money, Invoices out: "Clinic invoices to review". Review opens the week: a line a day for each technician with the
+   hours, at the customer's rate card labour rate (the price list's 2 hour clinic service is the same rate an hour). Every line can be changed, left off, or added to. Raise invoice makes a job card (type Clinic, ready
+   to bill, its lines in j.billing as at Pass QC) and raises it with Create invoice, so the numbering, the credit check,
+   Xero and the rest are the same as any invoice. Nothing is raised or sent until someone presses it.
+   "Billed already" takes a week off the list without an invoice (for weeks invoiced by hand before this). It is kept by
+   site and week, so changing who a site is billed to never brings a week back.
+   Never billed twice (review, 7 Dec): a clinic invoice keeps the hours it took for each technician, day and site
+   (j.clinic.hours) and each clinic entry it took (j.clinic.covers, fitterId|date|site|start). A draft is what is left:
+   the hours worked less the hours already on clinic invoices, so an afternoon at the same site, or a day mended after
+   it was raised, comes onto a new draft. Raise invoice reads the server again first, and two clinic invoices holding
+   the same time show a warning on the list.
+   Clinic starts on its go live day (WS.clinicFrom): no drafts, and no change to efficiency or profit, before it.
+   Efficiency, profit per fitter and per technician count clinic hours as sold hours (WS.clinicByFitterDay), leaving out
+   weeks Billed already and sites with no customer picked yet.
+   Loaded before office3.js (which boots the app). Office only. */
+(function () {
+  var $ = WS.$, esc = WS.esc, O = WS.O;
+  function r2(n) { return Math.round((+n || 0) * 100) / 100; }
+  function ms(s) { return s ? WS.parse(s).getTime() : NaN; }
+  function hm(s) { return String(s || '').slice(11, 16); }
+  function key(s) { return String(s || '').trim().toLowerCase(); }
+  function monday(d) { var x = WS.parse(d), dow = (x.getDay() + 6) % 7; return WS.isoAdd(d, -dow); }
+  function dshort(d) { return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][WS.parse(d).getDay()] + ' ' + WS.dateShort(d); }
+  function who() { var u = WS.me && WS.me(); return (u && (u.first || u.name)) || 'Office'; }
+  function fitters() { return ((WS.state.settings || {}).fitters) || []; }
+  var NO_SITE = 'Clinic, no site given';
+  var FROM = '';   // go live: clinic time before this is left as it was (Settings can hold clinicFrom)
+  WS.clinicMonday = monday;
+  WS.clinicFrom = function () { var v = String((WS.state.settings || {}).clinicFrom || ''); return /^\d{4}-\d\d-\d\d$/.test(v) ? v : FROM; };
+
+  /* the customer a clinic site is billed to */
+  WS.clinicCustomer = function (site) {
+    var k = key(site); if (!k) return null;
+    return (WS.state.operators || []).filter(function (o) { return (o.clinicSites || []).some(function (s) { return key(s) === k; }); })[0] || null;
+  };
+  function clinicJobs() { return (WS.state.jobs || []).filter(function (j) { return j && j.clinic && j.status !== 'cancelled'; }); }
+  /* the clinic job holding a clinic entry, or null. k: fitterId|date|site|start (site in lower case) */
+  WS.clinicJobOf = function (k) { return clinicJobs().filter(function (j) { return (j.clinic.covers || []).indexOf(k) >= 0; })[0] || null; };
+  /* the hours already on clinic invoices, by technician, day and site (fitterId|date|site): { hours, jobs } */
+  function raised() {
+    var out = {};
+    clinicJobs().forEach(function (j) {
+      (j.clinic.hours || []).forEach(function (h) {
+        if (!h || !h.fitterId || !h.date) return;
+        var k = h.fitterId + '|' + h.date + '|' + key(j.clinic.site), x = out[k] || (out[k] = { hours: 0, jobs: [] });
+        x.hours = r2(x.hours + (+h.hours || 0)); if (x.jobs.indexOf(j) < 0) x.jobs.push(j);
+      });
+    });
+    return out;
+  }
+  WS.clinicRaised = raised;
+
+  /* the clinic time in the dates: rows (technician, day, site, hours to bill) and held (entries with no end) */
+  WS.clinicLog = function (from, to) {
+    var rows = {}, held = [], now = Date.now(), T = WS.day(0), clocks = {};
+    (WS.state.jobs || []).forEach(function (j) {
+      if (j.clinic) return;
+      (j.clockOns || []).forEach(function (c) { if (c.fitterId && c.start) (clocks[c.fitterId] = clocks[c.fitterId] || []).push([ms(c.start), c.end ? ms(c.end) : now]); });
+    });
+    fitters().forEach(function (f) {
+      (f.dayLog || []).forEach(function (e) {
+        if (!e || !e.date || e.date < from || e.date > to) return;
+        (e.st || []).forEach(function (p) {
+          if (!p || p.k !== 'clinic' || !p.start) return;
+          var site = String(p.note || '').trim() || NO_SITE;
+          if (WS.madeJobOf && WS.madeJobOf(f.id, p)) return;   // made into a job: that job bills it
+          if (!p.end) { held.push({ fid: f.id, name: f.name, date: e.date, site: site, start: p.start, running: e.date === T && !e.off }); return; }
+          var a = ms(p.start), b = ms(p.end); if (!(b > a)) return;
+          var busy = 0;
+          (clocks[f.id] || []).forEach(function (c) { var x = Math.max(a, c[0]), y = Math.min(b, c[1]); if (y > x) busy += y - x; });
+          var h = Math.max(0, b - a - busy) / 3600000; if (!(h > 0)) return;
+          var k = f.id + '|' + e.date + '|' + key(site);
+          var r = rows[k] || (rows[k] = { key: k, fid: f.id, name: f.name, date: e.date, site: site, raw: 0, spans: [], starts: [] });
+          r.raw += h; r.starts.push(p.start);
+          r.spans.push(hm(p.start) + ' to ' + hm(p.end) + (busy > 0 ? ', less ' + WS.hrs(busy / 3600000) + ' on a job' : ''));
+        });
+      });
+    });
+    var list = Object.keys(rows).map(function (k) { var r = rows[k]; r.hours = r2(r.raw); return r; }).filter(function (r) { return r.hours > 0; });
+    list.sort(function (a, b) { return a.date.localeCompare(b.date) || String(a.name).localeCompare(String(b.name)); });
+    return { rows: list, held: held };
+  };
+
+  /* a week Billed already: by site and week, whichever customer it was kept on */
+  function skipped(week, site) { return (WS.state.operators || []).some(function (o) { return (o.clinicSkip || []).some(function (s) { return s && s.week === week && key(s.site) === key(site); }); }); }
+  WS.clinicSkipped = skipped;
+  /* the weeks to review: the last nine weeks and this one (never before go live), a draft for each site with time not yet
+     on an invoice */
+  WS.clinicDrafts = function () {
+    var T = WS.day(0), from = WS.isoAdd(monday(T), -63), go = WS.clinicFrom(), by = {}, rz = raised();
+    if (go > from) from = go;
+    var log = WS.clinicLog(from, T);
+    function g(week, site) {
+      var id = week + '|' + key(site);
+      return by[id] || (by[id] = { id: id, week: week, to: WS.isoAdd(week, 6), site: site, op: WS.clinicCustomer(site), lines: [], held: [] });
+    }
+    log.rows.forEach(function (r) {
+      var x = rz[r.key], left = x ? r2(r.hours - x.hours) : r.hours;
+      if (!(left >= 0.01)) return;
+      var l = Object.assign({}, r, { hours: left });
+      if (x) { l.already = x.hours; l.alreadyOn = x.jobs.map(function (j) { return j.no; }).join(', '); }
+      g(monday(r.date), r.site).lines.push(l);
+    });
+    log.held.forEach(function (h) { g(monday(h.date), h.site).held.push(h); });
+    return Object.keys(by).map(function (k) { return by[k]; }).filter(function (d) { return !skipped(d.week, d.site); }).map(function (d) {
+      d.hours = r2(d.lines.reduce(function (s, l) { return s + l.hours; }, 0));
+      d.rate = d.op ? +WS.rateFor(d.op.id).rate || 0 : 0;
+      d.current = d.to >= T;
+      return d;
+    }).sort(function (a, b) { return a.week.localeCompare(b.week) || key(a.site).localeCompare(key(b.site)); });
+  };
+
+  /* what clinic time sold, a technician and a day at a time, for efficiency and profit: hours worked (from the app),
+     hours sold (the invoice's hours once raised, at its rate against the customer's rate; before that the hours worked)
+     and the money (after the invoice's discount; before it is raised, the hours at the customer's rate, less their discount).
+     Left out: days before go live, weeks Billed already and sites with no customer picked yet. */
+  WS.clinicByFitterDay = function (from, to) {
+    var out = {}, S = WS.state.settings || {}, go = WS.clinicFrom();
+    if (go > from) from = go;
+    if (from > to) return out;
+    var log = WS.clinicLog(from, to), rz = raised();
+    function cell(fid, d) { var f = out[fid] || (out[fid] = {}); return f[d] || (f[d] = { worked: 0, soldH: 0, money: 0, notInv: 0 }); }
+    function factor(j) {
+      var inv = j.invoiceId && WS.invoice && WS.invoice(j.invoiceId), q = inv || WS.quoteJob(j);
+      var gross = (+q.labour || 0) + (+q.fixedNet || 0) + (+q.partsNet || 0);
+      return { k: gross > 0 ? (gross - (+q.discount || 0)) / gross : 1, invoiced: !!inv };
+    }
+    log.rows.forEach(function (r) {
+      var x = rz[r.key], o = WS.clinicCustomer(r.site);
+      if (!x && (!o || skipped(monday(r.date), r.site))) return;   // not billed here (yet): left as it was before clinic
+      var c = cell(r.fid, r.date); c.worked += r.raw;
+      var left = x ? r2(r.hours - x.hours) : r.hours;
+      if (!(left >= 0.01) || !o || skipped(monday(r.date), r.site)) return;
+      var rc = WS.rateFor(o.id), m = left * (+rc.rate || 0) * (1 - (+rc.discount || 0) / 100);
+      c.soldH += left; c.money += m; c.notInv += m;
+    });
+    /* raised: from the job's own lines, for the days in the dates */
+    clinicJobs().forEach(function (j) {
+      var lines = ((j.billing || {}).labour || []).filter(function (l) { return l.fitterId && l.date >= from && l.date <= to; });
+      if (!lines.length) return;
+      var fk = factor(j), base = +WS.rateFor(j.operatorId).rate || +S.labourRate || 0;
+      lines.forEach(function (l) {
+        var c = cell(l.fitterId, l.date), amt = r2((+l.hours || 0) * (+l.rate || 0));
+        c.soldH += base > 0 ? amt * fk.k / base : 0;
+        c.money += amt * fk.k;
+        if (!fk.invoiced) c.notInv += amt * fk.k;
+      });
+    });
+    return out;
+  };
+  WS.clinicByFitter = function (from, to) {
+    var d = WS.clinicByFitterDay(from, to), out = {};
+    Object.keys(d).forEach(function (fid) {
+      var t = out[fid] = { worked: 0, soldH: 0, money: 0, notInv: 0 };
+      Object.keys(d[fid]).forEach(function (day) { var c = d[fid][day]; t.worked += c.worked; t.soldH += c.soldH; t.money += c.money; t.notInv += c.notInv; });
+    });
+    return out;
+  };
+
+  /* clinic time already on a clinic invoice is not made into a job as well (it would be billed twice) */
+  function onClinicInv(fid, p) {
+    if (!p || p.k !== 'clinic' || !p.start) return null;
+    var f = WS.fitter(fid), e = f && (f.dayLog || []).filter(function (x) { return (x.st || []).indexOf(p) >= 0; })[0];
+    if (!e) return null;
+    var k = fid + '|' + e.date + '|' + key(String(p.note || '').trim() || NO_SITE);
+    return WS.clinicJobOf(k + '|' + p.start) || WS.clinicJobOf(k);   // the entry; a whole day on an older clinic invoice
+  }
+  var cmj0 = WS.canMakeJob, jfe0 = WS.jobFromEntry;
+  if (cmj0) WS.canMakeJob = function (fid, p) { return onClinicInv(fid, p) ? false : cmj0.apply(this, arguments); };
+  if (jfe0) WS.jobFromEntry = function (o) {
+    var p = o && WS.entryOf && WS.entryOf(o.fitterId, o.date, o.start), cj = onClinicInv(o && o.fitterId, p);
+    if (cj) return { err: 'That clinic time is already on the clinic invoice ' + cj.no + '.', job: cj, already: true };
+    return jfe0.apply(this, arguments);
+  };
+
+  /* ---------------- the list on Money, Invoices out ---------------- */
+  var cur = [];
+  function canBill() { return !!(window.NB && NB.isOwner && NB.isOwner()) || !WS.can || WS.can('money'); }
+  function opOptions(sel) {
+    return '<option value="">Pick the customer</option>' + WS.pickOps(sel).slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); })
+      .map(function (o) { return '<option value="' + esc(o.id) + '"' + (o.id === sel ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join('');
+  }
+  function weekText(d) { return dshort(d.week) + ' to ' + dshort(d.to); }
+  function heldText(h) {
+    return h.name + ', ' + dshort(h.date) + ': at ' + h.site + ' from ' + hm(h.start) + (h.running ? ', still going' : ', no end put in. Mend the day in Timesheets and it comes onto a clinic invoice to review');
+  }
+  /* clinic time on two clinic invoices, or more hours on clinic invoices than were worked (the time was changed after) */
+  WS.clinicClashes = function () {
+    var out = [], seen = {}, js = clinicJobs();
+    js.forEach(function (j) {
+      (j.clinic.covers || []).forEach(function (k) {
+        var o = seen[k];
+        if (o && o !== j) { var p = k.split('|'), f = WS.fitter(p[0]); out.push((f ? f.name : 'A technician') + ', ' + dshort(p[1]) + ' at ' + j.clinic.site + ': on ' + o.no + ' and ' + j.no); }
+        else seen[k] = j;
+      });
+    });
+    if (js.length) {
+      var rz = raised(), worked = {};
+      WS.clinicLog(WS.clinicFrom() || '0000-00-00', WS.day(0)).rows.forEach(function (r) { worked[r.key] = r.hours; });
+      Object.keys(rz).forEach(function (k) {
+        if (rz[k].hours - (worked[k] || 0) < 0.01) return;
+        var p = k.split('|'), f = WS.fitter(p[0]);
+        out.push((f ? f.name : 'A technician') + ', ' + dshort(p[1]) + ' at ' + rz[k].jobs[0].clinic.site + ': ' + WS.hrs(rz[k].hours) + ' on ' + rz[k].jobs.map(function (j) { return j.no; }).join(' and ') + ', ' + WS.hrs(worked[k] || 0) + ' worked');
+      });
+    }
+    return out.filter(function (x, i) { return out.indexOf(x) === i; });
+  };
+  function clashCard() {
+    var c = WS.clinicClashes(); if (!c.length) return '';
+    return '<div class="flagbox" id="ciClash" style="margin-bottom:10px"><b>Check these clinic invoices:</b> the same clinic time is on more than one, or more than was worked. Tell Jack and we will put it right.<br>' + c.slice(0, 12).map(esc).join('<br>') + '</div>';
+  }
+  function listCard() {
+    if (!canBill()) return '';
+    cur = WS.clinicDrafts();
+    var clash = clashCard();
+    if (!cur.length) return clash ? '<div class="card" id="ciCard"><div class="ch"><h2>Clinic invoices</h2></div>' + clash + '</div>' : '';
+    return '<div class="card" id="ciCard"><div class="ch"><h2>Clinic invoices to review</h2></div>' + clash +
+      '<div class="hint" style="margin-bottom:10px">Clinic time from the fitter app, one invoice a week for each site. Review it, change any line, then raise it like any other invoice. Nothing is raised or sent until you press Raise invoice.</div>' +
+      '<div class="tablewrap"><table class="tbl fitsm"><thead><tr><th class="hide-sm">Week</th><th>Site</th><th class="num hide-sm">Hours</th><th class="num hide-sm">Value</th><th></th></tr></thead><tbody>' +
+      cur.map(function (d, i) {
+        var techs = {}; d.lines.forEach(function (l) { techs[l.name] = 1; });
+        var pick = '<div class="inline" style="gap:6px;margin-top:6px;flex-wrap:wrap' + (d.op ? ';display:none' : '') + '" id="ciPick' + i + '"><select class="in" data-cisel="' + i + '" aria-label="Who ' + esc(d.site) + ' is billed to" style="width:100%;max-width:240px">' + opOptions(d.op ? d.op.id : '') + '</select>' +
+          '<button class="btn sm" data-ciset="' + i + '">Save</button></div>';
+        var wk = esc(weekText(d)) + (d.current ? '<div class="muted sm">This week so far</div>' : '');
+        return '<tr data-cirow="' + i + '"><td class="hide-sm">' + wk + '</td>' +
+          '<td><b>' + esc(d.site) + '</b><div class="only-sm sm">' + wk + (d.hours ? '<div class="b">' + WS.hrs(d.hours) + '</div>' : '') + '</div>' +
+          (d.op ? '<div class="sm">Billed to ' + esc(d.op.name) + ' <button class="btn alt sm" data-cichg="' + i + '">Change</button></div>' : '<div class="sm warn">Who is this site billed to?</div>') + pick +
+          (Object.keys(techs).length ? '<div class="muted sm">' + esc(Object.keys(techs).join(', ')) + '</div>' : '') +
+          (d.held.length ? '<div class="muted sm" data-ciheld="' + i + '">' + d.held.length + ' still open, not on it yet</div>' : '') + '</td>' +
+          '<td class="num hide-sm">' + (d.hours ? WS.hrs(d.hours) : '-') + '</td>' +
+          '<td class="num hide-sm">' + (d.op && d.hours ? WS.money(r2(d.hours * d.rate)) : '-') + '</td>' +
+          '<td class="num"><div class="inline" style="gap:6px;justify-content:flex-end;flex-wrap:wrap"><button class="btn sm" data-cirev="' + i + '"' + (d.lines.length ? '' : ' disabled') + '>Review</button>' +
+          '<button class="btn alt sm" data-ciskip="' + i + '">Billed already</button></div></td></tr>';
+      }).join('') + '</tbody></table></div></div>';
+  }
+  function setSite(site, opId) {
+    var o = WS.operator(opId); if (!o) return false;
+    var was = WS.clinicCustomer(site);
+    if (was && was.id === o.id) return false;   // nothing changed: nothing written
+    if (was) was.clinicSites = (was.clinicSites || []).filter(function (s) { return key(s) !== key(site); });
+    o.clinicSites = (o.clinicSites || []).filter(function (s) { return key(s) !== key(site); }).concat([site]);
+    return true;
+  }
+  function wireList() {
+    document.querySelectorAll('[data-cichg]').forEach(function (b) { b.onclick = function () { var p = $('ciPick' + b.dataset.cichg); if (p) p.style.display = ''; b.disabled = true; }; });
+    document.querySelectorAll('[data-ciset]').forEach(function (b) {
+      b.onclick = function () {
+        var d = cur[+b.dataset.ciset], s = document.querySelector('[data-cisel="' + b.dataset.ciset + '"]'), id = s ? s.value : '';
+        if (!d) return;
+        if (!id) { WS.toast('Pick the customer ' + d.site + ' is billed to.', 'bad'); return; }
+        if (!setSite(d.site, id)) { WS.toast('No change: ' + d.site + ' is already billed to ' + WS.operator(id).name + '.', 'ok'); return; }
+        WS.save(); O.render();
+        WS.toast(d.site + ' is billed to ' + WS.operator(id).name + ' from now on.', 'ok');
+      };
+    });
+    document.querySelectorAll('[data-cirev]').forEach(function (b) { b.onclick = function () { var d = cur[+b.dataset.cirev]; if (d) O.clinicReview(d.id); }; });
+    document.querySelectorAll('[data-ciskip]').forEach(function (b) {
+      b.onclick = function () {
+        var d = cur[+b.dataset.ciskip]; if (!d) return;
+        if (!d.op) { WS.toast('Pick who ' + d.site + ' is billed to first.', 'bad'); return; }
+        if (!window.confirm('Take ' + d.site + ', ' + weekText(d) + ', off this list? Only if it has been invoiced another way. No invoice is made.')) return;
+        d.op.clinicSkip = (d.op.clinicSkip || []).concat([{ week: d.week, site: d.site, at: WS.nowStamp(), by: who() }]).slice(-200);   // read by site and week (skipped)
+        WS.save(); O.render();
+        WS.toast(d.site + ', ' + weekText(d) + ' taken off the list.', 'ok');
+      };
+    });
+  }
+
+  /* ---------------- review and raise ---------------- */
+  function lineRow(l, i, rate) {
+    return '<tr data-cil="' + i + '"' + (l.fid ? ' data-cif="' + esc(l.fid) + '" data-cid="' + esc(l.date) + '"' : '') + '>' +
+      '<td><input type="checkbox" class="ciOn" checked aria-label="Bill this line"></td>' +
+      '<td>' + (l.date ? esc(dshort(l.date)) + '<div class="muted sm">' + esc(l.name) + '</div>' : '<span class="muted">Added</span>') + '</td>' +
+      '<td><input class="in ciDesc" maxlength="200" value="' + esc(l.desc) + '" aria-label="Line">' + (l.spans ? '<div class="muted sm">' + esc(l.spans.join('; ')) + '</div>' : '') + '</td>' +
+      '<td class="num"><input class="in ciH" type="number" min="0" step="0.01" inputmode="decimal" value="' + (l.hours === '' ? '' : r2(l.hours)) + '" style="width:80px" aria-label="Hours"></td>' +
+      '<td class="num"><input class="in ciR" type="number" min="0" step="0.01" inputmode="decimal" value="' + r2(rate) + '" style="width:90px" aria-label="Rate an hour"></td>' +
+      '<td class="num ciAmt"></td></tr>';
+  }
+  function readLines(m) {
+    var out = [];
+    m.querySelectorAll('[data-cil]').forEach(function (tr) {
+      out.push({ on: tr.querySelector('.ciOn').checked, desc: tr.querySelector('.ciDesc').value.trim(), hours: parseFloat(tr.querySelector('.ciH').value), rate: parseFloat(tr.querySelector('.ciR').value),
+        fitterId: tr.dataset.cif || '', date: tr.dataset.cid || '', tr: tr });
+    });
+    return out;
+  }
+  function sums(lines, sund, pct) {
+    var S = WS.state.settings || {}, labour = 0;
+    lines.forEach(function (l) { if (l.on && l.hours > 0 && l.rate > 0) labour += r2(l.hours * l.rate); });
+    labour = r2(labour);
+    var gross = r2(labour + sund), discount = Math.round(gross * (pct || 0)) / 100, net = r2(gross - discount), vat = Math.round(net * (+S.vat || 0)) / 100;
+    return { labour: labour, sund: sund, discount: discount, net: net, vat: vat, total: r2(net + vat) };
+  }
+  O.clinicReview = function (id) {
+    var d = WS.clinicDrafts().filter(function (x) { return x.id === id; })[0];
+    if (!d || !d.lines.length) { WS.toast('That week has nothing left to bill. It may have just been raised on another device.', 'bad'); O.render(); return; }
+    if (!d.op) { WS.toast('Pick who ' + d.site + ' is billed to first.', 'bad'); return; }
+    var rc = WS.rateFor(d.op.id), sund = WS.sundries ? WS.sundries() : 0, i = 0;
+    var lines = d.lines.map(function (l) { return { fid: l.fid, name: l.name, date: l.date, hours: l.hours, spans: l.already ? l.spans.concat([WS.hrs(l.already) + ' already on ' + l.alreadyOn]) : l.spans, desc: 'Clinic at ' + d.site + ', ' + l.name + ', ' + dshort(l.date) }; });
+    var body = '<div class="note" style="margin-bottom:10px">Billed to <b>' + esc(d.op.name) + '</b> at their labour rate, ' + WS.money(rc.rate) + ' an hour' +
+      (rc.discount ? ', less their ' + rc.discount + '% discount' : '') + '. ' + esc(weekText(d)) + '.</div>' +
+      (d.current ? '<div class="flagbox" style="margin-bottom:10px">This week is not over. Raise it now and any clinic time later this week goes on a new one.</div>' : '') +
+      (d.held.length ? '<div class="flagbox" id="ciHeld" style="margin-bottom:10px"><b>Not on this invoice yet:</b><br>' + d.held.map(function (h) { return esc(heldText(h)); }).join('<br>') + '</div>' : '') +
+      '<div class="tablewrap"><table class="tbl fitsm" id="ciLines"><thead><tr><th></th><th>Day</th><th>Line on the invoice</th><th class="num">Hours</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>' +
+      lines.map(function (l) { return lineRow(l, i++, rc.rate); }).join('') + '</tbody></table></div>' +
+      '<button class="btn alt sm" id="ciAdd" style="margin:8px 0">Add a line</button>' +
+      (sund > 0 ? '<label class="inline" style="gap:8px;margin:6px 0"><input type="checkbox" id="ciSund"> Sundries, ' + WS.money(sund) + ' (on every invoice, from Settings)</label>' : '') +
+      '<label class="f" style="max-width:260px"><span class="lb">Their order number (if they gave one)</span><input class="in" id="ciOrd" maxlength="60"></label>' +
+      '<div id="ciTot" class="note" style="margin-top:10px"></div>';
+    var busy = false;
+    var m = O.modal('Clinic invoice: ' + d.site, body, 'Raise invoice', function (mask) {
+      if (busy) return false;
+      var ls = readLines(mask), on = ls.filter(function (l) { return l.on; });
+      if (!on.length) { WS.toast('Tick at least one line to bill.', 'bad'); return false; }
+      var bad = on.filter(function (l) { return !(l.hours > 0) || !(l.rate > 0); })[0];
+      if (bad) { WS.toast('Every ticked line needs hours and a rate above 0. Untick a line to leave it off.', 'bad'); return false; }
+      /* read the server first: the time may have gone on an invoice on another device since this opened */
+      var okB = mask.querySelector('[data-ok]'); busy = true; if (okB) { okB.disabled = true; okB.textContent = 'Checking...'; }
+      var live = !!(window.NB && NB.pull), done = false;
+      var pulled = live ? Promise.resolve().then(function () { return NB.pull(); }).then(function () { return NB.online !== false; }, function () { return false; }) : Promise.resolve(true);
+      var timer = setTimeout(function () { finish(false); }, WS.clinicPullMs || 15000);   // never stuck on Checking
+      pulled.then(function (ok) { finish(ok); });
+      function finish(ok) {
+        if (done) return; done = true; clearTimeout(timer);
+        busy = false; if (okB) { okB.disabled = false; okB.textContent = 'Raise invoice'; }
+        if (!document.body.contains(mask)) return;
+        if (!ok) { WS.toast('Could not reach the office, try again.', 'bad'); return; }
+        raise(mask, on);
+      }
+      return false;
+    }, 'wide');
+    function raise(mask, on) {
+      /* who the site is billed to may have changed on another device: never raise it to the old customer */
+      var now = WS.clinicCustomer(d.site);
+      if (!now || now.id !== d.op.id) {
+        WS.toast(now ? d.site + ' is now billed to ' + now.name + ', not ' + d.op.name + '. The review is opened again for ' + now.name + '.' : 'Who ' + d.site + ' is billed to has just been taken off on another device. Pick the customer again.', 'bad');
+        O.closeModal(); if (now) O.clinicReview(d.id); else O.render();
+        return false;
+      }
+      var fresh = WS.clinicDrafts().filter(function (x) { return x.id === d.id; })[0], rz = raised();
+      var gone = d.lines.filter(function (l) {
+        var f = fresh && fresh.lines.filter(function (x) { return x.key === l.key; })[0];
+        return !f || f.hours < l.hours - 0.005;
+      })[0];
+      if (gone || skipped(d.week, d.site)) {
+        var x = gone && rz[gone.key], jn = x ? x.jobs.map(function (j) { return j.no; }).join(', ') : '';
+        WS.toast(gone ? 'Some of this time has just been put on ' + (jn || 'another clinic invoice') + ' on another device. Close this and open it again.' : 'This week has just been marked Billed already on another device. Close this.', 'bad');
+        return false;
+      }
+      var sOn = !!($('ciSund') && $('ciSund').checked) && sund > 0, me = who();
+      var covers = [];   // every clinic entry on the draft not already on one: a line left off is not billed later either
+      d.lines.forEach(function (l) { (l.starts || []).forEach(function (s) { if (!WS.clinicJobOf(l.key + '|' + s)) covers.push(l.key + '|' + s); }); });
+      var labour = on.map(function (l) { var x = { desc: l.desc || ('Clinic at ' + d.site), hours: r2(l.hours), rate: r2(l.rate) }; if (l.fitterId) { x.fitterId = l.fitterId; x.date = l.date; } return x; });
+      var techs = {}; on.forEach(function (l) { if (l.fitterId) techs[l.fitterId] = 1; });
+      var tk = Object.keys(techs), last = d.lines.reduce(function (s, l) { return l.date > s ? l.date : s; }, d.week);
+      var j = {
+        id: WS.uid('j'), no: 'JC' + WS.nextNo(WS.state.jobs, 1000),
+        vehicleId: '', operatorId: d.op.id, type: 'Clinic', date: last, bay: '', fitterId: tk.length === 1 ? tk[0] : '',
+        estHours: r2(labour.reduce(function (s, l) { return s + l.hours; }, 0)), order: 99, priority: 'normal', source: 'Office', status: 'done',
+        tasks: [], notes: 'Clinic at ' + d.site + ', ' + weekText(d) + '.', orderNo: ($('ciOrd').value || '').trim(),
+        parts: [], clockOns: [], photos: [], inspection: null, defects: [], qc: { by: me, at: WS.nowStamp(), note: 'Clinic invoice reviewed' }, invoiceId: '', fitterNotes: '',
+        clinic: { site: d.site, week: d.week, to: d.to, covers: covers, hours: d.lines.map(function (l) { return { fitterId: l.fid, date: l.date, hours: l.hours }; }) },
+        billing: { labour: labour, services: [], parts: [], sundries: sOn ? sund : 0 },
+        createdAt: WS.nowStamp(),
+        audit: [{ at: WS.nowStamp(), who: me, what: 'Clinic invoice for ' + d.site + ', ' + weekText(d) + ': ' + labour.length + ' line' + (labour.length === 1 ? '' : 's') + ', ' + WS.hrs(r2(labour.reduce(function (s, l) { return s + l.hours; }, 0))) +
+          (on.length < d.lines.length ? ' (' + (d.lines.length - on.length) + ' left off)' : '') }]
+      };
+      WS.state.jobs.push(j);
+      WS.save();
+      O.closeModal();
+      O.createInvoice(j);
+      if (!j.invoiceId && !document.querySelector('.mask')) WS.toast(j.no + ' is made and waiting in Finished jobs waiting to be billed.', 'ok');   // not over a credit check box
+      return true;
+    }
+    function redraw() {
+      var ls = readLines(m), t = sums(ls, $('ciSund') && $('ciSund').checked ? sund : 0, rc.discount);
+      ls.forEach(function (l) { var a = l.tr.querySelector('.ciAmt'); a.textContent = l.on && l.hours > 0 && l.rate > 0 ? WS.money(r2(l.hours * l.rate)) : '-'; l.tr.style.opacity = l.on ? '' : '0.5'; });
+      $('ciTot').innerHTML = 'Labour <b>' + WS.money(t.labour) + '</b>' + (t.sund ? ' · Sundries ' + WS.money(t.sund) : '') + (t.discount ? ' · Discount -' + WS.money(t.discount) : '') +
+        ' · Net <b>' + WS.money(t.net) + '</b> · VAT ' + WS.money(t.vat) + ' · <b id="ciTotal">Total ' + WS.money(t.total) + '</b>';
+    }
+    m.addEventListener('input', redraw); m.addEventListener('change', redraw);
+    $('ciAdd').onclick = function () {
+      var tb = m.querySelector('#ciLines tbody');
+      tb.insertAdjacentHTML('beforeend', lineRow({ desc: '', hours: '', name: '' }, tb.children.length, rc.rate));
+      var last = tb.lastElementChild.querySelector('.ciDesc'); if (last) last.focus();
+      redraw();
+    };
+    redraw();
+  };
+
+  function install() {
+    var S = O.SCREENS, W = O.WIRE;
+    /* Pass QC builds lines from the job's defects and clocks: on a clinic invoice's job it would put back one empty
+       Workshop labour line and lose each technician's day. Its lines are set on the clinic review. */
+    var qc0 = O.qcPass;
+    if (qc0 && !qc0._clinic) { O.qcPass = function (j) { if (j && j.clinic) { WS.toast(j.no + ' is a clinic invoice: its lines come from the clinic review. To change it, tell Jack and we will put it right.', 'bad'); return; } return qc0.apply(this, arguments); }; O.qcPass._clinic = true; }
+    var s0 = S.invoices, w0 = W.invoices;
+    if (s0) S.invoices = function () {
+      var h = s0.apply(this, arguments), c = listCard();
+      if (!c) return h;
+      var at = h.indexOf('<div class="card"><div class="ch"><h2>Finished jobs waiting to be billed');
+      if (at < 0) at = h.indexOf('<div class="tablewrap"><table class="tbl"><thead><tr><th>Invoice</th>');
+      return at < 0 ? h + c : h.slice(0, at) + c + h.slice(at);
+    };
+    if (w0) W.invoices = function () { var r = w0.apply(this, arguments); wireList(); return r; };
+    /* Settings, Clinic sites: say where the customer for each site is picked (after the screen is drawn, whoever wraps it) */
+    var ws0 = W.settings;
+    if (ws0) W.settings = function () {
+      var r = ws0.apply(this, arguments), ta = $('dsClinic');
+      if (ta && !$('ciSetHint')) ta.insertAdjacentHTML('beforebegin', '<div class="hint" id="ciSetHint" style="margin-bottom:8px">Who each site is billed to is picked on Money, Invoices out, under Clinic invoices to review.</div>');
+      return r;
+    };
+  }
+  var boot0 = O.boot;
+  O.boot = function () { install(); return boot0.apply(this, arguments); };
+})();

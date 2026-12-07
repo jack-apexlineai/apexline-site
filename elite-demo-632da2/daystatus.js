@@ -1,0 +1,267 @@
+/* A fitter's day, separate from the job clocks (1 Dec): Clock on (on site) when they arrive, then Lunch, Waiting on
+   parts, Workshop maintenance or Other (with a note) when they are not on a job, Back to work, and Clock off at the end.
+   The time between clocking on and starting a job is the grace time the owner wants to see.
+   Kept on the fitter's own record (f.dayLog, the last 62 days), which their app may write, so it needs no change on the
+   server: [{ date, on, off, st: [{ k: 'lunch' | 'parts' | 'maint' | 'other', start, end, note }] }].
+   Shared by the fitter app and the office. */
+(function () {
+  WS.DAY_KINDS = { lunch: 'Lunch', parts: 'Waiting on parts', maint: 'Workshop maintenance', other: 'Other', clinic: 'Clinic', assist: 'Assisting another tech' };
+  /* Clinic (2 Dec): a fitter out at a customer's site for the day. They pick the site; the list is editable in Settings. */
+  WS.CLINIC_SITES = ['Hillside Skips main yard', 'Hillside Skips north yard', 'Hillside concrete plant', 'Ridgeway Waste depot', 'Ridgeway Walsall', 'Westgate Pallets'];
+  WS.clinicSites = function () { var s = WS.state && WS.state.settings && WS.state.settings.clinicSites; return Array.isArray(s) && s.length ? s.slice() : WS.CLINIC_SITES.slice(); };
+  function ms(s) { return s ? new Date(s).getTime() : Date.now(); }
+  WS.dayEntry = function (f, d) { return f ? (f.dayLog || []).filter(function (e) { return e.date === d; })[0] || null : null; };
+  WS.dayActive = function (e) { return e ? (e.st || []).filter(function (p) { return !p.end; })[0] || null : null; };
+  WS.runningJobOf = function (fid) {
+    var hit = null;
+    (WS.state.jobs || []).forEach(function (j) { (j.clockOns || []).forEach(function (c) { if (c.fitterId === fid && !c.end) hit = j; }); });
+    return hit;
+  };
+  /* where a fitter is right now: off, on site with no job, on a job, or one of the day statuses */
+  WS.dayStatusOf = function (f) {
+    var e = WS.dayEntry(f, WS.day(0)), job = f && WS.runningJobOf(f.id);
+    if (job) {
+      /* Assisting another tech (2 Dec): their clock is on someone else's job, marked as assisting */
+      var ac = (job.clockOns || []).filter(function (c) { return c.fitterId === f.id && !c.end && c.assist; })[0];
+      var rg = (WS.vehicle(job.vehicleId) || {}).reg || job.no;
+      if (ac) { var ld = WS.fitter && WS.fitter(job.fitterId); return { k: 'assist', label: 'Assisting on ' + rg + (ld && ld.id !== f.id ? ' (' + ld.name.split(' ')[0] + '\'s job)' : ''), since: ac.start, job: job, cls: 'go' }; }
+      return { k: 'job', label: 'On ' + rg, since: '', job: job, cls: 'go' };
+    }
+    if (!e || !e.on) return { k: 'off', label: 'Not clocked on', cls: '' };
+    if (e.off) return { k: 'off', label: 'Clocked off ' + String(e.off).slice(11, 16), cls: '' };
+    var a = WS.dayActive(e);
+    if (a) return { k: a.k, label: WS.DAY_KINDS[a.k] + (a.note ? ': ' + a.note : '') + ' since ' + String(a.start).slice(11, 16), since: a.start, cls: a.k === 'lunch' ? '' : a.k === 'clinic' ? 'go' : 'warn' };
+    return { k: 'onsite', label: 'On site, no job since ' + String(lastFree(e)).slice(11, 16), since: lastFree(e), cls: 'warn' };
+  };
+  /* a coloured label for a fitter's column header (Live view, Day planner): where they are when not on a job */
+  var PILL = { lunch: 'Lunch', parts: 'Waiting parts', maint: 'Maintenance', other: 'Other', clinic: 'Clinic', onsite: 'Idle, on site with no job', off: '' };
+  WS.dayPill = function (f, d) {
+    var off = WS.timeOff && WS.timeOff(f.id, d || WS.day(0));
+    if (off && WS.offHours(f.id, d || WS.day(0)) > 0) return '<span class="dpill dp-off" data-dpill="timeoff" style="background:var(--warn-l);color:var(--warn)">' + WS.esc(off.kind === 'Holiday' ? 'On holiday' : off.kind === 'Sick' ? 'Off sick' : off.kind === 'College' ? 'At college' : 'Off') + (+off.hours > 0 ? ' ' + off.hours + 'h' : '') + '</span>';
+    var ds = WS.dayStatusOf(f); if (!ds || ds.k === 'job' || ds.k === 'assist') return '';
+    var e = WS.dayEntry(f, WS.day(0)), a = WS.dayActive(e);
+    if (ds.k === 'off') return e && e.off ? '<span class="dpill dp-off" data-dpill="off">Clocked off ' + WS.esc(String(e.off).slice(11, 16)) + '</span>' : '';
+    var since = ds.since ? ' since ' + String(ds.since).slice(11, 16) : '';
+    return '<span class="dpill dp-' + ds.k + '" data-dpill="' + ds.k + '" title="' + WS.esc(ds.label) + '"><i></i>' + WS.esc(PILL[ds.k] + ((ds.k === 'other' || ds.k === 'clinic') && a && a.note ? ': ' + a.note : '') + since) + '</span>';
+  };
+  function lastFree(e) {
+    var t = e.on;
+    (e.away || []).forEach(function (g) { if (g.to > t) t = g.to; });
+    (e.st || []).forEach(function (p) { if (p.end && p.end > t) t = p.end; });
+    return t;
+  }
+  /* one day split up, in hours: on site (clock on to clock off, or now), and each status */
+  WS.daySplit = function (f, d) {
+    var e = WS.dayEntry(f, d), out = { onSite: 0, lunch: 0, parts: 0, maint: 0, other: 0, clinic: 0, clinicFree: 0, assist: 0, on: '', off: '' };
+    if (!e || !e.on) return out;
+    var end = e.off ? ms(e.off) : (d === WS.day(0) ? Date.now() : ms(d + 'T23:59:00'));
+    out.on = e.on; out.off = e.off || '';
+    out.onSite = Math.max(0, (end - ms(e.on)) / 3600000);
+    out.span = out.onSite;   // first clock on to last clock off: what pay counts (audit 4 Dec, C6: away gaps cost a technician 1.95h)
+    out.notWorking = 0;   // the gaps the office marked Clocked off (not working) in Mend a day (7 Dec): not paid either
+    out.open = !e.off && d < WS.day(0);   // a past day never clocked off: pay waits until it is mended (C11), not counted to 23:59
+    (e.away || []).forEach(function (g) { var a = ms(g.from), b = ms(g.to); if (b > a) { out.onSite -= (b - a) / 3600000; if (g.office) { out.span -= (b - a) / 3600000; out.notWorking += (b - a) / 3600000; } } });
+    out.span = Math.max(0, out.span);   // clocked off and back on: the gap is not on site
+    out.onSite = Math.max(0, out.onSite);
+    (e.st || []).forEach(function (p) {
+      var a = ms(p.start), b = p.end ? ms(p.end) : end;
+      if (b > a && p.k !== 'assist' && out[p.k] != null) out[p.k] += (b - a) / 3600000;   // assisting is time on a job: it comes from the clocks
+    });
+    /* at a clinic, jobs clocked there are on jobs; only the rest of the clinic time is free (it is not idle at the workshop) */
+    var clocks = [];
+    (WS.state.jobs || []).forEach(function (j) { (j.clockOns || []).forEach(function (c) {
+      if (c.fitterId !== f.id || !c.start) return;
+      clocks.push([ms(c.start), c.end ? ms(c.end) : end]);
+      if (c.assist && String(c.start).slice(0, 10) === d) { var x = (c.end ? ms(c.end) : end) - ms(c.start); if (x > 0) out.assist += x / 3600000; }   // part of the time on jobs, shown apart
+    }); });
+    (e.st || []).forEach(function (p) {
+      if (p.k !== 'clinic') return;
+      var a = ms(p.start), b = p.end ? ms(p.end) : end, busy = 0;
+      if (b <= a) return;
+      clocks.forEach(function (c) { var x = Math.max(a, c[0]), y = Math.min(b, c[1]); if (y > x) busy += y - x; });
+      out.clinicFree += Math.max(0, (b - a) - busy) / 3600000;
+    });
+    Object.keys(out).forEach(function (k) { if (typeof out[k] === 'number') out[k] = Math.round(out[k] * 100) / 100; });
+    return out;
+  };
+
+  /* A clock off from the office's Live view (mendtimes.js, 6 Dec) leaves a note on the technician's record:
+     f.officeOff[date] = { on, off, jobs: [{ id, start }], noLunch }. His iPad sends his day and his job clocks whole, so an
+     iPad that was out of signal when the office clocked him off can send its older copy back and open the day again. Every
+     device puts it right from the note: a day still open with the same clock on, nothing on it started after that clock off
+     and not clocked on again since, is clocked off at that time again, and the job clocks it stopped are stopped again.
+     A day he clocked on again himself, or one the office mended by hand (the note goes), is left as it is.
+     Only the office's devices and his own iPad put it right (review, 7 Dec): another technician's iPad would send his
+     job's clocks whole. It runs once when the app opens, so a day reopened overnight is put right when the office opens,
+     and again whenever the data changes. */
+  WS.officeOffFix = function () {
+    var F = WS.state && WS.state.settings && WS.state.settings.fitters, hit = false;
+    if (!Array.isArray(F)) return false;
+    var me = window.NB && NB.kind === 'fitter' ? String((NB.me && NB.me.fitter_id) || '') : null;   // a fitter iPad: only its own technician
+    F.forEach(function (f) {
+      if (me !== null && (!f || f.id !== me)) return;
+      var oo = f && f.officeOff; if (!oo || typeof oo !== 'object') return;
+      Object.keys(oo).forEach(function (d) {
+        var x = oo[d]; if (!x || !x.off || !x.on) return;
+        var t = ms(x.off), e = WS.dayEntry(f, d);
+        if (e && e.on && !e.off && String(e.on) === String(x.on) &&
+          !(e.away || []).some(function (g) { return g && g.to && ms(g.to) > t; }) &&
+          !(e.st || []).some(function (p) { return p && p.start && ms(p.start) > t; })) {
+          (e.st || []).forEach(function (p) { if (p && !p.end) p.end = x.off; });
+          e.off = x.off; e.at = '';
+          if (x.noLunch != null && e.noLunch == null) e.noLunch = x.noLunch;
+          hit = true;
+        }
+        (x.jobs || []).forEach(function (r) {
+          var j = r && WS.job ? WS.job(r.id) : null; if (!j) return;
+          (j.clockOns || []).forEach(function (c) { if (c && c.fitterId === f.id && !c.end && String(c.start) === String(r.start)) { c.end = x.off; hit = true; } });
+        });
+      });
+    });
+    return hit;
+  };
+  /* Clocked off (not working) marked in Mend a day (mendtimes.js, 7 Dec) leaves a note on the technician's record:
+     f.officeGaps[date] = { on, gaps, off, wasOff, st }. His iPad, out of signal at the time, can send its older copy of the day
+     back without them. Every device puts each missing gap back from the note, when nothing clocked on that copy falls in it.
+     A day clocked off at the start of a gap (off at 10, the office then put him back on in the evening) gets the office's
+     clock off back too. A day mended again changes or drops the note. The same devices as the office clock off. */
+  var told = {};
+  function tellGap(f, d, g, p) {
+    var k = f.id + '|' + d + '|' + g.from;
+    if (told[k] || (window.NB && NB.kind === 'fitter') || !WS.toast) return;
+    told[k] = 1;
+    var hm = function (t) { return String(t || '').slice(11, 16); };
+    WS.toast((f.name || 'A technician') + ', ' + (WS.dateShort ? WS.dateShort(d) : d) + ': the clocked off (not working) ' + hm(g.from) + ' to ' + hm(g.to) +
+      ' was not put back, because their iPad sent the day with something clocked inside it (' + hm(p.start) + '). Check the day in Mend a day.', 'warn');
+  }
+  WS.officeGapsFix = function () {
+    var F = WS.state && WS.state.settings && WS.state.settings.fitters, hit = false;
+    if (!Array.isArray(F)) return false;
+    var me = window.NB && NB.kind === 'fitter' ? String((NB.me && NB.me.fitter_id) || '') : null;
+    var m16 = function (t) { return String(t || '').slice(0, 16); };
+    F.forEach(function (f) {
+      if (me !== null && (!f || f.id !== me)) return;
+      var oo = f && f.officeGaps; if (!oo || typeof oo !== 'object') return;
+      Object.keys(oo).forEach(function (d) {
+        var x = oo[d]; if (!x || !x.on || !Array.isArray(x.gaps) || !x.gaps.length) return;
+        var e = WS.dayEntry(f, d); if (!e || m16(e.on) !== m16(x.on)) return;
+        var have = (e.away || []).filter(function (g) { return g && g.from && g.to; });
+        // an office gap counts as there only when it is still marked office (a stale iPad copy of a gap ticked Not paid has the same times, unmarked)
+        var miss = x.gaps.filter(function (g) { return g && g.from && g.to && !have.some(function (h) { return h.office && m16(h.from) === m16(g.from) && m16(h.to) === m16(g.to); }); });
+        if (!miss.length) return;
+        var put = false, st = e.st || [];
+        var later = function (t) { return have.some(function (h) { return ms(h.to) > ms(t); }) || st.some(function (p) { return p && p.start && ms(p.start) >= ms(t); }); };
+        // the older copy clocked off where the office put a gap (and nothing after it): the office's clock off comes back too
+        if (e.off && x.off && ms(e.off) < ms(x.off) && !later(e.off) && miss.some(function (g) { return m16(g.from) === m16(e.off); })) {
+          var cut = e.off;
+          e.off = x.off; e.at = '';
+          e.st = st.concat((x.st || []).filter(function (p) { return p && p.start && ms(p.start) >= ms(cut); }).map(function (p) { return JSON.parse(JSON.stringify(p)); }))
+            .sort(function (p, q) { return String(p.start).localeCompare(String(q.start)); });
+          st = e.st; put = true;
+        }
+        var end = e.off ? ms(e.off) : Infinity, add = [], cur = have.slice();
+        miss.forEach(function (g) {
+          var a = ms(g.from), b = ms(g.to);
+          if (!(a > ms(e.on) && b < end)) return;
+          var inSt = st.filter(function (p) { return p && p.start && ms(p.start) < b && (p.end ? ms(p.end) : Infinity) > a; })[0];
+          var ov = cur.concat(add).filter(function (h) { return ms(h.from) < b && ms(h.to) > a; });
+          if (ov.length && !inSt) {
+            /* gaps already there over that time (his iPad's own clock off and on, the whole of it or a short part): one gap, the
+               office's, covering both, not paid; the others go */
+            var all = ov.concat([g]), h0 = ov[0];
+            var f0 = all.reduce(function (m, h) { return ms(h.from) < ms(m) ? h.from : m; }, g.from), t0 = all.reduce(function (m, h) { return ms(h.to) > ms(m) ? h.to : m; }, g.to);
+            if (h0.from !== f0 || h0.to !== t0 || !h0.office || ov.length > 1) put = true;
+            h0.from = f0; h0.to = t0; h0.office = true;
+            ov.slice(1).forEach(function (h) { [cur, add].forEach(function (l) { var i = l.indexOf(h); if (i >= 0) l.splice(i, 1); }); });
+            return;
+          }
+          if (ov.length) ov.forEach(function (h) { if (!h.office) { h.office = true; put = true; } });
+          // something clocked inside it on the copy that came back: not put back, and the office is told
+          if (inSt) { tellGap(f, d, g, inSt); return; }
+          add.push(JSON.parse(JSON.stringify(g)));
+        });
+        if (put || add.length) {
+          e.away = (e.away || []).filter(function (g) { return !(g && g.from && g.to); }).concat(cur, add).sort(function (p, q) { return String(p.from).localeCompare(String(q.from)); });
+          put = true;
+        }
+        if (put) hit = true;
+      });
+    });
+    return hit;
+  };
+  var offT = null, offFixing = false;
+  function offFixSoon() {
+    if (offFixing) return;
+    clearTimeout(offT);
+    offT = setTimeout(function () {
+      offFixing = true;
+      try { if (WS.officeOffFix()) { console.warn('office clock off put back'); WS.save(); } } catch (x) { console.error('officeOffFix', x); }
+      try { if (WS.officeGapsFix()) { console.warn('office not working time put back'); WS.save(); } } catch (x) { console.error('officeGapsFix', x); }
+      offFixing = false;
+    }, 400);
+  }
+  if (WS.onChange) WS.onChange(offFixSoon);
+  offFixSoon();   // once when the app opens
+
+  /* the office: Live view shows where each fitter is when they are not on a job */
+  if (WS.O && WS.O.WIRE) {
+    var O = WS.O, W = O.WIRE, boot0 = O.boot;
+    O.boot = function () {
+      /* Settings, owner only: pay hourly fitters from the app's Clock on to Clock off (off unless the owner turns it on) */
+      var se0 = O.SCREENS.settings, sw0 = W.settings;
+      function owner() { var u = WS.me && WS.me(); return !!(u && u.owner); }
+      function clinicCard() {
+        return '<div class="card" id="dsClinicCard"><div class="ch"><h2>Clinic sites</h2></div>' +
+          '<div class="hint" style="margin-bottom:8px">The sites a fitter picks from when they tap Clinic in the fitter app. One per line. They can also type a site that is not on the list.</div>' +
+          '<textarea class="in" id="dsClinic" rows="8" style="width:100%">' + WS.esc(WS.clinicSites().join('\n')) + '</textarea></div>';
+      }
+      if (se0) O.SCREENS.settings = function () {
+        var h = se0.apply(this, arguments) + clinicCard();
+        if (!owner()) return h;
+        var on = WS.state.settings.payFromAppClock !== false;   // on in the demo unless switched off
+        return h + '<div class="card" id="dsPayCard"><div class="ch"><h2>Fitters\' day and pay</h2></div>' +
+          '<label class="inline" style="gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="dsPayApp"' + (on ? ' checked' : '') + ' style="width:20px;height:20px;margin-top:2px">' +
+          '<span><b>Pay hourly fitters from app clock on to clock off (less lunch)</b><div class="muted sm">Off: Fitter pay and efficiency count the gate clock, or the job clocks, exactly as before. ' +
+          'On: on a day with no gate clock, the time from Clock on to Clock off in the fitter app counts as at work, less the lunch they recorded (or half an hour on a day over 6 hours). Only you see this.</div></span></label></div>';
+      };
+      if (sw0) W.settings = function () {
+        var r = sw0.apply(this, arguments), cb = WS.$('dsPayApp'), ta = WS.$('dsClinic');
+        if (ta) ta.onchange = function () {
+          var seen = {}, l = this.value.split('\n').map(function (x) { return x.trim().slice(0, 60); }).filter(function (x) { var k = x.toLowerCase(); if (!x || seen[k]) return false; seen[k] = 1; return true; });
+          WS.state.settings.clinicSites = l;
+          WS.save();
+          if (!l.length) this.value = WS.clinicSites().join('\n');
+          WS.toast(l.length ? 'Clinic sites saved (' + l.length + ').' : 'No sites left, so the standard list is back.', 'ok');
+        };
+        if (cb) cb.onchange = function () {
+          if (!owner()) return;
+          WS.state.settings.payFromAppClock = this.checked;
+          WS.save();
+          WS.toast(this.checked ? 'Pay and efficiency now use the app clock on to clock off on days with no gate clock.' : 'Pay and efficiency are back to the gate clock and job clocks only.', 'ok');
+        };
+        return r;
+      };
+      /* Timesheets: the week split the same way as the fitter's day */
+      var S = O.SCREENS, ts0 = S.timesheets;
+      if (ts0) S.timesheets = function () {
+        var h = ts0.apply(this, arguments), p = WS.payroll ? WS.payroll(O.tsWeek || 0) : null;
+        if (!p) return h;
+        var hr = function (n) { return n ? WS.hrs(n) : '-'; };
+        var rows = WS.state.settings.fitters.filter(function (f) { return (f.role || '') !== 'Driver'; }).map(function (f) {
+          var t = { onSite: 0, lunch: 0, parts: 0, maint: 0, other: 0, clinic: 0, clinicFree: 0, assist: 0, jobs: 0 };
+          p.days.forEach(function (d) { var sp = WS.daySplit(f, d); Object.keys(t).forEach(function (k) { if (sp[k]) t[k] += sp[k]; }); });
+          var pr = p.rows.filter(function (r) { return r.fitter.id === f.id; })[0]; t.jobs = pr ? (pr.jobTotal != null ? pr.jobTotal : pr.total) : 0;
+          t.free = Math.max(0, t.onSite - t.lunch - t.parts - t.maint - t.other - t.clinicFree - t.jobs);
+          return { f: f, t: t };
+        }).filter(function (x) { return x.t.onSite || x.t.jobs; });
+        return h + '<div class="card"><div class="ch"><h2>The week by the fitter app</h2></div>' +
+          '<div class="hint" style="margin-bottom:10px">On site is Clock on to Clock off in the fitter app. Grace is on site with no job and no status (arriving, between jobs). Lunch is not idle. Clinic is time out at a customer\'s site; jobs done there count as on jobs.</div>' +
+          (rows.length ? '<div class="tablewrap"><table class="tbl fitsm"><thead><tr><th>Fitter</th><th class="num">On site</th><th class="num">On jobs</th><th class="num">Lunch</th><th class="num">Waiting parts</th><th class="num">Maintenance</th><th class="num">Clinic</th><th class="num hide-sm">Other</th><th class="num">Grace</th></tr></thead><tbody>' +
+            rows.map(function (x) { var t = x.t; return '<tr><td class="b">' + WS.esc(x.f.name) + '</td><td class="num">' + hr(t.onSite) + '</td><td class="num">' + hr(t.jobs) + (t.assist ? '<div class="muted sm">' + hr(t.assist) + ' assisting</div>' : '') + '</td><td class="num">' + hr(t.lunch) + '</td><td class="num">' + hr(t.parts) + '</td><td class="num">' + hr(t.maint) + '</td><td class="num">' + hr(t.clinic) + '</td><td class="num hide-sm">' + hr(t.other) + '</td><td class="num b">' + hr(t.free) + '</td></tr>'; }).join('') +
+            '</tbody></table></div>' : O.empty('Nobody has clocked on in the fitter app this week yet.')) + '</div>';
+      };
+      // Live view and Day planner draw each fitter's status in their own column header (office.js, WS.dayPill)
+      return boot0.apply(this, arguments);
+    };
+  }
+})();

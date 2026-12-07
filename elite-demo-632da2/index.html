@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en-GB" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#F3F5F9">
+<title>Elite Fleet Repairs · Workshop</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%231D4E89'/><text x='32' y='40' font-family='Inter,Arial,sans-serif' font-size='21' font-weight='700' fill='white' text-anchor='middle'>EFR</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=61">
+<link rel="stylesheet" href="features.css?v=11">
+</head>
+<body>
+<div class="navmask" id="navmask"></div>
+<div class="shell" id="shell" hidden>
+  <nav class="side" id="nav">
+    <div class="brandrow">
+      <div class="logo">EFR</div>
+      <div style="min-width:0">
+        <div class="bname" id="bizName">Elite Fleet Repairs</div>
+        <div class="bsub">Workshop system</div>
+      </div>
+    </div>
+    <div id="navItems"></div>
+    <div class="navsep"></div>
+    <div class="sidefoot">
+      <button class="nv" data-screen="settings"><i>⚙</i>Settings</button>
+      <a class="nv" href="fitter.html" style="display:flex;align-items:center;gap:11px;text-decoration:none;color:var(--side-ink);padding:9px 10px;border-radius:9px;font-size:14px"><i style="width:18px;display:grid;place-items:center;color:var(--muted);font-style:normal">↗</i>Fitter app</a>
+      <div id="navFoot"></div>
+    </div>
+  </nav>
+  <div style="flex:1;min-width:0">
+    <div class="topbar">
+      <button class="burger" id="burger" aria-label="Menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <div class="t" id="topTitle">Home</div>
+    </div>
+    <main id="view"></main>
+  </div>
+</div>
+<div class="toasts"></div>
+<script src="data.js?v=22"></script>
+<script src="store.js?v=55"></script>
+<script src="motforms.js?v=3"></script>
+<script src="ui.js?v=27"></script>
+<script src="personalise.js?v=4"></script>
+<script src="phonemodal.js?v=9"></script>
+<script src="team.js?v=5"></script>
+<script src="startup.js?v=10"></script>
+<script src="paylock.js?v=2"></script>
+<script src="wheel.js?v=6"></script>
+<script src="office.js?v=40"></script>
+<script src="office2.js?v=25"></script>
+<script src="mendtimes.js?v=9"></script>
+<script src="signinlink.js?v=1"></script>
+<script src="addwork.js?v=1"></script>
+<script src="jobhelpers.js?v=1"></script>
+<script src="motsteps.js?v=1"></script>
+<script src="billing.js?v=13"></script>
+<script src="defects.js?v=3"></script>
+<script src="fitterpay.js?v=14"></script>
+<script src="efficiency.js?v=5"></script>
+<script src="xero-owed.js?v=1"></script>
+<script src="xero-bills.js?v=1"></script>
+<script src="money.js?v=5"></script>
+<script src="overheads.js?v=2"></script>
+<script src="business.js?v=10"></script>
+<script src="cashflow.js?v=5"></script>
+<script src="profit.js?v=2"></script>
+<script src="booking.js?v=8"></script>
+<script src="reglookup.js?v=2"></script>
+<script src="demo-lookups.js?v=2"></script>
+<script src="dvla.js?v=2"></script>
+<script src="dvsa.js?v=2"></script>
+<script src="vcal.js?v=14"></script>
+<script src="schedule.js?v=4"></script>
+<script src="vcaldrag.js?v=4"></script>
+<script src="customers.js?v=9"></script>
+<script src="assistant.js?v=4"></script>
+<script src="onhold.js?v=2"></script>
+<script src="reportsign.js?v=9"></script>
+<script src="daystatus.js?v=13"></script>
+<script src="makejob.js?v=2"></script>
+<script src="regnear.js?v=1"></script>
+<script src="livetimers.js?v=1"></script>
+<script src="fullview.js?v=1"></script>
+<script src="sendshop.js?v=1"></script>
+<script src="boardfit.js?v=8"></script>
+<script src="sheetlist.js?v=3"></script>
+<script src="stages.js?v=4"></script>
+<script src="controlroom.js?v=7"></script>
+<script src="nav.js?v=2"></script>
+<script src="breakdown.js?v=2"></script>
+<script src="breakdown-demo.js?v=1"></script>
+<script src="clinic.js?v=3"></script>
+<script src="elite.js?v=1"></script>
+<script src="office3.js?v=45"></script>
+<script src="partsdesk.js?v=3"></script>
+<script src="goodsin.js?v=2"></script>
+<script src="purlogic.js?v=2"></script>
+<script src="purchasing.js?v=3"></script>
+<script src="tasks.js?v=1"></script>
+<script src="jobdocs.js?v=3"></script>
+<script src="timeoff.js?v=4"></script>
+<script src="holidays.js?v=2"></script>
+<script src="quotepdf.js?v=2"></script>
+<script src="authask.js?v=2"></script>
+<script src="cleanslate.js?v=1"></script>
+<script src="techday.js?v=3"></script>
+<script src="signoff.js?v=3"></script>
+<script src="screen.js?v=1"></script>
+</body>
+</html>
