@@ -807,7 +807,10 @@
     /* ---------------- where the iPad is, only while a job of his is On my way ---------------- */
     var track = (function () {
       var timer = null, inFlight = false;
-      function job() { return WS.bdMine().filter(function (j) { return WS.bdStage(j) === 'onway' && !j.bdDemo; })[0] || null; }   // the demo's sample drives itself
+      /* never for ever: tracking stops 12 hours after he tapped On my way, or once that day is over, whichever comes first, so
+         a job left On my way does not keep sending where the iPad is */
+      function fresh(j) { var at = (steps(j).onway || {}).at, t = ms(at); return !!t && Date.now() - t < 12 * 3600000 && String(at).slice(0, 10) === WS.day(0); }
+      function job() { return WS.bdMine().filter(function (j) { return WS.bdStage(j) === 'onway' && !j.bdDemo && fresh(j); })[0] || null; }   // the demo's sample drives itself
       function ping() {
         var j = job();
         if (!j) { stop(); return; }
@@ -835,7 +838,7 @@
       function start() { if (!timer) timer = setInterval(ping, PING_MS); }
       function stop() { if (timer) { clearInterval(timer); timer = null; } }
       function check() { var j = job(); if (j && steps(j).gps !== 'denied') { if (!timer) { start(); ping(); } } else stop(); }
-      return { now: function () { stop(); var j = job(); if (j) { start(); ping(); } }, stop: stop, check: check, ping: ping };
+      return { now: function () { stop(); var j = job(); if (j) { start(); ping(); } }, stop: stop, check: check, ping: ping, job: job, on: function () { return !!timer; } };
     })();
     WS.bdTrack = track;
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { track.check(); if (track && WS.bdMine().some(function (j) { return WS.bdStage(j) === 'onway'; })) track.ping(); } });

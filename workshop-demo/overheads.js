@@ -125,27 +125,52 @@
   function supKey(s) { return window.PURL ? PURL.supKey(s) : String(s || '').toLowerCase().replace(/\b(ltd|limited|plc|llp|uk|the|co|company)\b\.?/gi, ' ').replace(/[^a-z0-9]/g, ''); }
   function sameNo(a, b) { if (window.PURL) return PURL.sameNo(a, b); var x = String(a || '').toLowerCase().replace(/[^a-z0-9]/g, ''); return !!x && x === String(b || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
   WS.ohSupKey = supKey; WS.ohSameNo = sameNo;
+  /* kept until anything changes (WS._rev, or a new state or bills list), as Business and the Cash flow ask for it many times a
+     render; the same supplier is only compared with its own bills */
+  var billsMemo = null;
   WS.ohBills = function () {
-    var out = [];
-    (WS.billsAll ? WS.billsAll() : (WS.state.bills || []).filter(function (b) { return b && !b.deleted; })).sort(function (a, b) { return (b.purchaseId ? 1 : 0) - (a.purchaseId ? 1 : 0); }).forEach(function (b) {
-      var k = supKey(b.supplier);
-      if (k && b.ref && b.ref !== 'No ref' && out.some(function (x) { return supKey(x.supplier) === k && sameNo(x.ref, b.ref) && r2(x.total) === r2(b.total); })) return;
-      out.push(b);
+    var st = WS.state || {}, src = st.bills, xs = st.xero_bills;
+    var m = billsMemo;
+    if (m && m.rev === WS._rev && m.st === st && m.src === src && m.n === (src || []).length && m.xs === xs && m.xn === (xs || []).length) return m.out.slice();
+    var out = [], byKey = {};
+    (WS.billsAll ? WS.billsAll() : (st.bills || []).filter(function (b) { return b && !b.deleted; })).sort(function (a, b) { return (b.purchaseId ? 1 : 0) - (a.purchaseId ? 1 : 0); }).forEach(function (b) {
+      var k = supKey(b.supplier), mine = k ? (byKey[k] || (byKey[k] = [])) : null;
+      if (k && b.ref && b.ref !== 'No ref' && mine.some(function (x) { return sameNo(x.ref, b.ref) && r2(x.total) === r2(b.total); })) return;
+      out.push(b); if (mine) mine.push(b);
     });
-    return out;
+    billsMemo = { rev: WS._rev, st: st, src: src, n: (src || []).length, xs: xs, xn: (xs || []).length, out: out };
+    return out.slice();
   };
   /* a bill in Bills in that is this payment: the supplier's name and the row's name share a word of 4 letters or more
-     ("EDF energy" and "EDF Energy Ltd", "Shire Leasing"), and it is dated or due within 10 days */
+     ("EDF energy" and "EDF Energy Ltd"), and it is dated or due within 10 days */
   var STOP = /\b(ltd|limited|plc|llp|uk|the|co|company|and|for|finance|financial|leasing|lease|card|payment|plan|monthly|business|services?|supplies|solutions|group|commercials?|trucks?|motors|parts|waste|energy|electric|water|phones?|direct|debit|recovery|hire|rental)\b/g;
-  function words(s) { return String(s || '').toLowerCase().replace(STOP, ' ').split(/[^a-z0-9]+/).filter(function (w) { return w.length >= 4 || /^(edf|bnp|eon)$/.test(w); }); }
-  WS.ohBillFor = function (r, date, bills) {
+  var WMEMO = {};
+  function words(s) {
+    s = String(s || ''); if (WMEMO[s]) return WMEMO[s];
+    return (WMEMO[s] = s.toLowerCase().replace(STOP, ' ').split(/[^a-z0-9]+/).filter(function (w) { return w.length >= 4 || /^(edf|bnp|eon)$/.test(w); }));
+  }
+  function billDay(b) { return okDate(String(b.due || '').slice(0, 10)) ? String(b.due).slice(0, 10) : String(b.date || '').slice(0, 10); }
+  function billId(b) { return b.id || (b.supplier + '|' + b.ref + '|' + b.total); }
+  /* one bill is one payment: a bill stands in only for the row's payment nearest to it (so a weekly row keeps its other weeks),
+     a bill already paid never stands in for a payment still to come, and with used (a pass over several rows) a bill that has
+     stood in once is not used again */
+  WS.ohBillFor = function (r, date, bills, used) {
     if (!r || r.cat === 'Parts' || r.cat === 'VAT') return null;
     var rw = words(r.name); if (!rw.length) return null;
-    return (bills || WS.ohBills()).filter(function (b) {
-      var d = okDate(String(b.due || '').slice(0, 10)) ? String(b.due).slice(0, 10) : String(b.date || '').slice(0, 10);
-      if (!okDate(d) || Math.abs(days(d, date)) > 10) return false;
-      var bw = words(b.supplier); return bw.some(function (w) { return rw.indexOf(w) >= 0; });
-    })[0] || null;
+    var T = WS.day(0), best = null, gap0 = 99;
+    (bills || WS.ohBills()).forEach(function (b) {
+      if (!b || (used && used[billId(b)])) return;
+      if (b.paid && date > T) return;
+      var d = billDay(b), gap = okDate(d) ? Math.abs(days(d, date)) : 99;
+      if (gap > 10 || gap >= gap0) return;
+      if (!words(b.supplier).some(function (w) { return rw.indexOf(w) >= 0; })) return;
+      // the row's own payment nearest to this bill must be this one
+      var near = WS.ohOccur(r, add(d, -10), add(d, 10)).reduce(function (m, o) { var g = Math.abs(days(d, o.date)); return !m || g < m.g || (g === m.g && o.date < m.date) ? { date: o.date, g: g } : m; }, null);
+      if (near && near.date !== date) return;
+      best = b; gap0 = gap;
+    });
+    if (best && used) used[billId(best)] = 1;
+    return best;
   };
 
   /* profit and loss: the overheads between two dates, before VAT */
@@ -173,12 +198,12 @@
      bought), and wages for someone on Fitter pay (pay covers them); a payment that is a bill in Bills in is left to the bill. */
   WS.ohCash = function (from, to, o) {
     o = o || {};
-    var rows = WS.ohRows(), bills = WS.ohBills(), t = 0, list = [];
+    var rows = WS.ohRows(), bills = WS.ohBills(), t = 0, list = [], used = {};
     rows.forEach(function (r) {
       if (r.cat === 'Parts' && !o.parts) return;
       if (WS.ohFitter(r) && !o.pay) return;
       WS.ohOccur(r, from, to).forEach(function (x) {
-        if (WS.ohBillFor(r, x.date, bills)) return;
+        if (WS.ohBillFor(r, x.date, bills, used)) return;
         t += x.amount; list.push({ name: r.name, date: x.date, amount: x.amount });
       });
     });
@@ -187,10 +212,10 @@
   /* VAT on the rows paid between two dates (to reclaim); payments that are a bill are left to the bill's VAT, and parts rows
      to the parts bills */
   WS.ohVatIn = function (from, to) {
-    var t = 0, bills = WS.ohBills();
+    var t = 0, bills = WS.ohBills(), used = {};
     WS.ohRows().forEach(function (r) {
       if (!r.vat || r.cat === 'VAT' || r.cat === 'Parts') return;   // parts: the VAT is on the bills and purchases themselves
-      WS.ohOccur(r, from, to).forEach(function (x) { if (!WS.ohBillFor(r, x.date, bills)) t += WS.ohVatOf(r, x.amount); });
+      WS.ohOccur(r, from, to).forEach(function (x) { if (!WS.ohBillFor(r, x.date, bills, used)) t += WS.ohVatOf(r, x.amount); });
     });
     return r2(t);
   };
@@ -236,7 +261,7 @@
     [/rent|rates/i, true, false],
     [/finance|financial|lease|leasing|autolease|hire/i, true, false],
     [/deposit/i, true, false],
-    [/edf|electric|gas|energy|phone|4com|\bee\b|internet|broadband|xero|apple|software|telematic|tracker|waste|rags|mewa|thirsty|directory|media|social|health|safety|uniform|recovery|site services|fuel|parts|gym|clean|pump|calibration|it system|truckfile|poly|block|lift|expen/i, true, true]
+    [/edf|electric|gas|energy|phone|\bee\b|internet|broadband|xero|apple|software|telematic|tracker|waste|rags|directory|media|social|health|safety|uniform|recovery|site services|fuel|parts|gym|clean|pump|calibration|it system|truckfile|poly|block|lift|expen/i, true, true]
   ];
   function vatGuess(name, cat) {
     if (cat === 'Wages and salaries' || cat === 'VAT' || cat === 'Personal drawings') return { vat: false, sure: true };

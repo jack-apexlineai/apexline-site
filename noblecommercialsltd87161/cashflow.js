@@ -172,12 +172,14 @@
   /* what we owe suppliers: bills not paid yet (Bills in, each supplier invoice once), purchases still to approve, and goods
      in invoices that are not also one of those. Goods in does not record paying, so one is counted until its due date (the
      date plus the supplier's terms, 30 days if none) and then taken as paid. Goods in prices are before VAT: VAT at the rate
-     in Settings is added. */
+     in Settings is added. A bill more than 60 days past its due date is left out (likely paid another way, or in dispute),
+     the same 2 month rule as the forecast's money in: the list carries how many and how much (stale) for a note. */
   WS.cfPayables = function (from) {
-    var vr = +((WS.state.settings || {}).vat) || 20, out = [], bills = WS.ohBills();
+    var vr = +((WS.state.settings || {}).vat) || 20, out = [], bills = WS.ohBills(), cut = add(WS.day(0), -60), stale = { n: 0, total: 0 };
     bills.forEach(function (b) {
       if (!b || b.paid) return;
       var d = okDate(String(b.due || '').slice(0, 10)) ? String(b.due).slice(0, 10) : String(b.date || '').slice(0, 10);
+      if (okDate(d) && d < cut) { stale.n++; stale.total = r2(stale.total + r2(b.total)); return; }
       out.push({ name: b.supplier || 'Supplier', parts: PART_TYPES.indexOf(b.type) >= 0, due: d, date: String(b.date || '').slice(0, 10), amount: r2(b.total), vat: r2(b.vat), what: 'Bill ' + (b.ref || '') + ' from ' + (b.supplier || '') + ', due ' + dmy(d) });
     });
     pendingPurchases(bills).forEach(function (p) {
@@ -189,7 +191,9 @@
       var net = r2(p.total), vat = r2(net * vr / 100);
       out.push({ name: sn || 'Supplier', parts: true, goodsIn: true, due: due, date: date, amount: r2(net + vat), vat: vat, what: 'Goods in ' + (p.invoiceNo ? 'invoice ' + p.invoiceNo : '') + ' from ' + sn + ', due ' + dmy(due) });
     });
-    return out.filter(function (x) { return !x.goodsIn || !from || x.due >= from; });
+    var res = out.filter(function (x) { return !x.goodsIn || !from || x.due >= from; });
+    res.stale = stale;
+    return res;
   };
   /* VAT for one quarter: output VAT on our invoices (and Xero's) dated in it, less the VAT on bills, purchases to approve and
      goods in dated in it (each supplier invoice once), and the VAT on VAT-able overheads paid in it */
@@ -255,7 +259,7 @@
     }
     function put(r, date, amount, what) { var k = colOf(cols, date); if (k < 0) return; r.vals[k] = r2(r.vals[k] + amount); if (what) r.detail[k].push(what + ': ' + money(amount)); }
     var sh = WS.ohSheet ? WS.ohSheet() : null, win = sh && sh.from ? sh : null;   // the weeks his own sheet covers
-    var bills = WS.ohBills(), own = owner();
+    var bills = WS.ohBills(), own = owner(), usedB = {};   // usedB: each bill stands in for one payment at most
     function inSheet(d) { return !!win && d >= win.from && d <= add(win.to, 6); }
 
     /* typed lines: the overheads rows going out, the cash flow's own lines coming in */
@@ -266,7 +270,7 @@
       var r = row('out', g, { id: it.id, name: it.name, kind: 'typed', oh: true, role: it.cat === 'Parts' ? 'parts' : '', freq: it.freq || '', src: ohText(it) + (f && own ? ' ' + f.name + ' is on Fitter pay: the sheet\'s figures in its weeks, Fitter pay after.' : '') });
       WS.ohOccur(it, from, to).forEach(function (o) {
         if (f && own && !(o.typed && inSheet(o.date))) return;   // on Fitter pay: his sheet's weeks only, the rest comes from Fitter pay
-        var b = WS.ohBillFor(it, o.date, bills);
+        var b = WS.ohBillFor(it, o.date, bills, usedB);
         if (b) { r.detail[colOf(cols, o.date) < 0 ? 0 : colOf(cols, o.date)].push('Left to the bill from ' + (b.supplier || '') + ' ' + (b.ref || '') + ' (Bills in), not counted twice'); return; }
         put(r, o.date, o.amount, o.typed ? 'Typed in for the week' : 'Due ' + dmy(o.date));
       });
@@ -287,7 +291,9 @@
     if (late) notes.push(money(late) + ' of invoices are past their due date: they are counted in the first ' + (view === 'weeks' ? 'week' : 'quarter') + '.');
 
     /* parts and other bills */
-    var pay = WS.cfPayables(from), parts = row('out', 'Parts', { id: 'sys:parts', name: 'Parts booked in (bills and goods in)', kind: 'system', src: 'Supplier bills not paid yet and goods in invoices, in the week each is due.' });
+    var pay = WS.cfPayables(from);
+    if (pay.stale && pay.stale.n) notes.push(pay.stale.n + ' supplier bill' + (pay.stale.n === 1 ? '' : 's') + ' more than 60 days past due (' + money(pay.stale.total) + ') ' + (pay.stale.n === 1 ? 'is' : 'are') + ' left out: likely paid another way or in dispute. Check ' + (pay.stale.n === 1 ? 'it' : 'them') + ' in Xero.');
+    var parts = row('out', 'Parts', { id: 'sys:parts', name: 'Parts booked in (bills and goods in)', kind: 'system', src: 'Supplier bills not paid yet and goods in invoices, in the week each is due.' });
     var other = null;
     pay.forEach(function (b) {
       if (b.parts) put(parts, b.due, b.amount, b.what);
