@@ -408,6 +408,7 @@
     if (ch.pay.length) out.push({ g: 'Chase', ic: 'pound', b: ch.pay.length + ' invoice' + (ch.pay.length > 1 ? 's' : '') + ' overdue, ' + money(ch.pay.reduce(function (a, i) { return a + i.amount; }, 0)), s: 'Reminders are written, one tap sends them', act: 'go', v: 'chasing', btn: 'See' });
     if (miss.length) out.push({ g: 'Chase', ic: 'certificate', b: miss.length + ' waste transfer note' + (miss.length > 1 ? 's' : '') + ' not back after ' + D().wtnAsk + ' days', s: 'Want to chase them? Up to you', act: 'go', v: 'paperwork', btn: 'See' });
     if (ch.quotes.length) out.push({ g: 'Chase', ic: 'file-text', b: ch.quotes.length + ' quote' + (ch.quotes.length > 1 ? 's' : '') + ' gone quiet', s: 'Sent 2 or more days ago, no answer', act: 'go', v: 'quotes', btn: 'See' });
+    if (window.ECOROLES && window.ECOROLES.inboxKeep) out = out.filter(function (x) { return x.g !== 'Reply' || !x.id || window.ECOROLES.inboxKeep(CS.thread(x.id) || {}); });   /* the bell lists only this person's own messages */
     if (window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler' && window.ECOROLES) return out.filter(function (x) { return x.g === 'Reply' && x.id && window.ECOROLES.tyThread(CS.thread(x.id) || {}); });   /* Tyler: his two messages, nothing else (Jack, 7 Dec) */
     wr.slice(0, 3).forEach(function (w) { out.push({ g: 'Stay compliant', ic: 'shield-check', b: first(w.su.name) + '\'s ' + w.d.n.toLowerCase() + ' runs out ' + inWords(w.d.exp), s: 'Ask for the new one before it does', act: 'openSup', id: w.su.id, btn: 'Open' }); });
     return out;
@@ -569,15 +570,16 @@
     if (!l.email) l.email = first(l.contact).toLowerCase() + '@' + l.company.toLowerCase().replace(/ and /g, '').replace(/[^a-z]+/g, '') + '.co.uk';
     return l;
   }
+  function tyPipe() { return !!(window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler'); }
   function pipeHTML() {
     return '<div class="card pad" style="margin-bottom:12px;padding-bottom:12px"><div class="row" style="flex-wrap:wrap"><h2 style="flex:1;min-width:200px">' + ic('trending-up') + 'Pipeline</h2><span class="muted" style="font-size:12.5px">Drag a deal to move it on. WhatsApp or email straight from the card.</span></div></div>' +
-      '<div class="pipe dragp">' + STAGES.map(function (st) {
+      '<div class="pipe dragp' + (tyPipe() ? ' ty4' : '') + '">' + (tyPipe() ? STAGES.slice(0, 4) : STAGES).map(function (st) {
         var ls = S().leads.filter(function (l) { return l.stage === st[0]; }), val = ls.reduce(function (a, l) { return a + l.value; }, 0);
         return '<div class="bcol" data-stage="' + st[0] + '"><div class="bh">' + st[1] + '<span class="n">' + ls.length + (val ? ' · ' + money(val) : '') + '</span></div><div class="bb">' + ls.map(function (l) {
           deal(l);
           return '<div class="lc" draggable="true" role="button" tabindex="0" data-act="openLead" data-id="' + l.id + '"><b>' + h(l.company) + '</b><small>' + h(l.contact) + ' · ' + h(l.phone) + '</small><small>' + ic('map-pin') + h(l.area) + ' · ~' + money(l.value) + '/mo · ' + h(l.source) + '</small>' +
             (l.next != null && st[0] !== 'won' ? '<span class="due ' + (l.next < 0 ? 'late' : l.next === 0 ? 'today' : '') + '">' + ic('calendar') + ' ' + (l.next < 0 ? (-l.next) + ' days late' : CS.fmtDay(l.next)) + ': ' + h(l.nextWhat) + '</span>' : '') +
-            '<span class="lcb"><button class="btn sm" data-act="dealMsg" data-id="' + l.id + '" data-v="wa" aria-label="WhatsApp ' + h(l.contact) + '">' + ic('whatsapp') + 'WhatsApp</button><button class="btn sm" data-act="dealMsg" data-id="' + l.id + '" data-v="email" aria-label="Email ' + h(l.contact) + '">' + ic('mail') + 'Email</button></span></div>';
+            '<span class="lcb"><button class="btn sm" data-act="dealMsg" data-id="' + l.id + '" data-v="wa" aria-label="WhatsApp ' + h(l.contact) + '">' + ic('whatsapp') + 'WhatsApp</button><button class="btn sm" data-act="dealMsg" data-id="' + l.id + '" data-v="email" aria-label="Email ' + h(l.contact) + '">' + ic('mail') + 'Email</button>' + (tyPipe() && st[0] === 'trial' ? '<button class="btn sm pri" data-act="dealConvert" data-id="' + l.id + '">' + ic('user-plus') + 'Convert to customer</button>' : '') + '</span></div>';
         }).join('') + (ls.length ? '' : '<div class="empty" style="padding:14px 6px;font-size:12.5px">Drop a deal here</div>') + '</div></div>';
       }).join('') + '</div>';
   }

@@ -72,7 +72,7 @@
         var c = CS.cust(j.cust) || {}, su = CS.sup(j.sup) || {}, s1 = sec / 1000, mm = Math.floor(s1 / 60), ss = Math.round(s1 % 60), shown = s1 < 60 ? (Math.round(s1 * 10) / 10).toFixed(1) + '<i> seconds</i>' : mm + ':' + (ss < 10 ? '0' : '') + ss;
         var d = document.createElement('div'); d.id = 'ecoSw'; d.className = 'eco-sw'; d.setAttribute('role', 'status');
         d.innerHTML = '<div class="sw-t"><small>Order placed in</small><b>' + shown + '</b></div><ul>' +
-          '<li>' + ic('check') + h(su.name || 'Partner') + ' booked</li><li>' + ic('check') + h(window.ECOSTAFF ? window.ECOSTAFF.first() : 'Ben') + ' sent ' + h((c.first || c.name || 'the customer')) + ' the confirmation ' + (c.email ? 'by email' : 'on WhatsApp') + '</li><li>' + ic('check') + 'Invoice raised</li></ul>' +
+          '<li>' + ic('check') + h(su.name || 'Partner') + ' booked</li><li>' + ic('check') + h(window.ECOSTAFF ? window.ECOSTAFF.first() : 'Ben') + ' sent ' + h((c.first || c.name || 'the customer')) + ' the confirmation ' + (c.email ? 'by email' : 'on WhatsApp') + '</li><li>' + ic('check') + (/after the job/.test(((document.querySelector('#layer .donecard') || {}).textContent) || '') ? 'Invoice goes after the job' : 'Invoice raised') + '</li></ul>' +
           '<button class="sw-x" data-act="ecoSwClose" aria-label="Close">' + ic('x') + '</button>';
         document.body.appendChild(d);
         clearTimeout(window.__ecoSwT); window.__ecoSwT = setTimeout(function () { d.classList.add('out'); setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 400); }, 9000);

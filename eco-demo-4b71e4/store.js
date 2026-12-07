@@ -752,14 +752,14 @@
   CS.tick = function (opts) {
     opts = opts || {};
     if (!CS.isLeader(opts.prefer)) return [];
-    var S = CS.S, now = Date.now(), arrived = [];
+    var S = CS.S, now = Date.now(), arrived = [], quiet = false;
     if (opts.runLive && S.settings.live) {
       if (!S.liveT0) { S.liveT0 = now; CS.save(); }
       while (S.liveIdx < S.live.length && now >= S.liveT0 + S.live[S.liveIdx].at * 1000) {
         var L = S.live[S.liveIdx++];
         var t = CS.incoming(L);
         if (L.scn && L.scn.kind === 'confirm') { var jj = CS.job(L.scn.job); if (jj && jj.status === 'booked') { jj.status = 'confirmed'; CS.jobLog(jj, 'Supplier confirmed (read automatically)'); } }
-        arrived.push(t);
+        if (S.settings.liveToast) arrived.push(t); else quiet = true;   /* no pop-up for the morning's messages: they land in the inbox and the bell counts them (Jack, 7 Dec) */
       }
     }
     var due = S.events.filter(function (e) { return e.due <= now; });
@@ -779,7 +779,7 @@
         }
       });
     }
-    if (arrived.length) CS.commit('incoming');
+    if (arrived.length || quiet) CS.commit('incoming');
     return arrived;
   };
 

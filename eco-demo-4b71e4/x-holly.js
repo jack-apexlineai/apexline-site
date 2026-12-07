@@ -8,7 +8,7 @@
     if (!(UI && CS && CS.S && V2 && V2.x && SK && SK.after)) { if ((tries || 0) < 100) setTimeout(function () { start((tries || 0) + 1); }, 50); return; }
     var A = UI.A, ui = UI.ui, ic = window.ic || function () { return ''; };
     var QUIET = new URLSearchParams(location.search).get('quiet') === '1';   /* quiet version: Holly's scripted answer never comes */
-    var delay = (function () { var v = parseFloat(new URLSearchParams(location.search).get('nudge')); return (v > 0 ? v : 3.5) * 1000; })();   /* Holly answers about 3.5 seconds after the reply goes (run-through 7 Dec, item 11) */
+    var delay = (function () { var v = parseFloat(new URLSearchParams(location.search).get('nudge')); return (v > 0 ? v : 2) * 1000; })();   /* Holly answers about 3.5 seconds after the reply goes (run-through 7 Dec, item 11) */
     function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function money(n) { return '£' + Math.round(n).toLocaleString('en-GB'); }
     function gem() {

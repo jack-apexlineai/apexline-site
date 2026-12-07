@@ -47,6 +47,7 @@
     }
     /* sign in first: the Eco-Cycle logo, username b.lukey and a 4 digit PIN (1234 in the demo), then the start-up screen.
        In the real build each person has their own login and PIN, checked on the server. ?pin=0 skips this screen. */
+    function curUser() { var a = window.ECOSTAFF && window.ECOSTAFF.as(); return a === 'tyler' ? 't.sampson' : a === 'nicola' ? 'n.dexter' : 'b.lukey'; }   /* Play the start-up fills in whoever is signed in now */
     var PIN = '1234', AS0 = window.ECOSTAFF && window.ECOSTAFF.as(), USER = AS0 === 'tyler' ? 't.sampson' : AS0 === 'nicola' ? 'n.dexter' : 'b.lukey';
     function signin(then) {
       if (new URLSearchParams(location.search).get('pin') === '0') { then(); return; }
@@ -54,7 +55,7 @@
       var w = document.createElement('div'); w.id = 'xsign'; w.className = 'xs';
       w.innerHTML = '<div class="xb-glow" aria-hidden="true"></div><form class="xs-card" id="xsForm" autocomplete="off" novalidate>' +
         '<img class="xs-logo" src="brand/eco-logo-inverted.svg" alt="Eco-Cycle Waste Management"><div class="xs-cap">Office system</div><h1 class="xs-h">Sign in</h1>' +
-        '<label class="xs-f"><span>Username</span><input id="xsUser" value="' + USER + '" autocapitalize="none" autocorrect="off" spellcheck="false"></label>' +
+        '<label class="xs-f"><span>Username</span><input id="xsUser" value="' + curUser() + '" autocapitalize="none" autocorrect="off" spellcheck="false"></label>' +
         '<label class="xs-f"><span>PIN</span><span class="xs-pin"><input id="xsPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN"><span class="xs-cells" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span></label>' +
         '<div class="xs-err" id="xsErr" role="alert"></div><button class="xs-go" type="submit">Sign in</button></form><div class="xs-foot">Eco-Cycle Waste Management</div>';
       document.body.appendChild(w);

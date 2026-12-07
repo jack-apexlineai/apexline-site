@@ -72,6 +72,32 @@
       return { out: s * 0.2, inn: c * 0.2, net: (s - c) * 0.2, from: f(qs), to: f(qe), due: due.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) };
     }
 
+    /* ---------- Nicola's dashboards: money in by week, and where the money owed sits (Jack, 7 Dec: charts, not just tables) ---------- */
+    function weeksIn() {
+      var out = []; for (var k = 11; k >= 0; k--) { var a = paidIn(-7 * (k + 1)) - (k ? paidIn(-7 * k) : 0); out.push({ lbl: dl(-7 * (k + 1) + 1), amt: Math.max(0, a) }); }
+      return out;
+    }
+    function inChart() {
+      var L = weeksIn(), mx = Math.max.apply(null, L.map(function (w) { return w.amt; })) || 1, Wd = 480, Ht = 150, bw = 24, gap = (Wd - bw * L.length) / (L.length - 1);
+      var avg = L.reduce(function (a, w) { return a + w.amt; }, 0) / L.length, ay = Ht - Math.round(avg / mx * (Ht - 18));
+      var bars = L.map(function (w, i) {
+        var x = Math.round(i * (bw + gap)), hgt = Math.max(3, Math.round(w.amt / mx * (Ht - 18))), y = Ht - hgt, last = i === L.length - 1;
+        return '<g class="fin-cb' + (last ? ' now' : '') + '"><rect x="' + (x - 4) + '" y="0" width="' + (bw + 8) + '" height="' + Ht + '" fill="transparent"></rect><path d="M' + x + ',' + Ht + 'V' + (y + 4) + 'Q' + x + ',' + y + ' ' + (x + 4) + ',' + y + 'H' + (x + bw - 4) + 'Q' + (x + bw) + ',' + y + ' ' + (x + bw) + ',' + (y + 4) + 'V' + Ht + 'Z"></path><title>w/c ' + h(w.lbl) + ': ' + money(w.amt) + ' in</title>' +
+          (last ? '<text x="' + (x + bw / 2) + '" y="' + (y - 6) + '" text-anchor="middle" class="fin-ct">' + k(w.amt) + '</text>' : '') + '</g>';
+      }).join('');
+      var labels = L.map(function (w, i) { return i % 3 === 2 || i === 0 ? '<text x="' + Math.round(i * (bw + gap) + bw / 2) + '" y="' + (Ht + 16) + '" text-anchor="middle" class="fin-cx">' + h(w.lbl) + '</text>' : ''; }).join('');
+      return card('Money in, last 12 weeks', 'trending-up', '<svg class="fin-chart" viewBox="-6 -6 ' + (Wd + 12) + ' ' + (Ht + 26) + '" role="img" aria-label="Money in each week for the last 12 weeks">' +
+        '<line x1="0" x2="' + Wd + '" y1="' + Ht + '" y2="' + Ht + '" class="fin-ax"></line><line x1="0" x2="' + Wd + '" y1="' + ay + '" y2="' + ay + '" class="fin-avg"></line>' + bars + labels + '</svg>' +
+        '<p class="fin-l"><span class="fin-key in"></span>Paid in each week · <span class="fin-key avg"></span>Average ' + k(avg) + ' a week · hover a bar for the figure</p>', 'fin-dash');
+    }
+    function owedChart(G) {
+      var B = G.ageing, notDue = Math.max(0, G.owed - G.overdue), parts = [{ n: 'Not due yet', amt: notDue, c: 'nd' }].concat(B.map(function (b, i) { return { n: b.n, amt: b.amt, c: 'a' + i }; }));
+      var tot = parts.reduce(function (a, p) { return a + p.amt; }, 0) || 1;
+      var bar = '<div class="fin-stack" role="img" aria-label="Money owed by age">' + parts.filter(function (p) { return p.amt > 0; }).map(function (p) { return '<i class="' + p.c + '" style="width:' + Math.max(1.5, p.amt / tot * 100).toFixed(1) + '%" title="' + h(p.n) + ': ' + money(p.amt) + '"></i>'; }).join('') + '</div>';
+      var leg = '<div class="fin-leg">' + parts.map(function (p) { return '<span><span class="fin-key ' + p.c + '"></span>' + h(p.n) + '<b>' + money(p.amt) + '</b><small>' + Math.round(p.amt / tot * 100) + '%</small></span>'; }).join('') + '</div>';
+      return card('Owed to us, ' + money(G.owed), 'pound', '<p class="fin-l" style="margin-top:0">' + Math.round(notDue / tot * 100) + '% not due yet. ' + money(G.overdue) + ' overdue across ' + G.late + ' invoice' + (G.late === 1 ? '' : 's') + '.</p>' + bar + leg, 'fin-dash');
+    }
+
     /* ---------- Nicola's Home ---------- */
     function card(t, icn, body, cls, extra) { return '<section class="card md-c fin-c' + (cls ? ' ' + cls : '') + '"><div class="hd"><h2>' + ic(icn) + h(t) + '</h2>' + (extra || '') + '</div><div class="fin-b">' + body + '</div></section>'; }
     function finHome() {
@@ -109,7 +135,7 @@
       var sent = window.ECOMD.reviews().filter(function (r) { return r.from === 'nicola' || r.from === 'jess'; }).slice(0, 4);
       var ask = card('Sent to Ben', 'send', (sent.length ? sent.map(function (r) { return '<div class="fin-row"><span><b>' + h(r.title) + '</b><small>' + h(r.kind) + '</small></span><span class="tag ' + (r.st === 'approved' ? 'ok' : r.st === 'declined' ? 'bad' : 'amber') + '">' + (r.st === 'waiting' ? 'Waiting for Ben' : r.st === 'approved' ? 'Approved' : 'Declined') + '</span></div>'; }).join('') : '<p class="fin-l">Nothing waiting for Ben.</p>') +
         '<div class="fin-acts"><button class="btn sm" data-act="finAsk" data-k="limit" data-id="c3">' + ic('lock') + 'Credit limit rise</button><button class="btn sm" data-act="finAsk" data-k="writeoff">' + ic('x') + 'Write-off</button><button class="btn sm" data-act="finAsk" data-k="refund">' + ic('receipt') + 'Refund</button></div>');
-      return '<div class="fin">' + head + (window.ECOCOVER ? window.ECOCOVER.strip(false) : '') + hero + '<div class="fin-g">' + chase + '<div class="fin-col">' + age + cf + '</div>' + bc + cc + me2 + '<div class="fin-col">' + xc + ask + '</div></div>' + (window.ECONICOLA ? '<div class="fin-g nk-g">' + window.ECONICOLA.acCard() + window.ECONICOLA.stmtCard() + window.ECONICOLA.payCard() + '</div>' : '') + '</div>';
+      return '<div class="fin">' + head + (window.ECOCOVER ? window.ECOCOVER.strip(false) : '') + hero + '<div class="fin-g fin-dashes">' + inChart() + owedChart(G) + '</div><div class="fin-g">' + chase + '<div class="fin-col">' + age + cf + '</div>' + bc + cc + me2 + '<div class="fin-col">' + xc + ask + '</div></div>' + (window.ECONICOLA ? '<div class="fin-g nk-g">' + window.ECONICOLA.acCard() + window.ECONICOLA.stmtCard() + window.ECONICOLA.payCard() + '</div>' : '') + '</div>';
     }
 
     /* ---------- actions ---------- */

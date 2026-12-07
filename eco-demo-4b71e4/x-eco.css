@@ -715,3 +715,21 @@ small.xro{display:block;margin-top:3px;font-size:11px;font-weight:600;color:var(
 .pref-ic{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#fff;flex:none}.pref-ic svg{width:17px;height:17px}
 .pref-t{flex:1;min-width:0}.pref-t small{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut,#6B6488)}.pref-t b{display:block;font-size:14px}.pref-t em{display:block;font-style:normal;font-size:12px;color:var(--mut,#6B6488)}
 .pref-r.ed{display:block}.pref-f>small{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--mut,#6B6488);margin-bottom:6px}.pref-f .grid{margin-top:8px}
+/* Tyler's Sales: four stages, Convert to customer, his customers under the pipeline; Quotes age and next chase (7 Dec) */
+.pipe.ty4{grid-template-columns:repeat(4,minmax(190px,1fr))}
+.lc .lcb{flex-wrap:wrap}
+.rl-cust{margin-top:16px}
+.rl-cr{display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line,#EEEAF6)}.rl-cr:first-of-type{border-top:0}
+.rl-cr .rl-qb{flex:1;min-width:0}
+.xq-due{color:#B45309}
+.xq-age,.xq-next{white-space:nowrap}
+/* Nicola's dashboards (7 Dec) */
+.fin-chart{width:100%;height:auto;display:block;margin-top:6px}
+.fin-chart .fin-cb path{fill:#0E9F6E;opacity:.6}.fin-chart .fin-cb.now path{opacity:1}.fin-chart .fin-cb:hover path{opacity:1}
+.fin-chart .fin-ax{stroke:var(--line,#E5E1F0);stroke-width:1}.fin-chart .fin-avg{stroke:#94A3B8;stroke-width:1;stroke-dasharray:4 4}
+.fin-chart .fin-ct{font-size:12px;font-weight:700;fill:var(--ink,#1B1530)}.fin-chart .fin-cx{font-size:10.5px;fill:var(--mute,#6B6580)}
+.fin-key.avg{background:transparent;border-top:2px dashed #94A3B8;height:0;width:14px}
+.fin-stack{display:flex;gap:2px;height:22px;border-radius:6px;overflow:hidden;margin:10px 0 12px}.fin-stack i{display:block;height:100%}
+.fin-stack .nd,.fin-key.nd{background:#7C3AED}.fin-stack .a0,.fin-key.a0{background:#F59E0B}.fin-stack .a1,.fin-key.a1{background:#EA580C}.fin-stack .a2,.fin-key.a2{background:#DC2626}.fin-stack .a3,.fin-key.a3{background:#7F1D1D}
+.fin-leg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 14px}.fin-leg>span{display:flex;align-items:center;gap:6px;font-size:12.5px;flex-wrap:wrap}.fin-leg b{margin-left:auto;font-variant-numeric:tabular-nums}.fin-leg small{color:var(--mute,#6B6580);width:100%;padding-left:18px;margin-top:-4px}
+.fin-dashes{margin-top:16px}

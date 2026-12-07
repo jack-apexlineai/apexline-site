@@ -242,6 +242,33 @@
     function tyClean() { if (me() !== 'tyler') return; ['view', 'layer', 'skPanel', 'sres', 'toasts', 'asstPanel', 'boot'].forEach(function (id) { var el = document.getElementById(id); if (el) { tyCols(el); noMoney(el); tyPounds(el); } }); document.querySelectorAll('.drawer, .modal, .sk-panel, .asst, .pop, .menu-pop').forEach(function (el) { tyPounds(el); }); }
     if (window.MutationObserver) { var tq = 0; new MutationObserver(function () { if (me() !== 'tyler' || tq) return; tq = 1; Promise.resolve().then(function () { try { tyClean(); } catch (e) {} setTimeout(function () { tq = 0; }, 0); }); }).observe(document.body, { childList: true, subtree: true, characterData: true }); }
     window.ECOTYCLEAN = tyClean;
+    A.dealConvert = function (el) {
+      var l = CS.lead(el.dataset.id); if (!l) return;
+      var c = l.cust ? CS.cust(l.cust) : CS.S.customers.filter(function (x) { return x.name === l.company; })[0];
+      if (!c) {
+        var pc = (String(l.area || '').match(/[A-Z]{1,2}\d[A-Z\d]?(\s*\d[A-Z]{2})?\s*$/i) || [''])[0].trim().toUpperCase();
+        c = { id: 'c' + (CS.S.customers.length + 70), limit: 0, name: l.company, contact: l.contact, first: String(l.contact || '').split(' ')[0], phone: l.phone || '', email: l.email || '', type: l.type || 'Builder', terms: 'Card on order', owner: 'tyler', sites: [{ name: String(l.area || 'Main site').replace(pc, '').trim() || 'Main site', pc: pc }] };
+        CS.S.customers.push(c);
+      }
+      c.owner = 'tyler'; l.stage = 'won'; l.cust = c.id; l.next = null; l.last = 0; l.lastWhat = 'Now a customer';
+      CS.commit(); UI.render();
+      toast(h(l.company) + ' is a customer now. Off the pipeline, on your customers.', 'user-plus');
+    };
+    function tyCustCard() {
+      var rows = myCust().map(function (id) {
+        var c = CS.cust(id); if (!c) return null;
+        var L = ordersOf(id), last = L[L.length - 1], jobs = CS.S.jobs.filter(function (j) { return j.cust === id; });
+        var gone = last ? last.off < -30 : !jobs.length;
+        return { c: c, last: last, jobs: jobs, gone: gone };
+      }).filter(Boolean).sort(function (a, b) { return (b.gone ? 1 : 0) - (a.gone ? 1 : 0) || a.c.name.localeCompare(b.c.name); });
+      var n = rows.filter(function (x) { return x.gone; }).length;
+      return '<section class="card rl-cust"><div class="hd"><h2>' + ic('users') + 'Your customers</h2><span class="muted">' + (n ? n + ' to chase' : 'Everyone is ordering') + '</span></div>' + rows.map(function (x) {
+        var said = x.last ? 'Last order ' + (x.last.off === 0 ? 'today' : (-x.last.off) + ' days ago') + ': ' + CS.jobDesc(x.last) : x.jobs.length ? 'First order booked: ' + CS.jobDesc(x.jobs[x.jobs.length - 1]) : 'No orders yet';
+        return '<div class="rl-cr"><div class="rl-qb"><b>' + h(x.c.name) + '</b><small>' + h(x.c.contact) + ' · ' + h(x.c.phone) + '</small><small>' + h(said) + '</small></div>' +
+          (x.gone ? '<span class="tag amber">' + ic('bell') + (x.last ? 'Chase: no order in ' + (-x.last.off) + ' days' : 'Chase: no order yet') + '</span><div class="rl-qa"><button class="btn sm" data-act="rlRing" data-id="' + x.c.id + '">' + ic('phone') + 'Ring</button><button class="btn sm" data-act="rlMsg" data-id="' + x.c.id + '">' + ic('whatsapp') + 'Message</button></div>' : '<span class="tag ok">' + ic('check') + 'Ordering</span>') + '</div>';
+      }).join('') + '</section>';
+    }
+    var salesTy = UI.V.sales; if (salesTy) UI.V.sales = function () { var out = salesTy.apply(this, arguments); return me() === 'tyler' ? out + tyCustCard() : out; };
     if (window.MutationObserver) ['view', 'layer'].forEach(function (id) { var el = document.getElementById(id), q = 0; if (el) new MutationObserver(function () { if (me() !== 'tyler' || q) return; q = 1; Promise.resolve().then(function () { noMoney(el); setTimeout(function () { q = 0; }, 0); }); }).observe(el, { childList: true, subtree: true }); });
 
     /* ---------- Tyler's Home: his work, no money ---------- */
@@ -365,12 +392,27 @@
     /* ---------- chasing: each login chases its own ---------- */
     function bookedByBen(j) { try { var b = window.ECOAUDIT.hist(j).filter(function (e) { return e.what === 'Booked'; })[0]; return !!b && b.who === 'ben'; } catch (e) { return false; } }
     /* the jobs already there when the day starts. Tyler's Chasing only shows jobs booked after that */
-    function seedJobs() { if (!CS.S.seedJobs) { CS.S.seedJobs = CS.S.jobs.map(function (j) { return j.id; }); CS.save(); } return CS.S.seedJobs; }
+    function seedJobs() {
+      if (!CS.S.seedJobs) {
+        CS.S.seedJobs = CS.S.jobs.map(function (j) { return j.id; });
+        var wd = (CS.S.settings || {}).wtnDays || 3;
+        if (!CS.S.jobs.some(function (j) { return (j.wtn === 'missing' || j.wtn === 'chased') && j.day <= -wd && jobMine(j); })) {   /* Tyler's Chasing shows one transfer note not back (Jack, 7 Dec) */
+          var wj = CS.S.jobs.filter(function (j) { return jobMine(j) && /skip|grab/.test(j.svc) && j.day <= -wd && j.day >= -12 && j.wtn !== 'missing'; }).pop(); if (wj) wj.wtn = 'missing';
+        }
+        CS.save();
+      }
+      return CS.S.seedJobs;
+    }
     seedJobs();
     var ch0 = CS.chaseLists;
     CS.chaseLists = function () {
       var L = ch0.apply(this, arguments), r = me();
-      if (r === 'tyler') { var seed = seedJobs(); L.sup = L.sup.filter(function (x) { return seed.indexOf(x.j.id) < 0; }); L.wtn = []; L.pay = []; L.quotes = []; L.nudge = []; }
+      if (r === 'tyler') {   /* Tyler's Chasing (Jack, 7 Dec): his quotes with no answer, the job he just booked (about 45 minutes waiting), one transfer note, one skip past its hire. Nothing else */
+        var seed = seedJobs();
+        L.sup = L.sup.filter(function (x) { return seed.indexOf(x.j.id) < 0; }).map(function (x) { var j = x.j; if (!j.tyAged) { j.tyAged = 1; j.bookedAt = (j.bookedAt || Date.now()) - 44 * 60000; CS.save(); } x.mins = Math.round((Date.now() - j.bookedAt) / 60000); return x; });
+        L.wtn = L.wtn.filter(jobMine).slice(0, 1); L.pay = []; L.quotes = L.quotes.filter(quoteMine).slice(0, 2);
+        L.nudge = L.nudge.filter(function (x) { return x.kind === 'long' && jobMine(x.j); }).slice(0, 1);
+      }
       else if (r === 'ben') { L.sup = L.sup.filter(function (x) { return bookedByBen(x.j); }); L.wtn = L.wtn.filter(bookedByBen); L.pay = []; L.quotes = L.quotes.filter(function (q) { return q.owner === 'ben'; }); L.nudge = []; }
       else if (r === 'nicola') { L.sup = []; L.wtn = []; L.quotes = []; L.nudge = []; }
       L.total = L.sup.length + L.wtn.length + L.pay.length + L.quotes.length + L.nudge.length;
@@ -533,7 +575,8 @@
     }
     if (me() === 'tyler') { hollyIn(); seedJobs(); }
     var setTy = window.ECOSTAFF.set; window.ECOSTAFF.set = function (id) { var out = setTy.apply(this, arguments); if (id === 'tyler') { hollyIn(); UI.render(); } return out; };
-    window.ECOROLES = { tyBoot: tyBoot, me: me, myCust: myCust, jobMine: jobMine, tyThread: tyThread, allowed: allowed, quiet: quiet, quietCard: quietCard, reportsCard: reportsCard, leadOwner: leadOwner, custOf: custOf, salesBen: salesBen, menu: menu, drill: drill, speedCard: speedCard, holCard: holCard };
+    function inboxKeep(t) { var r = me(), f = r === 'tyler' ? tyThread : r === 'nicola' ? nkThread : ui.benAll ? null : benThread; return !f || f(t); }
+    window.ECOROLES = { inboxKeep: inboxKeep, tyBoot: tyBoot, me: me, myCust: myCust, jobMine: jobMine, tyThread: tyThread, allowed: allowed, quiet: quiet, quietCard: quietCard, reportsCard: reportsCard, leadOwner: leadOwner, custOf: custOf, salesBen: salesBen, menu: menu, drill: drill, speedCard: speedCard, holCard: holCard };
     menu(); UI.render();
   }
   start(0);

@@ -153,7 +153,7 @@
      ['openSup', 'Partner', function (id) { var s = CS.sup(id); return s ? [['openSup', id], s.name] : null; }],
      ['openCust', 'Customer', function (id) { var c = CS.cust(id); return c ? [['openCust', id], c.name] : null; }]].forEach(function (x) {
       var f = A[x[0]]; if (!f) return;
-      A[x[0]] = function (el) { var out = f.apply(this, arguments); try { var r = x[2](el.dataset.id); if (r) addToDrawer(sendBtn(x[1], r[0], r[1])); } catch (e) {} return out; };
+      A[x[0]] = function (el) { var out = f.apply(this, arguments); try { var r = x[2](el.dataset.id); if (r && !isMD()) addToDrawer(sendBtn(x[1], r[0], r[1])); } catch (e) {}   /* Ben never sends to himself (Jack, 7 Dec) */ return out; };
     });
     A.rvAsk = function (el) {
       var KINDS = ['Sign off', 'Discount request', 'New partner to approve', 'Credit limit rise', 'Refund or credit', 'Complaint', 'Something else'];
