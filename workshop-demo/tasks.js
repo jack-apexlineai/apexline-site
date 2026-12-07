@@ -115,7 +115,7 @@
   }
 
   /* ---------------------------------------------------------------- screen state, kept on this device */
-  var PREF = 'wsDemo:tt';
+  var PREF = String(WS.KEY || 'ws').split(':')[0] + ':tt';   // this site's own storage name (WS.KEY), then :tt
   O.tt = (function () { var d = { board: '', view: 'all', owner: '', status: '', hideDone: false, q: '', shut: {} }; try { var s = JSON.parse(localStorage.getItem(PREF) || 'null'); if (s) Object.keys(d).forEach(function (k) { if (s[k] != null && k !== 'q') d[k] = s[k]; }); } catch (e) { } return d; })();
   function keepPref() { try { var c = {}; Object.keys(O.tt).forEach(function (k) { if (k !== 'q') c[k] = O.tt[k]; }); localStorage.setItem(PREF, JSON.stringify(c)); } catch (e) { } }
   function curBoard() {
@@ -669,7 +669,7 @@
   O.render = function () { if (O.screen === 'teamtasks') { clearTimeout(redrawT); redrawT = null; try { lastSig = sig(); } catch (e) { } } return render0.apply(this, arguments); };
 
   /* ---------------------------------------------------------------- live: boards this sign in has just been put on, or taken off */
-  function haveKey() { return 'wsDemo:ttHave:' + myId(); }
+  function haveKey() { return String(WS.KEY || 'ws').split(':')[0] + ':ttHave:' + myId(); }
   function have() { try { return JSON.parse(localStorage.getItem(haveKey()) || '{}') || {}; } catch (e) { return {}; } }
   function keepHave(h) { try { localStorage.setItem(haveKey(), JSON.stringify(h)); } catch (e) { } }
   var joining = {}, accessAt = 0;

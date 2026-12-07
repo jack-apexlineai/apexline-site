@@ -1,8 +1,8 @@
-/* Team tasks (George, 6 Dec: "a live to-do planner... a mirror image of this would be great in the system so I can eliminate
+/* Team tasks (asked for on 6 Dec: "a live to-do planner... a mirror image of this would be great in the system so I can eliminate
    this system and there's one platform so we can all keep each other updated and talk to one another throughout the course
    of the day"). Today > Team tasks, for the office team only: never technicians, drivers or the wall screen.
    - Boards, each with its own members. Only members see a board and its tasks; the owner sees every board. The database
-     says the same (Workshop/sql/noble_team_tasks.sql), so a board is never sent to a sign in that is not on it.
+     says the same (its own rules), so a board is never sent to a sign in that is not on it.
    - Sub headings (groups) inside a board. A task has a title, an owner, a status, a priority, a due date (or the days to do
      it by), notes, a thread of updates (who said what, when, with @ to name someone) and a link to a job, vehicle or customer.
    - Drag a task by its handle to put it in order, or into another sub heading.
@@ -115,7 +115,7 @@
   }
 
   /* ---------------------------------------------------------------- screen state, kept on this device */
-  var PREF = 'noble:tt';
+  var PREF = String(WS.KEY || 'ws').split(':')[0] + ':tt';   // this site's own storage name (WS.KEY), then :tt
   O.tt = (function () { var d = { board: '', view: 'all', owner: '', status: '', hideDone: false, q: '', shut: {} }; try { var s = JSON.parse(localStorage.getItem(PREF) || 'null'); if (s) Object.keys(d).forEach(function (k) { if (s[k] != null && k !== 'q') d[k] = s[k]; }); } catch (e) { } return d; })();
   function keepPref() { try { var c = {}; Object.keys(O.tt).forEach(function (k) { if (k !== 'q') c[k] = O.tt[k]; }); localStorage.setItem(PREF, JSON.stringify(c)); } catch (e) { } }
   function curBoard() {
@@ -454,7 +454,7 @@
   T.boardForm = boardForm;
   function groupForm(b, gid) {
     var g = gid ? groupsOf(b).filter(function (x) { return x.id === gid; })[0] : null;
-    O.modal(g ? 'Rename the sub heading' : 'Add a sub heading', '<label class="f"><span class="lb">Name</span><input class="in" id="ttgName" maxlength="60" value="' + esc(g ? g.name : '') + '" placeholder="For example Parts or Lily"></label>', 'Save', function () {
+    O.modal(g ? 'Rename the sub heading' : 'Add a sub heading', '<label class="f"><span class="lb">Name</span><input class="in" id="ttgName" maxlength="60" value="' + esc(g ? g.name : '') + '" placeholder="For example Parts or Accounts"></label>', 'Save', function () {
       var name = String($('ttgName').value || '').trim();
       if (!name) { WS.toast('Give it a name.', 'bad'); return; }
       if (!Array.isArray(b.groups)) b.groups = [];
@@ -669,7 +669,7 @@
   O.render = function () { if (O.screen === 'teamtasks') { clearTimeout(redrawT); redrawT = null; try { lastSig = sig(); } catch (e) { } } return render0.apply(this, arguments); };
 
   /* ---------------------------------------------------------------- live: boards this sign in has just been put on, or taken off */
-  function haveKey() { return 'noble:ttHave:' + myId(); }
+  function haveKey() { return String(WS.KEY || 'ws').split(':')[0] + ':ttHave:' + myId(); }
   function have() { try { return JSON.parse(localStorage.getItem(haveKey()) || '{}') || {}; } catch (e) { return {}; } }
   function keepHave(h) { try { localStorage.setItem(haveKey(), JSON.stringify(h)); } catch (e) { } }
   var joining = {}, accessAt = 0;
