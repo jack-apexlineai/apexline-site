@@ -125,6 +125,15 @@
      back without them. Every device puts each missing gap back from the note, when nothing clocked on that copy falls in it.
      A day clocked off at the start of a gap (off at 10, the office then put him back on in the evening) gets the office's
      clock off back too. A day mended again changes or drops the note. The same devices as the office clock off. */
+  var told = {};
+  function tellGap(f, d, g, p) {
+    var k = f.id + '|' + d + '|' + g.from;
+    if (told[k] || (window.NB && NB.kind === 'fitter') || !WS.toast) return;
+    told[k] = 1;
+    var hm = function (t) { return String(t || '').slice(11, 16); };
+    WS.toast((f.name || 'A technician') + ', ' + (WS.dateShort ? WS.dateShort(d) : d) + ': the clocked off (not working) ' + hm(g.from) + ' to ' + hm(g.to) +
+      ' was not put back, because their iPad sent the day with something clocked inside it (' + hm(p.start) + '). Check the day in Mend a day.', 'warn');
+  }
   WS.officeGapsFix = function () {
     var F = WS.state && WS.state.settings && WS.state.settings.fitters, hit = false;
     if (!Array.isArray(F)) return false;
@@ -137,7 +146,8 @@
         var x = oo[d]; if (!x || !x.on || !Array.isArray(x.gaps) || !x.gaps.length) return;
         var e = WS.dayEntry(f, d); if (!e || m16(e.on) !== m16(x.on)) return;
         var have = (e.away || []).filter(function (g) { return g && g.from && g.to; });
-        var miss = x.gaps.filter(function (g) { return g && g.from && g.to && !have.some(function (h) { return m16(h.from) === m16(g.from) && m16(h.to) === m16(g.to); }); });
+        // an office gap counts as there only when it is still marked office (a stale iPad copy of a gap ticked Not paid has the same times, unmarked)
+        var miss = x.gaps.filter(function (g) { return g && g.from && g.to && !have.some(function (h) { return h.office && m16(h.from) === m16(g.from) && m16(h.to) === m16(g.to); }); });
         if (!miss.length) return;
         var put = false, st = e.st || [];
         var later = function (t) { return have.some(function (h) { return ms(h.to) > ms(t); }) || st.some(function (p) { return p && p.start && ms(p.start) >= ms(t); }); };
@@ -149,17 +159,31 @@
             .sort(function (p, q) { return String(p.start).localeCompare(String(q.start)); });
           st = e.st; put = true;
         }
-        var end = e.off ? ms(e.off) : Infinity, add = [];
+        var end = e.off ? ms(e.off) : Infinity, add = [], cur = have.slice();
         miss.forEach(function (g) {
           var a = ms(g.from), b = ms(g.to);
           if (!(a > ms(e.on) && b < end)) return;
-          // a gap already there over the same time (his iPad's own clock off and on): it becomes the office's, not paid
-          var ov = have.concat(add).filter(function (h) { return ms(h.from) < b && ms(h.to) > a; });
-          if (ov.length) { ov.forEach(function (h) { if (!h.office) { h.office = true; put = true; } }); return; }
-          if (st.some(function (p) { return p && p.start && ms(p.start) < b && (p.end ? ms(p.end) : Infinity) > a; })) return;
+          var inSt = st.filter(function (p) { return p && p.start && ms(p.start) < b && (p.end ? ms(p.end) : Infinity) > a; })[0];
+          var ov = cur.concat(add).filter(function (h) { return ms(h.from) < b && ms(h.to) > a; });
+          if (ov.length && !inSt) {
+            /* gaps already there over that time (his iPad's own clock off and on, the whole of it or a short part): one gap, the
+               office's, covering both, not paid; the others go */
+            var all = ov.concat([g]), h0 = ov[0];
+            var f0 = all.reduce(function (m, h) { return ms(h.from) < ms(m) ? h.from : m; }, g.from), t0 = all.reduce(function (m, h) { return ms(h.to) > ms(m) ? h.to : m; }, g.to);
+            if (h0.from !== f0 || h0.to !== t0 || !h0.office || ov.length > 1) put = true;
+            h0.from = f0; h0.to = t0; h0.office = true;
+            ov.slice(1).forEach(function (h) { [cur, add].forEach(function (l) { var i = l.indexOf(h); if (i >= 0) l.splice(i, 1); }); });
+            return;
+          }
+          if (ov.length) ov.forEach(function (h) { if (!h.office) { h.office = true; put = true; } });
+          // something clocked inside it on the copy that came back: not put back, and the office is told
+          if (inSt) { tellGap(f, d, g, inSt); return; }
           add.push(JSON.parse(JSON.stringify(g)));
         });
-        if (add.length) { e.away = have.concat(add).sort(function (p, q) { return String(p.from).localeCompare(String(q.from)); }); put = true; }
+        if (put || add.length) {
+          e.away = (e.away || []).filter(function (g) { return !(g && g.from && g.to); }).concat(cur, add).sort(function (p, q) { return String(p.from).localeCompare(String(q.from)); });
+          put = true;
+        }
         if (put) hit = true;
       });
     });

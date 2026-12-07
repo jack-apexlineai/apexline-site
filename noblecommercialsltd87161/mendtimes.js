@@ -347,11 +347,12 @@
     // a day still running from an earlier date: a gap typed earlier than the clock on is the next morning
     var atG = function (t) { var x = at(t); if (x && !off && date < WS.day(0) && ms(x) <= ms(on)) { var d = WS.parse(date); d.setDate(d.getDate() + 1); x = stamp(WS.iso(d), t); } return x; };
     var away = [], dayTo = off || '';
+    var dayKept = String(on).slice(0, 16) === String(e.on || '').slice(0, 16) && String(off || '').slice(0, 16) === String(e.off || '').slice(0, 16);
     for (var gi0 = 0; gi0 < gp.length; gi0++) {
       var g0 = gp[gi0], w0 = g0._was || {};
       if (!g0.from || !g0.to) { WS.toast('Clocked off (not working): put in from and back on.', 'bad'); return false; }
       var ga = keepS(atG(g0.from), w0.from), gb = keepS(atG(g0.to), w0.to);
-      var same0 = !!g0._was && ga === w0.from && gb === w0.to;
+      var same0 = !!g0._was && ga === w0.from && gb === w0.to && dayKept;   // checked again when the clock on or off moved
       if (same0) { var gs = { from: ga, to: gb }; if (g0.office) gs.office = true; gs._same = true; away.push(gs); continue; }   // as it was: not checked again
       var gtx = 'Clocked off (not working) ' + hm(ga) + ' to ' + hm(gb);
       if (ms(gb) <= ms(ga)) { WS.toast(gtx + ': back on has to be after ' + hm(ga) + '.', 'bad'); return false; }

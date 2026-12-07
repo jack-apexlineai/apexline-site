@@ -4,7 +4,7 @@ var CACHE = 'noble-live-v139';
 var CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
-    return c.addAll(['./', 'index.html', 'fitter.html', 'app.css?v=44', 'live.css?v=39', 'data.js?v=13', 'store.js?v=47', 'live.js?v=34', 'forms.js?v=20', 'daystatus.js?v=12', 'makejob.js?v=1', 'holidays.js?v=2', 'breakdown.js?v=1', 'fitter.js?v=68', 'devices.js?v=4', 'brand/noble-badge.png', CDN]).catch(function () { });
+    return c.addAll(['./', 'index.html', 'fitter.html', 'app.css?v=44', 'live.css?v=39', 'data.js?v=13', 'store.js?v=47', 'live.js?v=34', 'forms.js?v=20', 'daystatus.js?v=13', 'makejob.js?v=1', 'holidays.js?v=2', 'breakdown.js?v=1', 'fitter.js?v=68', 'devices.js?v=4', 'brand/noble-badge.png', CDN]).catch(function () { });
   }));
   self.skipWaiting();
 });
