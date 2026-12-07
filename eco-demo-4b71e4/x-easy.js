@@ -118,7 +118,7 @@
       });
       /* every empty screen says what to do next */
       [].forEach.call(v.querySelectorAll('.empty'), function (e) {
-        if (e.querySelector('.ez-next') || e.querySelector('button')) return;
+        if (e.querySelector('.ez-next') || e.querySelector('button') || (ui.view === 'chasing' && me() === 'tyler')) return;
         var m = EMPTY[ui.view]; var sp = document.createElement('span'); sp.className = 'ez-next';
         sp.innerHTML = m ? h(m[0]) + (m[1] ? ' <button class="btn sm" data-act="' + (m[1][0].indexOf('go:') === 0 ? 'go" data-v="' + m[1][0].slice(3) : m[1][0]) + '">' + h(m[1][1]) + '</button>' : '') : 'Nothing here yet. Press ? for How do I.';
         e.appendChild(sp);

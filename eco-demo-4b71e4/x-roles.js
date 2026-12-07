@@ -35,13 +35,20 @@
     }
     function quoteMine(q) { return q.owner === 'tyler' || (!!q.cust && myCust().indexOf(q.cust) >= 0 && q.owner !== 'sam'); }
     function byTyler(t) { return t.msgs && t.msgs.some(function (m) { return m.dir === 'out' && m.by === 'Tyler'; }); }
-    function tyThread(t) {
-      var p = t.party || {};
-      if (p.type === 'customer') return myCust().indexOf(p.id) >= 0 || t.to === 'sales' || byTyler(t) || (p.id === 'c7' && /^Grab for the Formby site/.test(t.subject || ''));   /* Holly's grab enquiry comes in on the sales email, Tyler answers it (run-through 7 Dec, item 11) */
-      if (p.type === 'lead' || p.type === 'newlead' || t.ch === 'web' || t.to === 'sales') return true;
-      if (p.type === 'supplier') { var jid = t.scn && t.scn.job; return !!t.sofa || byTyler(t) || (jid ? jobMine(CS.job(jid)) : false); }
-      return byTyler(t);
+    /* Tyler's inbox when the day starts: Holly's email (price and book) and the partner's sofas email. Nothing else (Jack, 7 Dec).
+       Messages Jack sends as a customer from his tools show too. */
+    function isHolly(t) { var p = t.party || {}; return p.type === 'customer' && p.id === 'c7' && /^Grab for the Formby site/.test(t.subject || ''); }
+    function tyThread(t) { return !!(t.sofa || t.jk || isHolly(t)); }
+    function hollyIn() {
+      if (CS.S.threads.some(isHolly)) return;
+      try { var id = V2.holly(), t = CS.thread(id); if (t) { t.unread = true; t.done = false; t.last = Date.now() - 6 * 60000; if (t.msgs[0]) t.msgs[0].at = t.last; CS.save(); } } catch (e) {}
     }
+    var incTy = CS.incoming; CS.incoming = function () { var t = incTy.apply(this, arguments); if (t && Date.now() < (ui.jkUntil || 0)) { t.jk = 1; t.owner = 'tyler'; } return t; };
+    var tickTy = CS.tick; CS.tick = function () {
+      var got = tickTy.apply(this, arguments); if (me() !== 'tyler' || !got.length) return got;
+      var seed = seedJobs(); return got.filter(function (t) { return t && (tyThread(t) || (t.scn && t.scn.job && seed.indexOf(t.scn.job) < 0)); });
+    };
+    var tryTy = A.trySend; if (tryTy) A.trySend = function () { ui.jkUntil = Date.now() + 4000; return tryTy.apply(this, arguments); };
     function nkThread(t) {
       if (t.to === 'accounts') return true;
       var k = ''; try { k = t.done ? '' : CS.analyse(t).kind; } catch (e) {}
@@ -191,6 +198,50 @@
       });
     }
     var stm0 = A.statement; if (stm0) A.statement = function () { if (me() === 'tyler') return; return stm0.apply(this, arguments); };
+    /* Tyler, a second sweep: no £ figure anywhere except the price and partner cost on an order or a quote (Jack, 7 Dec, said 4 times).
+       Allowed: the New order and New quote form, a job's or quote's price box, the order-placed screen, his inbox (Holly's quote, the partner's sofas). */
+    var OKP = '.modal.qo, .money, .donecard, .xm-done, [data-price-ok], textarea, input, select, script, style, #xsign';
+    var POUND = /[~-]?£\s?\d[\d,.]*k?(\s*\+\s*VAT)?/;
+    var MW2 = /\b(owed|owes|owing|overdue|unpaid|paid|paying late|late pay\w*|pays on|revenue|takings|turnover|credit|statements?|invoices? due|margins?|profit|cash|money in|worth)\b/i;
+    function okPlace(el) { if (!el || !el.closest) return true; if (el.closest(OKP)) return true; return ui.view === 'inbox' && !!el.closest('#view'); }
+    function tidy(t) { return t.replace(/\(\s*\)/g, '').replace(/\s+([,.])/g, '$1').replace(/(\s·\s*)+$/, '').replace(/^\s*·\s*/, '').replace(/\s{2,}/g, ' '); }
+    function tyPounds(root) {
+      if (me() !== 'tyler' || !root) return;
+      root.querySelectorAll('.sec h3').forEach(function (h3) { if (/^(Rate card|Their prices|Credit|Statement)/.test(h3.textContent.trim())) { var sc = h3.closest('.sec'); if (sc && sc !== root) sc.remove(); } });   /* a partner's price list, a customer's credit */
+      var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n, L = [];
+      while ((n = w.nextNode())) if ((POUND.test(n.nodeValue) || MW2.test(n.nodeValue)) && !okPlace(n.parentElement)) L.push(n);
+      L.forEach(function (x) {
+        var el = x.parentElement; if (!el || !el.isConnected) return;
+        var t = x.nodeValue, own = el.textContent.trim();
+        /* a value on its own (£205), or a value in a label and value pair: take the pair away */
+        if (/^[~-]?£\s?\d[\d,.]*k?(\s*\+\s*VAT)?$/.test(own)) {
+          var prev = el.previousElementSibling, par = el.parentElement;
+          el.remove();
+          if (prev && !POUND.test(prev.textContent) && prev.textContent.trim().length < 32) prev.remove();
+          if (par && par !== root && !par.textContent.trim()) par.remove();
+          return;
+        }
+        /* middle-dot lists: drop the part with the money */
+        var seg = t.split(/\s·\s/); if (seg.length > 1) { var keep = seg.filter(function (s) { return !POUND.test(s) && !MW2.test(s); }); if (keep.length !== seg.length) { t = keep.join(' · '); } }
+        /* sentences: drop the ones with money */
+        if (POUND.test(t) || MW2.test(t)) { var ss = t.split(/(?<=[.!?])\s+/), k2 = ss.filter(function (s) { return !POUND.test(s) && !MW2.test(s); }); t = k2.join(' '); }
+        t = tidy(t);
+        if (!t.trim()) { x.nodeValue = ''; var e2 = el; while (e2 && e2 !== root && !e2.textContent.trim() && !e2.querySelector('button, input, svg.ic + *')) { var up = e2.parentElement; e2.remove(); e2 = up; } return; }
+        x.nodeValue = (/^\s/.test(x.nodeValue) ? ' ' : '') + t + (/\s$/.test(x.nodeValue) ? ' ' : '');
+      });
+    }
+    function tyCols(root) {
+      root.querySelectorAll('table').forEach(function (tb) {
+        if (tb.closest(OKP)) return;
+        var idx = []; [].forEach.call(tb.querySelectorAll('thead th'), function (th, i) { if (/^(price|cost|sell|margin|value|gross profit|profit|amount|total|balance|owed)$/i.test(th.textContent.trim())) idx.push(i); });
+        if (!idx.length) return;
+        [].forEach.call(tb.querySelectorAll('tr'), function (tr) { for (var k = idx.length - 1; k >= 0; k--) if (tr.children[idx[k]]) tr.children[idx[k]].remove(); });
+      });
+      root.querySelectorAll('.card .hd h2').forEach(function (h2) { if (/^Quotes gone quiet/.test(h2.textContent.trim())) { var c = h2.closest('.card'); if (c && c !== root) c.remove(); } });
+    }
+    function tyClean() { if (me() !== 'tyler') return; ['view', 'layer', 'skPanel', 'sres', 'toasts', 'asstPanel', 'boot'].forEach(function (id) { var el = document.getElementById(id); if (el) { tyCols(el); noMoney(el); tyPounds(el); } }); document.querySelectorAll('.drawer, .modal, .sk-panel, .asst, .pop, .menu-pop').forEach(function (el) { tyPounds(el); }); }
+    if (window.MutationObserver) { var tq = 0; new MutationObserver(function () { if (me() !== 'tyler' || tq) return; tq = 1; Promise.resolve().then(function () { try { tyClean(); } catch (e) {} setTimeout(function () { tq = 0; }, 0); }); }).observe(document.body, { childList: true, subtree: true, characterData: true }); }
+    window.ECOTYCLEAN = tyClean;
     if (window.MutationObserver) ['view', 'layer'].forEach(function (id) { var el = document.getElementById(id), q = 0; if (el) new MutationObserver(function () { if (me() !== 'tyler' || q) return; q = 1; Promise.resolve().then(function () { noMoney(el); setTimeout(function () { q = 0; }, 0); }); }).observe(el, { childList: true, subtree: true }); });
 
     /* ---------- Tyler's Home: his work, no money ---------- */
@@ -254,9 +305,6 @@
       var L = [];
       if (window.ECOTEAM) window.ECOTEAM.flags().forEach(function (f) { L.push([f.k === 'cust' ? 'message' : f.k === 'col' ? 'truck' : 'clock', 'amber', f.t, f.s, 'openJob', f.j.id]); });
       else myMoves().forEach(function (m) { if (m.j.status === 'booked') L.push(['clock', 'amber', m.j.id + ' waiting on ' + CS.sup(m.j.sup).name + ' to confirm', CS.cust(m.j.cust).name + ', ' + X2.eta(m.j), 'openJob', m.j.id]); });
-      X2.onSite().forEach(function (o) { if (o.due && jobMine(o.j)) L.push(['skip', 'amber', CS.jobDesc(o.j) + ' past its hire, day ' + o.on + ' of ' + o.period, CS.cust(o.j.cust).name + ', ' + CS.jobSite(o.j).pc + '. Collection not booked', 'openJob', o.j.id]); });
-      CS.S.jobs.forEach(function (j) { if ((j.wtn === 'missing' || j.wtn === 'chased') && jobMine(j)) L.push(['certificate', 'amber', 'Transfer note not back for ' + j.id, CS.sup(j.sup).name + ', ' + CS.jobDesc(j), 'openJob', j.id]); });
-      if (window.ECOTEAM) { var g = {}; window.ECOTEAM.missing().forEach(function (m) { g[m[1]] = (g[m[1]] || 0) + 1; }); Object.keys(g).forEach(function (k) { var w = window.ECOTEAM.T().wtn[k] || {}; L.push(['certificate', 'amber', g[k] + ' transfer note' + (g[k] === 1 ? '' : 's') + ' not back from ' + CS.sup(k).name, w.st === 'asked' ? 'Asked by email, filed when they reply' : w.st === 'replied' ? 'They replied, ready to file' : 'Ask them in one click', 'rlDc', k]); }); }
       (CS.S.addch || []).forEach(function (a) { var j = CS.job(a.job); if (!j || !jobMine(j) || !a.lines) return; var w = window.ECONICOLA && window.ECONICOLA.words ? window.ECONICOLA.words(a) : 'Extra items'; L.push(['receipt', 'brand', w.charAt(0).toUpperCase() + w.slice(1) + ' came back in ' + j.id, a.st === 'sent' ? 'Nicola has invoiced it' : 'Sent to Nicola to raise the invoice', 'openJob', j.id]); });
       return '<section class="card"><div class="hd"><h2>' + ic('alert') + 'Needs a look</h2><span class="muted">Your jobs and customers</span></div>' + (L.length ? L.map(function (x) {
         return '<button class="rl-nl" data-act="' + x[4] + '" data-id="' + h(x[5]) + '"><span class="tag ' + x[1] + '">' + ic(x[0]) + '</span><span><b>' + h(x[2]) + '</b><small>' + h(x[3]) + '</small></span>' + ic('chevron-right') + '</button>';
@@ -316,10 +364,13 @@
 
     /* ---------- chasing: each login chases its own ---------- */
     function bookedByBen(j) { try { var b = window.ECOAUDIT.hist(j).filter(function (e) { return e.what === 'Booked'; })[0]; return !!b && b.who === 'ben'; } catch (e) { return false; } }
+    /* the jobs already there when the day starts. Tyler's Chasing only shows jobs booked after that */
+    function seedJobs() { if (!CS.S.seedJobs) { CS.S.seedJobs = CS.S.jobs.map(function (j) { return j.id; }); CS.save(); } return CS.S.seedJobs; }
+    seedJobs();
     var ch0 = CS.chaseLists;
     CS.chaseLists = function () {
       var L = ch0.apply(this, arguments), r = me();
-      if (r === 'tyler') { L.sup = L.sup.filter(function (x) { return jobMine(x.j); }); L.wtn = L.wtn.filter(jobMine); L.pay = []; L.quotes = L.quotes.filter(quoteMine); L.nudge = L.nudge.filter(function (x) { var j = x.j || (x.job && CS.job(x.job)); return j ? jobMine(j) : true; }); }
+      if (r === 'tyler') { var seed = seedJobs(); L.sup = L.sup.filter(function (x) { return seed.indexOf(x.j.id) < 0; }); L.wtn = []; L.pay = []; L.quotes = []; L.nudge = []; }
       else if (r === 'ben') { L.sup = L.sup.filter(function (x) { return bookedByBen(x.j); }); L.wtn = L.wtn.filter(bookedByBen); L.pay = []; L.quotes = L.quotes.filter(function (q) { return q.owner === 'ben'; }); L.nudge = []; }
       else if (r === 'nicola') { L.sup = []; L.wtn = []; L.quotes = []; L.nudge = []; }
       L.total = L.sup.length + L.wtn.length + L.pay.length + L.quotes.length + L.nudge.length;
@@ -480,6 +531,8 @@
         ['file-text', qs ? '<b>' + qs + '</b> ' + (qs === 1 ? 'quote' : 'quotes') + ' waiting for a yes.' : 'No quotes waiting on a reply.'],
         ['moon', qn ? '<b>' + qn + '</b> of your customers ' + (qn === 1 ? 'has' : 'have') + ' gone quiet, no order in over 30 days.' : 'All your customers have ordered in the last 30 days.']];
     }
+    if (me() === 'tyler') { hollyIn(); seedJobs(); }
+    var setTy = window.ECOSTAFF.set; window.ECOSTAFF.set = function (id) { var out = setTy.apply(this, arguments); if (id === 'tyler') { hollyIn(); UI.render(); } return out; };
     window.ECOROLES = { tyBoot: tyBoot, me: me, myCust: myCust, jobMine: jobMine, tyThread: tyThread, allowed: allowed, quiet: quiet, quietCard: quietCard, reportsCard: reportsCard, leadOwner: leadOwner, custOf: custOf, salesBen: salesBen, menu: menu, drill: drill, speedCard: speedCard, holCard: holCard };
     menu(); UI.render();
   }

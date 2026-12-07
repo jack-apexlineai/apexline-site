@@ -408,6 +408,7 @@
     if (ch.pay.length) out.push({ g: 'Chase', ic: 'pound', b: ch.pay.length + ' invoice' + (ch.pay.length > 1 ? 's' : '') + ' overdue, ' + money(ch.pay.reduce(function (a, i) { return a + i.amount; }, 0)), s: 'Reminders are written, one tap sends them', act: 'go', v: 'chasing', btn: 'See' });
     if (miss.length) out.push({ g: 'Chase', ic: 'certificate', b: miss.length + ' waste transfer note' + (miss.length > 1 ? 's' : '') + ' not back after ' + D().wtnAsk + ' days', s: 'Want to chase them? Up to you', act: 'go', v: 'paperwork', btn: 'See' });
     if (ch.quotes.length) out.push({ g: 'Chase', ic: 'file-text', b: ch.quotes.length + ' quote' + (ch.quotes.length > 1 ? 's' : '') + ' gone quiet', s: 'Sent 2 or more days ago, no answer', act: 'go', v: 'quotes', btn: 'See' });
+    if (window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler' && window.ECOROLES) return out.filter(function (x) { return x.g === 'Reply' && x.id && window.ECOROLES.tyThread(CS.thread(x.id) || {}); });   /* Tyler: his two messages, nothing else (Jack, 7 Dec) */
     wr.slice(0, 3).forEach(function (w) { out.push({ g: 'Stay compliant', ic: 'shield-check', b: first(w.su.name) + '\'s ' + w.d.n.toLowerCase() + ' runs out ' + inWords(w.d.exp), s: 'Ask for the new one before it does', act: 'openSup', id: w.su.id, btn: 'Open' }); });
     return out;
   }

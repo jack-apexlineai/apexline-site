@@ -133,7 +133,7 @@
     function flags() {
       var set = CS.S.settings || {}, lim = set.chaseMins || 30, out = [], dis = T().dismissed;
       CS.S.jobs.forEach(function (j) {
-        if (!RL.jobMine(j) || dis[j.id]) return;
+        if (!RL.jobMine(j) || dis[j.id] || (CS.S.seedJobs || []).indexOf(j.id) >= 0) return;   /* only jobs booked today, nothing pre-loaded (Jack, 7 Dec) */
         var su = CS.sup(j.sup), c = CS.cust(j.cust);
         if (j.status === 'booked' && (j.bookedMins || 0) >= lim) out.push({ j: j, t: su.name + ' hasn\'t confirmed ' + j.id, s: 'Sent ' + j.bookedMins + ' minutes ago, over your ' + lim + ' minute limit. ' + c.name + ', ' + CS.jobDesc(j) + ', ' + dShort(j.day) + '.', k: 'sup' });
         if (UNTOLD.indexOf(j.id) >= 0 && j.status === 'confirmed') out.push({ j: j, t: c.first + ' not told ' + j.id + ' is confirmed', s: su.name + ' confirmed it. ' + c.name + ' hasn\'t had the message yet, ' + CS.jobDesc(j) + ', ' + dShort(j.day) + '.', k: 'cust' });

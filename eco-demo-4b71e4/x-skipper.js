@@ -158,6 +158,8 @@
 
   function reply(q) {
     var lo = q.toLowerCase();
+    /* Tyler: the business's money is Ben's and Nicola's. He gets his work, never figures (Jack, 7 Dec) */
+    if (window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler' && /\b(owe|owes|owed|owing|overdue|unpaid|paid|pay|paying|late pay\w*|revenue|takings|turnover|made|make|making|profit|margin|money|cash|credit|statement|invoice|invoices|spent|spend|worth|sales figures?|how much (have|has|did|do) we)\b/.test(lo)) return '<p>That\'s for Ben and Nicola. I can help with your messages, jobs, quotes and customers.</p>' + suggHTML();
     if (/\b(read|show|open|latest|last|newest|most recent)\b.*\b(e-?mails?|mail|messages?|whatsapps?|texts?|enquir(y|ies))\b|\b(e-?mails?|messages?|whatsapps?)\b.*\b(from|about)\b/.test(lo)) return readMsg(q, lo);
     if (/quote|enquir/.test(lo) && /(last|past) hour|\bnew\b|just in|today/.test(lo)) return newQuotes(lo);
     if (/needs? (me|my|doing|attention|sorting|a reply)|what.*(to do|outstanding|waiting for me)|to-?do|anything for me|what'?s on/.test(lo)) return needsMe();
