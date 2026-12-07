@@ -148,7 +148,7 @@
     A.rlInbox = function (el) { ui.benAll = el.dataset.v === 'all'; ui.sel = null; UI.render(); };
 
     /* ---------- Tyler never sees cost, margin, gross profit or what is owed: only the price his customer pays (Master Chat 7 Dec) ---------- */
-    var MONEYW = /gross profit|\bmargin\b|\bprofit\b|\bcosts?\b|their rate|overdue|\bowed\b|\bowes\b|turnover|\bspend\b|worth a month|this year|their year/i;
+    var MONEYW = /gross profit|\bmargin\b|\bprofit\b|\bcosts?\b|their rate|overdue|\bowed\b|\bowes\b|turnover|\bspend\b|worth a month|this year|their year|order value|their price|\bcharge £[\d,]+ a (week|day)/i;
     function noMoney(root) {
       if (me() !== 'tyler' || !root) return;
       root.querySelectorAll('table').forEach(function (t) {
@@ -156,22 +156,32 @@
         if (!drop.length) return;
         t.querySelectorAll('tr').forEach(function (tr) { var cs = [].slice.call(tr.children); drop.slice().reverse().forEach(function (i) { if (cs[i]) cs[i].remove(); }); });
       });
-      root.querySelectorAll('.kpi, .eb-k, .rl-k, .md-k, .xp-k, .pf-k, dl.kv dt, .qs-k, .stat').forEach(function (el) {
+      root.querySelectorAll('.kpi, .eb-k, .rl-k, .md-k, .xp-k, .pf-k, dl.kv dt, .qs-k, .stat, .xp-stats > span, .fnum > div').forEach(function (el) {
         if (!MONEYW.test(el.textContent)) return;
         if (el.tagName === 'DT') { var dd = el.nextElementSibling; if (dd && dd.tagName === 'DD') dd.remove(); el.remove(); return; }
         el.remove();
       });
+      /* pop-ups: the customer's credit and late money, the supplier's price list and extra hire rate, the supplier price on a job (Jack's run-through 7 Dec) */
+      root.querySelectorAll('.tag').forEach(function (el) { if (/^\d+ days late$/.test(el.textContent.trim())) el.remove(); });
+      root.querySelectorAll('[data-act="statement"]').forEach(function (el) { el.remove(); });   /* statements are Nicola's: balance and late money */
+      root.querySelectorAll('.sec > h3').forEach(function (h3) {
+        var t = h3.textContent.trim(), sec = h3.parentElement; if (!sec || !sec.parentElement) return;
+        if (t === 'Credit') { sec.remove(); return; }
+        if (t === 'Their prices') { var nx = sec.nextElementSibling; while (nx && (nx.classList.contains('ratesg') || (nx.tagName === 'P' && !nx.classList.contains('sec')))) { var k = nx.nextElementSibling; nx.remove(); nx = k; } sec.remove(); }
+      });
+      root.querySelectorAll('.money .tot > div, .qo-money > div, .field').forEach(function (el) { var l = el.querySelector('small, label'); if (l && /^(Supplier|Partner|Extra hire after that)$/.test(l.textContent.trim())) el.remove(); });
       var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n, L = [];
       while ((n = w.nextNode())) L.push(n);
       L.forEach(function (x) {
         var t = x.nodeValue; if (MONEYW.test(t) && /[.!?]\s/.test(t)) { var ss = t.split(/(?<=[.!?])\s+/).filter(function (q) { return !MONEYW.test(q); }); if (ss.join(' ') !== t) { x.nodeValue = t = ss.join(' '); } }
-        var t2 = t.replace(/,?\s*-?£[\d,.]+k?\s*(gross profit|margin|profit)(\s*·\s*\d+%)?/gi, '').replace(/\s*·?\s*~?£[\d,]+\/mo\b/g, '').replace(/\s*·?\s*-?\d+% (gross profit|margin)/gi, '');
+        var t2 = t.replace(/,?\s*-?£[\d,.]+k?\s*(gross profit|margin|profit)(\s*·\s*\d+%)?/gi, '').replace(/\s*·?\s*~?£[\d,]+\/mo\b/g, '').replace(/\s*·?\s*-?\d+% (gross profit|margin)/gi, '').replace(/^(\s*)£[\d,]+ (dearer|cheaper) than ([^,]+), but /i, '$1Picked over $3: ').replace(/:\s*£[\d,]+ (dearer|cheaper) than ([^,]+), but /i, ' over $2: ').replace(/(their \w+ (up|down)) £[\d,.]+/i, '$1');
         if (t2 !== t) x.nodeValue = t2;
         if (/^\s*-?£[\d,.]+k?\s*$/.test(x.nodeValue)) { var e = x.parentElement, lab = e && e.parentElement ? e.parentElement.textContent : ''; if (MONEYW.test(lab)) x.nodeValue = ''; }
         if (/^\s*(average |total |your )?(gross profit|margin|profit|costs?)( on won)?\s*$/i.test(x.nodeValue) && x.parentElement) { var pe = x.parentElement; (pe.parentElement && pe.parentElement.children.length <= 3 && pe.parentElement !== root ? pe.parentElement : pe).remove(); return; }
         if (MONEYW.test(x.nodeValue) && x.parentElement && /^(SMALL|SPAN|B|P|I|LI|TD|DD)$/.test(x.parentElement.tagName) && /£/.test(x.parentElement.textContent)) x.parentElement.textContent = '';
       });
     }
+    var stm0 = A.statement; if (stm0) A.statement = function () { if (me() === 'tyler') return; return stm0.apply(this, arguments); };
     if (window.MutationObserver) ['view', 'layer'].forEach(function (id) { var el = document.getElementById(id), q = 0; if (el) new MutationObserver(function () { if (me() !== 'tyler' || q) return; q = 1; Promise.resolve().then(function () { noMoney(el); setTimeout(function () { q = 0; }, 0); }); }).observe(el, { childList: true, subtree: true }); });
 
     /* ---------- Tyler's Home: his work, no money ---------- */
@@ -451,7 +461,17 @@
     var tr0 = UI.V.trends;
     if (tr0) UI.V.trends = function () { return drill() + tr0.apply(this, arguments); };
 
-    window.ECOROLES = { me: me, myCust: myCust, jobMine: jobMine, tyThread: tyThread, allowed: allowed, quiet: quiet, quietCard: quietCard, reportsCard: reportsCard, leadOwner: leadOwner, custOf: custOf, salesBen: salesBen, menu: menu, drill: drill, speedCard: speedCard, holCard: holCard };
+    /* Tyler's start-up lines: his own work only, no money or business totals (Jack's run-through 7 Dec). Same counts as his Home. */
+    function tyBoot() {
+      var th = CS.S.threads.filter(tyThread), need = th.filter(function (t) { return CS.needsYou(t); }).length;
+      var qs = CS.S.quotes.filter(function (q) { return q.status === 'sent' && quoteMine(q); }).length;
+      var mv = myMoves(), done = mv.filter(function (m) { return X2.track(m.j, 0, m.what)[2] >= 3; }).length, qn = quiet(myCust()).length;
+      return [['inbox', need ? '<b>' + need + '</b> ' + (need === 1 ? 'message needs' : 'messages need') + ' you. Every reply is already written.' : 'Nothing in the inbox needs you.'],
+        ['truck', '<b>' + mv.length + '</b> of your ' + (mv.length === 1 ? 'job' : 'jobs') + ' moving today, <b>' + done + '</b> done so far.'],
+        ['file-text', qs ? '<b>' + qs + '</b> ' + (qs === 1 ? 'quote' : 'quotes') + ' waiting for a yes.' : 'No quotes waiting on a reply.'],
+        ['moon', qn ? '<b>' + qn + '</b> of your customers ' + (qn === 1 ? 'has' : 'have') + ' gone quiet, no order in over 30 days.' : 'All your customers have ordered in the last 30 days.']];
+    }
+    window.ECOROLES = { tyBoot: tyBoot, me: me, myCust: myCust, jobMine: jobMine, tyThread: tyThread, allowed: allowed, quiet: quiet, quietCard: quietCard, reportsCard: reportsCard, leadOwner: leadOwner, custOf: custOf, salesBen: salesBen, menu: menu, drill: drill, speedCard: speedCard, holCard: holCard };
     menu(); UI.render();
   }
   start(0);

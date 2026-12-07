@@ -3,7 +3,7 @@
 (function () {
   function start(tries) {
     var UI = window.ECOUI, CS = window.CS, V2 = window.ECOV2, V3 = window.ECOV3;
-    if (!(UI && UI.A && CS && CS.S && V2 && V2.x && V3 && V3.forecast)) { if ((tries || 0) < 100) setTimeout(function () { start((tries || 0) + 1); }, 50); return; }
+    if (!(UI && UI.A && CS && CS.S && V2 && V2.x && V3 && V3.forecast && (window.ECOROLES || (tries || 0) > 60))) { if ((tries || 0) < 100) setTimeout(function () { start((tries || 0) + 1); }, 50); return; }
     var A = UI.A, X2 = V2.x, ic = window.ic || function () { return ''; };
     var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     function money(n) { return '£' + Math.round(n).toLocaleString('en-GB'); }
@@ -18,12 +18,11 @@
           ['pound', '<b>' + money(M.overdue) + '</b> overdue. The chases are written.'],
           ['check', '<b>' + rv + '</b> ' + plural(rv, 'thing', 'things') + ' from the team for your review.']];
       }
-      var st = CS.stats(), f = V3.forecast(), cur = f.cur, prev = f.prev, moves = X2.movesOn(0), done = moves.filter(function (m) { return X2.track(m.j, 0, m.what)[2] >= 3; }).length;
-      var needs = CS.S.threads.filter(function (t) { return !t.done && CS.needsYou(t); }).length, dr = prev ? cur.s.rev - prev.st.rev : 0, out = [];
+      if (window.ECOROLES && window.ECOROLES.tyBoot) return window.ECOROLES.tyBoot();   /* Tyler: his own work, never money */
+      var moves = X2.movesOn(0), done = moves.filter(function (m) { return X2.track(m.j, 0, m.what)[2] >= 3; }).length;
+      var needs = CS.S.threads.filter(function (t) { return !t.done && CS.needsYou(t); }).length, out = [];
       out.push(['inbox', needs ? '<b>' + needs + '</b> ' + plural(needs, 'message needs', 'messages need') + ' you. Every reply is already written.' : 'Nothing in the inbox needs you.']);
       out.push(['truck', '<b>' + moves.length + '</b> ' + plural(moves.length, 'job', 'jobs') + ' moving today, <b>' + done + '</b> done so far.']);
-      out.push(['trending-up', '<b>' + money(cur.s.rev) + '</b> taken in ' + cur.long + (prev ? ', <b>' + money(Math.abs(dr)) + '</b> ' + (dr >= 0 ? 'ahead of' : 'behind') + ' ' + prev.long + ' at this point.' : ' so far.')]);
-      out.push(['pound', st.overdue ? '<b>' + money(st.overdue) + '</b> is overdue to you. The chases are written.' : 'Nothing is overdue to you.']);
       return out;
     }
     function run() {
