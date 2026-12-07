@@ -28,9 +28,9 @@
     /* who booked an order: the account's own manager most of the time, the office on the phone some of the time */
     function bookedBy(o) {
       if (o.bookedBy) return o.bookedBy;
-      var k = (V2.x.hash ? V2.x.hash(String(o.id)) : 0) % 100, own = ACC[o.cust];
-      if (own) return k < 80 ? own : 'ellie';
-      return k < 45 ? 'ben' : k < 80 ? 'ellie' : 'sam';
+      /* Sam books the most, Tyler next, then Ellie on the phones, then Ben (Jack's walkthrough 7 Dec, B9) */
+      var k = (V2.x.hash ? V2.x.hash(String(o.id)) : 0) % 100;
+      return k < 40 ? 'sam' : k < 75 ? 'tyler' : k < 89 ? 'ellie' : 'ben';
     }
 
     /* ---------- costs ---------- */
@@ -70,7 +70,13 @@
       var list = takers.map(function (p) { var r = rows[p.id]; r.profit = r.gp - r.wage - r.share; r.perDay = r.profit / days; return r; }).sort(function (x, y) { return y.profit - x.profit; });
       return { label: R[2], days: days, list: list, jess: jess, tot: list.reduce(function (t, r) { t.rev += r.rev; t.gp += r.gp; t.cost += r.wage + r.share; t.profit += r.profit; return t; }, { rev: 0, gp: 0, cost: 0, profit: 0 }) };
     }
-    window.ECOPROFIT = { figures: figures, bookedBy: bookedBy, people: PEOPLE, costs: costs };
+    /* the same team figures, kept for Ben's phone, which shows them without working them out again */
+    function snap() {
+      var m = figures('month'), w = figures('week'), wk = {}; w.list.forEach(function (r) { wk[r.p.id] = r; });
+      CS.S.teamSnap = { at: Date.now(), label: m.label, list: m.list.map(function (r) { var x = wk[r.p.id] || {}; return { id: r.p.id, n: nm(r.p), r: r.p.r, c: r.p.c, orders: r.orders, rev: Math.round(r.rev), gp: Math.round(r.gp), profit: Math.round(r.profit), wkOrders: x.orders || 0, wkProfit: Math.round(x.profit || 0) }; }), tot: { rev: Math.round(m.tot.rev), profit: Math.round(m.tot.profit) } };
+      CS.save();
+    }
+    window.ECOPROFIT = { figures: figures, bookedBy: bookedBy, people: PEOPLE, costs: costs, snap: snap };
 
     /* ---------- Profit per person ---------- */
     (function () {

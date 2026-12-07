@@ -263,6 +263,13 @@
       var W = T().wtn; return MISSL().filter(function (m) { var o = ord(m[0]); return o && (me() !== 'tyler' || RL.myCust().indexOf(o.cust) >= 0) && !(W[m[1]] && W[m[1]].st === 'filed'); });
     }
     function bySup(L) { var g = {}; L.forEach(function (m) { (g[m[1]] = g[m[1]] || []).push(m); }); return g; }
+    function permitsCard() {
+      var C = CS.COMP, ids = me() === 'tyler' ? mySups() : CS.S.suppliers.map(function (s) { return s.id; });
+      var L = ids.map(function (id) { return CS.sup(id); }).filter(function (s) { return s && s.wtn != null; }).map(function (s) { return { s: s, d: C && C.doc ? C.doc(s.id, 'permit') : null }; });
+      return '<section class="card dc-card dc-permits"><div class="hd"><h2>' + ic('shield-check') + 'Permits</h2><span class="muted">' + (me() === 'tyler' ? 'Your suppliers\' tip sites' : 'Every supplier\'s tip site') + '</span></div>' +
+        (L.length ? '<div class="dc-pg">' + L.map(function (x) { var d = x.d;
+          return '<div class="dc-r"><span class="tag ' + (d ? 'ok' : 'bad') + '">' + (d ? 'In date' : 'Missing') + '</span><span><b>' + h(x.s.name) + '</b><small>' + (d ? h((d.kind === 'Exemption' ? 'Exemption ' : 'Environmental permit ') + d.no) + ' · ' + h(d.site || x.s.base + ' waste transfer station') + ' · ' + (d.exp == null ? 'no end date' : 'runs to ' + C.dateOf(d.exp)) : 'No permit on file. Ask them for it before booking.') + '</small></span><button class="btn sm" data-act="cpSup" data-id="' + x.s.id + '">' + ic('eye') + 'See it</button></div>'; }).join('') + '</div>' : '<div class="empty">' + ic('circle-check') + 'No tip sites yet.</div>') + '</section>';
+    }
     function dcTop() {
       var E = expiring(), W = T().wtn, G = bySup(missing()), newLay = Object.keys(W).filter(function (k) { return W[k].st === 'replied' && HASTPL.indexOf(k) < 0 && !T().tpl[k]; });
       var lay = newLay.map(function (k) { var s = CS.sup(k); return '<div class="dc-new"><span class="tag amber">' + ic('sparkles') + 'New layout</span><span><b>' + h(s.name) + '\'s transfer notes are a layout we haven\'t seen</b><small>Check one note once, so every note after is read right. Their ' + W[k].n + ' notes are waiting on it.</small></span><button class="btn pri sm" data-act="dcTpl" data-id="' + k + '">' + ic('certificate') + 'Set up their template</button></div>'; }).join('');
@@ -323,15 +330,16 @@
     var pap0 = UI.V.paperwork;
     UI.V.paperwork = function () {
       var r = me(); if (r === 'nicola') return pap0.apply(this, arguments);
-      if (r !== 'tyler') return dcTop() + pap0.apply(this, arguments);
+      if (r !== 'tyler') { var all = pap0.apply(this, arguments), nm = missing().length + CS.S.jobs.filter(function (j) { return j.wtn === 'missing' || j.wtn === 'chased'; }).length;   /* one missing count for the whole page */
+        all = all.replace(/(Transfer notes missing<\/small><b[^>]*>)\d+(<\/b><span class="d">)[^<]*/, '$1' + nm + '$2across every order'); return dcTop() + permitsCard() + all; }
       var S = CS.S, J = S.jobs, out;
       S.jobs = J.filter(RL.jobMine);
       try { out = pap0.apply(this, arguments); } finally { var add = S.jobs.filter(function (j) { return J.indexOf(j) < 0; }); S.jobs = J.concat(add); }
-      try { var t = document.createElement('template'); t.innerHTML = out; [].forEach.call(t.content.querySelectorAll('.card'), function (c) { var h2 = c.querySelector('h2'); if (h2 && /file themselves/.test(h2.textContent)) c.remove(); });
+      try { var t = document.createElement('template'); t.innerHTML = out; [].forEach.call(t.content.querySelectorAll('.card'), function (c) { var h2 = c.querySelector('h2'); if (h2 && /file themselves|not back after/.test(h2.textContent)) c.remove(); });
         var k0 = t.content.querySelector('.kpis'); if (k0) k0.remove();
         var names = mySups().map(function (id) { return (CS.sup(id) || {}).name; });
         [].forEach.call(t.content.querySelectorAll('.card'), function (c) { var h2 = c.querySelector('h2'); if (!h2 || !/Supplier licences/.test(h2.textContent)) return; [].forEach.call(c.querySelectorAll('.rowline'), function (r) { var b = r.querySelector('b'); if (b && names.indexOf(b.textContent) < 0) r.remove(); }); }); out = t.innerHTML; } catch (e) {}
-      return '<div class="rl-ibar"><small class="muted">' + ic('shield-check') + 'Your jobs and your suppliers. Ben approves anything new.</small></div>' + dcTop() + out;
+      return '<div class="rl-ibar"><small class="muted">' + ic('shield-check') + 'Your jobs and your suppliers. Ben approves anything new.</small></div>' + dcTop() + permitsCard() + out;
     };
 
     /* ---------- waste and carbon: Tyler requests, Ben approves, Tyler sends (run-through 7 Dec: items 14 and 22) ---------- */

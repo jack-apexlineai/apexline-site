@@ -439,7 +439,7 @@
         var b = C.bookable(su.id), ds = allDocs().filter(function (x) { return x.su.id === su.id && !x.opt; });
         return '<div class="sec"><h3>Licences and insurance</h3><button class="btn sm" data-act="cpSup" data-id="' + su.id + '">' + ic('shield-check') + 'Compliance record</button></div>' +
           (b.ok ? '' : '<div class="note bad" style="margin-bottom:6px">' + ic('lock') + '<span><b>Cannot be booked.</b> ' + b.why.map(h).join('. ') + '.</span></div>') +
-          ds.map(function (x) { return '<div class="rowline"><div class="bd"><b>' + h(x.t.n.replace(' for each tip site', '')) + '</b><small>' + (x.d ? h(what(x.d)) + ' · ' + dShort(x.d.exp) : 'Not on file') + '</small></div>' + stTag(x.st) + '</div>'; }).join('') +
+          ds.map(function (x) { var soon = x.st === 'ok' && x.d && x.d.exp != null && x.d.exp < 60; return '<div class="rowline' + (soon ? ' hb-soon' : '') + '"><div class="bd"><b>' + h(x.t.n.replace(' for each tip site', '')) + '</b><small>' + (x.d ? h(what(x.d)) + ' · ' + dShort(x.d.exp) : 'Not on file') + '</small></div>' + (soon ? '<span class="tag amber">' + ic('calendar') + 'Runs out ' + (x.d.exp >= 25 && x.d.exp <= 45 ? 'in about a month' : 'in ' + Math.round(x.d.exp / 7) + ' weeks') + '</span>' : stTag(x.st)) + '</div>'; }).join('') +
           '<div class="rowline"><div class="bd"><b>Credit terms they give you</b><small>Pay on ' + h(C.terms(su.id)) + '</small></div></div>';
       },
       heldNote: function (held, short) {

@@ -408,6 +408,7 @@
     if (ch.pay.length) out.push({ g: 'Chase', ic: 'pound', b: ch.pay.length + ' invoice' + (ch.pay.length > 1 ? 's' : '') + ' overdue, ' + money(ch.pay.reduce(function (a, i) { return a + i.amount; }, 0)), s: 'Reminders are written, one tap sends them', act: 'go', v: 'chasing', btn: 'See' });
     if (miss.length) out.push({ g: 'Chase', ic: 'certificate', b: miss.length + ' waste transfer note' + (miss.length > 1 ? 's' : '') + ' not back after ' + D().wtnAsk + ' days', s: 'Want to chase them? Up to you', act: 'go', v: 'paperwork', btn: 'See' });
     if (ch.quotes.length) out.push({ g: 'Chase', ic: 'file-text', b: ch.quotes.length + ' quote' + (ch.quotes.length > 1 ? 's' : '') + ' gone quiet', s: 'Sent 2 or more days ago, no answer', act: 'go', v: 'quotes', btn: 'See' });
+    if (window.ECOSTAFF && window.ECOSTAFF.as() === 'ben') out = out.filter(function (x) { return x.g !== 'Chase' || x.v === 'paperwork'; });   /* no chasing for Ben: partners, skips and quotes are the team's (Jack's walkthrough 7 Dec, B6) */
     if (window.ECOROLES && window.ECOROLES.inboxKeep) out = out.filter(function (x) { return x.g !== 'Reply' || !x.id || window.ECOROLES.inboxKeep(CS.thread(x.id) || {}); });   /* the bell lists only this person's own messages */
     if (window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler' && window.ECOROLES) return out.filter(function (x) { return x.g === 'Reply' && x.id && window.ECOROLES.tyThread(CS.thread(x.id) || {}); });   /* Tyler: his two messages, nothing else (Jack, 7 Dec) */
     wr.slice(0, 3).forEach(function (w) { out.push({ g: 'Stay compliant', ic: 'shield-check', b: first(w.su.name) + '\'s ' + w.d.n.toLowerCase() + ' runs out ' + inWords(w.d.exp), s: 'Ask for the new one before it does', act: 'openSup', id: w.su.id, btn: 'Open' }); });
@@ -484,9 +485,9 @@
   function rateRows(su) {
     var rows = [];
     Object.keys(su.rates || {}).forEach(function (svc) {
-      var r = su.rates[svc], nm = S().services[svc] ? S().services[svc].short : svc;
+      var r = su.rates[svc], nm = svc === 'roroT' ? 'RoRo, per tonne over' : S().services[svc] ? S().services[svc].short : svc;
       if (typeof r === 'number') { rows.push({ svc: svc, k: null, n: nm, v: r }); return; }
-      Object.keys(r).forEach(function (k) { if (typeof r[k] !== 'number') return; rows.push({ svc: svc, k: k, n: svc === 'skip' ? k + ' yard skip' : nm + ', ' + ({ week: 'per week', del: 'delivery', load: 'per load', hour: 'per hour', m3: 'per cubic metre', day: 'per day', min: 'minimum', col: 'collection' }[k] || k), v: r[k] }); });
+      Object.keys(r).forEach(function (k) { if (typeof r[k] !== 'number') return; rows.push({ svc: svc, k: k, n: svc === 'skip' ? k + (+k >= 20 ? ' yard RoRo' : ' yard skip') : nm + ', ' + ({ week: 'per week', del: 'delivery', load: 'per load', hour: 'per hour', m3: 'per cubic metre', day: 'per day', min: 'minimum', col: 'collection' }[k] || k), v: r[k] }); });
     });
     return rows;
   }
@@ -497,6 +498,9 @@
         (su.pref === 'email' ? '<button class="btn sm pri" data-act="msgParty" data-ch="email" data-type="supplier" data-id="' + su.id + '">' + ic('mail') + 'Email</button><button class="btn sm" data-act="msgParty" data-ch="wa" data-type="supplier" data-id="' + su.id + '">' + ic('whatsapp') + 'WhatsApp</button>'
           : '<button class="btn sm pri" data-act="msgParty" data-ch="wa" data-type="supplier" data-id="' + su.id + '">' + ic('whatsapp') + 'WhatsApp</button><button class="btn sm" data-act="msgParty" data-ch="email" data-type="supplier" data-id="' + su.id + '">' + ic('mail') + 'Email</button>') + '</div>' +
       '<div class="rowline"><div class="bd"><b>' + h(x.acc) + ', accounts team</b><small>' + h(x.accPhone) + ' · ' + h(x.accEmail) + ' · pays on ' + h(x.terms) + '</small></div></div>' +
+      (window.ECOOB ? window.ECOOB.hbSection(su) : '<div class="sec"><h3>Licences and insurance</h3><button class="btn sm" data-act="hbDoc" data-id="' + su.id + '">' + ic('download') + 'Upload a document</button></div>' +
+      ds.map(function (d) { return '<div class="rowline"><div class="bd"><b>' + h(d.n) + '</b><small>' + h(d.no) + (d.exp != null ? ' · ends ' + dateOf(d.exp) : '') + (x.asked[d.k] ? ' · asked for the new one' : '') + '</small></div>' + docTag(d) + (d.exp != null && d.exp < 60 ? '<button class="btn sm" data-act="hbAsk" data-id="' + su.id + '" data-k="' + d.k + '">' + ic('whatsapp') + 'Ask</button>' : '') + '</div>'; }).join('')) +
+      (su.wtn != null ? '<div class="sec"><h3>Waste transfer notes</h3></div><div class="rowline"><div class="bd"><b>' + (D().wtnMap[su.id] ? 'Read automatically' : 'Not set up yet') + '</b><small>' + (D().wtnMap[su.id] ? 'Every note from ' + h(su.name) + ' is read and filed against the job.' : 'Show the system one of their notes, once. After that every note from them reads itself.') + '</small></div><button class="btn sm' + (D().wtnMap[su.id] ? '' : ' pri') + '" data-act="hbWtn" data-id="' + su.id + '">' + ic('certificate') + (D().wtnMap[su.id] ? 'Set up again' : 'Set up') + '</button></div>' : '') +
       '<div class="sec"><h3>Hire and surcharges</h3></div><div class="frow">' +
       (su.hireDays ? '<div class="field" style="flex:1"><label for="hbHire">Standard hire period</label><select id="hbHire" data-id="' + su.id + '">' + [7, 14, 21, 28].map(function (d) { return '<option value="' + d + '"' + (su.hireDays === d ? ' selected' : '') + '>' + weeks(d) + '</option>'; }).join('') + '</select></div>' : '') +
       '<div class="field" style="flex:1"><label for="hbFuel">Fuel surcharge, %</label><input id="hbFuel" data-id="' + su.id + '" inputmode="decimal" value="' + x.fuel + '"></div>' +
@@ -504,9 +508,6 @@
       '<div class="sec"><h3>Their prices</h3><button class="btn sm" data-act="hbPrices" data-id="' + su.id + '">' + ic('download') + 'Upload a price sheet</button></div>' +
       (rows.length ? '<div class="ratesg">' + rows.map(function (r) { return '<span><small>' + h(r.n) + '</small><b>' + money(r.v, r.v % 1 !== 0) + '</b></span>'; }).join('') + '</div>' : '<p class="muted" style="font-size:13px">No prices on file yet.</p>') +
       (x.pricesAt ? '<p class="muted" style="font-size:12px;margin:6px 0 0">Price sheet read in ' + CS.ago(x.pricesAt) + '.</p>' : '') +
-      (window.ECOOB ? window.ECOOB.hbSection(su) : '<div class="sec"><h3>Licences and insurance</h3><button class="btn sm" data-act="hbDoc" data-id="' + su.id + '">' + ic('download') + 'Upload a document</button></div>' +
-      ds.map(function (d) { return '<div class="rowline"><div class="bd"><b>' + h(d.n) + '</b><small>' + h(d.no) + (d.exp != null ? ' · ends ' + dateOf(d.exp) : '') + (x.asked[d.k] ? ' · asked for the new one' : '') + '</small></div>' + docTag(d) + (d.exp != null && d.exp < 60 ? '<button class="btn sm" data-act="hbAsk" data-id="' + su.id + '" data-k="' + d.k + '">' + ic('whatsapp') + 'Ask</button>' : '') + '</div>'; }).join('')) +
-      (su.wtn != null ? '<div class="sec"><h3>Waste transfer notes</h3></div><div class="rowline"><div class="bd"><b>' + (D().wtnMap[su.id] ? 'Read automatically' : 'Not set up yet') + '</b><small>' + (D().wtnMap[su.id] ? 'Every note from ' + h(su.name) + ' is read and filed against the job.' : 'Show the system one of their notes, once. After that every note from them reads itself.') + '</small></div><button class="btn sm' + (D().wtnMap[su.id] ? '' : ' pri') + '" data-act="hbWtn" data-id="' + su.id + '">' + ic('certificate') + (D().wtnMap[su.id] ? 'Set up again' : 'Set up') + '</button></div>' : '') +
       '<div class="sec"><h3>How they perform</h3></div></div>';
   }
   function priceReview(su) {
@@ -540,10 +541,10 @@
   /* ---------- waste transfer notes that file themselves ---------- */
   function wtnCard() {
     var d = D(), miss = wtnMissing(), filed = S().jobs.filter(function (j) { return j.wtn === 'received'; }).slice(-3).reverse();
-    return '<div class="card" style="margin-bottom:16px"><div class="hd"><h2>' + ic('mail') + 'Waste transfer notes file themselves</h2><span class="tag ok hide-sm">' + ic('check') + 'Inbox linked</span><button class="btn sm" data-act="wtnPull">' + ic('refresh') + 'Check the inbox now</button></div><div class="bd">' +
-      '<p style="margin:0 0 10px;font-size:13.5px">When a supplier emails a waste transfer note, it is picked up from your inbox, read, matched to the job and filed. You do nothing.</p>' +
-      filed.map(function (j) { var su = CS.sup(j.sup); return '<div class="rowline"><span class="tag ok">' + ic('certificate') + 'Filed</span><div class="bd"><b>' + h(su.name) + ' · ' + j.id + '</b><small>' + h(CS.jobDesc(j)) + ' · net ' + (Math.round(CS.tonnes(j) * 100) / 100) + ' t · read from their email</small></div><button class="btn sm" data-act="viewWtn" data-id="' + j.id + '">' + ic('eye') + '<span class="hide-sm">View</span></button></div>'; }).join('') +
-      '<div class="sec" style="margin-top:14px"><h3>Not back after ' + d.wtnAsk + ' days <span class="muted">' + miss.length + '</span></h3><div class="seg">' + [7, 14].map(function (n) { return '<button data-act="wtnAsk" data-v="' + n + '" class="' + (d.wtnAsk === n ? 'on' : '') + '">' + (n / 7) + ' week' + (n > 7 ? 's' : '') + '</button>'; }).join('') + '</div></div>' +
+    /* the notes that come in are filed to their order by themselves; this card is the ones that have not (Jack's walkthrough 7 Dec, B10) */
+    return '<div class="card" style="margin-bottom:16px"><div class="hd"><h2>' + ic('certificate') + 'Waste transfer notes not back after ' + d.wtnAsk + ' days</h2><span class="tag ' + (miss.length ? 'bad' : 'ok') + '">' + miss.length + ' missing</span></div><div class="bd">' +
+      '<p style="margin:0 0 10px;font-size:13.5px">Notes a partner emails are read, matched to the order and filed. These are the ones still not back.</p>' +
+      '<div class="sec" style="margin-top:4px"><h3>Missing after</h3><div class="seg">' + [7, 14].map(function (n) { return '<button data-act="wtnAsk" data-v="' + n + '" class="' + (d.wtnAsk === n ? 'on' : '') + '">' + (n / 7) + ' week' + (n > 7 ? 's' : '') + '</button>'; }).join('') + '</div></div>' +
       (miss.length ? miss.map(function (j) { var su = CS.sup(j.sup); return '<div class="rowline"><span class="tag bad">' + (-j.day) + ' days</span><div class="bd"><b>No note from ' + h(su.name) + ' for ' + j.id + '. Want to chase?</b><small>' + h(CS.jobDesc(j)) + ' at ' + h(CS.cust(j.cust).name) + (j.wtn === 'chased' ? ' · already chased once' : '') + '</small></div><button class="btn sm pri" data-act="chaseWtn" data-id="' + j.id + '">' + ic('whatsapp') + 'Chase</button><button class="btn sm ghost" data-act="wtnLeave" data-id="' + j.id + '">Leave it</button></div>'; }).join('')
         : '<div class="empty" style="padding:14px">' + ic('circle-check') + 'Every note older than that is back.</div>') + '</div></div>';
   }

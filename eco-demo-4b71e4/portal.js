@@ -144,10 +144,12 @@
   }
   var gCache = null;
   function gLoads() {
-    var real = CS.report(cid).jobs.map(gLoad), key = cid + '|' + CS.dayDate(0).getTime() + '|' + real.map(function (l) { return l.id + l.day + l.t; }).join(',');
+    var real = CS.report(cid).jobs.map(function (j) { if (j.day == null && j.off != null) { var k = {}; Object.keys(j).forEach(function (x) { k[x] = j[x]; }); k.day = j.off; return gLoad(k); } return gLoad(j); }), key = cid + '|' + CS.dayDate(0).getTime() + '|' + real.map(function (l) { return l.id + l.day + l.t; }).join(',');
     if (gCache && gCache.key === key) return gCache.list;
-    var out = real.slice();
-    if (CS.SAMPLE_HISTORY && real.length) {
+    var out = real.slice(), V3 = window.ECOV3;
+    /* every earlier load on file for this customer, from the order history (the last 30 days are already in CS.report) */
+    if (V3 && V3.all) V3.all().forEach(function (o) { if (o.src === 'h' && o.cust === cid && o.off <= -30 && (o.svc === 'skip' || o.svc === 'grab') && CS.tonnes(o) > 0) { var j = {}; Object.keys(o).forEach(function (x) { j[x] = o[x]; }); j.day = o.off; var l = gLoad(j); l.old = true; out.push(l); } });
+    else if (CS.SAMPLE_HISTORY && real.length) {
       var tot = real.reduce(function (a, l) { return a + l.t; }, 0), tpl = real.slice().sort(function (a, b) { return a.id < b.id ? -1 : 1; }), now = CS.dayDate(0);
       GHIST.forEach(function (f, k) {
         var mb = k + 1, y = new Date(now.getFullYear(), now.getMonth() - mb, 1).getFullYear(), m = new Date(now.getFullYear(), now.getMonth() - mb, 1).getMonth();
@@ -491,8 +493,8 @@
     var c = CS.cust(cid), js = jobs(), out = '';
     if (B.sent) {
       var q = B.sent;
-      return '<div class="cp-wiz"><div class="cp-done"><span class="big">' + ic('check') + '</span><h2>Sent to Eco-Cycle</h2>' +
-        '<p>' + (q.quote ? 'Eco-Cycle will send you a price first. Nothing is booked until you agree it.' : 'You will get a confirmation once it is booked.') + '</p>' +
+      return '<div class="cp-wiz"><div class="cp-done"><span class="big">' + ic('check') + '</span><h2>' + (q.quote ? 'Quote request sent' : 'Booking request created') + '</h2>' +
+        '<p>' + (q.quote ? 'Eco-Cycle will send you a price first. Nothing is booked until you agree it.' : 'We\'ll confirm when it\'s done.') + '</p>' +
         '<div class="what">' + h(q.what) + '<br>' + h(q.site) + '<br>' + h(q.day) + (q.price != null ? '<br>' + money(q.price) + ' + VAT, your agreed rate' : '') + '</div>' +
         '<div class="btns"><button class="btn pri" data-act="go" data-v="home">' + ic('home') + 'Back to home</button><button class="btn" data-act="bkAgain">' + ic('plus') + 'Book another job</button></div></div></div>';
     }
@@ -528,7 +530,7 @@
         '<div class="cp-form"><div class="field"><label for="bkNote">' + (other ? 'How many, and for how long?' : 'Anything we should know? (optional)') + '</label><input id="bkNote" data-bind="note" autocomplete="off" placeholder="' + (other ? '2 toilets for 6 weeks' : 'Gate code, where to put it, mornings only') + '" value="' + h(B.note) + '"></div></div>' +
         '<div class="cp-sum"><dl><dt>Site</dt><dd>' + h(bSite()) + (B.site === 'new' ? ' <span class="tag">New site</span>' : '') + '</dd><dt>Service</dt><dd>' + h(cap(itemLabel(it))) + '</dd><dt>Day</dt><dd>' + (B.day != null ? h(dLong(B.day)) : '<span class="muted">Pick a day above</span>') + '</dd>' +
         '</dl><dl class="tot"><dt>Price</dt><dd>' + (r != null ? money(r) + ' <small>+ VAT, your agreed rate</small>' : '<small>Eco-Cycle will send you a price</small>') + '</dd></dl>' +
-        '<div class="act"><button class="btn pri" data-act="bkSend">' + ic('send') + (r != null ? 'Book it' : 'Request a quote') + '</button><p>' + (r != null ? 'This goes to the Eco-Cycle office. You will get a confirmation once it is booked.' : (B.site === 'new' ? 'A new site' : 'A new service for this site') + ', so Eco-Cycle will price it and come back to you.') + '</p></div></div>';
+        '<div class="act"><button class="btn pri" data-act="bkSend">' + ic('send') + (r != null ? 'Send booking request' : 'Request a quote') + '</button><p>' + (r != null ? 'This goes to the Eco-Cycle office as a request. We\'ll confirm when it\'s done.' : (B.site === 'new' ? 'A new site' : 'A new service for this site') + ', so Eco-Cycle will price it and come back to you.') + '</p></div></div>';
     }
     return '<div class="cp-wiz">' + out + '</div>';
   }
@@ -576,7 +578,7 @@
     asked[jid] = ex ? 'Swap' : 'Collection';
     CS.incoming({ party: { type: 'customer', id: cid }, ch: 'portal', subject: 'Customer link request', text: (ex ? 'Swap' : 'Collection') + ' requested for the ' + CS.jobDesc(j).toLowerCase() + ' at ' + s.name + ' (' + j.id + '), tomorrow if possible.', scn: { kind: kind, job: jid, day: 1 } });
     CS.commit('portal');
-    toast((ex ? 'Swap' : 'Collection') + ' requested. We\'ll confirm on WhatsApp shortly.', 'circle-check');
+    toast((ex ? 'Swap' : 'Collection') + ' request created. We\'ll confirm when it\'s done.', 'circle-check');
   }
 
   var A = {

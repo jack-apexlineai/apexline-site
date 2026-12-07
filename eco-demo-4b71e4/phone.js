@@ -4,7 +4,7 @@
   var params = new URLSearchParams(location.search);
   if (params.get('embed')) document.body.classList.add('embed');
   var S = CS.load();
-  var ui = { tab: /^(home|inbox|jobs|money|report)$/.test(params.get('tab') || '') ? params.get('tab') : 'home', thread: null, done: {}, reading: {}, per: ssGet('eco-pper') === 'week' ? 'week' : 'month', chat: chatLoad(), pend: false };
+  var ui = { tab: /^(home|team|jobs|money|report)$/.test(params.get('tab') || '') ? params.get('tab') : 'home', thread: null, done: {}, reading: {}, per: ssGet('eco-pper') === 'week' ? 'week' : 'month', chat: chatLoad(), pend: false };
   function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function ssSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
   function chatLoad() { try { var c = JSON.parse(ssGet('eco-pchat') || 'null'); return Array.isArray(c) ? c.filter(function (m) { return m && m.who !== 'wait'; }) : []; } catch (e) { return []; } }
@@ -25,30 +25,24 @@
     $('#plive').className = 'livepill' + (S.settings.live ? '' : ' off'); $('#plive').innerHTML = '<i></i>' + (S.settings.live ? 'Live' : 'Paused');
     var st = CS.stats();
     $('#paskBtn').innerHTML = ic('sparkles') + '<span>Ask</span>';
-    var tabs = [['home', 'Home', 'home'], ['inbox', 'Inbox', 'inbox'], ['jobs', 'Jobs', 'truck'], ['money', 'Money', 'pound'], ['report', 'Report', 'trending-up']];
-    $('#ptabs').innerHTML = tabs.map(function (t) { return '<button data-act="tab" data-v="' + t[0] + '" class="' + (ui.tab === t[0] && !ui.thread ? 'on' : '') + '">' + ic(t[2]) + t[1] + (t[0] === 'inbox' && st.needs ? '<span class="cnt">' + st.needs + '</span>' : '') + '</button>'; }).join('');
+    /* Ben's phone is for reporting and viewing: no approving, booking or chasing from here (Jack's walkthrough 7 Dec, B15) */
+    var tabs = [['home', 'Home', 'home'], ['report', 'Report', 'trending-up'], ['team', 'Team', 'users'], ['money', 'Numbers', 'pound'], ['jobs', 'Jobs', 'truck']];
+    $('#ptabs').innerHTML = tabs.map(function (t) { return '<button data-act="tab" data-v="' + t[0] + '" class="' + (ui.tab === t[0] && !ui.thread ? 'on' : '') + '">' + ic(t[2]) + t[1] + '</button>'; }).join('');
     var ae = document.activeElement, aeId = ae && ae.id;
     $('#pview').innerHTML = ui.thread ? threadView(CS.thread(ui.thread)) : (V[ui.tab] || V.home)();
     if (aeId && document.getElementById(aeId)) document.getElementById(aeId).focus();
   }
 
-  function card(t) {
-    var p = CS.party(t.party), A = CS.analyse(t), last = CS.lastReal(t) || t.msgs[t.msgs.length - 1];
-    return '<div class="acard" id="card-' + t.id + '"><div class="who">' + av(p.name, t.party.type) + '<span class="bd"><b>' + h(p.name) + '</b><small>' + ic(chIcon(t.ch)) + ' ' + h(p.sub) + ' · ' + CS.ago(t.last) + '</small></span></div>' +
-      '<div class="msg">' + (last.voice ? ic('microphone') + ' ' : '') + h(last.text) + '</div><div class="ttl">' + ic('sparkles') + '<span>' + h(A.title) + (A.margin ? ' <span class="tag ok">' + money(A.margin) + ' margin</span>' : '') + '</span></div>' +
-      '<div class="btns"><button class="btn ' + (A.kind === 'hold' ? 'pri' : 'ok') + '" data-act="approve" data-id="' + t.id + '">' + ic(A.kind === 'hold' ? 'pound' : 'check') + h(shortApprove(A)) + '</button><button class="btn" data-act="open" data-id="' + t.id + '">Read</button></div></div>';
-  }
-  function shortApprove(A) { return { hold: 'Ask for payment', book: 'Approve booking', quote: 'Send quote', ask: 'Send reply', exchange: 'Book exchange', collect: 'Book collection', wtn: 'File WTN', paid: 'Mark paid', pack: 'Send WTNs', bill: 'Approve and recharge', confirm: 'Confirm to customer', reschedule: 'Move and tell both' }[A.kind] || 'Mark done'; }
 
   var V = {};
   /* gross profit this month: the same figure as Ben's Home and the report below, once the order history is loaded */
   function monthGp() { var f = null; try { f = window.ECOV3 && window.ECOV3.forecast && window.ECOV3.forecast(); } catch (e) { f = null; } return f ? { margin: f.cur.s.margin } : S.months[S.months.length - 1]; }
   V.home = function () {
-    var st = CS.stats(), mtd = monthGp(), needs = sorted().filter(needsYou);
-    return '<div class="phello"><h2>' + greeting() + ', Ben</h2><p>' + (needs.length ? needs.length + ' need you. Each one is ready to approve.' : 'Nothing needs you. Inbox clear.') + '</p></div>' +
-      '<div class="ptiles"><button class="ptile" data-act="tab" data-v="inbox"><small>Needs you</small><b>' + st.needs + '</b></button><button class="ptile" data-act="tab" data-v="jobs"><small>Jobs today</small><b>' + st.today + '</b></button><button class="ptile hero" data-act="tab" data-v="money"><small>Margin, month</small><b>£' + (mtd.margin / 1000).toFixed(1) + 'k</b></button></div>' +
-      '<div class="psec">' + ic('sparkles') + 'Ready for you</div>' + (needs.length ? needs.slice(0, 5).map(card).join('') : '<div class="acard"><div class="empty">' + ic('circle-check') + 'All done. Enjoy the brew.</div></div>') +
-      '<button class="btn lg" data-act="test" style="width:100%">' + ic('whatsapp') + 'Message as a customer</button>' +
+    var st = CS.stats(), mtd = monthGp(), rv = (S.reviews || []).filter(function (r) { return r.st === 'waiting'; }).length;
+    return '<div class="phello"><h2>' + greeting() + ', Ben</h2><p>Your business at a glance. The team runs the day from the office.</p></div>' +
+      '<div class="ptiles"><button class="ptile" data-act="tab" data-v="jobs"><small>Jobs today</small><b>' + st.today + '</b></button><button class="ptile" data-act="tab" data-v="team"><small>Team</small><b>' + teamIn().length + ' in</b></button><button class="ptile hero" data-act="tab" data-v="money"><small>Margin, month</small><b>£' + (mtd.margin / 1000).toFixed(1) + 'k</b></button></div>' +
+      '<div class="psec">' + ic('trending-up') + 'Reports</div><div class="plist"><button class="pjob" data-act="tab" data-v="report"><span class="bd"><b>Weekly report</b><small>Revenue, gross profit, quotes, overdue, top customers</small></span>' + ic('chevron-right') + '</button><button class="pjob" data-act="tab" data-v="team"><span class="bd"><b>Team</b><small>Who\'s in, and what each person brings in</small></span>' + ic('chevron-right') + '</button><button class="pjob" data-act="pask"><span class="bd"><b>Ask</b><small>Anything about a customer, a partner, a job or the month</small></span>' + ic('chevron-right') + '</button></div>' +
+      (rv ? '<div class="acard"><span class="muted" style="font-size:13px">' + ic('check') + ' ' + rv + ' thing' + (rv === 1 ? '' : 's') + ' for your review, at your desk.</span></div>' : '') +
       '<div class="psec">' + ic('hourglass') + 'Done for you today</div><div class="acard"><b style="font-size:26px">' + Math.floor(S.saved.mins / 60) + 'h ' + (S.saved.mins % 60) + 'm</b><span class="muted" style="font-size:13px">of admin, ' + S.saved.actions + ' tasks. Estimate.</span></div>';
   };
   V.inbox = function () {
@@ -57,10 +51,19 @@
       return '<button class="it' + (t.unread && !t.done ? ' unread' : '') + (t.done ? ' done' : '') + '" data-act="open" data-id="' + t.id + '"><span class="av" style="--c:' + (t.party.type === 'supplier' ? '#3F3F46' : t.party.type === 'lead' ? '#7A3FF2' : '#E5007E') + '">' + h(CS.initials(p.name)) + '<span class="ch ' + t.ch + '">' + ic(chIcon(t.ch)) + '</span></span><span class="bd"><span class="l1"><b>' + h(p.name) + '</b><time>' + CS.ago(t.last) + '</time></span><span class="l2">' + h(p.sub) + '</span><span class="l3">' + h((last.dir === 'out' ? 'You: ' : '') + last.text) + '</span></span></button>';
     }).join('') + '</div>';
   };
+  /* ---------- the team: who's in and what each person brings in, the same figures as the office's Team page ---------- */
+  function teamIn() { var T = (S.cover && S.cover.team) || []; return T.filter(function (p) { return p.st !== 'out'; }); }
+  V.team = function () {
+    var T = (S.cover && S.cover.team) || [], snap = S.teamSnap, ST = { in: 'In', out: 'Out', call: 'On a call' };
+    var rows = snap && snap.list ? snap.list : [];
+    return '<div class="phello"><h2>Your team</h2><p>' + (T.length ? teamIn().length + ' of ' + T.length + ' in today.' : 'Who\'s in today.') + '</p></div>' +
+      (T.length ? '<div class="plist">' + T.map(function (p) { return '<div class="pjob"><span class="av" style="--c:' + h(p.c || '#E5007E') + '">' + h(CS.initials(p.n)) + '</span><span class="bd"><b>' + h(p.n) + '</b><small>' + h(p.r) + '</small></span><span class="tag ' + (p.st === 'out' ? '' : 'ok') + '">' + h(ST[p.st] || 'In') + '</span></div>'; }).join('') + '</div>' : '') +
+      (rows.length ? '<div class="psec">' + ic('trending-up') + 'Profit per person, ' + h(String(snap.label || 'this month').toLowerCase()) + '</div><div class="plist">' + rows.map(function (r, i) { return '<div class="pjob"><span class="bd"><b>' + (i + 1) + '. ' + h(r.n) + '</b><small>' + r.orders + ' orders · ' + money(r.rev) + ' revenue · ' + r.wkOrders + ' this week</small></span><span class="tag ' + (r.profit >= 0 ? 'ok' : 'bad') + '">' + money(r.profit) + '</span></div>'; }).join('') + '</div><small class="muted" style="font-size:11.5px;padding:0 4px">After their wage and an equal share of rent, software, phones, broadband and insurance.</small>' : '');
+  };
   V.jobs = function () {
     var waiting = S.jobs.filter(function (j) { return j.status === 'booked'; });
     var soon = S.jobs.filter(function (j) { return [j.day, j.exDay, j.colDay].some(function (d) { return d === 0 || d === 1; }) && j.status !== 'booked'; });
-    function row(j, chase) { var c = CS.cust(j.cust), s = CS.jobSite(j); return '<div class="pjob"><span class="bd"><b>' + j.id + ', ' + h(CS.jobDesc(j)) + '</b><small>' + h(c.name) + ', ' + h(s.pc) + ' · ' + CS.fmtDay(j.day) + ' · ' + h(CS.sup(j.sup).name) + '</small></span>' + (chase ? '<button class="btn sm" data-act="chase" data-id="' + j.id + '">' + ic('bell') + 'Chase</button>' : '<span class="tag ok">' + money(j.sell - j.cost) + '</span>') + '</div>'; }
+    function row(j, chase) { var c = CS.cust(j.cust), s = CS.jobSite(j); return '<div class="pjob"><span class="bd"><b>' + j.id + ', ' + h(CS.jobDesc(j)) + '</b><small>' + h(c.name) + ', ' + h(s.pc) + ' · ' + CS.fmtDay(j.day) + ' · ' + h(CS.sup(j.sup).name) + '</small></span>' + (chase ? '<span class="tag amber">' + ic('bell') + 'Being chased</span>' : '<span class="tag ok">' + money(j.sell - j.cost) + '</span>') + '</div>'; }
     return '<div class="psec">' + ic('clock') + 'Waiting on suppliers</div><div class="plist">' + (waiting.map(function (j) { return row(j, true); }).join('') || '<div class="empty">' + ic('circle-check') + 'All confirmed.</div>') + '</div>' +
       '<div class="psec">' + ic('truck') + 'Today and tomorrow</div><div class="plist">' + (soon.map(function (j) { return row(j); }).join('') || '<div class="empty">Nothing booked.</div>') + '</div>';
   };
@@ -68,7 +71,7 @@
     var st = CS.stats(), mtd = monthGp();
     var late = S.invoices.filter(function (i) { return i.status !== 'paid' && i.due < 0; });
     return '<div class="ptiles" style="grid-template-columns:1fr 1fr"><div class="ptile hero"><small>Margin this month</small><b>' + money(mtd.margin) + '</b></div><div class="ptile"><small>Owed to you</small><b>' + money(st.owed) + '</b></div></div>' +
-      '<div class="psec">' + ic('alert') + 'Late payers</div><div class="plist">' + (late.map(function (i) { var c = CS.cust(i.cust); return '<div class="pjob"><span class="bd"><b>' + h(c.name) + ', ' + money(i.amount, true) + '</b><small>' + i.id + ' · ' + (-i.due) + ' days late' + (i.reminded ? ' · reminded' : '') + '</small></span><button class="btn sm" data-act="remind" data-id="' + i.id + '">' + ic('mail') + 'Remind</button></div>'; }).join('') || '<div class="empty">' + ic('circle-check') + 'Nobody is late.</div>') + '</div>';
+      '<div class="psec">' + ic('alert') + 'Late payers</div><div class="plist">' + (late.map(function (i) { var c = CS.cust(i.cust); return '<div class="pjob"><span class="bd"><b>' + h(c.name) + ', ' + money(i.amount, true) + '</b><small>' + i.id + ' · ' + (-i.due) + ' days late' + (i.reminded ? ' · reminded' : '') + '</small></span><span class="tag">Nicola has it</span></div>'; }).join('') || '<div class="empty">' + ic('circle-check') + 'Nobody is late.</div>') + '</div>';
   };
   /* ---------- the weekly report ----------
      The same sums as Ben's Home in the office (x-md.js figures, v3.js forecast), so the phone and the office always agree.
@@ -258,7 +261,7 @@
     if (/profit|margin|\bgp\b/.test(lo)) { if (!fig()) return { t: HELP }; return { t: 'Gross profit ' + gbp(F.cur.s.margin) + ' so far in ' + F.cur.long + ', ' + pctOf(F.cur.s.margin, F.cur.s.rev) + '% of ' + gbp(F.cur.s.rev) + ' sales.', go: ['report', 'Open the report'] }; }
     if (/revenue|sales|turnover|takings|forecast|month|december|january|how.*(doing|going|look)|made|make/.test(lo)) { if (!fig()) return { t: HELP }; return { t: F.cur.long + ' so far: ' + gbp(F.cur.s.rev) + ' from ' + F.cur.s.n + ' orders. Month end at this pace ' + gbp(F.f.est) + ', target ' + gbp(F.target) + '.', go: ['report', 'Open the report'] }; }
     if (/customer|client|best|biggest/.test(lo)) { if (!fig()) return { t: HELP }; return { t: 'Top customers by gross profit over the last 90 days:', rows: F.cl.slice(0, 3).map(function (r) { return [r.c.name, gbpK(r.m) + ', ' + r.n + ' orders']; }), go: ['report', 'Open the report'] }; }
-    if (/need|waiting|inbox|approve|review|messages/.test(lo)) { var rv = (CS.S.reviews || []).filter(function (r) { return r.st === 'waiting'; }).length; return { t: st.needs ? st.needs + ' message' + (st.needs === 1 ? '' : 's') + ' need you, each with a reply ready to approve.' + (rv ? ' ' + rv + ' thing' + (rv === 1 ? '' : 's') + ' from the team for your review.' : '') : 'Nothing needs you. Inbox clear.' + (rv ? ' ' + rv + ' thing' + (rv === 1 ? '' : 's') + ' from the team for your review.' : ''), go: st.needs ? ['inbox', 'Open inbox'] : null }; }
+    if (/need|waiting|inbox|approve|review|messages/.test(lo)) { var rv = (CS.S.reviews || []).filter(function (r) { return r.st === 'waiting'; }).length; return { t: st.needs ? st.needs + ' message' + (st.needs === 1 ? '' : 's') + ' with the team, each with a reply written.' + (rv ? ' ' + rv + ' thing' + (rv === 1 ? '' : 's') + ' from the team for your review.' : '') : 'Nothing needs you. Inbox clear.' + (rv ? ' ' + rv + ' thing' + (rv === 1 ? '' : 's') + ' from the team for your review.' : '') }; }
     if (/owed|cash|money in/.test(lo)) { if (!fig()) return { t: HELP }; return { t: gbp(F.owed) + ' owed to you, ' + gbp(F.overdue) + ' of it overdue.', go: ['money', 'Open money'] }; }
     if (/^(hi|hello|hey|morning|afternoon|evening|good (morning|afternoon|evening))\b/.test(lo)) return { t: greeting() + ', Ben. ' + HELP };
     return { t: 'I can\'t answer that one yet. ' + HELP };
@@ -285,12 +288,7 @@
     if (d) return o + '<div class="pdone"><h3>' + ic('circle-check') + 'Done</h3>' + d.map(function (s, i) { return '<div class="st" style="animation-delay:' + (i * 0.25) + 's">' + ic('check') + '<span>' + h(s) + '</span></div>'; }).join('') + '<button class="btn pri" data-act="nextOne" style="margin-top:6px">' + ic('arrow-right') + 'Next one</button></div></div>';
     if (t.done) return o + '<div class="acard"><b>Done</b><span class="muted" style="font-size:13px">Nothing waiting here.</span></div></div>';
     if (ui.reading[t.id]) return o + '<div class="acard"><div class="reading" style="padding:4px"><div class="rl"><span class="dot"></span>Reading it, checking rates, writing your reply</div><div class="skel" style="width:80%"></div><div class="skel" style="width:60%"></div></div></div></div>';
-    var A = CS.analyse(t);
-    o += '<div class="acard"><div class="ttl">' + ic('sparkles') + '<span>' + h(A.title) + '</span></div>' + (A.chips.length ? '<div class="chips">' + A.chips.slice(0, 5).map(function (c) { return '<span class="chip"><small>' + h(c.k) + '</small><span>' + h(c.v) + '</span></span>'; }).join('') + '</div>' : '') +
-      (A.lines.length ? '<div class="money"><div class="tot"><div><small>Customer</small><b>' + money(A.sell) + '</b></div><div><small>Supplier</small><b>' + money(A.cost) + '</b></div><div class="m"><small>Margin</small><b>' + money(A.margin) + '</b></div></div></div>' : '') +
-      A.drafts.map(function (dr, i) { var w = CS.party(dr.party); return '<label class="muted" style="font-size:12px;font-weight:700" for="pd-' + t.id + '-' + i + '">' + ic(chIcon(dr.ch)) + ' To ' + h(w.name) + '</label><textarea class="pdraft" id="pd-' + t.id + '-' + i + '" data-draft="' + i + '" data-id="' + t.id + '">' + h((t.edits && t.edits[i] != null) ? t.edits[i] : dr.text.replace(/\{JOB\}/g, 'ECO-' + S.counters.job)) + '</textarea>'; }).join('') +
-      '<button class="btn ok lg" data-act="approve" data-id="' + t.id + '" style="width:100%">' + ic('check') + h(A.approve || 'Approve') + '</button><small class="muted" style="text-align:center;font-size:11.5px">Nothing sends until you tap approve.</small></div></div>';
-    return o;
+    return o + '<div class="acard"><span class="muted" style="font-size:13px">The team handles this from the office. Viewing only.</span></div></div>';
   }
 
   function open(id) {
@@ -303,22 +301,9 @@
     tab: function (el) { ui.tab = el.dataset.v; ui.thread = null; render(); window.scrollTo(0, 0); },
     open: function (el) { open(el.dataset.id); },
     back: function () { ui.thread = null; render(); },
-    approve: function (el) {
-      var id = el.dataset.id, edits = {};
-      document.querySelectorAll('textarea[data-draft][data-id="' + id + '"]').forEach(function (ta) { edits[ta.dataset.draft] = ta.value; });
-      var steps = CS.approve(id, edits);
-      if (ui.thread === id) { ui.done[id] = steps; render(); }
-      else { var c = document.getElementById('card-' + id); toast(h(steps[0]), 'circle-check'); if (c) { c.classList.add('gone'); setTimeout(render, 480); } else render(); }
-    },
     nextOne: function () { var n = sorted().filter(needsYou)[0]; if (n) open(n.id); else { ui.thread = null; ui.tab = 'home'; render(); toast('All clear', 'circle-check'); } },
-    chase: function (el) { CS.chaseSupplier(el.dataset.id); CS.commit(); toast('Chased on WhatsApp', 'bell'); },
-    remind: function (el) { CS.remind(el.dataset.id); CS.commit(); toast('Reminder sent, invoice attached', 'mail'); },
     ptheme: function () { S.settings.theme = S.settings.theme === 'dark' ? 'light' : 'dark'; CS.commit(); },
     noop: function () { toast('Attachment stored on the job', 'paperclip'); },
-    test: function () {
-      var opts = S.customers.map(function (c) { return '<option value="' + c.id + '">' + h(c.contact) + ', ' + h(c.name) + '</option>'; }).join('');
-      document.getElementById('layer').innerHTML = '<div class="scrim" data-act="closeL"></div><div class="modal" role="dialog" aria-label="Message as a customer"><div class="mhd"><h2>Send as a customer</h2><button class="iconbtn" data-act="closeL" aria-label="Close">' + ic('x') + '</button></div><div class="mbd"><div class="field"><label for="ptWho">From</label><select id="ptWho">' + opts + '</select></div><div class="field"><label for="ptText">WhatsApp message</label><input id="ptText" value="need an 8 yarder in WA5 Tuesday"></div></div><div class="mft"><button class="btn pri" data-act="testSend">' + ic('send') + 'Send</button></div></div>';
-    },
     closeL: function () { document.getElementById('layer').innerHTML = ''; },
     pper: function (el) { ui.per = el.dataset.v === 'week' ? 'week' : 'month'; ssSet('eco-pper', ui.per); render(); },
     pask: function () {
@@ -338,15 +323,10 @@
       i.focus();
     },
     pchatGo: function (el) { A.closeL(); ui.tab = el.dataset.v; ui.thread = null; render(); window.scrollTo(0, 0); },
-    testSend: function () {
-      var txt = document.getElementById('ptText').value.trim(); if (!txt) return;
-      var t = CS.incoming({ party: { type: 'customer', id: document.getElementById('ptWho').value }, ch: 'wa', text: txt });
-      CS.save(); document.getElementById('layer').innerHTML = ''; toast('New WhatsApp in', 'whatsapp'); open(t.id);
-    }
   };
   document.addEventListener('click', function (e) { var el = e.target.closest('[data-act]'); if (!el) return; var a = el.getAttribute('data-act'); if (A[a]) { e.preventDefault(); A[a](el); } });
   document.addEventListener('input', function (e) { var el = e.target; if (el.dataset.draft != null) { var t = CS.thread(el.dataset.id); t.edits = t.edits || {}; t.edits[el.dataset.draft] = el.value; CS.save(); } });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') A.closeL(); if (e.key === 'Enter' && e.target.id === 'ptText') A.testSend(); if (e.key === 'Enter' && e.target.id === 'pchatIn') { e.preventDefault(); A.pchatSend(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') A.closeL(); if (e.key === 'Enter' && e.target.id === 'pchatIn') { e.preventDefault(); A.pchatSend(); } });
   CS.on(function () { var ae = document.activeElement; if (ae && ae.tagName === 'TEXTAREA') return; render(); });
   setInterval(function () { var ck = document.getElementById('pclk'); if (ck) { var t = clocks(); if (ck.textContent !== t) ck.textContent = t; } }, 1000);
   setInterval(function () { var got = CS.tick({ runLive: !params.get('embed') }); if (got.length) { got.forEach(function (t) { toast('New ' + CS.chName(t.ch) + ' from ' + h(CS.party(t.party).name), chIcon(t.ch)); }); render(); } }, 1000);

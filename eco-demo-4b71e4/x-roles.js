@@ -25,7 +25,7 @@
     function R() { var s = CS.S.roles; if (!s) { s = CS.S.roles = { calls: [], dismissed: {} }; CS.save(); } return s; }
 
     /* ---------- whose is what ---------- */
-    var LEADOWN = { l1: 'tyler', l2: 'sam', l3: 'tyler', l4: 'sam', l5: 'sam', l6: 'ben', l7: 'tyler', l8: 'ben', l9: 'tyler' };
+    var LEADOWN = { l1: 'tyler', l2: 'sam', l3: 'tyler', l4: 'sam', l5: 'sam', l6: 'ben', l7: 'tyler', l8: 'ben', l9: 'tyler', l10: 'ben', l11: 'ben' };   /* Ben runs a few big ones himself (Jack's walkthrough 7 Dec, B2) */
     function leadOwner(l) { return l.owner || LEADOWN[l.id] || 'tyler'; }
     function myCust() { var a = (window.ECOFIN.myAcc() || []).slice(); CS.S.customers.forEach(function (c) { if (c.owner === 'tyler' && a.indexOf(c.id) < 0) a.push(c.id); }); return a; }
     function custOf(c) { return myCust().indexOf(c.id) >= 0 ? 'tyler' : c.owner || 'ben'; }
@@ -98,7 +98,7 @@
     };
     var UNDER = { history: 'orders', plan: 'orders', jobs: 'board', compliance: 'suppliers', today: 'home', pricebook: 'suppliers' };
     var LOOSE = ['connections', 'import', 'pricebook', 'today', 'history', 'jobs', 'plan', 'compliance'];
-    function allowed(k, r) { var m = MENU[r || me()]; if (!m) return true; if (m.indexOf(k) >= 0) return true; return !!UNDER[k] && m.indexOf(UNDER[k]) >= 0; }
+    function allowed(k, r) { var m = MENU[r || me()]; if ((r || me()) === 'ben' && k === 'chasing') return false; if (!m) return true; if (m.indexOf(k) >= 0) return true; return !!UNDER[k] && m.indexOf(UNDER[k]) >= 0; }
     /* Tyler's day starts with orders, quotes and chasing; inbox, sales, live board and review sit lower (run-through 7 Dec, item 9) */
     var TYW = ['orders', 'quotes', 'chasing', 'day', 'inbox', 'sales', 'board', 'review', 'cover'];
     function menu() {
@@ -115,6 +115,7 @@
         v.hide = m ? m.indexOf(v.k) < 0 : v.k === 'profit';
         if (v.k === 'cover') { v.n = r === 'tyler' ? 'Team' : 'Team cover'; if (r === 'ben') v.hide = true; }
         if (v.k === 'credit' && r === 'ben') v.hide = true;   /* credit control is Nicola's (run-through 7 Dec, item 21) */
+        if (v.k === 'chasing' && r === 'ben') v.hide = true;   /* chasing partners, skips and quotes is Tyler's job, not Ben's (Jack's walkthrough 7 Dec, B6) */
         if (v.k === 'day') v.n = 'My day';
         if (v.k === 'paperwork' || v.k === 'reports') v.g = 'Compliance';
       });
@@ -126,7 +127,7 @@
     var go0 = A.go;
     A.go = function (el) {
       var v = el && el.dataset && el.dataset.v;
-      if (v && !allowed(v)) { toast(me() === 'nicola' ? 'That isn\'t in Nicola\'s login. Finance only.' : 'That\'s in Ben\'s login.', 'lock'); return; }
+      if (v && !allowed(v)) { if (me() === 'ben') { toast('Chasing is the team\'s job. It runs by itself.', 'bell'); return; } toast(me() === 'nicola' ? 'That isn\'t in Nicola\'s login. Finance only.' : 'That\'s in Ben\'s login.', 'lock'); return; }
       return go0.apply(this, arguments);
     };
     ['newOrder', 'desk'].forEach(function (k) {
@@ -153,7 +154,8 @@
       var f = UI.V[k]; if (!f) return;
       UI.V[k] = function () {
         var r = me(), self = this, args = arguments;
-        if (k !== 'inbox' && r !== 'tyler') return f.apply(self, args) + (k === 'sales' && r === 'ben' ? window.ECOROLES.salesBen() : '');   /* the visual pipeline first, everyone's deals under it (run-through 7 Dec, item 25) */
+        if (k === 'sales' && r === 'ben') return benSales(f, self, args);   /* his pipeline first, Switch view to each person or the whole team (Jack's walkthrough 7 Dec, B2) */
+        if (k !== 'inbox' && r !== 'tyler') return f.apply(self, args);
         var top = k === 'inbox' && r === 'ben' ? '<div class="rl-ibar"><div class="seg" role="tablist">' + [['mine', 'Mine'], ['all', 'Everyone\'s']].map(function (x) { return '<button data-act="rlInbox" data-v="' + x[0] + '" class="' + ((x[0] === 'all') === !!ui.benAll ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div><small class="muted">' + (ui.benAll ? 'Every message the team has, as they see it.' : 'Your customers and anything sent to you. The team\'s are under Everyone\'s.') + '</small></div>' :
           k === 'inbox' && r === 'tyler' ? '<div class="rl-ibar"><small class="muted">' + ic('inbox') + 'Your WhatsApp, your email and the sales email.</small></div>' :
           k === 'inbox' && r === 'nicola' ? '<div class="rl-ibar"><small class="muted">' + ic('inbox') + 'The accounts email: payments, remittances and partner bills.</small></div>' :
@@ -163,6 +165,17 @@
       };
     });
     A.rlInbox = function (el) { ui.benAll = el.dataset.v === 'all'; ui.sel = null; UI.render(); };
+    var PIPES = [['ben', 'Mine'], ['tyler', 'Tyler'], ['sam', 'Sam'], ['all', 'Whole team']];
+    function benSales(f, self, args) {
+      var pv = ui.benPipe || 'ben', S = CS.S, le = S.leads, out;
+      var bar = '<div class="rl-ibar rl-pv"><span class="rl-pvl">' + ic('users') + 'Switch view</span><div class="seg" role="tablist" aria-label="Whose pipeline">' + PIPES.map(function (x) { var n = le.filter(function (l) { return l.stage !== 'won' && (x[0] === 'all' || leadOwner(l) === x[0]); }).length; return '<button data-act="rlPipe" data-v="' + x[0] + '" class="' + (pv === x[0] ? 'on' : '') + '" aria-pressed="' + (pv === x[0]) + '">' + x[1] + ' <small>' + n + '</small></button>'; }).join('') + '</div>' +
+        '<small class="muted">' + (pv === 'ben' ? 'Your own deals. Switch to see each person\'s pipeline, or the whole team.' : pv === 'all' ? 'Every deal the team has, with whose it is under the board.' : 'Exactly what ' + (pv === 'sam' ? 'Sam' : 'Tyler') + ' sees on their pipeline.') + '</small></div>';
+      if (pv !== 'all') S.leads = le.filter(function (l) { return leadOwner(l) === pv; });
+      var l0 = S.leads;
+      try { out = f.apply(self, args); } finally { if (S.leads !== le) { l0.forEach(function (l) { if (le.indexOf(l) < 0) le.unshift(l); }); S.leads = le; } }
+      return bar + out + (pv === 'all' ? salesBen() : '');
+    }
+    A.rlPipe = function (el) { ui.benPipe = el.dataset.v; UI.render(); };
 
     /* ---------- Tyler never sees cost, margin, gross profit or what is owed: only the price his customer pays (Master Chat 7 Dec) ---------- */
     /* partner prices stay: Tyler books, so he sees and edits the price and the partner cost (run-through 7 Dec, items 1 and 15) */
@@ -536,9 +549,45 @@
       var k = function (n, l, s, cls) { return '<div class="card eb-k' + (cls ? ' ' + cls : '') + '"><b>' + n + '</b><span>' + l + '</span>' + (s ? '<small>' + s + '</small>' : '') + '</div>'; };
       var tabs = out.indexOf('<div class="sx-tabs"') === 0 ? out.slice(0, out.indexOf('</div>') + 6) : '';
       if (i < 0 || j < 0) return out;
-      return tabs + '<div class="eb-kpis rl-bk">' + k(N.all, 'Jobs out today', N.done + ' done so far') + k(N.parts, 'Partners working today', 'across the country') + k(skipsOut(), 'Skips and units out', 'on site now') + k('£' + Math.round(gp).toLocaleString('en-GB'), 'Gross profit today', 'on today\'s deliveries', 'hero') + '</div>' +
-        '<div class="rl-map">' + out.slice(i, j) + '</div>';
+      var tm = (window.ECOCOVER && window.ECOCOVER.state ? window.ECOCOVER.state().team : []) || [], tin = tm.filter(function (p) { return p.st !== 'out'; });
+      return tabs + '<div class="eb-kpis rl-bk">' + k(skipsOut(), 'Skips and units out', 'on site now') + k(tin.length, 'People working today', tin.map(function (p) { return String(p.n).split(' ')[0]; }).join(', ')) + k(N.parts, 'Partners working today', 'across the country') + k(N.all, 'Live jobs today', N.done + ' done, ' + N.way + ' on the way', 'hero') + '</div>' +
+        '<div class="rl-map">' + out.slice(i, j) + '</div>' + benLive(D);
     };
+
+    /* Ben's live jobs today, in ETA order, the same list Tyler works from (Jack's walkthrough 7 Dec, B3) */
+    function benLive(D) {
+      var X = window.ECOV2 && window.ECOV2.x; if (!X) return '';
+      var st = function (m) { var a = /^(\d+)/.exec(X.eta(m.j) || ''), n = a ? +a[1] : 8; return n < 7 ? n + 12 : n; };
+      var RK = { 'On the way': 0, 'In progress': 0, 'Waiting on supplier': 1, 'Confirmed': 2, 'Complete': 3 }, rk = function (m) { var x = RK[(m.tk || [])[0]]; return x == null ? 2 : x; };   /* what is moving first, then waiting, then booked, done last */
+      var L = D.moves.slice().sort(function (a, b) { return rk(a) - rk(b) || st(a) - st(b) || (a.j.id < b.j.id ? -1 : 1); }), show = L.slice(0, 12);
+      return '<section class="card rl-live"><div class="hd"><h2>' + ic('truck') + 'Live jobs today <span class="muted">' + L.length + '</span></h2><button class="btn sm" data-act="jobTab" data-v="live">All ' + L.length + ' live jobs' + ic('chevron-right') + '</button></div>' +
+        '<div class="rl-tw"><table class="rl-t"><thead><tr><th>ETA</th><th>Job</th><th>Customer and site</th><th>Partner</th><th>Status</th></tr></thead><tbody>' +
+        show.map(function (m) { var j = m.j, c = CS.cust(j.cust) || {}, s = CS.jobSite(j) || {}, su = CS.sup(j.sup) || {}, tk = m.tk || ['', '']; var mail = su.pref === 'email' && /On the way/.test(tk[0]);
+          return '<tr class="rl-click" data-act="openJob" data-id="' + j.id + '"><td><b>' + h(X.eta(j)) + '</b>' + (mail ? '<small class="muted">from their email</small>' : j.status === 'booked' ? '<small class="muted">asked for</small>' : '') + '</td><td><b>' + h(j.id) + '</b><small class="muted"> ' + h(m.m.what) + '</small></td><td>' + h(c.name) + '<small class="muted"> ' + h(s.name) + ', ' + h(s.pc) + '</small></td><td>' + h(su.name) + '</td><td><span class="tag ' + h(tk[1] || '') + '">' + h(tk[0] || 'Waiting on partner') + '</span></td></tr>'; }).join('') +
+        '</tbody></table></div><p class="muted rl-foot">Partners who email "on the way" move the ETA by themselves. The ones who don\'t email, don\'t.</p></section>';
+    }
+
+    /* ---------- Ben's Quotes: analysis only. Why quotes are lost, won and lost, the top reason. No chasing, no placing orders (Jack's walkthrough 7 Dec, B5) ---------- */
+    function benQuotes(out) {
+      var t = document.createElement('template'); t.innerHTML = out; var R0 = t.content;
+      [].forEach.call(R0.querySelectorAll('#xqBar, .kpis'), function (e) { e.remove(); });
+      [].forEach.call(R0.querySelectorAll('.card'), function (c) { var h2 = c.querySelector('h2'); if (h2 && /gone quiet|Follow-ups/.test(h2.textContent)) c.remove(); });
+      [].forEach.call(R0.querySelectorAll('[data-act="newQuote"], [data-act="xqAll"], [data-act="chaseQuote"], [data-act="qoFromQuote"], [data-act="sendQuote"]'), function (e) { e.remove(); });
+      [].forEach.call(R0.querySelectorAll('table'), function (tb) {
+        var hs = [].slice.call(tb.querySelectorAll('thead th')), drop = []; hs.forEach(function (th, i) { if (/^(Age|Next chase)$/.test(th.textContent.trim()) || (i === hs.length - 1 && !th.textContent.trim())) drop.push(i); });
+        tb.querySelectorAll('tr').forEach(function (tr) { var cs = [].slice.call(tr.children); drop.slice().reverse().forEach(function (i) { if (cs[i]) cs[i].remove(); }); });
+      });
+      var qs = CS.S.quotes, lost = qs.filter(function (q) { return q.status === 'lost'; }), qm = CS.quoteMonth(), why = {};
+      lost.forEach(function (q) { var k2 = String(q.lostWhy || 'No reason given').split(',')[0].trim(); why[k2] = (why[k2] || 0) + 1; });
+      var W = Object.keys(why).sort(function (a, b) { return why[b] - why[a]; }), tot = lost.length || 1;
+      var head = '<div class="grid g4 kpis" style="margin-bottom:16px"><div class="card kpi"><small>Sent this month</small><b>' + qm.sent + '</b><span class="d">' + qm.open + ' still open</span></div><div class="card kpi"><small>Won</small><b>' + qm.won + '</b><span class="d up">' + qm.rate + '% win rate</span></div><div class="card kpi"><small>Lost</small><b>' + qm.lost + '</b><span class="d">' + (qm.sent ? Math.round(qm.lost / qm.sent * 100) : 0) + '% of sent</span></div><div class="card kpi"><small>Top reason lost</small><b style="font-size:20px">' + h(W[0] || 'None yet') + '</b><span class="d">' + (W[0] ? Math.round(why[W[0]] / tot * 100) + '% of lost quotes lately' : '') + '</span></div></div>' +
+        (W.length ? '<section class="card rl-why"><div class="hd"><h2>' + ic('target') + 'Why quotes are lost</h2><span class="muted">The reasons given on the latest ' + lost.length + ' lost</span></div><div class="bd">' + W.map(function (k2) { return '<div class="hbar" style="grid-template-columns:170px minmax(0,1fr) 70px"><span>' + h(k2) + '</span><span class="tr"><i style="width:' + Math.round(why[k2] / tot * 100) + '%"></i></span><span class="v">' + why[k2] + ' · ' + Math.round(why[k2] / tot * 100) + '%</span></div>'; }).join('') + '</div></section>' : '');
+      return '<div class="rl-ibar"><small class="muted">' + ic('trending-up') + 'How quoting is going: what is won, what is lost and why. The team chases and books from their own logins.</small></div>' + head + t.innerHTML;
+    }
+    var qv0 = UI.V.quotes;
+    UI.V.quotes = function () { var out = qv0.apply(this, arguments); return me() === 'ben' ? benQuotes(out) : out; };
+    var oq0 = A.openQuote;
+    if (oq0) A.openQuote = function () { var out = oq0.apply(this, arguments); if (me() === 'ben') [].forEach.call(document.querySelectorAll('#layer [data-act="qoFromQuote"], #layer [data-act="chaseQuote"], #layer [data-act="sendQuote"], #layer [data-act="quoteWon"], #layer [data-act="quoteLost"]'), function (e) { e.remove(); }); return out; };
 
     /* ---------- drill downs: where the profit comes from ---------- */
     var DD = [['cust', 'Customer'], ['sup', 'Partner'], ['svc', 'Service'], ['size', 'Skip size']];
