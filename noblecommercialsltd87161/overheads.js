@@ -31,8 +31,11 @@
   var CATS = ['Main creditors', 'Parts', 'General expenses', 'Aged debt', 'VAT', 'Vehicle lease deposit', 'Asset purchase', 'Fuel', 'Wages and salaries', 'Capital expenditure', 'Personal drawings'];
   /* cash going out that is not a running cost of the business: left out of profit and loss */
   var NOT_PL = { 'Parts': 'the cost of parts comes from the invoices', 'Aged debt': 'paying off old debt', 'VAT': 'VAT is not a cost', 'Vehicle lease deposit': 'a deposit', 'Asset purchase': 'buying an asset', 'Capital expenditure': 'buying an asset', 'Personal drawings': 'drawings' };
-  var FREQ = [['monthly', 'Every month'], ['weekly', 'Every week'], ['4weekly', 'Every 4 weeks'], ['quarterly', 'Every 3 months'], ['yearly', 'Every year'], ['once', 'Once']];
-  var PER_MONTH = { monthly: 1, weekly: 52 / 12, '4weekly': 13 / 12, quarterly: 1 / 3, yearly: 1 / 12 };
+  /* As and when (7 Dec): paid when the cash is there, no set day. The amount is a typical month: profit and loss counts it like
+     monthly, but it is never put on a date in the Cash flow or Cashflow; they show it once as a note (WS.ohLoose) */
+  var FREQ = [['monthly', 'Every month'], ['weekly', 'Every week'], ['4weekly', 'Every 4 weeks'], ['quarterly', 'Every 3 months'], ['yearly', 'Every year'], ['once', 'Once'], ['asandwhen', 'As and when']];
+  var PER_MONTH = { monthly: 1, weekly: 52 / 12, '4weekly': 13 / 12, quarterly: 1 / 3, yearly: 1 / 12, asandwhen: 1 };
+  function undated(r) { return !!r && r.freq === 'asandwhen'; }
   WS.OH_CATS = CATS; WS.OH_FREQ = FREQ;
 
   /* ---------------- dates ---------------- */
@@ -114,6 +117,7 @@
   /* each payment of a row between from and to: [{ date, amount }]. A week typed over (or from their sheet) replaces what the
      rule puts in that week, a blank one included. Works for the cash flow's own lines too (first, freq, amount). */
   WS.ohOccur = function (r, from, to) {
+    if (undated(r)) return [];   // as and when: no payment on any date (not the sheet's weeks either)
     var res = [], wk = r.weeks || {}, amt = r2(r.amount);
     if (amt && r.freq) ruleDates(r, from, to).forEach(function (d) { if ((!r.end || d <= r.end) && wk[monday(d)] == null) res.push({ date: d, amount: amt }); });
     var f0 = monday(from);
@@ -220,7 +224,17 @@
     });
     return r2(t);
   };
+  /* the as and when rows still going: { rows, total } a month, with VAT, as it leaves the bank */
+  WS.ohLoose = function (rows) {
+    var T = WS.day(0), list = (rows || WS.ohRows()).filter(function (r) { return undated(r) && +r.amount > 0 && (!r.end || r.end >= T); });
+    return { rows: list, total: r2(list.reduce(function (s, r) { return s + (+r.amount || 0); }, 0)) };
+  };
+  WS.ohLooseText = function () {
+    var l = WS.ohLoose(); if (!l.rows.length) return '';
+    return 'As and when: ' + money(l.total) + ' a month, not dated (' + l.rows.map(function (r) { return r.name; }).join(', ') + '). Paid when the cash is there, so it is not in any week here.';
+  };
   WS.ohRuleText = function (r) {
+    if (undated(r)) return 'as and when, about ' + money(r.amount) + ' a month, no set date';
     if (r.freq === 'monthly') return 'every month on the ' + (r.day === 'last' ? 'last day' : (+r.day || '?') + ordinal(+r.day || 0));
     var f = (FREQ.filter(function (x) { return x[0] === r.freq; })[0] || ['', ''])[1].toLowerCase();
     return r.freq === 'once' ? 'once, on ' + dmy(r.date) : f + (r.date ? ' from ' + dmy(r.date) : '');
@@ -418,6 +432,7 @@
     return { rows: s.rows.length ? s.rows : [blank()], source: s.old ? 'old' : 'saved' };
   }
   function dayCell(r) {
+    if (undated(r)) return '<div class="muted sm" id="ohNd_' + r.id + '" style="padding:8px 0 0">No set date</div>';
     if (r.freq === 'monthly') {
       return '<select class="in" id="ohDay_' + r.id + '" aria-label="Day of the month">' + Array.apply(null, { length: 31 }).map(function (z, i) { var d = i + 1; return '<option value="' + d + '"' + (+r.day === d ? ' selected' : '') + '>The ' + d + ordinal(d) + '</option>'; }).join('') +
         '<option value="last"' + (r.day === 'last' ? ' selected' : '') + '>Last day</option></select>';
@@ -452,7 +467,8 @@
       E.rows.map(rowHtml).join('') + '</div>';
     return '<div class="card" id="bzOhCard"><div class="ch"><h2>Overheads</h2><div class="inline" style="gap:6px"><button class="btn alt sm" id="ohLoad">Load your cash flow sheet</button></div></div>' +
       '<div class="hint" style="margin-bottom:10px">One row for each outgoing: what it is, the day it comes out, the amount as it leaves the bank (with VAT when it is VAT-able), VAT-able or not, and its category. ' +
-      'Profit and loss takes each row\'s monthly worth before VAT; Cashflow and the Cash flow forecast take each payment on its day; the VAT on VAT-able rows counts as VAT to claim back. Only you and people with See money see these.</div>' +
+      'Profit and loss takes each row\'s monthly worth before VAT; Cashflow and the Cash flow forecast take each payment on its day; the VAT on VAT-able rows counts as VAT to claim back. ' +
+      'As and when is for ones paid when the cash is there: put a typical month; profit and loss counts it, and the Cash flow shows it as one line with no date. Only you and people with See money see these.</div>' +
       banner + list +
       '<div class="inline" style="gap:10px;flex-wrap:wrap;margin-top:12px"><button class="btn alt sm" id="ohAdd">Add a row</button><button class="btn" id="bzOhSave">Save overheads</button><span class="muted sm" id="ohTot">' +
       (pl == null ? 'Nothing saved yet.' : 'In profit and loss: ' + money(pl) + ' a month before VAT. Going out: about ' + money(cash) + ' a month with VAT, ' + s.rows.length + ' row' + (s.rows.length === 1 ? '' : 's') + (s.at ? ', saved ' + esc(WS.dateUK(String(s.at).slice(0, 10))) + (s.by ? ' by ' + esc(s.by) : '') : '') + '.') +
@@ -468,14 +484,15 @@
       var r = JSON.parse(JSON.stringify(r0));
       r.name = g('ohN_').trim(); r.freq = g('ohF_') || 'monthly'; r.cat = g('ohC_') || 'Main creditors'; r.vat = !!($('ohV_' + id) && $('ohV_' + id).checked); r.end = g('ohE_');
       var a = g('ohA_').trim();
-      if ($('ohDay_' + id)) { var dv = g('ohDay_'); r.day = dv === 'last' ? 'last' : +dv; delete r.date; } else { r.date = g('ohDt_'); delete r.day; }
+      if (undated(r)) { delete r.day; delete r.date; }
+      else if ($('ohDay_' + id)) { var dv = g('ohDay_'); r.day = dv === 'last' ? 'last' : +dv; delete r.date; } else { r.date = g('ohDt_'); delete r.day; }
       r.amount = a === '' ? '' : Number(a);
       r._blank = !r.name && a === '';
       out.push(r);
       if (r._blank) return;
       if (!r.name) bad = bad || 'Say what each row is (a row with an amount has no name).';
       else if (a === '' || isNaN(r.amount) || r.amount < 0 || r.amount > 10000000) bad = bad || r.name + ': the amount is £0 or more.';
-      else if (r.freq !== 'monthly' && !okDate(r.date)) bad = bad || r.name + ': put the date it comes out.';
+      else if (r.freq !== 'monthly' && !undated(r) && !okDate(r.date)) bad = bad || r.name + ': put the date it comes out.';
       else if (r.end && !okDate(r.end)) bad = bad || r.name + ': Until is a date.';
       else if (r.end && r.freq !== 'monthly' && r.date && r.end < r.date) bad = bad || r.name + ': Until is before the date it comes out.';
     });
@@ -486,10 +503,11 @@
     return JSON.stringify(rows.filter(function (r) { return !r._blank && !r.blank; }).map(function (r) {
       var o = {}; ['id', 'name', 'cat', 'freq', 'day', 'date', 'amount', 'vat', 'end'].forEach(function (k) { var v = r[k]; if (v === '' || v == null) return; o[k] = k === 'amount' ? r2(v) : k === 'vat' ? !!v : v; });
       if (o.freq === 'monthly') delete o.date; else delete o.day;
+      if (o.freq === 'asandwhen') delete o.date;
       return o;
     }));
   }
-  function ruleOf(r) { return JSON.stringify([r.freq, r.freq === 'monthly' ? r.day : r.date, r2(r.amount), r.end || '']); }
+  function ruleOf(r) { return JSON.stringify([r.freq, r.freq === 'monthly' ? r.day : undated(r) ? '' : r.date, r2(r.amount), r.end || '']); }
   function keepScreen() { var E = editing(); if (!document.getElementById('ohList')) return E; var x = readRows(E); E.rows = x.rows.map(function (r) { var b = r._blank; delete r._blank; if (b) r.blank = true; else delete r.blank; return r; }); O.ohEdit = E; return E; }
 
   WS.ohWire = function () {
@@ -519,6 +537,7 @@
       rows = rows.map(function (r) {
         delete r._blank; delete r.blank; delete r.check;
         if (r.freq === 'monthly') delete r.date; else delete r.day;
+        if (undated(r)) { delete r.date; delete r.weeks; }   // as and when: no dated weeks from a sheet either
         r.amount = r2(r.amount); if (!r.end) delete r.end;
         // a changed rule takes over from the weeks the sheet (or the grid) had: the new figure is what is wanted
         var w0 = was[r.id] || (pend ? null : r);

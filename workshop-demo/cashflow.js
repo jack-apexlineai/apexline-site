@@ -263,6 +263,7 @@
 
     /* typed lines: the overheads rows going out, the cash flow's own lines coming in */
     WS.ohRows().forEach(function (it) {
+      if (it.freq === 'asandwhen') return;   // as and when: no date, one note below (WS.ohLooseText), never spread over the weeks
       var gone = (it.end && it.end < from) || (it.freq === 'once' && it.date < monday(from));   // ended, or a one-off already paid: only shown if a week of it falls here
       if (gone && !WS.ohOccur(it, from, to).length) return;
       var g = OUT_GROUPS.indexOf(it.cat) >= 0 ? it.cat : 'General expenses', f = WS.ohFitter(it);
@@ -290,6 +291,7 @@
     if (late) notes.push(money(late) + ' of invoices are past their due date: they are counted in the first ' + (view === 'weeks' ? 'week' : 'quarter') + '.');
 
     /* parts and other bills */
+    if (WS.ohLooseText && WS.ohLooseText()) notes.push(WS.ohLooseText());
     var pay = WS.cfPayables(from);
     if (pay.stale && pay.stale.n) notes.push(pay.stale.n + ' supplier bill' + (pay.stale.n === 1 ? '' : 's') + ' more than 60 days past due (' + money(pay.stale.total) + ') ' + (pay.stale.n === 1 ? 'is' : 'are') + ' left out: likely paid another way or in dispute. Check ' + (pay.stale.n === 1 ? 'it' : 'them') + ' in Xero.');
     var parts = row('out', 'Parts', { id: 'sys:parts', name: 'Parts booked in (bills and goods in)', kind: 'system', src: 'Supplier bills not paid yet and goods in invoices, in the week each is due.' });

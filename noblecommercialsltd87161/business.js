@@ -489,7 +489,8 @@
       '<div class="card"><div class="ch"><h2>The next 4 weeks</h2></div><div class="tablewrap"><table class="tbl" id="bzAhead"><thead><tr><th>Week starting</th><th class="num">Due in</th><th class="num">Going out</th><th class="num">Net</th></tr></thead><tbody>' +
       c.ahead.map(function (a) { return '<tr><td>' + esc(WS.dateShort(a.from)) + '</td><td class="num">' + WS.money(a.inn) + '</td><td class="num" title="' + esc('Bills due ' + WS.money(a.bills) + ', overheads ' + money(a.oh) + ', pay ' + money(a.pay)) + '">' + WS.money(a.out) + '</td><td class="num b ' + (a.net < 0 ? 'bz-neg' : '') + '">' + WS.money(a.net) + '</td></tr>'; }).join('') +
       '</tbody></table></div><div class="bz-src" style="margin-top:8px">Due in: unpaid invoices by their due date (overdue ones are not counted again here: ' + WS.money(c.overdueNow) + ' is overdue now). Going out: bills due, the overheads that come out that week and ' +
-      (c.avgPay == null ? 'no pay (owner only)' : 'the average weekly fitter pay of the last 4 weeks (' + WS.money(c.avgPay) + ')') + '.</div></div></div>';
+      (c.avgPay == null ? 'no pay (owner only)' : 'the average weekly fitter pay of the last 4 weeks (' + WS.money(c.avgPay) + ')') + '.' +
+      (WS.ohLooseText && WS.ohLooseText() ? ' <span id="bzLoose">' + esc(WS.ohLooseText()) + '</span>' : '') + '</div></div></div>';
   }
 
   function fcView() {
@@ -826,7 +827,7 @@
       if (a.needs.length) rows.push([], ['Needs'].concat(a.needs));
     } else if (t === 'oh') {
       rows.push(['Overheads'], [], ['What it is', 'How often', 'Day or date', 'Amount', 'VAT-able', 'Category', 'Until', 'In profit and loss']);
-      WS.ohRows().forEach(function (x) { rows.push([x.name, (WS.OH_FREQ.filter(function (f) { return f[0] === x.freq; })[0] || ['', x.freq])[1], x.freq === 'monthly' ? (x.day === 'last' ? 'Last day' : x.day) : x.date || '', r2(x.amount), x.vat ? 'Yes' : 'No', x.cat, x.end || '', WS.ohInPL(x) ? 'Yes' : 'No, ' + WS.ohWhyNotPL(x)]); });
+      WS.ohRows().forEach(function (x) { rows.push([x.name, (WS.OH_FREQ.filter(function (f) { return f[0] === x.freq; })[0] || ['', x.freq])[1], x.freq === 'monthly' ? (x.day === 'last' ? 'Last day' : x.day) : x.freq === 'asandwhen' ? 'No set date' : x.date || '', r2(x.amount), x.vat ? 'Yes' : 'No', x.cat, x.end || '', WS.ohInPL(x) ? 'Yes' : 'No, ' + WS.ohWhyNotPL(x)]); });
       rows.push([], ['A month in profit and loss (before VAT)', overheadsMonthly() == null ? '' : overheadsMonthly()]);
     } else if (t === 'tech') {
       var e2 = soFar(r), tq = WS.bizTech(e2.from, e2.to), cc = tq.canCost;
