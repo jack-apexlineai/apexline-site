@@ -69,7 +69,7 @@
         PIN = USERS[u][0]; var who = USERS[u][1];
         if (pin.value.length < 4) { err.textContent = 'Enter your 4 digit PIN.'; pin.focus(); return; }
         if (pin.value !== PIN) { err.textContent = 'That PIN is not right. Try again.'; pin.value = ''; paint(); w.querySelector('.xs-card').classList.remove('shake'); void w.offsetWidth; w.querySelector('.xs-card').classList.add('shake'); pin.focus(); return; }
-        done = true; err.textContent = ''; if (window.ECOSTAFF) window.ECOSTAFF.set(who, true);
+        done = true; err.textContent = ''; if (window.ECOSTAFF) { if (window.ECOSTAFF.shut) window.ECOSTAFF.shut(); window.ECOSTAFF.set(who, true); }
         then();   /* the start-up goes in underneath first, so nothing else shows while the sign-in fades */
         requestAnimationFrame(function () { w.classList.add('ok'); setTimeout(function () { if (w.parentNode) w.parentNode.removeChild(w); }, 400); });
       }

@@ -36,8 +36,10 @@
       var top = document.querySelector('header.top'), chip = document.getElementById('stChip');
       if (true) { if (!chip && top) { chip = document.createElement('button'); chip.id = 'stChip'; chip.className = 'st-chip'; chip.setAttribute('data-act', 'stSwitch'); top.insertBefore(chip, top.querySelector('.demo-badge') || null); } if (chip) chip.innerHTML = ic('user') + '<span class="st-l">Signed in as </span>' + h(p.n.split(' ')[0]) + '<span class="st-l"> · ' + (me === 'nicola' ? 'finance' : me === 'ben' ? 'MD' : 'staff') + ' view</span><b>Switch</b>'; }
     }
+    /* every menu group starts folded when someone signs in or switches. They open what they need (run-through 7 Dec, item 34) */
+    function shut() { var m = CS.S.settings.navShut = {}; UI.VIEWS.forEach(function (v) { if (v.g) m[v.g] = true; }); ui.navSeen = ui.view; CS.save(); }   /* navSeen: the page open now does not unfold its group again */
     window.ECOSTAFF = {
-      as: as, first: function () { return STAFF[as()].n.split(' ')[0]; }, name: function () { return STAFF[as()].n; },
+      as: as, shut: shut, first: function () { return STAFF[as()].n.split(' ')[0]; }, name: function () { return STAFF[as()].n; },
       set: function (id, quiet) { try { sessionStorage.setItem('eco-as', id); } catch (e) {} if (hid(id).indexOf(ui.view) >= 0) ui.view = 'home'; apply(); UI.render(); if (!quiet) toast(id === 'ben' ? 'Signed in as Ben. Everything, including the money pages.' : id === 'nicola' ? 'Signed in as Nicola, finance. The money, chases, bills and the close. No sales pipeline or commission.' : 'Signed in as Tyler, account manager. His customers first, the team\'s under All. No MD-only money.', 'user'); }
     };
     A.stSwitch = function () {
@@ -47,7 +49,7 @@
     };
     /* switching asks for that person's PIN, the same as signing in (Master Chat 7 Dec) */
     var PINS = { ben: '1234', tyler: '2468', nicola: '1357' };
-    function goAs(id) { try { A.close(); } catch (e) {} window.ECOSTAFF.set(id); A.go({ dataset: { v: 'home' } }); }
+    function goAs(id) { try { A.close(); } catch (e) {} shut(); window.ECOSTAFF.set(id); A.go({ dataset: { v: 'home' } }); }
     A.stPick = function (el) {
       var id = el.dataset.v; if (id === as()) { try { A.close(); } catch (e) {} return; }
       var p = STAFF[id], first = p.n.split(' ')[0];

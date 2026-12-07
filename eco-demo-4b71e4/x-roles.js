@@ -37,15 +37,15 @@
     function byTyler(t) { return t.msgs && t.msgs.some(function (m) { return m.dir === 'out' && m.by === 'Tyler'; }); }
     function tyThread(t) {
       var p = t.party || {};
-      if (p.type === 'customer') return myCust().indexOf(p.id) >= 0 || t.to === 'sales' || byTyler(t);
+      if (p.type === 'customer') return myCust().indexOf(p.id) >= 0 || t.to === 'sales' || byTyler(t) || (p.id === 'c7' && /^Grab for the Formby site/.test(t.subject || ''));   /* Holly's grab enquiry comes in on the sales email, Tyler answers it (run-through 7 Dec, item 11) */
       if (p.type === 'lead' || p.type === 'newlead' || t.ch === 'web' || t.to === 'sales') return true;
-      if (p.type === 'supplier') { var jid = t.scn && t.scn.job; return byTyler(t) || (jid ? jobMine(CS.job(jid)) : false); }
+      if (p.type === 'supplier') { var jid = t.scn && t.scn.job; return !!t.sofa || byTyler(t) || (jid ? jobMine(CS.job(jid)) : false); }
       return byTyler(t);
     }
     function nkThread(t) {
       if (t.to === 'accounts') return true;
       var k = ''; try { k = t.done ? '' : CS.analyse(t).kind; } catch (e) {}
-      return /^(paid|bill|hold)$/.test(k) || !!(t.scn && (t.scn.bill || t.scn.kind === 'paid' || t.scn.kind === 'bill'));
+      return /^(paid|bill)$/.test(k) || !!(t.scn && (t.scn.bill || t.scn.kind === 'paid' || t.scn.kind === 'bill'));
     }
     function benThread(t) {
       var p = t.party || {};
@@ -92,12 +92,22 @@
     var UNDER = { history: 'orders', plan: 'orders', jobs: 'board', compliance: 'suppliers', today: 'home', pricebook: 'suppliers' };
     var LOOSE = ['connections', 'import', 'pricebook', 'today', 'history', 'jobs', 'plan', 'compliance'];
     function allowed(k, r) { var m = MENU[r || me()]; if (!m) return true; if (m.indexOf(k) >= 0) return true; return !!UNDER[k] && m.indexOf(UNDER[k]) >= 0; }
+    /* Tyler's day starts with orders, quotes and chasing; inbox, sales, live board and review sit lower (run-through 7 Dec, item 9) */
+    var TYW = ['orders', 'quotes', 'chasing', 'day', 'inbox', 'sales', 'board', 'review', 'cover'];
     function menu() {
       var r = me(), m = MENU[r];
+      ar();
+      if (r === 'tyler') {
+        var L = UI.VIEWS, slots = [], pick = [];
+        L.forEach(function (v, i) { if (TYW.indexOf(v.k) >= 0) { slots.push(i); pick.push(v); } });
+        pick.sort(function (a, b) { return TYW.indexOf(a.k) - TYW.indexOf(b.k); });
+        slots.forEach(function (i, n) { L[i] = pick[n]; });
+      }
       UI.VIEWS.forEach(function (v) {
         if (LOOSE.indexOf(v.k) >= 0) return;
         v.hide = m ? m.indexOf(v.k) < 0 : v.k === 'profit';
         if (v.k === 'cover') { v.n = r === 'tyler' ? 'Team' : 'Team cover'; if (r === 'ben') v.hide = true; }
+        if (v.k === 'credit' && r === 'ben') v.hide = true;   /* credit control is Nicola's (run-through 7 Dec, item 21) */
         if (v.k === 'day') v.n = 'My day';
         if (v.k === 'paperwork' || v.k === 'reports') v.g = 'Compliance';
       });
@@ -136,7 +146,7 @@
       var f = UI.V[k]; if (!f) return;
       UI.V[k] = function () {
         var r = me(), self = this, args = arguments;
-        if (k !== 'inbox' && r !== 'tyler') return (k === 'sales' && r === 'ben' ? window.ECOROLES.salesBen() : '') + f.apply(self, args);
+        if (k !== 'inbox' && r !== 'tyler') return f.apply(self, args) + (k === 'sales' && r === 'ben' ? window.ECOROLES.salesBen() : '');   /* the visual pipeline first, everyone's deals under it (run-through 7 Dec, item 25) */
         var top = k === 'inbox' && r === 'ben' ? '<div class="rl-ibar"><div class="seg" role="tablist">' + [['mine', 'Mine'], ['all', 'Everyone\'s']].map(function (x) { return '<button data-act="rlInbox" data-v="' + x[0] + '" class="' + ((x[0] === 'all') === !!ui.benAll ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div><small class="muted">' + (ui.benAll ? 'Every message the team has, as they see it.' : 'Your customers and anything sent to you. The team\'s are under Everyone\'s.') + '</small></div>' :
           k === 'inbox' && r === 'tyler' ? '<div class="rl-ibar"><small class="muted">' + ic('inbox') + 'Your WhatsApp, your email and the sales email.</small></div>' :
           k === 'inbox' && r === 'nicola' ? '<div class="rl-ibar"><small class="muted">' + ic('inbox') + 'The accounts email: payments, remittances and partner bills.</small></div>' :
@@ -148,7 +158,8 @@
     A.rlInbox = function (el) { ui.benAll = el.dataset.v === 'all'; ui.sel = null; UI.render(); };
 
     /* ---------- Tyler never sees cost, margin, gross profit or what is owed: only the price his customer pays (Master Chat 7 Dec) ---------- */
-    var MONEYW = /gross profit|\bmargin\b|\bprofit\b|\bcosts?\b|their rate|overdue|\bowed\b|\bowes\b|turnover|\bspend\b|worth a month|this year|their year|order value|their price|\bcharge £[\d,]+ a (week|day)/i;
+    /* partner prices stay: Tyler books, so he sees and edits the price and the partner cost (run-through 7 Dec, items 1 and 15) */
+    var MONEYW = /gross profit|\bmargin\b|\bprofit\b|overdue|\bowed\b|\bowes\b|turnover|\bspend\b|worth a month|this year|their year|order value/i;
     function noMoney(root) {
       if (me() !== 'tyler' || !root) return;
       root.querySelectorAll('table').forEach(function (t) {
@@ -156,28 +167,26 @@
         if (!drop.length) return;
         t.querySelectorAll('tr').forEach(function (tr) { var cs = [].slice.call(tr.children); drop.slice().reverse().forEach(function (i) { if (cs[i]) cs[i].remove(); }); });
       });
-      root.querySelectorAll('.kpi, .eb-k, .rl-k, .md-k, .xp-k, .pf-k, dl.kv dt, .qs-k, .stat, .xp-stats > span, .fnum > div').forEach(function (el) {
+      root.querySelectorAll('.kpi, .eb-k, .rl-k, .md-k, .xp-k, .pf-k, dl.kv dt, .qs-k, .stat, .xp-stats > span').forEach(function (el) {
         if (!MONEYW.test(el.textContent)) return;
         if (el.tagName === 'DT') { var dd = el.nextElementSibling; if (dd && dd.tagName === 'DD') dd.remove(); el.remove(); return; }
         el.remove();
       });
-      /* pop-ups: the customer's credit and late money, the supplier's price list and extra hire rate, the supplier price on a job (Jack's run-through 7 Dec) */
+      /* pop-ups: the customer's credit and late money (Jack's run-through 7 Dec) */
       root.querySelectorAll('.tag').forEach(function (el) { if (/^\d+ days late$/.test(el.textContent.trim())) el.remove(); });
       root.querySelectorAll('[data-act="statement"]').forEach(function (el) { el.remove(); });   /* statements are Nicola's: balance and late money */
       root.querySelectorAll('.sec > h3').forEach(function (h3) {
         var t = h3.textContent.trim(), sec = h3.parentElement; if (!sec || !sec.parentElement) return;
         if (t === 'Credit') { sec.remove(); return; }
-        if (t === 'Their prices') { var nx = sec.nextElementSibling; while (nx && (nx.classList.contains('ratesg') || (nx.tagName === 'P' && !nx.classList.contains('sec')))) { var k = nx.nextElementSibling; nx.remove(); nx = k; } sec.remove(); }
       });
-      root.querySelectorAll('.money .tot > div, .qo-money > div, .field').forEach(function (el) { var l = el.querySelector('small, label'); if (l && /^(Supplier|Partner|Extra hire after that)$/.test(l.textContent.trim())) el.remove(); });
       var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n, L = [];
       while ((n = w.nextNode())) L.push(n);
       L.forEach(function (x) {
         var t = x.nodeValue; if (MONEYW.test(t) && /[.!?]\s/.test(t)) { var ss = t.split(/(?<=[.!?])\s+/).filter(function (q) { return !MONEYW.test(q); }); if (ss.join(' ') !== t) { x.nodeValue = t = ss.join(' '); } }
-        var t2 = t.replace(/,?\s*-?£[\d,.]+k?\s*(gross profit|margin|profit)(\s*·\s*\d+%)?/gi, '').replace(/\s*·?\s*~?£[\d,]+\/mo\b/g, '').replace(/\s*·?\s*-?\d+% (gross profit|margin)/gi, '').replace(/^(\s*)£[\d,]+ (dearer|cheaper) than ([^,]+), but /i, '$1Picked over $3: ').replace(/:\s*£[\d,]+ (dearer|cheaper) than ([^,]+), but /i, ' over $2: ').replace(/(their \w+ (up|down)) £[\d,.]+/i, '$1');
+        var t2 = t.replace(/,?\s*-?£[\d,.]+k?\s*(gross profit|margin|profit)(\s*·\s*\d+%)?/gi, '').replace(/\s*·?\s*~?£[\d,]+\/mo\b/g, '').replace(/\s*·?\s*-?\d+% (gross profit|margin)/gi, '');
         if (t2 !== t) x.nodeValue = t2;
         if (/^\s*-?£[\d,.]+k?\s*$/.test(x.nodeValue)) { var e = x.parentElement, lab = e && e.parentElement ? e.parentElement.textContent : ''; if (MONEYW.test(lab)) x.nodeValue = ''; }
-        if (/^\s*(average |total |your )?(gross profit|margin|profit|costs?)( on won)?\s*$/i.test(x.nodeValue) && x.parentElement) { var pe = x.parentElement; (pe.parentElement && pe.parentElement.children.length <= 3 && pe.parentElement !== root ? pe.parentElement : pe).remove(); return; }
+        if (/^\s*(average |total |your )?(gross profit|margin|profit)( on won)?\s*$/i.test(x.nodeValue) && x.parentElement) { var pe = x.parentElement; (pe.parentElement && pe.parentElement.children.length <= 3 && pe.parentElement !== root ? pe.parentElement : pe).remove(); return; }
         if (MONEYW.test(x.nodeValue) && x.parentElement && /^(SMALL|SPAN|B|P|I|LI|TD|DD)$/.test(x.parentElement.tagName) && /£/.test(x.parentElement.textContent)) x.parentElement.textContent = '';
       });
     }

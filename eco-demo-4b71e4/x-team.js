@@ -334,34 +334,47 @@
       return '<div class="rl-ibar"><small class="muted">' + ic('shield-check') + 'Your jobs and your suppliers. Ben approves anything new.</small></div>' + dcTop() + out;
     };
 
-    /* ---------- waste and carbon: Tyler requests, Ben approves, Tyler sends ---------- */
+    /* ---------- waste and carbon: Tyler requests, Ben approves, Tyler sends (run-through 7 Dec: items 14 and 22) ---------- */
+    var WCP = ['This month so far', 'Last 6 months', 'Last year', 'All time', 'Pick dates'];
+    function wcWho(x) { if (x.cust) { var c = CS.cust(x.cust); return c ? c.name : 'Customer'; } return (x.pros || 'New prospect') + ' (whole business)'; }
+    function wcPer(x) { return x.per === 'Pick dates' && x.from ? fmtD(x.from) + ' to ' + fmtD(x.to) : x.per; }
+    function fmtD(v) { var d = new Date(v + 'T12:00:00'); return isNaN(d) ? v : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
     function wcCard() {
       var L = T().wc.filter(function (x) { return x.by === me(); });
       return '<section class="card wc-card"><div class="hd"><h2>' + ic('leaf') + 'Waste and carbon reports for your customers</h2><button class="btn pri sm" data-act="wcAsk">' + ic('plus') + 'Request report</button></div>' +
         (L.length ? L.map(function (x) {
-          var c = CS.cust(x.cust);
-          return '<div class="rl-sb"><span class="tag ' + (x.st === 'approved' ? 'ok' : x.st === 'declined' ? 'bad' : 'amber') + '">' + (x.st === 'approved' ? (x.sent ? 'Sent' : 'Approved') : x.st === 'declined' ? 'Declined' : 'With Ben') + '</span><span><b>' + h(c.name) + ', ' + h(x.per) + '</b><small>' + h(x.why) + '</small></span>' +
+          return '<div class="rl-sb"><span class="tag ' + (x.st === 'approved' ? 'ok' : x.st === 'declined' ? 'bad' : 'amber') + '">' + (x.st === 'approved' ? (x.sent ? 'Sent' : 'Approved') : x.st === 'declined' ? 'Declined' : 'With Ben') + '</span><span><b>' + h(wcWho(x)) + ', ' + h(wcPer(x)) + '</b><small>' + h(x.why) + '</small></span>' +
             (x.st === 'approved' ? '<span class="row" style="gap:6px"><button class="btn sm" data-act="wcPdf" data-id="' + x.id + '">' + ic('download') + 'PDF</button>' + (x.sent ? '' : '<button class="btn sm pri" data-act="wcSend" data-id="' + x.id + '">' + ic('send') + 'Send now</button>') + '</span>' : '') + '</div>';
-        }).join('') : '<p class="muted">When a customer asks for their waste and carbon figures, request it here with the reason. Ben approves, then you send it.</p>') + '</section>';
+        }).join('') : '<p class="muted">When a customer asks for their waste and carbon figures, or a prospect wants to see how you report, request it here with the reason. Ben approves, then you send it.</p>') + '</section>';
     }
-    A.wcAsk = function () {
-      var cs = RL.myCust().map(CS.cust).filter(Boolean);
-      layer('Request a waste and carbon report', '<div class="field"><label for="wcC">Customer</label><select id="wcC">' + cs.map(function (c) { return '<option value="' + c.id + '">' + h(c.name) + '</option>'; }).join('') + '</select></div>' +
-        '<div class="field"><label for="wcP">Period</label><select id="wcP"><option>November 2026</option><option>Last 3 months</option><option>2026 so far</option></select></div>' +
-        '<div class="field"><label for="wcW">Why they want it</label><input id="wcW" placeholder="Tier 1 contractor asking for their waste and carbon report"></div>',
+    A.wcAsk = function (el) {
+      var pre = el && el.dataset && el.dataset.id, cs = RL.myCust().map(CS.cust).filter(Boolean);
+      if (pre && cs.every(function (c) { return c.id !== pre; }) && CS.cust(pre)) cs.unshift(CS.cust(pre));
+      layer('Request a waste and carbon report', '<div class="field"><label for="wcC">Who it is for</label><select id="wcC"><option value="new">New prospect: the whole business, to win new work</option>' + cs.map(function (c) { return '<option value="' + c.id + '"' + (c.id === pre ? ' selected' : '') + '>' + h(c.name) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field" id="wcProsF"><label for="wcPros">Prospect\'s company</label><input id="wcPros" placeholder="Brightwell Construction" autocomplete="off"></div>' +
+        '<div class="field"><label for="wcP">Period</label><select id="wcP">' + WCP.map(function (p) { return '<option>' + p + '</option>'; }).join('') + '</select></div>' +
+        '<div class="grid g2" id="wcDates" hidden><div class="field"><label for="wcFrom">From</label><input id="wcFrom" type="date"></div><div class="field"><label for="wcTo">To</label><input id="wcTo" type="date"></div></div>' +
+        '<div class="field"><label for="wcW">Reason</label><input id="wcW" placeholder="Main contractor wants their waste and carbon figures for a tender"></div>',
         '<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="wcGo">' + ic('send') + 'Send to Ben</button>', 'leaf');
-      setTimeout(function () { var i = document.getElementById('wcW'); if (i) i.focus(); }, 50);
+      function sync() { var c = document.getElementById('wcC'), p = document.getElementById('wcP'); if (!c || !p) return; document.getElementById('wcProsF').hidden = c.value !== 'new'; document.getElementById('wcDates').hidden = p.value !== 'Pick dates'; }
+      ['wcC', 'wcP'].forEach(function (id) { var e = document.getElementById(id); if (e) e.addEventListener('change', sync); });
+      var d0 = CS.dayDate(0), iso = function (d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+      var fr = document.getElementById('wcFrom'), to = document.getElementById('wcTo'); if (fr) fr.value = iso(new Date(d0.getFullYear(), d0.getMonth() - 2, 1)); if (to) to.value = iso(d0);
+      sync(); setTimeout(function () { var i = document.getElementById(pre ? 'wcW' : 'wcC'); if (i) i.focus(); }, 50);
     };
     A.wcGo = function () {
-      var c = CS.cust((document.getElementById('wcC') || {}).value), per = (document.getElementById('wcP') || {}).value, why = ((document.getElementById('wcW') || {}).value || '').trim();
+      function v(id) { return String((document.getElementById(id) || {}).value || '').trim(); }
+      var cid = v('wcC'), c = cid === 'new' ? null : CS.cust(cid), pros = v('wcPros'), per = v('wcP') || WCP[0], why = v('wcW'), from = v('wcFrom'), to = v('wcTo');
+      if (!c && !pros) { toast('Put the prospect\'s company in.', 'alert'); var pi = document.getElementById('wcPros'); if (pi) pi.focus(); return; }
+      if (per === 'Pick dates' && (!from || !to || from > to)) { toast('Pick a from date before the to date.', 'alert'); return; }
       if (!why) { toast('Say why they want it, so Ben knows.', 'alert'); var i = document.getElementById('wcW'); if (i) i.focus(); return; }
-      var x = { id: 'wc' + Date.now().toString(36), cust: c.id, per: per, why: why, by: me(), at: Date.now(), st: 'waiting' };
+      var x = { id: 'wc' + Date.now().toString(36), cust: c ? c.id : null, pros: c ? null : pros, per: per, from: per === 'Pick dates' ? from : null, to: per === 'Pick dates' ? to : null, why: why, by: me(), at: Date.now(), st: 'waiting' };
       T().wc.unshift(x);
-      window.ECOMD.reviews().unshift({ id: 'rv' + Date.now().toString(36), kind: 'Waste and carbon report', from: me(), at: Date.now(), title: c.name + ', ' + per, why: why, nums: [['Customer', c.name], ['Period', per], ['Goes to', c.contact]], ref: ['go', 'reports'], st: 'waiting', notes: [], wc: x.id });
-      CS.save(); A.close(); UI.render(); toast('Sent to Ben. You\'ll get the PDF when he approves.', 'send');
+      window.ECOMD.reviews().unshift({ id: 'rv' + Date.now().toString(36), kind: 'Waste and carbon report', from: me(), at: Date.now(), title: wcWho(x) + ', ' + wcPer(x), why: why, nums: [[c ? 'Customer' : 'Prospect', c ? c.name : pros], ['Period', wcPer(x)], ['Goes to', c ? c.contact : 'The prospect']], ref: ['go', 'reports'], st: 'waiting', notes: [], wc: x.id });
+      CS.save(); A.close(); UI.render(); toast('Sent to Ben. It\'s in his For review now. You\'ll get the PDF when he approves.', 'send');
     };
-    A.wcPdf = function (el) { var x = T().wc.filter(function (y) { return y.id === el.dataset.id; })[0]; if (!x) return; A.custGreen({ dataset: { id: x.cust } }); };
-    A.wcSend = function (el) { var x = T().wc.filter(function (y) { return y.id === el.dataset.id; })[0]; if (!x) return; var c = CS.cust(x.cust); x.sent = Date.now(); CS.feed(c.name + ': waste and carbon report, ' + x.per + ', emailed to ' + c.contact, 'leaf'); CS.save(); UI.render(); toast('Emailed to ' + h(c.contact) + ' at ' + h(c.name) + ' with the PDF attached.', 'send'); };
+    A.wcPdf = function (el) { var x = T().wc.filter(function (y) { return y.id === el.dataset.id; })[0]; if (!x) return; if (x.cust) A.custGreen({ dataset: { id: x.cust } }); else { var go = A.go; go({ dataset: { v: 'reports' } }); toast('The whole-business report, ' + h(wcPer(x)) + ', ready to send to ' + h(x.pros) + '.', 'leaf'); } };
+    A.wcSend = function (el) { var x = T().wc.filter(function (y) { return y.id === el.dataset.id; })[0]; if (!x) return; var c = x.cust && CS.cust(x.cust); x.sent = Date.now(); CS.feed((c ? c.name : x.pros) + ': waste and carbon report, ' + wcPer(x) + ', emailed' + (c ? ' to ' + c.contact : ''), 'leaf'); CS.save(); UI.render(); toast('Emailed to ' + h(c ? c.contact + ' at ' + c.name : x.pros) + ' with the PDF attached.', 'send'); };
     var rep0 = UI.V.reports;
     if (rep0) UI.V.reports = function () {
       var out = rep0.apply(this, arguments); if (me() !== 'tyler') return out;
@@ -369,7 +382,10 @@
       out = out.replace(/<span class="muted"[^>]*>Monthly reports go out on the 1st<\/span>/, '').replace(/<button class="switch[^"]*" data-act="toggle" data-k="autoReports"[^>]*><\/button>/, '').replace(/<button class="btn sm pri" data-act="sendAllReports">[\s\S]*?<\/button>/, '');
       return wcCard() + out;
     };
-    ['sendReport', 'sendAllReports'].forEach(function (k) { var f = A[k]; if (f) A[k] = function () { if (me() === 'tyler') { A.close && A.close(); toast('Reports go to Ben first. Use Request report, then send it when he approves.', 'leaf'); return; } return f.apply(this, arguments); }; });
+    /* Tyler's Report and Email buttons open the request, so it always reaches Ben (run-through 7 Dec, item 22) */
+    ['sendReport', 'sendAllReports'].forEach(function (k) { var f = A[k]; if (f) A[k] = function (el) { if (me() === 'tyler') { A.wcAsk(k === 'sendReport' ? el : null); return; } return f.apply(this, arguments); }; });
+    var sr0 = A.siteReport;
+    if (sr0) A.siteReport = function (el) { var out = sr0.apply(this, arguments); if (me() === 'tyler') { var b = document.querySelector('#layer [data-act="sendReport"]'); if (b) { b.setAttribute('data-act', 'wcAsk'); b.innerHTML = ic('send') + 'Request it from Ben'; } } return out; };
 
     /* Ben's profit per person now lives at the top of Team */
     var go0 = A.go;

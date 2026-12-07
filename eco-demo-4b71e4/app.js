@@ -232,7 +232,7 @@
       det += '<div class="money">' + A.lines.map(function (l, i) {
         var su = l.sup && CS.sup(l.sup);
         return '<div class="ln"><div class="d"><b>' + h(l.desc) + '</b><small>' + (su ? h(su.name) + ' · cost ' + money(l.cost) : 'Cost ' + money(l.cost)) + '</small></div>' +
-          '<span class="c">sell</span><input id="price-' + t.id + '-' + i + '" data-price="' + i + '" data-id="' + t.id + '" inputmode="numeric" value="' + l.sell + '" aria-label="Customer price"></div>';
+          '<span class="c">partner</span><input id="pcost-' + t.id + '-' + i + '" data-pcost="' + i + '" data-id="' + t.id + '" inputmode="numeric" value="' + l.cost + '" aria-label="Partner cost"><span class="c">sell</span><input id="price-' + t.id + '-' + i + '" data-price="' + i + '" data-id="' + t.id + '" inputmode="numeric" value="' + l.sell + '" aria-label="Customer price"></div>';
       }).join('') + '</div>';
       A.lines.forEach(function (l, i) {
         if (!l.alts || l.alts.length < 2) { if (l.why && l.sup) supHtml += '<div class="note">' + ic('star') + '<span><b>' + h(CS.sup(l.sup).name) + '</b>: ' + h(l.why) + '</span></div>'; return; }
@@ -369,7 +369,7 @@
     var payRows = ch.pay.map(function (i) { var c = CS.cust(i.cust);
       return '<div class="rowline"><span class="tag bad">' + (-i.due) + ' days late</span><div class="bd"><b>' + h(c.name) + ' owes ' + money(i.amount, true) + '</b><small>' + i.id + ', due ' + CS.fmtDay(i.due) + (i.reminded ? ' · reminded ' + i.reminded + 'x' : '') + '</small></div><button class="btn sm" data-act="remind" data-id="' + i.id + '">' + ic('mail') + 'Remind</button></div>'; }).join('');
     var qRows = ch.quotes.map(function (q) { var who = q.cust ? CS.cust(q.cust).name : CS.lead(q.lead).company;
-      return '<div class="rowline"><span class="tag amber">' + (-q.day) + ' days</span><div class="bd"><b>' + h(who) + ', ' + q.id + ', ' + money(q.sell) + '</b><small>' + h(q.desc) + ' · ' + CS.ownName(q.owner) + (q.chased ? ' · followed up' : '') + '</small></div><button class="btn sm" data-act="chaseQuote" data-id="' + q.id + '">' + ic('whatsapp') + 'Follow up</button></div>'; }).join('');
+      return '<div class="rowline"><span class="tag amber">' + (-q.day) + ' days</span><div class="bd click" data-act="openQuote" data-id="' + q.id + '" role="button" tabindex="0" title="Open the quote"><b>' + h(who) + ', ' + q.id + ', ' + money(q.sell) + '</b><small>' + h(q.desc) + ' · ' + CS.ownName(q.owner) + (q.chased ? ' · followed up' : '') + '</small></div><button class="btn sm" data-act="chaseQuote" data-id="' + q.id + '">' + ic('whatsapp') + 'Follow up</button><button class="btn sm pri" data-act="qoFromQuote" data-id="' + q.id + '">' + ic('truck') + 'Place order</button></div>'; }).join('');
     return '<div class="grid g64"><div class="grid" style="align-content:start">' +
       sec('Suppliers not confirmed', 'warehouse', ch.sup.length, 'chaseAllSup', supRows, 'Every booking is confirmed.') +
       sec('Customers not paid', 'pound', ch.pay.length, 'chaseAllPay', payRows, 'Nobody is late paying.') +
@@ -377,7 +377,7 @@
       sec('Skips sitting on site', 'skip', ch.nudge.length, 'nudgeAll', X.nudgeRows(ch.nudge), 'Nothing has sat too long.') +
       sec('Quotes with no answer', 'file-text', ch.quotes.length, 'chaseAllQ', qRows, 'No quotes waiting.') + '</div>' +
       '<div class="grid" style="align-content:start"><div class="card pad"><h2>' + ic('bolt') + 'Chase rules</h2><p class="muted" style="margin:6px 0 4px;font-size:12.5px">The system chases for you on WhatsApp and email, using these rules. Every chase is logged on the job.</p>' +
-      '<div class="rowline"><div class="bd"><b>Chase suppliers who haven\'t confirmed</b><small>After <span class="seg" style="vertical-align:middle;margin-left:4px">' + [15, 30, 60].map(function (m) { return '<button data-act="chaseMins" data-v="' + m + '" class="' + (set.chaseMins === m ? 'on' : '') + '">' + m + ' min</button>'; }).join('') + '</span></small></div><button class="switch' + (set.autoChase ? ' on' : '') + '" data-act="toggle" data-k="autoChase" aria-label="Auto chase suppliers"></button></div>' +
+      '<div class="rowline"><div class="bd"><b>Chase suppliers who haven\'t confirmed</b><small>After <span class="seg" style="vertical-align:middle;margin-left:4px">' + [60, 120, 180].map(function (m) { return '<button data-act="chaseMins" data-v="' + m + '" class="' + (set.chaseMins === m && !set.chaseOwn ? 'on' : '') + '">' + m + ' min</button>'; }).join('') + '<button data-act="chaseMins" data-v="own" class="' + (set.chaseOwn ? 'on' : '') + '">Custom</button></span>' + (set.chaseOwn ? ' <input id="chaseOwn" class="chase-own" inputmode="numeric" value="' + set.chaseMins + '" aria-label="Minutes before a chase" style="width:64px;margin-left:6px"> min' : '') + '</small></div><button class="switch' + (set.autoChase ? ' on' : '') + '" data-act="toggle" data-k="autoChase" aria-label="Auto chase suppliers"></button></div>' +
       '<div class="rowline"><div class="bd"><b>Chase missing WTNs</b><small>' + set.wtnDays + ' days after delivery, then every day</small></div><button class="switch' + (set.autoWtn !== false ? ' on' : '') + '" data-act="toggle" data-k="autoWtn" aria-label="Chase WTNs"></button></div>' +
       '<div class="rowline"><div class="bd"><b>Payment reminders</b><small>1, 7 and 14 days after the due date, with the invoice attached</small></div><button class="switch' + (set.autoPay !== false ? ' on' : '') + '" data-act="toggle" data-k="autoPay" aria-label="Payment reminders"></button></div>' +
       '<div class="rowline"><div class="bd"><b>Quote follow ups</b><small>2 days after sending, in the owner\'s name</small></div><button class="switch' + (set.autoQuote !== false ? ' on' : '') + '" data-act="toggle" data-k="autoQuote" aria-label="Quote follow ups"></button></div></div>' +
@@ -396,12 +396,12 @@
       '<div class="card kpi hero"><small>Margin this month</small><b>' + money(mtd.margin) + '</b><span class="d">' + CS.pct(mtd.margin, mtd.rev) + '% average</span></div>' +
       '<div class="card kpi"><small>Owed to you</small><b>' + money(st.owed) + '</b><span class="d">' + money(st.overdue) + ' overdue</span></div>' +
       '<div class="card kpi"><small>Supplier bills to check</small><b>' + S.bills.filter(function (b) { return b.status === 'query'; }).length + '</b><span class="d">every bill matched to the job</span></div></div>' + X.moneyFound() +
-      '<div class="grid g3" style="margin-bottom:16px"><div class="card pad"><h2>' + ic('trending-up') + 'Sales and margin by month</h2><div class="bars" style="height:170px">' + S.months.map(function (m) { return '<div class="b"><em>' + money(m.margin) + '</em><i style="height:' + Math.round(m.rev / maxR * 100) + '%;background:linear-gradient(to top,var(--brand) ' + CS.pct(m.margin, m.rev) + '%,var(--brand-m) ' + CS.pct(m.margin, m.rev) + '%)"></i><span>' + m.m + (m.mtd ? ' so far' : '') + '</span></div>'; }).join('') + '</div><p class="muted" style="font-size:12px;margin:8px 0 0">Bar is sales, solid part is margin.</p></div>' +
+      '<div class="grid g3" style="margin-bottom:16px"><div class="card pad"><h2>' + ic('trending-up') + 'Sales and margin by month</h2><div class="bars mbars" style="height:170px">' + S.months.map(function (m, mi) { var lastM = mi === S.months.length - 1; return '<div class="b' + (lastM ? ' now' : '') + '"><em>' + (lastM ? money(m.margin) : '') + '</em><i style="height:' + Math.round(m.rev / maxR * 76) + '%;background:linear-gradient(to top,var(--brand) ' + CS.pct(m.margin, m.rev) + '%,var(--brand-m) ' + CS.pct(m.margin, m.rev) + '%)"></i><span>' + m.m + '</span></div>'; }).join('') + '</div><p class="muted" style="font-size:12px;margin:8px 0 0">Bar is sales, solid part is margin. ' + h((S.months[S.months.length - 1] || {}).m || '') + ' is so far, ' + money((S.months[S.months.length - 1] || {}).margin || 0) + ' margin.</p></div>' +
       '<div class="card pad"><h2>' + ic('pound') + 'Margin by service, live jobs</h2><div style="margin-top:8px">' + hb(bySvc) + '</div></div>' +
       '<div class="card pad"><h2>' + ic('warehouse') + 'Margin by supplier, live jobs</h2><div style="margin-top:8px">' + hb(bySup) + '</div></div></div>' +
-      '<div class="card" style="margin-bottom:16px"><div class="hd"><h2>' + ic('receipt') + 'Invoices</h2>' + (notInv.length ? '<button class="btn sm" data-act="raiseAll">' + ic('plus') + 'Invoice ' + notInv.length + ' finished job' + (notInv.length > 1 ? 's' : '') + '</button>' : '') + '<button class="btn sm dark" data-act="xero">' + ic('refresh') + 'Send to Xero</button></div><div class="tw"><table class="t"><thead><tr><th>Invoice</th><th>Customer</th><th class="r">Amount</th><th class="hide-sm">Due</th><th>Status</th><th></th></tr></thead><tbody>' +
+      '<div class="card" style="margin-bottom:16px"><div class="hd"><h2>' + ic('receipt') + 'Invoices</h2>' + (notInv.length ? '<button class="btn sm" data-act="raiseAll">' + ic('plus') + 'Invoice ' + notInv.length + ' finished job' + (notInv.length > 1 ? 's' : '') + '</button>' : '') + (S.settings.xeroOn ? '<span class="tag ok">' + ic('circle-check') + 'Xero connected</span>' : '<button class="btn sm dark" data-act="xero">' + ic('refresh') + 'Connect to Xero</button>') + '</div><div class="tw"><table class="t"><thead><tr><th>Invoice</th><th>Customer</th><th class="r">Amount</th><th class="hide-sm">Due</th><th>Status</th><th></th></tr></thead><tbody>' +
       S.invoices.slice().sort(function (a, b) { return (a.status === 'paid') - (b.status === 'paid') || a.due - b.due; }).map(function (i) { var c = CS.cust(i.cust), late = i.status !== 'paid' && i.due < 0;
-        return '<tr class="click" data-act="openInv" data-id="' + i.id + '"><td><b>' + i.id + '</b><small>' + CS.fmtDay(i.issued) + '</small></td><td>' + h(c.name) + '</td><td class="r num"><b>' + money(i.amount, true) + '</b></td><td class="hide-sm">' + CS.fmtDay(i.due) + '</td><td>' + (i.status === 'paid' ? '<span class="tag ok">Paid</span>' : late ? '<span class="tag bad">' + (-i.due) + ' days late</span>' : '<span class="tag">Due</span>') + '</td>' +
+        return '<tr class="click" data-act="openInv" data-id="' + i.id + '"><td><b>' + i.id + '</b><small>' + CS.fmtDay(i.issued) + '</small></td><td>' + h(c.name) + '</td><td class="r num"><b>' + money(i.amount, true) + '</b></td><td class="hide-sm">' + CS.fmtDay(i.due) + '</td><td>' + (i.status === 'paid' ? '<span class="tag ok">Paid</span>' : late ? '<span class="tag bad">' + (-i.due) + ' days late</span>' : '<span class="tag">Due</span>') + '<small class="xro' + (S.settings.xeroOn || i.xero ? ' on' : '') + '">' + (S.settings.xeroOn || i.xero ? 'In Xero' : 'Not in Xero yet') + '</small></td>' +
           '<td class="r">' + (i.status !== 'paid' ? '<button class="btn sm" data-act="markPaid" data-id="' + i.id + '">' + ic('check') + '<span class="hide-sm">Paid</span></button> ' + (late ? '<button class="btn sm" data-act="remind" data-id="' + i.id + '">' + ic('mail') + '<span class="hide-sm">Remind</span></button>' : '') : '') + '</td></tr>'; }).join('') +
       '</tbody></table></div></div>' +
       '<div class="card"><div class="hd"><h2>' + ic('warehouse') + 'Supplier bills, matched to the job</h2></div><div class="tw"><table class="t"><thead><tr><th>Bill</th><th>Supplier</th><th class="hide-sm">Job</th><th class="r">Agreed</th><th class="r">Billed</th><th>Check</th><th></th></tr></thead><tbody>' +
@@ -738,21 +738,21 @@
       CS.commit(); closeLayer(); toast(n + ' added with a starter skip rate card', 'warehouse');
     },
     supPref: function (el) { var s = CS.sup(el.dataset.id); s.preferred = !s.preferred; CS.commit(); openSup(s.id); toast(s.preferred ? s.name + ' is preferred' : 'Preferred removed', 'star'); },
-    chaseSup: function (el) { CS.chaseSupplier(el.dataset.id); CS.commit(); toast('Chased on WhatsApp. Their reply will land in the inbox.', 'bell'); if ($('.drawer')) openJob(el.dataset.id); },
+    chaseSup: function (el) { var jj = CS.job(el.dataset.id), sp = jj && CS.sup(jj.sup); CS.chaseSupplier(el.dataset.id); CS.commit(); toast('Chased ' + (sp ? h(sp.name) + ' ' : '') + (sp && sp.pref === 'wa' ? 'on WhatsApp' : 'by email') + '. Their reply lands in the inbox and the job turns confirmed.', 'bell'); if ($('.drawer')) openJob(el.dataset.id); },
     chaseWtn: function (el) { CS.chaseWtn(el.dataset.id); CS.commit(); toast('WTN chased for ' + el.dataset.id, 'certificate'); if ($('.drawer')) openJob(el.dataset.id); },
     remind: function (el) { CS.remind(el.dataset.id); CS.commit(); closeLayer(); toast('Reminder emailed for ' + el.dataset.id + ', invoice attached', 'mail'); },
     chaseAllSup: function () { var l = CS.chaseLists().sup; l.forEach(function (x) { CS.chaseSupplier(x.j.id); }); CS.commit(); toast(l.length + ' suppliers chased', 'bell'); },
     chaseAllWtn: function () { var l = CS.chaseLists().wtn; l.forEach(function (j) { CS.chaseWtn(j.id); }); CS.commit(); toast(l.length + ' WTNs chased', 'certificate'); },
     chaseAllPay: function () { var l = CS.chaseLists().pay; l.forEach(function (i) { CS.remind(i.id); }); CS.commit(); toast(l.length + ' payment reminders sent', 'mail'); },
     chaseAllQ: function () { var l = CS.chaseLists().quotes; l.forEach(function (q) { CS.chaseQuote(q.id); }); CS.commit(); toast(l.length + ' quotes followed up', 'file-text'); },
-    chaseMins: function (el) { S.settings.chaseMins = Number(el.dataset.v); CS.commit(); toast('Suppliers get chased after ' + el.dataset.v + ' minutes', 'clock'); },
+    chaseMins: function (el) { if (el.dataset.v === 'own') { S.settings.chaseOwn = true; CS.commit(); setTimeout(function () { var i = $('#chaseOwn'); if (i) { i.focus(); i.select(); } }, 60); return; } S.settings.chaseOwn = false; S.settings.chaseMins = Number(el.dataset.v); CS.commit(); toast('Suppliers get chased after ' + el.dataset.v + ' minutes', 'clock'); },
     markPaid: function (el) {
       var i = CS.inv(el.dataset.id); i.status = 'paid'; i.paidDay = 0; CS.feed(i.id + ' paid', 'pound');
       var rel = CS.releaseHolds(i.cust); CS.commit(); closeLayer();
       toast(i.id + ' marked paid' + (rel ? '. The booking held for ' + h(CS.cust(i.cust).name) + ' is back in your inbox, ready to approve' : ''), 'pound');
     },
     bookAnyway: function (el) { var t = CS.thread(el.dataset.id); t.creditOk = true; t.edits = null; CS.commit(); toast('Credit hold overridden for this job. Booking is ready to approve.', 'alert'); },
-    xero: function () { S.invoices.forEach(function (i) { i.xero = true; }); CS.commit(); toast('Invoices sent to Xero. In the live build they go across on their own as they are raised.', 'refresh'); },
+    xero: function () { S.settings.xeroOn = true; S.invoices.forEach(function (i) { i.xero = true; }); CS.commit(); toast('Connected to Xero. Every invoice is in Xero, and new ones go across as they are raised.', 'refresh'); },
     raiseAll: function () {
       var nj = S.jobs.filter(function (j) { return j.status === 'done' && !S.invoices.some(function (i) { return i.jobs.indexOf(j.id) >= 0; }); });
       var by = {}; nj.forEach(function (j) { (by[j.cust] = by[j.cust] || []).push(j); });
@@ -798,7 +798,7 @@
     if (e.key === 'Escape') { if ($('#layer').innerHTML) closeLayer(); else if ($('#phmodal')) $('#phmodal').remove(); else if (ui.view === 'inbox' && ui.sel) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); A.closeThread(); } closeSide(); }
     if (e.key === 'Enter' && e.target.id === 'tryText') { e.preventDefault(); A.trySend(); }
     if (e.key === 'Enter' && e.target.id === 'lkPc') { e.preventDefault(); A.lookup(); }
-    if (e.key === 'Enter' && e.target.dataset && e.target.dataset.price != null) { e.target.blur(); }
+    if (e.key === 'Enter' && e.target.dataset && (e.target.dataset.price != null || e.target.dataset.pcost != null)) { e.target.blur(); }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('note') && e.target.dataset.act) { e.preventDefault(); A[e.target.dataset.act](e.target); }
   });
   document.addEventListener('input', function (e) {
@@ -810,7 +810,9 @@
   });
   document.addEventListener('change', function (e) {
     var el = e.target;
+    if (el.dataset.pcost != null) { var tc = CS.thread(el.dataset.id); var vc = parseFloat(String(el.value).replace(/[^\d.]/g, '')); if (tc && !isNaN(vc)) { tc.costOverride = tc.costOverride || {}; tc.costOverride[el.dataset.pcost] = vc; tc.edits = null; CS.commit(); toast('Partner cost changed. Margin and the booking updated.', 'pound'); } }
     if (el.dataset.price != null) { var t = CS.thread(el.dataset.id); var v = parseFloat(String(el.value).replace(/[^\d.]/g, '')); if (!isNaN(v)) { t.priceOverride = t.priceOverride || {}; t.priceOverride[el.dataset.price] = v; t.edits = null; CS.commit(); toast('Price changed. Margin and both messages updated.', 'pound'); } }
+    if (el.id === 'chaseOwn') { var cm = parseInt(String(el.value).replace(/[^\d]/g, ''), 10); if (cm > 0) { S.settings.chaseMins = cm; CS.commit(); toast('Suppliers get chased after ' + cm + ' minutes', 'clock'); } }
     if (el.id === 'bdeName') { CS.renameBde(el.value); CS.commit(); toast('Account manager set to ' + h(CS.bde()), 'user'); }
     if (el.id === 'qqSvc' || el.id === 'qqSize' || el.id === 'qqCust') qqCalc();
     if (el.id === 'lkSvc') { ui.lookup = { pc: $('#lkPc').value, svc: el.value, size: 8 }; render(); }
@@ -835,7 +837,10 @@
     arrived.forEach(function (t) {
       ui.newIds[t.id] = true; if (t.id === ui.sel) ui.bubNew = t.id;
       var p = CS.party(t.party);
-      toast('New ' + CS.chName(t.ch) + ' from ' + h(p.name) + (p.sub ? ', ' + h(p.sub) : ''), chIcon(t.ch), { act: 'sel', id: t.id, label: 'Open' });
+      /* a partner confirming says so in the toast itself (run-through 7 Dec, item 10) */
+      var lm = t.msgs && t.msgs[t.msgs.length - 1], cf = t.party.type === 'supplier' && t.scn && t.scn.kind === 'confirm' && lm;
+      if (cf) toast((t.ch === 'email' ? 'Email received from ' : 'WhatsApp from ') + h(p.name) + ': "' + h(String(lm.text || '').replace(/^Hi [^,]+,\s*/, '').replace(/\.?\s*(Thanks|Cheers),?.*$/s, '')) + '". ' + h(t.scn.job || 'The job') + ' is confirmed', 'circle-check', { act: 'sel', id: t.id, label: 'Open' });
+      else toast('New ' + CS.chName(t.ch) + ' from ' + h(p.name) + (p.sub ? ', ' + h(p.sub) : ''), chIcon(t.ch), { act: 'sel', id: t.id, label: 'Open' });
     });
     if (arrived.length) render();
   }

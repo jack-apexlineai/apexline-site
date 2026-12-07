@@ -230,7 +230,8 @@
     var it = itemOf(O), pc = (ordPc() || '').trim(), ranked = pc.length >= 2 ? CS.lookup(pc, it) : [];
     var pick = ranked.filter(function (r) { return r.sup.id === O.sup; })[0] || ranked[0] || null;
     var sell = O.sell != null ? O.sell : (pick ? pick.sell : 0);
-    return { it: it, pc: pc, ranked: ranked, pick: pick, sell: sell, cost: pick ? pick.cost : 0, margin: pick ? sell - pick.cost : 0 };
+    var cost = O.cost != null ? O.cost : (pick ? pick.cost : 0);   /* the partner cost can be typed over too (run-through 7 Dec, item 1) */
+    return { it: it, pc: pc, ranked: ranked, pick: pick, sell: sell, cost: cost, margin: pick ? sell - cost : 0 };
   }
   function days() { var out = [0, 1], d = 1; while (out.length < 5 && d < 14) { d++; var w = CS.dayDate(d).getDay(); if (w !== 0 && w !== 6) out.push(d); } return out; }
   function pk(act, v, on, label) { return '<button type="button" class="pk' + (on ? ' on' : '') + '" data-act="' + act + '" data-v="' + h(v) + '">' + label + '</button>'; }
@@ -268,17 +269,17 @@
     return '<div class="sec"><h3>Supplier</h3></div>' + r.ranked.slice(0, 4).map(function (x, i) {
       return '<button type="button" class="supopt' + (x.sup.id === r.pick.sup.id ? ' on' : '') + '" data-act="ordSup" data-v="' + x.sup.id + '"><span class="nm"><b>' + h(x.sup.name) + (i === 0 ? ' <span class="tag ok">Best pick</span>' : '') + '</b><small>' + x.sup.onTime + '% on time · confirms in ~' + x.sup.resp + ' min</small></span><b class="num">' + money(x.cost) + '</b>' + (x.sup.id === r.pick.sup.id ? ic('circle-check') : '') + '</button>';
     }).join('') + (window.ECOOB ? window.ECOOB.heldNote(r.ranked.held) : '') +
-      '<div class="money" style="margin-top:12px"><div class="ln"><div class="d"><b>' + h(descOf(r.it)) + '</b><small>' + h(r.pick.sup.name) + ' · cost ' + money(r.cost) + '</small></div><span class="c">price</span><input id="ordSell" inputmode="numeric" value="' + r.sell + '" aria-label="Customer price"></div>' +
+      '<div class="money" style="margin-top:12px"><div class="ln"><div class="d"><b>' + h(descOf(r.it)) + '</b><small>' + h(r.pick.sup.name) + ', all prices + VAT</small></div><span class="c">price</span><input id="ordSell" inputmode="numeric" value="' + r.sell + '" aria-label="Customer price"><span class="c">partner</span><input id="ordCost" inputmode="numeric" value="' + r.cost + '" aria-label="Partner cost"></div>' +
       '<div class="tot"><div><small>Customer</small><b class="num">' + money(r.sell) + '</b></div><div><small>Supplier</small><b class="num">' + money(r.cost) + '</b></div><div class="m"><small>Gross profit</small><b class="num">' + money(r.margin) + ' <span style="font-size:12px">' + CS.pct(r.margin, r.sell) + '%</span></b></div></div></div>' +
       (cr && cr.hold && !(c && c.stop) ? '<div class="note" style="margin-top:10px;background:var(--bad-l)">' + ic('alert') + '<span><b>' + h(c.name) + ' are on hold.</b> ' + h(cr.why) + ' You can still place it, it is your call.</span></div>' : '') +
-      '<div class="field" style="margin-top:14px"><label>How they pay</label><div class="chips">' + pk('ordPay', 'account', O.pay === 'account', 'On account') + pk('ordPay', 'link', O.pay === 'link', 'Send a payment link') + pk('ordPay', 'card', O.pay === 'card', 'Take card now') + '</div></div>' +
+      '<div class="field" style="margin-top:14px"><label>How they pay</label><div class="chips">' + pk('ordPay', 'card', O.pay === 'card', 'Card now') + pk('ordPay', 'link', O.pay === 'link', 'Send invoice') + pk('ordPay', 'account', O.pay === 'account', 'On account') + '</div></div>' +
       (O.pay === 'account' ? '<div class="field" id="ordInvWhen"><label>When to invoice</label><div class="chips">' + pk('ordInv', 'now', !later, 'Invoice now') + pk('ordInv', 'later', later, 'Invoice when the job is complete') + '</div></div>' : '') +
       '<p class="xwsendby" id="ordSendBy">' + ic('mail') + '<span>' + (c && !c.email ? (later ? 'Confirmation goes on WhatsApp to their mobile. The invoice follows when the job is complete.' : 'Confirmation and invoice go on WhatsApp to their mobile') : later ? 'Confirmation goes by email to ' + h((c && c.email) || 'the customer') + '. The invoice follows by email when the job is complete.' : 'Confirmation and invoice go by email to ' + h((c && c.email) || 'the customer')) + '</span></p>' +
       (later ? '<div class="note" id="ordInvNote">' + ic('sparkles') + '<span>One tap books it with ' + h(r.pick.sup.name) + ' and sends ' + h(first(O.cname || (c ? c.first : 'the customer'))) + ' the order confirmation. No invoice yet. It is raised when the job is marked complete.</span></div>' : '') +
       (later ? '' : '<div class="note">' + ic('sparkles') + '<span>One tap books it with ' + h(r.pick.sup.name) + ', raises the invoice, and sends ' + h(first(O.cname || (c ? c.first : 'the customer'))) + ' the order confirmation' + (O.pay === 'account' ? ' and the invoice.' : O.pay === 'link' ? ' and the invoice with a pay by card link.' : '. The card is taken first.') + '</span></div>');
   }
   /* on account only: hold the invoice back until the job is marked complete */
-  function invLaterOn() { return O.pay === 'account' && O.inv === 'later'; }
+  function invLaterOn() { return O.pay === 'account' && O.inv !== 'now'; }   /* on account the invoice goes after the job (run-through 7 Dec, item 3) */
   /* raise the invoice that was held back. Same shape as the one place() makes. */
   function raiseLater(j) {
     if (!j || !j.invLater) return null;
@@ -325,22 +326,23 @@
     CS.jobLog(j, 'Invoiced on ' + inv + (paid ? ', paid by card' : ''));
     }
     var site = CS.jobSite(j), when = CS.fmtDayLong(O.day) + (j.eta ? ', ' + j.eta : '');
-    var ts = CS.threadFor({ type: 'supplier', id: su.id }, su.pref === 'email' ? 'email' : 'wa');
+    var sch = su.pref === 'wa' ? 'wa' : 'email', ts = CS.threadFor({ type: 'supplier', id: su.id }, sch); if (sch === 'email') ts.subject = 'Booking ' + id;
     CS.addMsg(ts, 'out', 'Hi ' + su.contact + ', can you do ' + CS.itemText(it) + ' at ' + (j.addr ? j.addr + ', ' : '') + site.pc + ', ' + when + ' please. Site contact ' + j.contact.name + ' ' + (j.contact.phone || '') + '.' + (j.note ? ' ' + j.note + '.' : '') + ' Ref ' + id + '. Thanks, ' + CS.sig() + ' (Eco-Cycle)', { by: 'Ben' });
-    CS.schedule(6 + Math.random() * 2, { type: 'supReply', sup: su.id, job: id, text: 'Yes no problem, ' + CS.dayPhrase(O.day).replace(/^on /, '') + (j.eta ? ' ' + j.eta : ' AM') + ' for ' + id });
+    /* the partner answers when chased: the job sits under Supplier not confirmed until then (run-through 7 Dec, item 10) */
     /* the confirmation is always its own email, the standard template, never a reply in the customer's conversation */
-    var ch = c.email ? 'email' : 'wa', tc = CS.newThread({ type: 'customer', id: c.id }, ch, 'Order confirmation ' + id);   /* no email taken: it goes to their mobile on WhatsApp (Master Chat 7 Dec) */
+    var ch = c.pref === 'wa' || !c.email ? 'wa' : 'email', tc = CS.newThread({ type: 'customer', id: c.id }, ch, 'Order confirmation ' + id);   /* no email taken: it goes to their mobile on WhatsApp (Master Chat 7 Dec) */
     var body = 'Hi ' + c.first + ',\n\nYour order is booked.\n\nOrder: ' + id + '\nWhat: ' + CS.cap1(CS.itemText(it)) + '\nSite: ' + (j.addr ? j.addr + ', ' : (site.name && site.name !== site.pc ? site.name + ', ' : '')) + site.pc + '\nDate: ' + CS.cap1(when) + (j.eta ? ', ' + j.eta : '') + '\nPrice: ' + money(r.sell) + ' + VAT (' + money(r.sell * 1.2) + ' with VAT)' + (j.roro ? ', ' + CS.roroWords(j.roro, it.qty || 1) : '') + (j.po ? '\nYour PO: ' + j.po : '') + '\n\n';
-    if (later) CS.addMsg(tc, 'out', body + 'Your order confirmation is attached. The invoice follows once the job is complete.\n\nThanks,\n' + CS.sig() + '\nEco-Cycle Waste Management',
+    if (ch === 'wa') CS.addMsg(tc, 'out', 'Hi ' + c.first + ', yes all booked: ' + CS.itemText(it) + ', ' + when + '. Ref ' + id + '. Cheers, ' + CS.sig(), { by: CS.sig() });
+    else if (later) CS.addMsg(tc, 'out', body + 'Your order confirmation is attached. The invoice follows once the job is complete.\n\nThanks,\n' + CS.sig() + '\nEco-Cycle Waste Management',
       { by: 'Ben', conf: id, att: [{ n: 'Order-confirmation-' + id + '.pdf', t: 'order', job: id }] });
     else CS.addMsg(tc, 'out', body + 'Your order confirmation and invoice ' + inv + ' are attached' + (O.pay === 'link' ? '. You can pay by card with the link on the invoice.' : paid ? '. Paid by card, thank you. Your receipt is attached.' : ', on your account.') + '\n\nThanks,\n' + CS.sig() + '\nEco-Cycle Waste Management',
       { by: 'Ben', conf: id, att: [{ n: 'Order-confirmation-' + id + '.pdf', t: 'order', job: id }, { n: inv + '.pdf', t: 'inv', job: inv }] });
     tc.done = true; tc.unread = false;
     CS.feed('Order ' + id + ' placed for ' + c.name + ', ' + money(r.sell), 'truck'); CS.saved(12); CS.commit();
     H.ui.flash = id;
-    var steps = ['Job ' + id + ' created: ' + descOf(it) + ', ' + CS.fmtDay(O.day), 'Booking sent to ' + su.name + ' on WhatsApp, chased until they confirm',
-      'Invoice ' + inv + ' raised for ' + money(r.sell) + ' + VAT' + (paid ? ' and marked paid by card' : O.pay === 'link' ? ' with a pay by card link' : ', on their account'), 'Order confirmation and invoice sent to ' + c.first + ' by ' + (ch === 'email' ? 'email' : 'WhatsApp')];
-    if (later) steps.splice(2, 2, 'Order confirmation sent to ' + c.first + ' by ' + (ch === 'email' ? 'email' : 'WhatsApp'), 'No invoice yet. It is raised when ' + id + ' is marked complete on Live jobs');
+    var who = c.first || c.name, sendWord = sch === 'email' ? 'by email' : 'on WhatsApp';
+    var steps = ['Job sent to ' + su.name + ' ' + sendWord + '. If they don\'t confirm, it shows in Chasing', later ? 'On ' + who + '\'s account. The invoice goes to them after the job' : paid ? 'Paid by card, ' + money(r.sell) + ' + VAT. Receipt emailed to ' + who : 'Invoice ' + inv + ' raised for ' + money(r.sell) + ' + VAT and sent to ' + who + (ch === 'email' ? ' by email' : '')];
+    steps.push(ch === 'email' ? 'Order confirmation emailed to ' + who : who + ' has a short \'all booked\' on WhatsApp, nothing attached');
     H.modal('Order placed', '<div class="donecard" style="margin:0"><h3>' + ic('circle-check') + id + ' is booked</h3>' + steps.map(function (x, i) { return '<div class="st" style="animation-delay:' + (i * 0.22) + 's">' + ic('check') + '<span>' + h(x) + '</span></div>'; }).join('') +
       '<div class="saved">About 12 minutes of typing and copying, done in one tap.</div></div>',
       '<button class="btn" data-act="ordView" data-id="' + id + '">' + ic('file-text') + 'Order confirmation</button>' + (later ? '' : '<button class="btn" data-act="openInv" data-id="' + inv + '">' + ic('receipt') + 'Invoice</button>') + '<button class="btn" data-act="openJob" data-id="' + id + '">' + ic('truck') + 'Open the job</button><span class="sp"></span><button class="btn pri" data-act="close">Done</button>');
@@ -375,9 +377,9 @@
     }
     o += step(sPrice, 'Input the price',
       '<div class="money">' + A.lines.map(function (l, i) { var su = l.sup && CS.sup(l.sup);
-        return '<div class="ln"><div class="d"><b>' + h(l.desc) + '</b><small>' + (su ? h(su.name) + ' · cost ' + money(l.cost) : 'Cost ' + money(l.cost)) + '</small></div><span class="c">price</span><input id="price-' + t.id + '-' + i + '" data-price="' + i + '" data-id="' + t.id + '" inputmode="numeric" value="' + l.sell + '" aria-label="Customer price"></div>'; }).join('') +
+        return '<div class="ln"><div class="d"><b>' + h(l.desc) + '</b><small>' + (su ? h(su.name) + ' · cost ' + money(l.cost) : 'Cost ' + money(l.cost)) + '</small></div><span class="c">partner</span><input id="pcost-' + t.id + '-' + i + '" data-pcost="' + i + '" data-id="' + t.id + '" inputmode="numeric" value="' + l.cost + '" aria-label="Partner cost"><span class="c">price</span><input id="price-' + t.id + '-' + i + '" data-price="' + i + '" data-id="' + t.id + '" inputmode="numeric" value="' + l.sell + '" aria-label="Customer price"></div>'; }).join('') +
       '<div class="tot"><div><small>Customer</small><b class="num">' + money(A.sell) + '</b></div><div><small>Supplier</small><b class="num">' + money(A.cost) + '</b></div><div class="m"><small>Margin</small><b class="num">' + money(A.margin) + ' <span style="font-size:12px">' + CS.pct(A.margin, A.sell) + '%</span></b></div></div></div>' +
-      supHtml + '<div class="row gbtns"><button class="btn ok" data-act="gPrice" data-id="' + t.id + '">' + ic('check') + 'Price is right</button></div><small>Prices come from your price book. Type over any of them and the margin and the reply follow.</small>',
+      supHtml + '<div class="row gbtns"><button class="btn ok" data-act="gPrice" data-id="' + t.id + '">' + ic('check') + 'Price is right</button></div><small>All prices + VAT, from your price book. Type over the price or the partner cost and the margin and both messages follow.</small>',
       money(A.sell) + ' + VAT, ' + money(A.margin) + ' margin (' + CS.pct(A.margin, A.sell) + '%).');
     var sendBody = '';
     A.drafts.forEach(function (d, i) {
@@ -489,7 +491,7 @@
   function hbBlock(su) {
     var x = hb(su), ds = docs(su), rows = rateRows(su);
     return '<div class="hbk" id="hbk"><div class="sec"><h3>Contacts</h3></div>' +
-      '<div class="rowline"><div class="bd"><b>' + h(su.contact) + ', bookings</b><small>' + h(su.phone) + ' · ' + h(x.opsEmail) + '</small><small>' + (su.pref === 'email' ? 'Prefers email. Purchase orders go to ' + h(x.opsEmail) : 'Prefers WhatsApp') + '</small></div>' +
+      '<div class="rowline"><div class="bd"><b>' + h(su.contact) + ', bookings</b><small>' + h(su.phone) + ' · ' + h(x.opsEmail) + '</small><small>' + (su.pref === 'wa' ? 'Prefers WhatsApp' + (su.prefTo ? ', ' + h(su.prefTo) : '') : 'Prefers email. Bookings go to ' + h(su.prefTo || x.opsEmail)) + '</small></div>' +
         (su.pref === 'email' ? '<button class="btn sm pri" data-act="msgParty" data-ch="email" data-type="supplier" data-id="' + su.id + '">' + ic('mail') + 'Email</button><button class="btn sm" data-act="msgParty" data-ch="wa" data-type="supplier" data-id="' + su.id + '">' + ic('whatsapp') + 'WhatsApp</button>'
           : '<button class="btn sm pri" data-act="msgParty" data-ch="wa" data-type="supplier" data-id="' + su.id + '">' + ic('whatsapp') + 'WhatsApp</button><button class="btn sm" data-act="msgParty" data-ch="email" data-type="supplier" data-id="' + su.id + '">' + ic('mail') + 'Email</button>') + '</div>' +
       '<div class="rowline"><div class="bd"><b>' + h(x.acc) + ', accounts team</b><small>' + h(x.accPhone) + ' · ' + h(x.accEmail) + ' · pays on ' + h(x.terms) + '</small></div></div>' +
@@ -595,7 +597,7 @@
     var s = S(), t = s.threads.filter(function (x) { return x.party.type === 'customer' && x.party.id === 'c7' && !x.done && CS.needsYou(x); })[0];
     if (!t) {
       var i = -1; s.live.forEach(function (L, k) { if (k >= (s.liveIdx || 0) && L.party && L.party.id === 'c7') i = k; });
-      var L = i >= 0 ? s.live.splice(i, 1)[0] : { party: { type: 'customer', id: 'c7' }, ch: 'email', subject: 'Grab for the Formby site', text: 'Hi Ben,\n\nCan we get a grab lorry to take clean soil from the Formby site L37 on Monday? How much would that be?\n\nThanks, Holly' };
+      var L = i >= 0 ? s.live.splice(i, 1)[0] : { party: { type: 'customer', id: 'c7' }, ch: 'email', subject: 'Grab for the Formby site', text: 'Hi ' + CS.sig() + ',\n\nCan we get a grab lorry to take clean soil from the Formby site L37 on Monday? How much would that be?\n\nThanks, Holly' };
       t = CS.incoming(L); t.fresh = false; CS.commit();
     }
     return t.id;
@@ -626,13 +628,13 @@
     A.skCollect = function (el) { var j = CS.job(el.dataset.id), su = CS.sup(j.sup); j.status = 'collection'; j.colDay = CS.wd(1); CS.jobLog(j, 'Collection booked for ' + CS.fmtDay(j.colDay)); var t = CS.threadFor({ type: 'supplier', id: su.id }, 'wa'); CS.addMsg(t, 'out', 'Hi ' + su.contact + ', please collect ' + j.id + ' at ' + CS.jobSite(j).pc + ' ' + CS.dayPhrase(j.colDay) + '. Thanks, ' + CS.sig() + ' (Eco-Cycle)', { by: 'Ben' }); CS.saved(4); CS.commit(); H.toast('Collection booked with ' + h(su.name) + ' for ' + CS.fmtDay(j.colDay), 'archive'); };
 
     A.newOrder = function (el) { H.A.closeSide(); freshOrder(el && el.dataset && el.dataset.cust ? { cust: el.dataset.cust, cname: CS.cust(el.dataset.cust).contact, cphone: CS.cust(el.dataset.cust).phone } : null); ordDraw(); };
-    A.ordSvc = function (el) { O.svc = el.dataset.v; O.qty = ''; O.sup = null; O.sell = null; ordDraw(); };
-    A.ordProd = function (el) { O.prod = el.dataset.v; O.sup = null; O.sell = null; ordDraw(); };
-    A.ordAform = function (el) { O.aform = el.dataset.v; O.qty = ''; O.sup = null; O.sell = null; ordDraw(); };
-    A.ordMix = function (el) { O.mix = el.dataset.v; O.sup = null; O.sell = null; ordDraw(); };
-    A.ordCtype = function (el) { O.ctype = el.dataset.v; O.sup = null; O.sell = null; ordDraw(); };
-    A.ordPump = function () { O.pump = !O.pump; O.sup = null; O.sell = null; ordDraw(); };
-    A.ordSize = function (el) { O.size = Number(el.dataset.v); O.sup = null; O.sell = null; ordDraw(); };
+    A.ordSvc = function (el) { O.svc = el.dataset.v; O.qty = ''; O.sup = null; O.sell = null; O.cost = null; ordDraw(); };
+    A.ordProd = function (el) { O.prod = el.dataset.v; O.sup = null; O.sell = null; O.cost = null; ordDraw(); };
+    A.ordAform = function (el) { O.aform = el.dataset.v; O.qty = ''; O.sup = null; O.sell = null; O.cost = null; ordDraw(); };
+    A.ordMix = function (el) { O.mix = el.dataset.v; O.sup = null; O.sell = null; O.cost = null; ordDraw(); };
+    A.ordCtype = function (el) { O.ctype = el.dataset.v; O.sup = null; O.sell = null; O.cost = null; ordDraw(); };
+    A.ordPump = function () { O.pump = !O.pump; O.sup = null; O.sell = null; O.cost = null; ordDraw(); };
+    A.ordSize = function (el) { O.size = Number(el.dataset.v); O.sup = null; O.sell = null; O.cost = null; ordDraw(); };
     A.ordDay = function (el) { O.day = Number(el.dataset.v); ordDraw(); };
     A.ordTime = function (el) {
       if (el.dataset.v === '__custom') { O.timeC = O.timeC || true; O.time = typeof O.timeC === 'string' ? O.timeC : 'Any time'; ordDraw(); var f = q('#ordTimeC'); if (f) f.focus(); return; }
@@ -642,7 +644,7 @@
       if (el.dataset.v === '__other') { if (!O.matO) { O.matO = true; O.mat = ''; } ordDraw(); var f = q('#ordMatO'); if (f) f.focus(); return; }
       O.matO = false; O.mat = O.mat === el.dataset.v ? '' : el.dataset.v; ordDraw();
     };
-    A.ordSup = function (el) { O.sup = el.dataset.v; O.sell = null; ordRes(); };
+    A.ordSup = function (el) { O.sup = el.dataset.v; O.sell = null; O.cost = null; ordRes(); };
     A.ordPay = function (el) { O.pay = el.dataset.v; ordRes(); };
     A.ordInv = function (el) { O.inv = el.dataset.v === 'later' ? 'later' : 'now'; ordRes(); };
     A.ordSend = function () { O.send = 'email'; ordRes(); };
@@ -756,22 +758,23 @@
         if (el.id === 'ordHouse') O.house = el.value;
         if (el.id === 'ordEmail') O.email = el.value;
         if (el.id === 'ordTown') O.town = el.value;
-        if (el.id === 'ordPc') { O.pc = el.value; O.sup = null; O.sell = null; ordRes(); pcLook(); }
+        if (el.id === 'ordPc') { O.pc = el.value; O.sup = null; O.sell = null; O.cost = null; ordRes(); pcLook(); }
         if (el.id === 'ordCn') O.cname = el.value;
         if (el.id === 'ordCp') O.cphone = el.value;
         if (el.id === 'ordNote') O.note = el.value;
         if (el.id === 'ordPo') O.po = el.value;
         if (el.id === 'ordMatO') { O.mat = el.value; }
         if (el.id === 'ordTimeC') { O.timeC = el.value || true; O.time = el.value.trim() || 'Any time'; }
-        if (el.id === 'ordQty') { O.qty = el.value; O.sell = null; ordRes(); }
+        if (el.id === 'ordQty') { O.qty = el.value; O.sell = null; O.cost = null; ordRes(); }
       }
     });
     document.addEventListener('change', function (e) {
       var el = e.target;
-      if (el.id === 'ordCust') { O.cust = el.value; O.sup = null; O.sell = null; O.stopOk = false; var c = ordCust(); O.site = c ? 0 : 'other'; if (c) { O.cname = c.contact; O.cphone = c.phone; O.pay = /card/i.test(c.terms) ? 'card' : 'account'; } else { O.cname = ''; O.cphone = ''; O.pay = 'card'; } ordDraw(); }
-      if (el.id === 'ordSite') { O.site = el.value === 'other' ? 'other' : Number(el.value); O.sup = null; O.sell = null; ordDraw(); }
+      if (el.id === 'ordCust') { O.cust = el.value; O.sup = null; O.sell = null; O.cost = null; O.stopOk = false; var c = ordCust(); O.site = c ? 0 : 'other'; if (c) { O.cname = c.contact; O.cphone = c.phone; O.pay = /card/i.test(c.terms) ? 'card' : 'account'; } else { O.cname = ''; O.cphone = ''; O.pay = 'card'; } ordDraw(); }
+      if (el.id === 'ordSite') { O.site = el.value === 'other' ? 'other' : Number(el.value); O.sup = null; O.sell = null; O.cost = null; ordDraw(); }
       if (el.id === 'ordDate' && O && document.querySelector('#layer #ordL')) { var off = offOf(el.value); if (off != null && off >= 0 && off <= 730) { O.day = off; ordDraw(); } }
       if (el.id === 'ordSell') { var v = parseFloat(String(el.value).replace(/[^\d.]/g, '')); if (!isNaN(v)) { O.sell = v; ordRes(); } }
+      if (el.id === 'ordCost') { var vc = parseFloat(String(el.value).replace(/[^\d.]/g, '')); if (!isNaN(vc)) { O.cost = vc; ordRes(); } }
       if (el.id === 'hbHire') { CS.sup(el.dataset.id).hireDays = Number(el.value); CS.commit(); H.toast('Hire period saved. Skips on site follows it.', 'check'); }
       if (el.id === 'hbFuel') { var f = parseFloat(el.value); if (!isNaN(f) && f >= 0) { hb(CS.sup(el.dataset.id)).fuel = f; CS.commit(); H.toast('Fuel surcharge saved.', 'check'); } }
       if (el.id === 'hbFile') A.hbPriceSample(el);

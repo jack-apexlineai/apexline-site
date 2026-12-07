@@ -39,7 +39,7 @@
     var got = done.reduce(function (a, l) { return a + l.recharge; }, 0);
     var rows = open.map(function (l) {
       var j = CS.job(l.job), c = CS.cust(j.cust);
-      return '<div class="rowline leak"><span class="tag amber">' + h(l.type) + '</span><div class="bd"><b>' + h(c.name) + ' · <a class="link" data-act="openJob" data-id="' + j.id + '">' + j.id + '</a></b><small>' + h(l.note) + '</small></div>' +
+      return '<div class="rowline leak"><span class="tag amber">' + h(l.type) + '</span><div class="bd' + (l.bill ? '' : ' click') + '"' + (l.bill ? '' : ' data-act="recharge" data-id="' + l.id + '" role="button" tabindex="0" title="Open to set the charge"') + '><b>' + h(c.name) + ' · <a class="link" data-act="openJob" data-id="' + j.id + '">' + j.id + '</a></b><small>' + h(l.note) + '</small></div>' +
         '<span class="lk num"><small>cost you</small>' + money(l.cost) + '</span>' +
         (l.bill ? '<button class="btn sm pri" data-act="leakSort" data-id="' + l.bill + '">' + ic('sparkles') + 'Sort it</button>'
           : '<button class="btn sm pri" data-act="recharge" data-id="' + l.id + '">Recharge ' + money(l.recharge) + '</button><button class="btn sm ghost hide-sm" data-act="absorb" data-id="' + l.id + '">Absorb</button>') + '</div>';
@@ -186,7 +186,23 @@
     };
     A.skipNudge = function (el) { var j = CS.job(el.dataset.id), c = CS.cust(j.cust); CS.nudge(j.id); CS.commit(); H.toast('Asked ' + h(c.first) + ' on WhatsApp. The answer lands in the inbox.', 'whatsapp'); };
     A.nudgeAll = function () { var l = CS.nudges(); l.forEach(function (x, i) { CS.nudge(x.j.id); }); CS.commit(); H.toast(l.length + ' customers asked: swap or collect?', 'whatsapp'); };
-    A.recharge = function (el) { var l = S().leaks.filter(function (x) { return x.id === el.dataset.id; })[0]; var inv = CS.recharge(l.id); CS.commit(); H.toast(h(l.type) + ' recharged: ' + money(l.recharge) + ' added to ' + inv + ' and the customer told why', 'pound'); };
+    /* Recharge opens first, so the charge-out price can be changed before it goes on the invoice (run-through 7 Dec, item 17) */
+    A.recharge = function (el) {
+      var l = S().leaks.filter(function (x) { return x.id === el.dataset.id; })[0]; if (!l) return; var j = CS.job(l.job), c = j ? CS.cust(j.cust) : null;
+      H.modal('Recharge ' + h(l.type.toLowerCase()),
+        '<p style="margin:0 0 12px;font-size:13.5px">' + h(c ? c.name : '') + ' · ' + h(l.job) + '. ' + h(l.note) + '</p>' +
+        '<div class="grid g2"><div class="field"><label>It cost you, + VAT</label><input value="' + money(l.cost) + '" disabled></div><div class="field"><label for="rcAmt">Charge them, + VAT</label><input id="rcAmt" inputmode="numeric" value="' + Math.round(l.recharge) + '" autocomplete="off"></div></div>' +
+        '<p class="muted" style="margin:4px 0 0;font-size:12.5px">It goes on their next invoice with a line saying why.</p>',
+        '<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="rechargeGo" data-id="' + l.id + '">' + ic('check') + 'Recharge it</button>');
+      setTimeout(function () { var i = document.getElementById('rcAmt'); if (i) { i.focus(); i.select(); } }, 60);
+    };
+    A.rechargeGo = function (el) {
+      var l = S().leaks.filter(function (x) { return x.id === el.dataset.id; })[0]; if (!l) return;
+      var i = document.getElementById('rcAmt'), v = i ? parseFloat(String(i.value).replace(/[^\d.]/g, '')) : l.recharge;
+      if (!(v > 0)) { if (i) i.focus(); return; }
+      l.recharge = Math.round(v * 100) / 100; var inv = CS.recharge(l.id); CS.commit(); H.closeLayer();
+      H.toast(h(l.type) + ' recharged: ' + money(l.recharge) + ' + VAT added to ' + inv + ' and the customer told why', 'pound');
+    };
     A.absorb = function (el) { CS.absorb(el.dataset.id); CS.commit(); H.toast('Written off against the job, so the margin on it is the true one', 'check'); };
     A.rechargeAll = function () {
       var l = CS.openLeaks().filter(function (x) { return !x.bill; }), tot = 0; l.forEach(function (x) { tot += x.recharge; CS.recharge(x.id); }); CS.commit();

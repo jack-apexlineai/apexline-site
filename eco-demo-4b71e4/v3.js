@@ -387,9 +387,7 @@
     var small = -1; lines.forEach(function (l, i) { if (small < 0 && l.size <= 8 && i > 0) small = i; });
     if (small < 0) small = 1;
     var idx = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(function (i) { return i !== small && i < lines.length; });
-    flag(small, 'Wrong size', 60, 'Charged as a 12 yard. You booked ' + (lines[small] ? lines[small].desc.toLowerCase().replace(/^(\d+)/, 'a $1').replace('a 8', 'an 8') : 'an 8 yard skip') + ', and the waste transfer note says the same.');
-    flag(idx[1], 'Extra hire', 25, 'A week of extra hire charged. It was collected on day 12, inside ' + first(su.name) + '\'s ' + X2.weeks(su.hireDays || 14) + ' hire period.');
-    flag(idx[3], 'Overweight, no ticket', 45, 'Overweight charge with no weighbridge ticket sent. The waste transfer note on file is inside the weight limit.');
+    /* run-through 7 Dec, item 20: the statement shows two errors only, charged twice and above the price sheet */
     if (lines[idx[5]]) flag(idx[5], 'Above the price sheet', 15, 'Charged ' + money(lines[idx[5]].booked + 15) + '. The price sheet you agreed with them says ' + money(lines[idx[5]].booked) + '.');
     var dup = lines.filter(function (l) { return !l.type && l.size === 8; })[0] || lines[idx[2]], di = lines.indexOf(dup); if (dup) lines.splice(di + 1, 0, { ref: dup.ref, off: dup.off, desc: dup.desc, size: dup.size, booked: 0, billed: dup.booked, type: 'Charged twice', why: 'This job is on the statement twice. It was one delivery.', over: dup.booked, st: 'open' });
     return { sup: sid, ref: 'ST-' + (4100 + X2.hash(sid) % 800), lines: lines, status: 'checked', at: Date.now() };

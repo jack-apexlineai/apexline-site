@@ -4,7 +4,10 @@
   var params = new URLSearchParams(location.search);
   if (params.get('embed')) document.body.classList.add('embed');
   var S = CS.load();
-  var ui = { tab: 'home', thread: null, done: {}, reading: {} };
+  var ui = { tab: /^(home|inbox|jobs|money|report)$/.test(params.get('tab') || '') ? params.get('tab') : 'home', thread: null, done: {}, reading: {}, per: ssGet('eco-pper') === 'week' ? 'week' : 'month', chat: chatLoad(), pend: false };
+  function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+  function ssSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+  function chatLoad() { try { var c = JSON.parse(ssGet('eco-pchat') || 'null'); return Array.isArray(c) ? c.filter(function (m) { return m && m.who !== 'wait'; }) : []; } catch (e) { return []; } }
 
   function $(s) { return document.querySelector(s); }
   function needsYou(t) { return CS.needsYou(t); }
@@ -21,7 +24,8 @@
     $('#pthemeBtn').innerHTML = ic(S.settings.theme === 'dark' ? 'sun' : 'moon');
     $('#plive').className = 'livepill' + (S.settings.live ? '' : ' off'); $('#plive').innerHTML = '<i></i>' + (S.settings.live ? 'Live' : 'Paused');
     var st = CS.stats();
-    var tabs = [['home', 'Home', 'home'], ['inbox', 'Inbox', 'inbox'], ['jobs', 'Jobs', 'truck'], ['money', 'Money', 'pound']];
+    $('#paskBtn').innerHTML = ic('sparkles') + '<span>Ask</span>';
+    var tabs = [['home', 'Home', 'home'], ['inbox', 'Inbox', 'inbox'], ['jobs', 'Jobs', 'truck'], ['money', 'Money', 'pound'], ['report', 'Report', 'trending-up']];
     $('#ptabs').innerHTML = tabs.map(function (t) { return '<button data-act="tab" data-v="' + t[0] + '" class="' + (ui.tab === t[0] && !ui.thread ? 'on' : '') + '">' + ic(t[2]) + t[1] + (t[0] === 'inbox' && st.needs ? '<span class="cnt">' + st.needs + '</span>' : '') + '</button>'; }).join('');
     var ae = document.activeElement, aeId = ae && ae.id;
     $('#pview').innerHTML = ui.thread ? threadView(CS.thread(ui.thread)) : (V[ui.tab] || V.home)();
@@ -37,8 +41,10 @@
   function shortApprove(A) { return { hold: 'Ask for payment', book: 'Approve booking', quote: 'Send quote', ask: 'Send reply', exchange: 'Book exchange', collect: 'Book collection', wtn: 'File WTN', paid: 'Mark paid', pack: 'Send WTNs', bill: 'Approve and recharge', confirm: 'Confirm to customer', reschedule: 'Move and tell both' }[A.kind] || 'Mark done'; }
 
   var V = {};
+  /* gross profit this month: the same figure as Ben's Home and the report below, once the order history is loaded */
+  function monthGp() { var f = null; try { f = window.ECOV3 && window.ECOV3.forecast && window.ECOV3.forecast(); } catch (e) { f = null; } return f ? { margin: f.cur.s.margin } : S.months[S.months.length - 1]; }
   V.home = function () {
-    var st = CS.stats(), mtd = S.months[S.months.length - 1], needs = sorted().filter(needsYou);
+    var st = CS.stats(), mtd = monthGp(), needs = sorted().filter(needsYou);
     return '<div class="phello"><h2>' + greeting() + ', Ben</h2><p>' + (needs.length ? needs.length + ' need you. Each one is ready to approve.' : 'Nothing needs you. Inbox clear.') + '</p></div>' +
       '<div class="ptiles"><button class="ptile" data-act="tab" data-v="inbox"><small>Needs you</small><b>' + st.needs + '</b></button><button class="ptile" data-act="tab" data-v="jobs"><small>Jobs today</small><b>' + st.today + '</b></button><button class="ptile hero" data-act="tab" data-v="money"><small>Margin, month</small><b>£' + (mtd.margin / 1000).toFixed(1) + 'k</b></button></div>' +
       '<div class="psec">' + ic('sparkles') + 'Ready for you</div>' + (needs.length ? needs.slice(0, 5).map(card).join('') : '<div class="acard"><div class="empty">' + ic('circle-check') + 'All done. Enjoy the brew.</div></div>') +
@@ -59,11 +65,217 @@
       '<div class="psec">' + ic('truck') + 'Today and tomorrow</div><div class="plist">' + (soon.map(function (j) { return row(j); }).join('') || '<div class="empty">Nothing booked.</div>') + '</div>';
   };
   V.money = function () {
-    var st = CS.stats(), mtd = S.months[S.months.length - 1];
+    var st = CS.stats(), mtd = monthGp();
     var late = S.invoices.filter(function (i) { return i.status !== 'paid' && i.due < 0; });
     return '<div class="ptiles" style="grid-template-columns:1fr 1fr"><div class="ptile hero"><small>Margin this month</small><b>' + money(mtd.margin) + '</b></div><div class="ptile"><small>Owed to you</small><b>' + money(st.owed) + '</b></div></div>' +
       '<div class="psec">' + ic('alert') + 'Late payers</div><div class="plist">' + (late.map(function (i) { var c = CS.cust(i.cust); return '<div class="pjob"><span class="bd"><b>' + h(c.name) + ', ' + money(i.amount, true) + '</b><small>' + i.id + ' · ' + (-i.due) + ' days late' + (i.reminded ? ' · reminded' : '') + '</small></span><button class="btn sm" data-act="remind" data-id="' + i.id + '">' + ic('mail') + 'Remind</button></div>'; }).join('') || '<div class="empty">' + ic('circle-check') + 'Nobody is late.</div>') + '</div>';
   };
+  /* ---------- the weekly report ----------
+     The same sums as Ben's Home in the office (x-md.js figures, v3.js forecast), so the phone and the office always agree.
+     desk.js and v3.js are loaded in phone.html for this: desk.js sets prices the way the office does, v3.js holds every past order. */
+  function gbp(n) { var v = Math.round(n); return (v < 0 ? '-£' : '£') + Math.abs(v).toLocaleString('en-GB'); }
+  function gbpK(n) { return Math.abs(n) >= 1000 ? '£' + (Math.round(n / 100) / 10).toLocaleString('en-GB') + 'k' : gbp(n); }
+  function pctOf(a, b) { return b ? Math.round(a / b * 1000) / 10 : 0; }
+  function sumOf(l) { return l.reduce(function (a, o) { a.rev += o.sell; a.m += o.sell - o.cost; a.n++; return a; }, { rev: 0, m: 0, n: 0 }); }
+  function figs() {
+    var V3 = window.ECOV3; if (!(V3 && V3.forecast && V3.all)) return null;
+    var D = CS.S, f = V3.forecast(), cur = f.cur, prev = f.prev, all = V3.all();
+    var target = Math.round((prev ? prev.s.rev : cur.s.rev) * 1.02 / 5000) * 5000;
+    /* customers: gross profit over the last 90 days, best first */
+    var c90 = {}; all.forEach(function (o) { if (o.off > 0 || o.off < -90) return; var r = c90[o.cust] = c90[o.cust] || { rev: 0, m: 0, n: 0 }; r.rev += o.sell; r.m += o.sell - o.cost; r.n++; });
+    var cl = Object.keys(c90).map(function (id) { var r = c90[id]; r.id = id; r.c = CS.cust(id); return r; }).filter(function (r) { return r.c; }).sort(function (p, q) { return q.m - p.m; });
+    /* money owed and overdue, by customer */
+    var unpaid = D.invoices.filter(function (i) { return i.status !== 'paid'; }), owed = unpaid.reduce(function (a, i) { return a + i.amount; }, 0), overdue = unpaid.filter(function (i) { return i.due < 0; }).reduce(function (a, i) { return a + i.amount; }, 0);
+    var deb = {}; unpaid.forEach(function (i) { var d = deb[i.cust] = deb[i.cust] || { owed: 0, over: 0, worst: 0, id: i.cust }; d.owed += i.amount; if (i.due < 0) { d.over += i.amount; d.worst = Math.max(d.worst, -i.due); } });
+    var dAll = Object.keys(deb).map(function (id) { var d = deb[id]; d.c = CS.cust(id); return d; }).sort(function (p, q) { return q.owed - p.owed; });
+    var lateL = dAll.filter(function (d) { return d.over && d.c; }).sort(function (p, q) { return q.over - p.over; });
+    /* last week: the 7 days before today, the same as Ben's Monday brief */
+    var wk = sumOf(all.filter(function (o) { return o.off < 0 && o.off >= -7; }));
+    var quotes = D.quotes.filter(function (q) { return q.status === 'sent'; });
+    return { f: f, cur: cur, prev: prev, target: target, cl: cl, owed: owed, overdue: overdue, late: dAll.filter(function (d) { return d.over; }).length, lateL: lateL, wk: wk,
+      quotes: quotes, qVal: quotes.reduce(function (a, q) { return a + q.sell; }, 0), win: CS.quoteMonth ? CS.quoteMonth().rate : 0 };
+  }
+  /* Liverpool is the UK clock. Hua Hin is UK time plus 7 hours in winter, plus 6 when the UK is on summer time */
+  function two(n) { return ('0' + n).slice(-2); }
+  function clocks() {
+    var now = new Date(), uk = now.getHours(), mi = now.getMinutes(), add = 7;
+    try { var d = CS.dayDate(0); d.setHours(12, 0, 0, 0); var z = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', timeZoneName: 'short' }).formatToParts(d).filter(function (x) { return x.type === 'timeZoneName'; })[0]; if (z && /BST|\+1/.test(z.value)) add = 6; } catch (e) {}
+    return 'Hua Hin ' + two((uk + add) % 24) + ':' + two(mi) + ', Liverpool ' + two(uk) + ':' + two(mi);
+  }
+  function dLabel(off) { return CS.dayDate(off).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); }
+  V.report = function () {
+    var F = figs();
+    if (!F) return '<div class="acard"><div class="empty">' + ic('clock') + 'The report is on its way. Pull down to refresh.</div></div>';
+    var wk = ui.per === 'week', mon = F.cur.long, rev = wk ? F.wk.rev : F.cur.s.rev, gp = wk ? F.wk.m : F.cur.s.margin, n = wk ? F.wk.n : F.cur.s.n;
+    function tile(key, label, big, sub, extra) { return '<section class="prc" data-part="' + key + '"><small>' + label + '</small><b>' + big + '</b>' + (sub ? '<p>' + sub + '</p>' : '') + (extra || '') + '</section>'; }
+    function row(a, b, c) { return '<div class="prr"><span>' + a + '</span><b>' + b + '</b>' + (c ? '<em>' + c + '</em>' : '') + '</div>'; }
+    return '<div class="prep-hd"><small>' + ic('trending-up') + 'Weekly report</small><b id="pclk">' + clocks() + '</b><span>Your team of 11, run from anywhere in the world.</span></div>' +
+      '<div class="pseg" role="group" aria-label="Revenue period"><button data-act="pper" data-v="month" class="' + (wk ? '' : 'on') + '" aria-pressed="' + !wk + '">' + h(mon) + ' so far</button><button data-act="pper" data-v="week" class="' + (wk ? 'on' : '') + '" aria-pressed="' + wk + '">Last week</button></div>' +
+      '<div class="prgrid">' +
+      tile('rev', 'Revenue, ' + (wk ? 'last week' : h(mon) + ' so far'), gbp(rev), wk ? n + ' orders, ' + dLabel(-7) + ' to ' + dLabel(-1) + '.' : n + ' orders. Month end at this pace <b>' + gbp(F.f.est) + '</b>, target ' + gbp(F.target) + '.') +
+      tile('gp', 'Gross profit', gbp(gp) + ' <i>' + pctOf(gp, rev) + '%</i>', wk ? 'Last week, on ' + gbp(rev) + ' of sales.' : h(mon) + ' so far, on ' + gbp(rev) + ' of sales.') +
+      tile('jobs', 'Jobs booked this month', String(F.cur.s.n), F.cur.sf.n ? 'Plus ' + F.cur.sf.n + ' booked for later in ' + h(mon) + '.' : 'So far in ' + h(mon) + '.') +
+      tile('quotes', 'Quotes', F.quotes.length + ' waiting', gbp(F.qVal) + ' of work out. ' + F.win + '% won this month.') +
+      '</div>' +
+      tile('overdue', 'Overdue', '<span class="' + (F.overdue ? 'bad' : '') + '">' + gbp(F.overdue) + '</span>', F.late + ' customer' + (F.late === 1 ? '' : 's') + ' late. ' + gbp(F.owed) + ' owed in all.',
+        '<div class="prl">' + F.lateL.slice(0, 3).map(function (d) { return row(h(d.c.name), gbp(d.over), d.worst + ' days late'); }).join('') + '</div>' + (F.late ? '<button class="btn sm" data-act="tab" data-v="money">' + ic('mail') + 'Late payers</button>' : '')) +
+      tile('cust', 'Top customers', '', 'Gross profit over the last 90 days.', '<div class="prl">' + F.cl.slice(0, 5).map(function (r, i) { return row((i + 1) + '. ' + h(r.c.name), gbpK(r.m), r.n + ' orders'); }).join('') + '</div>');
+  };
+
+  /* ---------- Ask: a chat sheet. "Message the team" goes to everyone in the office's Team messages (x-team.js, CS.S.team2) ---------- */
+  var TEAM = [['tyler', 'Tyler'], ['sam', 'Sam'], ['ellie', 'Ellie'], ['nicola', 'Nicola']];
+  /* the same starting messages as x-team.js, for when the phone is opened before the office has set them up */
+  function teamSeed() {
+    var n = Date.now(), M = 60000;
+    return {
+      msgs: [
+        { id: 'm1', from: 'ben', to: 'tyler', at: n - 20 * 60 * M, txt: 'Good work getting Ledsham\'s Kippax phase sorted this week.', seen: { tyler: 1 } },
+        { id: 'm2', from: 'tyler', to: 'nicola', at: n - 70 * M, job: 'ECO-29030', txt: 'A fridge and two tyres came back in the Ledsham skip. Can you add them to their invoice?', seen: { nicola: 1 } },
+        { id: 'm3', from: 'nicola', to: 'tyler', at: n - 64 * M, job: 'ECO-29030', txt: 'Done, on their next invoice with the PO.', seen: { tyler: 1 } },
+        { id: 'm4', from: 'ellie', to: 'tyler', at: n - 42 * M, cust: 'c1', txt: 'Whitlow\'s QS wants every November transfer note for Callands. Are they all in?', seen: {} },
+        { id: 'm5', from: 'ellie', to: 'all', at: n - 25 * M, txt: 'Heads up, Mersey Valley are a lorry short this afternoon. Anything urgent in WA, give me a shout.', seen: {} },
+        { id: 'm6', from: 'sam', to: 'tyler', at: n - 18 * M, job: 'ECO-29048', txt: 'Northway rang about ECO-29048. Is Thursday morning still right for Whitlow\'s grab?', seen: {} }
+      ],
+      newSups: [], wtn: {}, tpl: {}, wc: [], dismissed: {}, askEvery: 'off'
+    };
+  }
+  function team2() { if (!CS.S.team2) CS.S.team2 = teamSeed(); if (!CS.S.team2.msgs) CS.S.team2.msgs = []; return CS.S.team2; }
+  function andList(l) { return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]; }
+  function onlineLine() {
+    var tm = CS.S.cover && CS.S.cover.team; if (!tm) return '';
+    var on = [], call = [], out = [];
+    TEAM.forEach(function (p) { var t = tm.filter(function (x) { return x.id === (p[0] === 'nicola' ? 'jess' : p[0]); })[0], st = t ? t.st : 'in'; (st === 'in' ? on : st === 'call' ? call : out).push(p[1]); });
+    var s = [];
+    if (!call.length && !out.length) return 'Everyone is online and had a ping.';
+    if (on.length) s.push(andList(on) + ' had a ping.');
+    if (call.length) s.push(andList(call) + (call.length === 1 ? ' is' : ' are') + ' on a call and will see it after.');
+    if (out.length) s.push(andList(out) + (out.length === 1 ? ' is' : ' are') + ' out. It is waiting for them.');
+    return s.join(' ');
+  }
+  function sendTeam(txt) {
+    txt = txt.replace(/^["'“‘]+|["'”’]+$/g, '').trim();
+    txt = txt.charAt(0).toUpperCase() + txt.slice(1);
+    team2().msgs.push({ id: 'm' + Date.now().toString(36), from: 'ben', to: 'all', at: Date.now(), txt: txt, seen: {} });
+    CS.save();
+    return { t: 'Sent to the whole team: ' + andList(TEAM.map(function (p) { return p[1]; })) + '. ' + onlineLine(), sent: txt };
+  }
+  /* ---------- Ask about a customer, a partner, a job, transfer notes or what to chase (run-through 7 Dec, item 35) ---------- */
+  function rxEsc(x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  var GENERIC = /\b(ltd|limited|plc|group|construction|groundworks|homes|services|builders|contractors|developments|civils|and|the|skips?|grab|haulage|waste|management|uk)\b/g;
+  function findIn(list, lo) {
+    var best = null, bl = 0;
+    list.forEach(function (x) {
+      var n = String(x.name || '').toLowerCase(), core = n.replace(GENERIC, ' ').replace(/\s+/g, ' ').trim();
+      [n, core, core.split(' ')[0]].forEach(function (k) { if (k && k.length >= 4 && k.length > bl && new RegExp('\\b' + rxEsc(k) + '\\b').test(lo)) { best = x; bl = k.length; } });
+    });
+    return best;
+  }
+  function mins(n) { return n >= 90 ? (Math.round(n / 30) / 2) + ' hours' : n + ' minutes'; }
+  function V3all() { try { return window.ECOV3 && window.ECOV3.all ? window.ECOV3.all() : []; } catch (e) { return []; } }
+  function custSpend(c) {
+    var y = CS.dayDate(0).getFullYear(), all = V3all().filter(function (o) { return o.cust === c.id && o.off <= 0 && CS.dayDate(o.off).getFullYear() === y; });
+    var s = sumOf(all), owed = 0, over = 0;
+    CS.S.invoices.forEach(function (i) { if (i.cust === c.id && i.status !== 'paid') { owed += i.amount; if (i.due < 0) over += i.amount; } });
+    var live = CS.S.jobs.filter(function (j) { return j.cust === c.id && j.status !== 'done'; }).length;
+    if (!s.n) return { t: c.name + ' hasn\'t ordered yet this year.' };
+    return { t: c.name + ' has spent ' + gbp(s.rev) + ' + VAT with you this year, ' + s.n + ' order' + (s.n === 1 ? '' : 's') + ', ' + gbp(s.m) + ' gross profit (' + pctOf(s.m, s.rev) + '%).',
+      rows: [['Owed now', gbp(owed) + (over ? ', ' + gbp(over) + ' overdue' : ', nothing overdue')], ['Live jobs', String(live)], ['Contact', c.contact + (c.terms ? ', ' + c.terms : '')]] };
+  }
+  function supRank(lo) {
+    var L = CS.S.suppliers.filter(function (s) { return s.resp != null && s.jobs; });
+    var su = findIn(L, lo);
+    if (su) return { t: su.name + ' confirm in ' + mins(su.resp) + ' on average, on time ' + su.onTime + '% of jobs, transfer notes back ' + su.wtn + '% of the time.', rows: [['Jobs with them', String(su.jobs)], ['Contact', su.contact + ', ' + (su.pref === 'wa' ? 'WhatsApp' : 'email')]] };
+    var fast = /fast|quick|best|reliable/.test(lo) && !/slow|worst|late/.test(lo);
+    L.sort(function (a, b) { return fast ? a.resp - b.resp : b.resp - a.resp; });
+    var top = L[0], other = L[L.length - 1];
+    return { t: top.name + ' ' + (fast ? 'is the fastest to confirm' : 'is the slowest to confirm') + ': ' + mins(top.resp) + ' on average, on time ' + top.onTime + '% of jobs. ' + (fast ? 'Slowest' : 'Fastest') + ' is ' + other.name + ', ' + mins(other.resp) + '.',
+      rows: L.slice(0, 3).map(function (s) { return [s.name, mins(s.resp) + ', ' + s.onTime + '% on time']; }) };
+  }
+  function jobStatus(id) {
+    var j = CS.job(id);
+    if (j) {
+      var c = CS.cust(j.cust) || {}, su = CS.sup(j.sup) || {}, site = CS.jobSite(j), inv = CS.S.invoices.filter(function (i) { return i.jobs && i.jobs.indexOf(id) >= 0; })[0];
+      var st = { booked: 'Sent to ' + su.name + ', waiting for them to confirm. It\'s being chased', confirmed: su.name + ' confirmed it for ' + CS.fmtDay(j.day), onhire: 'On site with the customer since ' + CS.fmtDay(j.day), exchange: 'Exchange booked for ' + CS.fmtDay(j.exDay != null ? j.exDay : j.day), collection: 'Collection booked for ' + CS.fmtDay(j.colDay != null ? j.colDay : j.day), done: 'Done' }[j.status] || ('Booked for ' + CS.fmtDay(j.day));
+      var wtn = j.wtn === 'received' ? 'Filed' : j.wtn === 'missing' || j.wtn === 'chased' ? 'Not back yet' + (j.wtn === 'chased' ? ', chased' : '') : j.status === 'done' ? 'On its way' : 'After the job';
+      return { t: id + ', ' + CS.jobDesc(j) + ' for ' + c.name + ' at ' + (site.name || site.pc) + '. ' + st + '.',
+        rows: [['Partner', su.name + (su.contact ? ', ' + su.contact : '')], ['Day', CS.fmtDay(j.day)], ['Transfer note', wtn], ['Invoice', inv ? inv.id + ', ' + (inv.status === 'paid' ? 'paid' : inv.due < 0 ? (-inv.due) + ' days late' : 'sent') : (c.terms && /account/i.test(c.terms) ? 'Goes after the job' : 'Not raised yet')]].concat(j.po ? [['PO', j.po]] : []), go: ['jobs', 'Open jobs'] };
+    }
+    var o = V3all().filter(function (x) { return x.id === id; })[0];
+    if (!o) return { t: 'I can\'t find ' + id + '. Check the number, or ask "where is" with the customer\'s name.' };
+    var oc = CS.cust(o.cust) || {}, os = CS.sup(o.sup) || {};
+    return { t: id + ' for ' + oc.name + ' was ' + (o.off < 0 ? 'done on ' + CS.dayDate(o.off).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'booked for ' + CS.fmtDay(o.off)) + ' with ' + os.name + ', ' + gbp(o.sell) + ' + VAT.', rows: o.inv ? [['Invoice', o.inv + ', ' + (o.pay === 'paid' ? 'paid' : 'not paid yet')]] : [] };
+  }
+  function missingNotes() {
+    var T = null; try { T = window.parent && window.parent !== window && window.parent.ECOTEAM; } catch (e) { T = null; }
+    if (T && T.missing) {
+      var L = T.missing(), g = {};
+      L.forEach(function (m) { (g[m[1]] = g[m[1]] || []).push(m); });
+      if (!L.length) return { t: 'None. Every transfer note is back and filed.' };
+      return { t: L.length + ' job' + (L.length === 1 ? ' is' : 's are') + ' missing a transfer note, from ' + Object.keys(g).length + ' partner' + (Object.keys(g).length === 1 ? '' : 's') + ':',
+        rows: Object.keys(g).map(function (k) { var su = CS.sup(k) || {}, w = (T.T && T.T().wtn || {})[k] || {}; return [su.name, g[k].map(function (m) { return m[0]; }).join(', ') + (w.st === 'asked' ? ', asked' : '')]; }) };
+    }
+    var J = CS.S.jobs.filter(function (j) { return j.wtn === 'missing' || j.wtn === 'chased'; });
+    if (!J.length) return { t: 'None. Every transfer note is back and filed.' };
+    return { t: J.length + ' job' + (J.length === 1 ? ' is' : 's are') + ' missing a transfer note:', rows: J.slice(0, 5).map(function (j) { return [j.id, (CS.sup(j.sup) || {}).name + ', ' + CS.fmtDay(j.day)]; }) };
+  }
+  function chaseToday() {
+    var F = figs(), rows = [], n = 0;
+    var sup = CS.S.jobs.filter(function (j) { return j.status === 'booked'; });
+    if (sup.length) { n += sup.length; rows.push(['Partners to confirm', sup.slice(0, 3).map(function (j) { return j.id + ' ' + (CS.sup(j.sup) || {}).name; }).join(', ') + (sup.length > 3 ? ' and ' + (sup.length - 3) + ' more' : '')]); }
+    var q = CS.S.quotes.filter(function (x) { return x.status === 'sent' && x.day <= -3; });
+    if (q.length) { n += q.length; rows.push(['Quotes gone quiet', q.slice(0, 3).map(function (x) { var c = x.cust ? CS.cust(x.cust) : null; return x.id + (c ? ' ' + c.name : ''); }).join(', ') + (q.length > 3 ? ' and ' + (q.length - 3) + ' more' : '')]); }
+    var mn = missingNotes(), mc = /^(\d+) job/.exec(mn.t); if (mc) { n += +mc[1]; rows.push(['Transfer notes', mn.rows.map(function (r) { return r[0]; }).join(', ')]); }
+    if (F && F.lateL.length) { n += F.lateL.length; rows.push(['Late payers', F.lateL.slice(0, 3).map(function (d) { return d.c.name + ' ' + gbp(d.over); }).join(', ') + '. Nicola has them']); }
+    if (!n) return { t: 'Nothing to chase today. Everything is confirmed, back and paid.' };
+    return { t: n + ' thing' + (n === 1 ? '' : 's') + ' to chase today:', rows: rows };
+  }
+  var HELP = 'I can message the whole team for you. Type "message the team" and what you want to say. Or ask about any customer, partner or job number, missing transfer notes, what to chase, jobs today, what is overdue, revenue, gross profit, quotes and top customers.';
+  function answer(q) {
+    var lo = q.toLowerCase().trim(), tm = /^\s*(?:please\s+)?(?:message|tell)\s+(?:the\s+team|all\s+the\s+team|my\s+team|everyone|everybody)\b[\s:;,.\-]*([\s\S]*)$/i.exec(q);
+    if (ui.pend && !tm) { ui.pend = false; if (/^(cancel|stop|no|never ?mind)\b/.test(lo)) return { t: 'OK, nothing sent.' }; return sendTeam(q); }
+    if (tm) { if (!tm[1].trim()) { ui.pend = true; return { t: 'What do you want to say to the team? Type it and it goes to everyone, or type cancel.' }; } ui.pend = false; return sendTeam(tm[1]); }
+    var st = CS.stats(), F = null;
+    function fig() { return F || (F = figs()); }
+    var jid = /\beco[\s-]*(\d{5})\b/.exec(lo) || (/\b(job|order|where)\b/.test(lo) && /\b(\d{5})\b/.exec(lo));
+    if (jid) return jobStatus('ECO-' + jid[1]);
+    if (/transfer note|\bwtns?\b|waste note|duty of care|paperwork/.test(lo)) return missingNotes();
+    if (/\bchase|chasing|follow up|following up/.test(lo)) return chaseToday();
+    if (/supplier|partner|haulier|confirm/.test(lo) || (findIn(CS.S.suppliers, lo) && !findIn(CS.S.customers, lo))) return supRank(lo);
+    var cu = findIn(CS.S.customers, lo);
+    if (cu && !/top customers|best customers|biggest customers/.test(lo)) return custSpend(cu);
+    if (/overdue|owe|late pay|unpaid|debt|who.*late/.test(lo)) {
+      if (!fig()) return { t: HELP };
+      return { t: F.overdue ? gbp(F.overdue) + ' is overdue across ' + F.late + ' customer' + (F.late === 1 ? '' : 's') + '. Most overdue:' : 'Nothing overdue. Everyone has paid on time.', rows: F.lateL.slice(0, 3).map(function (d) { return [d.c.name, gbp(d.over) + ', ' + d.worst + ' days']; }), go: F.overdue ? ['money', 'Open late payers'] : null };
+    }
+    if (/job|deliver|collect|exchange|skip|lorr|on today|today|tomorrow/.test(lo) && /today|tomorrow|on now|this morning|this afternoon/.test(lo)) {
+      var dd = /tomorrow/.test(lo) ? 1 : 0, J = CS.S.jobs;
+      var del = J.filter(function (j) { return j.day === dd; }).length, ex = J.filter(function (j) { return j.exDay === dd; }).length, col = J.filter(function (j) { return j.colDay === dd; }).length, tot = dd ? st.tomorrow : st.today;
+      var wait = J.filter(function (j) { return j.status === 'booked'; }).length;
+      return { t: tot + ' job' + (tot === 1 ? '' : 's') + (dd ? ' tomorrow' : ' today') + ': ' + del + ' deliver' + (del === 1 ? 'y' : 'ies') + ', ' + ex + ' exchange' + (ex === 1 ? '' : 's') + ' and ' + col + ' collection' + (col === 1 ? '' : 's') + '.' + (wait ? ' ' + wait + ' still waiting on the partner to confirm, being chased.' : ''), go: ['jobs', 'Open jobs'] };
+    }
+    if (/quote/.test(lo)) { if (!fig()) return { t: HELP }; return { t: F.quotes.length + ' quote' + (F.quotes.length === 1 ? '' : 's') + ' waiting, ' + gbp(F.qVal) + ' of work. ' + F.win + '% won this month.', rows: F.quotes.slice(0, 3).map(function (x) { var c = x.cust ? CS.cust(x.cust) : null; return [x.id + (c ? ', ' + c.name : ''), gbp(x.sell)]; }), go: ['report', 'Open the report'] }; }
+    if (/week/.test(lo) && /revenue|sales|turnover|takings|profit|margin|\bgp\b|made|make|do|how|money|last/.test(lo)) { if (!fig()) return { t: HELP }; return { t: 'Last week: ' + gbp(F.wk.rev) + ' from ' + F.wk.n + ' orders, ' + gbp(F.wk.m) + ' gross profit (' + pctOf(F.wk.m, F.wk.rev) + '%).', go: ['report', 'Open the report'] }; }
+    if (/profit|margin|\bgp\b/.test(lo)) { if (!fig()) return { t: HELP }; return { t: 'Gross profit ' + gbp(F.cur.s.margin) + ' so far in ' + F.cur.long + ', ' + pctOf(F.cur.s.margin, F.cur.s.rev) + '% of ' + gbp(F.cur.s.rev) + ' sales.', go: ['report', 'Open the report'] }; }
+    if (/revenue|sales|turnover|takings|forecast|month|december|january|how.*(doing|going|look)|made|make/.test(lo)) { if (!fig()) return { t: HELP }; return { t: F.cur.long + ' so far: ' + gbp(F.cur.s.rev) + ' from ' + F.cur.s.n + ' orders. Month end at this pace ' + gbp(F.f.est) + ', target ' + gbp(F.target) + '.', go: ['report', 'Open the report'] }; }
+    if (/customer|client|best|biggest/.test(lo)) { if (!fig()) return { t: HELP }; return { t: 'Top customers by gross profit over the last 90 days:', rows: F.cl.slice(0, 3).map(function (r) { return [r.c.name, gbpK(r.m) + ', ' + r.n + ' orders']; }), go: ['report', 'Open the report'] }; }
+    if (/need|waiting|inbox|approve|review|messages/.test(lo)) { var rv = (CS.S.reviews || []).filter(function (r) { return r.st === 'waiting'; }).length; return { t: st.needs ? st.needs + ' message' + (st.needs === 1 ? '' : 's') + ' need you, each with a reply ready to approve.' + (rv ? ' ' + rv + ' thing' + (rv === 1 ? '' : 's') + ' from the team for your review.' : '') : 'Nothing needs you. Inbox clear.' + (rv ? ' ' + rv + ' thing' + (rv === 1 ? '' : 's') + ' from the team for your review.' : ''), go: st.needs ? ['inbox', 'Open inbox'] : null }; }
+    if (/owed|cash|money in/.test(lo)) { if (!fig()) return { t: HELP }; return { t: gbp(F.owed) + ' owed to you, ' + gbp(F.overdue) + ' of it overdue.', go: ['money', 'Open money'] }; }
+    if (/^(hi|hello|hey|morning|afternoon|evening|good (morning|afternoon|evening))\b/.test(lo)) return { t: greeting() + ', Ben. ' + HELP };
+    return { t: 'I can\'t answer that one yet. ' + HELP };
+  }
+  function chatSave() { ui.chat = ui.chat.slice(-40); ssSet('eco-pchat', JSON.stringify(ui.chat)); }
+  function chatHtml() {
+    var first = { who: 'bot', t: 'Hi Ben. Type "message the team" and your message, and everyone gets it. Or ask me anything about a customer, a partner, a job, transfer notes or what to chase.' };
+    return [first].concat(ui.chat).map(function (m) {
+      if (m.who === 'me') return '<div class="pcm me"><p>' + h(m.t) + '</p></div>';
+      if (m.who === 'wait') return '<div class="pcm bot wait" aria-label="Writing"><p><i></i><i></i><i></i></p></div>';
+      return '<div class="pcm bot' + (m.sent ? ' sent' : '') + '"><p>' + (m.sent ? ic('circle-check') : '') + h(m.t) + '</p>' + (m.sent ? '<blockquote>' + h(m.sent) + '</blockquote>' : '') +
+        (m.rows && m.rows.length ? '<div class="pcr">' + m.rows.map(function (r) { return '<span' + (String(r[0]).length + String(r[1]).length > 34 ? ' class="st"' : '') + '><b>' + h(r[0]) + '</b><em>' + h(r[1]) + '</em></span>'; }).join('') + '</div>' : '') +
+        (m.go ? '<button class="btn sm" data-act="pchatGo" data-v="' + h(m.go[0]) + '">' + h(m.go[1]) + ic('arrow-right') + '</button>' : '') + '</div>';
+    }).join('');
+  }
+  function chatDraw() { var b = document.getElementById('pchatMsgs'); if (!b) return; b.innerHTML = chatHtml(); var q = b.querySelectorAll('.pcm.me'), l = q[q.length - 1]; b.scrollTop = l ? Math.min(b.scrollHeight, l.offsetTop - b.offsetTop - 8) : b.scrollHeight; }   /* the question at the top, so the whole answer shows under it */
+  var SUGG = [['Message the team', 'Message the team: '], ['What to chase', 'What do we need to chase today?'], ['Missing notes', 'Which jobs are missing transfer notes?'], ['Slowest partner', 'Which supplier is slowest to confirm?'], ['How\'s the month?', 'How\'s the month going?'], ['What\'s overdue?', 'What\'s overdue?']];
   function threadView(t) {
     if (!t) { ui.thread = null; return V.home(); }
     var p = CS.party(t.party);
@@ -108,6 +320,24 @@
       document.getElementById('layer').innerHTML = '<div class="scrim" data-act="closeL"></div><div class="modal" role="dialog" aria-label="Message as a customer"><div class="mhd"><h2>Send as a customer</h2><button class="iconbtn" data-act="closeL" aria-label="Close">' + ic('x') + '</button></div><div class="mbd"><div class="field"><label for="ptWho">From</label><select id="ptWho">' + opts + '</select></div><div class="field"><label for="ptText">WhatsApp message</label><input id="ptText" value="need an 8 yarder in WA5 Tuesday"></div></div><div class="mft"><button class="btn pri" data-act="testSend">' + ic('send') + 'Send</button></div></div>';
     },
     closeL: function () { document.getElementById('layer').innerHTML = ''; },
+    pper: function (el) { ui.per = el.dataset.v === 'week' ? 'week' : 'month'; ssSet('eco-pper', ui.per); render(); },
+    pask: function () {
+      ui.pend = false;
+      document.getElementById('layer').innerHTML = '<div class="scrim" data-act="closeL"></div><div class="psheet" role="dialog" aria-label="Ask Eco-Cycle"><div class="psh-hd"><span class="psh-ic">' + ic('sparkles') + '</span><span class="psh-t"><b>Ask Eco-Cycle</b><small>Message the team, or ask about the business</small></span><button class="iconbtn" data-act="closeL" aria-label="Close">' + ic('x') + '</button></div>' +
+        '<div class="psh-msgs" id="pchatMsgs"></div><div class="psh-sg">' + SUGG.map(function (x, i) { return '<button class="pk sm" data-act="pchatSugg" data-i="' + i + '">' + h(x[0]) + '</button>'; }).join('') + '</div>' +
+        '<div class="psh-in"><input id="pchatIn" placeholder="Ask anything" autocomplete="off" enterkeyhint="send" aria-label="Type a message or a question"><button class="btn pri" data-act="pchatSend" aria-label="Send">' + ic('send') + '</button></div></div>';
+      chatDraw(); setTimeout(function () { var i = document.getElementById('pchatIn'); if (i) i.focus(); }, 60);
+    },
+    pchatSugg: function (el) { var x = SUGG[+el.dataset.i], i = document.getElementById('pchatIn'); if (!x || !i) return; if (/: $/.test(x[1])) { i.value = x[1]; i.focus(); i.setSelectionRange(i.value.length, i.value.length); return; } i.value = x[1]; A.pchatSend(); },
+    pchatSend: function () {
+      var i = document.getElementById('pchatIn'), q = (i && i.value || '').trim(); if (!q) { if (i) i.focus(); return; }
+      i.value = ''; ui.chat.push({ who: 'me', t: q });
+      var a = answer(q); a.who = 'bot';
+      ui.chat.push({ who: 'wait' }); chatSave(); chatDraw();
+      setTimeout(function () { ui.chat = ui.chat.filter(function (m) { return m.who !== 'wait'; }); ui.chat.push(a); chatSave(); chatDraw(); }, 450);
+      i.focus();
+    },
+    pchatGo: function (el) { A.closeL(); ui.tab = el.dataset.v; ui.thread = null; render(); window.scrollTo(0, 0); },
     testSend: function () {
       var txt = document.getElementById('ptText').value.trim(); if (!txt) return;
       var t = CS.incoming({ party: { type: 'customer', id: document.getElementById('ptWho').value }, ch: 'wa', text: txt });
@@ -116,8 +346,9 @@
   };
   document.addEventListener('click', function (e) { var el = e.target.closest('[data-act]'); if (!el) return; var a = el.getAttribute('data-act'); if (A[a]) { e.preventDefault(); A[a](el); } });
   document.addEventListener('input', function (e) { var el = e.target; if (el.dataset.draft != null) { var t = CS.thread(el.dataset.id); t.edits = t.edits || {}; t.edits[el.dataset.draft] = el.value; CS.save(); } });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') A.closeL(); if (e.key === 'Enter' && e.target.id === 'ptText') A.testSend(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') A.closeL(); if (e.key === 'Enter' && e.target.id === 'ptText') A.testSend(); if (e.key === 'Enter' && e.target.id === 'pchatIn') { e.preventDefault(); A.pchatSend(); } });
   CS.on(function () { var ae = document.activeElement; if (ae && ae.tagName === 'TEXTAREA') return; render(); });
+  setInterval(function () { var ck = document.getElementById('pclk'); if (ck) { var t = clocks(); if (ck.textContent !== t) ck.textContent = t; } }, 1000);
   setInterval(function () { var got = CS.tick({ runLive: !params.get('embed') }); if (got.length) { got.forEach(function (t) { toast('New ' + CS.chName(t.ch) + ' from ' + h(CS.party(t.party).name), chIcon(t.ch)); }); render(); } }, 1000);
   render();
 })();

@@ -360,14 +360,44 @@
       try { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'ECO-digital-waste-report.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); } catch (e) {}
       toast('Digital waste report downloaded, ' + plural(dwtRows().length, 'record') + '.', 'download');
     };
+    /* the report builder: every account and site, monthly on the 1st, to all customers or the ones picked (run-through 7 Dec, item 26) */
+    function rbAll() { return S().customers.filter(function (c) { return S().jobs.some(function (j) { return j.cust === c.id; }) || c.w; }); }
+    function rbWho(rb) { return rb.who === 'all' ? 'all ' + rbAll().length + ' customers' : plural(rb.ids.length, 'customer'); }
+    function rbBody() {
+      var R = ui.rb, L = rbAll().slice().sort(function (a, b) { return a.name.localeCompare(b.name); }), qq = String(R.q || '').toLowerCase();
+      var list = L.filter(function (c) { return !qq || c.name.toLowerCase().indexOf(qq) >= 0; }).map(function (c) { var on = R.ids.indexOf(c.id) >= 0; return '<label class="xm-rbc"><input type="checkbox" data-rbc="' + c.id + '"' + (on ? ' checked' : '') + '><span><b>' + h(c.name) + '</b><small>' + plural(c.sites.length, 'site') + ' · ' + h(c.email) + '</small></span></label>'; }).join('');
+      return '<div class="field"><label>Who gets it</label><div class="chips"><button class="pk' + (R.who === 'all' ? ' on' : '') + '" data-act="xmRbWho" data-v="all">All customers, ' + L.length + '</button><button class="pk' + (R.who === 'some' ? ' on' : '') + '" data-act="xmRbWho" data-v="some">Selected customers' + (R.ids.length ? ', ' + R.ids.length : '') + '</button></div></div>' +
+        (R.who === 'some' ? '<div class="field"><input id="rbQ" placeholder="Find a customer" value="' + h(R.q || '') + '" autocomplete="off"><div class="xm-rbl">' + list + '</div></div>' : '') +
+        '<div class="field"><label>What it covers</label><p class="xm-rbp">' + ic('map-pin') + 'Every account and every site on it: tonnes by waste stream, what was recycled or recovered, carbon saved, and the transfer notes.</p></div>' +
+        '<div class="field"><label>When it goes</label><div class="chips"><button class="pk' + (R.when === 'monthly' ? ' on' : '') + '" data-act="xmRbWhen" data-v="monthly">Monthly, on the 1st</button><button class="pk' + (R.when === 'now' ? ' on' : '') + '" data-act="xmRbWhen" data-v="now">Once, now</button></div><small class="muted">' + (R.when === 'monthly' ? 'On the 1st, each customer gets last month\'s report by email, from you. The first one goes on 1 January.' : 'Each customer gets their report for last month by email, now.') + '</small></div>';
+    }
+    function rbPaint() { var b = q('#layer .mbd'); if (b) b.innerHTML = rbBody(); var g = q('#xmRbGo'); if (g) g.innerHTML = ic('check') + (ui.rb.when === 'monthly' ? 'Set monthly reports' : 'Send them now'); }
+    A.xmRb = function () {
+      var rb = S().settings.rb; ui.rb = { who: rb ? rb.who : 'all', ids: rb ? rb.ids.slice() : [], when: 'monthly', q: '' };
+      modal('Report builder', ic('file-text') + ' Waste and carbon report builder', rbBody(), '<button class="btn" data-act="close">Cancel</button><span class="sp"></span><button class="btn pri" data-act="xmRbGo" id="xmRbGo">' + ic('check') + 'Set monthly reports</button>', true);
+    };
+    A.xmRbWho = function (el) { ui.rb.who = el.dataset.v; rbPaint(); };
+    A.xmRbWhen = function (el) { ui.rb.when = el.dataset.v; rbPaint(); };
+    A.xmRbGo = function () {
+      var R = ui.rb; if (R.who === 'some' && !R.ids.length) { toast('Pick at least one customer.', 'alert-triangle'); return; }
+      var n = R.who === 'all' ? rbAll().length : R.ids.length;
+      if (R.when === 'monthly') { S().settings.rb = { who: R.who, ids: R.ids.slice(), at: Date.now() }; CS.feed('Monthly waste and carbon reports set for ' + plural(n, 'customer'), 'file-text'); }
+      else CS.feed('Waste and carbon reports sent to ' + plural(n, 'customer'), 'file-text');
+      CS.commit(); A.close(); UI.render();
+      toast(R.when === 'monthly' ? 'Monthly reports set: ' + plural(n, 'customer') + ', every site, by email on the 1st.' : 'Reports sent to ' + plural(n, 'customer') + ', every site, by email.', 'file-text');
+    };
+    document.addEventListener('change', function (e) { var t = e.target; if (t && t.dataset && t.dataset.rbc && ui.rb) { var i = ui.rb.ids.indexOf(t.dataset.rbc); if (t.checked && i < 0) ui.rb.ids.push(t.dataset.rbc); if (!t.checked && i >= 0) ui.rb.ids.splice(i, 1); var b = q('[data-act="xmRbWho"][data-v="some"]'); if (b) b.textContent = 'Selected customers' + (ui.rb.ids.length ? ', ' + ui.rb.ids.length : ''); } });
+    document.addEventListener('input', function (e) { if (e.target && e.target.id === 'rbQ' && ui.rb) { ui.rb.q = e.target.value; var l = q('.xm-rbl'); if (l) { var tmp = document.createElement('div'); tmp.innerHTML = rbBody(); var nl = tmp.querySelector('.xm-rbl'); if (nl) l.innerHTML = nl.innerHTML; } } });
     A.xmDefra = function () {
-      modal('Digital waste tracking report', ic('shield-check') + ' Digital waste tracking report', '<p style="margin:0 0 10px;font-size:14px;line-height:1.45">' + plural(dwtRows().length, 'waste record') + ' ready, in Defra\'s digital waste tracking format, built from your waste transfer notes.</p>' +
+      modal('Send to Defra', ic('shield-check') + ' Send to Defra', '<p style="margin:0 0 10px;font-size:14px;line-height:1.45">' + plural(dwtRows().length, 'waste record') + ' ready, in Defra\'s digital waste tracking format, built from your waste transfer notes.</p>' +
         '<ul class="xm-done"><li>' + ic('circle-check') + '<span>Download the report and upload it to Defra\'s service, ready now</span></li><li>' + ic('clock') + '<span>Sending it straight to Defra\'s service from here, once digital waste tracking applies to brokers</span></li></ul>' +
         '<p class="muted" style="font-size:12.5px;margin:10px 0 0">You broker, so there is no tip of your own: every figure comes from the transfer notes your suppliers send back, read with each supplier\'s own template.</p>',
         '<button class="btn" data-act="close">Close</button><span class="sp"></span><button class="btn pri" data-act="xmDwt">' + ic('download') + 'Download the report</button>');
     };
     if (V.reports) { var rep0 = V.reports; V.reports = function () {
-      return '<div class="card xm-dwt"><div><b>' + ic('shield-check') + 'Digital waste tracking</b><small>Every load you broker, in Defra\'s digital waste tracking format, built from your suppliers\' waste transfer notes.</small></div><span class="sp"></span><button class="btn" data-act="xmDwt" id="xmDwtBtn">' + ic('download') + 'Download digital waste report</button><button class="btn pri" data-act="xmDefra">' + ic('shield-check') + 'Defra tracking report</button></div>' + rep0.apply(this, arguments);
+      var ty = window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler', rb = S().settings.rb;
+      return '<div class="card xm-dwt"><div><b>' + ic('shield-check') + 'Digital waste tracking</b><small>Every load you broker, in Defra\'s digital waste tracking format, built from your suppliers\' waste transfer notes.' + (rb && !ty ? ' <b class="xm-rbon">' + ic('calendar') + 'Monthly reports: ' + h(rbWho(rb)) + ', every site, on the 1st.</b>' : '') + '</small></div><span class="sp"></span>' +
+        (ty ? '' : '<button class="btn" data-act="xmRb" id="xmDwtBtn">' + ic('file-text') + 'Report builder</button>') + '<button class="btn pri" data-act="xmDefra">' + ic('shield-check') + 'Send to Defra</button></div>' + rep0.apply(this, arguments);
     }; }
 
     /* ---------- add a supplier: everything the office needs to send them work ---------- */

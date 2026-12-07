@@ -99,7 +99,7 @@
       return '<div class="pf-hd"><div><h2>' + ic('trending-up') + 'Profit per person</h2><small>Gross profit on the orders each person booked, minus what they cost for those days and their share of the overheads. ' + F.days + ' working day' + (F.days === 1 ? '' : 's') + '.</small></div>' + perSeg('pfPer') + '</div>' +
         '<div class="pf-tot"><div class="card"><small>Revenue</small><b>' + money(F.tot.rev) + '</b></div><div class="card"><small>Gross profit</small><b>' + money(F.tot.gp) + '</b></div><div class="card"><small>People and overheads</small><b>-' + money(F.tot.cost) + '</b></div><div class="card hero"><small>Profit, ' + h(F.label.toLowerCase()) + '</small><b>' + money(F.tot.profit) + '</b></div></div>' +
         '<div class="pf-grid"><section class="pf-board"><div class="pf-sub">' + ic('target') + 'The leaderboard' + (top ? ' · <b>' + h(first(top.p)) + '</b> is top' : '') + '</div>' + board +
-        '<div class="card pf-r cc"><span class="pf-rk">' + ic('pound') + '</span><span class="av" style="--c:' + F.jess.p.c + '">' + h(CS.initials(nm(F.jess.p))) + '</span><span class="pf-n"><b>' + h(nm(F.jess.p)) + '</b><small>' + h(F.jess.p.r) + ' · takes no orders</small></span><span class="pf-cc">Her ' + money(F.jess.wage) + ' is shared across the four who take orders, in their share of costs.</span></div></section>' +
+        '</section>' +   /* Nicola takes no orders, so no row of her own; her cost is in everyone's share (run-through 7 Dec, item 24) */
         '<section class="card pf-costs"><div class="hd"><h2>' + ic('receipt') + 'Business costs</h2><button class="btn sm pri" data-act="pfAdd">' + ic('plus') + 'Add a cost</button></div>' + cs +
         '<small class="pf-note">Monthly costs are spread over the working days. One-offs land on their day. Wages include employer NI and pension.</small></section></div>';
     };
@@ -135,7 +135,8 @@
     function myStats(id) { var s = CS.S.teamStats = CS.S.teamStats || {}; if (!s[id]) s[id] = DEF[id].slice(); return s[id]; }
     UI.V.team = function () {
       var F = figures(ui.pfPer || 'month'), by = {}; F.list.forEach(function (r) { by[r.p.id] = r; }); by.jess = F.jess; F.jess.profit = -F.jess.wage; F.jess.perDay = F.jess.profit / F.days;
-      var cards = PEOPLE.map(function (p) {
+      /* profit per person is the people who sell; Nicola's cost is shared across them, not a card of her own (run-through 7 Dec, item 24) */
+      var cards = PEOPLE.filter(function (p) { return p.takes; }).map(function (p) {
         var r = by[p.id], x = EXTRA[p.id], ss = myStats(p.id);
         return '<div class="card tm-c"><div class="tm-h"><span class="av" style="--c:' + p.c + '">' + h(CS.initials(nm(p))) + '</span><span><b>' + h(nm(p)) + '</b><small>' + h(p.r) + '</small></span></div>' +
           '<div class="tm-big">' + (p.takes ? '<div><small>Total revenue</small><b>' + money(r.rev) + '</b></div><div><small>Total profit</small><b class="' + (r.profit >= 0 ? 'ok' : 'bad') + '">' + money(r.profit) + '</b></div>' : '<div><small>Cash collected</small><b>' + money(x.cash) + '</b></div><div><small>Cost shared</small><b>' + money(r.wage) + '</b></div>') + '</div>' +

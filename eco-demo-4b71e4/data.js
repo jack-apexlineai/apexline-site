@@ -118,6 +118,8 @@
         type: t[1], terms: card ? 'Card on order' : '30 day account', owner: i % 3 === 0 ? 'sam' : 'ben', w: [w, i % 4 === 0 ? 3 + (i % 7) : 0],
         sites: [{ name: n + ' ' + ['yard', 'depot', 'site', 'plots'][i % 4] + ', ' + pc.split(' ')[0], pc: pc }] });
     }
+    /* one account with a short name people type (run-through 7 Dec, item 6) */
+    CUSTOMERS.forEach(function (c) { if (c.id === 'c21') { c.name = 'MDA Construction Services'; c.email = c.first.toLowerCase() + '@mdaconstruction.co.uk'; c.sites[0].name = 'MDA yard, ' + c.sites[0].pc.split(' ')[0]; } });
   })();
 
   function job(id, cust, site, svc, size, qty, sup, cost, sell, status, day, wtn, extra) {
@@ -316,6 +318,9 @@
   }
   var WEEKS = [1120, 1580, 1420, 2210, 2640, 2390, 3080, 3420];
 
+  /* partners are booked by email unless they asked for WhatsApp; a few did, so the live jobs show a mix (run-through 7 Dec, item 2) */
+  SUPPLIERS.forEach(function (su) { if (!su.email) su.email = 'bookings@' + su.name.toLowerCase().replace(/[^a-z]+/g, '') + '.co.uk';   /* same as the handbook's bookings address (v2.js hb) */ });
+  SUPPLIERS.forEach(function (su) { if (!su.pref) su.pref = { s11: 1, s14: 1, s8: 1 }[su.id] ? 'wa' : 'email'; });
   window.SEED = function () {
     return JSON.parse(JSON.stringify({
       services: SERVICES, suppliers: SUPPLIERS, customers: CUSTOMERS, jobs: JOBS, quotes: QUOTES, invoices: INVOICES, bills: BILLS,
@@ -323,7 +328,7 @@
       sam: { calls: [14, 17, 12, 11, 10], callTarget: 100, emails: 38, linkedin: 22, quotes: 7, accounts: 2 },
       counters: { job: 29074, quote: 2233, inv: 52228, thread: 100, lead: 100 },
       saved: { mins: 186, actions: 31 },
-      settings: { theme: 'light', live: true, tone: 'friendly', autoChase: true, chaseMins: 30, wtnDays: 2, outOfHours: true, briefing: true },
+      settings: { theme: 'light', live: true, tone: 'friendly', autoChase: true, chaseMins: 60, wtnDays: 2, outOfHours: true, briefing: true },
       liveIdx: 0, events: [], feed: []
     }));
   };

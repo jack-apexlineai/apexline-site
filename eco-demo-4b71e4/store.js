@@ -89,7 +89,7 @@
   function supName(s, id) { var x = (s.suppliers || []).filter(function (q) { return q.id === id; })[0]; return x ? x.name : 'supplier'; }
 
   var CLK = (window.ECOCLOCK && window.ECOCLOCK.shift) || 0;
-  var DV = '20261217';
+  var DV = '20261219';
   CS.load = function () {
     var s = null;
     try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
@@ -428,6 +428,7 @@
         S.notes.push('Going on the road, so the council permit is added. Councils want 3 to 7 working days notice, the supplier applies.');
       }
       if (t.priceOverride) S.lines.forEach(function (l, i) { if (t.priceOverride[i] != null) l.sell = t.priceOverride[i]; });
+      if (t.costOverride) S.lines.forEach(function (l, i) { if (t.costOverride[i] != null) l.cost = t.costOverride[i]; });   /* partner cost typed over (run-through 7 Dec, items 1 and 15) */
       S.sell = S.lines.reduce(function (a, l) { return a + l.sell; }, 0);
       S.cost = S.lines.reduce(function (a, l) { return a + l.cost; }, 0);
       S.margin = S.sell - S.cost;
@@ -735,7 +736,7 @@
       if (!t.done && lm && lm.dir === 'in' && t.scn && t.scn.kind !== 'parse') { t = { id: 't' + (CS.S.counters.thread++), party: party, ch: o.ch, msgs: [], last: Date.now() }; CS.S.threads.push(t); }
     }
     t.done = false; t.unread = true; t.fresh = true; t.scn = o.scn || { kind: 'parse' };
-    delete t.supOverride; delete t.siteOverride; delete t.priceOverride; delete t.edits; delete t.dayOverride; delete t.g;
+    delete t.supOverride; delete t.siteOverride; delete t.priceOverride; delete t.costOverride; delete t.edits; delete t.dayOverride; delete t.g;
     if (o.subject) t.subject = o.subject; if (o.form) t.form = o.form;
     CS.addMsg(t, 'in', o.text, { att: o.att, voice: o.voice });
     return t;
@@ -770,7 +771,7 @@
         }
         if (e.type === 'supReply') {
           var j = CS.job(e.job);
-          var t2 = CS.incoming({ party: { type: 'supplier', id: e.sup }, ch: 'wa', text: e.text, scn: { kind: e.noStatus ? 'none' : 'confirm', job: e.job } });
+          var t2 = CS.incoming({ party: { type: 'supplier', id: e.sup }, ch: (CS.sup(e.sup) || {}).pref === 'wa' ? 'wa' : 'email', subject: e.subject, text: e.text, scn: { kind: e.noStatus ? 'none' : 'confirm', job: e.job } });
           if (j && !e.noStatus && j.status === 'booked') { j.status = 'confirmed'; CS.jobLog(j, 'Supplier confirmed (read automatically)'); }
           if (j && e.noStatus) { t2.unread = false; t2.done = true; CS.jobLog(j, CS.sup(e.sup).name + ' confirmed'); }
           CS.feed(CS.sup(e.sup).name + ' confirmed ' + e.job, 'circle-check');
@@ -785,10 +786,10 @@
   /* ---------- simple actions used across the screens ---------- */
   CS.chaseSupplier = function (jid) {
     var j = CS.job(jid), su = CS.sup(j.sup), s = CS.jobSite(j);
-    var t = CS.threadFor({ type: 'supplier', id: su.id }, 'wa');
-    CS.addMsg(t, 'out', 'Hi ' + su.contact + ', can you confirm ' + j.id + ', ' + CS.jobDesc(j).toLowerCase() + ' at ' + s.pc + ' ' + CS.dayPhrase(j.day) + ' please? Thanks, Ben (Eco-Cycle)', { by: 'Chase' });
-    j.chased = (j.chased || 0) + 1; CS.jobLog(j, 'Supplier chased on WhatsApp');
-    CS.schedule(4, { type: 'supReply', sup: su.id, job: j.id, text: 'Sorry Ben, yes ' + j.id + ' is on ' + CS.dayPhrase(j.day).replace(/^on /, 'for ') });
+    var ch = su.pref === 'wa' ? 'wa' : 'email', t = CS.threadFor({ type: 'supplier', id: su.id }, ch);
+    CS.addMsg(t, 'out', 'Hi ' + su.contact + ', can you confirm ' + j.id + ', ' + CS.jobDesc(j).toLowerCase() + ' at ' + s.pc + ' ' + CS.dayPhrase(j.day) + ' please? Thanks, ' + sig() + ' (Eco-Cycle)', { by: 'Chase' });
+    j.chased = (j.chased || 0) + 1; CS.jobLog(j, 'Supplier chased ' + (ch === 'wa' ? 'on WhatsApp' : 'by email'));
+    CS.schedule(5, { type: 'supReply', sup: su.id, job: j.id, subject: ch === 'email' ? 'Re: ' + j.id + ' confirmed' : null, text: 'Hi ' + sig() + ', can do ' + CS.dayPhrase(j.day).replace(/^on /, '') + ', confirmed for ' + j.id + '. Thanks, ' + su.contact });
     CS.saved(3); CS.feed('Chased ' + su.name + ' for ' + j.id, 'bell');
   };
   CS.chaseWtn = function (jid) {
