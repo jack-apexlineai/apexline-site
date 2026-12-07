@@ -862,7 +862,7 @@
         if (w.d.rectBy && w.d.rectAt && !t.done) { t.done = true; t.fix = t.fix || w.d.fix || 'Rectified (on the sheet)'; t.doneBy = t.doneBy || w.d.rectBy; t.doneAt = t.doneAt || clockStamp(); ch = true; }
         return true;
       }
-      if (t.done || (WS.taskHours && WS.taskHours(j, t.id) > 0)) return true;   // time or a write up on it: kept
+      if (t.done || (t.photos || []).length || (WS.taskHours && WS.taskHours(j, t.id) > 0)) return true;   // time, a write up or a photo on it: kept
       ch = true; return false;
     });
     Object.keys(want).forEach(function (k) {
@@ -903,8 +903,17 @@
               '<textarea class="in" rows="3" data-dfw="' + t.id + '" id="dfw_' + t.id + '" placeholder="Like: removed and replaced the leaf spring, extra time as the U bolt was seized, re torqued to manufacturer spec">' + esc(fixDraft(j, t)) + '</textarea>' +
               (WS.speechOk() ? '<button type="button" class="mic" id="dfm_' + t.id + '" title="Speak it" aria-label="Speak what you did">🎤</button>' : '') + '</span></label>' +
               '<button type="button" class="btn sm" data-dfok="' + t.id + '">OK, this one is done</button>')) +
+          dfPhotosHtml(t, shut) +
           '</div>';
       }).join('') + '</div>';
+  }
+  /* a photo on each defect line (7 Dec, a customer: "I'd like to take a photo of the test to prove that's what's going on").
+     As many as they need, before or after OK. Kept like the sheet's defect photos: on this iPad first, then the file store. */
+  function dfPhotosHtml(t, shut) {
+    var has = (t.photos || []).length;
+    if (!has && shut) return '';
+    return '<div class="inline dfix-ph" style="margin-top:8px;flex-wrap:wrap;gap:6px">' + WS.storePhotoHtml(t) +
+      (shut ? '' : '<label class="btn alt sm">' + (has ? '+ Add another photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dfph="' + t.id + '" hidden></label>') + '</div>';
   }
   /* on to one defect: the stretch running now ends and a new one starts against it, so the job's total never changes */
   function startDefect(j, tid) {
@@ -945,6 +954,21 @@
         WS.save(); WS.toast((t.desc || 'Defect') + ' done.', 'ok'); render();
       };
     });
+    document.querySelectorAll('[data-dfph]').forEach(function (inp) {
+      inp.onchange = function () {
+        var tid = inp.dataset.dfph;
+        if (!inp.files || !inp.files[0]) return;
+        readPhoto(inp.files[0], function (url) {
+          var t = (j.tasks || []).filter(function (x) { return x.id === tid; })[0]; if (!t) return;
+          WS.putStorePhoto(j.id, url).then(function (r) {
+            t.photos = (t.photos || []).concat([{ path: r.path, at: clockStamp(), by: me.name }]);
+            WS.audit(j, me.name, 'Defect photo added: ' + (t.desc || t.text));
+            WS.save(); render();
+          }, function () { WS.toast('No signal just now. Take this photo again when there is signal.', 'bad'); });
+        });
+      };
+    });
+    if (WS.fillStorePhotos) WS.fillStorePhotos(document.getElementById('jDefects'));
     document.querySelectorAll('[data-dfreopen]').forEach(function (b) {
       b.onclick = function () {
         var t = (j.tasks || []).filter(function (x) { return x.id === b.dataset.dfreopen; })[0]; if (!t) return;
