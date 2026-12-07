@@ -236,7 +236,7 @@
     [/rent|rates/i, true, false],
     [/finance|financial|lease|leasing|autolease|hire/i, true, false],
     [/deposit/i, true, false],
-    [/edf|electric|gas|energy|phone|4com|\bee\b|internet|broadband|xero|apple|software|telematic|tracker|waste|rags|mewa|thirsty|directory|media|social|health|safety|uniform|recovery|site services|fuel|parts|ashwell|gym|clean|pump|calibration|it system|truckfile|poly|block|lift|expen/i, true, true]
+    [/edf|electric|gas|energy|phone|4com|\bee\b|internet|broadband|xero|apple|software|telematic|tracker|waste|rags|mewa|thirsty|directory|media|social|health|safety|uniform|recovery|site services|fuel|parts|gym|clean|pump|calibration|it system|truckfile|poly|block|lift|expen/i, true, true]
   ];
   function vatGuess(name, cat) {
     if (cat === 'Wages and salaries' || cat === 'VAT' || cat === 'Personal drawings') return { vat: false, sure: true };
