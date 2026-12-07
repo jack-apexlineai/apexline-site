@@ -17,8 +17,23 @@
     var DAY0 = 8 * 60, DAY1 = 18 * 60, PX = 2, PR = { high: 0, med: 1, low: 2 }, PRN = { high: 'High', med: 'Medium', low: 'Low' };
 
     /* ---------- state ---------- */
+    function who() { return window.ECOSTAFF ? window.ECOSTAFF.as() : 'ben'; }
+    /* everyone has their own day: Tyler's and Nicola's meetings and tasks (Jack, 6 Dec) */
+    var OWN = {
+      tyler: { meet: [['Team huddle', '09:00', '09:20', 'Office'], ['Site visit: Ledsham Developments, Kippax phase 3', '11:00', '12:00', 'Kippax'], ['Call: Marsh Lane Builders, January plan', '14:00', '14:30', 'Phone']],
+        tasks: [['Ring Seaforth Scaffolding, gone quiet since October', 15, 'high', '12:00'], ['Send Whitlow the December site schedule', 30, 'med', ''], ['Follow up the Brentmoor Homes quote', 15, 'med', '15:00'], ['Update Ledsham\'s PO list for January', 20, 'low', '']] },
+      nicola: { meet: [['Team huddle', '09:00', '09:20', 'Office'], ['Accountant: month end', '15:30', '16:00', 'Office']],
+        tasks: [['Pay run to Xero Payroll', 30, 'high', '16:00'], ['Match the bank', 15, 'high', '11:00'], ['Statements to account customers', 20, 'med', ''], ['Credit check: Brayfield Groundworks', 20, 'low', '']] }
+    };
     function D() {
-      var s = CS.S.bday;
+      var w = who(), by = CS.S.dayBy = CS.S.dayBy || {}, s = w === 'ben' ? CS.S.bday : by[w];
+      if (w !== 'ben' && (!s || s.key !== CS.S.seededDay)) {
+        var o = OWN[w] || OWN.tyler;
+        s = by[w] = { key: CS.S.seededDay, cal: { google: false, ms: true, apple: false }, plan: null, done: {}, moved: {}, edit: {},
+          meet: o.meet.map(function (m, i) { return { id: 'm' + (i + 1), t: m[0], a: m[1], b: m[2], src: 'ms', where: m[3] }; }),
+          tasks: o.tasks.map(function (t, i) { return { id: 'k' + (i + 1), t: t[0], min: t[1], pr: t[2], due: t[3] }; }) };
+      }
+      if (w !== 'ben') return s;
       if (!s || s.key !== CS.S.seededDay) {
         s = CS.S.bday = { key: CS.S.seededDay, cal: { google: true, ms: false, apple: false }, plan: null, done: {}, moved: {},
           meet: [
@@ -46,7 +61,8 @@
       B.os.filter(function (x) { return x.due; }).slice(0, 1).forEach(function (x) { out.push({ id: 'ss-' + x.j.id, t: 'Book the collection: ' + CS.jobDesc(x.j) + ', ' + CS.cust(x.j.cust).name + ', day ' + x.on + ' of ' + x.period, min: 5, pr: 'med', due: '', sys: 'Skip past its hire', act: ['openJob', x.j.id] }); });
       return out;
     }
-    function allTasks() { var d = D(); return d.tasks.concat(sysTasks()).filter(function (t) { return !d.done[t.id]; }); }
+    function sysFor() { var w = who(), L = sysTasks(), R2 = window.ECOROLES; if (w === 'nicola') return L.filter(function (t) { return /^si-/.test(t.id); }); if (w === 'tyler') return L.filter(function (t) { var m = /^s[ps]-(.+)$/.exec(t.id); return !!m && (!R2 || R2.jobMine(CS.job(m[1]))); }); return L; }
+    function allTasks() { var d = D(), E = d.edit || {}; return d.tasks.concat(sysFor()).filter(function (t) { return !d.done[t.id]; }).map(function (t) { return E[t.id] ? Object.assign({}, t, E[t.id]) : t; }); }
     function outBlock() {
       var c = window.ECOCOVER.state(), ben = c.team.filter(function (p) { return p.id === 'ben'; })[0];
       if (!ben || ben.st !== 'out') return null;
@@ -92,12 +108,12 @@
       var outB = ob ? '<div class="dy-b out" style="top:' + y(ob.a) + 'px;height:' + Math.max(18, y(ob.b) - y(ob.a)) + 'px"><b>' + ic('logout') + 'Out: ' + h(ob.why) + '</b><small>Until ' + h(ob.until) + '. Urgent things come by text</small></div>' : '';
       var tb = planned.map(function (t, i) { var s = slotOf(t.id); return '<div class="dy-b task p-' + t.pr + (t.sys ? ' sys' : '') + (fresh ? ' pl-new' : '') + (s.b - s.a < 25 ? ' short' : '') + '" draggable="true" data-task="' + t.id + '" style="top:' + y(s.a) + 'px;height:' + Math.max(18, y(s.b) - y(s.a)) + 'px;animation-delay:' + (i * 0.09).toFixed(2) + 's"><b>' + h(t.t) + '</b><small>' + hm(s.a) + ' to ' + hm(s.b) + (t.due ? ' · due ' + t.due : '') + '</small></div>'; }).join('');
       var nowL = n >= DAY0 && n <= DAY1 ? '<div class="dy-now" style="top:' + y(n) + 'px"><span>' + hm(n) + '</span></div>' : '';
-      function tRow(t) { var s = slotOf(t.id); return '<div class="dy-t p-' + t.pr + '"><button class="dy-ck" data-act="dyDone" data-id="' + t.id + '" aria-label="Done: ' + h(t.t) + '"></button><span class="dy-tb"><b>' + h(t.t) + '</b><small>' + t.min + ' min · ' + PRN[t.pr] + (t.due ? ' · due ' + t.due : '') + (s ? ' · ' + hm(s.a) : '') + '</small>' + (t.sys ? '<em>' + ic('sparkles') + 'From the system: ' + h(t.sys) + '</em>' : '') + '</span>' + (t.act ? '<button class="btn sm" data-act="' + t.act[0] + '" ' + (t.act[0] === 'go' ? 'data-v' : 'data-id') + '="' + h(t.act[1]) + '">Open</button>' : '') + '</div>'; }
+      function tRow(t) { var s = slotOf(t.id); return '<div class="dy-t p-' + t.pr + '" draggable="true" data-dtask="' + t.id + '"><button class="dy-ck" data-act="dyDone" data-id="' + t.id + '" aria-label="Done: ' + h(t.t) + '"></button><span class="dy-tb" role="button" tabindex="0" data-act="dyOpen" data-id="' + t.id + '" title="Open to change it, or drag it onto the day"><b>' + h(t.t) + '</b><small>' + t.min + ' min · ' + PRN[t.pr] + (t.due ? ' · due ' + t.due : '') + (s ? ' · ' + hm(s.a) : '') + '</small>' + (t.notes ? '<small class="dy-nt">' + ic('pencil') + h(t.notes) + '</small>' : '') + (t.sys ? '<em>' + ic('sparkles') + 'From the system: ' + h(t.sys) + '</em>' : '') + '</span>' + (t.act ? '<button class="btn sm" data-act="' + t.act[0] + '" ' + (t.act[0] === 'go' ? 'data-v' : 'data-id') + '="' + h(t.act[1]) + '">Open</button>' : '') + '</div>'; }
       var sum = d.plan ? '<div class="dy-sum">' + ic('sparkles') + '<span><b>Your day: ' + d.meet.length + ' meeting' + (d.meet.length === 1 ? '' : 's') + ', ' + planned.length + ' task' + (planned.length === 1 ? '' : 's') + ', done by ' + hm(endM) + '.</b>' + (unplanned.length ? ' ' + unplanned.length + ' won\'t fit today and ' + (unplanned.length === 1 ? 'is' : 'are') + ' moved to tomorrow.' : ' Everything fits.') + (ob ? ' Planned from ' + h(ob.until) + ', when you\'re back.' : '') + ' Drag any task to move it.</span></div>' : '';
       var cal = [['google', 'Google Calendar'], ['ms', 'Outlook / Microsoft 365'], ['apple', 'Apple iCloud']].map(function (c) { var on = d.cal[c[0]]; return '<button class="dy-cal' + (on ? ' on' : '') + '" data-act="dyCal" data-v="' + c[0] + '">' + (on ? ic('check') : ic('link')) + '<span>' + c[1] + '<small>' + (on ? 'Connected' : 'Connect') + '</small></span></button>'; }).join('');
-      return '<div class="dy-hd"><div><small class="dy-date">' + h(CS.dayDate(0).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })) + '</small><h2>This is your day, Ben</h2></div><div class="dy-acts"><button class="btn" data-act="dyAdd">' + ic('plus') + 'Add a task</button><button class="btn pri lg" data-act="dyPlan">' + ic('sparkles') + 'Suggest a plan</button></div></div>' +
+      return '<div class="dy-hd"><div><small class="dy-date">' + h(CS.dayDate(0).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })) + '</small><h2>This is your day, ' + h(window.ECOSTAFF ? window.ECOSTAFF.first() : 'Ben') + '</h2></div><div class="dy-acts"><button class="btn" data-act="dyAdd">' + ic('plus') + 'Add a task</button><button class="btn pri lg" data-act="dyPlan">' + ic('sparkles') + 'Suggest a plan</button></div></div>' +
         (ob ? '<div class="dy-oo">' + ic('mobile') + '<span>You\'re out (' + h(ob.why) + ') until ' + h(ob.until) + '. Your plan starts when you\'re back, and anything urgent comes to your phone.</span></div>' : '') + sum +
-        '<div class="dy-grid"><section class="card dy-tl"><div class="dy-cals">' + cal + '</div><div class="dy-scroll" data-keep="dyScroll"><div class="dy-day" style="height:' + y(DAY1) + 'px">' + grid + slots + meets + outB + tb + nowL + '</div></div></section>' +
+        '<div class="dy-grid"><section class="card dy-tl"><p class="dy-calnote">' + ic('calendar') + 'Links to your Outlook / Microsoft 365 or Apple iCloud calendar (Google too). Meetings show here, and the plan goes back to it.</p><div class="dy-cals">' + cal + '</div><div class="dy-scroll" data-keep="dyScroll"><div class="dy-day" style="height:' + y(DAY1) + 'px">' + grid + slots + meets + outB + tb + nowL + '</div></div></section>' +
         '<section class="card dy-list"><div class="hd"><h2>' + ic('list') + (d.plan ? 'Not fitted yet' : 'To fit in today') + '</h2><span class="tag">' + unplanned.length + '</span></div>' + (unplanned.length ? unplanned.map(tRow).join('') : '<div class="empty">' + ic('circle-check') + 'Everything has a slot.</div>') +
         (planned.length ? '<div class="hd sub"><h2>' + ic('calendar') + 'Planned</h2><span class="tag ok">' + planned.length + '</span></div>' + planned.slice().sort(function (a, b) { return slotOf(a.id).a - slotOf(b.id).a; }).map(tRow).join('') : '') + '</section></div>';
     };
@@ -106,7 +122,7 @@
     A.dyCal = function (el) {
       var d = D(), k = el.dataset.v; if (d.cal[k]) { toast('Already connected. Your meetings come straight in.', 'check'); return; }
       el.innerHTML = '<span class="wf-spin sm"></span><span>Connecting</span>';
-      setTimeout(function () { d.cal[k] = true; CS.save(); UI.render(); toast({ ms: 'Outlook', apple: 'Apple iCloud', google: 'Google' }[k] + ' calendar connected (demo). Meetings appear on your day.', 'calendar'); }, 900);
+      setTimeout(function () { d.cal[k] = true; CS.save(); UI.render(); toast({ ms: 'Outlook', apple: 'Apple iCloud', google: 'Google' }[k] + ' calendar connected. Meetings appear on your day.', 'calendar'); }, 900);
     };
     A.dyAdd = function () {
       document.getElementById('layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-label="Add a task"><div class="mhd"><h2>' + ic('plus') + 'Add a task</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div><div class="mbd">' +
@@ -142,6 +158,38 @@
       d.moved[id] = m; CS.save(); UI.render(); toast(h(t.t) + ' moved to ' + hm(m), 'calendar'); return true;
     }
     if (window.MutationObserver) new MutationObserver(function () { if (ui.view !== 'day') return; var sc = document.querySelector('.dy-scroll'); if (sc && !sc.dataset.set) { sc.dataset.set = '1'; if (!sc.scrollTop) sc.scrollTop = Math.max(0, y(nowM() - 75)); } }).observe(document.getElementById('view'), { childList: true });
+    /* a task opens: change anything, add notes, change the time it needs, or put it at a time */
+    A.dyOpen = function (el) {
+      var t = allTasks().filter(function (x) { return x.id === el.dataset.id; })[0]; if (!t) return; var s = slotOf(t.id);
+      ui.dyEd = { id: t.id, min: t.min, pr: t.pr };
+      document.getElementById('layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-label="Task"><div class="mhd"><h2>' + ic('list') + 'Task</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div><div class="mbd">' +
+        '<div class="field"><label for="dyT">What</label><input id="dyT" value="' + h(t.t) + '"></div>' +
+        '<div class="field"><label for="dyN">Notes</label><textarea id="dyN" rows="3" placeholder="Anything to remember">' + h(t.notes || '') + '</textarea></div>' +
+        '<div class="field"><label>Time it needs</label><div class="chips">' + [10, 15, 30, 45, 60, 90].map(function (m) { return '<button class="pk' + (m === t.min ? ' on' : '') + '" data-act="dyMin" data-v="' + m + '">' + m + ' min</button>'; }).join('') + '<input id="dyMx" inputmode="numeric" class="dy-mx" placeholder="Other" value="' + ([10, 15, 30, 45, 60, 90].indexOf(t.min) < 0 ? t.min : '') + '" aria-label="Minutes"></div></div>' +
+        '<div class="field"><label>Priority</label><div class="chips">' + ['high', 'med', 'low'].map(function (p) { return '<button class="pk' + (p === t.pr ? ' on' : '') + '" data-act="dyPr" data-v="' + p + '">' + PRN[p] + '</button>'; }).join('') + '</div></div>' +
+        '<div class="row" style="gap:12px;flex-wrap:wrap"><div class="field"><label for="dyDue">Deadline</label><input id="dyDue" type="time" value="' + h(t.due || '') + '" style="max-width:150px"></div><div class="field"><label for="dyAt">Put it at</label><input id="dyAt" type="time" value="' + (s ? hm(s.a) : '') + '" style="max-width:150px"></div></div>' +
+        (t.sys ? '<small class="muted">' + ic('sparkles') + 'Raised by the system: ' + h(t.sys) + '</small>' : '') +
+        '</div><div class="mft"><button class="btn" data-act="dyDone" data-id="' + t.id + '">' + ic('check') + 'Done</button><span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="dyEdSave">' + ic('check') + 'Save</button></div></div>';
+      ui.dyMin = t.min; ui.dyPr = t.pr;
+    };
+    A.dyEdSave = function () {
+      var e = ui.dyEd; if (!e) return; var d = D(), t0 = d.tasks.filter(function (x) { return x.id === e.id; })[0];
+      var t = (document.getElementById('dyT').value || '').trim(), notes = (document.getElementById('dyN').value || '').trim(), mx = parseInt(document.getElementById('dyMx').value, 10), due = document.getElementById('dyDue').value || '', at = document.getElementById('dyAt').value || '';
+      if (!t) { toast('Say what the task is', 'alert'); return; }
+      var ch = { t: t, notes: notes, min: mx > 0 ? Math.min(480, mx) : (ui.dyMin || e.min), pr: ui.dyPr || e.pr, due: due };
+      if (t0) Object.assign(t0, ch); else { d.edit = d.edit || {}; d.edit[e.id] = ch; }
+      ui.dyEd = null; CS.save(); A.close();
+      if (at) { if (!moveTo(e.id, mm(at))) UI.render(); } else UI.render();
+      toast('Saved', 'check');
+    };
+    document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.dy-b.task'); if (!b || e.target.closest('button')) return; A.dyOpen({ dataset: { id: b.dataset.task } }); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.act === 'dyOpen') { e.preventDefault(); A.dyOpen(e.target); } });
+    /* drag a task from the list onto the day */
+    var listDrag = null;
+    document.addEventListener('dragstart', function (e) { var r = e.target.closest && e.target.closest('.dy-t[data-dtask]'); if (!r) return; listDrag = r.dataset.dtask; try { e.dataTransfer.setData('text/plain', listDrag); e.dataTransfer.effectAllowed = 'move'; } catch (er) {} r.classList.add('dragging'); });
+    document.addEventListener('dragend', function () { listDrag = null; [].forEach.call(document.querySelectorAll('.dy-t.dragging'), function (x) { x.classList.remove('dragging'); }); });
+    document.addEventListener('dragover', function (e) { if (listDrag && e.target.closest && e.target.closest('.dy-day')) e.preventDefault(); });
+    document.addEventListener('drop', function (e) { var day = e.target.closest && e.target.closest('.dy-day'); if (!day || !listDrag) return; e.preventDefault(); var r = day.getBoundingClientRect(), m = DAY0 + Math.round((e.clientY - r.top) / PX / 15) * 15, id = listDrag; listDrag = null; moveTo(id, m); });
     window.ECODAY = { state: D, plan: plan, tasks: allTasks, slotOf: slotOf, moveTo: moveTo };
     function addRuns(tries) {
       var G = window.ECOG; if (!(G && G.RUN)) { if ((tries || 0) < 60) setTimeout(function () { addRuns((tries || 0) + 1); }, 100); return; }

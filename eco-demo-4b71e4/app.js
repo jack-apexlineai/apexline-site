@@ -232,7 +232,7 @@
       det += '<div class="money">' + A.lines.map(function (l, i) {
         var su = l.sup && CS.sup(l.sup);
         return '<div class="ln"><div class="d"><b>' + h(l.desc) + '</b><small>' + (su ? h(su.name) + ' · cost ' + money(l.cost) : 'Cost ' + money(l.cost)) + '</small></div>' +
-          '<span class="c">sell</span><input id="price-' + t.id + '-' + i + '" data-price="' + i + '" data-id="' + t.id + '" inputmode="numeric" value="' + l.sell + '" aria-label="Customer price"></div>';
+          '<span class="c">partner</span><input id="pcost-' + t.id + '-' + i + '" data-pcost="' + i + '" data-id="' + t.id + '" inputmode="numeric" value="' + l.cost + '" aria-label="Partner cost"><span class="c">sell</span><input id="price-' + t.id + '-' + i + '" data-price="' + i + '" data-id="' + t.id + '" inputmode="numeric" value="' + l.sell + '" aria-label="Customer price"></div>';
       }).join('') + '</div>';
       A.lines.forEach(function (l, i) {
         if (!l.alts || l.alts.length < 2) { if (l.why && l.sup) supHtml += '<div class="note">' + ic('star') + '<span><b>' + h(CS.sup(l.sup).name) + '</b>: ' + h(l.why) + '</span></div>'; return; }
@@ -324,11 +324,11 @@
       '<div class="card kpi"><small>Average margin on won</small><b>' + avgM + '%</b><span class="d">target ' + (CS.targetGp ? CS.targetGp('skip') : 20) + '%</span></div>' +
       '<div class="card kpi"><small>Need a follow up</small><b>' + CS.chaseLists().quotes.length + '</b><span class="d">sent 3+ days, no answer</span></div></div>' +
       '<div class="card"><div class="hd"><h2>' + ic('file-text') + 'Quotes</h2><div class="seg hide-sm">' + [['all', 'All'], ['draft', 'Draft'], ['sent', 'Sent'], ['won', 'Won'], ['lost', 'Lost']].map(function (x) { return '<button data-act="qFilter" data-v="' + x[0] + '" class="' + (ui.qFilter === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div><button class="btn pri sm" data-act="newQuote">' + ic('plus') + 'Quick quote</button></div>' +
-      '<div class="tw"><table class="t"><thead><tr><th>Quote</th><th>Customer</th><th class="r">Price</th><th class="r hide-sm">Cost</th><th class="r">Margin</th><th>Status</th><th class="hide-md">Owner</th><th></th></tr></thead><tbody>' +
+      '<div class="tw"><table class="t"><thead><tr><th>Quote</th><th>Customer</th><th class="r">Price</th><th class="r hide-sm">Cost</th><th class="r">Margin</th><th>Status</th><th>Age</th><th class="hide-sm">Next chase</th><th class="hide-md">Owner</th><th></th></tr></thead><tbody>' +
       qs.map(function (q) { var who = q.cust ? CS.cust(q.cust).name : CS.lead(q.lead).company; var m = q.sell - q.cost;
         var stc = { draft: '', sent: 'amber', won: 'ok', lost: 'bad' }[q.status];
-        return '<tr class="click" data-act="openQuote" data-id="' + q.id + '"><td><b>' + q.id + '</b><small>' + CS.fmtDay(q.day) + '</small></td><td><b>' + h(who) + '</b><small>' + h(q.desc) + '</small></td><td class="r num">' + money(q.sell) + '</td><td class="r num hide-sm">' + money(q.cost) + '</td><td class="r"><span class="marg">' + money(m) + '<small>' + CS.pct(m, q.sell) + '%</small></span></td><td><span class="tag ' + stc + '">' + q.status.replace(/^./, function (x) { return x.toUpperCase(); }) + '</span>' + (q.status === 'lost' && q.lostWhy ? '<small>' + h(q.lostWhy) + '</small>' : (q.repriced ? '<small>Repriced</small>' : '')) + '</td><td class="hide-md">' + (q.owner === 'sam' ? CS.bde() : 'Ben') + '</td>' +
-          '<td class="r">' + (q.status === 'sent' ? '<button class="btn sm" data-act="chaseQuote" data-id="' + q.id + '">' + ic('bell') + '<span class="hide-sm">Chase</span></button>' : q.status === 'draft' ? '<button class="btn sm" data-act="sendQuote" data-id="' + q.id + '">' + ic('send') + '<span class="hide-sm">Send</span></button>' : '') + '</td></tr>'; }).join('') +
+        return '<tr class="click" data-act="openQuote" data-id="' + q.id + '"><td><b>' + q.id + '</b><small>' + CS.fmtDay(q.day) + '</small></td><td><b>' + h(who) + '</b><small>' + h(q.desc) + '</small></td><td class="r num">' + money(q.sell) + '</td><td class="r num hide-sm">' + money(q.cost) + '</td><td class="r"><span class="marg">' + money(m) + '<small>' + CS.pct(m, q.sell) + '%</small></span></td><td><span class="tag ' + stc + '">' + q.status.replace(/^./, function (x) { return x.toUpperCase(); }) + '</span>' + (q.status === 'lost' && q.lostWhy ? '<small>' + h(q.lostWhy) + '</small>' : (q.repriced ? '<small>Repriced</small>' : q.phone ? '<small>Given on the phone</small>' : '')) + '</td><td class="xq-age">' + qAge(q) + '</td><td class="hide-sm xq-next">' + qNext(q) + '</td><td class="hide-md">' + CS.ownName(q.owner) + '</td>' +
+          '<td class="r xq-act">' + (q.status === 'sent' || q.status === 'draft' ? '<button class="btn sm pri" data-act="qoFromQuote" data-id="' + q.id + '">' + ic('truck') + '<span class="hide-sm">Place order</span></button> ' : '') + (q.status === 'sent' ? '<button class="btn sm" data-act="chaseQuote" data-id="' + q.id + '">' + ic('bell') + '<span class="hide-sm">Chase</span></button>' : q.status === 'draft' ? '<button class="btn sm" data-act="sendQuote" data-id="' + q.id + '">' + ic('send') + '<span class="hide-sm">Send</span></button>' : '') + '</td></tr>'; }).join('') +
       '</tbody></table></div></div>';
   };
 
@@ -357,8 +357,17 @@
   }
   function licTag(s) { if (s.licExp == null) return '<span class="tag">' + h(s.cbdu) + '</span>'; return s.licExp < 60 ? '<span class="tag amber">' + ic('alert') + 'Renews ' + CS.fmtDay(s.licExp) + '</span>' : '<span class="tag ok">' + ic('shield-check') + 'Valid</span>'; }
 
+  /* a quote's age, and when it is next due a chase: 3 days after it went, the same rule as Follow-ups due today (Jack, 7 Dec) */
+  function newOwner() { var w = window.ECOSTAFF && window.ECOSTAFF.as(); if (w === 'tyler') return 'tyler'; if (w === 'ben') { var p = ui.benPipe; return p === 'tyler' || p === 'sam' ? p : 'ben'; } return 'sam'; }   /* Ben adds to the pipeline he is looking at, his own by default */
+  function qAge(q) { var a = -q.day; return a <= 0 ? 'Today' : a === 1 ? '1 day' : a + ' days'; }
+  function qNext(q) {
+    if (q.status === 'draft') return '<small>Send it first</small>';
+    if (q.status !== 'sent') return '';
+    if (q.chased) return '<small>Followed up</small>';
+    var d = 3 + q.day; return d <= 0 ? '<b class="xq-due">Chase today</b>' : d === 1 ? 'Chase tomorrow' : 'Chase in ' + d + ' days';
+  }
   V.chasing = function () {
-    var ch = CS.chaseLists(), set = S.settings;
+    var ch = CS.chaseLists(), set = S.settings, ty = window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler';
     function sec(title, icon, count, act, rows, empty) {
       return '<div class="card"><div class="hd"><h2>' + ic(icon) + h(title) + ' <span class="muted" style="font-weight:600">' + count + '</span></h2>' + (count ? '<button class="btn sm pri" data-act="' + act + '">' + ic('bell') + 'Chase all</button>' : '') + '</div><div class="bd" style="padding-top:4px;padding-bottom:4px">' + (rows || '<div class="empty">' + ic('circle-check') + h(empty) + '</div>') + '</div></div>';
     }
@@ -369,18 +378,22 @@
     var payRows = ch.pay.map(function (i) { var c = CS.cust(i.cust);
       return '<div class="rowline"><span class="tag bad">' + (-i.due) + ' days late</span><div class="bd"><b>' + h(c.name) + ' owes ' + money(i.amount, true) + '</b><small>' + i.id + ', due ' + CS.fmtDay(i.due) + (i.reminded ? ' · reminded ' + i.reminded + 'x' : '') + '</small></div><button class="btn sm" data-act="remind" data-id="' + i.id + '">' + ic('mail') + 'Remind</button></div>'; }).join('');
     var qRows = ch.quotes.map(function (q) { var who = q.cust ? CS.cust(q.cust).name : CS.lead(q.lead).company;
-      return '<div class="rowline"><span class="tag amber">' + (-q.day) + ' days</span><div class="bd"><b>' + h(who) + ', ' + q.id + ', ' + money(q.sell) + '</b><small>' + h(q.desc) + ' · ' + (q.owner === 'sam' ? CS.bde() : 'Ben') + (q.chased ? ' · followed up' : '') + '</small></div><button class="btn sm" data-act="chaseQuote" data-id="' + q.id + '">' + ic('whatsapp') + 'Follow up</button></div>'; }).join('');
+      return '<div class="rowline"><span class="tag amber">' + (-q.day) + ' days</span><div class="bd click" data-act="openQuote" data-id="' + q.id + '" role="button" tabindex="0" title="Open the quote"><b>' + h(who) + ', ' + q.id + (ty ? '' : ', ' + money(q.sell)) + '</b><small>' + h(q.desc) + ' · ' + CS.ownName(q.owner) + (q.chased ? ' · followed up' : '') + '</small></div><button class="btn sm" data-act="chaseQuote" data-id="' + q.id + '">' + ic('whatsapp') + 'Follow up</button><button class="btn sm pri" data-act="qoFromQuote" data-id="' + q.id + '">' + ic('truck') + 'Place order</button></div>'; }).join('');
     return '<div class="grid g64"><div class="grid" style="align-content:start">' +
-      sec('Suppliers not confirmed', 'warehouse', ch.sup.length, 'chaseAllSup', supRows, 'Every booking is confirmed.') +
+      (ty ? sec('Quotes with no answer', 'file-text', ch.quotes.length, 'chaseAllQ', qRows, 'No quotes waiting on an answer.') +   /* Tyler: no money, no clutter. Quotes first, then partners, one note, one skip (Jack, 7 Dec) */
+        sec('Suppliers not confirmed', 'warehouse', ch.sup.length, 'chaseAllSup', supRows, 'Nothing waiting. A job you book shows here until the partner confirms.') +
+        sec('Transfer notes not back', 'certificate', ch.wtn.length, 'chaseAllWtn', wtnRows, 'Every note is on file.') +
+        sec('Skips on site past their hire', 'skip', ch.nudge.length, 'nudgeAll', X.nudgeRows(ch.nudge), 'Nothing has sat too long.') : '') +
+      (ty ? '' : sec('Suppliers not confirmed', 'warehouse', ch.sup.length, 'chaseAllSup', supRows, 'Every booking is confirmed.') +
       sec('Customers not paid', 'pound', ch.pay.length, 'chaseAllPay', payRows, 'Nobody is late paying.') +
       sec('WTNs not back', 'certificate', ch.wtn.length, 'chaseAllWtn', wtnRows, 'Every WTN is on file.') +
       sec('Skips sitting on site', 'skip', ch.nudge.length, 'nudgeAll', X.nudgeRows(ch.nudge), 'Nothing has sat too long.') +
-      sec('Quotes with no answer', 'file-text', ch.quotes.length, 'chaseAllQ', qRows, 'No quotes waiting.') + '</div>' +
+      sec('Quotes with no answer', 'file-text', ch.quotes.length, 'chaseAllQ', qRows, 'No quotes waiting.')) + '</div>' +
       '<div class="grid" style="align-content:start"><div class="card pad"><h2>' + ic('bolt') + 'Chase rules</h2><p class="muted" style="margin:6px 0 4px;font-size:12.5px">The system chases for you on WhatsApp and email, using these rules. Every chase is logged on the job.</p>' +
-      '<div class="rowline"><div class="bd"><b>Chase suppliers who haven\'t confirmed</b><small>After <span class="seg" style="vertical-align:middle;margin-left:4px">' + [15, 30, 60].map(function (m) { return '<button data-act="chaseMins" data-v="' + m + '" class="' + (set.chaseMins === m ? 'on' : '') + '">' + m + ' min</button>'; }).join('') + '</span></small></div><button class="switch' + (set.autoChase ? ' on' : '') + '" data-act="toggle" data-k="autoChase" aria-label="Auto chase suppliers"></button></div>' +
-      '<div class="rowline"><div class="bd"><b>Chase missing WTNs</b><small>' + set.wtnDays + ' days after delivery, then every day</small></div><button class="switch' + (set.autoWtn !== false ? ' on' : '') + '" data-act="toggle" data-k="autoWtn" aria-label="Chase WTNs"></button></div>' +
+      '<div class="rowline"><div class="bd"><b>Chase suppliers who haven\'t confirmed</b><small>After <span class="seg" style="vertical-align:middle;margin-left:4px">' + [60, 120, 180].map(function (m) { return '<button data-act="chaseMins" data-v="' + m + '" class="' + (set.chaseMins === m && !set.chaseOwn ? 'on' : '') + '">' + m + ' min</button>'; }).join('') + '<button data-act="chaseMins" data-v="own" class="' + (set.chaseOwn ? 'on' : '') + '">Custom</button></span>' + (set.chaseOwn ? ' <input id="chaseOwn" class="chase-own" inputmode="numeric" value="' + set.chaseMins + '" aria-label="Minutes before a chase" style="width:64px;margin-left:6px"> min' : '') + '</small></div><button class="switch' + (set.autoChase ? ' on' : '') + '" data-act="toggle" data-k="autoChase" aria-label="Auto chase suppliers"></button></div>' +
+      (ty ? '' : '<div class="rowline"><div class="bd"><b>Chase missing WTNs</b><small>' + set.wtnDays + ' days after delivery, then every day</small></div><button class="switch' + (set.autoWtn !== false ? ' on' : '') + '" data-act="toggle" data-k="autoWtn" aria-label="Chase WTNs"></button></div>' +
       '<div class="rowline"><div class="bd"><b>Payment reminders</b><small>1, 7 and 14 days after the due date, with the invoice attached</small></div><button class="switch' + (set.autoPay !== false ? ' on' : '') + '" data-act="toggle" data-k="autoPay" aria-label="Payment reminders"></button></div>' +
-      '<div class="rowline"><div class="bd"><b>Quote follow ups</b><small>2 days after sending, in the owner\'s name</small></div><button class="switch' + (set.autoQuote !== false ? ' on' : '') + '" data-act="toggle" data-k="autoQuote" aria-label="Quote follow ups"></button></div></div>' +
+      '<div class="rowline"><div class="bd"><b>Quote follow ups</b><small>2 days after sending, in the owner\'s name</small></div><button class="switch' + (set.autoQuote !== false ? ' on' : '') + '" data-act="toggle" data-k="autoQuote" aria-label="Quote follow ups"></button></div></div>') +
       '<div class="card pad"><h2>' + ic('shield-check') + 'Why it matters</h2><p class="muted" style="margin:6px 0 0;font-size:13px">The top complaints about skip brokers online are no-shows, nobody calling back and jobs that were never booked. Every one is a message nobody sent or a supplier nobody chased. This screen is that list, and it empties itself.</p></div></div></div>';
   };
 
@@ -392,16 +405,16 @@
     function hb(obj) { var ks = Object.keys(obj).sort(function (a, b) { return obj[b] - obj[a]; }).slice(0, 6), mx = Math.max.apply(null, ks.map(function (k) { return obj[k]; })); return ks.map(function (k) { return '<div class="hbar"><span>' + h(k) + '</span><span class="tr"><i style="width:' + Math.round(obj[k] / mx * 100) + '%"></i></span><span class="v">' + money(obj[k]) + '</span></div>'; }).join(''); }
     var notInv = S.jobs.filter(function (j) { return j.status === 'done' && !S.invoices.some(function (i) { return i.jobs.indexOf(j.id) >= 0; }); });
     return '<div class="grid g4 kpis" style="margin-bottom:16px">' +
-      '<div class="card kpi"><small>Sales this month</small><b>' + money(mtd.rev) + '</b><span class="d up">on track for ' + money(Math.round(mtd.rev / CS.dayDate(0).getDate() * 30 / 100) * 100) + '</span></div>' +
+      '<div class="card kpi"><small>Sales this month</small><b>' + money(mtd.rev) + '</b><span class="d up">on track for ' + money(window.ECOV3 && window.ECOV3.forecast ? window.ECOV3.forecast().est : Math.round(mtd.rev / CS.dayDate(0).getDate() * 30 / 100) * 100) + '</span></div>' +
       '<div class="card kpi hero"><small>Margin this month</small><b>' + money(mtd.margin) + '</b><span class="d">' + CS.pct(mtd.margin, mtd.rev) + '% average</span></div>' +
       '<div class="card kpi"><small>Owed to you</small><b>' + money(st.owed) + '</b><span class="d">' + money(st.overdue) + ' overdue</span></div>' +
       '<div class="card kpi"><small>Supplier bills to check</small><b>' + S.bills.filter(function (b) { return b.status === 'query'; }).length + '</b><span class="d">every bill matched to the job</span></div></div>' + X.moneyFound() +
-      '<div class="grid g3" style="margin-bottom:16px"><div class="card pad"><h2>' + ic('trending-up') + 'Sales and margin by month</h2><div class="bars" style="height:170px">' + S.months.map(function (m) { return '<div class="b"><em>' + money(m.margin) + '</em><i style="height:' + Math.round(m.rev / maxR * 100) + '%;background:linear-gradient(to top,var(--brand) ' + CS.pct(m.margin, m.rev) + '%,var(--brand-m) ' + CS.pct(m.margin, m.rev) + '%)"></i><span>' + m.m + (m.mtd ? ' so far' : '') + '</span></div>'; }).join('') + '</div><p class="muted" style="font-size:12px;margin:8px 0 0">Bar is sales, solid part is margin.</p></div>' +
+      '<div class="grid g3" style="margin-bottom:16px"><div class="card pad"><h2>' + ic('trending-up') + 'Sales and margin by month</h2><div class="bars mbars" style="height:170px">' + S.months.map(function (m, mi) { var lastM = mi === S.months.length - 1; return '<div class="b' + (lastM ? ' now' : '') + '"><em>' + (lastM ? money(m.margin) : '') + '</em><i style="height:' + Math.round(m.rev / maxR * 76) + '%;background:linear-gradient(to top,var(--brand) ' + CS.pct(m.margin, m.rev) + '%,var(--brand-m) ' + CS.pct(m.margin, m.rev) + '%)"></i><span>' + m.m + '</span></div>'; }).join('') + '</div><p class="muted" style="font-size:12px;margin:8px 0 0">Bar is sales, solid part is margin. ' + h((S.months[S.months.length - 1] || {}).m || '') + ' is so far, ' + money((S.months[S.months.length - 1] || {}).margin || 0) + ' margin.</p></div>' +
       '<div class="card pad"><h2>' + ic('pound') + 'Margin by service, live jobs</h2><div style="margin-top:8px">' + hb(bySvc) + '</div></div>' +
       '<div class="card pad"><h2>' + ic('warehouse') + 'Margin by supplier, live jobs</h2><div style="margin-top:8px">' + hb(bySup) + '</div></div></div>' +
-      '<div class="card" style="margin-bottom:16px"><div class="hd"><h2>' + ic('receipt') + 'Invoices</h2>' + (notInv.length ? '<button class="btn sm" data-act="raiseAll">' + ic('plus') + 'Invoice ' + notInv.length + ' finished job' + (notInv.length > 1 ? 's' : '') + '</button>' : '') + '<button class="btn sm dark" data-act="xero">' + ic('refresh') + 'Send to Sage</button></div><div class="tw"><table class="t"><thead><tr><th>Invoice</th><th>Customer</th><th class="r">Amount</th><th class="hide-sm">Due</th><th>Status</th><th></th></tr></thead><tbody>' +
+      '<div class="card" style="margin-bottom:16px"><div class="hd"><h2>' + ic('receipt') + 'Invoices</h2>' + (notInv.length ? '<button class="btn sm" data-act="raiseAll">' + ic('plus') + 'Invoice ' + notInv.length + ' finished job' + (notInv.length > 1 ? 's' : '') + '</button>' : '') + (S.settings.xeroOn ? '<span class="tag ok">' + ic('circle-check') + 'Xero connected</span>' : '<button class="btn sm dark" data-act="xero">' + ic('refresh') + 'Connect to Xero</button>') + '</div><div class="tw"><table class="t"><thead><tr><th>Invoice</th><th>Customer</th><th class="r">Amount</th><th class="hide-sm">Due</th><th>Status</th><th></th></tr></thead><tbody>' +
       S.invoices.slice().sort(function (a, b) { return (a.status === 'paid') - (b.status === 'paid') || a.due - b.due; }).map(function (i) { var c = CS.cust(i.cust), late = i.status !== 'paid' && i.due < 0;
-        return '<tr class="click" data-act="openInv" data-id="' + i.id + '"><td><b>' + i.id + '</b><small>' + CS.fmtDay(i.issued) + '</small></td><td>' + h(c.name) + '</td><td class="r num"><b>' + money(i.amount, true) + '</b></td><td class="hide-sm">' + CS.fmtDay(i.due) + '</td><td>' + (i.status === 'paid' ? '<span class="tag ok">Paid</span>' : late ? '<span class="tag bad">' + (-i.due) + ' days late</span>' : '<span class="tag">Due</span>') + '</td>' +
+        return '<tr class="click" data-act="openInv" data-id="' + i.id + '"><td><b>' + i.id + '</b><small>' + CS.fmtDay(i.issued) + '</small></td><td>' + h(c.name) + '</td><td class="r num"><b>' + money(i.amount, true) + '</b></td><td class="hide-sm">' + CS.fmtDay(i.due) + '</td><td>' + (i.status === 'paid' ? '<span class="tag ok">Paid</span>' : late ? '<span class="tag bad">' + (-i.due) + ' days late</span>' : '<span class="tag">Due</span>') + '<small class="xro' + (S.settings.xeroOn || i.xero ? ' on' : '') + '">' + (S.settings.xeroOn || i.xero ? 'In Xero' : 'Not in Xero yet') + '</small></td>' +
           '<td class="r">' + (i.status !== 'paid' ? '<button class="btn sm" data-act="markPaid" data-id="' + i.id + '">' + ic('check') + '<span class="hide-sm">Paid</span></button> ' + (late ? '<button class="btn sm" data-act="remind" data-id="' + i.id + '">' + ic('mail') + '<span class="hide-sm">Remind</span></button>' : '') : '') + '</td></tr>'; }).join('') +
       '</tbody></table></div></div>' +
       '<div class="card"><div class="hd"><h2>' + ic('warehouse') + 'Supplier bills, matched to the job</h2></div><div class="tw"><table class="t"><thead><tr><th>Bill</th><th>Supplier</th><th class="hide-sm">Job</th><th class="r">Agreed</th><th class="r">Billed</th><th>Check</th><th></th></tr></thead><tbody>' +
@@ -416,8 +429,8 @@
     var rec = wj.filter(function (j) { return j.wtn === 'received'; }).length, miss = wj.filter(function (j) { return j.wtn === 'missing' || j.wtn === 'chased'; }).length;
     var lic = S.suppliers.filter(function (s) { return s.licExp != null; }), soon = lic.filter(function (s) { return s.licExp < 60; });
     return '<div class="grid g4 kpis" style="margin-bottom:16px">' +
-      '<div class="card kpi"><small>' + ic('certificate') + 'WTNs on file</small><b>' + rec + '</b><span class="d">kept 2 years, per job</span></div>' +
-      '<div class="card kpi"><small>' + ic('alert') + 'WTNs missing</small><b style="color:var(--bad)">' + miss + '</b><span class="d">being chased</span></div>' +
+      '<div class="card kpi"><small>' + ic('alert') + 'Transfer notes missing</small><b style="color:var(--bad)">' + miss + '</b><span class="d">asked for weekly or monthly</span></div>' +
+      '<div class="card kpi"><small>' + ic('certificate') + 'Permits</small><b>' + S.suppliers.filter(function (s) { return s.wtn != null; }).length + '</b><span class="d">one for every tip site, all in date</span></div>' +
       '<div class="card kpi"><small>' + ic('shield-check') + 'Carrier licences</small><b>' + lic.length + '</b><span class="d">' + soon.length + ' renewing soon</span></div>' +
       '<div class="card kpi"><small>' + ic('calendar') + 'Digital waste tracking</small><b style="font-size:20px">Ready</b><span class="d">brokers in from Oct 2027</span></div></div>' +
       '<div class="grid g64"><div class="card"><div class="hd"><h2>' + ic('certificate') + 'Waste transfer notes</h2><button class="btn sm pri" data-act="auditPack">' + ic('download') + 'Audit pack</button></div><div class="tw"><table class="t"><thead><tr><th>Job</th><th>Customer and site</th><th class="hide-md">Carrier</th><th class="hide-sm">Waste</th><th>WTN</th><th></th></tr></thead><tbody>' +
@@ -520,11 +533,12 @@
   function openQuote(id) {
     var q = CS.quote(id); var who = q.cust ? CS.cust(q.cust).name : CS.lead(q.lead).company; var m = q.sell - q.cost;
     var foot = '';
-    if (q.status === 'draft') foot += '<button class="btn pri" data-act="sendQuote" data-id="' + q.id + '">' + ic('send') + 'Send</button>';
-    if (q.status === 'sent') foot += '<button class="btn pri" data-act="quoteWon" data-id="' + q.id + '">' + ic('check') + 'Mark won</button><button class="btn" data-act="chaseQuote" data-id="' + q.id + '">' + ic('bell') + 'Follow up</button><button class="btn" data-act="quoteLost" data-id="' + q.id + '">' + ic('x') + 'Mark lost</button>';
+    if (q.status === 'draft' || q.status === 'sent') foot += '<button class="btn pri" data-act="qoFromQuote" data-id="' + q.id + '">' + ic('truck') + 'Place order</button>';
+    if (q.status === 'draft') foot += '<button class="btn" data-act="sendQuote" data-id="' + q.id + '">' + ic('send') + 'Send</button>';
+    if (q.status === 'sent') foot += '<button class="btn" data-act="quoteWon" data-id="' + q.id + '">' + ic('check') + 'Mark won</button><button class="btn" data-act="chaseQuote" data-id="' + q.id + '">' + ic('bell') + 'Follow up</button><button class="btn" data-act="quoteLost" data-id="' + q.id + '">' + ic('x') + 'Mark lost</button>';
     if (q.job) foot += '<button class="btn" data-act="openJob" data-id="' + q.job + '">' + ic('truck') + 'Open ' + q.job + '</button>';
     drawer(q.id + ' <span class="tag">' + q.status + '</span>', h(who) + ' · ' + CS.fmtDay(q.day),
-      '<dl class="kv"><dt>For</dt><dd>' + h(who) + '</dd><dt>What</dt><dd>' + h(q.desc) + '</dd><dt>Owner</dt><dd>' + (q.owner === 'sam' ? CS.bde() : 'Ben') + '</dd>' + (q.lostWhy ? '<dt>Lost because</dt><dd>' + h(q.lostWhy) + '</dd>' : '') + (q.chased ? '<dt>Followed up</dt><dd>' + q.chased + ' time' + (q.chased > 1 ? 's' : '') + '</dd>' : '') + '</dl>' +
+      '<dl class="kv"><dt>For</dt><dd>' + h(who) + '</dd><dt>What</dt><dd>' + h(q.desc) + '</dd><dt>Owner</dt><dd>' + CS.ownName(q.owner) + '</dd>' + (q.lostWhy ? '<dt>Lost because</dt><dd>' + h(q.lostWhy) + '</dd>' : '') + (q.chased ? '<dt>Followed up</dt><dd>' + q.chased + ' time' + (q.chased > 1 ? 's' : '') + '</dd>' : '') + '</dl>' +
       '<div class="money"><div class="tot"><div><small>Customer</small><b>' + money(q.sell) + '</b></div><div><small>Supplier</small><b>' + money(q.cost) + '</b></div><div class="m"><small>Margin</small><b>' + money(m) + ' <span style="font-size:12px">' + CS.pct(m, q.sell) + '%</span></b></div></div></div>', foot);
   }
   function openLead(id) {
@@ -539,14 +553,14 @@
   function wtnDoc(jid) {
     var j = CS.job(jid); if (!j) return '';
     var c = CS.cust(j.cust), s = CS.jobSite(j), su = CS.sup(j.sup), sv = CS.svc(j.svc);
-    return '<div class="doc"><h4>Waste Transfer Note</h4><div style="color:#666;font-size:11.5px">Ref ' + j.id + ' · ' + CS.dayDate(j.day).toLocaleDateString('en-GB') + ' · Sample document for the demo</div>' +
+    return '<div class="doc"><h4>Waste Transfer Note</h4><div style="color:#666;font-size:11.5px">Ref ' + j.id + ' · ' + CS.dayDate(j.day).toLocaleDateString('en-GB') + '</div>' +
       '<div class="dg"><div class="bx"><small>Waste</small>' + h(sv.waste || '') + '<br>EWC ' + h(sv.ewc || '') + '<br>Container: ' + h(CS.jobDesc(j)) + '</div><div class="bx"><small>Site</small>' + h(s.name) + '<br>' + h(s.pc) + '</div>' +
       '<div class="bx"><small>Transferor (producer)</small>' + h(c.name) + '<br>SIC 43.12</div><div class="bx"><small>Transferee (carrier)</small>' + h(su.name) + '<br>' + h(su.cbdu) + '</div>' +
       '<div class="bx"><small>Broker</small>Eco-Cycle Waste Management Ltd<br>CBDU555070</div><div class="bx"><small>Signed</small><span class="sig">' + h(su.contact) + '</span><br>' + h(c.contact) + '</div></div></div>';
   }
   function tryIt() {
     var opts = S.customers.map(function (c) { return '<option value="' + c.id + '">' + h(c.contact) + ', ' + h(c.name) + '</option>'; }).join('') + '<option value="new">A new number (not a customer yet)</option>';
-    modal('Send a test WhatsApp as a customer',
+    modal('Message as a customer',
       '<p class="muted" style="margin:0 0 14px;font-size:13px">Type anything a builder would send. It lands in the inbox and the assistant reads it, prices it and writes the reply and the supplier booking.</p>' +
       '<div class="field"><label for="tryWho">Send as</label><select id="tryWho">' + opts + '</select></div>' +
       '<div class="cphone"><div class="scr"><div class="wh">' + ic('chevron-left') + '<span class="av sm" style="--c:#E5007E">EC</span><span><b>Eco-Cycle Waste Management</b><small>online</small></span></div><div class="wb" id="tryBody"><div class="wm" style="align-self:flex-start;background:#fff">Morning, what can we sort for you today?</div></div>' +
@@ -572,7 +586,7 @@
   function settings() {
     var st = S.settings;
     modal('Settings', '<div class="rowline"><div class="bd"><b>Theme</b><small>Light or dark</small></div><div class="seg"><button data-act="theme" data-v="light" class="' + (st.theme === 'light' ? 'on' : '') + '">Light</button><button data-act="theme" data-v="dark" class="' + (st.theme === 'dark' ? 'on' : '') + '">Dark</button></div></div>' +
-      '<div class="rowline"><div class="bd"><b>Live messages</b><small>Sample messages arrive while you show it</small></div><button class="switch' + (st.live ? ' on' : '') + '" data-act="toggle" data-k="live" aria-label="Live messages"></button></div>' +
+      '<div class="rowline jk-only"><div class="bd"><b>Live messages</b><small>Messages arrive while you show it</small></div><button class="switch' + (st.live ? ' on' : '') + '" data-act="toggle" data-k="live" aria-label="Live messages"></button></div>' +
       '<div class="rowline"><div class="bd"><b>Out of hours</b><small>Reply straight away, hold the booking for your approval in the morning</small></div><button class="switch' + (st.outOfHours !== false ? ' on' : '') + '" data-act="toggle" data-k="outOfHours" aria-label="Out of hours reply"></button></div>' +
       '<div class="rowline"><div class="bd"><b>Reply tone</b><small>' + (st.tone === 'formal' ? '"Hello Craig, ... Kind regards, Ben Lukey"' : '"Hi Craig, yes no problem ... Cheers, Ben"') + '</small></div><div class="seg"><button data-act="tone" data-v="friendly" class="' + (st.tone !== 'formal' ? 'on' : '') + '">Short and friendly</button><button data-act="tone" data-v="formal" class="' + (st.tone === 'formal' ? 'on' : '') + '">Formal</button></div></div>' +
       '<div class="rowline"><div class="bd"><b>Your account manager\'s first name</b><small>Shown on Sales, leads and their replies</small></div><input id="bdeName" value="' + h(CS.bde()) + '" style="width:130px;border:1px solid var(--line2);border-radius:10px;padding:7px 10px;background:var(--panel2)" aria-label="BDE first name"></div>' +
@@ -581,9 +595,9 @@
       '<div class="rowline"><div class="bd"><b>Connections</b><small>WhatsApp, email, your accounts and card payments, and what each needs</small></div><button class="btn sm" data-act="connections">' + ic('link') + 'Open</button></div>' +
       '<div class="rowline"><div class="bd"><b>Take the tour</b><small>Nine quick steps round the system</small></div><button class="btn sm" data-act="tour">' + ic('play') + 'Start</button></div>' +
       '<div class="rowline"><div class="bd"><b>Business</b><small>Eco-Cycle Waste Management Ltd · broker CBDU555070 · 03300 248 680</small></div></div>' +
-      '<div class="rowline"><div class="bd"><b>Replay the live messages</b><small>Sends the sample messages again from the start</small></div><button class="btn sm" data-act="replay">' + ic('play') + 'Replay</button></div>' +
+      '<div class="rowline jk-only"><div class="bd"><b>Replay the live messages</b><small>Sends the messages again from the start</small></div><button class="btn sm" data-act="replay">' + ic('play') + 'Replay</button></div>' +
       '<div class="rowline"><div class="bd"><b>Play the start-up</b><small>The welcome screen</small></div><button class="btn sm" data-act="boot">' + ic('play') + 'Play</button></div>' +
-      '<div class="rowline"><div class="bd"><b>Reset the demo</b><small>Puts all the sample data back</small></div><button class="btn sm" data-act="reset">' + ic('refresh') + 'Reset</button></div>');
+      '<div class="rowline jk-only"><div class="bd"><b>Start again</b><small>Puts everything back to this morning</small></div><button class="btn sm" data-act="reset">' + ic('refresh') + 'Reset</button></div>');
   }
   function openPhone(src, title) {
     src = src || 'phone.html';
@@ -650,7 +664,7 @@
     ownReply: function () { var c = $('#compose'); if (c) { c.focus(); c.placeholder = 'Type your reply, then Send'; } toast('Write your own reply below. The draft stays here if you change your mind.', 'pencil'); },
     sendOwn: function (el) {
       var c = $('#compose'); var txt = c && c.value.trim(); if (!txt) { toast('Type a reply first', 'pencil'); if (c) c.focus(); return; }
-      var t = CS.thread(el.dataset.id); CS.addMsg(t, 'out', txt, { by: 'Ben' }); t.done = true; c.value = ''; CS.commit(); toast('Sent on ' + CS.chName(CS.replyCh(t.ch)) + ' (demo, nothing really sent)', 'send');
+      var t = CS.thread(el.dataset.id); CS.addMsg(t, 'out', txt, { by: 'Ben' }); t.done = true; c.value = ''; CS.commit(); toast('Sent on ' + CS.chName(CS.replyCh(t.ch)) + '.', 'send');
     },
     reopen: function (el) { var t = CS.thread(el.dataset.id); t.done = false; CS.commit(); },
     pickSup: function (el) { var t = CS.thread(el.dataset.id); t.supOverride = t.supOverride || {}; t.supOverride[el.dataset.i] = el.dataset.s; t.edits = null; CS.commit(); },
@@ -666,7 +680,7 @@
       var t = el.dataset.t, n = el.dataset.n, j = el.dataset.job;
       if (t === 'wtn' && CS.job(j)) modal(h(n), wtnDoc(j), '<button class="btn" data-act="close">Close</button>');
       else if (t === 'photo') modal(h(n), '<div style="aspect-ratio:4/3;border-radius:12px;background:linear-gradient(160deg,#6b7280,#374151);display:grid;place-items:center;color:#fff;text-align:center;padding:20px"><div>' + ic('eye') + '<br><b>' + h(n) + '</b><br><small style="opacity:.8">Photo from the driver, stored on the job</small></div></div>', '<button class="btn" data-act="close">Close</button>');
-      else modal(h(n), '<div class="doc"><h4>' + h(n) + '</h4><p style="color:#666">Sample document for the demo. In the live system every attachment is stored against the job, customer or supplier it belongs to.</p></div>', '<button class="btn" data-act="close">Close</button>');
+      else modal(h(n), '<div class="doc"><h4>' + h(n) + '</h4><p style="color:#666">Stored against the job, customer or supplier it belongs to.</p></div>', '<button class="btn" data-act="close">Close</button>');
     },
     openJob: function (el) { openJob(el.dataset.id); },
     openSup: function (el) { openSup(el.dataset.id); },
@@ -674,7 +688,7 @@
     openLead: function (el) { openLead(el.dataset.id); },
     openInv: function (el) {
       var i = CS.inv(el.dataset.id), c = CS.cust(i.cust);
-      modal(i.id + ' · ' + h(c.name), '<dl class="kv"><dt>Amount</dt><dd>' + money(i.amount, true) + ' + VAT</dd><dt>Issued</dt><dd>' + CS.fmtDay(i.issued) + '</dd><dt>Due</dt><dd>' + CS.fmtDay(i.due) + '</dd><dt>Status</dt><dd>' + (i.status === 'paid' ? 'Paid ' + CS.fmtDay(i.paidDay || 0) : 'Unpaid') + '</dd><dt>Jobs</dt><dd>' + (i.jobs.length ? i.jobs.join(', ') : 'Several, last month') + '</dd><dt>Sage</dt><dd>' + (i.xero ? 'Synced' : 'Ready to sync') + '</dd></dl>' + X.invoiceDoc(i),
+      modal(i.id + ' · ' + h(c.name), '<dl class="kv"><dt>Amount</dt><dd>' + money(i.amount, true) + ' + VAT</dd><dt>Issued</dt><dd>' + CS.fmtDay(i.issued) + '</dd><dt>Due</dt><dd>' + CS.fmtDay(i.due) + '</dd><dt>Status</dt><dd>' + (i.status === 'paid' ? 'Paid ' + CS.fmtDay(i.paidDay || 0) : 'Unpaid') + '</dd><dt>Jobs</dt><dd>' + (i.jobs.length ? i.jobs.join(', ') : 'Several, last month') + '</dd><dt>Xero</dt><dd>' + (i.xero ? 'Synced' : 'Ready to sync') + '</dd></dl>' + X.invoiceDoc(i),
         (i.status !== 'paid' ? '<button class="btn" data-act="remind" data-id="' + i.id + '">' + ic('mail') + 'Send reminder</button><button class="btn pri" data-act="markPaid" data-id="' + i.id + '">' + ic('check') + 'Mark paid</button>' : '<button class="btn" data-act="close">Close</button>'));
     },
     close: function () { closeLayer(); },
@@ -693,7 +707,7 @@
     livePill: function () { A.toggle({ dataset: { k: 'live' } }); },
     replay: function () { S.liveIdx = 0; S.liveT0 = Date.now(); S.settings.live = true; CS.commit(); closeLayer(); toast('Live messages restarted. The first one lands in a few seconds.', 'play'); },
     boot: function () { closeLayer(); boot(true); },
-    reset: function () { closeLayer(); ui.sel = null; ui.justDone = {}; ui.reading = {}; ui.typed = {}; ui.open = false; CS.reset(); S = CS.S; S.liveT0 = Date.now(); if (params.get('live') === '0') S.settings.live = false; CS.save(); toast('Demo reset to the start', 'refresh'); render(); },
+    reset: function () { closeLayer(); ui.sel = null; ui.justDone = {}; ui.reading = {}; ui.typed = {}; ui.open = false; CS.reset(); S = CS.S; S.liveT0 = Date.now(); if (params.get('live') === '0') S.settings.live = false; CS.save(); toast('Back to the start of the day', 'refresh'); render(); },
     tryIt: function () { tryIt(); },
     trySugg: function (el) { var i = $('#tryText'); if (i) { i.value = el.dataset.v; i.focus(); } },
     trySend: function () {
@@ -717,7 +731,7 @@
       S.quotes.unshift({ id: id, cust: c, desc: (q.svc === 'skip' ? q.size + ' yard skip' : S.services[q.svc].name) + ', ' + CS.outward(q.pc), sell: q.best.sell, cost: q.best.cost, status: 'draft', day: 0, owner: 'ben' });
       CS.saved(5); CS.commit(); closeLayer(); toast('Quote ' + id + ' saved as a draft, ' + money(q.best.margin) + ' margin', 'file-text'); if (ui.view !== 'quotes') go('quotes');
     },
-    sendQuote: function (el) { var q = CS.quote(el.dataset.id); q.status = 'sent'; q.day = 0; CS.commit(); closeLayer(); toast(q.id + ' sent (demo, nothing really sent)', 'send'); },
+    sendQuote: function (el) { var q = CS.quote(el.dataset.id); q.status = 'sent'; q.day = 0; CS.commit(); closeLayer(); toast(q.id + ' sent.', 'send'); },
     chaseQuote: function (el) { CS.chaseQuote(el.dataset.id); CS.commit(); closeLayer(); toast('Follow up sent for ' + el.dataset.id, 'bell'); },
     quoteWon: function (el) { var q = CS.quote(el.dataset.id); q.status = 'won'; if (q.lead) { var l = CS.lead(q.lead); l.stage = 'trial'; l.lastWhat = 'Quote won'; } CS.commit(); closeLayer(); toast(q.id + ' won. Book the supplier from the inbox or the jobs board.', 'circle-check'); },
     quoteLost: function (el) {
@@ -737,21 +751,21 @@
       CS.commit(); closeLayer(); toast(n + ' added with a starter skip rate card', 'warehouse');
     },
     supPref: function (el) { var s = CS.sup(el.dataset.id); s.preferred = !s.preferred; CS.commit(); openSup(s.id); toast(s.preferred ? s.name + ' is preferred' : 'Preferred removed', 'star'); },
-    chaseSup: function (el) { CS.chaseSupplier(el.dataset.id); CS.commit(); toast('Chased on WhatsApp. Their reply will land in the inbox.', 'bell'); if ($('.drawer')) openJob(el.dataset.id); },
+    chaseSup: function (el) { var jj = CS.job(el.dataset.id), sp = jj && CS.sup(jj.sup); CS.chaseSupplier(el.dataset.id); CS.commit(); toast('Chased ' + (sp ? h(sp.name) + ' ' : '') + (sp && sp.pref === 'wa' ? 'on WhatsApp' : 'by email') + '. Their reply lands in the inbox and the job turns confirmed.', 'bell'); if ($('.drawer')) openJob(el.dataset.id); },
     chaseWtn: function (el) { CS.chaseWtn(el.dataset.id); CS.commit(); toast('WTN chased for ' + el.dataset.id, 'certificate'); if ($('.drawer')) openJob(el.dataset.id); },
     remind: function (el) { CS.remind(el.dataset.id); CS.commit(); closeLayer(); toast('Reminder emailed for ' + el.dataset.id + ', invoice attached', 'mail'); },
     chaseAllSup: function () { var l = CS.chaseLists().sup; l.forEach(function (x) { CS.chaseSupplier(x.j.id); }); CS.commit(); toast(l.length + ' suppliers chased', 'bell'); },
     chaseAllWtn: function () { var l = CS.chaseLists().wtn; l.forEach(function (j) { CS.chaseWtn(j.id); }); CS.commit(); toast(l.length + ' WTNs chased', 'certificate'); },
     chaseAllPay: function () { var l = CS.chaseLists().pay; l.forEach(function (i) { CS.remind(i.id); }); CS.commit(); toast(l.length + ' payment reminders sent', 'mail'); },
     chaseAllQ: function () { var l = CS.chaseLists().quotes; l.forEach(function (q) { CS.chaseQuote(q.id); }); CS.commit(); toast(l.length + ' quotes followed up', 'file-text'); },
-    chaseMins: function (el) { S.settings.chaseMins = Number(el.dataset.v); CS.commit(); toast('Suppliers get chased after ' + el.dataset.v + ' minutes', 'clock'); },
+    chaseMins: function (el) { if (el.dataset.v === 'own') { S.settings.chaseOwn = true; CS.commit(); setTimeout(function () { var i = $('#chaseOwn'); if (i) { i.focus(); i.select(); } }, 60); return; } S.settings.chaseOwn = false; S.settings.chaseMins = Number(el.dataset.v); CS.commit(); toast('Suppliers get chased after ' + el.dataset.v + ' minutes', 'clock'); },
     markPaid: function (el) {
       var i = CS.inv(el.dataset.id); i.status = 'paid'; i.paidDay = 0; CS.feed(i.id + ' paid', 'pound');
       var rel = CS.releaseHolds(i.cust); CS.commit(); closeLayer();
       toast(i.id + ' marked paid' + (rel ? '. The booking held for ' + h(CS.cust(i.cust).name) + ' is back in your inbox, ready to approve' : ''), 'pound');
     },
     bookAnyway: function (el) { var t = CS.thread(el.dataset.id); t.creditOk = true; t.edits = null; CS.commit(); toast('Credit hold overridden for this job. Booking is ready to approve.', 'alert'); },
-    xero: function () { S.invoices.forEach(function (i) { i.xero = true; }); CS.commit(); toast('In the live build invoices and bills go to Sage on their own. Demo only, nothing sent.', 'refresh'); },
+    xero: function () { S.settings.xeroOn = true; S.invoices.forEach(function (i) { i.xero = true; }); CS.commit(); toast('Connected to Xero. Every invoice is in Xero, and new ones go across as they are raised.', 'refresh'); },
     raiseAll: function () {
       var nj = S.jobs.filter(function (j) { return j.status === 'done' && !S.invoices.some(function (i) { return i.jobs.indexOf(j.id) >= 0; }); });
       var by = {}; nj.forEach(function (j) { (by[j.cust] = by[j.cust] || []).push(j); });
@@ -767,7 +781,7 @@
       modal('Build an audit pack', '<div class="field"><label for="apCust">Customer</label><select id="apCust"><option value="all">Every customer</option>' + opts + '</select></div><div class="field"><label for="apRange">Period</label><select id="apRange"><option>Last 30 days</option><option>This quarter</option><option>Since we started</option></select></div><p class="muted" style="font-size:12.5px;margin:0">One PDF: every WTN, the carrier licence for each supplier used, and a job list. What a QS, a main contractor or the Environment Agency would ask for.</p>',
         '<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="buildPack">' + ic('download') + 'Build pack</button>');
     },
-    buildPack: function () { var c = $('#apCust').value; var n = S.jobs.filter(function (j) { return j.wtn === 'received' && (c === 'all' || j.cust === c); }).length; closeLayer(); CS.saved(30); CS.commit(); toast('Audit pack built: ' + n + ' WTNs and the carrier licences. Demo only, nothing downloaded.', 'download'); },
+    buildPack: function () { var c = $('#apCust').value; var n = S.jobs.filter(function (j) { return j.wtn === 'received' && (c === 'all' || j.cust === c); }).length; closeLayer(); CS.saved(30); CS.commit(); toast('Audit pack built: ' + n + ' WTNs and the carrier licences.', 'download'); },
     jobConfirm: function (el) { var j = CS.job(el.dataset.id); j.status = 'confirmed'; CS.jobLog(j, 'Marked confirmed'); CS.commit(); openJob(j.id); toast(j.id + ' confirmed', 'check'); },
     jobDelivered: function (el) { var j = CS.job(el.dataset.id); j.status = 'onhire'; if (j.wtn === 'pending') j.wtn = 'missing'; CS.jobLog(j, 'Delivered'); CS.commit(); openJob(j.id); toast(j.id + ' on hire. WTN goes on the chase list if it doesn\'t arrive.', 'truck'); },
     jobExchange: function (el) { var j = CS.job(el.dataset.id); j.status = 'exchange'; j.exDay = 1; CS.jobLog(j, 'Exchange booked for tomorrow'); var su = CS.sup(j.sup); var t = CS.threadFor({ type: 'supplier', id: su.id }, 'wa'); CS.addMsg(t, 'out', 'Hi ' + su.contact + ', exchange on ' + j.id + ' at ' + CS.jobSite(j).pc + ' tomorrow please. Thanks, Ben (Eco-Cycle)', { by: 'Ben' }); CS.commit(); openJob(j.id); toast('Exchange booked and sent to ' + su.name, 'exchange'); },
@@ -777,9 +791,9 @@
     msgParty: function (el) { var p = { type: el.dataset.type, id: el.dataset.id }, ch = el.dataset.ch; if (!ch && p.type === 'supplier') { var sp = CS.sup(p.id); ch = sp && sp.pref === 'email' ? 'email' : 'wa'; } var t = S.threads.filter(function (x) { return x.party.type === p.type && x.party.id === p.id && (!ch || x.ch === ch); }).sort(function (a, b) { return b.last - a.last; })[0] || CS.threadFor(p, ch || 'wa'); t.done = t.done && t.msgs.length > 0; CS.save(); closeLayer(); selectThread(t.id); setTimeout(function () { var c = $('#compose'); if (c) c.focus(); }, 60); },
     addLead: function () {
       modal('Add a lead', '<div class="grid g2"><div class="field"><label for="nlCo">Company</label><input id="nlCo" placeholder="Company"></div><div class="field"><label for="nlCt">Contact</label><input id="nlCt" placeholder="Name"></div><div class="field"><label for="nlAr">Area</label><input id="nlAr" placeholder="Town and postcode"></div><div class="field"><label for="nlSrc">Source</label><select id="nlSrc"><option>Cold call</option><option>LinkedIn</option><option>Referral</option><option>Website</option></select></div></div>',
-        '<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="saveLead">' + ic('check') + 'Add to ' + CS.bde() + '\'s pipeline</button>');
+        '<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="saveLead">' + ic('check') + (window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler' ? 'Add to your pipeline' : 'Add to ' + CS.bde() + '\'s pipeline') + '</button>');
     },
-    saveLead: function () { var id = 'l' + (S.counters.lead++); S.leads.unshift({ id: id, company: $('#nlCo').value.trim() || 'New company', contact: $('#nlCt').value.trim() || 'Contact', area: $('#nlAr').value.trim() || '', type: 'Builder', source: $('#nlSrc').value, stage: 'new', value: 1000, next: 0, nextWhat: 'First call', last: null, lastWhat: '' }); CS.commit(); closeLayer(); toast('Lead added to ' + CS.bde() + '\'s pipeline, first call due today', 'user-plus'); },
+    saveLead: function () { var id = 'l' + (S.counters.lead++); S.leads.unshift({ id: id, company: $('#nlCo').value.trim() || 'New company', contact: $('#nlCt').value.trim() || 'Contact', area: $('#nlAr').value.trim() || '', type: 'Builder', source: $('#nlSrc').value, stage: 'new', value: 1000, next: 0, nextWhat: 'First call', last: null, lastWhat: '', owner: newOwner() }); CS.commit(); closeLayer(); toast('Lead added to ' + (newOwner() === 'sam' ? CS.bde() + '\'s' : newOwner() === 'tyler' && window.ECOSTAFF.as() !== 'tyler' ? 'Tyler\'s' : 'your') + ' pipeline, first call due today', 'user-plus'); },
     logCall: function (el) { var l = CS.lead(el.dataset.id); var note = ($('#leadNote') || {}).value; l.last = 0; l.lastWhat = 'Call' + (note ? ': ' + note : ''); if (l.stage === 'new') l.stage = 'contacted'; l.next = 2; l.nextWhat = 'Follow up the call'; S.sam.calls[4]++; CS.commit(); openLead(l.id); toast('Call logged. Follow up set for ' + CS.fmtDay(2), 'phone'); },
     followTomorrow: function (el) { var l = CS.lead(el.dataset.id); l.next = 1; CS.commit(); openLead(l.id); toast('Follow up moved to tomorrow', 'calendar'); },
     leadNext: function (el) { var l = CS.lead(el.dataset.id); var st = ['new', 'contacted', 'quoted', 'trial', 'won']; l.stage = st[Math.min(4, st.indexOf(l.stage) + 1)]; if (l.stage === 'won') S.sam.accounts++; CS.commit(); openLead(l.id); toast(l.company + ' moved on', 'arrow-right'); },
@@ -797,7 +811,7 @@
     if (e.key === 'Escape') { if ($('#layer').innerHTML) closeLayer(); else if ($('#phmodal')) $('#phmodal').remove(); else if (ui.view === 'inbox' && ui.sel) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); A.closeThread(); } closeSide(); }
     if (e.key === 'Enter' && e.target.id === 'tryText') { e.preventDefault(); A.trySend(); }
     if (e.key === 'Enter' && e.target.id === 'lkPc') { e.preventDefault(); A.lookup(); }
-    if (e.key === 'Enter' && e.target.dataset && e.target.dataset.price != null) { e.target.blur(); }
+    if (e.key === 'Enter' && e.target.dataset && (e.target.dataset.price != null || e.target.dataset.pcost != null)) { e.target.blur(); }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('note') && e.target.dataset.act) { e.preventDefault(); A[e.target.dataset.act](e.target); }
   });
   document.addEventListener('input', function (e) {
@@ -809,7 +823,9 @@
   });
   document.addEventListener('change', function (e) {
     var el = e.target;
+    if (el.dataset.pcost != null) { var tc = CS.thread(el.dataset.id); var vc = parseFloat(String(el.value).replace(/[^\d.]/g, '')); if (tc && !isNaN(vc)) { tc.costOverride = tc.costOverride || {}; tc.costOverride[el.dataset.pcost] = vc; tc.edits = null; CS.commit(); toast('Partner cost changed. Margin and the booking updated.', 'pound'); } }
     if (el.dataset.price != null) { var t = CS.thread(el.dataset.id); var v = parseFloat(String(el.value).replace(/[^\d.]/g, '')); if (!isNaN(v)) { t.priceOverride = t.priceOverride || {}; t.priceOverride[el.dataset.price] = v; t.edits = null; CS.commit(); toast('Price changed. Margin and both messages updated.', 'pound'); } }
+    if (el.id === 'chaseOwn') { var cm = parseInt(String(el.value).replace(/[^\d]/g, ''), 10); if (cm > 0) { S.settings.chaseMins = cm; CS.commit(); toast('Suppliers get chased after ' + cm + ' minutes', 'clock'); } }
     if (el.id === 'bdeName') { CS.renameBde(el.value); CS.commit(); toast('Account manager set to ' + h(CS.bde()), 'user'); }
     if (el.id === 'qqSvc' || el.id === 'qqSize' || el.id === 'qqCust') qqCalc();
     if (el.id === 'lkSvc') { ui.lookup = { pc: $('#lkPc').value, svc: el.value, size: 8 }; render(); }
@@ -834,7 +850,10 @@
     arrived.forEach(function (t) {
       ui.newIds[t.id] = true; if (t.id === ui.sel) ui.bubNew = t.id;
       var p = CS.party(t.party);
-      toast('New ' + CS.chName(t.ch) + ' from ' + h(p.name) + (p.sub ? ', ' + h(p.sub) : ''), chIcon(t.ch), { act: 'sel', id: t.id, label: 'Open' });
+      /* a partner confirming says so in the toast itself (run-through 7 Dec, item 10) */
+      var lm = t.msgs && t.msgs[t.msgs.length - 1], cf = t.party.type === 'supplier' && t.scn && t.scn.kind === 'confirm' && lm;
+      if (cf) toast((t.ch === 'email' ? 'Email received from ' : 'WhatsApp from ') + h(p.name) + ': "' + h(String(lm.text || '').replace(/^Hi [^,]+,\s*/, '').replace(/\.?\s*(Thanks|Cheers),?.*$/s, '')) + '". ' + h(t.scn.job || 'The job') + ' is confirmed', 'circle-check', { act: 'sel', id: t.id, label: 'Open' });
+      else toast('New ' + CS.chName(t.ch) + ' from ' + h(p.name) + (p.sub ? ', ' + h(p.sub) : ''), chIcon(t.ch), { act: 'sel', id: t.id, label: 'Open' });
     });
     if (arrived.length) render();
   }
@@ -849,6 +868,7 @@
   X.init({ ui: ui, V: V, A: A, $: $, av: av, toast: toast, modal: modal, drawer: drawer, closeLayer: closeLayer, stTag: stTag, wtnTag: wtnTag, margTag: margTag, chIcon: chIcon,
     render: render, go: go, layer: layer, hm: hm, sortedThreads: sortedThreads, openLead: openLead, openSup: openSup, openQuote: openQuote, VIEWS: VIEWS, openPhone: openPhone, selectThread: selectThread, openJob: openJob, wtnDoc: wtnDoc, needsYou: needsYou });
   render();
-  boot();
+  /* no splash here: x-boot.js shows the sign-in first, then that person's start-up. This one said "Ben" above the dark cover before anyone signed in */
+  try { sessionStorage.setItem('eco-boot', '1'); } catch (e) {}
   if (params.get('tour') === '1' && window.ECOP) setTimeout(window.ECOP.tour, 600);
 })();

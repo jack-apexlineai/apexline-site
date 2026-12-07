@@ -68,7 +68,7 @@
       if ((k === 'inv' || k === 'all') && o.inv) files.push('Invoice ' + o.inv + '.pdf');
       if ((k === 'wtn' || k === 'all') && (o.src === 'h' || (o.job && o.job.wtn === 'received'))) files.push('Waste transfer note WTN-' + o.id.replace(/^ECO-/, '') + '.pdf');
       var what = k === 'all' ? 'the paperwork' : 'the ' + NAMES[k];
-      var txt = 'Hi ' + (c.first || 'there') + ',\n\nPlease find ' + what + ' for ' + o.id + ' attached.\n\nCheers, Ben\nEco-Cycle Waste Management';
+      var txt = 'Hi ' + (c.first || 'there') + ',\n\nPlease find ' + what + ' for ' + o.id + ' attached.\n\nCheers, ' + CS.sig() + '\nEco-Cycle Waste Management';
       layer('<div class="scrim" data-act="close"></div><div class="modal xhm" role="dialog" aria-label="Email to the customer"><div class="mhd"><h2>Email ' + h(k === 'all' ? 'the paperwork' : NAMES[k]) + '</h2><button class="iconbtn" data-act="close" aria-label="Close">&times;</button></div><div class="mbd">' +
         '<div class="xhm-to"><small>To</small><b>' + h(c.contact || c.name || '') + '</b><span>' + h(c.email || '') + '</span></div>' +
         '<div class="xhm-files">' + files.map(function (f) { return '<span>' + ic('paperclip') + h(f) + '</span>'; }).join('') + '</div>' +
@@ -83,7 +83,7 @@
       layer('');
       try {
         var d = document.createElement('div'); d.className = 'gx-tick'; d.setAttribute('role', 'status');
-        d.innerHTML = '<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><b>Sent to ' + h(c.email || c.name || 'the customer') + '</b><small style="color:var(--muted);font-size:12px">Demo, nothing is really sent</small>';
+        d.innerHTML = '<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><b>Sent to ' + h(c.email || c.name || 'the customer') + '</b>';
         document.body.appendChild(d); setTimeout(function () { d.classList.add('out'); }, 1300); setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1700);
       } catch (e) {}
     };

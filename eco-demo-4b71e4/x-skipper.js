@@ -78,9 +78,9 @@
   function buildTop() {
     var top = $('.top'); if (!top || $('#skDemo')) return;
     var wrap = document.createElement('div'); wrap.className = 'sk-demo'; wrap.id = 'skDemo';
-    wrap.innerHTML = '<button class="iconbtn" id="skDemoBtn" data-act="skDemo" aria-haspopup="true" aria-expanded="false" aria-label="Demo tools" title="Demo tools">' +
+    wrap.innerHTML = '<button class="iconbtn" id="skDemoBtn" data-act="skDemo" aria-haspopup="true" aria-expanded="false" aria-label="Tools" title="Tools">' +
       '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h8"/><path d="M16 6h4"/><path d="M12 4v4"/><path d="M4 12h2"/><path d="M10 12h10"/><path d="M6 10v4"/><path d="M4 18h10"/><path d="M18 18h2"/><path d="M14 16v4"/></svg></button>' +
-      '<div class="sk-menu" id="skMenu" role="menu" hidden><small>Demo tools</small></div>';
+      '<div class="sk-menu" id="skMenu" role="menu" hidden><small>Tools</small></div>';
     var badge = $('.demo-badge', top); if (badge) top.insertBefore(wrap, badge); else top.appendChild(wrap);
     var menu = $('#skMenu');
     ['#livePill', '.top [data-act="tryIt"]', '.top [data-act="phone"]', '#themeBtn'].forEach(function (sel) {
@@ -114,7 +114,7 @@
     p.innerHTML = '<header class="sk-hd"><span class="sk-av">' + ic('sparkles') + '</span><div class="sk-ttl"><b>Skipper</b><small>Ask about your inbox, prices, jobs and money</small></div><button class="iconbtn sm" data-act="skToggle" aria-label="Close Skipper">' + ic('x') + '</button></header>' +
       '<div class="sk-msgs" id="skMsgs" aria-live="polite"></div>' +
       '<div class="sk-in"><input id="askQ" placeholder="Ask Skipper" autocomplete="off" aria-label="Ask Skipper"><button class="sk-send" data-act="askGo" aria-label="Send">' + ic('send') + '</button></div>' +
-      '<small class="sk-note">Demo: Skipper answers from the sample data.</small>';
+      '';
     document.body.appendChild(p); document.body.appendChild(fab);
   }
   function isOpen() { var p = $('#skPanel'); return !!p && !p.hidden; }
@@ -158,6 +158,8 @@
 
   function reply(q) {
     var lo = q.toLowerCase();
+    /* Tyler: the business's money is Ben's and Nicola's. He gets his work, never figures (Jack, 7 Dec) */
+    if (window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler' && /\b(owe|owes|owed|owing|overdue|unpaid|paid|pay|paying|late pay\w*|revenue|takings|turnover|made|make|making|profit|margin|money|cash|credit|statement|invoice|invoices|spent|spend|worth|sales figures?|how much (have|has|did|do) we)\b/.test(lo)) return '<p>That\'s for Ben and Nicola. I can help with your messages, jobs, quotes and customers.</p>' + suggHTML();
     if (/\b(read|show|open|latest|last|newest|most recent)\b.*\b(e-?mails?|mail|messages?|whatsapps?|texts?|enquir(y|ies))\b|\b(e-?mails?|messages?|whatsapps?)\b.*\b(from|about)\b/.test(lo)) return readMsg(q, lo);
     if (/quote|enquir/.test(lo) && /(last|past) hour|\bnew\b|just in|today/.test(lo)) return newQuotes(lo);
     if (/needs? (me|my|doing|attention|sorting|a reply)|what.*(to do|outstanding|waiting for me)|to-?do|anything for me|what'?s on/.test(lo)) return needsMe();
@@ -220,7 +222,7 @@
     try { (book ? A.gBook : A.approve)({ dataset: { id: id } }); }
     finally { if (ta) { ta.removeAttribute('data-draft'); ta.removeAttribute('data-id'); } }
     lock(card, '<span class="sk-ok">' + ic('check') + 'Sent</span>');
-    say('<p>' + (book ? 'Booked with the supplier and sent to ' : 'Sent to ') + h(fn) + '. <span class="sk-mut">Demo, so nothing really leaves this browser.</span></p><div class="sk-acts"><button class="btn sm" data-act="openThread" data-id="' + id + '">Open it</button></div>');
+    say('<p>' + (book ? 'Booked with the supplier and sent to ' : 'Sent to ') + h(fn) + '.</p><div class="sk-acts"><button class="btn sm" data-act="openThread" data-id="' + id + '">Open it</button></div>');
   };
 
   function newQuotes(lo) {

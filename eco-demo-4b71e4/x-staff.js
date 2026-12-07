@@ -34,11 +34,12 @@
         if (who) { who.setAttribute('data-act', 'stSwitch'); who.setAttribute('role', 'button'); who.setAttribute('tabindex', '0'); who.title = 'Switch who is signed in'; who.style.cursor = 'pointer'; }
       }
       var top = document.querySelector('header.top'), chip = document.getElementById('stChip');
-      if (me !== 'ben') { if (!chip && top) { chip = document.createElement('button'); chip.id = 'stChip'; chip.className = 'st-chip'; chip.setAttribute('data-act', 'stSwitch'); top.insertBefore(chip, top.querySelector('.demo-badge')); } if (chip) chip.innerHTML = ic('user') + '<span class="st-l">Signed in as </span>' + h(p.n.split(' ')[0]) + '<span class="st-l"> · ' + (me === 'nicola' ? 'finance' : 'staff') + ' view</span><b>Switch</b>'; }
-      else if (chip) chip.remove();
+      if (true) { if (!chip && top) { chip = document.createElement('button'); chip.id = 'stChip'; chip.className = 'st-chip'; chip.setAttribute('data-act', 'stSwitch'); top.insertBefore(chip, top.querySelector('.demo-badge') || null); } if (chip) chip.innerHTML = ic('user') + '<span class="st-l">Signed in as </span>' + h(p.n.split(' ')[0]) + '<span class="st-l"> · ' + (me === 'nicola' ? 'finance' : me === 'ben' ? 'MD' : 'staff') + ' view</span><b>Switch</b>'; }
     }
+    /* every menu group starts folded when someone signs in or switches. They open what they need (run-through 7 Dec, item 34) */
+    function shut() { var m = CS.S.settings.navShut = {}; UI.VIEWS.forEach(function (v) { if (v.g) m[v.g] = true; }); ui.navSeen = ui.view; CS.save(); }   /* navSeen: the page open now does not unfold its group again */
     window.ECOSTAFF = {
-      as: as, first: function () { return STAFF[as()].n.split(' ')[0]; }, name: function () { return STAFF[as()].n; },
+      as: as, shut: shut, first: function () { return STAFF[as()].n.split(' ')[0]; }, name: function () { return STAFF[as()].n; },
       set: function (id, quiet) { try { sessionStorage.setItem('eco-as', id); } catch (e) {} if (hid(id).indexOf(ui.view) >= 0) ui.view = 'home'; apply(); UI.render(); if (!quiet) toast(id === 'ben' ? 'Signed in as Ben. Everything, including the money pages.' : id === 'nicola' ? 'Signed in as Nicola, finance. The money, chases, bills and the close. No sales pipeline or commission.' : 'Signed in as Tyler, account manager. His customers first, the team\'s under All. No MD-only money.', 'user'); }
     };
     A.stSwitch = function () {
@@ -46,7 +47,24 @@
       document.getElementById('layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-label="Switch who is signed in"><div class="mhd"><h2>' + ic('users') + 'Switch who is signed in</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div><div class="mbd st-pick">' +
         [['ben', 'Everything: the control room, money and the team'], ['tyler', 'His customers and orders, the team\'s under All. No MD money'], ['nicola', 'Finance: money in, chases, bills, credit, VAT and the close']].map(function (x) { var p = STAFF[x[0]]; return '<button class="st-opt' + (x[0] === cur ? ' on' : '') + '" data-act="stPick" data-v="' + x[0] + '"><span class="av" style="--c:' + p.c + '">' + p.ini + '</span><span><b>' + h(p.n) + '</b><small>' + h(p.r) + ' · ' + h(x[1]) + '</small></span></button>'; }).join('') + '</div></div>';
     };
-    A.stPick = function (el) { try { A.close(); } catch (e) {} window.ECOSTAFF.set(el.dataset.v); A.go({ dataset: { v: 'home' } }); };
+    /* switching asks for that person's PIN, the same as signing in (Master Chat 7 Dec) */
+    var PINS = { ben: '1234', tyler: '2468', nicola: '1357' };
+    function goAs(id) { try { A.close(); } catch (e) {} shut(); window.ECOSTAFF.set(id); A.go({ dataset: { v: 'home' } }); }
+    A.stPick = function (el) {
+      var id = el.dataset.v; if (id === as()) { try { A.close(); } catch (e) {} return; }
+      var p = STAFF[id], first = p.n.split(' ')[0];
+      document.getElementById('layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal st-pinm" role="dialog" aria-label="' + h(first) + '\'s PIN"><div class="mhd"><h2>' + ic('lock') + 'Sign in as ' + h(first) + '</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div><div class="mbd">' +
+        '<p class="st-pinwho"><span class="av" style="--c:' + p.c + '">' + p.ini + '</span><span><b>' + h(p.n) + '</b><small>' + h(p.r) + '</small></span></p>' +
+        '<label class="st-pinl"><span>' + h(first) + '\'s 4 digit PIN</span><input id="stPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" data-v="' + id + '"></label><div class="st-err" id="stErr" role="alert"></div></div>' +
+        '<div class="mft"><button class="btn" data-act="stSwitch">Back</button><button class="btn pri" data-act="stPinGo" data-v="' + id + '">' + ic('lock') + 'Sign in</button></div></div>';
+      var inp = document.getElementById('stPin'); if (inp) { inp.focus(); inp.addEventListener('input', function () { inp.value = inp.value.replace(/\D/g, ''); if (inp.value.length === 4) A.stPinGo({ dataset: { v: id } }); }); inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') A.stPinGo({ dataset: { v: id } }); }); }
+    };
+    A.stPinGo = function (el) {
+      var id = el.dataset.v, inp = document.getElementById('stPin'), err = document.getElementById('stErr'); if (!inp) return;
+      if (inp.value.length < 4) { if (err) err.textContent = 'Enter the 4 digit PIN.'; inp.focus(); return; }
+      if (inp.value !== PINS[id]) { if (err) err.textContent = 'That PIN is not right. Try again.'; inp.value = ''; inp.focus(); return; }
+      goAs(id);
+    };
     if (window.MutationObserver) new MutationObserver(function () { var me = as(); if (hid(me).indexOf(ui.view) >= 0) { ui.view = 'home'; UI.render(); } }).observe(document.getElementById('view'), { childList: true });
     apply();
     var ar = window.ECONAV.arrange; window.ECONAV.arrange = function () { ar.apply(this, arguments); apply(); };
@@ -96,7 +114,7 @@
     A.ahCall = function (el) {
       var b = el, i = el.dataset.i, s = document.getElementById('ahSaid' + i);
       if (s) s.hidden = false;
-      b.classList.add('playing'); b.innerHTML = ic('pause') + 'Playing the recording (sample)';
+      b.classList.add('playing'); b.innerHTML = ic('pause') + 'Playing the recording';
       setTimeout(function () { if (b.isConnected) { b.classList.remove('playing'); b.innerHTML = ic('play') + 'Played. Transcript below'; } }, 3500);
     };
 

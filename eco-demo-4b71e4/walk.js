@@ -92,7 +92,7 @@
   }
   /* in the guided run the bell counts the conversations that need a reply, so it matches the calm inbox */
   function bell() {
-    try { if (window.ECOX) window.ECOX.todoCount = function () { return window.CS.S.threads.filter(function (t) { return !t.done && window.CS.needsYou(t); }).length; }; } catch (e) {}
+    try { if (window.ECOX) window.ECOX.todoCount = function () { var R = window.ECOROLES; return window.CS.S.threads.filter(function (t) { return !t.done && window.CS.needsYou(t) && (!R || !R.inboxKeep || R.inboxKeep(t)); }).length; }; } catch (e) {}
   }
   function box() { var b = document.getElementById('walk'); if (!b) { b = document.createElement('div'); b.id = 'walk'; b.setAttribute('role', 'region'); b.setAttribute('aria-label', 'Guided tour'); document.body.appendChild(b); b.addEventListener('click', click); if (window.ResizeObserver) new ResizeObserver(size).observe(b); } return b; }   /* the observer also fires when the start-up screen goes and the card comes back */
   function size() { var b = document.getElementById('walk'); document.body.style.setProperty('--walkh', (b ? b.offsetHeight : 0) + 'px'); }

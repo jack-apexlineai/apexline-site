@@ -27,14 +27,17 @@
   function rng(seed) { var s = seed % 2147483647; if (s <= 0) s += 2147483646; return function () { s = s * 16807 % 2147483647; return (s - 1) / 2147483646; }; }
   function pick(r, pairs) { var t = pairs.reduce(function (a, p) { return a + p[1]; }, 0), x = r() * t; for (var i = 0; i < pairs.length; i++) { x -= pairs[i][1]; if (x <= 0) return pairs[i][0]; } return pairs[pairs.length - 1][0]; }
   var CUSTW = [['c6', 18, 0], ['c1', 16, 0], ['c2', 14, 0], ['c4', 9, 0], ['c3', 10, 1], ['c7', 8, 1], ['c5', 7, 1], ['c8', 6, 2], ['c10', 6, 2], ['c9', 5, 3]];
-  var SVCW = [['skip', 50], ['grab', 12], ['muck', 10], ['aggregates', 11], ['concrete', 7], ['welfare', 3], ['container', 3], ['toilet', 4]];
+  var SVCW = [['skip', 50], ['grab', 22], ['aggregates', 11], ['concrete', 7], ['welfare', 3], ['container', 3], ['toilet', 4]];
   var SIZEW = [[8, 40], [12, 20], [6, 15], [4, 8], [16, 7], [20, 6], [14, 4]];
   var DAYW = [0, 1.25, 1.1, 1, 1, 0.8, 0.15];
   var HIRE = { skip: 1, welfare: 1, toilet: 1, container: 1, fencing: 1, plant: 1 }, WASTE = { skip: 1, grab: 1, muck: 1 };
-  function makeOrder(r, mi) {
-    var pool = CUSTW.filter(function (c) { return c[2] <= mi && CS.cust(c[0]); }).map(function (c) { return [c[0], c[1]]; });
+  /* customers who used to order and have gone quiet: [id, orders a month, last month they ordered, counted back from this one] */
+  var QUIETW = [['c11', 4, 2], ['c12', 3, 3], ['c13', 3, 2]];
+  var POOLC = {};
+  function makeOrder(r, mi, forced) {
+    var pool = POOLC[mi] || (POOLC[mi] = CUSTW.concat(CS.S.customers.filter(function (c) { return c.w; }).map(function (c) { return [c.id, c.w[0], c.w[1]]; })).filter(function (c) { return c[2] <= mi && CS.cust(c[0]); }).map(function (c) { return [c[0], c[1]]; }));
     for (var t = 0; t < 6; t++) {
-      var cid = pick(r, pool), c = CS.cust(cid), site = Math.floor(r() * c.sites.length), svc = t < 4 ? pick(r, SVCW) : 'skip';
+      var cid = forced || pick(r, pool), c = CS.cust(cid), site = Math.floor(r() * c.sites.length), svc = forced ? 'skip' : t < 4 ? pick(r, SVCW) : 'skip';
       var o = { src: 'h', cust: cid, site: site, svc: svc, qty: 1, status: 'done', owner: c.owner || 'ben' };
       if (svc === 'skip') o.size = pick(r, SIZEW);
       if (svc === 'grab' || svc === 'muck') o.qty = 1 + Math.floor(r() * 3);
@@ -54,9 +57,11 @@
     return null;
   }
   var cache = null;
+  var BULKN = 36, BULKX = ['c1', 'c6', 'c10', 'c11', 'c12', 'c13'];
   function hist() {
     var s = S(); if (cache && cache.key === s.seededDay) return cache.list;
-    var N = s.months.length, now = date(0), list = [];
+    POOLC = {};
+    var N = s.months.length, now = date(0), list = [], todayB = [];
     for (var i = 0; i < N; i++) {
       var first = new Date(now.getFullYear(), now.getMonth() - (N - 1 - i), i === 0 ? 3 : 1), y = first.getFullYear(), m = first.getMonth();
       var cur = i === N - 1, a = offOf(first), b = cur ? -1 : offOf(new Date(y, m, monthLen(y, m)));
@@ -65,8 +70,14 @@
       var R = s.months[i].rev, M = s.months[i].margin;
       s.jobs.forEach(function (j) { var d = date(j.day); if (j.day <= 0 && d.getMonth() === m && d.getFullYear() === y) { R -= j.sell; M -= (j.sell - j.cost); } });
       if (R < 400) continue;
+      var quiet = [], rq = rng(y * 100 + m + 71);   /* own random numbers, so everyone else's orders stay as they were */
+      QUIETW.forEach(function (q) { if (!CS.cust(q[0]) || i > N - 1 - q[2]) return; for (var n = 0; n < q[1]; n++) { var qo = makeOrder(rq, i, q[0]); if (qo) { quiet.push(qo); R -= qo.sell; M -= qo.sell - qo.cost; } } });
+      /* today, the rest of the network's work (Ben's view at real volume, Master Chat 6 Dec). Tyler's own customers stay as they are */
+      var bulk = [];
+      if (cur && date(0).getDay() % 6) { var rb = rng(y * 100 + m + 93), tb = 0; while (bulk.length < BULKN && tb++ < 600) { var bo = makeOrder(rb, i); if (!bo || BULKX.indexOf(bo.cust) >= 0 || (CS.cust(bo.cust) || {}).owner === 'tyler') continue; bo.today = 1; bulk.push(bo); R -= bo.sell; M -= bo.sell - bo.cost; } }
       var r = rng(y * 100 + m + 17), ords = [], sum = 0, miss = 0;
       while (ords.length < 1500 && miss < 14) { var o = makeOrder(r, i); if (!o || sum + o.sell > R) { miss++; continue; } ords.push(o); sum += o.sell; }
+      if (quiet.length) { R += quiet.reduce(function (t, x) { return t + x.sell; }, 0); M += quiet.reduce(function (t, x) { return t + x.sell - x.cost; }, 0); sum += quiet.reduce(function (t, x) { return t + x.sell; }, 0); ords = ords.concat(quiet); }
       if (!ords.length) continue;
       var big = ords.filter(function (x) { return x.svc !== 'skip'; }).sort(function (p, q2) { return q2.sell - p.sell; })[0] || ords[0];
       big.sell += R - sum;
@@ -75,10 +86,17 @@
       flex.forEach(function (x) { x.cost = Math.round(x.cost * g); }); ords.forEach(function (x) { c1 += x.cost; }); big.cost += want - c1;
       ords.forEach(function (x) { x.off = pick(r, days); });
       list = list.concat(ords);
+      if (bulk.length) { bulk.forEach(function (x) { x.off = 0; }); todayB = bulk; }
     }
     list.sort(function (p, q2) { return p.off - q2.off; });
     var base = 29021 - list.length, ib = 52200 - list.length;
     list.forEach(function (o, k) { o.id = 'ECO-' + String(base + k).padStart(4, '0'); o.inv = 'INV-' + (ib + k); o.pay = o.off + o.payDays <= -1 ? 'paid' : 'unpaid'; });   /* paid once their terms have run, so this month is not all paid already */
+    var BW = ['6 to 7', '6:30 to 8', '7 to 8:30', '7 to 8:30', '7 to 9', '8 to 10', '9 to 11', '10 to 12', '12 to 2', '1 to 3'];   /* most of the network's deliveries go out first thing */
+    todayB.forEach(function (o, k) { o.id = 'ECO-' + (29300 + k); o.inv = null; o.pay = 'none'; o.status = 'confirmed'; o.eta = BW[(k * 7) % BW.length]; });
+    list = list.concat(todayB);
+    /* Marshside (s17) did a few of Tyler's skip jobs in the last fortnight: their notes are the ones still missing on Duty of care */
+    var ms = CS.sup('s17'); if (ms) list.filter(function (o) { return o.src === 'h' && o.svc === 'skip' && o.off <= -2 && o.off >= -12 && ['c1', 'c6', 'c10'].indexOf(o.cust) >= 0 && ms.rates && ms.rates.skip && ms.rates.skip[o.size]; })
+      .sort(function (a, b) { return b.off - a.off; }).slice(0, 4).forEach(function (o) { o.sup = 's17'; o.cost = Math.min(ms.rates.skip[o.size], Math.round(o.sell * 0.8)); });
     cache = { key: s.seededDay, list: list };
     return list;
   }
@@ -123,7 +141,7 @@
         (l.length ? '<b class="dc">' + l.length + '</b><small class="dv">' + money(sm.rev) + '</small><span class="dch">' + l.slice(0, 2).map(function (o) { return '<i>' + h(shortOf(o)) + ' · ' + h(custShort(o)) + '</i>'; }).join('') + (l.length > 2 ? '<i class="more">' + (l.length - 2) + ' more</i>' : '') + '</span>' : '') + '</button>';
     }
     for (var tr = (lead + len) % 7; tr && tr < 7; tr++) cells += '<span class="dcell blank"></span>';
-    var line = !inM.length ? (fut ? 'Nothing booked for ' + MONL[m] + ' yet.' : 'No orders in ' + MONL[m] + ' ' + y + '. The sample history starts on ' + dShort(firstOff()) + '.')
+    var line = !inM.length ? (fut ? 'Nothing booked for ' + MONL[m] + ' yet.' : 'No orders in ' + MONL[m] + ' ' + y + '. Your history here starts on ' + dShort(firstOff()) + '.')
       : '<b>' + plural(isCur ? sofar.n : t.n, 'order') + '</b>' + (isCur ? ' so far' : '') + ', <b>' + money(isCur ? sofar.rev : t.rev) + '</b> sales, <b>' + money(isCur ? sofar.margin : t.margin) + '</b> margin' + (isCur && t.n > sofar.n ? ', and ' + (t.n - sofar.n) + ' more booked in' : '') + '.';
     return '<p class="dsum">' + line + '</p><div class="dgrid"><div class="dhead">' + DOW.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div><div class="dbody">' + cells + '</div></div>' +
       '<p class="muted" style="font-size:12.5px;margin:10px 0 0">Tap a day to see its orders. The number is how many orders were delivered that day.</p>';
@@ -309,7 +327,9 @@
   function forecast() {
     var ms = months(), cur = ms[ms.length - 1], now = date(0), first = offOf(new Date(now.getFullYear(), now.getMonth(), 1)), last = offOf(new Date(now.getFullYear(), now.getMonth(), monthLen(now.getFullYear(), now.getMonth())));
     var before = sums(cur.l.filter(function (o) { return o.off < 0; })), el = Math.max(1, wdBetween(first, -1)), left = wdBetween(0, last);
-    var rate = before.rev / el, est = Math.round((Math.max(cur.s.rev, before.rev) + rate * Math.max(0, left - (isWd(now) ? 0.5 : 0))) / 100) * 100;
+    /* one month-end figure everywhere (Ben's control room, Nicola's Money, Trends): this month so far plus the last 30 days' pace for the working days left (Master Chat 7 Dec) */
+    var all = W.all(), p30 = sums(all.filter(function (o) { return o.off >= -29 && o.off <= -1; })), rate = p30.rev / Math.max(1, wdBetween(-29, -1));
+    var est = Math.round((cur.s.rev + rate * wdBetween(1, last)) / 100) * 100;
     var booked = cur.sf.rev + sums(cur.l.filter(function (o) { return o.off === 0; })).rev, pct = cur.s.rev ? cur.s.margin / cur.s.rev : 0.25;
     return { est: est, lo: Math.round(est * 0.92 / 100) * 100, hi: Math.round(est * 1.08 / 100) * 100, rate: Math.round(rate), left: left, booked: booked, margin: Math.round(est * pct / 10) * 10, cur: cur, prev: ms[ms.length - 2] || null, ms: ms };
   }
@@ -339,7 +359,7 @@
       '<div class="card kpi"><small>' + ic('target') + 'Margin rate</small><b>' + CS.pct(cur.s.margin, cur.s.rev) + '%</b><span class="d">' + (prev ? prev.long + ' finished on ' + CS.pct(prev.s.margin, prev.s.rev) + '%' : '') + '</span></div></div>' +
       '<div class="grid g64" style="margin-bottom:16px"><div class="card pad"><div class="row" style="margin-bottom:6px"><h2 style="flex:1">' + ic('trending-up') + 'Sales by month</h2><span class="tag">' + ic('calendar') + 'Since ' + firstM.long + ' ' + firstM.y + '</span></div>' +
       '<div class="bars tall">' + ms.map(function (x, i) { var last = i === ms.length - 1; return '<div class="b' + (last ? '' : ' dim') + '"><em>' + (last ? money(x.s.rev) + ' so far' : money(x.s.rev)) + '</em>' + (last ? '<i class="ghost" style="height:' + Math.round(f.est / mx * 100) + '%"><i style="height:' + Math.round(x.s.rev / f.est * 100) + '%"></i></i>' : '<i style="height:' + Math.round(x.s.rev / mx * 100) + '%"></i>') + '<span>' + x.label + (last ? '' : ' · ' + x.s.n) + '</span></div>'; }).join('') + '</div>' +
-      '<p class="muted" style="font-size:12.5px;margin:10px 0 0">' + (prev ? prev.long + ' finished on ' + plural(prev.s.n, 'order') + ' and ' + money(prev.s.rev) + '. ' : '') + 'The pale bar is where ' + cur.long + ' is heading. The sample history here starts in ' + firstM.long + ' ' + firstM.y + '. Live, your past orders come across from your old system, so every month compares with the year before.</p></div>' +
+      '<p class="muted" style="font-size:12.5px;margin:10px 0 0">' + (prev ? prev.long + ' finished on ' + plural(prev.s.n, 'order') + ' and ' + money(prev.s.rev) + '. ' : '') + 'The pale bar is where ' + cur.long + ' is heading. Your history here starts in ' + firstM.long + ' ' + firstM.y + '. Past orders come across from your old system, so every month compares with the year before.</p></div>' +
       '<div class="card pad fcast"><div class="row"><h2 style="flex:1">' + ic('target') + cur.long + ' forecast</h2><span class="tag amber">Estimate</span></div><b class="big">' + money(f.est) + '</b><span class="muted">sales by the end of ' + cur.long + ', somewhere between ' + money(f.lo) + ' and ' + money(f.hi) + '</span>' +
       '<div class="tline"><b>' + money(f.margin) + '</b><span>margin, if the rate holds</span></div><div class="tline"><b>' + money(f.rate) + '</b><span>a working day so far this month</span></div><div class="tline"><b>' + f.left + '</b><span>working days left, today included</span></div><div class="tline"><b>' + money(f.booked) + '</b><span>of it is already booked in</span></div>' +
       (prev ? '<div class="note" style="margin-top:10px;background:' + (up >= 0 ? 'var(--ok-l)' : 'var(--amber-l)') + '">' + ic(up >= 0 ? 'trending-up' : 'alert') + '<span>On course to finish about <b>' + money(Math.abs(Math.round(up / 100) * 100)) + (up >= 0 ? ' up' : ' down') + '</b> on ' + prev.long + '.</span></div>' : '') +
@@ -367,9 +387,7 @@
     var small = -1; lines.forEach(function (l, i) { if (small < 0 && l.size <= 8 && i > 0) small = i; });
     if (small < 0) small = 1;
     var idx = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(function (i) { return i !== small && i < lines.length; });
-    flag(small, 'Wrong size', 60, 'Charged as a 12 yard. You booked ' + (lines[small] ? lines[small].desc.toLowerCase().replace(/^(\d+)/, 'a $1').replace('a 8', 'an 8') : 'an 8 yard skip') + ', and the waste transfer note says the same.');
-    flag(idx[1], 'Extra hire', 25, 'A week of extra hire charged. It was collected on day 12, inside ' + first(su.name) + '\'s ' + X2.weeks(su.hireDays || 14) + ' hire period.');
-    flag(idx[3], 'Overweight, no ticket', 45, 'Overweight charge with no weighbridge ticket sent. The waste transfer note on file is inside the weight limit.');
+    /* run-through 7 Dec, item 20: the statement shows two errors only, charged twice and above the price sheet */
     if (lines[idx[5]]) flag(idx[5], 'Above the price sheet', 15, 'Charged ' + money(lines[idx[5]].booked + 15) + '. The price sheet you agreed with them says ' + money(lines[idx[5]].booked) + '.');
     var dup = lines.filter(function (l) { return !l.type && l.size === 8; })[0] || lines[idx[2]], di = lines.indexOf(dup); if (dup) lines.splice(di + 1, 0, { ref: dup.ref, off: dup.off, desc: dup.desc, size: dup.size, booked: 0, billed: dup.booked, type: 'Charged twice', why: 'This job is on the statement twice. It was one delivery.', over: dup.booked, st: 'open' });
     return { sup: sid, ref: 'ST-' + (4100 + X2.hash(sid) % 800), lines: lines, status: 'checked', at: Date.now() };
@@ -387,7 +405,7 @@
       '<div class="card kpi"><small>' + ic('alert') + 'Lines to query</small><b' + (openN ? ' style="color:var(--bad)"' : '') + '>' + (openN + s.bills.filter(function (x) { return x.status === 'query'; }).length) + '</b><span class="d">' + (b && b.status === 'queried' ? 'query sent to accounts' : 'not sent yet') + '</span></div></div>';
     var up = '<div class="card pad" id="billUp"><h2>' + ic('receipt') + 'Check a supplier statement or invoice</h2><p style="margin:8px 0 12px;font-size:13.5px;max-width:720px">Upload what the supplier sent. Every line is lined up against the order it belongs to: the size you booked, the price on their sheet, the hire period, the weight on the waste transfer note. Anything that does not match is flagged before you pay it.</p>' +
       (H.ui.billRead ? '<div class="note">' + ic('clock') + '<span>Reading the statement and lining up each job...</span></div>'
-        : '<div class="row" style="flex-wrap:wrap;gap:10px"><label class="btn pri" for="billFile">' + ic('download') + 'Choose the statement</label><input type="file" id="billFile" class="vh" accept=".pdf,.csv,.xlsx,.xls,image/*"><button class="btn" data-act="billSample">' + ic('play') + 'Use a sample statement</button></div>') +
+        : '<div class="row" style="flex-wrap:wrap;gap:10px"><label class="btn pri" for="billFile">' + ic('download') + 'Choose the statement</label><input type="file" id="billFile" class="vh" accept=".pdf,.csv,.xlsx,.xls,image/*"><button class="btn" data-act="billSample">' + ic('play') + 'Read their statement</button></div>') +
       '<div class="catch"><span>' + ic('check') + 'Wrong size charged</span><span>' + ic('check') + 'Extra hire days</span><span>' + ic('check') + 'Overweight with no ticket</span><span>' + ic('check') + 'Job charged twice</span><span>' + ic('check') + 'Price above the agreed sheet</span></div></div>';
     var st = '';
     if (b) {
@@ -406,13 +424,13 @@
     var old = '<div class="card"><div class="hd"><h2>' + ic('list') + 'Single bills checked this month</h2><button class="btn sm" data-act="go" data-v="money">Open money</button></div><div class="tw"><table class="t"><thead><tr><th>Bill</th><th>Supplier</th><th class="hide-sm">Job</th><th class="r">Booked</th><th class="r">Billed</th><th>Result</th></tr></thead><tbody>' +
       s.bills.map(function (x) { var d = x.billed - x.expected; return '<tr><td><b>' + h(x.id) + '</b></td><td>' + h(CS.sup(x.sup).name) + '</td><td class="hide-sm">' + h(x.job) + '</td><td class="r num">' + money(x.expected) + '</td><td class="r num">' + money(x.billed) + '</td><td>' + (x.status === 'matched' ? '<span class="tag ok">' + ic('check') + 'Matches</span>' : '<span class="tag bad">' + money(d) + ' over</span><small class="why">' + h(x.note || '') + '</small>') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     return kp + (b ? st : up) + (b ? '' : '<div style="height:16px"></div>') + old +
-      '<p class="muted" style="font-size:12.5px;margin:12px 0 0">It can only catch what the supplier has put on the bill, and you decide what gets queried. The upload in this demo shows a sample statement.</p>';
+      '<p class="muted" style="font-size:12.5px;margin:12px 0 0">It can only catch what the supplier has put on the bill, and you decide what gets queried.</p>';
   }
   function billText(b) {
     var su = CS.sup(b.sup), x = X2.hb(su), l = b.lines.filter(function (z) { return z.type && z.st !== 'accept'; });
     return 'Hi ' + x.acc + ',\n\nThanks for statement ' + b.ref + '. Most of it matches our orders, but ' + (l.length === 1 ? 'one line does not' : l.length + ' lines do not') + ':\n\n' +
       l.map(function (z) { return z.ref + ', ' + z.desc + ': ' + z.why.replace(/ You booked/, ' We booked').replace(/you agreed with them/, 'we agreed').replace(/^This job is/, 'It is') + ' (' + money(z.over) + ')'; }).join('\n') +
-      '\n\nThat comes to ' + money(billOver(b)) + '. Can you send a credit note or a corrected statement? We will pay the rest on ' + (CS.COMP ? 'our agreed terms of ' + CS.COMP.terms(b.sup) : 'the normal terms') + '.\n\nThanks, Ben\nEco-Cycle Waste Management';
+      '\n\nThat comes to ' + money(billOver(b)) + '. Can you send a credit note or a corrected statement? We will pay the rest on ' + (CS.COMP ? 'our agreed terms of ' + CS.COMP.terms(b.sup) : 'the normal terms') + '.\n\nThanks, ' + CS.sig() + '\nEco-Cycle Waste Management';
   }
 
   /* ---------- find a supplier, the scorecard and the issues log ---------- */
@@ -461,7 +479,7 @@
       '<div id="findRes">' + findRes() + '</div>' +
       '<div class="card" style="margin-top:16px"><div class="hd"><h2>' + ic('alert') + 'Issues log <span class="muted" style="font-weight:600">' + is.length + '</span></h2><button class="btn sm" data-act="issueNew">' + ic('plus') + 'Log an issue</button></div><div class="bd" style="padding-top:2px;padding-bottom:2px">' +
       is.slice().sort(function (a, b) { return b.off - a.off; }).map(function (i) { return '<div class="rowline"><div class="bd"><b>' + h(i.type) + ', ' + h(CS.sup(i.sup).name) + '</b><small>' + dShort(i.off) + ' · ' + h(i.note) + '</small></div>' + (i.open ? '<button class="btn sm" data-act="issueClose" data-id="' + i.id + '">' + ic('check') + 'Mark sorted</button>' : '<span class="tag ok">Sorted</span>') + '</div>'; }).join('') + '</div></div>' +
-      '<p class="muted" style="font-size:12.5px;margin:12px 0 0">The score is worked out from on time deliveries, waste transfer notes sent back, and the issues you log here. The figures in this demo are samples. Live, they build up from your own jobs.</p>';
+      '<p class="muted" style="font-size:12.5px;margin:12px 0 0">The score is worked out from on time deliveries, waste transfer notes sent back, and the issues you log here. They build up from your own jobs.</p>';
   }
   function scoreDrawer(su) {
     var c = card(su), x = X2.hb(su), os = all().filter(function (o) { return o.sup === su.id && o.off <= 0; }).slice(-5).reverse();
@@ -495,7 +513,7 @@
 
   /* ---------- connections ---------- */
   var CONN = [
-    ['whatsapp', 'WhatsApp', 'Customer and supplier WhatsApps land in the inbox, and replies go back from the same number.', 'Connects through the WhatsApp Business platform. Needs your business number approved by Meta. Running cost depends on message volume, quoted before we start.', 'tryIt', 'Send a test WhatsApp'],
+    ['whatsapp', 'WhatsApp', 'Customer and supplier WhatsApps land in the inbox, and replies go back from the same number.', 'Connects through the WhatsApp Business platform. Needs your business number approved by Meta. Running cost depends on message volume, quoted before we start.', 'tryIt', 'Try it now'],
     ['mail', 'Email', 'Orders, supplier replies and waste transfer notes come in by themselves and file against the right job.', 'Connects to your own mailbox, Outlook (Microsoft 365) or Gmail. Needs you to sign in once and approve it.', 'connGo:inbox', 'See the inbox'],
     ['world', 'Website enquiries', 'Request Quote enquiries from your website land in the same inbox, already priced.', 'Needs a small change to the form on your website.', 'connGo:inbox', 'See the inbox'],
     ['receipt', 'Xero or Sage', 'Invoices and supplier bills go across to Xero or Sage, so nothing is typed twice and there is no Friday afternoon of invoicing.', 'Xero and Sage Accounting online link directly. Sage 50 on a desktop needs checking first. Needs your Xero or Sage login to approve the link. Set up as part of the build.', 'connGo:money', 'See money'],
@@ -503,7 +521,7 @@
     ['shield-check', 'Companies House', 'New trade accounts are looked up before you set a credit limit.', 'A free public register. Nothing needed from you.', 'newAccount', 'Open a trade account']
   ];
   function connView() {
-    return '<div class="note" style="margin-bottom:16px">' + ic('link') + '<span><b>Nothing is connected in this demo.</b> It runs on sample data in this browser. This page shows what the real system plugs into, and what each one needs from you.</span></div><div class="cgrid">' +
+    return '<div class="note" style="margin-bottom:16px">' + ic('link') + '<span>What the system plugs into, and what each one needs from you.</span></div><div class="cgrid">' +
       CONN.map(function (c) { var a = c[4].split(':'); return '<div class="card pad conn"><div class="row"><span class="cic">' + ic(c[0]) + '</span><h2 style="flex:1">' + c[1] + '</h2><span class="tag">Not connected</span></div><p>' + c[2] + '</p><small class="muted">' + c[3] + '</small><button class="btn sm" data-act="' + a[0] + '"' + (a[1] ? ' data-v="' + a[1] + '"' : '') + '>' + ic('eye') + c[5] + '</button></div>'; }).join('') + '</div>';
   }
 

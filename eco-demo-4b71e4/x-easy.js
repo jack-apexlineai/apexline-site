@@ -118,7 +118,7 @@
       });
       /* every empty screen says what to do next */
       [].forEach.call(v.querySelectorAll('.empty'), function (e) {
-        if (e.querySelector('.ez-next') || e.querySelector('button')) return;
+        if (e.querySelector('.ez-next') || e.querySelector('button') || (ui.view === 'chasing' && me() === 'tyler')) return;
         var m = EMPTY[ui.view]; var sp = document.createElement('span'); sp.className = 'ez-next';
         sp.innerHTML = m ? h(m[0]) + (m[1] ? ' <button class="btn sm" data-act="' + (m[1][0].indexOf('go:') === 0 ? 'go" data-v="' + m[1][0].slice(3) : m[1][0]) + '">' + h(m[1][1]) + '</button>' : '') : 'Nothing here yet. Press ? for How do I.';
         e.appendChild(sp);
@@ -210,7 +210,7 @@
       ['move', 'Move an order to another day', ['Orders, Week planner tab.', 'Drag the card to the new day. Confirm. Undo is there for a few seconds.'], [['#nav [data-v="orders"]', 'Orders, then the Week planner tab. Drag a card.', go('orders')]]],
       ['quote', 'Send a quote', ['Press Quote at the top.', 'Put the phone number and postcode in. The price, partner and margin show. Send.'], [['#nav .navtop', 'Quote is next to New order.', go('home')]]],
       ['reply', 'Answer a message', ['Inbox. Each message is already read with a reply written.', 'Check it, change anything, Send.'], [['#nav [data-v="inbox"]', 'Inbox. The reply is already written. Check it and send.', go('inbox')]]],
-      ['chase', 'Chase a late payment', ['Tap Remind next to a late customer (Home or Chasing).', 'The invoice goes with it. Undo is there if you change your mind.'], [['#nav [data-v="chasing"]', 'Chasing lists everyone late. Tap Remind.', go('chasing')]]],
+      ['chase', 'Chase a late payment', ['Tap Remind next to a late customer (Home or Chasing).', 'The invoice goes with it. Undo is there if you change your mind.'], [['#nav [data-v="chasing"]', 'Chasing lists everyone late. Tap Remind.', go('chasing')]], 'staff'],   /* Ben has no Chasing (Jack, 7 Dec, B6) */
       ['paid', 'Mark an invoice paid', ['Find the invoice (K, then its number) or open Money.', 'Tap Mark paid.'], [['#nav [data-v="money"]', 'Money lists every invoice. Mark paid is on each one.', go('money')]]],
       ['take', 'Take a message for someone who\'s out', ['Home: tap Take on the Who\'s in bar.', 'Or Team cover, Pick up first, I\'ll take it. Nobody answers it twice.'], [['.cv-strip', 'Waiting messages show here. Tap Take.', go('home')]]],
       ['out', 'Say I\'m out', ['Home: tap your name in Who\'s in.', 'Tap when you\'re back. That\'s it.'], [['.cv-strip', 'Tap your own name, then the time you\'re back.', go('home')]]],

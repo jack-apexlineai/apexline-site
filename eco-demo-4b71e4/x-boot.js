@@ -3,7 +3,7 @@
 (function () {
   function start(tries) {
     var UI = window.ECOUI, CS = window.CS, V2 = window.ECOV2, V3 = window.ECOV3;
-    if (!(UI && UI.A && CS && CS.S && V2 && V2.x && V3 && V3.forecast)) { if ((tries || 0) < 100) setTimeout(function () { start((tries || 0) + 1); }, 50); return; }
+    if (!(UI && UI.A && CS && CS.S && V2 && V2.x && V3 && V3.forecast && (window.ECOROLES || (tries || 0) > 60))) { if ((tries || 0) < 100) setTimeout(function () { start((tries || 0) + 1); }, 50); return; }
     var A = UI.A, X2 = V2.x, ic = window.ic || function () { return ''; };
     var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     function money(n) { return '£' + Math.round(n).toLocaleString('en-GB'); }
@@ -18,12 +18,11 @@
           ['pound', '<b>' + money(M.overdue) + '</b> overdue. The chases are written.'],
           ['check', '<b>' + rv + '</b> ' + plural(rv, 'thing', 'things') + ' from the team for your review.']];
       }
-      var st = CS.stats(), f = V3.forecast(), cur = f.cur, prev = f.prev, moves = X2.movesOn(0), done = moves.filter(function (m) { return X2.track(m.j, 0, m.what)[2] >= 3; }).length;
-      var needs = CS.S.threads.filter(function (t) { return !t.done && CS.needsYou(t); }).length, dr = prev ? cur.s.rev - prev.st.rev : 0, out = [];
+      if (window.ECOROLES && window.ECOROLES.tyBoot) return window.ECOROLES.tyBoot();   /* Tyler: his own work, never money */
+      var moves = X2.movesOn(0), done = moves.filter(function (m) { return X2.track(m.j, 0, m.what)[2] >= 3; }).length;
+      var needs = CS.S.threads.filter(function (t) { return !t.done && CS.needsYou(t); }).length, out = [];
       out.push(['inbox', needs ? '<b>' + needs + '</b> ' + plural(needs, 'message needs', 'messages need') + ' you. Every reply is already written.' : 'Nothing in the inbox needs you.']);
       out.push(['truck', '<b>' + moves.length + '</b> ' + plural(moves.length, 'job', 'jobs') + ' moving today, <b>' + done + '</b> done so far.']);
-      out.push(['trending-up', '<b>' + money(cur.s.rev) + '</b> taken in ' + cur.long + (prev ? ', <b>' + money(Math.abs(dr)) + '</b> ' + (dr >= 0 ? 'ahead of' : 'behind') + ' ' + prev.long + ' at this point.' : ' so far.')]);
-      out.push(['pound', st.overdue ? '<b>' + money(st.overdue) + '</b> is overdue to you. The chases are written.' : 'Nothing is overdue to you.']);
       return out;
     }
     function run() {
@@ -48,6 +47,7 @@
     }
     /* sign in first: the Eco-Cycle logo, username b.lukey and a 4 digit PIN (1234 in the demo), then the start-up screen.
        In the real build each person has their own login and PIN, checked on the server. ?pin=0 skips this screen. */
+    function curUser() { var a = window.ECOSTAFF && window.ECOSTAFF.as(); return a === 'tyler' ? 't.sampson' : a === 'nicola' ? 'n.dexter' : 'b.lukey'; }   /* Play the start-up fills in whoever is signed in now */
     var PIN = '1234', AS0 = window.ECOSTAFF && window.ECOSTAFF.as(), USER = AS0 === 'tyler' ? 't.sampson' : AS0 === 'nicola' ? 'n.dexter' : 'b.lukey';
     function signin(then) {
       if (new URLSearchParams(location.search).get('pin') === '0') { then(); return; }
@@ -55,9 +55,9 @@
       var w = document.createElement('div'); w.id = 'xsign'; w.className = 'xs';
       w.innerHTML = '<div class="xb-glow" aria-hidden="true"></div><form class="xs-card" id="xsForm" autocomplete="off" novalidate>' +
         '<img class="xs-logo" src="brand/eco-logo-inverted.svg" alt="Eco-Cycle Waste Management"><div class="xs-cap">Office system</div><h1 class="xs-h">Sign in</h1>' +
-        '<label class="xs-f"><span>Username</span><input id="xsUser" value="' + USER + '" autocapitalize="none" autocorrect="off" spellcheck="false"></label>' +
+        '<label class="xs-f"><span>Username</span><input id="xsUser" value="' + curUser() + '" autocapitalize="none" autocorrect="off" spellcheck="false"></label>' +
         '<label class="xs-f"><span>PIN</span><span class="xs-pin"><input id="xsPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN"><span class="xs-cells" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span></label>' +
-        '<div class="xs-err" id="xsErr" role="alert"></div><button class="xs-go" type="submit">Sign in</button></form><div class="xs-foot">Eco-Cycle Waste Management · sample data</div>';
+        '<div class="xs-err" id="xsErr" role="alert"></div><button class="xs-go" type="submit">Sign in</button></form><div class="xs-foot">Eco-Cycle Waste Management</div>';
       document.body.appendChild(w);
       document.documentElement.classList.remove('xb-pre');
       var pin = w.querySelector('#xsPin'), user = w.querySelector('#xsUser'), err = w.querySelector('#xsErr'), cells = w.querySelectorAll('.xs-cells i'), done = false;
@@ -70,7 +70,7 @@
         PIN = USERS[u][0]; var who = USERS[u][1];
         if (pin.value.length < 4) { err.textContent = 'Enter your 4 digit PIN.'; pin.focus(); return; }
         if (pin.value !== PIN) { err.textContent = 'That PIN is not right. Try again.'; pin.value = ''; paint(); w.querySelector('.xs-card').classList.remove('shake'); void w.offsetWidth; w.querySelector('.xs-card').classList.add('shake'); pin.focus(); return; }
-        done = true; err.textContent = ''; if (window.ECOSTAFF) window.ECOSTAFF.set(who, true);
+        done = true; err.textContent = ''; if (window.ECOSTAFF) { if (window.ECOSTAFF.shut) window.ECOSTAFF.shut(); window.ECOSTAFF.set(who, true); }
         then();   /* the start-up goes in underneath first, so nothing else shows while the sign-in fades */
         requestAnimationFrame(function () { w.classList.add('ok'); setTimeout(function () { if (w.parentNode) w.parentNode.removeChild(w); }, 400); });
       }

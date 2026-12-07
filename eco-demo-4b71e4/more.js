@@ -39,7 +39,7 @@
     var got = done.reduce(function (a, l) { return a + l.recharge; }, 0);
     var rows = open.map(function (l) {
       var j = CS.job(l.job), c = CS.cust(j.cust);
-      return '<div class="rowline leak"><span class="tag amber">' + h(l.type) + '</span><div class="bd"><b>' + h(c.name) + ' · <a class="link" data-act="openJob" data-id="' + j.id + '">' + j.id + '</a></b><small>' + h(l.note) + '</small></div>' +
+      return '<div class="rowline leak"><span class="tag amber">' + h(l.type) + '</span><div class="bd' + (l.bill ? '' : ' click') + '"' + (l.bill ? '' : ' data-act="recharge" data-id="' + l.id + '" role="button" tabindex="0" title="Open to set the charge"') + '><b>' + h(c.name) + ' · <a class="link" data-act="openJob" data-id="' + j.id + '">' + j.id + '</a></b><small>' + h(l.note) + '</small></div>' +
         '<span class="lk num"><small>cost you</small>' + money(l.cost) + '</span>' +
         (l.bill ? '<button class="btn sm pri" data-act="leakSort" data-id="' + l.bill + '">' + ic('sparkles') + 'Sort it</button>'
           : '<button class="btn sm pri" data-act="recharge" data-id="' + l.id + '">Recharge ' + money(l.recharge) + '</button><button class="btn sm ghost hide-sm" data-act="absorb" data-id="' + l.id + '">Absorb</button>') + '</div>';
@@ -58,7 +58,7 @@
         (p.status === 'applied' ? '<span class="tag amber">' + ic('clock') + 'Applied, waiting</span>' : (soon && !p.asked ? '<button class="btn sm" data-act="permitRenew" data-id="' + p.job + '">' + ic('refresh') + 'Renew or collect</button>' : '<span class="tag ok">' + ic('check') + 'Valid</span>')) + '</div>';
     }).join('') + '</div><div class="cardfoot">Every council has its own form, so this tracks the dates and reminds you and the supplier. It does not apply for the permit.</div></div>';
   };
-  X.salesTag = function () {
+  X.salesTag = function () { return '';   /* one person's figure on everyone's Sales page read wrong (Master Chat 7 Dec) */
     var m = S().jobs.filter(function (j) { return j.owner === 'sam'; }).reduce(function (a, j) { return a + j.sell - j.cost; }, 0);
     return '<span class="tag ok" style="margin-right:4px">' + money(m) + ' margin from ' + h(CS.bde()) + '\'s accounts</span>';
   };
@@ -69,8 +69,9 @@
   }
   X.invoiceDoc = function (i) {
     var c = CS.cust(i.cust), lines = [], sum = 0;
-    i.jobs.forEach(function (id) { var j = CS.job(id); if (!j) return; sum += j.sell; lines.push([CS.jobDesc(j), CS.jobSite(j).name + ' · ' + j.id, j.sell]); });
-    if (i.extra) lines = [[i.extra + ' charge', lines.length ? lines[0][1] : '', i.amount]];
+    i.jobs.forEach(function (id) { var j = CS.job(id); if (!j) return; sum += j.sell; lines.push([CS.jobDesc(j) + (j.roro ? ', ' + j.roro.allow + ' tonnes in' : ''), CS.jobSite(j).name + ' · ' + j.id + (j.roro ? ' · over ' + j.roro.allow + ' tonnes: £' + j.roro.sell + ' a tonne + VAT, from the weighbridge ticket' : ''), j.sell]); });
+    if (i.lines) lines = i.lines.slice();   /* one line per item, for additional charges */
+    else if (i.extra) lines = [[i.extra + ' charge', lines.length ? lines[0][1] : '', i.amount]];
     else if (Math.abs(sum - i.amount) > 0.5) lines.push([lines.length ? 'Extras recharged' : 'Services in the period', lines.length ? 'See job timeline' : 'Job list attached', i.amount - sum]);
     var svc = {}; i.jobs.forEach(function (id) { var j = CS.job(id); if (j) svc[CS.svc(j.svc).short] = 1; });
     var kinds = Object.keys(svc);
@@ -95,7 +96,7 @@
       '<div class="dg3"><div class="bx"><small>Waste moved</small><b>' + r.tonnes + ' t</b></div><div class="bx"><small>Kept out of landfill</small><b>' + r.pct + '%</b></div><div class="bx"><small>Transfer notes on file</small><b>' + r.moves + ' of ' + r.wtnAll + '</b></div></div>' +
       '<table class="dt"><thead><tr><th>Site</th><th class="r">Loads</th><th class="r">Tonnes</th><th class="r">Recovered</th></tr></thead><tbody>' + Object.keys(r.sites).map(function (k) { var s = r.sites[k]; return '<tr><td><b>' + h(k) + '</b></td><td class="r">' + s.n + '</td><td class="r">' + (Math.round(s.t * 10) / 10) + '</td><td class="r">' + Math.round(s.d / s.t * 100) + '%</td></tr>'; }).join('') + '</tbody></table>' +
       Object.keys(r.streams).map(function (k) { return '<div class="hbar" style="grid-template-columns:170px minmax(0,1fr) 60px"><span>' + h(k) + '</span><span class="tr"><i style="width:' + Math.round(r.streams[k] / mx * 100) + '%"></i></span><span class="v">' + (Math.round(r.streams[k] * 10) / 10) + ' t</span></div>'; }).join('') +
-      '<p class="dn">Estimated ' + r.co2 + ' kg CO2e from disposal, using the 2026 UK government conversion factors. Recovery is each receiving site\'s own reported rate. Sample figures for the demo.</p></div>';
+      '<p class="dn">Estimated ' + r.co2 + ' kg CO2e from disposal, using the 2026 UK government conversion factors. Recovery is each receiving site\'s own reported rate.</p></div>';
   }
 
   /* ---------- customers ---------- */
@@ -170,8 +171,8 @@
     A.sendStatement = function (el) {
       var c = CS.cust(el.dataset.id), a = CS.aged(c.id), t = CS.threadFor({ type: 'customer', id: c.id }, 'email');
       t.subject = t.subject || 'Statement from Eco-Cycle';
-      CS.addMsg(t, 'out', 'Hi ' + c.first + ',\n\nStatement attached. Balance ' + money(a.total, true) + (a.d30 + a.d60 > 0 ? ', of which ' + money(a.d30 + a.d60, true) + ' is past due' : '') + '.\n\nCheers, Ben', { by: 'Ben', att: [{ n: 'Statement-' + c.name.replace(/[^A-Za-z]+/g, '-') + '.pdf', t: 'doc' }] });
-      CS.saved(8); CS.commit(); H.closeLayer(); H.toast('Statement emailed to ' + h(c.first) + ' (demo, nothing really sent)', 'send');
+      CS.addMsg(t, 'out', 'Hi ' + c.first + ',\n\nStatement attached. Balance ' + money(a.total, true) + (a.d30 + a.d60 > 0 ? ', of which ' + money(a.d30 + a.d60, true) + ' is past due' : '') + '.\n\nCheers, ' + ((window.ECOSTAFF && window.ECOSTAFF.first && window.ECOSTAFF.first()) || 'Ben'), { by: (window.ECOSTAFF && window.ECOSTAFF.first && window.ECOSTAFF.first()) || 'Ben', att: [{ n: 'Statement-' + c.name.replace(/[^A-Za-z]+/g, '-') + '.pdf', t: 'doc' }] });
+      CS.saved(8); CS.commit(); H.closeLayer(); H.toast('Statement emailed to ' + h(c.first) + '.', 'send');
     };
     A.siteReport = function (el) {
       var c = CS.cust(el.dataset.id);
@@ -180,12 +181,28 @@
     A.sendReport = function (el) {
       var c = CS.cust(el.dataset.id), r = CS.report(c.id), t = CS.threadFor({ type: 'customer', id: c.id }, 'email');
       t.subject = t.subject || 'Site waste report';
-      CS.addMsg(t, 'out', 'Hi ' + c.first + ',\n\nThis month\'s waste report attached: ' + r.tonnes + ' tonnes moved, ' + r.pct + '% kept out of landfill, every transfer note on file.\n\nCheers, Ben', { by: 'Ben', att: [{ n: 'Waste-report.pdf', t: 'doc' }] });
-      CS.saved(20); CS.commit(); H.closeLayer(); H.toast('Waste report emailed to ' + h(c.first) + ' (demo, nothing really sent)', 'leaf');
+      CS.addMsg(t, 'out', 'Hi ' + c.first + ',\n\nThis month\'s waste report attached: ' + r.tonnes + ' tonnes moved, ' + r.pct + '% kept out of landfill, every transfer note on file.\n\nCheers, ' + CS.sig() + '', { by: 'Ben', att: [{ n: 'Waste-report.pdf', t: 'doc' }] });
+      CS.saved(20); CS.commit(); H.closeLayer(); H.toast('Waste report emailed to ' + h(c.first) + '.', 'leaf');
     };
     A.skipNudge = function (el) { var j = CS.job(el.dataset.id), c = CS.cust(j.cust); CS.nudge(j.id); CS.commit(); H.toast('Asked ' + h(c.first) + ' on WhatsApp. The answer lands in the inbox.', 'whatsapp'); };
     A.nudgeAll = function () { var l = CS.nudges(); l.forEach(function (x, i) { CS.nudge(x.j.id); }); CS.commit(); H.toast(l.length + ' customers asked: swap or collect?', 'whatsapp'); };
-    A.recharge = function (el) { var l = S().leaks.filter(function (x) { return x.id === el.dataset.id; })[0]; var inv = CS.recharge(l.id); CS.commit(); H.toast(h(l.type) + ' recharged: ' + money(l.recharge) + ' added to ' + inv + ' and the customer told why', 'pound'); };
+    /* Recharge opens first, so the charge-out price can be changed before it goes on the invoice (run-through 7 Dec, item 17) */
+    A.recharge = function (el) {
+      var l = S().leaks.filter(function (x) { return x.id === el.dataset.id; })[0]; if (!l) return; var j = CS.job(l.job), c = j ? CS.cust(j.cust) : null;
+      H.modal('Recharge ' + h(l.type.toLowerCase()),
+        '<p style="margin:0 0 12px;font-size:13.5px">' + h(c ? c.name : '') + ' · ' + h(l.job) + '. ' + h(l.note) + '</p>' +
+        '<div class="grid g2"><div class="field"><label>It cost you, + VAT</label><input value="' + money(l.cost) + '" disabled></div><div class="field"><label for="rcAmt">Charge them, + VAT</label><input id="rcAmt" inputmode="numeric" value="' + Math.round(l.recharge) + '" autocomplete="off"></div></div>' +
+        '<p class="muted" style="margin:4px 0 0;font-size:12.5px">It goes on their next invoice with a line saying why.</p>',
+        '<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="rechargeGo" data-id="' + l.id + '">' + ic('check') + 'Recharge it</button>');
+      setTimeout(function () { var i = document.getElementById('rcAmt'); if (i) { i.focus(); i.select(); } }, 60);
+    };
+    A.rechargeGo = function (el) {
+      var l = S().leaks.filter(function (x) { return x.id === el.dataset.id; })[0]; if (!l) return;
+      var i = document.getElementById('rcAmt'), v = i ? parseFloat(String(i.value).replace(/[^\d.]/g, '')) : l.recharge;
+      if (!(v > 0)) { if (i) i.focus(); return; }
+      l.recharge = Math.round(v * 100) / 100; var inv = CS.recharge(l.id); CS.commit(); H.closeLayer();
+      H.toast(h(l.type) + ' recharged: ' + money(l.recharge) + ' + VAT added to ' + inv + ' and the customer told why', 'pound');
+    };
     A.absorb = function (el) { CS.absorb(el.dataset.id); CS.commit(); H.toast('Written off against the job, so the margin on it is the true one', 'check'); };
     A.rechargeAll = function () {
       var l = CS.openLeaks().filter(function (x) { return !x.bill; }), tot = 0; l.forEach(function (x) { tot += x.recharge; CS.recharge(x.id); }); CS.commit();
@@ -196,20 +213,20 @@
     A.permitRenew = function (el) {
       var p = S().permits.filter(function (x) { return x.job === el.dataset.id; })[0], j = CS.job(p.job), su = CS.sup(j.sup), c = CS.cust(j.cust);
       var t = CS.threadFor({ type: 'supplier', id: su.id }, 'wa');
-      CS.addMsg(t, 'out', 'Hi ' + su.contact + ', the permit on ' + j.id + ' (' + CS.jobSite(j).pc + ') runs out ' + CS.dayPhrase(p.to) + '. I\'m asking ' + c.first + ' if it can come off. If not, can you renew it and add the cost to your bill? Thanks, Ben (Eco-Cycle)', { by: 'Ben' });
+      CS.addMsg(t, 'out', 'Hi ' + su.contact + ', the permit on ' + j.id + ' (' + CS.jobSite(j).pc + ') runs out ' + CS.dayPhrase(p.to) + '. I\'m asking ' + c.first + ' if it can come off. If not, can you renew it and add the cost to your bill? Thanks, ' + CS.sig() + ' (Eco-Cycle)', { by: 'Ben' });
       p.asked = true; CS.jobLog(j, 'Permit renewal raised with ' + su.name); CS.saved(4); CS.commit();
       H.toast('Renewal raised with ' + h(su.name) + '. The cost gets recharged when it lands on their bill.', 'map-pin');
     };
     A.checkAll = function () {
       var l = S().suppliers.filter(function (s) { return s.licExp != null; }); l.forEach(function (s) { s.checked = true; });
       var soon = l.filter(function (s) { return s.licExp < 60; }).length; CS.saved(15); CS.commit();
-      H.toast(l.length + ' carriers checked against the register: ' + (l.length - soon) + ' valid, ' + soon + ' due to renew within 60 days. Sample result in the demo.', 'shield-check');
+      H.toast(l.length + ' carriers checked against the register: ' + (l.length - soon) + ' valid, ' + soon + ' due to renew within 60 days.', 'shield-check');
     };
     A.regCheck = function () {
       var v = (H.$('#nsCbdu').value || '').trim().toUpperCase(), box = H.$('#regRes'); if (!box) return;
       var ok = /^CBDU\d{5,7}$/.test(v);
       box.innerHTML = !v ? '<div class="note">' + ic('alert') + '<span>Type their CBDU number first.</span></div>'
-        : ok ? '<div class="note" style="background:var(--ok-l)">' + ic('shield-check') + '<span><b>' + h(v) + ' is on the register.</b> Upper tier, carrier and broker, runs to ' + CS.dayDate(410).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + '. Expiry saved, you get a reminder 60 days before. <span class="muted">Sample result. Live, this reads the Environment Agency\'s public register.</span></span></div>'
+        : ok ? '<div class="note" style="background:var(--ok-l)">' + ic('shield-check') + '<span><b>' + h(v) + ' is on the register.</b> Upper tier, carrier and broker, runs to ' + CS.dayDate(410).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + '. Expiry saved, you get a reminder 60 days before. <span class="muted">Checked on the Environment Agency\'s public register.</span></span></div>'
         : '<div class="note" style="background:var(--bad-l)">' + ic('alert') + '<span><b>' + h(v) + ' is not a carrier number.</b> They start CBDU. Do not use this supplier for waste until they send one.</span></div>';
     };
     A.addSup = function () {

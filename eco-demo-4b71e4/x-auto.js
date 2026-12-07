@@ -50,8 +50,8 @@
       return [
         { id: 'ap1', t: 'order', who: 'Craig Whitlow', co: 'Whitlow Groundworks', to: 'Tyler', ch: 'WhatsApp', at: '09:41', conf: 97,
           msg: 'Morning, can I get another 8 yarder at Sankey Valley tomorrow first thing, same as last week. Cheers',
-          does: 'Book an 8 yard skip at Sankey Valley plots, WA5 3AB, tomorrow 7 to 8:30' + (b1 ? ' with ' + b1.sup.name + ', ' + money(b1.sell) + ' (' + money(b1.sell - b1.cost) + ' gross profit)' : '') + '. Confirm to Craig with the invoice on his account.',
-          reply: 'Morning Craig, all booked: 8 yarder at Sankey Valley tomorrow, 7 to 8:30. Confirmation is in your email. Cheers, Tyler',
+          does: 'Book an 8 yard skip at Sankey Valley plots, WA5 3AB, tomorrow 7 to 8:30' + (b1 ? ' with ' + b1.sup.name + ', ' + money(b1.sell) + ' (' + money(b1.sell - b1.cost) + ' gross profit)' : '') + '. Tell Craig it\'s booked. On his account, so the invoice goes after the job.',
+          reply: 'Morning Craig, yes all booked: 8 yarder at Sankey Valley tomorrow, 7 to 8:30. Cheers, Tyler',
           place: { cust: 'c1', site: 0, svc: 'skip', size: 8, time: '7 to 8:30', pay: 'account' }, val: b1 ? b1.sell : 0 },
         { id: 'ap2', t: 'quote', who: 'Danielle Price', co: 'Price Interiors (new)', to: 'Sam', ch: 'Email', at: '09:33', conf: 92,
           msg: 'Hi, could you price 3 x 12 yard skips for a strip-out at LS9 7DF, middle of January? On site about a week each.',
@@ -123,6 +123,9 @@
         '<div class="ap-trw">' + trendBars() + '<small>' + TREND[0] + '% to ' + TREND[TREND.length - 1] + '% handled, last 7 working days</small></div>' +
         (cls === 'ap-top' ? '' : '<button class="btn sm" data-act="go" data-v="autopilot">' + ic('sparkles') + 'Open Autopilot</button>') + '</div></section>';
     }
+    /* Ben can't send in someone's name while they are in. Only when they are off, on cover (run-through 7 Dec, item 30) */
+    function isOff(name) { try { var tm = window.ECOCOVER && window.ECOCOVER.state().team, p = (tm || []).filter(function (x) { return String(x.n).split(' ')[0] === name; })[0]; return !!(p && p.st === 'out'); } catch (e) { return false; } }
+    function canSend(it) { return !isBen() || isOff(it.to); }
     function itemCard(it, big) {
       var done = P().done[it.id];
       return '<div class="ap-it' + (done ? ' done' : '') + '" data-ap="' + it.id + '"><div class="ap-ih"><span class="tag">' + h(tName(it.t)) + '</span><b>' + h(it.who) + '</b><small>' + h(it.co) + ' · to ' + h(it.to) + ' on ' + h(it.ch) + ' · ' + h(it.at) + '</small><span class="ap-cf">' + it.conf + '% sure</span></div>' +
@@ -130,7 +133,8 @@
         '<p class="ap-does">' + ic('sparkles') + '<span>' + h(it.does) + '</span></p>' +
         (big ? '<div class="ap-rep"><small>Reply, in ' + h(it.to) + '\'s words</small><p>' + h(it.reply) + '</p></div>' : '') +
         (done ? '<p class="ap-ok">' + ic('check') + 'Approved. ' + (P().by[it.id] ? P().by[it.id] + ' booked, partner told, ' + h(it.who.split(' ')[0]) + ' confirmed.' : 'Sent to ' + h(it.who.split(' ')[0]) + '.') + '</p>'
-          : '<div class="ap-acts"><button class="btn sm pri" data-act="apApprove" data-id="' + it.id + '">' + ic('check') + 'Approve' + (big ? ' and send' : '') + '</button>' + (big ? '<button class="btn sm" data-act="apToPerson" data-id="' + it.id + '">' + ic('user') + 'Give it to ' + h(it.to) + '</button>' : '') + '</div>') + '</div>';
+          : canSend(it) ? '<div class="ap-acts"><button class="btn sm pri" data-act="apApprove" data-id="' + it.id + '">' + ic('check') + 'Approve' + (big ? ' and send' : '') + '</button>' + (big ? '<button class="btn sm" data-act="apToPerson" data-id="' + it.id + '">' + ic('user') + 'Give it to ' + h(it.to) + '</button>' : '') + (isBen() ? '<small class="ap-as">' + h(it.to) + ' is off, so you can send it in their name.</small>' : '') + '</div>'
+          : '<div class="ap-acts"><button class="btn sm pri" data-act="apToPerson" data-id="' + it.id + '">' + ic('user') + 'Send to ' + h(it.to) + ' to approve</button><small class="ap-as">It goes out in ' + h(it.to) + '\'s name, so ' + h(it.to) + ' approves it with one tap. You can send it yourself when ' + h(it.to) + ' is off.</small></div>') + '</div>';
     }
     function rulesCard() {
       var p = P();
@@ -189,11 +193,12 @@
 
     /* ---------- actions ---------- */
     A.apApprove = function (el) {
+      var it0 = items().filter(function (x) { return x.id === el.dataset.id; })[0]; if (it0 && !canSend(it0)) return A.apToPerson(el);
       var r = approve(el.dataset.id); if (!r) return;
       UI.render(); if (document.getElementById('apPhone')) phone();
       toast(r.jid ? 'Approved. ' + r.jid + ' booked, partner told, ' + h(r.it.who.split(' ')[0]) + ' has the confirmation.' : 'Approved. The quote has gone to ' + h(r.it.who.split(' ')[0]) + '.', 'check');
     };
-    A.apToPerson = function (el) { var it = items().filter(function (x) { return x.id === el.dataset.id; })[0]; P().done[el.dataset.id] = 'person'; CS.save(); UI.render(); toast('Given to ' + h(it.to) + ', with the reply already written.', 'user'); };
+    A.apToPerson = function (el) { var it = items().filter(function (x) { return x.id === el.dataset.id; })[0]; P().done[el.dataset.id] = 'person'; CS.save(); UI.render(); if (document.getElementById('apPhone')) phone(); toast('Sent to ' + h(it.to) + ' with the reply written. ' + h(it.to) + ' approves it with one tap.', 'user'); };
     A.apMode = function (el) { var x = TYPES.filter(function (t) { return t.k === el.dataset.k; })[0]; if (x.lock && el.dataset.v === 'auto') return; P().mode[el.dataset.k] = el.dataset.v; CS.save(); UI.render(); toast(h(x.n) + ': ' + h(MODES.filter(function (m) { return m[0] === el.dataset.v; })[0][1]) + (x.money && el.dataset.v === 'auto' ? ' under ' + money(P().under[x.k]) : '') + '. Logged.', 'settings'); };
     A.apConf = function (el) { P().conf = Number(el.dataset.v); CS.save(); UI.render(); };
     A.apMeterGo = function () { try { A.close(); } catch (e) {} A.go({ dataset: { v: 'autopilot' } }); setTimeout(function () { var m = document.getElementById('apMeter'); if (m) m.scrollIntoView({ block: 'center' }); }, 120); };
@@ -203,22 +208,30 @@
     function hm(d) { return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
     function phone() {
       var old = document.getElementById('apPhone'), again = !!old; if (old) old.remove();
+      try { if (window.ECOPROFIT && window.ECOPROFIT.snap) window.ECOPROFIT.snap(); } catch (e) {}
       var t = today(), now = new Date(), th = new Date(now.getTime() + 7 * 3600000), its = items(), rv = window.ECOMD.reviews().filter(function (r) { return r.st === 'waiting'; }).length;
+      var tab = 'report', ptab = /^(report|team|money)$/.test(P().ptab) ? P().ptab : 'report', waiting = its.filter(function (x) { return !P().done[x.id]; }).length + (rv ? 1 : 0);
       var el = document.createElement('div'); el.id = 'apPhone'; el.className = 'cv-phone ap-phone'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Ben\'s phone, in Thailand');
       el.innerHTML = '<button class="cv-px" data-act="apPhoneClose" aria-label="Close Ben\'s phone">' + ic('x') + '</button><div class="cv-ph ap-ph"><div class="cv-notch"></div>' +
         '<div class="ap-sb"><span>Hua Hin ' + hm(th) + '</span><span>Liverpool ' + hm(now) + '</span></div>' +
-        '<div class="ap-app"><div class="ap-ah"><img src="brand/eco-logo.svg" alt="Eco-Cycle"><span class="ap-badge">' + ic('sparkles') + 'Autopilot</span></div>' +
-        '<div class="ap-ps"><small>Today so far</small><b>' + t.all + ' messages</b><div class="ap-pn"><span><b>' + t.auto + '</b>handled</span><span><b>' + t.tap + '</b>one tap</span><span><b>' + t.person + '</b>a person</span></div><em>' + t.pct + '% handled by Autopilot · saved about ' + t.hours + ' hours</em></div>' +
+        '<div class="ap-app' + (tab === 'report' ? ' rp' : '') + '" id="apApp">' + (tab === 'report' ? '' : '<div class="ap-ah"><img src="brand/eco-logo.svg" alt="Eco-Cycle"><span class="ap-badge">' + ic('sparkles') + 'Autopilot</span></div>') +
+        /* reporting and viewing only: the weekly report, the team, the numbers, and Ask. Nothing to approve or book (Jack's walkthrough 7 Dec, B15) */
+        '<div class="ap-tabs" role="tablist">' + [['report', 'Weekly report'], ['team', 'Team'], ['money', 'Numbers']].map(function (x) { return '<button role="tab" class="ap-tab' + (ptab === x[0] ? ' on' : '') + '" aria-selected="' + (ptab === x[0]) + '" data-act="apTab" data-v="' + x[0] + '">' + x[1] + (x[0] === 'auto' && waiting ? ' <i>' + waiting + '</i>' : '') + '</button>'; }).join('') + '</div>' +
+        (tab === 'report' ? '<iframe class="ap-if" src="phone.html?embed=1&tab=' + ptab + '" title="Ben\'s phone"></iframe>' : '<div class="ap-ps"><small>Today so far</small><b>' + t.all + ' messages</b><div class="ap-pn"><span><b>' + t.auto + '</b>handled</span><span><b>' + t.tap + '</b>one tap</span><span><b>' + t.person + '</b>a person</span></div><em>' + t.pct + '% handled by Autopilot · saved about ' + t.hours + ' hours</em></div>' +
         '<div class="ap-pq"><small>Waiting for you</small>' + its.map(function (it) {
           var done = P().done[it.id];
-          return '<div class="ap-pi' + (done ? ' done' : '') + '"><b>' + h(tName(it.t)) + ': ' + h(it.who) + '</b><span>' + h(it.does.split('. ')[0]) + '</span>' + (done ? '<em>' + ic('check') + 'Done</em>' : '<button class="ap-pb" data-act="apApprove" data-id="' + it.id + '">Approve</button>') + '</div>';
+          return '<div class="ap-pi' + (done ? ' done' : '') + '"><b>' + h(tName(it.t)) + ': ' + h(it.who) + '</b><span>' + h(it.does.split('. ')[0]) + '</span>' + (done ? '<em>' + ic('check') + (done === 'person' ? 'With ' + h(it.to) : 'Done') + '</em>' : canSend(it) ? '<button class="ap-pb" data-act="apApprove" data-id="' + it.id + '">Approve</button>' : '<button class="ap-pb" data-act="apToPerson" data-id="' + it.id + '">Send to ' + h(it.to) + '</button>') + '</div>';
         }).join('') +
         (rv ? '<div class="ap-pi"><b>For your review</b><span>' + rv + ' from the team: a tender, a discount, a partner, a credit limit</span><button class="ap-pb alt" data-act="apReviewGo">Open</button></div>' : '') + '</div>' +
-        '<div class="ap-pf">' + ic('user') + '<span>' + t.person + ' went to the team, including ' + PERSON.filter(function (x) { return x.t === 'complaint'; }).length + ' complaint. Tyler has it.</span></div></div>' +
+        '<div class="ap-pf">' + ic('user') + '<span>' + t.person + ' went to the team, including ' + PERSON.filter(function (x) { return x.t === 'complaint'; }).length + ' complaint. Tyler has it.</span></div>') + '</div>' +
         '<div class="cv-cap">Ben\'s phone · the Eco-Cycle app</div></div>';
       if (again) el.style.animation = 'none';
       document.body.appendChild(el);
     }
+    A.apTab = function (el) { P().ptab = el.dataset.v; CS.save(); phone(); var a = document.getElementById('apApp'); if (a) a.scrollTop = 0; };
+    /* Ben's phone button in the top bar opens his phone: the morning report first, then Autopilot */
+    var phone0 = A.phone;
+    A.phone = function () { if (isBen() && window.innerWidth >= 900) { try { A.closeSide(); } catch (e) {} if (document.getElementById('apPhone')) { A.apPhoneClose(); return; } P().ptab = 'report'; phone(); return; } return phone0.apply(this, arguments); };
     A.apPhoneClose = function () { var x = document.getElementById('apPhone'); if (x) x.remove(); };
     A.apReviewGo = function () { A.apPhoneClose(); A.go({ dataset: { v: 'review' } }); };
 

@@ -26,7 +26,7 @@
     var sent = S().reportsSent || {}, auto = S().settings.autoReports !== false;
     var wtnPct = t.wtnAll ? Math.round(t.moves / t.wtnAll * 100) : 0;
     return '<div class="grid g4 kpis" style="margin-bottom:16px">' +
-      '<div class="card kpi hero"><small>' + ic('leaf') + 'Kept out of landfill</small><b>' + t.pct + '%</b><span class="d">' + r1(t.diverted) + ' of ' + t.tonnes + ' tonnes this month</span></div>' +
+      '<div class="card kpi hero"><small>' + ic('leaf') + 'Kept out of landfill</small><b>' + t.pct + '%</b><span class="d">' + r1(t.diverted).toLocaleString('en-GB') + ' of ' + (+t.tonnes).toLocaleString('en-GB') + ' tonnes this month</span></div>' +
       '<div class="card kpi"><small>' + ic('truck') + 'Waste moved</small><b>' + t.tonnes + ' t</b><span class="d">' + t.moves + ' loads across ' + t.sites + ' sites</span></div>' +
       '<div class="card kpi"><small>' + ic('certificate') + 'Transfer notes on file</small><b>' + wtnPct + '%</b><span class="d">' + t.moves + ' of ' + t.wtnAll + (t.moves < t.wtnAll ? ', the rest are being chased' : ' loads, every one covered') + '</span></div>' +
       '<div class="card kpi"><small>' + ic('sparkles') + 'Carbon, estimated</small><b>' + (t.co2 >= 1000 ? r1(t.co2 / 1000) + ' t' : t.co2 + ' kg') + '</b><span class="d">CO2e from disposal, UK 2026 factors</span></div></div>' +
@@ -41,14 +41,14 @@
       '<div class="tw"><table class="t"><thead><tr><th>Customer</th><th class="r">Tonnes</th><th class="r hide-sm">Loads</th><th class="r">Out of landfill</th><th class="r hide-md">WTNs</th><th class="hide-sm">Report</th><th></th></tr></thead><tbody>' +
       t.rows.sort(function (a, b) { return b.tonnes - a.tonnes; }).map(function (r) {
         var c = r.cust, st = sent[c.id];
-        return '<tr><td><b>' + h(c.name) + '</b><small>' + Object.keys(r.sites).length + ' site' + (Object.keys(r.sites).length === 1 ? '' : 's') + ' · ' + h(c.type) + '</small></td><td class="r num">' + r.tonnes + '</td><td class="r num hide-sm">' + r.moves + '</td><td class="r"><span class="tag ' + (r.pct >= 90 ? 'ok' : r.pct >= 80 ? 'amber' : 'bad') + '">' + r.pct + '%</span></td><td class="r num hide-md">' + r.moves + ' of ' + r.wtnAll + '</td>' +
+        return '<tr><td><b>' + h(c.name) + '</b><small>' + h(c.type) + '</small>' + Object.keys(r.sites).map(function (sn) { var x = r.sites[sn]; return '<small class="wc-site">' + ic('map-pin') + h(sn) + ': ' + r1(x.t) + ' t, ' + (x.t ? Math.round(x.d / x.t * 100) : 0) + '% out of landfill</small>'; }).join('') + '</td><td class="r num">' + r.tonnes + '</td><td class="r num hide-sm">' + r.moves + '</td><td class="r"><span class="tag ' + (r.pct >= 90 ? 'ok' : r.pct >= 80 ? 'amber' : 'bad') + '">' + r.pct + '%</span></td><td class="r num hide-md">' + r.moves + ' of ' + r.wtnAll + '</td>' +
           '<td class="hide-sm">' + (st ? '<span class="tag ok">' + ic('check') + 'Sent ' + h(st) + '</span>' : '<span class="tag">' + (auto ? 'Goes ' + nextFirst() : 'Not sent') + '</span>') + '</td>' +
           '<td class="r"><div class="row" style="gap:6px;justify-content:flex-end;flex-wrap:nowrap"><button class="btn sm" data-act="custGreen" data-id="' + c.id + '" title="Their own waste and carbon page, in their portal">' + ic('leaf') + 'Their page</button><button class="btn sm" data-act="siteReport" data-id="' + c.id + '">' + ic('eye') + 'Report</button></div></td></tr>';
       }).join('') + '</tbody></table></div></div>' +
       '<div class="card"><div class="bd"><div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-start"><span class="spark">' + ic('shield-check') + '</span><div style="flex:1;min-width:240px"><b style="font-size:15px">What a QS or main contractor asks a waste supplier for, ready in one click</b>' +
       '<p class="muted" style="margin:4px 0 0;font-size:13px">Tonnes and diversion by site, the transfer note for every load, and the carrier licence of every supplier used. Under your logo, not a supplier\'s.</p></div>' +
       '<button class="btn" data-act="auditPack">' + ic('download') + 'Build an audit pack</button></div></div></div>' +
-      '<p class="muted" style="font-size:12px;margin:14px 2px 0">Sample figures. Tonnes are the weighbridge weight when the supplier sends one, otherwise a typical weight for the container. Recovery is each receiving site\'s own reported rate. Carbon is an estimate from the UK government\'s 2026 conversion factors.</p>';
+      '<p class="muted" style="font-size:12px;margin:14px 2px 0">Tonnes are the weighbridge weight when the supplier sends one, otherwise a typical weight for the container. Recovery is each receiving site\'s own reported rate. Carbon is an estimate from the UK government\'s 2026 conversion factors.</p>';
   };
 
   /* ---------- opening a trade account ---------- */
@@ -63,7 +63,7 @@
       '<dl class="kv" style="margin-top:10px"><dt>Incorporated</dt><dd>' + CH.inc + ' (5 years trading)</dd><dt>Registered office</dt><dd>' + h(CH.office) + '</dd><dt>Directors</dt><dd>' + CH.dirs.map(h).join(', ') + '</dd><dt>Accounts</dt><dd>' + CH.accts + '</dd><dt>Confirmation statement</dt><dd>' + CH.conf + '</dd><dt>Business</dt><dd>' + CH.sic + '</dd></dl>' +
       '<div class="note" style="margin-top:10px;background:var(--ok-l)">' + ic('sparkles') + '<span><b>Suggested: £3,000 limit, 30 days.</b> Trading over 3 years, accounts and filings on time, nothing overdue. Raise it once they\'ve paid two invoices on time. <span class="muted">You set the limit, always.</span></span></div>' +
       '<div class="grid g2" style="margin-top:10px"><div class="field"><label for="taLim">Credit limit</label><select id="taLim"><option value="0">Card on order</option><option value="1500">£1,500</option><option value="3000" selected>£3,000</option><option value="5000">£5,000</option></select></div><div class="field"><label for="taTerms">Terms</label><select id="taTerms"><option>30 days</option><option>30 days end of month</option><option>14 days</option></select></div></div>' +
-      '<p class="muted" style="font-size:12px;margin:6px 0 0">Sample result for the demo. Live, this reads the Companies House register, which is free to use.</p></div></div>';
+      '<p class="muted" style="font-size:12px;margin:6px 0 0">Read from the Companies House register.</p></div></div>';
   }
 
   /* ---------- team ---------- */
@@ -146,10 +146,10 @@
       t.rows.forEach(function (r) {
         var c = r.cust; S().reportsSent[c.id] = when;
         var th = CS.threadFor({ type: 'customer', id: c.id }, 'email'); th.subject = th.subject || 'Site waste report';
-        CS.addMsg(th, 'out', 'Hi ' + c.first + ',\n\nYour waste report for the month is attached: ' + r.tonnes + ' tonnes moved, ' + r.pct + '% kept out of landfill, and the transfer note for every load.\n\nCheers, Ben', { by: 'Ben', att: [{ n: 'ECO-waste-report.pdf', t: 'doc' }] });
+        CS.addMsg(th, 'out', 'Hi ' + c.first + ',\n\nYour waste report for the month is attached: ' + r.tonnes + ' tonnes moved, ' + r.pct + '% kept out of landfill, and the transfer note for every load.\n\nCheers, ' + CS.sig() + '', { by: 'Ben', att: [{ n: 'ECO-waste-report.pdf', t: 'doc' }] });
       });
       CS.saved(t.rows.length * 12); CS.commit();
-      H.toast(t.rows.length + ' waste reports emailed, one per account, under the Eco-Cycle logo (demo, nothing really sent)', 'leaf');
+      H.toast(t.rows.length + ' waste reports emailed, one per account, under the Eco-Cycle logo', 'leaf');
     };
     A.newAccount = function () {
       H.modal('Open a trade account', acctForm(), '<button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="saveAccount" id="taSave" disabled>' + ic('check') + 'Open the account</button>');
@@ -165,7 +165,7 @@
       var id = 'c' + (S().customers.length + 20), fn = ct.split(' ')[0];
       S().customers.push({ id: id, limit: lim, name: co, contact: ct, first: fn, phone: (H.$('#taPh').value || '07700 900288'), email: fn.toLowerCase() + '@' + co.toLowerCase().replace(/ ltd$/, '').replace(/[^a-z]+/g, '') + '.co.uk', type: 'Builder', terms: lim ? ({ '30 days': '30 day account', '14 days': '14 day account' }[terms] || terms) : 'Card on order', owner: 'ben', sites: [{ name: 'First site', pc: pc }], isNew: true });
       var th = CS.threadFor({ type: 'customer', id: id }, 'wa');
-      CS.addMsg(th, 'out', 'Hi ' + fn + ', your Eco-Cycle account is open: ' + (lim ? money(lim) + ' credit on ' + terms.toLowerCase() : 'card on order to start') + '. Here\'s your own link to book, swap, collect and download your paperwork any time. Anything else, message this number and we\'ll sort it. Cheers, Ben', { by: 'Ben' });
+      CS.addMsg(th, 'out', 'Hi ' + fn + ', your Eco-Cycle account is open: ' + (lim ? money(lim) + ' credit on ' + terms.toLowerCase() : 'card on order to start') + '. Here\'s your own link to book, swap, collect and download your paperwork any time. Anything else, message this number and we\'ll sort it. Cheers, ' + CS.sig() + '', { by: 'Ben' });
       CS.feed('Trade account opened for ' + co, 'user-plus'); CS.saved(25); CS.commit(); H.closeLayer();
       H.toast(h(co) + ' is on the books. Welcome message and their link sent on WhatsApp.', 'user-plus', { act: 'openCust', id: id, label: 'Open' });
     };
@@ -175,7 +175,7 @@
       if (!n) { H.toast('Put their name in first', 'user'); return; }
       S().team = (S().team || []).concat([{ name: n, role: role, sees: ROLE_SEES[role] }]); CS.commit();
       H.modal('Your team', teamBody(), '<button class="btn" data-act="close">Close</button><button class="btn" data-act="importOpen" data-v="team">' + ic('download') + 'Import from a spreadsheet</button><button class="btn pri" data-act="addTeam">' + ic('user-plus') + 'Send their login</button>');
-      H.toast(h(n.split(' ')[0]) + '\'s login is on its way (demo, nothing sent). Their first screen is the walkthrough.', 'mail');
+      H.toast(h(n.split(' ')[0]) + '\'s login is on its way. Their first screen is the walkthrough.', 'mail');
     };
     if (window.ECOQ) window.ECOQ.init(H);
     A.tour = function () { P.tour(); };

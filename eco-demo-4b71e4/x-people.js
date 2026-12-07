@@ -56,7 +56,7 @@
   }
   function custCards(rows) {
     return '<div class="xp-grid" id="xpCust">' + rows.map(custCard).join('') + '</div>' +
-      '<p class="muted xp-foot">Sample data. An open site has something on it or booked. Tap a card for the sites, contacts and paperwork. Credit lives on the Credit control screen.</p>';
+      '<p class="muted xp-foot">An open site has something on it or booked. Tap a card for the sites, contacts and paperwork. Credit lives on the Credit control screen.</p>';
   }
   var oldCust = V.customers;
   V.customers = function () {
@@ -164,7 +164,7 @@
       bestCard('allround', 'star', 'Best all-round', 'Their scorecard, out of 100', all, function (r, s) { return s ? String(r.score) : 'Score ' + r.score + ' out of 100'; }) +
       bestCard('sameday', 'truck', 'Same day', 'Quickest to confirm, and 95% or more on time', same, function (r, s) { return '~' + r.su.resp + ' min' + (s ? '' : ', ' + r.su.onTime + '% on time'); });
     if (!out) return '';
-    return '<div class="xp-bar xp-besthd"><h2>' + ic('target') + 'Best for</h2><span class="tag">Sample figures</span><span class="muted xp-hint hide-sm">Who to send the work to. Tap one to open them.</span></div><div class="xp-best" id="xpBest">' + out + '</div>';
+    return '<div class="xp-bar xp-besthd"><h2>' + ic('target') + 'Best for</h2><span class="muted xp-hint hide-sm">Who to send the work to. Tap one to open them.</span></div><div class="xp-best" id="xpBest">' + out + '</div>';
   }
   function supTools(mode, n) {
     return '<div class="xp-bar" id="xpSupBar">' +
@@ -179,7 +179,7 @@
       '<div class="xp-bar xp-listhd"><h2>' + ic('warehouse') + 'Suppliers</h2><span class="muted" id="xpSupN">' + supCount(shown, rows.length, q) + '</span></div>' +
       '<div class="xp-grid" id="xpSup">' + rows.map(function (r) { return supCard(r, q); }).join('') + '</div>' +
       '<div class="card xp-none" id="xpSupNone"' + (shown ? ' hidden' : '') + '>' + ic('search') + 'No supplier matches that. Try a town, a service like skip or grab, or part of a name.</div>' +
-      '<p class="muted xp-foot">Sample figures. On time, confirm times and scores are samples in this demo. Price compares each supplier with the others who price the same job. Tap a card for contacts, hire period, fuel surcharge, prices, licences and insurance.</p>';
+      '<p class="muted xp-foot">Price compares each supplier with the others who price the same job. Tap a card for contacts, hire period, fuel surcharge, prices, licences and insurance.</p>';
   }
   var oldSup = V.suppliers;
   V.suppliers = function () {
@@ -251,15 +251,66 @@
     return id;
   }
   function portalUrl(id) { return 'portal.html?c=' + encodeURIComponent(id); }
+  /* pick the customer: a search box with a drop-down, not a wall of buttons */
+  function portalList(q) {
+    var cs = (S().customers || []).slice(), cur = portalCust();
+    var t = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    var rows = cs.filter(function (c) {
+      var hs = ((c.name || '') + ' ' + (c.contact || '')).toLowerCase();
+      return t.every(function (x) { return hs.indexOf(x) > -1; });
+    });
+    var q0 = t.join(' ');
+    rows.sort(function (a, b) {
+      var an = String(a.name || '').toLowerCase(), bn = String(b.name || '').toLowerCase();
+      var as = q0 && an.indexOf(q0) === 0 ? 0 : 1, bs = q0 && bn.indexOf(q0) === 0 ? 0 : 1;
+      return as - bs || (an < bn ? -1 : an > bn ? 1 : 0);
+    });
+    return rows.map(function (c) { return { c: c, on: c.id === cur }; });
+  }
+  function portalOpts() {
+    var p = st(), rows = portalList(p.portalQ), i = Math.max(0, Math.min(p.portalI || 0, rows.length - 1));
+    if (!rows.length) return '<div class="xp-ptl-none">No customer matches that. Try part of the name.</div>';
+    return rows.map(function (r, k) {
+      var c = r.c, sub = [c.contact && c.contact !== c.name ? c.contact : '', c.type || ''].filter(Boolean).join(' · ');
+      return '<button type="button" role="option" id="xpPortalO' + k + '" class="xp-ptl-opt' + (k === i ? ' act' : '') + (r.on ? ' on' : '') + '" data-act="xpPortal" data-id="' + h(c.id) + '" aria-selected="' + (k === i ? 'true' : 'false') + '">' +
+        '<span class="bd"><b>' + h(c.name) + '</b>' + (sub ? '<small>' + h(sub) + '</small>' : '') + '</span>' + (r.on ? '<span class="tag brand">Showing</span>' : '') + '</button>';
+    }).join('');
+  }
+  var PCSS = '.xp-ptl-row{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;min-width:0}' +
+    '.xp-ptl-find{position:relative;flex:1 1 300px;max-width:460px;min-width:0}' +
+    '.xp-ptl-find .xp-search{max-width:none}' +
+    '.xp-ptl-list{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:40;background:var(--panel);border:1px solid var(--line2);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.18);max-height:min(360px,60vh);overflow:auto;padding:4px;display:flex;flex-direction:column;gap:2px}' +
+    '.xp-ptl-list[hidden]{display:none}' +
+    '.xp-ptl-opt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 12px;border-radius:9px;background:none;border:0;color:var(--ink);min-width:0;cursor:pointer}' +
+    '.xp-ptl-opt .bd{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}' +
+    '.xp-ptl-opt b{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.xp-ptl-opt small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.xp-ptl-opt.act,.xp-ptl-opt:hover{background:var(--brand-l)}' +
+    '.xp-ptl-opt .tag{flex:none}' +
+    '.xp-ptl-none{padding:12px;color:var(--muted);font-size:13px}' +
+    '.xp-ptl-now{font-size:13.5px;color:var(--ink2);min-width:0;overflow-wrap:anywhere}' +
+    '.xp-ptl-now b{color:var(--ink)}';
+  (function () { if (document.getElementById('xpPortalCss')) return; var s = document.createElement('style'); s.id = 'xpPortalCss'; s.textContent = PCSS; document.head.appendChild(s); })();
   V.portal = function () {
-    var id = portalCust(), cs = S().customers || [];
+    var id = portalCust(), c = CS.cust(id), p = st(), open = !!p.portalOpen;
     return '<div class="xp-ptl-hd"><div class="xp-ptl-tt"><h2>' + ic('world') + 'Customer portal</h2><p>' + PORTAL_LINE + '</p></div>' +
       '<a class="btn" id="xpPortalOpen" href="' + h(portalUrl(id)) + '" target="_blank" rel="noopener">' + ic('external') + 'Open in a new tab</a></div>' +
-      '<div class="xp-ptl-pick" id="xpPortalPick" role="group" aria-label="Choose which customer to view">' + cs.map(function (c) {
-        var on = c.id === id;
-        return '<button type="button" class="btn sm' + (on ? ' on' : '') + '" data-act="xpPortal" data-id="' + h(c.id) + '"' + (on ? ' aria-pressed="true"' : '') + '>' + h(c.name) + '</button>';
-      }).join('') + '</div>';
+      '<div class="xp-ptl-row"><div class="xp-ptl-find" id="xpPortalPick">' +
+      '<label class="xp-search">' + ic('search') + '<input id="xpPortalQ" type="search" role="combobox" aria-autocomplete="list" aria-controls="xpPortalList" aria-expanded="' + open + '" autocomplete="off" spellcheck="false" placeholder="Type a customer name" aria-label="Find a customer to view their portal" value="' + h(open ? p.portalQ || '' : '') + '"></label>' +
+      '<div class="xp-ptl-list" id="xpPortalList" role="listbox" aria-label="Customers"' + (open ? '' : ' hidden') + '>' + (open ? portalOpts() : '') + '</div></div>' +
+      '<span class="xp-ptl-now" id="xpPortalNow">Showing <b>' + h(c ? c.name : '') + '</b></span></div>';
   };
+  function portalDrop(open) {
+    var p = st(), list = document.getElementById('xpPortalList'), inp = document.getElementById('xpPortalQ');
+    p.portalOpen = !!open;
+    if (!list || !inp) return;
+    inp.setAttribute('aria-expanded', open ? 'true' : 'false');
+    list.hidden = !open;
+    list.innerHTML = open ? portalOpts() : '';
+    var a = open ? list.querySelector('.xp-ptl-opt.act') : null;
+    if (a) { inp.setAttribute('aria-activedescendant', a.id); if (a.offsetTop < list.scrollTop || a.offsetTop + a.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = Math.max(0, a.offsetTop - 4); }
+    else inp.removeAttribute('aria-activedescendant');
+  }
   /* The portal sits in its own box just under the screen, so it is not thrown away and loaded again every time the screen redraws. */
   var pHost = null, pFrame = null, pWant = '';
   function portalSync() {
@@ -281,10 +332,22 @@
       pWant = want;
       try { pFrame.contentWindow.location.replace(want); } catch (e) { pFrame.src = want; }   // replace, so Back still belongs to the main screen
     }
-    var cur = document.querySelector('#xpPortalPick .on');
-    if (cur && cur.parentNode.scrollWidth > cur.parentNode.clientWidth) cur.parentNode.scrollLeft = Math.max(0, cur.offsetLeft - cur.parentNode.offsetLeft - 12);
   }
-  A.xpPortal = function (el) { var id = el.dataset.id; if (!CS.cust(id)) return; st().portal = id; UI.render(); };
+  A.xpPortal = function (el) {
+    var id = el.dataset.id; if (!CS.cust(id)) return;
+    var p = st(); p.portal = id; p.portalQ = ''; p.portalI = 0; p.portalOpen = false;
+    var ae = document.activeElement; if (ae && ae.id === 'xpPortalQ') ae.blur();
+    UI.render();
+  };
+  document.addEventListener('focusin', function (e) { if (e.target && e.target.id === 'xpPortalQ' && !st().portalOpen) { st().portalI = 0; portalDrop(true); } });
+  document.addEventListener('focusout', function (e) {
+    if (!e.target || e.target.id !== 'xpPortalQ') return;
+    var to = e.relatedTarget, box = document.getElementById('xpPortalPick');
+    if (to && box && box.contains(to)) return;
+    if (!document.body.contains(e.target)) return;   // the screen redrew; it puts the focus back itself
+    st().portalQ = ''; e.target.value = ''; portalDrop(false);
+  });
+  document.addEventListener('mousedown', function (e) { if (e.target && e.target.closest && e.target.closest('#xpPortalList')) e.preventDefault(); });   // keep the focus in the box so the click lands on the customer
   (function () {
     var view = document.getElementById('view'); if (!view || !window.MutationObserver) return;
     new MutationObserver(portalSync).observe(view, { childList: true });
@@ -309,9 +372,18 @@
 
   /* ---------- wiring ---------- */
   A.xpMode =function (el) { var k = el.dataset.k, v = el.dataset.v; if (k !== 'cust' && k !== 'sup') return; st()[k] = v === 'table' ? 'table' : 'cards'; UI.render(); };
-  document.addEventListener('input', function (e) { if (e.target && e.target.id === 'xpSupQ') { st().supQ = e.target.value; filterSup(); } });
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.id === 'xpSupQ') { st().supQ = e.target.value; filterSup(); }
+    if (e.target && e.target.id === 'xpPortalQ') { st().portalQ = e.target.value; st().portalI = 0; portalDrop(true); }
+  });
   document.addEventListener('keydown', function (e) {
     var el = e.target;
+    if (el && el.id === 'xpPortalQ') {
+      var p = st(), n = portalList(p.portalQ).length;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!p.portalOpen) { p.portalI = 0; portalDrop(true); return; } p.portalI = n ? ((p.portalI || 0) + (e.key === 'ArrowDown' ? 1 : -1) + n) % n : 0; portalDrop(true); return; }
+      if (e.key === 'Enter') { e.preventDefault(); var a = document.querySelector('#xpPortalList .xp-ptl-opt.act') || document.querySelector('#xpPortalList .xp-ptl-opt'); if (a && p.portalOpen) A.xpPortal(a); return; }
+      if (e.key === 'Escape') { e.stopPropagation(); p.portalQ = ''; el.value = ''; portalDrop(false); el.blur(); return; }
+    }
     if ((e.key === 'Enter' || e.key === ' ') && el && el.classList && el.classList.contains('xp-click')) { e.preventDefault(); el.click(); }
   });
   window.ECOXP = { custRows: custRows, supRows: supRows };

@@ -11,14 +11,16 @@
   var asked = {};
   var VIEWS = ['home', 'book', 'orders', 'docs', 'green'];
   var view = (location.hash || '').replace('#', '') || params.get('v') || ''; if (view === 'documents') view = 'docs'; if (VIEWS.indexOf(view) < 0) view = 'home';
-  var docTab = 'wtn', docQ = '', ordF = 'all', B = null;
+  var docTab = 'ord', docQ = '', ordF = 'all', B = null;
+  var gP = 'all', gFrom = '', gTo = '';   /* Waste and carbon: the period picked */
+  try { var gs0 = JSON.parse(sessionStorage.getItem('eco-portal-green') || 'null'); if (gs0 && gs0.c === cid) { gP = gs0.p || 'all'; gFrom = gs0.f || ''; gTo = gs0.t || ''; } } catch (e) {}
 
   var DOWL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var MONL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var ST = { booked: ['Booked, confirming', 'amber'], confirmed: ['Confirmed', 'brand'], onhire: ['On site', 'ok'], exchange: ['Swap booked', 'mail'], collection: ['Collection booked', 'web'], done: ['Completed', ''] };
   var SIZES = [4, 6, 8, 12];
-  var OTHER = [['muck', 'Muck away'], ['toilet', 'Site toilet'], ['welfare', 'Welfare unit'], ['container', 'Storage container'], ['aggregates', 'Aggregates'], ['concrete', 'Readymix concrete']];
+  var OTHER = [['toilet', 'Site toilet'], ['welfare', 'Welfare unit'], ['container', 'Storage container'], ['aggregates', 'Aggregates'], ['concrete', 'Readymix concrete']];
 
   function $(s) { return document.querySelector(s); }
   function toast(t, i) { var b = $('#toasts'), el = document.createElement('div'); el.className = 'toast'; el.innerHTML = ic(i || 'circle-check') + '<span>' + t + '</span>'; b.appendChild(el); setTimeout(function () { el.style.transition = 'opacity .4s'; el.style.opacity = 0; setTimeout(function () { el.remove(); }, 400); }, 3600); }
@@ -57,7 +59,7 @@
     $('#ptabs').innerHTML = tabs.map(function (x) { return '<button data-act="' + (x[0] === 'book' ? 'book' : 'go') + '" data-v="' + x[0] + '" class="' + (view === x[0] ? 'on' : '') + (x[0] === 'book' ? ' main' : '') + '">' + ic(x[1]) + x[2] + '</button>'; }).join('');
   }
   function foot() {
-    return '<p class="cp-demo">Demo with sample data. Nothing is really sent. Requests go to the Eco-Cycle office and a person approves each one.' + (embed ? '' : ' <a class="link" href="index.html#customers">Back to the office</a>') + '</p>';
+    return '<p class="cp-demo">Requests go to the Eco-Cycle office and a person approves each one.' + (embed ? '' : ' <a class="link" href="index.html#customers">Back to the office</a>') + '</p>';
   }
   function go(v, keepScroll) {
     view = v; if (v === 'book' && !B) B = newB();
@@ -72,6 +74,7 @@
     nav();
     $('#cview').innerHTML = (view === 'book' ? vBook() : view === 'orders' ? vOrders() : view === 'docs' ? vDocs() : view === 'green' ? vGreen() : vHome()) + foot();
     if (fid) { var el = document.getElementById(fid); if (el) { el.focus(); try { if (ss != null) el.setSelectionRange(ss, ss); } catch (e2) {} } }
+    if (view === 'green') gChartEnd();
   }
 
   /* ---------- home ---------- */
@@ -97,7 +100,7 @@
     var unpaid = S.invoices.filter(function (i) { return i.cust === cid && i.status !== 'paid'; }), owed = unpaid.reduce(function (a, i) { return a + i.amount; }, 0);
     var wtns = js.filter(function (j) { return j.wtn === 'received'; });
     var toCome = js.filter(function (j) { return j.wtn && j.wtn !== 'received' && (onSite(j) || j.status === 'done'); });
-    var r = CS.report(cid), w = waitRows();
+    var r = gSum(gLoads(), gRange('all')), w = waitRows();
     var sites = c.sites.map(function (s, i) {
       var live = js.filter(function (j) { return j.site === i && j.status !== 'done'; }).sort(function (a, b) { return (onSite(b) ? 1 : 0) - (onSite(a) ? 1 : 0) || a.day - b.day; });
       var n = live.filter(onSite).length;
@@ -118,48 +121,167 @@
       '<div class="cp-two">' +
       '<div><div class="cp-sec" style="margin-bottom:10px">' + ic('shield-check') + 'Compliance</div><div class="cp-card"><div class="cp-kv">' +
       '<div><small>Notes on file</small><b>' + wtns.length + '</b></div><div><small>Notes still to come</small><b>' + toCome.length + '</b></div>' +
-      '<div><small>Waste moved</small><b>' + r.tonnes + ' t</b></div><div><small>Kept out of landfill</small><b>' + (r.moves ? r.pct + '%' : 'n/a') + '</b></div></div>' +
+      '<div><small>Waste moved</small><b>' + r.t + ' t</b></div><div><small>Kept out of landfill</small><b>' + (r.n ? r.pct + '%' : 'n/a') + '</b></div></div>' +
       '<div class="cp-foot">Worked out from the waste transfer notes on file. <a class="link" data-act="go" data-v="green">See your recycling</a></div></div></div>' +
       '<div><div class="cp-sec" style="margin-bottom:10px">' + ic('list') + 'Latest orders<span class="sp"></span><a class="link" data-act="go" data-v="orders">All orders</a></div><div class="cp-card">' + (recent.map(orderRow).join('') || '<div class="cp-none">No orders yet.</div>') + '</div></div>' +
       '</div>';
   }
 
-  /* ---------- recycling: this customer's own waste, landfill diversion and carbon, from the notes on file ---------- */
-  function bars(rows, unit) {
-    var mx = Math.max.apply(null, rows.map(function (r) { return r[1]; }).concat([1]));
-    return rows.map(function (r) { return '<div class="cp-bar"><span class="l">' + h(r[0]) + '</span><span class="t"><i style="width:' + (r[1] > 0 ? Math.max(3, Math.round(r[1] / mx * 100)) : 0) + '%"></i></span><b>' + (Math.round(r[1] * 10) / 10) + unit + '</b>' + (r[2] != null ? '<small>' + r[2] + '% recycled</small>' : '') + '</div>'; }).join('');
+  /* ---------- waste and carbon: this customer's own loads, for the period they pick ----------
+     One list of loads feeds every figure on the page, so the totals, the chart, the materials and the sites always add up.
+     Loads are the waste transfer notes on file. While CS.SAMPLE_HISTORY is on, earlier months are filled from this
+     customer's own loads (the same thing the six month chart already did); on a real install it is real loads only. */
+  var GP = [['month', 'This month so far'], ['6m', 'Last 6 months'], ['year', 'Last year'], ['all', 'All time'], ['pick', 'Pick dates']];
+  var GHIST = [0.88, 0.74, 0.63, 0.55, 0.42, 0.4, 0.37, 0.35, 0.32, 0.3, 0.28, 0.25, 0.22, 0.2];   /* months back 1 to 14, against this customer's loads on file */
+  function r1(n) { return Math.round(n * 10) / 10; }
+  function offOf(d) { return Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - CS.dayDate(0)) / 86400000); }
+  function iso(off) { var d = CS.dayDate(off); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function fromIso(v) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(v || '')); if (!m) return null; var d = new Date(+m[1], +m[2] - 1, +m[3]); return isNaN(d.getTime()) || d.getDate() !== +m[3] ? null : offOf(d); }
+  function gLoad(j) {
+    var su = CS.sup(j.sup) || {}, soil = j.svc !== 'skip', sv = CS.svc(j.svc) || {};
+    return { id: j.id, day: j.day, t: CS.tonnes(j), rec: (su.recov || 90) / 100, soil: soil, mat: j.mat || (soil ? 'Soil and stones' : 'Mixed construction waste'), ewc: sv.ewc || '',
+      sup: su, site: CS.jobSite(j).name, desc: CS.jobDesc(j), siteLine: siteLine(j), wb: !!j.t };
   }
-  function greenRep() {
-    var r = CS.report(cid), months = [], now = CS.dayDate(0), i;
-    for (i = 5; i >= 0; i--) { var d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push([MON[d.getMonth()], 0, d.getMonth(), d.getFullYear()]); }
-    r.jobs.forEach(function (j) { var d = CS.dayDate(j.day); months.forEach(function (m) { if (m[2] === d.getMonth() && m[3] === d.getFullYear()) m[1] += CS.tonnes(j); }); });
-    r.months = months.map(function (m) { return [m[0], m[1]]; });
-    return r;
+  var gCache = null;
+  function gLoads() {
+    var real = CS.report(cid).jobs.map(function (j) { if (j.day == null && j.off != null) { var k = {}; Object.keys(j).forEach(function (x) { k[x] = j[x]; }); k.day = j.off; return gLoad(k); } return gLoad(j); }), key = cid + '|' + CS.dayDate(0).getTime() + '|' + real.map(function (l) { return l.id + l.day + l.t; }).join(',');
+    if (gCache && gCache.key === key) return gCache.list;
+    var out = real.slice(), V3 = window.ECOV3;
+    /* every earlier load on file for this customer, from the order history (the last 30 days are already in CS.report) */
+    if (V3 && V3.all) V3.all().forEach(function (o) { if (o.src === 'h' && o.cust === cid && o.off <= -30 && (o.svc === 'skip' || o.svc === 'grab') && CS.tonnes(o) > 0) { var j = {}; Object.keys(o).forEach(function (x) { j[x] = o[x]; }); j.day = o.off; var l = gLoad(j); l.old = true; out.push(l); } });
+    else if (CS.SAMPLE_HISTORY && real.length) {
+      var tot = real.reduce(function (a, l) { return a + l.t; }, 0), tpl = real.slice().sort(function (a, b) { return a.id < b.id ? -1 : 1; }), now = CS.dayDate(0);
+      GHIST.forEach(function (f, k) {
+        var mb = k + 1, y = new Date(now.getFullYear(), now.getMonth() - mb, 1).getFullYear(), m = new Date(now.getFullYear(), now.getMonth() - mb, 1).getMonth();
+        var len = new Date(y, m + 1, 0).getDate(), want = tot * f, sum = 0, pick = [], n = 0;
+        while (n < 400 && pick.length < 120) {
+          var tp = null; for (var q = 0; q < tpl.length && !tp; q++) { var c0 = tpl[(mb * 3 + n * 2 + 1 + q) % tpl.length]; if (sum + c0.t / 2 <= want) tp = c0; }
+          if (!tp) break; pick.push(tp); sum += tp.t; n++;
+        }
+        pick.forEach(function (tp, i) {
+          var d = new Date(y, m, Math.max(1, Math.min(len, 1 + Math.floor((i + 0.5) * len / pick.length))));
+          if (d.getDay() === 0) d.setDate(d.getDate() + (d.getDate() < len ? 1 : -2)); else if (d.getDay() === 6) d.setDate(d.getDate() + (d.getDate() > 1 ? -1 : 2));
+          var l = {}; Object.keys(tp).forEach(function (x) { l[x] = tp[x]; });
+          l.id = ''; l.day = offOf(d); l.old = true; out.push(l);
+        });
+      });
+    }
+    out.sort(function (a, b) { return a.day - b.day || (a.id < b.id ? -1 : 1); });
+    gCache = { key: key, list: out };
+    return out;
   }
-  function vGreen() {
-    var c = CS.cust(cid), r = greenRep(), r1 = function (n) { return Math.round(n * 10) / 10; };
-    var tr = CS.months6([r]);
-    var mx = Math.max.apply(null, tr.map(function (x) { return x.t; }).concat([1]));
-    var wtnPct = r.wtnAll ? Math.round(r.moves / r.wtnAll * 100) : 0;
-    var sites = Object.keys(r.sites).map(function (k) { var x = r.sites[k]; return { n: k, t: r1(x.t), loads: x.n, p: x.t ? Math.round(x.d / x.t * 100) : 0 }; }).sort(function (a, b) { return b.t - a.t; });
-    return '<div class="cp-hero"><div class="bd"><h1>Waste and carbon</h1><p>' + h(c.name) + '. Every load we have moved for you, how much was kept out of landfill and the carbon, from the notes on file.</p></div><button class="btn pri" data-act="greenCsv">' + ic('download') + 'Download your report</button></div>' +
-      '<div class="grid g4 kpis cp-gk">' +
-      '<div class="card kpi hero"><small>' + ic('leaf') + 'Kept out of landfill</small><b>' + (r.moves ? r.pct + '%' : 'n/a') + '</b><span class="d">' + r1(r.diverted) + ' of ' + r.tonnes + ' tonnes</span></div>' +
-      '<div class="card kpi"><small>' + ic('truck') + 'Waste moved</small><b>' + r.tonnes + ' t</b><span class="d">' + r.moves + (r.moves === 1 ? ' load' : ' loads') + ' across ' + sites.length + (sites.length === 1 ? ' site' : ' sites') + '</span></div>' +
-      '<div class="card kpi"><small>' + ic('certificate') + 'Transfer notes on file</small><b>' + wtnPct + '%</b><span class="d">' + r.moves + ' of ' + r.wtnAll + (r.moves < r.wtnAll ? ', the rest are on their way' : ' loads, every one covered') + '</span></div>' +
+  function gRange(p) {
+    p = p || gP;
+    var now = CS.dayDate(0), y = now.getFullYear(), m = now.getMonth(), L = gLoads();
+    if (p === 'month') return { a: offOf(new Date(y, m, 1)), b: 0 };
+    if (p === '6m') return { a: offOf(new Date(y, m - 5, 1)), b: 0 };
+    if (p === 'year') return { a: offOf(new Date(y, m - 11, 1)), b: 0 };
+    if (p === 'pick') {
+      var a = fromIso(gFrom), b = fromIso(gTo);
+      if (a == null) a = offOf(new Date(y, m - 1, 1));
+      if (b == null) b = 0;
+      return a <= b ? { a: a, b: b } : { a: b, b: a };
+    }
+    return { a: L.length ? Math.min(0, L[0].day) : 0, b: L.length ? Math.max(0, L[L.length - 1].day) : 0 };
+  }
+  /* round to tenths so the parts add up to the total exactly (largest remainder) */
+  function share(vals, total) {
+    var T = Math.round(total * 10), fl = vals.map(function (v) { return Math.floor(v * 10 + 1e-9); }), rem = T - fl.reduce(function (a, x) { return a + x; }, 0);
+    vals.map(function (v, i) { return [v * 10 - fl[i], i]; }).sort(function (a, b) { return b[0] - a[0] || a[1] - b[1]; }).forEach(function (x) { if (rem > 0) { fl[x[1]]++; rem--; } });
+    return fl.map(function (x) { return x / 10; });
+  }
+  function gBuckets(rg) {
+    var out = [], i;
+    if (rg.b - rg.a <= 45) {
+      var s = rg.a - (CS.dayDate(rg.a).getDay() + 6) % 7;
+      for (i = s; i <= rg.b; i += 7) { var d = CS.dayDate(Math.max(i, rg.a)); out.push({ a: Math.max(i, rg.a), b: Math.min(i + 6, rg.b), l: d.getDate() + ' ' + MON[d.getMonth()], now: i <= 0 && i + 6 >= 0 }); }
+      return { unit: 'week', list: out };
+    }
+    var d0 = CS.dayDate(rg.a), d1 = CS.dayDate(rg.b), yrs = d0.getFullYear() !== d1.getFullYear(), now = CS.dayDate(0);
+    for (var y = d0.getFullYear(), m = d0.getMonth(); y < d1.getFullYear() || (y === d1.getFullYear() && m <= d1.getMonth()); m++) {
+      if (m > 11) { m = 0; y++; }
+      if (y > d1.getFullYear() || (y === d1.getFullYear() && m > d1.getMonth())) break;
+      out.push({ a: Math.max(rg.a, offOf(new Date(y, m, 1))), b: Math.min(rg.b, offOf(new Date(y, m + 1, 0))), l: MON[m] + (yrs ? ' \'' + String(y).slice(2) : ''), now: y === now.getFullYear() && m === now.getMonth() });
+    }
+    return { unit: 'month', list: out };
+  }
+  /* every figure for one period */
+  function gSum(L, rg) {
+    var ls = L.filter(function (l) { return l.day >= rg.a && l.day <= rg.b; }), mats = {}, sites = {}, co2 = 0;
+    ls.forEach(function (l) {
+      var k = l.mat + '|' + (l.sup.id || ''), x = mats[k] || (mats[k] = { mat: l.mat, ewc: l.ewc, sup: l.sup, soil: l.soil, rec: l.rec, t: 0, n: 0 });
+      x.t += l.t; x.n++;
+      var s2 = sites[l.site] || (sites[l.site] = { n: l.site, t: 0, d: 0, loads: 0 }); s2.t += l.t; s2.d += l.t * l.rec; s2.loads++;
+      co2 += l.soil ? (l.t * l.rec * 1.01 + l.t * (1 - l.rec) * 19.55) : (l.t * l.rec * 1.01 + l.t * (1 - l.rec) * 4.65);
+    });
+    var mr = Object.keys(mats).map(function (k) { var x = mats[k]; x.tr = r1(x.t); x.dr = Math.min(x.tr, r1(x.t * x.rec)); x.lr = r1(x.tr - x.dr); return x; }).sort(function (a, b) { return b.t - a.t || (a.mat < b.mat ? -1 : 1); });
+    var T = r1(mr.reduce(function (a, x) { return a + x.tr; }, 0)), D = r1(mr.reduce(function (a, x) { return a + x.dr; }, 0));
+    var streams = {}; mr.forEach(function (x) { streams[x.mat] = r1((streams[x.mat] || 0) + x.tr); });
+    var sl = Object.keys(sites).map(function (k) { return sites[k]; }).sort(function (a, b) { return b.t - a.t; }), st = share(sl.map(function (x) { return x.t; }), T);
+    sl.forEach(function (x, i) { x.tr = st[i]; x.p = x.t ? Math.round(x.d / x.t * 100) : 0; });
+    var bk = gBuckets(rg);
+    bk.list.forEach(function (b) { b.t = 0; b.d = 0; b.n = 0; ls.forEach(function (l) { if (l.day >= b.a && l.day <= b.b) { b.t += l.t; b.d += l.t * l.rec; b.n++; } }); });
+    var bt = share(bk.list.map(function (b) { return b.t; }), T);
+    bk.list.forEach(function (b, i) { b.tr = bt[i]; b.p = b.t ? Math.round(b.d / b.t * 100) : null; });
+    var open = CS.S.jobs.filter(function (j) { return j.cust === cid && j.wtn && j.wtn !== 'received' && j.status !== 'booked' && j.status !== 'confirmed' && j.day >= rg.a && j.day <= rg.b; }).length;
+    return { loads: ls, n: ls.length, t: T, d: D, l: r1(T - D), pct: T ? Math.round(D / T * 100) : 0, co2: Math.round(co2), mats: mr, streams: streams, sites: sl, bk: bk, notes: ls.length, notesAll: ls.length + open, rg: rg };
+  }
+  function gSave() { try { sessionStorage.setItem('eco-portal-green', JSON.stringify({ c: cid, p: gP, f: gFrom, t: gTo })); } catch (e) {} }
+  function gRangeTxt(rg) { return rg.a === rg.b ? dNum(rg.a) : dNum(rg.a) + ' to ' + dNum(rg.b); }
+  function tTxt(n) { return (Math.round(n * 10) / 10) + ' t'; }
+  function gPicker() {
+    var rg = gRange();
+    return '<div class="cp-per" id="gPer"><div class="cp-seg" role="group" aria-label="Period">' + GP.map(function (x) {
+      return '<button type="button" data-act="gPer" data-p="' + x[0] + '" class="' + (gP === x[0] ? 'on' : '') + '"' + (gP === x[0] ? ' aria-pressed="true"' : '') + '>' + (x[0] === 'pick' ? ic('calendar') : '') + x[1] + '</button>';
+    }).join('') + '</div>' +
+      (gP === 'pick' ? '<div class="cp-dates"><label><span>From</span><input type="date" id="gFrom" data-bind="gFrom" value="' + h(fromIso(gFrom) != null ? gFrom : iso(rg.a)) + '" max="' + iso(0) + '" aria-label="From date"></label><label><span>To</span><input type="date" id="gTo" data-bind="gTo" value="' + h(fromIso(gTo) != null ? gTo : iso(rg.b)) + '" max="' + iso(0) + '" aria-label="To date"></label></div>' : '') +
+      '<p class="cp-per-sub" id="gRangeTxt">' + ic('calendar') + '<span>' + gRangeTxt(rg) + '</span></p></div>';
+  }
+  function gBody() {
+    var c = CS.cust(cid), r = gSum(gLoads(), gRange()), bk = r.bk.list, many = bk.length > 7;
+    var mx = Math.max.apply(null, bk.map(function (x) { return x.tr; }).concat([0.1]));
+    var wtnPct = r.notesAll ? Math.round(r.notes / r.notesAll * 100) : 0, ns = r.sites.length;
+    var none = '<div class="cp-none">No loads in this period. Try a longer one.</div>';
+    return '<div class="grid g4 kpis cp-gk">' +
+      '<div class="card kpi hero"><small>' + ic('leaf') + 'Kept out of landfill</small><b id="gPct">' + (r.n ? r.pct + '%' : 'n/a') + '</b><span class="d">' + (r.n ? r.d + ' of ' + r.t + ' tonnes' : 'No loads in this period') + '</span></div>' +
+      '<div class="card kpi"><small>' + ic('truck') + 'Waste moved</small><b id="gT">' + r.t + ' t</b><span class="d">' + (r.n ? r.n + (r.n === 1 ? ' load' : ' loads') + ' across ' + ns + (ns === 1 ? ' site' : ' sites') : 'No loads in this period') + '</span></div>' +
+      '<div class="card kpi"><small>' + ic('certificate') + 'Transfer notes on file</small><b>' + (r.notesAll ? wtnPct + '%' : 'n/a') + '</b><span class="d">' + (r.notesAll ? r.notes + ' of ' + r.notesAll + (r.notes < r.notesAll ? ', the rest are on their way' : ' loads, every one covered') : 'No loads in this period') + '</span></div>' +
       '<div class="card kpi"><small>' + ic('sparkles') + 'Carbon, estimated</small><b>' + (r.co2 >= 1000 ? r1(r.co2 / 1000) + ' t' : r.co2 + ' kg') + '</b><span class="d">CO2e from disposal, UK 2026 factors</span></div></div>' +
+      '<div class="card cp-gk" id="gWhere"><div class="hd"><h2>' + ic('leaf') + 'Where your waste went</h2><span class="muted cp-gsub">' + r.n + (r.n === 1 ? ' load' : ' loads') + ', ' + r.t + ' tonnes</span></div>' +
+      (r.mats.length ? '<div class="cp-mats"><div class="cp-mat cp-mat-hd" aria-hidden="true"><span>Material</span><span>Where it went</span><span>What happened</span><span class="r">Tonnes</span></div>' + r.mats.map(function (x) {
+        var verb = x.soil ? 'recovered' : 'recycled', pc = Math.round(x.rec * 100);
+        return '<div class="cp-mat"><span class="m"><b>' + h(x.mat) + '</b><small>' + (x.ewc ? 'EWC ' + h(x.ewc) + ' · ' : '') + x.n + (x.n === 1 ? ' load' : ' loads') + '</small></span>' +
+          '<span class="w"><small>Where it went</small><b>' + h(x.sup.name || 'Licensed site') + '</b><small>' + (x.soil ? 'Soil recovery' : 'Waste transfer station') + (x.sup.base ? ', ' + h(x.sup.base) : '') + '</small></span>' +
+          '<span class="f"><small>What happened</small><b>' + (x.soil ? 'Screened, ' : 'Sorted, ') + pc + '% ' + verb + '</b><small>' + x.dr + ' t ' + verb + ', ' + x.lr + ' t to landfill</small></span>' +
+          '<span class="t"><b>' + x.tr + ' t</b></span></div>';
+      }).join('') +
+        '<div class="cp-mat cp-mat-tot"><span class="m"><b>Total</b><small>' + r.n + (r.n === 1 ? ' load' : ' loads') + '</small></span><span class="w"></span><span class="f"><small>What happened</small><b>' + r.pct + '% kept out of landfill</b><small>' + r.d + ' t recycled or recovered, ' + r.l + ' t to landfill</small></span><span class="t"><b>' + r.t + ' t</b></span></div></div>' : none) + '</div>' +
       '<div class="grid g2 cp-gk" style="align-items:start">' +
-      '<div class="card"><div class="hd"><h2>' + ic('trending-up') + 'Six months</h2><span class="muted" style="font-size:12px">tonnes moved, and % kept out of landfill</span></div><div class="bd"><div class="pchart">' +
-      tr.map(function (x, i) { return '<div class="pcol' + (i === 5 ? ' now' : '') + '"><span class="pv">' + (x.p == null ? '&nbsp;' : x.p + '%') + '</span><span class="pbar"><i style="height:' + (x.t ? Math.max(6, Math.round(x.t / mx * 100)) : 0) + '%"></i></span><b>' + (x.t ? x.t + ' t' : 'None') + '</b><small>' + x.m + '</small></div>'; }).join('') +
-      '</div></div></div>' +
+      '<div class="card"><div class="hd"><h2>' + ic('trending-up') + (r.bk.unit === 'week' ? 'Week by week' : 'Month by month') + '</h2><span class="muted cp-gsub">tonnes moved, and % kept out of landfill</span></div><div class="bd"><div class="cp-chartx" id="gChart"><div class="pchart' + (many ? ' many' : '') + '" style="grid-template-columns:repeat(' + bk.length + ',minmax(' + (many ? 34 : 0) + 'px,1fr))">' +
+      bk.map(function (x) { return '<div class="pcol' + (x.now ? ' now' : '') + '"><span class="pv">' + (x.p == null ? '&nbsp;' : x.p + '%') + '</span><span class="pbar"><i style="height:' + (x.tr ? Math.max(6, Math.round(x.tr / mx * 100)) : 0) + '%"></i></span><b>' + (x.tr ? x.tr + ' t' : 'None') + '</b><small>' + h(x.l) + '</small></div>'; }).join('') +
+      '</div></div></div></div>' +
       '<div class="card"><div class="hd"><h2>' + ic('stack') + 'By waste stream</h2></div><div class="bd">' +
-      (Object.keys(r.streams).map(function (k) { var v = r.streams[k]; return '<div class="hbar" style="grid-template-columns:170px minmax(0,1fr) 60px"><span>' + h(k) + '</span><span class="tr"><i style="width:' + Math.round(v / (r.tonnes || 1) * 100) + '%"></i></span><span class="v">' + r1(v) + ' t</span></div>'; }).join('') || '<div class="cp-none">No notes on file yet.</div>') +
+      (Object.keys(r.streams).map(function (k) { var v = r.streams[k]; return '<div class="hbar" style="grid-template-columns:170px minmax(0,1fr) 60px"><span>' + h(k) + '</span><span class="tr"><i style="width:' + Math.round(v / (r.t || 1) * 100) + '%"></i></span><span class="v">' + v + ' t</span></div>'; }).join('') || none) +
       '<div class="note" style="margin-top:12px">' + ic('certificate') + '<span>Use the diversion figure for BREEAM and your own carbon reporting. Every number comes off the transfer notes and weighbridge tickets.</span></div></div></div></div>' +
       '<div class="card cp-gk"><div class="hd"><h2>' + ic('map-pin') + 'Every site</h2></div><div class="tw"><table class="t"><thead><tr><th>Site</th><th class="r">Tonnes</th><th class="r">Loads</th><th class="r">Out of landfill</th></tr></thead><tbody>' +
-      (sites.map(function (x) { return '<tr><td><b>' + h(x.n) + '</b></td><td class="r num">' + x.t + '</td><td class="r num">' + x.loads + '</td><td class="r"><span class="tag ' + (x.p >= 90 ? 'ok' : 'amber') + '">' + x.p + '%</span></td></tr>'; }).join('') || '<tr><td colspan="4">No notes on file yet.</td></tr>') +
+      (r.sites.map(function (x) { return '<tr><td><b>' + h(x.n) + '</b></td><td class="r num">' + x.tr + '</td><td class="r num">' + x.loads + '</td><td class="r"><span class="tag ' + (x.p >= 90 ? 'ok' : 'amber') + '">' + x.p + '%</span></td></tr>'; }).join('') +
+        (r.sites.length > 1 ? '<tr class="cp-trtot"><td><b>Total</b></td><td class="r num"><b>' + r.t + '</b></td><td class="r num"><b>' + r.n + '</b></td><td class="r"><span class="tag ' + (r.pct >= 90 ? 'ok' : 'amber') + '">' + r.pct + '%</span></td></tr>' : '') || '<tr><td colspan="4">No loads in this period.</td></tr>') +
       '</tbody></table></div></div>' +
-      '<p class="cp-note">Sample figures. Tonnes are the weighbridge weight when the supplier sends one, otherwise a typical weight for the container. Recovery is each recycling site\'s own reported rate. Carbon is an estimate from the UK government\'s 2026 conversion factors.</p>';
+      '<p class="cp-note">Tonnes are the weighbridge weight when the supplier sends one, otherwise a typical weight for the container. Recovery is each recycling site\'s own reported rate. Carbon is an estimate from the UK government\'s 2026 conversion factors.</p>';
   }
+  function vGreen() {
+    var c = CS.cust(cid);
+    return '<div class="cp-hero"><div class="bd"><h1>Waste and carbon</h1><p>' + h(c.name) + '. Every load we have moved for you, where it went, how much was kept out of landfill and the carbon, from the notes on file.</p></div><button class="btn pri" data-act="greenCsv">' + ic('download') + 'Download your report</button></div>' +
+      gPicker() + '<div class="cp-gbody" id="gBody">' + gBody() + '</div>';
+  }
+  /* the dates are typed a part at a time, so only the figures below them are redrawn */
+  function gRedraw() {
+    var b = $('#gBody'), t = $('#gRangeTxt span');
+    if (b) b.innerHTML = gBody();
+    if (t) t.textContent = gRangeTxt(gRange());
+    gChartEnd();
+  }
+  function gChartEnd() { var ch = $('#gChart'); if (ch && ch.scrollWidth > ch.clientWidth) ch.scrollLeft = ch.scrollWidth; }
 
   /* ---------- orders ---------- */
   function vOrders() {
@@ -222,44 +344,101 @@
         tag: st.bal > 0 ? '<span class="tag">' + money(st.bal, true) + ' to pay</span>' : '<span class="tag ok">Nothing to pay</span>', hay: st.name + ' statement ' + st.inv.map(function (i) { return i.id; }).join(' ') };
     });
   }
-  var DT = [['wtn', 'Waste transfer notes'], ['conf', 'Order confirmations'], ['inv', 'Invoices'], ['stmt', 'Statements']];
+  /* one card per order that has gone out: tap it for the invoice and the waste transfer note */
+  function docOrders() { return jobs().filter(function (j) { return !coming(j); }).sort(byNew); }
+  function invFor(j) { return S.invoices.filter(function (i) { return i.cust === cid && (i.jobs || []).indexOf(j.id) >= 0; })[0] || null; }
+  function hasWaste(j) { return !!(CS.svc(j.svc) || {}).waste; }
+  function wtnWhy(j) {
+    if (!hasWaste(j)) return 'No waste taken away, so no note is needed';
+    if (j.wtn === 'received') return 'On file';
+    if (j.wtn === 'missing' || j.wtn === 'chased') return 'Not back from the carrier yet. Eco-Cycle is chasing it';
+    return j.status === 'done' || j.status === 'collection' ? 'Not back from the carrier yet' : 'Issued once the waste is taken away';
+  }
+  function ordHay(j) { var s = CS.jobSite(j); return [j.id, CS.jobDesc(j), s.name, s.pc, dNum(j.day), dLong(j.day)].join(' '); }
+  function ordCard(j) {
+    var inv = invFor(j), w = j.wtn === 'received';
+    return '<button class="cp-oc" data-act="ordDocs" data-id="' + h(j.id) + '" aria-label="Documents for order ' + h(j.id) + '">' +
+      '<span class="cp-oc-top"><span class="rico">' + ic(CS.svc(j.svc).icon || 'truck') + '</span><span class="bd"><b>' + h(CS.jobDesc(j)) + '</b><small class="num">' + h(j.id) + '</small></span>' + ic('chevron-right', 'go') + '</span>' +
+      '<span class="cp-oc-meta"><span>' + ic('map-pin') + h(siteLine(j)) + '</span><span>' + ic('calendar') + 'Delivered ' + dNum(j.day) + '</span></span>' +
+      '<span class="cp-oc-docs"><i class="' + (inv && inv.status === 'paid' ? 'ok' : '') + '">' + ic('receipt') + 'Invoice' + (inv ? ' ' + h(inv.id) : '') + '</i>' +
+      (hasWaste(j) ? '<i class="' + (w ? 'ok' : 'wait') + '">' + ic(w ? 'certificate' : 'clock') + (w ? 'Transfer note' : 'Note to come') + '</i>' : '') + '</span></button>';
+  }
+  var DT = [['ord', 'By order'], ['inv', 'Invoices'], ['stmt', 'Statements']];
+  function docCount(t) { return t === 'ord' ? docOrders().length : docItems(t).length; }
   function docList() {
-    var q = docQ.toLowerCase().replace(/\s+/g, ' ').trim(), all = docItems(docTab);
-    var list = all.filter(function (d) { return !q || d.hay.toLowerCase().indexOf(q) >= 0 || d.hay.toLowerCase().replace(/\s+/g, '').indexOf(q.replace(/\s+/g, '')) >= 0; });
+    var q = docQ.toLowerCase().replace(/\s+/g, ' ').trim();
+    function hit(hs) { hs = hs.toLowerCase(); return !q || hs.indexOf(q) >= 0 || hs.replace(/\s+/g, '').indexOf(q.replace(/\s+/g, '')) >= 0; }
+    if (docTab === 'ord') {
+      var os = docOrders(), ol = os.filter(function (j) { return hit(ordHay(j)); });
+      return ol.map(ordCard).join('') || '<div class="cp-none cp-oc-none">' + (os.length ? 'No order matches that search.' : 'No delivered orders yet. Paperwork shows here once a job has gone out.') + '</div>';
+    }
+    var all = docItems(docTab), list = all.filter(function (d) { return hit(d.hay); });
     return list.map(function (d) {
       return '<button class="cp-row" data-act="' + d.act + '" data-id="' + d.id + '"><span class="rico">' + ic(d.icon) + '</span><span class="bd"><b>' + h(d.t) + '</b><small>' + h(d.s) + '</small></span>' + d.tag + ic('chevron-right', 'go') + '</button>';
     }).join('') || '<div class="cp-none">' + (all.length ? 'Nothing matches that search.' : 'None on file yet.') + '</div>';
   }
   function vDocs() {
-    return '<div class="cp-h"><div class="bd"><h1>Your documents</h1><p>Waste transfer notes, order confirmations, invoices and a statement for each month.</p></div></div>' +
-      '<div class="cp-tools"><div class="cp-tabs">' + DT.map(function (t) { return '<button data-act="docTab" data-tab="' + t[0] + '" class="' + (docTab === t[0] ? 'on' : '') + '"><span>' + t[1] + '</span><i>' + docItems(t[0]).length + '</i></button>'; }).join('') + '</div>' +
-      '<label class="cp-search">' + ic('search') + '<input id="docQ" data-bind="docQ" type="search" autocomplete="off" placeholder="Search order number, site or postcode" aria-label="Search documents" value="' + h(docQ) + '"></label></div>' +
-      '<div class="cp-card" id="docList">' + docList() + '</div>';
+    if (DT.every(function (t) { return t[0] !== docTab; })) docTab = 'ord';
+    var ord = docTab === 'ord';
+    return '<div class="cp-h"><div class="bd"><h1>Your documents</h1><p>' + (ord ? 'One card for each order. Tap one for its invoice and waste transfer note.' : 'Your invoices, and a statement for each month.') + '</p></div></div>' +
+      '<div class="cp-tools"><div class="cp-tabs cp-tabs3">' + DT.map(function (t) { return '<button data-act="docTab" data-tab="' + t[0] + '" class="' + (docTab === t[0] ? 'on' : '') + '"><span>' + t[1] + '</span><i>' + docCount(t[0]) + '</i></button>'; }).join('') + '</div>' +
+      '<label class="cp-search">' + ic('search') + '<input id="docQ" data-bind="docQ" type="search" autocomplete="off" placeholder="' + (ord ? 'Search order number, site or postcode' : 'Search invoice number, order or site') + '" aria-label="Search documents" value="' + h(docQ) + '"></label></div>' +
+      (ord ? '<div class="cp-ocs" id="docList">' + docList() + '</div><p class="cp-note">Orders still to be delivered are under Orders. Their paperwork shows here once the job has gone out.</p>' : '<div class="cp-card" id="docList">' + docList() + '</div>');
   }
-  function docModal(title, body) {
-    $('#layer').innerHTML = '<div class="scrim" data-act="closeL"></div><div class="modal cpdoc" role="dialog" aria-label="' + h(title) + '"><div class="mhd"><h2>' + h(title) + '</h2><button class="iconbtn" data-act="closeL" aria-label="Close">' + ic('x') + '</button></div><div class="mbd"><div class="doc">' + body + '</div></div></div>';
+  function docModal(title, body, back) {
+    $('#layer').innerHTML = '<div class="scrim" data-act="closeL"></div><div class="modal cpdoc" role="dialog" aria-label="' + h(title) + '"><div class="mhd">' +
+      (back ? '<button class="iconbtn" data-act="ordDocs" data-id="' + h(back) + '" aria-label="Back to order ' + h(back) + '">' + ic('chevron-left') + '</button>' : '') +
+      '<h2>' + h(title) + '</h2><button class="iconbtn" data-act="closeL" aria-label="Close">' + ic('x') + '</button></div><div class="mbd"><div class="doc">' + body + '</div></div></div>';
   }
-  function docHead(title, sub) { return '<div class="dochd"><img src="brand/eco-logo.svg" alt="Eco-Cycle Waste Management"><div><h4>' + title + '</h4><span>' + sub + ' · Sample document for the demo</span></div></div>'; }
+  /* the order's own sheet: what it was, then its documents */
+  function ordSheet(id) {
+    var j = CS.job(id); if (!j || j.cust !== cid) return;
+    var inv = invFor(j), w = j.wtn === 'received', s = CS.jobSite(j);
+    function act(on, a, icon, t, sub) {
+      return on ? '<button class="cp-oact" data-act="' + a + '" data-id="' + h(j.id) + '"><span class="rico">' + ic(icon) + '</span><span class="bd"><b>' + t + '</b><small>' + sub + '</small></span>' + ic('chevron-right', 'go') + '</button>'
+        : '<div class="cp-oact off" aria-disabled="true"><span class="rico">' + ic(icon) + '</span><span class="bd"><b>' + t + '</b><small>' + sub + '</small></span></div>';
+    }
+    var invSub = inv ? h(inv.id) + ' · ' + (inv.status === 'paid' ? 'Paid' : inv.due < 0 ? (-inv.due) + ' days over' : 'Due ' + low(CS.fmtDay(inv.due))) : money(j.sell, true) + ' + VAT · ' + h(CS.cust(cid).terms);
+    $('#layer').innerHTML = '<div class="scrim" data-act="closeL"></div><div class="modal cpsheet" role="dialog" aria-label="Order ' + h(j.id) + '"><div class="mhd"><h2>Order ' + h(j.id) + '</h2><button class="iconbtn" data-act="closeL" aria-label="Close">' + ic('x') + '</button></div><div class="mbd">' +
+      '<div class="cp-osum"><b>' + h(CS.jobDesc(j)) + '</b><span>' + ic('map-pin') + h(s.name) + (s.pc ? ', ' + h(s.pc) : '') + '</span><span>' + ic('calendar') + 'Delivered ' + dLong(j.day) + ' ' + CS.dayDate(j.day).getFullYear() + '</span></div>' +
+      '<div class="cp-oacts">' + act(true, 'ordInv', 'receipt', 'View invoice', invSub) +
+      act(w, 'ordWtn', 'certificate', 'View waste transfer note', h(wtnWhy(j))) +
+      act(true, 'ordConf', 'file-text', 'View order confirmation', 'What was booked, where and when') + '</div></div></div>';
+  }
+  function docHead(title, sub) { return '<div class="dochd"><img src="brand/eco-logo.svg" alt="Eco-Cycle Waste Management"><div><h4>' + title + '</h4><span>' + sub + '</span></div></div>'; }
   function bx(k, v) { return '<div class="bx"><small>' + k + '</small>' + v + '</div>'; }
   var D = {
-    wtn: function (id) {
+    wtn: function (id, back) {
       var j = CS.job(id); if (!j) return;
-      var su = CS.sup(j.sup) || {}, sv = CS.svc(j.svc), c = CS.cust(cid), s = CS.jobSite(j);
+      var su = CS.sup(j.sup) || {}, sv = CS.svc(j.svc), c = CS.cust(cid), s = CS.jobSite(j), t = CS.tonnes(j), soil = j.svc !== 'skip';
       docModal('Waste transfer note ' + j.id, docHead('Waste Transfer Note', 'Ref ' + j.id + ' · ' + dNum(j.day)) + '<div class="dg">' +
         bx('Waste', h(sv.waste || '') + '<br>EWC ' + h(sv.ewc || '') + '<br>Container: ' + h(CS.jobDesc(j))) + bx('Site', h(s.name) + '<br>' + h(s.pc)) +
         bx('Transferor (producer)', h(c.name)) + bx('Transferee (carrier)', h(su.name || '') + '<br>' + h(su.cbdu || '')) +
-        bx('Broker', 'Eco-Cycle Waste Management Ltd<br>CBDU555070') + bx('Signed', '<span class="sig">' + h(su.contact || '') + '</span><br>' + h(c.contact)) + '</div>');
+        (t ? bx('Weight', '<span class="big">' + (Math.round(t * 10) / 10) + ' tonnes</span><br>' + (j.t ? 'Weighbridge ticket' : 'Typical weight for the container')) : '') +
+        (su.name ? bx('Destination', h(su.name) + (su.base ? ', ' + h(su.base) : '') + '<br>' + (soil ? 'Soil recovery, ' + (su.recov || 90) + '% recovered' : 'Waste transfer station, ' + (su.recov || 90) + '% recycled')) : '') +
+        bx('Broker', 'Eco-Cycle Waste Management Ltd<br>CBDU555070') + bx('Signed', '<span class="sig">' + h(su.contact || '') + '</span><br>' + h(c.contact)) + '</div>', back);
     },
-    conf: function (id) {
+    conf: function (id, back) {
       var j = CS.job(id); if (!j) return;
       var c = CS.cust(cid), s = CS.jobSite(j), wait = j.status === 'booked', st = ST[j.status] || [cap(j.status)];
       docModal((wait ? 'Order ' : 'Order confirmation ') + j.id, docHead(wait ? 'Order, waiting to be confirmed' : 'Order confirmation', 'Order ' + j.id) + '<div class="dg">' +
         bx('Customer', h(c.name) + '<br>' + h(c.contact)) + bx('Site', h(s.name) + '<br>' + h(s.pc)) +
         bx('What', '<span class="big">' + h(CS.jobDesc(j)) + '</span>') + bx(j.status === 'onhire' || j.status === 'done' || j.status === 'exchange' || j.status === 'collection' ? 'Delivered' : 'Delivery day', dNum(j.day) + (j.eta && coming(j) ? '<br>Window ' + h(j.eta) : '')) +
         bx('Price', '<span class="big">' + money(j.sell, true) + '</span> + VAT') + bx('Status', h(st[0]) + (j.status === 'exchange' ? '<br>Swap ' + dNum(j.exDay) : j.status === 'collection' ? '<br>Collection ' + dNum(j.colDay) : '')) + '</div>' +
-        '<p class="dn">' + (wait ? 'Eco-Cycle is confirming this order. You will get a confirmation once it is booked.' : 'Booked through Eco-Cycle Waste Management Ltd, CBDU555070.' + (j.wtn ? ' The waste transfer note is filed under Documents once it is in.' : '')) + '</p>');
+        '<p class="dn">' + (wait ? 'Eco-Cycle is confirming this order. You will get a confirmation once it is booked.' : 'Booked through Eco-Cycle Waste Management Ltd, CBDU555070.' + (j.wtn ? ' The waste transfer note is filed under Documents once it is in.' : '')) + '</p>', back);
     },
-    inv: function (id) {
+    /* an order with no invoice of its own on file: the invoice built from the order itself */
+    ordInv: function (id) {
+      var j = CS.job(id), c = CS.cust(cid); if (!j) return;
+      var s = CS.jobSite(j);
+      docModal('Invoice for order ' + j.id, docHead('Invoice', 'Order ' + j.id + ' · ' + dNum(j.day)) + '<div class="dg" style="margin-bottom:12px">' + bx('To', h(c.name) + '<br>' + h(c.contact)) +
+        bx('Site', h(s.name) + '<br>' + h(s.pc)) + '</div>' +
+        '<table class="dt"><tr><th>Item</th><th class="r">Net</th></tr><tr><td>' + h(CS.jobDesc(j)) + '<small>' + j.id + ' · Delivered ' + dNum(j.day) + '</small></td><td class="r">' + money(j.sell, true) + '</td></tr>' +
+        '<tr><td>Net</td><td class="r">' + money(j.sell, true) + '</td></tr><tr><td>VAT at 20%</td><td class="r">' + money(gross(j.sell) - j.sell, true) + '</td></tr>' +
+        '<tr class="tot"><td><b>Total</b></td><td class="r"><b>' + money(gross(j.sell), true) + '</b></td></tr></table>' +
+        '<p class="dn">Terms: ' + h(c.terms) + '. Prices are plus VAT at 20%.</p>', j.id);
+    },
+    inv: function (id, back) {
       var i = CS.inv(id), c = CS.cust(cid); if (!i) return;
       var ij = invJobs(i);
       var rows = ij.length ? ij.map(function (j) { return '<tr><td>' + h(CS.jobDesc(j)) + '<small>' + j.id + ' · ' + h(siteLine(j)) + '</small></td><td class="r">' + money(j.sell, true) + '</td></tr>'; }).join('')
@@ -269,7 +448,7 @@
         '<table class="dt"><tr><th>Item</th><th class="r">Net</th></tr>' + rows +
         '<tr><td>Net</td><td class="r">' + money(i.amount, true) + '</td></tr><tr><td>VAT at 20%</td><td class="r">' + money(gross(i.amount) - i.amount, true) + '</td></tr>' +
         '<tr class="tot"><td><b>Total</b></td><td class="r"><b>' + money(gross(i.amount), true) + '</b></td></tr></table>' +
-        '<p class="dn">' + (i.status === 'paid' ? 'Paid, thank you.' : 'Terms: ' + h(c.terms) + '.') + '</p>');
+        '<p class="dn">' + (i.status === 'paid' ? 'Paid, thank you.' : 'Terms: ' + h(c.terms) + '.') + '</p>', back);
     },
     stmt: function (key) {
       var st = statements().filter(function (x) { return x.key === key; })[0], c = CS.cust(cid); if (!st) return;
@@ -284,7 +463,7 @@
   };
 
   /* ---------- book a job ---------- */
-  function newB(site) { return { step: site != null ? 2 : 1, site: site != null ? site : null, addr: '', pc: '', svc: null, size: 8, loads: 1, other: 'muck', more: false, day: null, note: '', sent: null }; }
+  function newB(site) { return { step: site != null ? 2 : 1, site: site != null ? site : null, addr: '', pc: '', svc: null, size: 8, loads: 1, other: 'aggregates', more: false, day: null, note: '', sent: null }; }
   function item() { return B.svc === 'skip' ? { svc: 'skip', size: B.size, qty: 1 } : B.svc === 'grab' ? { svc: 'grab', qty: B.loads } : { svc: B.other }; }
   function itemLabel(it) {
     if (it.svc === 'skip') return it.size + ' yard skip';
@@ -314,8 +493,8 @@
     var c = CS.cust(cid), js = jobs(), out = '';
     if (B.sent) {
       var q = B.sent;
-      return '<div class="cp-wiz"><div class="cp-done"><span class="big">' + ic('check') + '</span><h2>Sent to Eco-Cycle</h2>' +
-        '<p>' + (q.quote ? 'Eco-Cycle will send you a price first. Nothing is booked until you agree it.' : 'You will get a confirmation once it is booked.') + '</p>' +
+      return '<div class="cp-wiz"><div class="cp-done"><span class="big">' + ic('check') + '</span><h2>' + (q.quote ? 'Quote request sent' : 'Booking request created') + '</h2>' +
+        '<p>' + (q.quote ? 'Eco-Cycle will send you a price first. Nothing is booked until you agree it.' : 'We\'ll confirm when it\'s done.') + '</p>' +
         '<div class="what">' + h(q.what) + '<br>' + h(q.site) + '<br>' + h(q.day) + (q.price != null ? '<br>' + money(q.price) + ' + VAT, your agreed rate' : '') + '</div>' +
         '<div class="btns"><button class="btn pri" data-act="go" data-v="home">' + ic('home') + 'Back to home</button><button class="btn" data-act="bkAgain">' + ic('plus') + 'Book another job</button></div></div></div>';
     }
@@ -351,7 +530,7 @@
         '<div class="cp-form"><div class="field"><label for="bkNote">' + (other ? 'How many, and for how long?' : 'Anything we should know? (optional)') + '</label><input id="bkNote" data-bind="note" autocomplete="off" placeholder="' + (other ? '2 toilets for 6 weeks' : 'Gate code, where to put it, mornings only') + '" value="' + h(B.note) + '"></div></div>' +
         '<div class="cp-sum"><dl><dt>Site</dt><dd>' + h(bSite()) + (B.site === 'new' ? ' <span class="tag">New site</span>' : '') + '</dd><dt>Service</dt><dd>' + h(cap(itemLabel(it))) + '</dd><dt>Day</dt><dd>' + (B.day != null ? h(dLong(B.day)) : '<span class="muted">Pick a day above</span>') + '</dd>' +
         '</dl><dl class="tot"><dt>Price</dt><dd>' + (r != null ? money(r) + ' <small>+ VAT, your agreed rate</small>' : '<small>Eco-Cycle will send you a price</small>') + '</dd></dl>' +
-        '<div class="act"><button class="btn pri" data-act="bkSend">' + ic('send') + (r != null ? 'Book it' : 'Request a quote') + '</button><p>' + (r != null ? 'This goes to the Eco-Cycle office. You will get a confirmation once it is booked.' : (B.site === 'new' ? 'A new site' : 'A new service for this site') + ', so Eco-Cycle will price it and come back to you.') + '</p></div></div>';
+        '<div class="act"><button class="btn pri" data-act="bkSend">' + ic('send') + (r != null ? 'Send booking request' : 'Request a quote') + '</button><p>' + (r != null ? 'This goes to the Eco-Cycle office as a request. We\'ll confirm when it\'s done.' : (B.site === 'new' ? 'A new site' : 'A new service for this site') + ', so Eco-Cycle will price it and come back to you.') + '</p></div></div>';
     }
     return '<div class="cp-wiz">' + out + '</div>';
   }
@@ -380,11 +559,11 @@
     $('#cview').innerHTML = '<div class="phello"><h2>Hi ' + h(p.first) + '</h2><p>Here\'s your price from Eco-Cycle. One tap and it\'s booked.</p></div>' +
       '<div class="acard pquote"><small class="muted">Quote ' + h(q.id) + '</small><b class="pqi">' + h(q.desc) + '</b>' + (q.when ? '<span class="muted">' + h(q.when) + (q.pc ? ' · ' + h(q.pc) : '') + '</span>' : '') +
       '<div class="pqp">' + money(q.sell) + '<small> + VAT</small></div>' +
-      '<ul class="pqinc"><li>' + ic('check') + 'Delivery and collection</li><li>' + ic('check') + 'Waste transfer note, sent to you</li>' + (q.permit ? '<li>' + ic('check') + 'Council permit sorted</li>' : '') + '<li>' + ic('check') + 'Registered carrier CBDU555070</li></ul>' +
+      '<ul class="pqinc">' + (q.roro ? '<li>' + ic('check') + q.roro.allow + ' tonnes included. Over that, £' + q.roro.sell + ' a tonne + VAT</li>' : '') + '<li>' + ic('check') + 'Delivery and collection</li><li>' + ic('check') + 'Waste transfer note, sent to you</li>' + (q.permit ? '<li>' + ic('check') + 'Council permit sorted</li>' : '') + '<li>' + ic('check') + 'Registered carrier CBDU555070</li></ul>' +
       '<small class="muted">Price held until ' + held.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) + '</small>' +
       (q.accepted ? '<div class="note" style="background:var(--ok-l);margin-top:12px">' + ic('circle-check') + '<span><b>Accepted, thank you.</b> We\'ll confirm the delivery window on WhatsApp shortly.</span></div>' :
         '<div class="btns" style="margin-top:14px;grid-template-columns:1fr"><button class="btn pri" data-act="acceptQ" style="height:48px;font-size:15px">' + ic('check') + 'Accept and book it</button><a class="btn" href="tel:03300248680">' + ic('phone') + 'Ring us about it</a></div>') + '</div>' +
-      '<p class="muted" style="text-align:center;font-size:11.5px;margin:10px 0 0">A single point of contact for complex waste requirements.<br>Demo with sample data.</p>';
+      '<p class="muted" style="text-align:center;font-size:11.5px;margin:10px 0 0">A single point of contact for complex waste requirements.</p>';
   }
   function acceptQuote() {
     var q = CS.quote(qid); if (!q || q.accepted) return;
@@ -399,18 +578,27 @@
     asked[jid] = ex ? 'Swap' : 'Collection';
     CS.incoming({ party: { type: 'customer', id: cid }, ch: 'portal', subject: 'Customer link request', text: (ex ? 'Swap' : 'Collection') + ' requested for the ' + CS.jobDesc(j).toLowerCase() + ' at ' + s.name + ' (' + j.id + '), tomorrow if possible.', scn: { kind: kind, job: jid, day: 1 } });
     CS.commit('portal');
-    toast((ex ? 'Swap' : 'Collection') + ' requested. We\'ll confirm on WhatsApp shortly.', 'circle-check');
+    toast((ex ? 'Swap' : 'Collection') + ' request created. We\'ll confirm when it\'s done.', 'circle-check');
   }
 
   var A = {
     go: function (el) { go(el.dataset.v); },
     book: function (el) { B = newB(el.dataset.site != null ? +el.dataset.site : null); go('book'); },
     ordF: function (el) { ordF = el.dataset.f; go('orders', view === 'orders'); },
-    docTab: function (el) { docTab = el.dataset.tab; docQ = ''; go('docs', view === 'docs'); },
+    docTab: function (el) { var t = el.dataset.tab; docTab = t === 'wtn' || t === 'conf' ? 'ord' : t; docQ = ''; go('docs', view === 'docs'); },
+    ordDocs: function (el) { ordSheet(el.dataset.id); },
+    ordInv: function (el) { var j = CS.job(el.dataset.id); if (!j) return; var i = invFor(j); if (i) D.inv(i.id, j.id); else D.ordInv(j.id); },
+    ordWtn: function (el) { D.wtn(el.dataset.id, el.dataset.id); },
+    ordConf: function (el) { D.conf(el.dataset.id, el.dataset.id); },
+    gPer: function (el) {
+      var p = el.dataset.p; if (!GP.some(function (x) { return x[0] === p; })) return;
+      if (p === 'pick' && gP !== 'pick') { var rg = gRange(); gFrom = iso(rg.a); gTo = iso(rg.b); }
+      gP = p; gSave(); render(); gChartEnd();
+    },
     greenCsv: function () {
-      var r = greenRep(), c = CS.cust(cid), rows = [['Date', 'Order', 'Site', 'What', 'Tonnes', 'Recycled %']];
-      r.jobs.forEach(function (j) { rows.push([dNum(j.day), j.id, siteLine(j), CS.jobDesc(j), CS.tonnes(j), CS.sup(j.sup).recov || 90]); });
-      rows.push([]); rows.push(['Total', '', '', '', r.tonnes, r.pct]);
+      var rg = gRange(), r = gSum(gLoads(), rg), c = CS.cust(cid), rows = [['Waste and carbon, ' + gRangeTxt(rg)], [], ['Date', 'Order', 'Site', 'What', 'Material', 'Taken to', 'Tonnes', 'Recycled or recovered %']];
+      r.loads.forEach(function (l) { rows.push([dNum(l.day), l.id, l.siteLine, l.desc, l.mat, (l.sup.name || '') + (l.sup.base ? ', ' + l.sup.base : ''), r1(l.t), Math.round(l.rec * 100)]); });
+      rows.push([]); rows.push(['Total', '', '', r.n + (r.n === 1 ? ' load' : ' loads'), '', '', r.t, r.pct]);
       var csv = rows.map(function (x) { return x.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
       try { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = c.name.replace(/[^A-Za-z0-9]+/g, '-') + '-recycling-report.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 500); } catch (e) {}
       toast('Your recycling report is downloading.', 'download');
@@ -443,6 +631,7 @@
   function bind(e) {
     var el = e.target, k = el && el.getAttribute && el.getAttribute('data-bind'); if (!k) return;
     if (k === 'docQ') { docQ = el.value; var l = $('#docList'); if (l) l.innerHTML = docList(); }
+    else if (k === 'gFrom' || k === 'gTo') { if (fromIso(el.value) == null) return; if (k === 'gFrom') gFrom = el.value; else gTo = el.value; gSave(); gRedraw(); }
     else if (B) B[k] = el.value;
   }
   document.addEventListener('input', bind);

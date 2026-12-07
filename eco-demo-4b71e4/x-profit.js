@@ -28,9 +28,9 @@
     /* who booked an order: the account's own manager most of the time, the office on the phone some of the time */
     function bookedBy(o) {
       if (o.bookedBy) return o.bookedBy;
-      var k = (V2.x.hash ? V2.x.hash(String(o.id)) : 0) % 100, own = ACC[o.cust];
-      if (own) return k < 80 ? own : 'ellie';
-      return k < 45 ? 'ben' : k < 80 ? 'ellie' : 'sam';
+      /* Sam books the most, Tyler next, then Ellie on the phones, then Ben (Jack's walkthrough 7 Dec, B9) */
+      var k = (V2.x.hash ? V2.x.hash(String(o.id)) : 0) % 100;
+      return k < 40 ? 'sam' : k < 75 ? 'tyler' : k < 89 ? 'ellie' : 'ben';
     }
 
     /* ---------- costs ---------- */
@@ -70,7 +70,13 @@
       var list = takers.map(function (p) { var r = rows[p.id]; r.profit = r.gp - r.wage - r.share; r.perDay = r.profit / days; return r; }).sort(function (x, y) { return y.profit - x.profit; });
       return { label: R[2], days: days, list: list, jess: jess, tot: list.reduce(function (t, r) { t.rev += r.rev; t.gp += r.gp; t.cost += r.wage + r.share; t.profit += r.profit; return t; }, { rev: 0, gp: 0, cost: 0, profit: 0 }) };
     }
-    window.ECOPROFIT = { figures: figures, bookedBy: bookedBy, people: PEOPLE, costs: costs };
+    /* the same team figures, kept for Ben's phone, which shows them without working them out again */
+    function snap() {
+      var m = figures('month'), w = figures('week'), wk = {}; w.list.forEach(function (r) { wk[r.p.id] = r; });
+      CS.S.teamSnap = { at: Date.now(), label: m.label, list: m.list.map(function (r) { var x = wk[r.p.id] || {}; return { id: r.p.id, n: nm(r.p), r: r.p.r, c: r.p.c, orders: r.orders, rev: Math.round(r.rev), gp: Math.round(r.gp), profit: Math.round(r.profit), wkOrders: x.orders || 0, wkProfit: Math.round(x.profit || 0) }; }), tot: { rev: Math.round(m.tot.rev), profit: Math.round(m.tot.profit) } };
+      CS.save();
+    }
+    window.ECOPROFIT = { figures: figures, bookedBy: bookedBy, people: PEOPLE, costs: costs, snap: snap };
 
     /* ---------- Profit per person ---------- */
     (function () {
@@ -96,10 +102,10 @@
         var on = c.on === 'all' ? 'Spread across the team' : 'On ' + first(person(c.on) || { n: c.on, id: c.on });
         return '<div class="pf-c"><span><b>' + h(c.n) + '</b><small>' + (c.how === 'monthly' ? 'Monthly' : 'One-off, ' + CS.dayDate(c.day || 0).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + ' · ' + h(on) + '</small></span><b>' + money(c.amt) + '</b><button class="iconbtn" data-act="pfDel" data-id="' + c.id + '" aria-label="Remove ' + h(c.n) + '">' + ic('x') + '</button></div>';
       }).join('');
-      return '<div class="pf-hd"><div><h2>' + ic('trending-up') + 'Profit per person</h2><small>Gross profit on the orders each person booked, minus what they cost for those days and their share of the overheads. ' + F.days + ' working day' + (F.days === 1 ? '' : 's') + '. Sample figures.</small></div>' + perSeg('pfPer') + '</div>' +
+      return '<div class="pf-hd"><div><h2>' + ic('trending-up') + 'Profit per person</h2><small>Gross profit on the orders each person booked, minus what they cost for those days and their share of the overheads. ' + F.days + ' working day' + (F.days === 1 ? '' : 's') + '.</small></div>' + perSeg('pfPer') + '</div>' +
         '<div class="pf-tot"><div class="card"><small>Revenue</small><b>' + money(F.tot.rev) + '</b></div><div class="card"><small>Gross profit</small><b>' + money(F.tot.gp) + '</b></div><div class="card"><small>People and overheads</small><b>-' + money(F.tot.cost) + '</b></div><div class="card hero"><small>Profit, ' + h(F.label.toLowerCase()) + '</small><b>' + money(F.tot.profit) + '</b></div></div>' +
         '<div class="pf-grid"><section class="pf-board"><div class="pf-sub">' + ic('target') + 'The leaderboard' + (top ? ' · <b>' + h(first(top.p)) + '</b> is top' : '') + '</div>' + board +
-        '<div class="card pf-r cc"><span class="pf-rk">' + ic('pound') + '</span><span class="av" style="--c:' + F.jess.p.c + '">' + h(CS.initials(nm(F.jess.p))) + '</span><span class="pf-n"><b>' + h(nm(F.jess.p)) + '</b><small>' + h(F.jess.p.r) + ' · takes no orders</small></span><span class="pf-cc">Her ' + money(F.jess.wage) + ' is shared across the four who take orders, in their share of costs.</span></div></section>' +
+        '</section>' +   /* Nicola takes no orders, so no row of her own; her cost is in everyone's share (run-through 7 Dec, item 24) */
         '<section class="card pf-costs"><div class="hd"><h2>' + ic('receipt') + 'Business costs</h2><button class="btn sm pri" data-act="pfAdd">' + ic('plus') + 'Add a cost</button></div>' + cs +
         '<small class="pf-note">Monthly costs are spread over the working days. One-offs land on their day. Wages include employer NI and pension.</small></section></div>';
     };
@@ -131,18 +137,19 @@
       perDay: ['Profit a working day', function (r) { return money(r.perDay); }]
     };
     var DEF = { ben: ['rev', 'profit', 'orders'], tyler: ['rev', 'profit', 'conv'], sam: ['rev', 'profit', 'comm'], ellie: ['rev', 'profit', 'msgs'], jess: ['msgs', 'reply'] };
-    var EXTRA = { ben: { won: 9, conv: 64, reply: 11, msgs: 41, cash: 0 }, tyler: { won: 14, conv: 58, reply: 6, msgs: 128, cash: 0 }, sam: { won: 11, conv: 52, reply: 8, msgs: 112, cash: 0 }, ellie: { won: 6, conv: 47, reply: 4, msgs: 236, cash: 0 }, jess: { won: 0, conv: 0, reply: 9, msgs: 88, cash: 148200 } };
+    var EXTRA = { ben: { won: 9, conv: 64, reply: 11, msgs: 41, cash: 0 }, tyler: { won: 14, conv: 58, reply: 6, msgs: 128, cash: 0 }, sam: { won: 11, conv: 52, reply: 8, msgs: 112, cash: 0 }, ellie: { won: 6, conv: 46, reply: 4, msgs: 236, cash: 0 }, jess: { won: 0, conv: 0, reply: 9, msgs: 88, cash: 148200 } };
     function myStats(id) { var s = CS.S.teamStats = CS.S.teamStats || {}; if (!s[id]) s[id] = DEF[id].slice(); return s[id]; }
     UI.V.team = function () {
       var F = figures(ui.pfPer || 'month'), by = {}; F.list.forEach(function (r) { by[r.p.id] = r; }); by.jess = F.jess; F.jess.profit = -F.jess.wage; F.jess.perDay = F.jess.profit / F.days;
-      var cards = PEOPLE.map(function (p) {
+      /* profit per person is the people who sell; Nicola's cost is shared across them, not a card of her own (run-through 7 Dec, item 24) */
+      var cards = PEOPLE.filter(function (p) { return p.takes; }).map(function (p) {
         var r = by[p.id], x = EXTRA[p.id], ss = myStats(p.id);
         return '<div class="card tm-c"><div class="tm-h"><span class="av" style="--c:' + p.c + '">' + h(CS.initials(nm(p))) + '</span><span><b>' + h(nm(p)) + '</b><small>' + h(p.r) + '</small></span></div>' +
           '<div class="tm-big">' + (p.takes ? '<div><small>Total revenue</small><b>' + money(r.rev) + '</b></div><div><small>Total profit</small><b class="' + (r.profit >= 0 ? 'ok' : 'bad') + '">' + money(r.profit) + '</b></div>' : '<div><small>Cash collected</small><b>' + money(x.cash) + '</b></div><div><small>Cost shared</small><b>' + money(r.wage) + '</b></div>') + '</div>' +
           '<div class="tm-s">' + ss.filter(function (k) { return STATS[k] && !(k === 'rev' || k === 'profit'); }).map(function (k) { return '<div class="tm-st"><small>' + h(STATS[k][0]) + '</small><b>' + STATS[k][1](r, x) + '</b><button class="tm-x" data-act="tmDel" data-p="' + p.id + '" data-k="' + k + '" aria-label="Remove ' + h(STATS[k][0]) + '">' + ic('x') + '</button></div>'; }).join('') + '</div>' +
           '<button class="btn sm tm-add" data-act="tmAdd" data-p="' + p.id + '">' + ic('plus') + 'Add a stat</button></div>';
       }).join('');
-      return '<div class="pf-hd"><div><h2>' + ic('users') + 'Team</h2><small>Total revenue and total profit per person, after their wage and share of costs. Everyone picks the numbers they want on their card. Sample figures.</small></div><div class="row" style="gap:8px">' + perSeg('pfPer') + '<button class="btn" data-act="go" data-v="profit">' + ic('trending-up') + 'Profit per person</button></div></div>' +
+      return '<div class="pf-hd"><div><h2>' + ic('users') + 'Team</h2><small>Total revenue and total profit per person, after their wage and share of costs. Everyone picks the numbers they want on their card.</small></div><div class="row" style="gap:8px">' + perSeg('pfPer') + '<button class="btn" data-act="go" data-v="profit">' + ic('trending-up') + 'Profit per person</button></div></div>' +
         '<div class="tm-grid">' + cards + '</div>';
     };
     A.tmAdd = function (el) {

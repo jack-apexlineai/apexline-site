@@ -8,7 +8,7 @@
     if (!(UI && CS && CS.S && V2 && V2.x && SK && SK.after)) { if ((tries || 0) < 100) setTimeout(function () { start((tries || 0) + 1); }, 50); return; }
     var A = UI.A, ui = UI.ui, ic = window.ic || function () { return ''; };
     var QUIET = new URLSearchParams(location.search).get('quiet') === '1';   /* quiet version: Holly's scripted answer never comes */
-    var delay = (function () { var v = parseFloat(new URLSearchParams(location.search).get('nudge')); return (v > 0 ? v : 30) * 1000; })();
+    var delay = (function () { var v = parseFloat(new URLSearchParams(location.search).get('nudge')); return (v > 0 ? v : 2) * 1000; })();   /* Holly answers about 3.5 seconds after the reply goes (run-through 7 Dec, item 11) */
     function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function money(n) { return '£' + Math.round(n).toLocaleString('en-GB'); }
     function gem() {
@@ -31,11 +31,12 @@
     }
     function draft(t) {
       var F = facts(t);
-      return t.gxDraft != null ? t.gxDraft : 'Hi Holly,\n\nYes, no problem. A grab lorry for the clean soil at the ' + F.site + ' on ' + F.dayLong + ' is ' + money(F.sell) + ' + VAT.\n\nShall I book it in?\n\nCheers, Ben';
+      var wd = CS.dayDate(F.day).toLocaleDateString('en-GB', { weekday: 'long' });
+      return t.gxDraft != null ? t.gxDraft : 'Hi Holly,\n\nThe grab lorry for clean soil at ' + CS.outward(F.pc) + ' is ' + money(F.sell) + ' + VAT. Let me know if I should book it in for you. Can do ' + wd + ', no problem.\n\nCheers, ' + CS.sig() + '';
     }
     function card(t) {
       var F = facts(t);
-      if (t.gx === 1) return '<div class="gx-line">' + ic('send') + '<span><b>Reply sent to Holly by email.</b> ' + (QUIET ? 'Her answer lands in this conversation, and one tap books it.' : 'Waiting for her answer.') + ' Demo, nothing is really sent.</span></div>';
+      if (t.gx === 1) return '<div class="gx-line">' + ic('send') + '<span><b>Reply sent to Holly by email.</b> ' + (QUIET ? 'Her answer lands in this conversation, and one tap books it.' : 'Waiting for her answer.') + '</span></div>';
       if (t.gx === 2) return '<div class="gx-h"><span class="gx-sp">' + ic('sparkles') + '</span><b>Holly wants to book</b><span class="tag ok">Ready to book</span></div><p class="gx-p">' + h(F.dayLong) + ', between 8 and 12, on account. A grab lorry at the ' + h(F.site) + ' with ' + h(F.supName) + '.</p><div class="gx-b"><button class="btn pri" data-act="gxBook">' + ic('check') + 'Open and book</button></div>';
       if (t.gx === 3) return '<div class="gx-line ok">' + ic('circle-check') + '<span><b>Booked' + (t.gxJob ? ', ' + h(t.gxJob) : '') + '.</b> Grab lorry, ' + h(F.dayLong) + ', 8 to 12, with ' + h(F.supName) + '.</span><button class="btn sm" data-act="go" data-v="orders">Open the diary</button></div>';
       return '<div class="gx-h"><span class="gx-sp">' + ic('sparkles') + '</span><b>Suggested reply</b><span class="tag bad">Hot</span><span class="gx-want">Wants a price</span></div>' +
@@ -48,7 +49,7 @@
     }
     /* Hannah's website enquiry and Nathan's WhatsApp get the same simple card: the facts, the money, a reply that reads like Ben wrote it, one button */
     var SIMPLE = { t3: 'quote', t15: 'book' };
-    function ago(ms) { var m = Math.max(1, Math.round((Date.now() - ms) / 60000)); return m < 60 ? m + (m === 1 ? ' minute' : ' minutes') + ' ago' : Math.round(m / 60) + ' hours ago'; }
+    function ago(ms) { var m = Math.max(1, Math.round((Date.now() - ms) / 60000)); return m < 60 ? m + (m === 1 ? ' minute' : ' minutes') + ' ago' : Math.round(m / 60) === 1 ? '1 hour ago' : Math.round(m / 60) + ' hours ago'; }
     function sfacts(t) {
       if (t.sxF) return t.sxF;
       var F = { sell: 0, cost: 0, sup: null, day: 1, idx: 0, pc: '', site: '' };
@@ -65,7 +66,7 @@
     function sdraft(t) {
       var F = sfacts(t);
       if (t.sxDraft != null) return t.sxDraft;
-      if (SIMPLE[t.id] === 'quote') return 'Hi Hannah,\n\nThanks for getting in touch. A 12 yard skip delivered to ' + F.pc + ' on ' + F.dayLong + ' is ' + money(F.sell) + ' + VAT.\n\nWant me to book it in?\n\nCheers, Ben';
+      if (SIMPLE[t.id] === 'quote') return 'Hi Hannah,\n\nThanks for getting in touch. A 12 yard skip delivered to ' + F.pc + ' on ' + F.dayLong + ' is ' + money(F.sell) + ' + VAT.\n\nWant me to book it in?\n\nCheers, ' + CS.sig() + '';
       return 'Hi Nathan, yes no problem mate. Grab booked in for tomorrow at the Garforth site, ' + money(F.sell) + ' + VAT. Have requested AM, will confirm the window as soon as possible.';
     }
     /* Undo: the whole state is saved just before an action and put back on Undo (kept in memory, so it lasts until a reload) */
@@ -89,7 +90,7 @@
     function lpick(t) { var L = lsups(t), s = L.filter(function (s) { return s.id === t.lxSup; })[0] || L[0] || { id: sfacts(t).sup, name: sfacts(t).supName, contact: 'there', cost: sfacts(t).cost, sell: sfacts(t).sell }; if (t.lxSell) s.sell = t.lxSell; return s; }
     function lsupMsg(t, s) {
       var F = sfacts(t);
-      return 'Hi ' + s.contact + ', can you do a grab lorry for soil and clay at ' + F.site + ', ' + F.pc + ' tomorrow, AM if possible? Confirming ' + money(s.cost) + ' as per your price. Ref ECO-' + CS.S.counters.job + '. Thanks, Ben (Eco-Cycle)';
+      return 'Hi ' + s.contact + ', can you do a grab lorry for soil and clay at ' + F.site + ', ' + F.pc + ' tomorrow, AM if possible? Confirming ' + money(s.cost) + ' as per your price. Ref ECO-' + CS.S.counters.job + '. Thanks, ' + CS.sig() + ' (Eco-Cycle)';
     }
     function lcustMsg(t) { var s = lpick(t); return t.lxDraft != null ? t.lxDraft : 'Hi Nathan, yes no problem mate. Grab booked in for tomorrow at the Garforth site, ' + money(s.sell) + ' + VAT. Have requested AM, will confirm the window as soon as possible.'; }
     /* their price can be typed over: the gross profit and the message change with it */
@@ -111,7 +112,7 @@
     /* every step stays on the card, so the history of the job is there to read: asked, answered, booked */
     function lhist(t, s) {
       var r = [];
-      if (t.lxAt) r.push('<li>' + ic('whatsapp') + '<span><b>' + at(t.lxAt) + ' Ben asked ' + h(s.name) + '</b><q>' + h(t.lxSent || '') + '</q></span></li>');
+      if (t.lxAt) r.push('<li>' + ic('whatsapp') + '<span><b>' + at(t.lxAt) + ' ' + h(CS.sig()) + ' asked ' + h(s.name) + '</b><q>' + h(t.lxSent || '') + '</q></span></li>');
       if (t.lxReplyAt) r.push('<li>' + ic('message') + '<span><b>' + at(t.lxReplyAt) + ' ' + h(s.name) + ' replied</b><q>' + h(t.lxReply || '') + '</q></span></li>');
       if (t.lxDoneAt) r.push('<li class="ok">' + ic('circle-check') + '<span><b>' + at(t.lxDoneAt) + ' Booked' + (t.sxJob ? ' ' + h(t.sxJob) : '') + ' by Ben</b>Nathan has his reply on WhatsApp and the confirmation by email. ' + h(s.name) + ' has the booking.</span></li>');
       return r.length ? '<ul class="lx-hist">' + r.join('') + '</ul>' : '';
@@ -119,12 +120,12 @@
     function lcard(t) {
       var F = sfacts(t), c = CS.cust(t.party.id), s = lpick(t);
       if (t.lx === 3) return '<div class="gx-h"><span class="gx-sp">' + ic('circle-check') + '</span><b>Booked, tomorrow AM with ' + h(s.name) + '</b><span class="tag ok">Done</span></div>' + lhist(t, s) +
-        '<div class="gx-b">' + undoBtn(t.id) + '<button class="btn sm" data-act="xh2Dia" data-v="1">Open tomorrow</button><small>Demo, nothing is really sent.</small></div>';
+        '<div class="gx-b">' + undoBtn(t.id) + '<button class="btn sm" data-act="xh2Dia" data-v="1">Open tomorrow</button></div>';
       if (t.lx === 1) return '<div class="gx-h"><span class="gx-sp">' + ic('clock') + '</span><b>Waiting for ' + h(s.name) + '</b><span class="tag">Asked</span></div>' + lhist(t, s) + '<div class="gx-b">' + undoBtn(t.id) + '</div>';
       if (t.lx === 2) return '<div class="gx-h"><span class="gx-sp">' + ic('sparkles') + '</span><b>' + h(s.name) + ' can do it</b><span class="tag ok">Ready to book</span></div>' +
         lhist(t, s) + money3(s, 'lx') +
         '<textarea id="lxText" rows="3" aria-label="Reply to Nathan">' + h(lcustMsg(t)) + '</textarea>' +
-        '<div class="gx-b"><button class="btn pri" data-act="lxBook">' + ic('check') + 'Book it</button><small>Books ' + h(s.name) + ', sends Nathan this on WhatsApp and emails his confirmation.</small>' + undoBtn(t.id) + '</div>';
+        '<div class="gx-b"><button class="btn pri" data-act="lxBook">' + ic('check') + 'Book it</button><small>Books ' + h(s.name) + ' and sends Nathan this on WhatsApp. The invoice follows after the job.</small>' + undoBtn(t.id) + '</div>';
       var live = c ? CS.S.jobs.filter(function (j) { return j.cust === c.id && ['booked', 'confirmed', 'onhire', 'exchange', 'collection'].indexOf(j.status) >= 0; }).length : 0, L = lsups(t);
       if (!t.lxSup && L[0]) t.lxSup = L[0].id;
       return '<div class="gx-h"><span class="gx-sp">' + ic('sparkles') + '</span><b>Next step: ask the supplier</b><span class="tag bad">Hot</span><span class="gx-want">Wants to book</span></div>' +
@@ -137,7 +138,7 @@
       var t = CS.thread('t15'); if (!t || t.lx) return; var s = lpick(t), ta = document.getElementById('lxSupText');
       snap(t.id);
       var txt = ((ta && ta.value) || lsupMsg(t, s)).trim(), th = CS.threadFor({ type: 'supplier', id: s.id }, 'wa');
-      CS.addMsg(th, 'out', txt, { by: 'Ben' }); th.done = true; th.unread = false;
+      CS.addMsg(th, 'out', txt, { by: CS.sig() }); th.done = true; th.unread = false;
       t.lx = 1; t.lxAt = Date.now(); t.lxSent = txt; t.lxSupTid = th.id; t.unread = false; CS.commit(); tick('Sent to ' + s.name);
     };
     document.addEventListener('change', function (e) {
@@ -159,7 +160,7 @@
     setInterval(function () {
       var t = CS.thread('t15'); if (!t || t.lx !== 1 || !t.lxAt || Date.now() - t.lxAt < supDelay) return;
       var s = lpick(t), th = CS.thread(t.lxSupTid) || CS.threadFor({ type: 'supplier', id: s.id }, 'wa');
-      t.lxReply = 'Hi Ben, yes we can do that, no problem. AM is fine.'; t.lxReplyAt = Date.now();
+      t.lxReply = 'Hi ' + CS.sig() + ', yes we can do that, no problem. AM is fine.'; t.lxReplyAt = Date.now();
       CS.addMsg(th, 'in', t.lxReply); th.done = true; th.unread = false;
       t.lx = 2; CS.commit(); lbubble(t);
     }, 500);
@@ -170,7 +171,7 @@
       snap(t.id);
       t.supOverride = { 0: s.id }; t.edits = null;
       var An = CS.analyse(t), ed = {}, jb = CS.S.counters.job;
-      (An.drafts || []).forEach(function (d, i) { if (d.to === 'customer') ed[i] = txt; else if (d.to === 'supplier') ed[i] = 'Thanks ' + s.contact + ', that\'s booked in. Ref {JOB}. Cheers, Ben (Eco-Cycle)'; });
+      (An.drafts || []).forEach(function (d, i) { if (d.to === 'customer') ed[i] = txt; else if (d.to === 'supplier') ed[i] = 'Thanks ' + s.contact + ', that\'s booked in. Ref {JOB}. Cheers, ' + CS.sig() + ' (Eco-Cycle)'; });
       try { CS.approve(t.id, ed); } catch (e) { return; }
       t.lx = 3; t.lxDoneAt = Date.now(); t.sxJob = CS.S.counters.job > jb ? 'ECO-' + jb : null; t.done = true; t.unread = false;
       var lj = t.sxJob ? CS.job(t.sxJob) : null; if (lj) { lj.mat = 'Soil and stones'; CS.jobLog(lj, 'Waste stream: Soil and stones, EWC 17 05 04'); }
@@ -181,10 +182,9 @@
       CS.commit();
       if (window.ECODONE) window.ECODONE((jid || 'Order') + ' is booked', [
         'Grab lorry booked with ' + h(s.name) + ', tomorrow AM, ref ' + h(jid || ''),
-        'Purchase order sent to ' + h(s.contact) + ' at ' + h(s.name) + ' on WhatsApp',
-        inv ? 'Invoice ' + h(inv.id) + ' raised, ' + money(inv.amount) + ' + VAT, on their ' + h((c.terms || 'account').toLowerCase()) : 'Invoice raised, ' + money(sell) + ' + VAT, on their account',
-        'Nathan has his reply on WhatsApp',
-        'Order confirmation and invoice emailed to ' + h(c.email || 'Nathan') + ', each as its own email'
+        'Job sent to ' + h(s.name) + (s.pref === 'wa' ? ' on WhatsApp' : ' by email') + '. If they don\'t confirm, it shows in Chasing',
+        'On ' + h(c.name || 'their') + '\'s account, ' + money(inv ? inv.amount : sell) + ' + VAT. The invoice goes to them after the job',
+        'Nathan has his reply on WhatsApp: all booked, nothing attached'
       ]);
       else tick('Booked');
     };
@@ -194,7 +194,7 @@
       var F = sfacts(t);
       if (t.sx === 1) {
         var fu = CS.dayDate(CS.wd(3)).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
-        return '<div class="gx-line ok">' + ic('circle-check') + '<span><b>Quote sent at ' + at(t.sxAt) + ' by Ben, by email.</b> Follow-up due ' + h(fu) + ', it is on the Quotes page. Demo, nothing is really sent.</span>' + undoBtn(t.id) + '<button class="btn sm" data-act="go" data-v="quotes">Open quotes</button></div>';
+        return '<div class="gx-line ok">' + ic('circle-check') + '<span><b>Quote sent at ' + at(t.sxAt) + ' by Ben, by email.</b> Follow-up due ' + h(fu) + ', it is on the Quotes page.</span>' + undoBtn(t.id) + '<button class="btn sm" data-act="go" data-v="quotes">Open quotes</button></div>';
       }
       var first = t.msgs[0] || {}, lead = CS.party(t.party), ph = (t.form && t.form.Phone) || (lead && lead.phone) || '';
       return '<div class="gx-h"><span class="gx-sp">' + ic('sparkles') + '</span><b>Suggested reply</b><span class="tag bad">Hot</span><span class="gx-want">Wants a price</span></div>' +
@@ -254,7 +254,7 @@
     A.gxSend = function () {
       var t = gem(); if (!t) return;
       var el = document.getElementById('gxText'), txt = ((el && el.value) || draft(t)).trim(); if (!txt) return;
-      CS.addMsg(t, 'out', txt, { by: 'Ben' }); t.gx = 1; t.gxAt = Date.now(); t.done = true; t.unread = false; ui.scrollMsgs = true; CS.commit();
+      CS.addMsg(t, 'out', txt, { by: CS.sig() }); t.gx = 1; t.gxAt = Date.now(); t.done = true; t.unread = false; ui.scrollMsgs = true; CS.commit();
       tick('Reply sent');
     };
     function ping() {
@@ -268,11 +268,11 @@
     function bubble() {
       hideBubble();
       var d = document.createElement('div'); d.className = 'sk-nudge gx-nudge'; d.id = 'gxNudge'; d.setAttribute('role', 'status');
-      d.innerHTML = '<span class="sk-av">' + ic('sparkles') + '</span><div class="bd"><b>It looks like Holly wants to book.</b><small>"Yes please, go ahead for Monday. Between 8 and 12 if you can."</small><div class="sk-acts"><button class="btn sm pri" data-act="gxBook">Open and book</button><button class="btn sm ghost" data-act="gxDismiss">Dismiss</button></div></div>';
+      d.innerHTML = '<span class="sk-av">' + ic('sparkles') + '</span><div class="bd"><b>Holly wants to book.</b><small>"Yes please book that."</small><div class="sk-acts"><button class="btn sm pri" data-act="gxBook">Book it with ' + h(facts(gem() || {}).supName || 'the partner') + '</button><button class="btn sm ghost" data-act="gxDismiss">Dismiss</button></div></div>';
       document.body.appendChild(d);
     }
     function answer(t) {
-      CS.addMsg(t, 'in', 'Hi Ben,\n\nYes please, go ahead for Monday. Between 8 and 12 if you can. On account as usual.\n\nThanks, Holly');
+      CS.addMsg(t, 'in', 'Hi ' + CS.sig() + ',\n\nYes please book that.\n\nThanks, Holly');
       t.gx = 2; t.done = false; t.unread = !(ui.view === 'inbox' && ui.sel === t.id); CS.commit();
       bubble(); ping();
     }
@@ -281,7 +281,11 @@
     A.gxBook = function () {
       var t = gem(); if (!t) return; var F = facts(t), c = CS.cust('c7');
       hideBubble(); t.unread = false; CS.save(); ui.gxBooking = t.id;
-      V2.x.order({ cust: 'c7', site: 0, cname: c.contact, cphone: c.phone, svc: 'grab', qty: 1, sell: F.sell, mat: 'Soil and stones', day: F.day, time: '8 to 12', pay: 'account', send: 'email', note: 'Clean soil. From Holly\'s email.' });
+      /* one click: the job goes to the partner and the result screen shows what went where (run-through 7 Dec, item 11) */
+      if (window.ECOSW) window.ECOSW.hold = true;
+      try { V2.x.order({ cust: 'c7', site: 0, cname: c.contact, cphone: c.phone, svc: 'grab', qty: 1, sell: F.sell, sup: F.sup || null, mat: 'Soil and stones', day: F.day, time: '8 to 12', pay: 'account', send: 'email', note: 'Clean soil. From Holly\'s email.' }); } finally { if (window.ECOSW) window.ECOSW.hold = false; }
+      var sw = window.ECOSW; if (sw) sw.hold = true;
+      try { A.ordPlace(); } finally { if (sw) sw.hold = false; }
     };
     var op = A.ordPlace;
     A.ordPlace = function (el) {
@@ -295,7 +299,7 @@
       if (QUIET) return;
       var t = gem(); if (!t) { try { t = CS.thread(V2.holly()); } catch (e) {} } if (!t) return;
       if (t.gx == null) t.gx = 0;
-      if (t.gx === 0) { CS.addMsg(t, 'out', draft(t), { by: 'Ben' }); t.gx = 1; t.gxAt = Date.now(); t.done = true; t.unread = false; }
+      if (t.gx === 0) { CS.addMsg(t, 'out', draft(t), { by: CS.sig() }); t.gx = 1; t.gxAt = Date.now(); t.done = true; t.unread = false; }
       if (t.gx === 1) answer(t); else if (t.gx === 2) { CS.commit(); bubble(); }
     }, state: function () { var t = gem(); return t ? t.gx : null; } };
     UI.render();

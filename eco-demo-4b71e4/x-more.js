@@ -31,7 +31,7 @@
     function supWa(su, text) { var t = CS.threadFor({ type: 'supplier', id: su.id }, su.pref === 'email' ? 'email' : 'wa'); CS.addMsg(t, 'out', text, { by: 'Ben' }); t.done = true; t.unread = false; return t; }
     /* the done screen: what just happened, one line each */
     function doneList(title, lines, foot) {
-      modal(title, ic('circle-check') + ' ' + h(title), '<ul class="xm-done">' + lines.map(function (l) { return '<li>' + ic('circle-check') + '<span>' + l + '</span></li>'; }).join('') + '</ul><p class="muted" style="font-size:12.5px;margin:10px 0 0">Demo with sample data. Nothing is really sent.</p>',
+      modal(title, ic('circle-check') + ' ' + h(title), '<ul class="xm-done">' + lines.map(function (l) { return '<li>' + ic('circle-check') + '<span>' + l + '</span></li>'; }).join('') + '</ul>',
         foot || '<span class="sp"></span><button class="btn pri" data-act="close">Done</button>');
     }
 
@@ -68,7 +68,7 @@
     function etaText(gr) {
       var su = gr.su, n = gr.rows.length;
       var lines = gr.rows.map(function (r) { var s = CS.jobSite(r.j); return '- ' + r.j.id + ', ' + r.what.toLowerCase() + ', ' + (s.name && s.name !== s.pc ? s.name + ', ' : '') + s.pc; }).join('\n');
-      return 'Hi ' + first(su.contact) + ', we have ' + (n === 1 ? 'one job' : n + ' jobs') + ' on with you today:\n' + lines + '\nCould we have an ETA on ' + (n === 1 ? 'it' : 'each of these') + ' please? Thanks, Ben (Eco-Cycle)';
+      return 'Hi ' + first(su.contact) + ', we have ' + (n === 1 ? 'one job' : n + ' jobs') + ' on with you today:\n' + lines + '\nCould we have an ETA on ' + (n === 1 ? 'it' : 'each of these') + ' please? Thanks, ' + CS.sig() + ' (Eco-Cycle)';
     }
     A.xmEtaAll = function () {
       var G = etaGroups(); if (!G.length) { toast('Nothing left to chase today.', 'circle-check'); return; }
@@ -145,13 +145,13 @@
       var ex = SKP.ex, d = SKP.day == null ? 1 : SKP.day, c = CS.cust(j.cust), s = CS.jobSite(j), su = CS.sup(j.sup), when = dLong(d), place = (s.name && s.name !== s.pc ? s.name + ', ' : '') + s.pc, inv = null;
       if (ex) { j.status = 'exchange'; j.exDay = d; } else { j.status = 'collection'; j.colDay = d; }
       CS.jobLog(j, (ex ? 'Exchange' : 'Collection') + ' booked for ' + when + ' by Ben');
-      supWa(su, 'Hi ' + first(su.contact) + ', can you do ' + (ex ? 'an exchange on' : 'a collection of') + ' the ' + CS.jobDesc(j).toLowerCase() + ' at ' + place + ', ' + when + ' please. Ref ' + j.id + '. Thanks, Ben (Eco-Cycle)');
+      supWa(su, 'Hi ' + first(su.contact) + ', can you do ' + (ex ? 'an exchange on' : 'a collection of') + ' the ' + CS.jobDesc(j).toLowerCase() + ' at ' + place + ', ' + when + ' please. Ref ' + j.id + '. Thanks, ' + CS.sig() + ' (Eco-Cycle)');
       if (ex) {
         inv = CS.nextId('inv', 'INV-');
         S().invoices.unshift({ id: inv, cust: c.id, amount: j.sell, issued: 0, due: onAcc(c) ? 30 : 0, status: 'unpaid', jobs: [j.id], pay: onAcc(c) ? 'account' : 'link' });
         CS.jobLog(j, 'Exchange invoiced on ' + inv);
       }
-      custEmail(c, 'Hi ' + first(c.contact) + ',\n\nYour ' + (ex ? 'exchange' : 'collection') + ' is booked. ' + CS.jobDesc(j) + ' at ' + place + ', ' + when + '. Ref ' + j.id + '.' + (inv ? '\n\nInvoice ' + inv + ' for ' + money(j.sell) + ' + VAT is attached' + (onAcc(c) ? ', on your account.' : ', with a link to pay by card.') : '') + '\n\nThanks, Ben\nEco-Cycle Waste Management', (ex ? 'Exchange' : 'Collection') + ' booked, ' + j.id);
+      custEmail(c, 'Hi ' + first(c.contact) + ',\n\nYour ' + (ex ? 'exchange' : 'collection') + ' is booked. ' + CS.jobDesc(j) + ' at ' + place + ', ' + when + '. Ref ' + j.id + '.' + (inv ? '\n\nInvoice ' + inv + ' for ' + money(j.sell) + ' + VAT is attached' + (onAcc(c) ? ', on your account.' : ', with a link to pay by card.') : '') + '\n\nThanks, ' + CS.sig() + '\nEco-Cycle Waste Management', (ex ? 'Exchange' : 'Collection') + ' booked, ' + j.id);
       CS.commit();
       doneList(ex ? 'Exchange booked' : 'Collection booked', [
         (ex ? 'Exchange' : 'Collection') + ' booked with ' + h(su.name) + ', ' + h(when),
@@ -184,7 +184,7 @@
       S().invoices.unshift({ id: inv, cust: c.id, amount: amt, issued: 0, due: onAcc(c) ? 30 : 0, status: 'unpaid', jobs: [j.id], pay: onAcc(c) ? 'account' : 'link' });
       if (CS.job(j.id)) CS.jobLog(j, (l.type || 'Extra charge') + ' recharged to the customer on ' + inv);
       var pc = ''; try { pc = CS.jobSite(j).pc; } catch (e) {}
-      custEmail(c, 'Hi ' + first(c.contact) + ',\n\nThe supplier has charged ' + String(l.type || 'an extra').toLowerCase() + ' on ' + j.id + (pc ? ' at ' + pc : '') + '. Invoice ' + inv + ' for ' + money(amt) + ' + VAT is attached.\n\nAny questions, just reply.\n\nThanks, Ben\nEco-Cycle Waste Management', 'Invoice ' + inv);
+      custEmail(c, 'Hi ' + first(c.contact) + ',\n\nThe supplier has charged ' + String(l.type || 'an extra').toLowerCase() + ' on ' + j.id + (pc ? ' at ' + pc : '') + '. Invoice ' + inv + ' for ' + money(amt) + ' + VAT is attached.\n\nAny questions, just reply.\n\nThanks, ' + CS.sig() + '\nEco-Cycle Waste Management', 'Invoice ' + inv);
       l.st = 'accept'; CS.commit();
       doneList('Recharged to the customer', ['Invoice ' + inv + ' raised to ' + h(c.name) + ', ' + money(amt) + ' + VAT', 'Emailed to ' + h(first(c.contact)) + ' with the supplier\'s reason', 'The line is marked done, so you pay the supplier and keep your gross profit']);
     };
@@ -196,10 +196,10 @@
       return { inv: inv, total: inv.reduce(function (a, i) { return a + i.amount; }, 0), over: over, overdue: over.reduce(function (a, i) { return a + i.amount; }, 0), worst: over.reduce(function (a, i) { return Math.max(a, -((i.issued || 0) + (i.due || 0))); }, 0) };
     }
     var CR = {
-      statement: { n: 'Send statement', ic: 'file-text', t: function (c, o) { return 'Hi ' + first(c.contact) + ',\n\nPlease find your statement attached. You have ' + plural(o.inv.length, 'open invoice') + ' totalling ' + money(o.total) + (o.overdue ? ', of which ' + money(o.overdue) + ' is overdue' : '') + '.\n\nAny questions, just reply.\n\nThanks, Ben\nEco-Cycle Waste Management'; } },
-      chase: { n: 'Chase payment', ic: 'bell', t: function (c, o) { var l = (o.over.length ? o.over : o.inv).map(function (i) { return i.id; }).join(', '); return 'Hi ' + first(c.contact) + ',\n\nJust a reminder that ' + l + (o.over.length ? ', totalling ' + money(o.overdue) + ', ' + (o.over.length === 1 ? 'is' : 'are') + ' now ' + plural(o.worst, 'day') + ' overdue' : ' ' + (o.inv.length === 1 ? 'is' : 'are') + ' open') + '. Could you let me know when we can expect payment?\n\nThanks, Ben\nEco-Cycle Waste Management'; } },
-      lba: { n: 'Send letter before action', ic: 'alert', t: function (c, o) { return 'Letter before action\n\nDear ' + c.contact + ',\n\n' + c.name + ' owes Eco-Cycle Waste Management ' + money(o.overdue || o.total) + ' on ' + (o.over.length ? o.over : o.inv).map(function (i) { return i.id; }).join(', ') + ', now overdue despite our reminders.\n\nIf this is not paid in full within 14 days of this letter, we intend to start court proceedings to recover the debt without further notice. We may also claim interest and compensation under the Late Payment of Commercial Debts (Interest) Act 1998.\n\nIf you dispute the debt or want to agree a payment plan, contact us now.\n\nYours sincerely,\nBen Lukey\nEco-Cycle Waste Management'; } },
-      debt: { n: 'Hand to debt collection', ic: 'lock', t: function (c, o) { return 'To your debt collection agency\n\nPlease take on collection of ' + money(o.overdue || o.total) + ' owed by ' + c.name + ' (' + c.contact + ', ' + (c.phone || '') + '). Invoices ' + (o.over.length ? o.over : o.inv).map(function (i) { return i.id; }).join(', ') + ' attached, with the statement and the full chase history.\n\nThanks, Ben\nEco-Cycle Waste Management'; } }
+      statement: { n: 'Send statement', ic: 'file-text', t: function (c, o) { return 'Hi ' + first(c.contact) + ',\n\nPlease find your statement attached. You have ' + plural(o.inv.length, 'open invoice') + ' totalling ' + money(o.total) + (o.overdue ? ', of which ' + money(o.overdue) + ' is overdue' : '') + '.\n\nAny questions, just reply.\n\nThanks, ' + CS.sig() + '\nEco-Cycle Waste Management'; } },
+      chase: { n: 'Chase payment', ic: 'bell', t: function (c, o) { var l = (o.over.length ? o.over : o.inv).map(function (i) { return i.id; }).join(', '); return 'Hi ' + first(c.contact) + ',\n\nJust a reminder that ' + l + (o.over.length ? ', totalling ' + money(o.overdue) + ', ' + (o.over.length === 1 ? 'is' : 'are') + ' now ' + plural(o.worst, 'day') + ' overdue' : ' ' + (o.inv.length === 1 ? 'is' : 'are') + ' open') + '. Could you let me know when we can expect payment?\n\nThanks, ' + CS.sig() + '\nEco-Cycle Waste Management'; } },
+      lba: { n: 'Send letter before action', ic: 'alert', t: function (c, o) { return 'Letter before action\n\nDear ' + c.contact + ',\n\n' + c.name + ' owes Eco-Cycle Waste Management ' + money(o.overdue || o.total) + ' on ' + (o.over.length ? o.over : o.inv).map(function (i) { return i.id; }).join(', ') + ', now overdue despite our reminders.\n\nIf this is not paid in full within 14 days of this letter, we intend to start court proceedings to recover the debt without further notice. We may also claim interest and compensation under the Late Payment of Commercial Debts (Interest) Act 1998.\n\nIf you dispute the debt or want to agree a payment plan, contact us now.\n\nYours sincerely,\n' + CS.signame() + '\nEco-Cycle Waste Management'; } },
+      debt: { n: 'Hand to debt collection', ic: 'lock', t: function (c, o) { return 'To your debt collection agency\n\nPlease take on collection of ' + money(o.overdue || o.total) + ' owed by ' + c.name + ' (' + c.contact + ', ' + (c.phone || '') + '). Invoices ' + (o.over.length ? o.over : o.inv).map(function (i) { return i.id; }).join(', ') + ' attached, with the statement and the full chase history.\n\nThanks, ' + CS.sig() + '\nEco-Cycle Waste Management'; } }
     };
     var credit0 = V.credit;
     V.credit = function () {
@@ -324,9 +324,9 @@
       var k = el && el.dataset && el.dataset.k, j = k ? CS.job(el.dataset.id) : null;
       if (j) {
         var c = CS.cust(j.cust), su = CS.sup(j.sup), s = CS.jobSite(j);
-        if (k === 'link') { custEmail(c, 'Hi ' + first(c.contact) + ', just a reminder your ' + CS.jobDesc(j).toLowerCase() + ' is booked for tomorrow. Please pay by the link in your confirmation email so we can send it out. Thanks, Ben, Eco-Cycle Waste Management', 'Payment for ' + j.id); CS.jobLog(j, 'Payment link sent again at half four'); toast('Link sent again to ' + h(first(c.contact)) + '.', 'send'); }
-        if (k === 'delay') { j.day = CS.wd(2); CS.jobLog(j, 'Moved a day, not paid by half four'); supWa(su, 'Hi ' + first(su.contact) + ', can we move ' + j.id + ' at ' + s.pc + ' to ' + dLong(j.day) + ' please. Thanks, Ben (Eco-Cycle)'); custEmail(c, 'Hi ' + first(c.contact) + ', as the payment has not come through yet we have moved your skip to ' + dLong(j.day) + '. Pay by the link and it goes out that day. Thanks, Ben, Eco-Cycle Waste Management', 'Your skip, ' + j.id); toast(j.id + ' moved to ' + h(dLong(j.day)) + '. Supplier and customer told.', 'calendar'); }
-        if (k === 'cancel') { S().xCancel = S().xCancel || {}; S().xCancel[j.id] = { at: Date.now(), why: 'Not paid by half four the day before' }; supWa(su, 'Hi ' + first(su.contact) + ', please cancel ' + j.id + ' at ' + s.pc + ' tomorrow, sorry. Thanks, Ben (Eco-Cycle)'); custEmail(c, 'Hi ' + first(c.contact) + ', as we have not had payment we have cancelled tomorrow\'s skip, ' + j.id + '. If you still need it, just pay by the link or give us a ring and we will rebook it. Thanks, Ben, Eco-Cycle Waste Management', 'Cancelled, ' + j.id); toast(j.id + ' cancelled. Supplier and customer told.', 'x'); }
+        if (k === 'link') { custEmail(c, 'Hi ' + first(c.contact) + ', just a reminder your ' + CS.jobDesc(j).toLowerCase() + ' is booked for tomorrow. Please pay by the link in your confirmation email so we can send it out. Thanks, ' + CS.sig() + ', Eco-Cycle Waste Management', 'Payment for ' + j.id); CS.jobLog(j, 'Payment link sent again at half four'); toast('Link sent again to ' + h(first(c.contact)) + '.', 'send'); }
+        if (k === 'delay') { j.day = CS.wd(2); CS.jobLog(j, 'Moved a day, not paid by half four'); supWa(su, 'Hi ' + first(su.contact) + ', can we move ' + j.id + ' at ' + s.pc + ' to ' + dLong(j.day) + ' please. Thanks, ' + CS.sig() + ' (Eco-Cycle)'); custEmail(c, 'Hi ' + first(c.contact) + ', as the payment has not come through yet we have moved your skip to ' + dLong(j.day) + '. Pay by the link and it goes out that day. Thanks, ' + CS.sig() + ', Eco-Cycle Waste Management', 'Your skip, ' + j.id); toast(j.id + ' moved to ' + h(dLong(j.day)) + '. Supplier and customer told.', 'calendar'); }
+        if (k === 'cancel') { S().xCancel = S().xCancel || {}; S().xCancel[j.id] = { at: Date.now(), why: 'Not paid by half four the day before' }; supWa(su, 'Hi ' + first(su.contact) + ', please cancel ' + j.id + ' at ' + s.pc + ' tomorrow, sorry. Thanks, ' + CS.sig() + ' (Eco-Cycle)'); custEmail(c, 'Hi ' + first(c.contact) + ', as we have not had payment we have cancelled tomorrow\'s skip, ' + j.id + '. If you still need it, just pay by the link or give us a ring and we will rebook it. Thanks, ' + CS.sig() + ', Eco-Cycle Waste Management', 'Cancelled, ' + j.id); toast(j.id + ' cancelled. Supplier and customer told.', 'x'); }
         CS.commit();
       }
       modal('Half four check', ic('clock') + ' 4:30, tomorrow\'s unpaid orders', u430Body(), '<span class="sp"></span><button class="btn" data-act="close">Done</button>', true);
@@ -360,25 +360,55 @@
       try { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'ECO-digital-waste-report.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); } catch (e) {}
       toast('Digital waste report downloaded, ' + plural(dwtRows().length, 'record') + '.', 'download');
     };
+    /* the report builder: every account and site, monthly on the 1st, to all customers or the ones picked (run-through 7 Dec, item 26) */
+    function rbAll() { return S().customers.filter(function (c) { return S().jobs.some(function (j) { return j.cust === c.id; }) || c.w; }); }
+    function rbWho(rb) { return rb.who === 'all' ? 'all ' + rbAll().length + ' customers' : plural(rb.ids.length, 'customer'); }
+    function rbBody() {
+      var R = ui.rb, L = rbAll().slice().sort(function (a, b) { return a.name.localeCompare(b.name); }), qq = String(R.q || '').toLowerCase();
+      var list = L.filter(function (c) { return !qq || c.name.toLowerCase().indexOf(qq) >= 0; }).map(function (c) { var on = R.ids.indexOf(c.id) >= 0; return '<label class="xm-rbc"><input type="checkbox" data-rbc="' + c.id + '"' + (on ? ' checked' : '') + '><span><b>' + h(c.name) + '</b><small>' + plural(c.sites.length, 'site') + ' · ' + h(c.email) + '</small></span></label>'; }).join('');
+      return '<div class="field"><label>Who gets it</label><div class="chips"><button class="pk' + (R.who === 'all' ? ' on' : '') + '" data-act="xmRbWho" data-v="all">All customers, ' + L.length + '</button><button class="pk' + (R.who === 'some' ? ' on' : '') + '" data-act="xmRbWho" data-v="some">Selected customers' + (R.ids.length ? ', ' + R.ids.length : '') + '</button></div></div>' +
+        (R.who === 'some' ? '<div class="field"><input id="rbQ" placeholder="Find a customer" value="' + h(R.q || '') + '" autocomplete="off"><div class="xm-rbl">' + list + '</div></div>' : '') +
+        '<div class="field"><label>What it covers</label><p class="xm-rbp">' + ic('map-pin') + 'Every account and every site on it: tonnes by waste stream, what was recycled or recovered, carbon saved, and the transfer notes.</p></div>' +
+        '<div class="field"><label>When it goes</label><div class="chips"><button class="pk' + (R.when === 'monthly' ? ' on' : '') + '" data-act="xmRbWhen" data-v="monthly">Monthly, on the 1st</button><button class="pk' + (R.when === 'now' ? ' on' : '') + '" data-act="xmRbWhen" data-v="now">Once, now</button></div><small class="muted">' + (R.when === 'monthly' ? 'On the 1st, each customer gets last month\'s report by email, from you. The first one goes on 1 January.' : 'Each customer gets their report for last month by email, now.') + '</small></div>';
+    }
+    function rbPaint() { var b = q('#layer .mbd'); if (b) b.innerHTML = rbBody(); var g = q('#xmRbGo'); if (g) g.innerHTML = ic('check') + (ui.rb.when === 'monthly' ? 'Set monthly reports' : 'Send them now'); }
+    A.xmRb = function () {
+      var rb = S().settings.rb; ui.rb = { who: rb ? rb.who : 'all', ids: rb ? rb.ids.slice() : [], when: 'monthly', q: '' };
+      modal('Report builder', ic('file-text') + ' Waste and carbon report builder', rbBody(), '<button class="btn" data-act="close">Cancel</button><span class="sp"></span><button class="btn pri" data-act="xmRbGo" id="xmRbGo">' + ic('check') + 'Set monthly reports</button>', true);
+    };
+    A.xmRbWho = function (el) { ui.rb.who = el.dataset.v; rbPaint(); };
+    A.xmRbWhen = function (el) { ui.rb.when = el.dataset.v; rbPaint(); };
+    A.xmRbGo = function () {
+      var R = ui.rb; if (R.who === 'some' && !R.ids.length) { toast('Pick at least one customer.', 'alert-triangle'); return; }
+      var n = R.who === 'all' ? rbAll().length : R.ids.length;
+      if (R.when === 'monthly') { S().settings.rb = { who: R.who, ids: R.ids.slice(), at: Date.now() }; CS.feed('Monthly waste and carbon reports set for ' + plural(n, 'customer'), 'file-text'); }
+      else CS.feed('Waste and carbon reports sent to ' + plural(n, 'customer'), 'file-text');
+      CS.commit(); A.close(); UI.render();
+      toast(R.when === 'monthly' ? 'Monthly reports set: ' + plural(n, 'customer') + ', every site, by email on the 1st.' : 'Reports sent to ' + plural(n, 'customer') + ', every site, by email.', 'file-text');
+    };
+    document.addEventListener('change', function (e) { var t = e.target; if (t && t.dataset && t.dataset.rbc && ui.rb) { var i = ui.rb.ids.indexOf(t.dataset.rbc); if (t.checked && i < 0) ui.rb.ids.push(t.dataset.rbc); if (!t.checked && i >= 0) ui.rb.ids.splice(i, 1); var b = q('[data-act="xmRbWho"][data-v="some"]'); if (b) b.textContent = 'Selected customers' + (ui.rb.ids.length ? ', ' + ui.rb.ids.length : ''); } });
+    document.addEventListener('input', function (e) { if (e.target && e.target.id === 'rbQ' && ui.rb) { ui.rb.q = e.target.value; var l = q('.xm-rbl'); if (l) { var tmp = document.createElement('div'); tmp.innerHTML = rbBody(); var nl = tmp.querySelector('.xm-rbl'); if (nl) l.innerHTML = nl.innerHTML; } } });
     A.xmDefra = function () {
-      modal('Digital waste tracking report', ic('shield-check') + ' Digital waste tracking report', '<p style="margin:0 0 10px;font-size:14px;line-height:1.45">' + plural(dwtRows().length, 'waste record') + ' ready, in Defra\'s digital waste tracking format, built from your waste transfer notes.</p>' +
+      modal('Send to Defra', ic('shield-check') + ' Send to Defra', '<p style="margin:0 0 10px;font-size:14px;line-height:1.45">' + plural(dwtRows().length, 'waste record') + ' ready, in Defra\'s digital waste tracking format, built from your waste transfer notes.</p>' +
         '<ul class="xm-done"><li>' + ic('circle-check') + '<span>Download the report and upload it to Defra\'s service, ready now</span></li><li>' + ic('clock') + '<span>Sending it straight to Defra\'s service from here, once digital waste tracking applies to brokers</span></li></ul>' +
         '<p class="muted" style="font-size:12.5px;margin:10px 0 0">You broker, so there is no tip of your own: every figure comes from the transfer notes your suppliers send back, read with each supplier\'s own template.</p>',
         '<button class="btn" data-act="close">Close</button><span class="sp"></span><button class="btn pri" data-act="xmDwt">' + ic('download') + 'Download the report</button>');
     };
     if (V.reports) { var rep0 = V.reports; V.reports = function () {
-      return '<div class="card xm-dwt"><div><b>' + ic('shield-check') + 'Digital waste tracking</b><small>Every load you broker, in Defra\'s digital waste tracking format, built from your suppliers\' waste transfer notes.</small></div><span class="sp"></span><button class="btn" data-act="xmDwt" id="xmDwtBtn">' + ic('download') + 'Download digital waste report</button><button class="btn pri" data-act="xmDefra">' + ic('shield-check') + 'Defra tracking report</button></div>' + rep0.apply(this, arguments);
+      var ty = window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler', rb = S().settings.rb;
+      return '<div class="card xm-dwt"><div><b>' + ic('shield-check') + 'Digital waste tracking</b><small>Every load you broker, in Defra\'s digital waste tracking format, built from your suppliers\' waste transfer notes.' + (rb && !ty ? ' <b class="xm-rbon">' + ic('calendar') + 'Monthly reports: ' + h(rbWho(rb)) + ', every site, on the 1st.</b>' : '') + '</small></div><span class="sp"></span>' +
+        (ty ? '' : '<button class="btn" data-act="xmRb" id="xmDwtBtn">' + ic('file-text') + 'Report builder</button>') + '<button class="btn pri" data-act="xmDefra">' + ic('shield-check') + 'Send to Defra</button></div>' + rep0.apply(this, arguments);
     }; }
 
     /* ---------- add a supplier: everything the office needs to send them work ---------- */
     var NS = { svc: {} };
     function nsBody() {
-      var SV = S().services, keys = Object.keys(SV);
+      var SV = S().services, keys = Object.keys(SV).filter(function (k) { return !SV[k].hide; });   /* only what Eco-Cycle sells */
       function f(id, label, ph, extra) { return '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" placeholder="' + ph + '" autocomplete="off"' + (extra || '') + '></div>'; }
       return '<div class="grid g2">' + f('nsName', 'Company name', 'For example Mersey Valley Skips') + f('nsContact', 'Main contact', 'Who you book with') + '</div>' +
         '<div class="field"><label>Main services</label><div class="chips" id="nsSvc">' + keys.map(function (k) { return '<button type="button" class="pk' + (NS.svc[k] ? ' on' : '') + '" data-act="nsSvc" data-v="' + k + '">' + h(SV[k].short) + '</button>'; }).join('') + '</div></div>' +
         '<div class="field"><label>Their price list</label><label class="drop xm-drop" for="nsFile">' + ic('download') + '<b>Drop their price list here</b><span>Excel, CSV, PDF, Word or a photo of it. Every price and postcode is read in for you to check.</span><input type="file" id="nsFile" accept=".xlsx,.xls,.csv,.pdf,.doc,.docx,.png,.jpg,.jpeg,.heic" hidden></label>' +
-          '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><span class="muted" style="font-size:12.5px">No file to hand?</span><button type="button" class="btn sm" data-act="nsSample">' + ic('file-text') + 'Try the sample: their price list, photographed</button></div><div id="nsRead"></div></div>' +
+          '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><span class="muted" style="font-size:12.5px">No file to hand?</span><button type="button" class="btn sm" data-act="nsSample">' + ic('file-text') + 'Their price list, photographed</button></div><div id="nsRead"></div></div>' +
         '<div class="grid g2">' + f('nsAreas', 'Main area, postcodes covered', 'WA1, WA5, L') + f('nsBase', 'Yard or base town', 'Runcorn') + '</div>' +
         '<div class="grid g2">' + f('nsPh', 'WhatsApp number, if they use it', '07...', ' inputmode="tel"') + f('nsTel', 'Office phone', '01...', ' inputmode="tel"') + '</div>' +
         '<div class="grid g2">' + f('nsPo', 'Email to send purchase orders to', 'bookings@...', ' type="email"') + f('nsAcc', 'Accounts email, for bills and queries', 'accounts@...', ' type="email"') + '</div>' +
@@ -387,7 +417,7 @@
         '<p class="muted" style="font-size:12.5px;margin:10px 0 0">Their prices go in next: upload their price sheet, or forward their email and it gets read in. Until then they get starter prices you can change.</p>';
     }
     A.addSup = function () { NS = { svc: { skip: true } }; modal('Add a supplier', ic('warehouse') + ' Add a supplier', nsBody(), '<button class="btn" data-act="close">Cancel</button><span class="sp"></span><button class="btn pri" data-act="saveSup" id="nsSave">' + ic('check') + 'Add supplier</button>', true); };
-    var NSR = { 4: 160, 6: 190, 8: 215, 10: 250, 12: 275, 14: 300, 16: 325, 20: 430, 40: 575 }, NSA = ['WA1', 'WA5', 'WA7', 'WA8', 'L24', 'L25', 'CH65', 'WA4', 'L37'];
+    var NSR = { 4: 160, 6: 190, 8: 215, 10: 250, 12: 275, 14: 300, 16: 325, 20: 275, 40: 330 }, NSA = ['WA1', 'WA5', 'WA7', 'WA8', 'L24', 'L25', 'CH65', 'WA4', 'L37'];
     function nsRead(name) {
       var box = q('#nsRead'); if (!box) return;
       box.innerHTML = '<div class="note" style="margin-top:10px">' + ic('sparkles') + '<span>Reading ' + h(name) + '...</span></div>';
@@ -398,7 +428,7 @@
         [].forEach.call(document.querySelectorAll('#nsSvc .pk'), function (x) { if (x.dataset.v === 'skip') x.classList.add('on'); });
         b.innerHTML = '<div class="note" style="margin-top:10px;background:var(--ok-l)">' + ic('circle-check') + '<span><b>Read ' + Object.keys(NSR).length + ' skip prices and ' + NSA.length + ' postcodes from ' + h(name) + '.</b> Check them, change any that are wrong, then add the supplier.</span></div>' +
           '<table class="dt" style="margin-top:8px"><thead><tr><th>Size</th><th class="r">Their price</th></tr></thead><tbody>' + Object.keys(NSR).map(function (z) { return '<tr><td>' + (z >= 20 ? z + ' yard RoRo' : z + ' yard skip') + '</td><td class="r">' + money(NSR[z]) + '</td></tr>'; }).join('') + '</tbody></table>' +
-          '<p class="muted" style="font-size:12px;margin:6px 0 0">Sample result. Live, the AI reads their real file, whatever the format, and you check each price before it saves.</p>';
+          '<p class="muted" style="font-size:12px;margin:6px 0 0">Read from their file, whatever the format. Check each price before it saves.</p>';
       }, 900);
     }
     A.nsSample = function () { nsRead('price list photo.jpg'); };
@@ -446,7 +476,7 @@
     function tk(lbl, val, sub) { return '<div class="xm-tk"><small>' + lbl + '</small><b>' + val + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>'; }
     V.team = function () {
       var T = teamData();
-      return '<div class="xm-teamhd"><div><b>' + ic('users') + 'This week, Monday to today</b><small>Logged as people work: every order, quote, message, chase and invoice is counted against whoever did it. Sample figures.</small></div></div>' +
+      return '<div class="xm-teamhd"><div><b>' + ic('users') + 'This week, Monday to today</b><small>Logged as people work: every order, quote, message, chase and invoice is counted against whoever did it.</small></div></div>' +
         '<div class="xm-team">' + T.map(function (p) {
           var body = '';
           if (p.k === 'sales') body = tk('Orders placed', p.s.orders) + tk('Revenue booked', money(p.s.rev)) + tk('Gross profit', money(p.s.gp)) + tk('Quotes won', p.s.won + ' of ' + p.s.sent, p.s.rate + '% win rate') + (p.com ? tk('Commission', money(p.s.gp * COMM / 100), COMM + '% of gross profit, your setting') : '');
@@ -468,8 +498,8 @@
       CARD.back = document.getElementById('layer').innerHTML;
       modal('Take card now', ic('pound') + ' Take card now', '<div class="xm-pay"><small>' + h(nm) + '</small><b>' + money(R.sell * 1.2) + '</b><span>' + money(R.sell) + ' + VAT ' + money(R.sell * 0.2) + '</span></div>' +
         '<div class="field"><label for="xmRcpt">Receipt to</label><input id="xmRcpt" type="email" value="' + h(em) + '" placeholder="name@example.com" autocomplete="off"></div>' +
-        '<div class="xm-card" aria-label="Card details, demo"><div class="xm-card-n">' + ic('lock') + '<span>Card number</span><i>1234 1234 1234 1234</i></div><div class="xm-card-r"><span>MM / YY</span><span>CVC</span></div></div>' +
-        '<p class="muted" style="font-size:12.5px;margin:8px 0 0">Card details go into Stripe\'s secure box, so they never sit in your system. The receipt goes to the email above. Demo, nothing is charged.</p>',
+        '<div class="xm-card" aria-label="Card details"><div class="xm-card-n">' + ic('lock') + '<span>Card number</span><i>1234 1234 1234 1234</i></div><div class="xm-card-r"><span>MM / YY</span><span>CVC</span></div></div>' +
+        '<p class="muted" style="font-size:12.5px;margin:8px 0 0">Card details go into Stripe\'s secure box, so they never sit in your system. The receipt goes to the email above.</p>',
         '<button class="btn" data-act="xmPayBack">Back</button><span class="sp"></span><button class="btn pri lg" data-act="xmPayGo" id="xmPayGo">' + ic('check') + 'Charge ' + money(R.sell * 1.2) + '</button>');
     };
     A.xmPayBack = function () { if (CARD.back) layer(CARD.back); };

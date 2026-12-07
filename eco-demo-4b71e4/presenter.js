@@ -40,7 +40,8 @@
     homeDash: function () { closeAll(); view('home'); },
     /* Holly: the open order if there is one (fresh or part way through), else her booked order as it was left. A second order is only made after a reset. */
     holly: function () {
-      closeAll(); view('inbox');
+      closeAll(); if (window.ECOSTAFF && window.ECOSTAFF.as() === 'ben' && window.ECOUI) window.ECOUI.ui.benAll = true;   /* Holly writes to the sales email, so Ben sees her under Everyone's */
+      view('inbox');
       var th = S().threads.filter(function (x) { return x.party.type === 'customer' && x.party.id === 'c7'; });
       var open = th.filter(function (x) { return !x.done && window.CS.needsYou(x); })[0];
       thread(open ? open.id : th.length ? th[0].id : window.ECOV2.holly());
