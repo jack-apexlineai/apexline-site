@@ -250,6 +250,7 @@
         '<button type="button" class="btn alt" id="mjLook">Look up</button></div></label><div id="mjLookRes"></div>' +
       '<div class="mj-two"><label class="f"><span class="lb">Customer</span><select class="in" id="mjOp"><option value="">Pick the customer</option>' + O.opts(WS.pickOps(opSel).slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }), opSel, 'id', 'name') + '</select></label>' +
         '<label class="f"><span class="lb">Vehicle</span><select class="in" id="mjVeh"></select></label></div>' +
+      '<div id="mjNear"></div>' +
       '<label class="f"><span class="lb">Job type</span><select class="in" id="mjType">' + T.map(function (t) { return '<option' + (t === defType ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
       '<label class="f"><span class="lb">Write up (from ' + esc(f.name.split(' ')[0]) + '\'s note; goes on the invoice)</span><textarea class="in" id="mjNote" rows="3" maxlength="1500">' + esc(p.note || '') + '</textarea></label>',
       'Make the job', function () { return save(); }, 'mj-modal',
@@ -295,6 +296,11 @@
       var vid = $('mjVeh').value, reg = String($('mjReg').value).trim().toUpperCase(), nv = null;
       if (vid === '__new') {
         var op = $('mjOp').value; if (!op) { WS.toast('Pick the customer.', 'bad'); return false; }
+        // a reg one character off one already on a fleet: asked once, "Did you mean" (regnear.js)
+        if (WS.regNearAsk && WS.regNearAsk({ reg: reg, opId: op, dv: looked && regKey(looked.reg) === regKey(reg) && looked.dvla && looked.dvla.ok ? looked.dvla.vehicle : null, box: $('mjNear'), go: function (c) {
+          if (c.v) { $('mjReg').value = c.v.reg; looked = null; $('mjOp').value = c.v.operatorId; fillVeh(c.v.id); }
+          var b = document.querySelector('.modal [data-ok]'); if (b) b.click();
+        } })) return false;
         nv = { id: WS.uid('v'), reg: WS.normReg ? WS.normReg(reg) : reg, vin: '', make: '', model: '', year: '', type: '', operatorId: op, odometer: 0, pmiWeeks: 6, lastPmi: '', nextPmi: '', annualTest: '',
           brakeTest: '', tacho: '', loler: '', vor: false, notes: 'Added when ' + f.name + '\'s ' + kindName(p.k) + ' time was made into a job: fill in the make, model and dates on Vehicles.', docs: [] };
         var r = looked && regKey(looked.reg) === regKey(reg) ? looked : null;

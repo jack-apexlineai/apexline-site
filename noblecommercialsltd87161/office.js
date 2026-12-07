@@ -762,7 +762,8 @@
         '<div class="inline" style="gap:8px;flex-wrap:wrap">' +
         '<select class="in" id="bLookOp" aria-label="Customer" style="width:auto;min-width:220px;flex:1 1 220px"><option value="">Pick the customer</option>' +
         O.opts(WS.pickOps(cur), cur, 'id', 'name') + '<option value="__new">+ Add a new operator</option></select>' +
-        '<button class="btn" id="bLookAdd" type="button">Add ' + esc(r.reg) + ' to their fleet</button></div></div>';
+        '<button class="btn" id="bLookAdd" type="button">Add ' + esc(r.reg) + ' to their fleet</button></div>' +
+        '<div id="bTypeWarn">' + (cur && WS.regTypeWarnHtml ? WS.regTypeWarnHtml(r.dvla && r.dvla.ok ? r.dvla.vehicle : null, cur, r.reg) : '') + '</div><div id="bNear"></div></div>';
     }
     function showLook(r) {
       var box = $('bLookRes');
@@ -778,10 +779,18 @@
       lop.onchange = function () {
         if (lop.value === '__new') { lop.value = ''; O.addOperator(); return; }
         op.value = lop.value; O.bookinDraft.op = op.value; O.bookinDraft.veh = ''; fillVeh();
+        if ($('bTypeWarn') && WS.regTypeWarnHtml) $('bTypeWarn').innerHTML = WS.regTypeWarnHtml(r.dvla && r.dvla.ok ? r.dvla.vehicle : null, lop.value, r.reg);   // a van on a fleet of lorries
       };
       $('bLookAdd').onclick = function () {
         if (!lop.value) { WS.toast('Pick the customer first.', 'bad'); lop.focus(); return; }
         var o = WS.operator(lop.value);
+        // a reg one character off one already on a fleet: asked once, "Did you mean" (regnear.js, 2 Dec)
+        if (WS.regNearAsk && WS.regNearAsk({ reg: r.reg, opId: lop.value, dv: r.dvla && r.dvla.ok ? r.dvla.vehicle : null, box: $('bNear'), go: function (c) {
+          if (!c.v) { $('bLookAdd').click(); return; }
+          regIn.value = c.v.reg; O.bookinDraft.reg = c.v.reg; O.bookinDraft.looked = c.v.reg;
+          showLook(WS.regLookup(c.v.reg));
+          WS.toast(c.v.reg + ' picked: on ' + WS.shortName((WS.operator(c.v.operatorId) || {}).name || '') + '\'s fleet.', 'ok');
+        } })) return;
         var v = {
           id: WS.uid('v'), reg: r.reg, vin: '', make: r.make, model: r.model, year: r.year,
           type: window.NB ? '' : r.weight >= 32000 ? 'Hook loader 32t' : 'Skip loader 26t', operatorId: lop.value,
@@ -957,6 +966,7 @@
       '<label class="f"><span class="lb">Type</span><select class="in" id="nType">' +
       O.opts(['Skip loader 18t', 'Skip loader 26t', 'Hook loader 32t', 'Tipper 32t', 'Tractor unit 44t', 'Rigid box 18t', 'Tipping trailer', 'Curtainsider trailer']) +
       '</select></label></div>' +
+      '<div id="nNear"></div>' +
       '<div class="row"><label class="f"><span class="lb">Make</span><input class="in" id="nMake"></label>' +
       '<label class="f"><span class="lb">Model</span><input class="in" id="nModel"></label>' +
       '<label class="f"><span class="lb">Odometer km</span><input class="in" id="nOdo" type="number" value="0"></label></div>' +
@@ -966,6 +976,13 @@
       'Add the vehicle', function () {
         var rg = $('nReg').value.trim().toUpperCase();
         if (!rg) { WS.toast('Give it a registration.', 'bad'); return; }
+        // a reg one character off one already on a fleet: asked once, "Did you mean" (regnear.js)
+        var fill0 = O._dvlaFill && O._dvlaFill.reg === rg.replace(/[^A-Z0-9]/g, '') ? O._dvlaFill.fields : null;
+        if (WS.regNearAsk && WS.regNearAsk({ reg: rg, opId: opId, dv: fill0, box: $('nNear'), go: function (c) {
+          if (!c.v) { var b = document.querySelector('.modal [data-ok]'); if (b) b.click(); return; }
+          O.bookinDraft.op = c.v.operatorId; O.bookinDraft.veh = c.v.id; O.closeModal(); O.render();
+          WS.toast(c.v.reg + ' is on ' + WS.shortName((WS.operator(c.v.operatorId) || {}).name || '') + '\'s fleet already: picked that one.', 'ok');
+        } })) return;
         var v = {
           id: WS.uid('v'), reg: rg, vin: '', make: $('nMake').value, model: $('nModel').value,
           year: new Date().getFullYear(), type: $('nType').value, operatorId: opId,

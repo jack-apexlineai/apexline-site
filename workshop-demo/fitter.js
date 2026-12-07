@@ -1391,6 +1391,7 @@
       '<div class="hint" id="ajFound" style="margin:-4px 0 10px"></div>' +
       '<label class="f" id="ajOpWrap"><span class="lb">Customer</span><select class="in" id="ajOp"><option value="">Pick the customer</option>' +
         ops.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>'; }).join('') + '</select></label>' +
+      '<div id="ajNear"></div>' +
       '<label class="f"><span class="lb">Job type</span><select class="in" id="ajType">' + T.map(function (t) { return '<option' + (t === defType ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
       '<label class="f"><span class="lb">What is the job</span><input class="in" id="ajNote" maxlength="200" value="' + esc(useOther ? a.note || '' : '') + '" placeholder="Like: exhaust replacement"></label>',
       'Add and start', function () {
@@ -1399,6 +1400,11 @@
         if (!v) {
           var op = $('ajOp').value;
           if (!op) { WS.toast(reg + ' is new to us: pick the customer. Not on the list? Ask the office to add them.', 'bad'); return false; }
+          // a reg one character off one already on a fleet: asked once, "Did you mean" (regnear.js)
+          if (WS.regNearAsk && WS.regNearAsk({ reg: reg, opId: op, dv: null, box: $('ajNear'), go: function (c) {
+            if (c.v) $('ajReg').value = c.v.reg;
+            var b = document.getElementById('shOk'); if (b) b.click();
+          } })) return false;
           nv = { id: WS.uid('v'), reg: WS.normReg ? WS.normReg(reg) : reg, vin: '', make: '', model: '', year: '', type: '', operatorId: op, odometer: 0, pmiWeeks: 6, lastPmi: '', nextPmi: '', annualTest: '',
             brakeTest: '', tacho: '', loler: '', vor: false, notes: 'Added on the iPad by ' + me.name + ': fill in the make, model and dates on Vehicles.', docs: [] };
         } else if (!v.operatorId || !WS.operator(v.operatorId)) { WS.toast(reg + ' is not on a customer\'s fleet. Ask the office.', 'bad'); return false; }

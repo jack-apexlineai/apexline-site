@@ -440,7 +440,7 @@
           fits.map(function (f) { return '<option value="' + esc(f.id) + '"' + (oc && oc.id === f.id ? ' selected' : '') + '>' + esc(f.name) + '</option>'; }).join('') + '</select>' +
           '<button class="btn alt" id="bdOnCallSave" type="button">Save</button></div></div></div>' +
         '<div class="hint" style="margin:-2px 0 12px">Send makes the job card, red and urgent, at the top of the technician\'s iPad. He accepts it, taps On my way, then Arrived at scene.</div>' +
-        '<div class="inline" style="margin-top:6px"><button class="btn lg danger" id="bdSend">Send to the technician</button><button class="btn alt" id="bdClear">Clear</button></div>' +
+        '<div id="bdNear"></div><div class="inline" style="margin-top:6px"><button class="btn lg danger" id="bdSend">Send to the technician</button><button class="btn alt" id="bdClear">Clear</button></div>' +
         '</div>';
     };
     W.breakdown = function () {
@@ -482,7 +482,8 @@
         r = WS.regLookup(r.reg) || r;
         box.innerHTML = WS.regLookupHtml ? WS.regLookupHtml(r) : '';
         if (r.inFleet) { op.value = r.vehicle.operatorId; d.op = op.value; d.veh = r.vehicle.id; op.onchange(); d.veh = r.vehicle.id; fillVeh(); veh.value = r.vehicle.id; }
-        else { d.veh = op.value ? '__new' : ''; fillVeh(); if (!op.value) box.insertAdjacentHTML('beforeend', '<div class="hint" style="margin:6px 0 10px">' + esc(r.reg) + ' is not on a customer\'s fleet yet: pick the customer below and it is added to their fleet when you send.</div>'); }
+        else { d.veh = op.value ? '__new' : ''; fillVeh(); if (!op.value) box.insertAdjacentHTML('beforeend', '<div class="hint" style="margin:6px 0 10px">' + esc(r.reg) + ' is not on a customer\'s fleet yet: pick the customer below and it is added to their fleet when you send.</div>');
+          else if (WS.regTypeWarnHtml) box.insertAdjacentHTML('beforeend', WS.regTypeWarnHtml(r.dvla && r.dvla.ok ? r.dvla.vehicle : null, op.value, r.reg)); }
       }
       function doLook() {
         var r = WS.regLookup && WS.regLookup(regIn.value);
@@ -549,7 +550,8 @@
       $('bdClear').onclick = function () { O.bdDraft = {}; O.render(); };
       $('bdSend').onclick = function () { send(); };
     };
-    function send() {
+    function send(opt) {
+      opt = opt || {};
       var d = O.bdDraft, opId = $('bdOp').value, vId = $('bdVeh').value, fit = $('bdFit').value, reg = WS.normReg ? WS.normReg($('bdReg').value) : $('bdReg').value.trim().toUpperCase();
       var loc = $('bdLoc').value.trim(), cPh = $('bdCPhone').value.trim(), dPh = $('bdDPhone').value.trim();
       if (!opId) { WS.toast('Pick the customer.', 'bad'); return; }
@@ -557,7 +559,7 @@
       if (!loc && !d.pt) { WS.toast('Say where it is: a postcode is best.', 'bad'); $('bdLoc').focus(); return; }
       if (!cPh && !dPh) { WS.toast('Put in a number for the driver or the customer, so the technician can call.', 'bad'); return; }
       if (!fit) { WS.toast('Pick the technician.', 'bad'); return; }
-      if (!d.pt && !confirm('It is not on the map yet. Send it anyway? The technician gets the address as typed, and there are no miles.')) return;
+      if (!d.pt && !opt.again && !confirm('It is not on the map yet. Send it anyway? The technician gets the address as typed, and there are no miles.')) return;
       var v = vId && vId !== '__new' ? WS.vehicle(vId) : null;
       if (!v && reg) v = WS.state.vehicles.filter(function (x) { return (WS.normReg ? WS.normReg(x.reg) : x.reg) === reg && x.operatorId === opId; })[0] || null;
       if (!v) {   // a lorry new to us: on the customer's fleet now, with what the DVLA said
@@ -565,6 +567,14 @@
         if (r && r.inFleet && r.vehicle.operatorId !== opId && !confirm(reg + ' is on ' + ((WS.operator(r.vehicle.operatorId) || {}).name || 'another customer') + '\'s fleet. Send it as theirs instead?')) return;
         if (r && r.inFleet) { v = r.vehicle; opId = v.operatorId; }
         else {
+          // a reg one character off one already on a fleet: asked once, "Did you mean" (regnear.js)
+          if (WS.regNearAsk && WS.regNearAsk({ reg: reg, opId: opId, dv: r && r.dvla && r.dvla.ok ? r.dvla.vehicle : null, box: $('bdNear'), go: function (c) {
+            if (c.v) {
+              $('bdReg').value = c.v.reg; d.reg = c.v.reg;
+              if ([].some.call($('bdOp').options, function (x) { return x.value === c.v.operatorId; })) { $('bdOp').value = c.v.operatorId; d.op = c.v.operatorId; }
+            }
+            send({ again: true });
+          } })) return;
           v = { id: WS.uid('v'), reg: reg, vin: '', make: r && r.dvla && r.dvla.ok ? r.make : '', model: '', year: r && r.year || '', type: '', operatorId: opId, odometer: 0, pmiWeeks: 6, lastPmi: '', nextPmi: '', annualTest: '',
             brakeTest: '', tacho: '', loler: '', vor: false, notes: 'Added on a breakdown call out: fill in the make, model and dates on Vehicles.', docs: [] };
           if (r && r.dvla && r.dvla.ok && WS.dvlaFields) Object.assign(v, WS.dvlaFields(r.dvla.vehicle));
