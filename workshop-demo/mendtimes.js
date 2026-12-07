@@ -15,7 +15,7 @@
     '.mt-row .f{margin:0}.mt-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mt-log{font-size:12.5px;color:var(--muted);margin-top:4px}' +
     '.mt-log div{padding:3px 0;border-bottom:1px solid var(--line)}.mt-edit{padding:2px 9px;font-size:12px}' +
     '.wkgrid td.mt-cell{cursor:pointer}.wkgrid td.mt-cell:hover{background:var(--brand-l, rgba(0,0,0,.05));text-decoration:underline}' +
-    '.lhead .oc-row{margin-top:8px}' +
+    '.lhead .oc-row{margin-top:8px}.mt-gap{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}.mt-gap .f{margin:0 0 8px}.mt-toff{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;margin:0 0 10px;border:1px solid var(--line);border-radius:8px}' +
     '@media (max-width:640px){.mt-row{grid-template-columns:1fr 1fr}.mt-two{grid-template-columns:1fr}}';
   document.head.appendChild(css);
 
@@ -150,9 +150,80 @@
   function dayText(e) {
     if (!e) return 'no day';
     var K = KINDS();
-    return 'on ' + hm(e.on) + ', off ' + (e.off ? hm(e.off) : 'not yet') +
+    return 'on ' + hm(e.on) + ', off ' + (e.off ? hm(e.off) : 'not yet') + gapText(e) +
       ((e.st || []).length ? '; ' + e.st.map(function (p) { return (K[p.k] || p.k) + (p.note ? ' (' + p.note + ')' : '') + ' ' + hm(p.start) + ' to ' + (p.end ? hm(p.end) : 'now'); }).join(', ') : '') +
       (e.noLunch === true ? '; no lunch taken' : '');
+  }
+  /* CLOCKED OFF (NOT WORKING) inside a day (7 Dec: "he clocks off at 10 in the morning ... he's coming back in the evening.
+     There's no way for me to re-clock him back on"; and a day still running with four hours of nothing clocked: "he's not
+     actually working ... he doesn't get paid for these four hours ... it doesn't let me remove that time"). The office marks a
+     stretch inside the day, from and to. Kept the way the iPad keeps its own clock off and back on, as a gap in day.away
+     [{ from, to }], marked office: true. A gap the office marked comes off on-site hours, Timesheets and pay (daySplit);
+     the iPad's own short gaps stay paid, first clock on to last clock off (4 Dec, C6). */
+  function gapsOf(e) { return (e && e.away || []).filter(function (g) { return g && g.from && g.to; }); }
+  function gapText(e) { return gapsOf(e).map(function (g) { return '; clocked off (not working) ' + hm(g.from) + ' to ' + hm(g.to) + (g.office ? '' : ' (on the iPad)'); }).join(''); }
+  function gapHtml(g, i) {
+    return '<div class="mt-gap" data-mdgap="' + i + '">' +
+      '<label class="f"><span class="lb">Clocked off (not working) from</span><input class="in" type="time" data-gpf value="' + esc(hm(g.from)) + '"></label>' +
+      '<label class="f"><span class="lb">Back on at</span><input class="in" type="time" data-gpt value="' + esc(hm(g.to)) + '"></label>' +
+      '<button type="button" class="btn alt sm" data-gprm="' + i + '" title="Remove" style="margin-bottom:8px">Remove</button>' +
+      (!g._ipad ? '' : '<label class="inline muted sm" style="grid-column:1/-1;gap:8px;margin:-4px 0 8px;align-items:flex-start"><input type="checkbox" data-gpnp' + (g.office ? ' checked' : '') + ' style="width:18px;height:18px">' +
+        '<span><b>Not paid</b> (not working then). Clocked off and on again on the iPad, so paid as it stands: first clock on to last clock off. Changing the times makes it not paid too.</span></label>') + '</div>';
+  }
+  function readGaps(gp) {
+    document.querySelectorAll('#mdGaps [data-mdgap]').forEach(function (r) {
+      var g = gp[+r.dataset.mdgap]; if (!g) return;
+      g.from = r.querySelector('[data-gpf]').value; g.to = r.querySelector('[data-gpt]').value; g._typed = true;
+      var np = r.querySelector('[data-gpnp]'); if (np) g.office = np.checked;   // the iPad's own gap, ticked Not paid
+    });
+  }
+  function wireGaps(gp) {
+    var draw = function () { $('mdGaps').innerHTML = gp.map(gapHtml).join(''); wireGaps(gp); };
+    document.querySelectorAll('[data-gprm]').forEach(function (b) { b.onclick = function () { readGaps(gp); gp.splice(+b.dataset.gprm, 1); draw(); }; });
+    if ($('mdAddGap')) $('mdAddGap').onclick = function () { readGaps(gp); gp.push({ from: '', to: '', office: true, _typed: true }); draw(); var x = document.querySelector('#mdGaps [data-mdgap="' + (gp.length - 1) + '"] [data-gpf]'); if (x) x.focus(); };
+  }
+  /* a note on the technician's record, like the office clock off: f.officeGaps[date] = { on, gaps, off, wasOff, st }. His iPad, out
+     of signal when the office marked the time, can send back its older copy of the day. Every device puts the office's gaps
+     back from the note (WS.officeGapsFix, daystatus.js). */
+  function noteGaps(f, date, x) {
+    var keep = {}, from = WS.day(-14), oo = f.officeGaps && typeof f.officeGaps === 'object' ? f.officeGaps : {};
+    Object.keys(oo).forEach(function (d) { if (d >= from && d !== date) keep[d] = oo[d]; });
+    if (x) keep[date] = x;
+    f.officeGaps = keep;
+  }
+  function forgetGaps(f, date) { if (f && f.officeGaps && typeof f.officeGaps === 'object' && f.officeGaps[date]) noteGaps(f, date, null); }
+  /* time off booked on that day (holiday, sick, college, other), with Change and Take off right here (7 Dec: college booked on
+     the wrong day was looked for in Mend a day) */
+  function offOn(f, date) {
+    var l = (f.timeOff || []).filter(function (x) { return x && !x.removed && x.from <= date && date <= (x.to || x.from); });
+    // a college day he marked himself on the iPad (holidays.js, f.collegeLog)
+    if ((f.collegeLog || []).some(function (x) { return x && x.date === date && !x.removed; })) l.push({ id: 'col' + date, kind: 'College', from: date, to: date, note: 'marked on the iPad', self: true });
+    return l;
+  }
+  function offHtml(f, date) {
+    var l = offOn(f, date);
+    return '<h3 style="margin:6px 0 8px">Time off this day</h3>' + (l.length ? l.map(function (x) {
+      var when = x.to && x.to !== x.from ? WS.dateShort(x.from) + ' to ' + WS.dateShort(x.to) : WS.dateShort(x.from);
+      return '<div class="mt-toff" data-mdoff="' + esc(x.id) + '"><b>' + esc(WS.offLabel ? WS.offLabel(x) : x.kind) + '</b><span class="muted sm">' + esc(when) + (x.note ? ', ' + esc(x.note) : '') + '</span>' +
+        '<span style="margin-left:auto;display:inline-flex;gap:6px">' + (x.self ? '' : '<button type="button" class="btn alt sm" data-mdoffch="' + esc(x.id) + '">Change</button>') + '<button type="button" class="btn alt sm" data-mdoffrm="' + esc(x.id) + '">Take off</button></span></div>';
+    }).join('') : '<div class="hint" style="margin-bottom:8px">None booked. <button type="button" class="lnk" id="mdOffAdd">+ Time off this day</button></div>');
+  }
+  function wireOff(f, date) {
+    var find = function (id) { return offOn(f, date).filter(function (x) { return x.id === id; })[0]; };
+    document.querySelectorAll('[data-mdoffch]').forEach(function (b) { b.onclick = function () { if (O.timeOff) O.timeOff(f.id, null, b.dataset.mdoffch); }; });
+    document.querySelectorAll('[data-mdoffrm]').forEach(function (b) {
+      b.onclick = function () {
+        var x = find(b.dataset.mdoffrm); if (!x || x.removed) return;
+        var when = x.to && x.to !== x.from ? WS.dateShort(x.from) + ' to ' + WS.dateShort(x.to) : WS.dateShort(x.from);
+        if (!window.confirm('Take ' + f.name.split(' ')[0] + '\'s ' + String(x.kind).toLowerCase() + ' (' + when + ') off?')) return;
+        if (x.self) (f.collegeLog || []).forEach(function (c) { if (c && c.date === date && !c.removed) c.removed = WS.nowStamp ? WS.nowStamp() : new Date().toISOString(); });
+        else x.removed = { at: WS.nowStamp(), by: who() };
+        logDay(f, date, 'Time off taken off in Mend a day: ' + (WS.offLabel ? WS.offLabel(x) : x.kind) + ', ' + when);
+        WS.save(); WS.toast('Taken off. ' + f.name.split(' ')[0] + ' is back on ' + (x.to && x.to !== x.from ? 'those days' : 'that day') + '.', 'ok');
+        WS.mendDay(f.id, date);
+      };
+    });
+    if ($('mdOffAdd')) $('mdOffAdd').onclick = function () { if (O.timeOff) O.timeOff(f.id, date); };
   }
   function rowHtml(p, i) {
   var K = KINDS();
@@ -174,12 +245,17 @@
     jobsToday.sort(function (x, y) { return String(x.c.start).localeCompare(String(y.c.start)); });
     var log = (f.timeEdits || []).filter(function (x) { return x.date === date; }).slice(-8).reverse();
     var st = e ? (e.st || []).map(function (p) { return { k: p.k, start: p.start, end: p.end, note: p.note || '', job: p.job || '', aj: p.aj, madeJob: p.madeJob }; }) : [];
+    var gp = gapsOf(e).map(function (g) { return { from: g.from, to: g.to, office: !!g.office, _ipad: !g.office, _was: { from: g.from, to: g.to } }; });
     O.modal('Mend a day',
       '<div class="mt-two"><label class="f"><span class="lb">Technician</span><select class="in" id="mdFit">' + F.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === f.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
       '<label class="f"><span class="lb">Day</span><input class="in" type="date" id="mdDate" value="' + esc(date) + '"></label></div>' +
+      offHtml(f, date) +
       (e ? '<h3 style="margin:6px 0 8px">The day clock</h3>' +
         '<div class="mt-two"><label class="f"><span class="lb">Clocked on (on site)</span><input class="in" type="time" id="mdOn" value="' + esc(hm(e.on)) + '"></label>' +
         '<label class="f"><span class="lb">Clocked off (blank if still on site)</span><input class="in" type="time" id="mdOff" value="' + esc(hm(e.off)) + '"></label></div>' +
+        '<div id="mdGaps">' + gp.map(gapHtml).join('') + '</div>' +
+        '<button type="button" class="btn alt sm" id="mdAddGap">+ Clocked off (not working)</button>' +
+        '<div class="muted sm" style="margin-top:4px">Time inside the day they were not working: clocked off and back in later, or hours with nothing clocked. Not paid.</div>' +
         '<h3 style="margin:10px 0 8px">Lunch, clinic and the rest</h3><div id="mdSt">' + st.map(row).join('') + '</div>' +
         '<button type="button" class="btn alt sm" id="mdAddSt">+ Add one</button>' +
         '<label class="inline" style="gap:8px;margin-top:12px;align-items:flex-start"><input type="checkbox" id="mdNoLunch"' + (e.noLunch === true ? ' checked' : '') + ' style="width:20px;height:20px">' +
@@ -205,7 +281,7 @@
         '<button type="button" class="btn alt sm" id="mdMove">Move the day</button></div>' : '') +
       (e ? '<div style="margin-top:14px"><button type="button" class="lnk" id="mdDelDay" style="color:var(--bad)">Remove this day (clocked on by mistake)</button></div>' : '') +
       (log.length ? '<h3 style="margin:14px 0 6px">Changes made in the office</h3><div class="mt-log">' + log.map(function (x) { return '<div><b>' + esc(x.by) + '</b> ' + esc(WS.whenUK(x.at)) + ': ' + esc(x.what) + '</div>'; }).join('') + '</div>' : ''),
-      e ? 'Save the day' : '', e ? function () { return saveDay(f, date, st); } : null, 'mt-modal');
+      e ? 'Save the day' : '', e ? function () { return saveDay(f, date, st, gp); } : null, 'mt-modal');
     var reopen = function () { WS.mendDay(f.id, date); };
     $('mdFit').onchange = function () { WS.mendDay(this.value, $('mdDate').value || date); };
     $('mdDate').onchange = function () { if (this.value) WS.mendDay(f.id, this.value); };
@@ -215,7 +291,7 @@
       st.push({ k: 'lunch', start: '', end: '', note: '' });
       $('mdSt').innerHTML = st.map(row).join(''); wireRows(st);
     };
-    wireRows(st);
+    wireRows(st); wireGaps(gp); wireOff(f, date);
     if ($('mdNew')) $('mdNew').onclick = function () {
       var on = stamp(date, $('mdNewOn').value), off = $('mdNewOff').value ? stamp(date, $('mdNewOff').value) : '';
       if (!on) { WS.toast('Put in the time they clocked on.', 'bad'); return; }
@@ -232,7 +308,7 @@
       var cur = WS.dayEntry(f, date); if (!cur) return;
       if (!confirm('Remove ' + f.name + '\'s day on ' + WS.dateShort(date) + '?\n' + dayText(cur) + '\n\nJob clock ons are not touched.')) return;
       f.dayLog = (f.dayLog || []).filter(function (x) { return x !== cur; });
-      forgetOff(f.id, date);
+      forgetOff(f.id, date); forgetGaps(f, date);
       logDay(f, date, 'Day removed in the office (was ' + dayText(cur) + ')');
       WS.save(); WS.toast('Day removed.', 'ok'); reopen();
     };
@@ -252,9 +328,9 @@
       b.onclick = function () { readRows(st); st.splice(+b.dataset.mtrm, 1); $('mdSt').innerHTML = st.map(function (p, i) { return rowHtml(p, i); }).join(''); wireRows(st); };
     });
   }
-  function saveDay(f, date, st) {
+  function saveDay(f, date, st, gp) {
     var e = WS.dayEntry(f, date); if (!e) return false;
-    readRows(st);
+    readRows(st); gp = gp || []; readGaps(gp);
     var K = KINDS(), why = $('mdWhy').value.trim();
     var on = stamp(date, $('mdOn').value), off = $('mdOff').value ? stamp(date, $('mdOff').value) : '';
     var now = Date.now() + 5 * 60000;
@@ -265,6 +341,28 @@
     var at = function (t) { var x = stamp(date, t); if (x && nd && ms(x) < ms(on)) x = stamp(nd, t); return x; };
     if (ms(on) > now || (off && ms(off) > now)) { WS.toast('That time is in the future.', 'bad'); return false; }
     if (off && ms(off) <= ms(on)) { WS.toast(offBefore(on, off), 'bad'); return false; }
+    /* clocked off (not working): inside the day, from before to, not in the future, never overlapping. A time not changed
+       keeps its seconds; a gap from the iPad that is not changed stays the iPad's (paid) */
+    var keepS = function (x, w) { return x && w && String(x).slice(0, 16) === String(w).slice(0, 16) ? w : x; };
+    // a day still running from an earlier date: a gap typed earlier than the clock on is the next morning
+    var atG = function (t) { var x = at(t); if (x && !off && date < WS.day(0) && ms(x) <= ms(on)) { var d = WS.parse(date); d.setDate(d.getDate() + 1); x = stamp(WS.iso(d), t); } return x; };
+    var away = [], dayTo = off || '';
+    for (var gi0 = 0; gi0 < gp.length; gi0++) {
+      var g0 = gp[gi0], w0 = g0._was || {};
+      if (!g0.from || !g0.to) { WS.toast('Clocked off (not working): put in from and back on.', 'bad'); return false; }
+      var ga = keepS(atG(g0.from), w0.from), gb = keepS(atG(g0.to), w0.to);
+      var same0 = !!g0._was && ga === w0.from && gb === w0.to;
+      if (same0) { var gs = { from: ga, to: gb }; if (g0.office) gs.office = true; gs._same = true; away.push(gs); continue; }   // as it was: not checked again
+      var gtx = 'Clocked off (not working) ' + hm(ga) + ' to ' + hm(gb);
+      if (ms(gb) <= ms(ga)) { WS.toast(gtx + ': back on has to be after ' + hm(ga) + '.', 'bad'); return false; }
+      if (ms(ga) <= ms(on) || (dayTo && ms(gb) >= ms(dayTo))) { WS.toast(gtx + ' has to be inside the day (on ' + hm(on) + ', off ' + (dayTo ? hm(dayTo) : 'still on site') + ').', 'bad'); return false; }
+      if (ms(gb) > Date.now() + 60000) { WS.toast(gtx + ': back on is in the future.', 'bad'); return false; }
+      var mine = g0.office || !g0._was || ga !== w0.from || gb !== w0.to;
+      var gq = { from: ga, to: gb }; if (mine) gq.office = true;
+      away.push(gq);
+    }
+    away.sort(function (a, b) { return String(a.from).localeCompare(String(b.from)); });
+    for (var gk = 1; gk < away.length; gk++) if (!(away[gk]._same && away[gk - 1]._same) && ms(away[gk].from) < ms(away[gk - 1].to)) { WS.toast('Clocked off (not working) ' + hm(away[gk - 1].from) + ' to ' + hm(away[gk - 1].to) + ' and ' + hm(away[gk].from) + ' to ' + hm(away[gk].to) + ' overlap.', 'bad'); return false; }
     var list = [], openN = 0;
     for (var i = 0; i < st.length; i++) {
       var p = st[i], s = p._typed ? at(p.start) : p.start, en = p._typed ? (p.end ? at(p.end) : '') : p.end;
@@ -301,16 +399,36 @@
       var pv = list[k - 1];
       if (!pv.end || ms(pv.end) > ms(list[k].start)) { WS.toast((K[pv.k] || pv.k) + ' and ' + (K[list[k].k] || list[k].k) + ' overlap.', 'bad'); return false; }
     }
+    // nothing clocked while not working (a status still going counts to now)
+    for (var gi = 0; gi < away.length; gi++) {
+      var g = away[gi]; if (!g.office) continue;   // the iPad's own gaps are left as they are
+      var inG = list.filter(function (q) { return ms(q.start) < ms(g.to) && (q.end ? ms(q.end) : Infinity) > ms(g.from); })[0];
+      if (inG) { WS.toast((K[inG.k] || inG.k) + ' ' + hm(inG.start) + ' to ' + (inG.end ? hm(inG.end) : 'now') + ' is while ' + f.name + ' was clocked off (not working, ' + hm(g.from) + ' to ' + hm(g.to) + '). Change one of them.', 'bad'); return false; }
+    }
+    away.forEach(function (g) { delete g._same; });
     var was = dayText(e), nl = !!($('mdNoLunch') && $('mdNoLunch').checked);
-    var after = { date: e.date, on: on, off: off, st: list, noLunch: nl };
+    var after = { date: e.date, on: on, off: off, st: list, noLunch: nl, away: away };
     if (dayText(after) === was) { WS.toast('Nothing changed.', ''); return false; }
+    var wasOff = e.off || '';
     e.on = on; e.off = off; e.st = list;
+    if (away.length || e.away) e.away = away;   // set, never removed (a removed field can come back through a merge)
+    var og = away.filter(function (g) { return g.office; });
+    if (og.length) noteGaps(f, date, { on: on, gaps: JSON.parse(JSON.stringify(og)), off: off, wasOff: wasOff, st: JSON.parse(JSON.stringify(list)) });
+    else forgetGaps(f, date);
     if (nl || e.noLunch != null) e.noLunch = nl;   // set, never removed (a removed field can come back through a merge)
     if (off) e.at = '';
     forgetOff(f.id, date);
     logDay(f, date, 'Day mended in the office: was ' + was + '; now ' + dayText(e) + (why ? '. Why: ' + why : ''));
     WS.save();
-    WS.toast('Day mended for ' + f.name + '.', 'ok');
+    /* pay is the day less lunch or the job clocks, whichever is more: a job clock through time marked not working still pays it */
+    var jw = [];
+    (WS.state.jobs || []).forEach(function (j) { (j.clockOns || []).forEach(function (c) {
+      if (c.fitterId !== f.id || !c.start) return;
+      var cs = ms(c.start), ce = c.end ? ms(c.end) : Date.now();
+      og.forEach(function (g) { if (!jw.length && cs < ms(g.to) && ce > ms(g.from)) jw.push(regOf(j) + ' (' + hm(c.start) + ' to ' + (c.end ? hm(c.end) : 'now') + ')'); });
+    }); });
+    if (jw.length) WS.toast('Day mended for ' + f.name + '. ' + jw[0] + ' is clocked on in the time marked not working, so it is still paid. Mend that job clock below.', 'warn');
+    else WS.toast('Day mended for ' + f.name + '.', 'ok');
     setTimeout(function () { WS.mendDay(f.id, date); }, 0);
     return false;
   }
@@ -329,6 +447,9 @@
       t.dayLog = (t.dayLog || []).concat([e]).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).slice(-62);
     }
     forgetOff(f.id, date); forgetOff(t.id, date);
+    var gn = f.officeGaps && typeof f.officeGaps === 'object' ? f.officeGaps[date] : null;
+    forgetGaps(f, date); forgetGaps(t, date);
+    if (e && gn) noteGaps(t, date, gn);   // the office's clocked off (not working) note goes with the day
     var jobsMoved = {};
     clocks.forEach(function (x) {
       x.c.fitterId = t.id;

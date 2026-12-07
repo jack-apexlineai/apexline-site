@@ -58,8 +58,10 @@
     out.on = e.on; out.off = e.off || '';
     out.onSite = Math.max(0, (end - ms(e.on)) / 3600000);
     out.span = out.onSite;   // first clock on to last clock off: what pay counts (audit 4 Dec, C6: away gaps cost a technician 1.95h)
+    out.notWorking = 0;   // the gaps the office marked Clocked off (not working) in Mend a day (7 Dec): not paid either
     out.open = !e.off && d < WS.day(0);   // a past day never clocked off: pay waits until it is mended (C11), not counted to 23:59
-    (e.away || []).forEach(function (g) { var a = ms(g.from), b = ms(g.to); if (b > a) out.onSite -= (b - a) / 3600000; });   // clocked off and back on: the gap is not on site
+    (e.away || []).forEach(function (g) { var a = ms(g.from), b = ms(g.to); if (b > a) { out.onSite -= (b - a) / 3600000; if (g.office) { out.span -= (b - a) / 3600000; out.notWorking += (b - a) / 3600000; } } });
+    out.span = Math.max(0, out.span);   // clocked off and back on: the gap is not on site
     out.onSite = Math.max(0, out.onSite);
     (e.st || []).forEach(function (p) {
       var a = ms(p.start), b = p.end ? ms(p.end) : end;
@@ -118,6 +120,51 @@
     });
     return hit;
   };
+  /* Clocked off (not working) marked in Mend a day (mendtimes.js, 7 Dec) leaves a note on the technician's record:
+     f.officeGaps[date] = { on, gaps, off, wasOff, st }. His iPad, out of signal at the time, can send its older copy of the day
+     back without them. Every device puts each missing gap back from the note, when nothing clocked on that copy falls in it.
+     A day clocked off at the start of a gap (off at 10, the office then put him back on in the evening) gets the office's
+     clock off back too. A day mended again changes or drops the note. The same devices as the office clock off. */
+  WS.officeGapsFix = function () {
+    var F = WS.state && WS.state.settings && WS.state.settings.fitters, hit = false;
+    if (!Array.isArray(F)) return false;
+    var me = window.NB && NB.kind === 'fitter' ? String((NB.me && NB.me.fitter_id) || '') : null;
+    var m16 = function (t) { return String(t || '').slice(0, 16); };
+    F.forEach(function (f) {
+      if (me !== null && (!f || f.id !== me)) return;
+      var oo = f && f.officeGaps; if (!oo || typeof oo !== 'object') return;
+      Object.keys(oo).forEach(function (d) {
+        var x = oo[d]; if (!x || !x.on || !Array.isArray(x.gaps) || !x.gaps.length) return;
+        var e = WS.dayEntry(f, d); if (!e || m16(e.on) !== m16(x.on)) return;
+        var have = (e.away || []).filter(function (g) { return g && g.from && g.to; });
+        var miss = x.gaps.filter(function (g) { return g && g.from && g.to && !have.some(function (h) { return m16(h.from) === m16(g.from) && m16(h.to) === m16(g.to); }); });
+        if (!miss.length) return;
+        var put = false, st = e.st || [];
+        var later = function (t) { return have.some(function (h) { return ms(h.to) > ms(t); }) || st.some(function (p) { return p && p.start && ms(p.start) >= ms(t); }); };
+        // the older copy clocked off where the office put a gap (and nothing after it): the office's clock off comes back too
+        if (e.off && x.off && ms(e.off) < ms(x.off) && !later(e.off) && miss.some(function (g) { return m16(g.from) === m16(e.off); })) {
+          var cut = e.off;
+          e.off = x.off; e.at = '';
+          e.st = st.concat((x.st || []).filter(function (p) { return p && p.start && ms(p.start) >= ms(cut); }).map(function (p) { return JSON.parse(JSON.stringify(p)); }))
+            .sort(function (p, q) { return String(p.start).localeCompare(String(q.start)); });
+          st = e.st; put = true;
+        }
+        var end = e.off ? ms(e.off) : Infinity, add = [];
+        miss.forEach(function (g) {
+          var a = ms(g.from), b = ms(g.to);
+          if (!(a > ms(e.on) && b < end)) return;
+          // a gap already there over the same time (his iPad's own clock off and on): it becomes the office's, not paid
+          var ov = have.concat(add).filter(function (h) { return ms(h.from) < b && ms(h.to) > a; });
+          if (ov.length) { ov.forEach(function (h) { if (!h.office) { h.office = true; put = true; } }); return; }
+          if (st.some(function (p) { return p && p.start && ms(p.start) < b && (p.end ? ms(p.end) : Infinity) > a; })) return;
+          add.push(JSON.parse(JSON.stringify(g)));
+        });
+        if (add.length) { e.away = have.concat(add).sort(function (p, q) { return String(p.from).localeCompare(String(q.from)); }); put = true; }
+        if (put) hit = true;
+      });
+    });
+    return hit;
+  };
   var offT = null, offFixing = false;
   function offFixSoon() {
     if (offFixing) return;
@@ -125,6 +172,7 @@
     offT = setTimeout(function () {
       offFixing = true;
       try { if (WS.officeOffFix()) { console.warn('office clock off put back'); WS.save(); } } catch (x) { console.error('officeOffFix', x); }
+      try { if (WS.officeGapsFix()) { console.warn('office not working time put back'); WS.save(); } } catch (x) { console.error('officeGapsFix', x); }
       offFixing = false;
     }, 400);
   }
