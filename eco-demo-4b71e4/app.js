@@ -855,6 +855,7 @@
   X.init({ ui: ui, V: V, A: A, $: $, av: av, toast: toast, modal: modal, drawer: drawer, closeLayer: closeLayer, stTag: stTag, wtnTag: wtnTag, margTag: margTag, chIcon: chIcon,
     render: render, go: go, layer: layer, hm: hm, sortedThreads: sortedThreads, openLead: openLead, openSup: openSup, openQuote: openQuote, VIEWS: VIEWS, openPhone: openPhone, selectThread: selectThread, openJob: openJob, wtnDoc: wtnDoc, needsYou: needsYou });
   render();
-  boot();
+  /* no splash here: x-boot.js shows the sign-in first, then that person's start-up. This one said "Ben" above the dark cover before anyone signed in */
+  try { sessionStorage.setItem('eco-boot', '1'); } catch (e) {}
   if (params.get('tour') === '1' && window.ECOP) setTimeout(window.ECOP.tour, 600);
 })();
