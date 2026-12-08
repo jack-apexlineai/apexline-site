@@ -35,6 +35,7 @@
     var jc0 = O.jobCard;
     if (jc0) O.jobCard = function (id) {
       var r = jc0.apply(this, arguments), j = WS.job(id);
+      try { oldMot(j); } catch (e) { console.warn('motsteps old', e); }
       if (j && WS.isMotJob && WS.isMotJob(j)) {
         var h = document.querySelector('.modal .mh h2'), n = WS.motStepOf(j), done = (j.motSteps || []).length;
         var fin = done >= 3 || (n === 3 && j.inspection && j.inspection.lockedAt);
@@ -44,6 +45,39 @@
         if (mb && WS.motTimesText && !document.getElementById('motTimes')) mb.insertAdjacentHTML('afterbegin', '<div class="note mot-times" id="motTimes"><div class="mot-big">' + (fin ? 'MOT: all 3 steps done' : 'MOT step ' + n + ' of 3: ' + esc(WS.MOT_STEPS[n - 1].name)) + '</div><b>MOT, one job card in three steps.</b> Time clocked on each: ' + esc(WS.motTimesText(j)) + '</div>');
       }
       return r;
+    };
+  }
+  /* An MOT booked before 8 Dec as MOT prep or MOT inspection (Lily 56392, JC16036): the MOT QC job can no longer be booked,
+     so the QC had nowhere to go. One tap makes it one MOT job: its sheet is that step, and the final checks before the MOT
+     (the old MOT QC sheet) open as step 3 on the same job when the step before is signed off. A signed off sheet counts
+     as done: the next step opens straight away. Not offered when an MOT QC job is already booked for the lorry. */
+  function who() { var u = WS.me && WS.me(); return (u && (u.first ? u.first + ' ' + (u.last || '') : u.name)) || 'Office'; }
+  function oldQcJob(j) { return WS.state.jobs.filter(function (x) { return x.id !== j.id && x.vehicleId === j.vehicleId && x.type === 'MOT QC' && !x.invoiceId && !/^(done|cancelled)$/.test(x.status || ''); })[0] || null; }
+  function oldMot(j) {
+    if (!j || (j.type !== 'MOT prep' && j.type !== 'MOT inspection') || j.invoiceId || /^(done|cancelled)$/.test(j.status || '') || document.getElementById('motOld')) return;
+    var mb = document.querySelector('.modal .mb'); if (!mb) return;
+    var qc = oldQcJob(j);
+    mb.insertAdjacentHTML('afterbegin', '<div class="note mot-times" id="motOld" style="border-left:5px solid var(--warn)"><div class="mot-big">Where is the MOT QC?</div>' +
+      (qc ? '<div style="font-size:16px;font-weight:700">The MOT QC for this lorry is its own job: ' + WS.esc(qc.no) + '.</div>'
+        : '<div style="font-size:16px;font-weight:700;margin-bottom:8px">An MOT is now one job in 3 steps. Make this one MOT job and the final checks (the MOT QC sheet) open on the technician\'s iPad as step 3, on this job.</div>' +
+          '<button type="button" class="btn" id="motOldGo" style="font-size:17px;font-weight:800">Make it one MOT job</button>') + '</div>');
+    var b = document.getElementById('motOldGo'); if (!b) return;
+    b.onclick = function () {
+      var jj = WS.job(j.id); if (!jj || (jj.type !== 'MOT prep' && jj.type !== 'MOT inspection')) return;
+      if (!confirm('Make ' + jj.no + ' one MOT job?\n\nThe MOT QC (final checks) is then step 3 on this job, on the technician\'s iPad.')) return;
+      var was = jj.type, i = jj.inspection, n = was === 'MOT prep' ? 1 : 2;
+      jj.type = 'MOT';
+      if (i && i.formId) n = WS.motStepOf(jj);
+      if (i && i.lockedAt && n < 3) {   // that step is signed off already: it is done, the next one opens
+        jj.motSteps = (jj.motSteps || []).filter(function (x) { return x.step !== n; }).concat([{ step: n, inspection: i }]);
+        delete jj.inspection; n++;
+        if (jj.status === 'qc') jj.status = 'in_progress';
+      }
+      jj.motStep = n;
+      WS.audit(jj, who(), 'Made one MOT job (was ' + was + '). Step ' + n + ' open: ' + WS.MOT_STEPS[n - 1].name);
+      WS.save();
+      WS.toast(jj.no + ' is one MOT job. Step ' + n + ' of 3: ' + WS.MOT_STEPS[n - 1].name + '.', 'ok');
+      O.jobCard(jj.id);
     };
   }
   /* the board, Live view and day planner: an MOT job card says which step it is on */
