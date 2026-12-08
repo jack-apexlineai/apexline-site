@@ -182,7 +182,7 @@ input.in[type=date]::-webkit-date-and-time-value,input.in[type=time]::-webkit-da
 .ax-h,.ax-r{display:grid;grid-template-columns:minmax(80px,30%) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
 .ax-h span{font-size:12px;color:var(--muted);font-weight:600}
 .ax-n{display:flex;flex-direction:column;gap:4px;min-width:0}
-.ax-n .ax-t{padding:5px 6px;font-size:12px;min-height:0}
+.ax-n .ax-t,.ax-n .ax-pu{padding:5px 6px;font-size:12px;min-height:0}
 .ax-s{display:flex;align-items:center;gap:4px;min-width:0}
 .ax-s .ax-in{padding:9px 4px;text-align:center;min-width:0;flex:1 1 0}
 .ax-sl{color:var(--muted);font-weight:700}
@@ -441,4 +441,9 @@ body.modal-open .upops, body:has(> .mask) .upops{display:none !important}
 .bd-fsteps{margin-top:14px}
 .bd-gps{padding:9px 11px;border-radius:10px;background:var(--soft);margin-bottom:10px;font-size:14px}
 .bd-tell{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.bd-gop{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--soft)}
+.bd-gop.on{background:var(--ok-l,var(--soft));border:1px solid var(--ok,var(--line))}
+.bd-gopf{margin:0 0 12px}.bd-gopon{display:inline-flex;align-items:center;gap:7px;font-weight:650;cursor:pointer}
+.bd-gopin{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}.bd-gopin label{display:inline-flex;align-items:center;gap:5px;font-size:13px}
+.bd-gop .in{width:110px;padding:6px 8px;min-height:0}
 .bd-rec button{min-width:90px}
