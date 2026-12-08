@@ -109,7 +109,7 @@
       var looks = [];
       moves.forEach(function (x) { if (x.st === 0) looks.push({ ic: 'clock', t: x.j.id + ' waiting on ' + CS.sup(x.j.sup).name + ' to confirm', s: x.m.what + ' today, ' + X2.eta(x.j) + ', ' + CS.cust(x.j.cust).name, id: x.j.id, b: 'Chase' }); });
       os.filter(function (x) { return x.due; }).forEach(function (x) { looks.push({ ic: 'skip', t: CS.jobDesc(x.j) + ' past its hire, day ' + x.on + ' of ' + x.period, s: CS.cust(x.j.cust).name + ', ' + CS.jobSite(x.j).pc + '. Collection not booked', id: x.j.id, b: 'Book it' }); });
-      CS.S.jobs.filter(function (j) { return j.wtn === 'missing' && (!TY || window.ECOROLES.jobMine(j)); }).forEach(function (j) { looks.push({ ic: 'certificate', t: 'Transfer note not back for ' + j.id, s: CS.sup(j.sup).name + ', ' + CS.jobDesc(j), id: j.id, b: 'Chase' }); });
+      (function () { var M = window.ECOTEAM && window.ECOTEAM.missing ? window.ECOTEAM.missing() : [], g = {}; M.forEach(function (m) { (g[m[1]] = g[m[1]] || []).push(m[0]); }); Object.keys(g).forEach(function (k) { looks.push({ ic: 'certificate', t: g[k].length + ' transfer note' + (g[k].length === 1 ? '' : 's') + ' not back from ' + CS.sup(k).name, s: 'After 7 days: ' + g[k].join(', '), go: 'paperwork', b: 'Chase' }); }); })();
       if (!TY) CS.S.invoices.filter(function (i) { return i.status !== 'paid' && i.due < -14; }).forEach(function (i) { looks.push({ ic: 'pound', t: i.id + ' is ' + (-i.due) + ' days late', s: CS.cust(i.cust).name + ', ' + money(i.amount), inv: i.id, b: 'Credit' }); });
       var marg = moves.filter(function (x) { return x.m.what === 'Delivery'; }).reduce(function (a, x) { return a + (x.j.sell - x.j.cost); }, 0);
       return { moves: moves, os: os, osB: osB, looks: looks, marg: marg, hr: hr,
@@ -128,9 +128,9 @@
       }).join('');
       var looks = D.looks.length ? D.looks.map(function (l) {
         return '<div class="eb-look">' + ic(l.ic) + '<span><b>' + h(l.t) + '</b><small>' + h(l.s) + '</small></span>' +
-          (l.inv ? '<button class="btn sm" data-act="go" data-v="credit">' + l.b + '</button>' : '<button class="btn sm" data-act="openJob" data-id="' + h(l.id) + '">' + l.b + '</button>') + '</div>';
+          (l.go ? '<button class="btn sm" data-act="go" data-v="' + l.go + '">' + l.b + '</button>' : l.inv ? '<button class="btn sm" data-act="go" data-v="credit">' + l.b + '</button>' : '<button class="btn sm" data-act="openJob" data-id="' + h(l.id) + '">' + l.b + '</button>') + '</div>';
       }).join('') : '<div class="empty">' + ic('circle-check') + 'Nothing needs a look.</div>';
-      return FL + '<div class="eb-kpis">' + k(N.all, 'Jobs today', N.done + ' done · ' + N.way + ' on the way') + k(N.wait, 'Waiting on a partner', N.wait ? 'chase is written' : 'all confirmed', N.wait ? 'warn' : '') +
+      return FL + '<div class="eb-kpis">' + k(N.all, 'Jobs today', 'deliveries, swaps and collections · ' + N.done + ' done · ' + N.way + ' on the way') + k(N.wait, 'Waiting on a partner', N.wait ? 'chase is written' : 'all confirmed', N.wait ? 'warn' : '') +
         k(N.skips, 'Skips and units out', N.due ? N.due + ' past their hire' : 'none overdue', N.due ? 'bad' : '') + k(N.parts, 'Partners working today', 'across the country') + k(money(D.marg), 'Margin on today\'s deliveries', 'cost and price on every job', 'hero') + '</div>' +
         '<div class="eb-grid"><section class="card eb-mapc"><div class="eb-mh"><h2>' + ic('map-pin') + 'Today, across the country</h2><span class="eb-leg"><i style="background:' + COL[0] + '"></i>Waiting on partner<i style="background:' + COL[1] + '"></i>Confirmed<i style="background:' + COL[2] + '"></i>On the way<i style="background:' + COL[3] + '"></i>Done<i class="sq"></i>Skip out</span></div>' +
         '<div id="ecoMap" class="eb-map" role="img" aria-label="Map of today\'s jobs and skips on site"></div><small class="eb-note">Pins are the sites. Status comes from the partner: their WhatsApp, email or their driver\'s tap on a link. Live lorry positions need the partner\'s tracker feed.</small></section>' +

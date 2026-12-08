@@ -27,8 +27,8 @@
 
     function drafts(o, reason) {
       var c = CS.cust(o.cust), su = CS.sup(o.sup), s = CS.jobSite(o.src === 'j' ? o.job : o), when = dayLong(o.off).replace(/^\w+ /, function (w) { return w; });
-      var supTxt = 'Hi ' + (su.contact || 'there') + ', please cancel ' + o.id + ', ' + desc(o).toLowerCase() + ' at ' + s.name + ', ' + s.pc + ' on ' + when + '. Sorry for the change. Thanks, ' + CS.sig() + ' (Eco-Cycle)';
-      var custTxt = 'Hi ' + (c.first || c.contact || 'there') + ',\n\n' + (reason === 'Customer cancelled' ? 'As asked, I have cancelled ' : 'I have cancelled ') + o.id + ', ' + desc(o).toLowerCase() + ' at ' + s.name + ' on ' + when + '.' + (reason === 'Supplier cannot do it' ? ' I am sorry about this. If you still need it, reply and I will find another supplier for you.' : '') + '\n\nCheers, ' + CS.sig() + '\nEco-Cycle Waste Management';
+      var supTxt = 'Hi ' + (su.contact || 'there') + ', please cancel ' + o.id + ', ' + CS.lcDesc(desc(o)) + ' at ' + s.name + ', ' + s.pc + ' on ' + when + '. Sorry for the change. Thanks, ' + CS.sig() + ' (Eco-Cycle)';
+      var custTxt = 'Hi ' + (c.first || c.contact || 'there') + ',\n\n' + (reason === 'Customer cancelled' ? 'As asked, I have cancelled ' : 'I have cancelled ') + o.id + ', ' + CS.lcDesc(desc(o)) + ' at ' + s.name + ' on ' + when + '.' + (reason === 'Supplier cannot do it' ? ' I am sorry about this. If you still need it, reply and I will find another supplier for you.' : '') + '\n\nCheers, ' + CS.sig() + '\nEco-Cycle Waste Management';
       return { sup: supTxt, cust: custTxt, su: su, c: c };
     }
 

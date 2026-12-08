@@ -298,6 +298,7 @@
     var F = [['all', 'All', js.length], ['site', 'On site', js.filter(onSite).length], ['coming', 'Coming up', js.filter(coming).length], ['past', 'Past', js.filter(past).length]];
     if (!F.some(function (f) { return f[0] === ordF && f[2]; })) ordF = 'all';
     var list = js.filter(function (j) { return ordF === 'all' || (ordF === 'site' && onSite(j)) || (ordF === 'coming' && coming(j)) || (ordF === 'past' && past(j)); });
+    if (ordF === 'all') { var rk = function (j) { return coming(j) ? 2 : onSite(j) ? 1 : 0; }; list.sort(function (a, b) { return rk(a) - rk(b) || byNew(a, b); }); }
     return '<div class="cp-h"><div class="bd"><h1>Your orders</h1><p>Everything booked with Eco-Cycle, live and past. Tap one to see the order.</p></div></div>' +
       (w ? '<div class="cp-sec">' + ic('clock') + 'Waiting for Eco-Cycle to confirm</div><div class="cp-card cp-wait">' + w + '</div>' : '') +
       '<div class="cp-seg">' + F.filter(function (f) { return f[0] === 'all' || f[2]; }).map(function (f) { return '<button data-act="ordF" data-f="' + f[0] + '" class="' + (ordF === f[0] ? 'on' : '') + '">' + f[1] + ' ' + f[2] + '</button>'; }).join('') + '</div>' +
@@ -357,15 +358,18 @@
   function docOrders() { return jobs().filter(function (j) { return !coming(j); }).sort(byNew); }
   function invFor(j) { return S.invoices.filter(function (i) { return i.cust === cid && (i.jobs || []).indexOf(j.id) >= 0; })[0] || null; }
   function hasWaste(j) { return !!(CS.svc(j.svc) || {}).waste; }
+  function mset() { var m = {}; try { var T = (window.parent && window.parent !== window && window.parent.ECOTEAM) || window.ECOTEAM; if (T && T.missingAll) T.missingAll().forEach(function (x) { m[x[0]] = 1; }); } catch (e) {} return m; }
+  function wtnOn(j) { if (j.wtn === 'received') return true; if (j.wtn === 'missing' || j.wtn === 'chased' || j.status === 'cancelled') return false; return hasWaste(j) && past(j) && !onSite(j) && !coming(j) && !mset()[j.id]; }
   function wtnWhy(j) {
     if (!hasWaste(j)) return 'No waste taken away, so no note is needed';
-    if (j.wtn === 'received') return 'On file';
+    if (wtnOn(j)) return 'On file';
+    if (mset()[j.id]) return 'Not back from the carrier yet. Eco-Cycle is chasing it';
     if (j.wtn === 'missing' || j.wtn === 'chased') return 'Not back from the carrier yet. Eco-Cycle is chasing it';
     return j.status === 'done' || j.status === 'collection' ? 'Not back from the carrier yet' : 'Issued once the waste is taken away';
   }
   function ordHay(j) { var s = CS.jobSite(j); return [j.id, CS.jobDesc(j), s.name, s.pc, dNum(j.day), dLong(j.day)].join(' '); }
   function ordCard(j) {
-    var inv = invFor(j), w = j.wtn === 'received';
+    var inv = invFor(j), w = wtnOn(j);
     return '<button class="cp-oc" data-act="ordDocs" data-id="' + h(j.id) + '" aria-label="Documents for order ' + h(j.id) + '">' +
       '<span class="cp-oc-top"><span class="rico">' + ic(CS.svc(j.svc).icon || 'truck') + '</span><span class="bd"><b>' + h(CS.jobDesc(j)) + '</b><small class="num">' + h(j.id) + '</small></span>' + ic('chevron-right', 'go') + '</span>' +
       '<span class="cp-oc-meta"><span>' + ic('map-pin') + h(siteLine(j)) + '</span><span>' + ic('calendar') + 'Delivered ' + dNum(j.day) + '</span></span>' +
@@ -403,7 +407,7 @@
   /* the order's own sheet: what it was, then its documents */
   function ordSheet(id) {
     var j = (CS.job(id) || PASTJ[id]); if (!j || j.cust !== cid) return;
-    var inv = invFor(j), w = j.wtn === 'received', s = CS.jobSite(j);
+    var inv = invFor(j), w = wtnOn(j), s = CS.jobSite(j);
     function act(on, a, icon, t, sub) {
       return on ? '<button class="cp-oact" data-act="' + a + '" data-id="' + h(j.id) + '"><span class="rico">' + ic(icon) + '</span><span class="bd"><b>' + t + '</b><small>' + sub + '</small></span>' + ic('chevron-right', 'go') + '</button>'
         : '<div class="cp-oact off" aria-disabled="true"><span class="rico">' + ic(icon) + '</span><span class="bd"><b>' + t + '</b><small>' + sub + '</small></span></div>';
@@ -586,7 +590,7 @@
   function request(kind, jid) {
     var j = CS.job(jid), s = CS.jobSite(j), ex = kind === 'exchange';
     asked[jid] = ex ? 'Swap' : 'Collection';
-    CS.incoming({ party: { type: 'customer', id: cid }, ch: 'portal', subject: 'Customer link request', text: (ex ? 'Swap' : 'Collection') + ' requested for the ' + CS.jobDesc(j).toLowerCase() + ' at ' + s.name + ' (' + j.id + '), tomorrow if possible.', scn: { kind: kind, job: jid, day: 1 } });
+    CS.incoming({ party: { type: 'customer', id: cid }, ch: 'portal', subject: 'Customer link request', text: (ex ? 'Swap' : 'Collection') + ' requested for the ' + CS.lcDesc(CS.jobDesc(j)) + ' at ' + s.name + ' (' + j.id + '), tomorrow if possible.', scn: { kind: kind, job: jid, day: 1 } });
     CS.commit('portal');
     toast((ex ? 'Swap' : 'Collection') + ' request created. We\'ll confirm when it\'s done.', 'circle-check');
   }

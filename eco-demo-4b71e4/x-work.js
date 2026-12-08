@@ -83,7 +83,7 @@
   /* the text the customer would get. A draft only: the text message service is an optional add-on and nothing is sent here. */
   function moveOf(j) { return j.exDay === 0 ? 'Exchange' : j.colDay === 0 ? 'Collection' : 'Delivery'; }
   function textFor(j) {
-    var ct = X.contact(j), s = CS.jobSite(j), what = moveOf(j), desc = CS.jobDesc(j).toLowerCase(), win = X.eta(j), place = (s.name && s.name !== s.pc ? s.name + ', ' : '') + s.pc;
+    var ct = X.contact(j), s = CS.jobSite(j), what = moveOf(j), desc = CS.lcDesc(CS.jobDesc(j)), win = X.eta(j), place = (s.name && s.name !== s.pc ? s.name + ', ' : '') + s.pc;
     var doing = what === 'Collection' ? 'on the way to collect the ' + desc + ' from ' + place : what === 'Exchange' ? 'on the way to swap the ' + desc + ' at ' + place : 'on the way to ' + place + ' with your ' + desc;
     return 'Hi ' + X.first(ct.name || 'there') + ', your driver is ' + doing + '.' + (/\d\s*to\s*\d/.test(win) ? ' They should be with you between ' + win.replace(/\s*to\s*/, ' and ') + '.' : '') + ' Any problems, call us on ' + PHONE + '. Ref ' + j.id + '. Eco-Cycle Waste Management';
   }
@@ -137,7 +137,7 @@
       '<span class="sp"></span><button class="btn pri" data-act="newOrder">' + ic('plus') + 'New order</button></div>' +
       (BACKL[d.from] ? '<button class="btn xwback" id="diaBack" data-act="diaBack">' + ic('chevron-left') + BACKL[d.from] + '</button>' : '') +
       '<div class="card xwday"><div class="xwdnav"><button class="iconbtn" data-act="diaNav" data-v="-1" aria-label="Previous day" title="Previous day">' + ic('chevron-left') + '</button>' +
-      '<div class="xwdate"><b id="diaLabel">' + dLong(d.off) + '</b><small>' + relName(d.off) + ' · ' + (l.length ? plural(l.length, 'order') + ' · ' + money(rev) + ' sales · ' + money(gp) + ' gross profit' : 'no orders') + '</small></div>' +
+      '<div class="xwdate"><b id="diaLabel">' + dLong(d.off) + '</b><small>' + relName(d.off) + ' · ' + (l.length ? plural(l.length, 'order') + ' for the day · ' + money(rev) + ' sales · ' + money(gp) + ' gross profit' : 'no orders') + '</small></div>' +
       '<button class="iconbtn" data-act="diaNav" data-v="1" aria-label="Next day" title="Next day">' + ic('chevron-right') + '</button></div>' +
       '<div class="xwquick">' + quick(-1, 'diaRel', 'Yesterday') + quick(0, 'diaToday', 'Today') + quick(1, 'diaRel', 'Tomorrow') + '</div></div>' +
       (l.length ? '<div class="card"><div class="tw"><table class="t xwsheet" id="diaDayList"><thead><tr><th>Time</th><th>Order</th><th>Customer</th><th class="hide-sm">Site</th><th class="hide-md">Service</th><th class="hide-md">Supplier</th><th class="hide-sm">Status</th><th class="r">Price</th></tr></thead><tbody>' +

@@ -411,24 +411,35 @@
       if (!CS.S.seedJobs) {
         CS.S.seedJobs = CS.S.jobs.map(function (j) { return j.id; });
         var wd = (CS.S.settings || {}).wtnDays || 3;
-        if (!CS.S.jobs.some(function (j) { return (j.wtn === 'missing' || j.wtn === 'chased') && j.day <= -wd && jobMine(j); })) {   /* Tyler's Chasing shows one transfer note not back (Jack, 7 Dec) */
-          var wj = CS.S.jobs.filter(function (j) { return jobMine(j) && /skip|grab/.test(j.svc) && j.day <= -wd && j.day >= -12 && j.wtn !== 'missing'; }).pop(); if (wj) wj.wtn = 'missing';
-        }
         CS.save();
       }
       return CS.S.seedJobs;
     }
     seedJobs();
+    /* the transfer notes not back after 7 days: the same list as Duty of care, everywhere */
+    function dcWtn() {
+      var T = window.ECOTEAM; if (!T || !T.missing) return [];
+      var ch = CS.S.wtnCh || {};
+      return T.missing().map(function (m) { var o = (window.ECOV3 && window.ECOV3.all().filter(function (x) { return x.id === m[0]; })[0]) || {}; return Object.assign({}, o, { id: m[0], sup: m[1], day: o.off, wtn: ch[m[0]] ? 'chased' : 'missing', dc: 1 }); });
+    }
+    var cw0 = A.chaseWtn, caw0 = A.chaseAllWtn;
+    function chaseDc(id) { var o = dcWtn().filter(function (x) { return x.id === id; })[0]; if (!o) return false; CS.S.wtnCh = CS.S.wtnCh || {}; CS.S.wtnCh[id] = Date.now(); CS.feed('Transfer note chased with ' + ((CS.sup(o.sup) || {}).name || 'the partner') + ' for ' + id, 'certificate'); return true; }
+    A.chaseWtn = function (el) { if (CS.job(el.dataset.id)) return cw0.apply(this, arguments); if (chaseDc(el.dataset.id)) { CS.commit(); toast('Transfer note chased for ' + el.dataset.id, 'certificate'); UI.render(); } };
+    A.chaseAllWtn = function () { var l = CS.chaseLists().wtn, n = 0; l.forEach(function (j) { if (CS.job(j.id)) CS.chaseWtn(j.id); else chaseDc(j.id); n++; }); CS.commit(); toast(n + ' transfer note' + (n === 1 ? '' : 's') + ' chased', 'certificate'); UI.render(); };
+    window.ECODCW = dcWtn;
+    function syncMonth() { try { var f = window.ECOV3 && window.ECOV3.forecast && window.ECOV3.forecast(), lm = CS.S.months[CS.S.months.length - 1]; if (f && f.cur && f.cur.s && lm && lm.mtd) { lm.rev = Math.round(f.cur.s.rev); lm.margin = Math.round(f.cur.s.margin); } } catch (e) {} }
+    var rn0 = UI.render; UI.render = function () { syncMonth(); return rn0.apply(this, arguments); };
+    syncMonth();
     var ch0 = CS.chaseLists;
     CS.chaseLists = function () {
       var L = ch0.apply(this, arguments), r = me();
       if (r === 'tyler') {   /* Tyler's Chasing (Jack, 7 Dec): his quotes with no answer, the job he just booked (about 45 minutes waiting), one transfer note, one skip past its hire. Nothing else */
         var seed = seedJobs();
         L.sup = L.sup.filter(function (x) { return seed.indexOf(x.j.id) < 0; }).map(function (x) { var j = x.j; if (!j.tyAged) { j.tyAged = 1; j.bookedAt = (j.bookedAt || Date.now()) - 44 * 60000; CS.save(); } x.mins = Math.round((Date.now() - j.bookedAt) / 60000); return x; });
-        L.wtn = L.wtn.filter(jobMine).slice(0, 1); L.pay = []; L.quotes = L.quotes.filter(quoteMine).slice(0, 2);
+        L.wtn = dcWtn(); L.pay = []; L.quotes = L.quotes.filter(quoteMine).slice(0, 2);
         L.nudge = L.nudge.filter(function (x) { return x.kind === 'long' && jobMine(x.j); }).slice(0, 1);
       }
-      else if (r === 'ben') { L.sup = L.sup.filter(function (x) { return bookedByBen(x.j); }); L.wtn = L.wtn.filter(bookedByBen); L.pay = []; L.quotes = L.quotes.filter(function (q) { return q.owner === 'ben'; }); L.nudge = []; }
+      else if (r === 'ben') { L.sup = L.sup.filter(function (x) { return bookedByBen(x.j); }); L.wtn = dcWtn(); L.pay = []; L.quotes = L.quotes.filter(function (q) { return q.owner === 'ben'; }); L.nudge = []; }
       else if (r === 'nicola') { L.sup = []; L.wtn = []; L.quotes = []; L.nudge = []; }
       L.total = L.sup.length + L.wtn.length + L.pay.length + L.quotes.length + L.nudge.length;
       return L;
@@ -611,7 +622,7 @@
       });
       var L = Object.keys(rows).map(function (x) { return rows[x]; }).sort(function (a, b) { return b.gp - a.gp; }), mx = Math.max.apply(null, L.map(function (r) { return r.gp; }).concat([1])), tot = L.reduce(function (a, r) { return a + r.gp; }, 0);
       var nm = function (r) { return k === 'cust' ? (CS.cust(r.k) || {}).name : k === 'sup' ? (CS.sup(r.k) || {}).name : k === 'svc' ? (r.k === 'roro' ? 'RoRo' : (CS.svc(r.k) || {}).name || r.k) : r.k + ' yard'; };
-      var act = function (r) { return k === 'cust' ? ' data-act="openCust" data-id="' + r.k + '"' : k === 'sup' ? ' data-act="openSup" data-id="' + r.k + '"' : ''; };
+      var act = function (r) { return k === 'cust' ? ' data-act="openCust" data-id="' + r.k + '"' : k === 'sup' ? ' data-act="openSup" data-id="' + r.k + '"' : ' data-act="rlDDOpen" data-k="' + k + '" data-id="' + r.k + '"'; };
       return '<section class="card rl-dd" id="rlDD"><div class="hd"><h2>' + ic('trending-up') + 'Where the profit comes from</h2><div class="seg">' + [[7, '7 days'], [30, '30 days'], [90, '90 days']].map(function (x) { return '<button data-act="rlDDd" data-v="' + x[0] + '" class="' + (days === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
         '<div class="rl-ddt"><div class="seg">' + DD.map(function (x) { return '<button data-act="rlDD" data-v="' + x[0] + '" class="' + (k === x[0] ? 'on' : '') + '">By ' + x[1].toLowerCase() + '</button>'; }).join('') + '</div><small class="muted">Gross profit, last ' + days + ' days, biggest first</small></div>' +
         '<div class="rl-tw"><table class="rl-t"><thead><tr><th>' + DD.filter(function (x) { return x[0] === k; })[0][1] + '</th><th class="r">Orders</th><th class="r">Revenue</th><th class="r">Gross profit</th><th class="r">GP %</th><th class="rl-barh">Share of profit</th></tr></thead><tbody>' +
@@ -619,6 +630,27 @@
         '</tbody></table></div>' + (L.length > 12 ? '<small class="muted rl-foot">And ' + (L.length - 12) + ' more.</small>' : '') + '</section>';
     }
     A.rlDD = function (el) { ui.rlDD = el.dataset.v; UI.render(); };
+    A.rlDDOpen = function (el) {
+      var k = el.dataset.k, id = el.dataset.id, days = ui.rlDDd || 30, by = { c: {}, s: {} }, T = { n: 0, rev: 0, gp: 0 };
+      V3.all().forEach(function (o) {
+        if (o.off > 0 || o.off <= -days) return;
+        var key = k === 'svc' ? (o.svc === 'skip' && o.size >= 20 ? 'roro' : o.svc) : (o.svc === 'skip' ? String(o.size) : null);
+        if (key !== String(id)) return;
+        T.n++; T.rev += o.sell; T.gp += o.sell - o.cost;
+        [['c', o.cust], ['s', o.sup]].forEach(function (x) { var r = by[x[0]][x[1]] = by[x[0]][x[1]] || { k: x[1], n: 0, rev: 0, gp: 0 }; r.n++; r.rev += o.sell; r.gp += o.sell - o.cost; });
+      });
+      var nm = k === 'svc' ? (id === 'roro' ? 'RoRo' : (CS.svc(id) || {}).name || id) : id + ' yard skips';
+      var gbp = function (v) { return '£' + Math.round(v).toLocaleString('en-GB'); };
+      var tbl = function (o, kind) {
+        var L = Object.keys(o).map(function (x) { return o[x]; }).sort(function (a, b) { return b.gp - a.gp; }).slice(0, 6);
+        return '<table class="rl-t"><thead><tr><th>' + (kind === 'c' ? 'Customer' : 'Partner') + '</th><th class="r">Orders</th><th class="r">Revenue</th><th class="r">Gross profit</th></tr></thead><tbody>' +
+          L.map(function (r) { var nm2 = kind === 'c' ? (CS.cust(r.k) || {}).name : (CS.sup(r.k) || {}).name; return '<tr class="rl-click" data-act="' + (kind === 'c' ? 'openCust' : 'openSup') + '" data-id="' + h(r.k) + '"><td><b>' + h(nm2 || r.k) + '</b></td><td class="r">' + r.n + '</td><td class="r">' + gbp(r.rev) + '</td><td class="r"><b>' + gbp(r.gp) + '</b></td></tr>'; }).join('') + '</tbody></table>';
+      };
+      document.getElementById('layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal wide" role="dialog" aria-label="' + h(nm) + '"><div class="mhd"><h2>' + ic('trending-up') + h(nm) + ', last ' + days + ' days</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div><div class="mbd">' +
+        '<div class="grid g3 kpis" style="margin-bottom:14px"><div class="card kpi"><small>Orders</small><b>' + T.n.toLocaleString('en-GB') + '</b></div><div class="card kpi"><small>Revenue</small><b>' + gbp(T.rev) + '</b></div><div class="card kpi"><small>Gross profit</small><b>' + gbp(T.gp) + '</b><span class="d">' + (T.rev ? Math.round(T.gp / T.rev * 100) : 0) + '% GP</span></div></div>' +
+        '<h3 style="margin:6px 0 8px;font-size:14px">Who buys it</h3><div class="rl-tw">' + tbl(by.c, 'c') + '</div>' +
+        '<h3 style="margin:16px 0 8px;font-size:14px">Who does the work</h3><div class="rl-tw">' + tbl(by.s, 's') + '</div></div></div>';
+    };
     A.rlDDd = function (el) { ui.rlDDd = +el.dataset.v; UI.render(); };
     var tr0 = UI.V.trends;
     if (tr0) UI.V.trends = function () { return drill() + tr0.apply(this, arguments); };

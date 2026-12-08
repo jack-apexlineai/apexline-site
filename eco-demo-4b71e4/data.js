@@ -119,7 +119,7 @@
         sites: [{ name: n + ' ' + ['yard', 'depot', 'site', 'plots'][i % 4] + ', ' + pc.split(' ')[0], pc: pc }] });
     }
     /* one account with a short name people type (run-through 7 Dec, item 6) */
-    CUSTOMERS.forEach(function (c) { if (c.id === 'c21') { c.name = 'MDA Construction Services'; c.email = c.first.toLowerCase() + '@mdaconstruction.co.uk'; c.sites[0].name = 'MDA yard, ' + c.sites[0].pc.split(' ')[0]; } });
+    CUSTOMERS.forEach(function (c) { if (c.id === 'c21') { c.name = 'MDA Construction Services'; c.email = c.first.toLowerCase() + '@mdaconstruction.co.uk'; c.sites[0] = { name: 'MDA yard, Warrington', pc: 'WA4 2PQ' }; } });
   })();
 
   function job(id, cust, site, svc, size, qty, sup, cost, sell, status, day, wtn, extra) {
@@ -138,9 +138,9 @@
     job('ECO-29034', 'c6', 1, 'welfare', null, 1, 's4', 905, 1210, 'onhire', -10, null, { weeks: 5 }),
     job('ECO-29035', 'c6', 0, 'grab', null, 1, 's2', 320, 390, 'done', -5, 'received'),
     job('ECO-29036', 'c5', 0, 'skip', 8, 1, 's7', 320, 425, 'done', -6, 'received', { t: 4.1, permit: true }),
-    job('ECO-29037', 'c3', 0, 'skip', 20, 1, 's13', 268, 335, 'onhire', -4, 'missing'),
+    job('ECO-29037', 'c3', 0, 'skip', 20, 1, 's13', 268, 335, 'onhire', -4, 'received'),
     job('ECO-29038', 'c4', 0, 'skip', 6, 1, 's1', 180, 240, 'collection', -2, 'received', { colDay: 1 }),
-    job('ECO-29039', 'c2', 0, 'skip', 8, 1, 's3', 210, 280, 'onhire', -6, 'missing'),
+    job('ECO-29039', 'c2', 0, 'skip', 8, 1, 's3', 210, 280, 'onhire', -6, 'received'),
     job('ECO-29040', 'c7', 0, 'toilet', null, 2, 's4', 309, 432, 'onhire', -14, null, { weeks: 6 }),
     job('ECO-29041', 'c1', 0, 'skip', 8, 1, 's1', 205, 275, 'onhire', -5, 'received'),
     job('ECO-29042', 'c8', 0, 'skip', 8, 1, 's9', 255, 340, 'confirmed', 1, 'pending'),

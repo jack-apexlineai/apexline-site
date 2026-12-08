@@ -244,7 +244,7 @@
     function pickCust(id, site) {
       var c = CS.cust(id), H = history(id); Q.cust = id; Q.hits = []; Q.hi = 0; Q.hist = H; Q.sup = null; Q.drop = false; Q.qsell = null; Q.qcost = null; Q.mode = Q.kind === 'quote' ? 'quote' : 'book';
       Q.contact = 'same'; Q.cname = ''; Q.cphone = ''; Q.pay = payOf(c); Q.name = ''; Q.phone = '';
-      if (H.last) { Q.item = withMat(jobItem(H.last)); Q.site = H.last.site != null && c.sites[H.last.site] ? H.last.site : site; Q.time = H.last.eta || 'Any time'; Q.repeat = true; }
+      if (H.last) { Q.item = withMat(jobItem(H.last)); Q.site = H.last.site != null && c.sites[H.last.site] ? H.last.site : site; Q.time = H.last.eta || 'Any time'; Q.repeat = !c.stop; }
       else if (H.usual.length) { Q.item = H.usual[0].it; Q.site = site; Q.repeat = false; }
       else { Q.item = null; Q.site = site; Q.repeat = false; }
       if (site && c.sites[site]) Q.site = site;
@@ -297,7 +297,7 @@
       if (Q.quote) {
         var qq = CS.quote(Q.quote);
         top = '<div class="note qo-fromq">' + ic('file-text') + '<span><b>From quote ' + h(Q.quote) + (Q.qsell != null ? ', ' + money(Q.qsell) + ' as quoted.' : '.') + '</b> Everything from the quote is filled in. Check the day and press Place order.' + (qq && Q.qsell == null ? ' The price has changed from the quote (' + money(qq.sell) + ') because the job changed.' : '') + '</span></div>';
-      } else if (c && last) {
+      } else if (c && last && !c.stop) {
         var ls = CS.jobSite(last), on = Q.repeat;
         top = '<button type="button" class="qo-rep' + (on ? ' on' : '') + '" data-act="qoRepeat">' + ic('refresh') + '<span><small>Repeat last order for ' + h(c.name) + '</small><b>' + h(itemTxt(withMat(jobItem(last)))) + '</b><em>' + h(ls.name) + ', ' + h(ls.pc) + ' · last one ' + (last.day > 0 ? 'booked for ' : '') + h(/^(Today|Tomorrow)$/.test(CS.fmtDay(last.day)) ? CS.fmtDay(last.day).toLowerCase() : CS.fmtDay(last.day)) + ' with ' + h((CS.sup(last.sup) || {}).name || '') + '</em></span>' + (on ? '<kbd>Enter places it</kbd>' : '') + '</button>';
       }

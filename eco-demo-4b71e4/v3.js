@@ -463,7 +463,7 @@
     var best = r[0].sup.id;
     if (f.sort === 'price') r.sort(function (a, b) { return a.cost - b.cost; });
     if (f.sort === 'reliable') r.sort(function (a, b) { return b.c.score - a.c.score; });
-    return '<p class="dsum"><b>' + plural(r.length, 'supplier') + '</b> cover' + (r.length === 1 ? 's' : '') + ' ' + h(CS.outward(pc)) + ' for ' + h(X2.descOf(it).toLowerCase()) + '.</p><div class="fres">' + r.map(function (x, i) {
+    return '<p class="dsum"><b>' + plural(r.length, 'supplier') + '</b> cover' + (r.length === 1 ? 's' : '') + ' ' + h(CS.outward(pc)) + ' for ' + h(CS.lcDesc(X2.descOf(it))) + '.</p><div class="fres">' + r.map(function (x, i) {
       var su = x.sup;
       return '<div class="card fcard' + (su.id === best ? ' best' : '') + '"><div class="fmain"><div class="fn"><b>' + h(su.name) + '</b>' + (su.id === best ? '<span class="tag ok">Best pick</span>' : '') + (su.preferred ? '<span class="tag brand">' + ic('star') + 'Preferred</span>' : '') + '<small>' + h(su.base) + ' · ' + h(su.contact) + ' ' + h(su.phone) + '</small></div>' +
         '<div class="fnum"><div><small>Their price</small><b class="num">' + money(x.cost) + '</b></div><div><small>You charge</small><b class="num">' + money(x.sell) + '</b></div><div><small>Margin</small><b class="num">' + money(x.margin) + '</b></div></div></div>' +

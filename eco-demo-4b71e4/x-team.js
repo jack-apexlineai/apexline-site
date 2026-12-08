@@ -243,7 +243,7 @@
     function MISSL() {
       if (MISS0) return MISS0; var mc = RL.myCust(), out = [];
       [['s15', 3], ['s14', 2]].forEach(function (w) {
-        V3.all().filter(function (o) { return o.src === 'h' && o.sup === w[0] && mc.indexOf(o.cust) >= 0 && o.off <= -8 && o.off >= -21 && /^(skip|grab|muck)$/.test(o.svc); })
+        V3.all().filter(function (o) { return o.src === 'h' && o.sup === w[0] && o.off <= -8 && o.off >= -21 && /^(skip|grab|muck)$/.test(o.svc); })
           .sort(function (a, b) { return b.off - a.off; }).slice(0, w[1]).forEach(function (o) { out.push([o.id, w[0], TIMES[out.length], CS.jobSite(o).name.split(',')[0]]); });
       });
       return (MISS0 = out);
@@ -402,7 +402,8 @@
     A.go = function (el) { var v = el && el.dataset && el.dataset.v; if (me() === 'ben' && v === 'profit') return go0.call(this, { dataset: { v: 'team' } }); if (me() === 'ben' && v === 'cover') { var out = go0.call(this, { dataset: { v: 'team' } }); setTimeout(function () { var c = document.getElementById('rlCover'); if (c) c.scrollIntoView({ block: 'start' }); }, 80); return out; } return go0.apply(this, arguments); };
 
     /* Needs a look on Tyler's Home: notes still missing from his suppliers */
-    window.ECOTEAM = { flags: flags, missing: missing, expiring: expiring, T: T };
+    function missingAll() { var W = T().wtn; return MISSL().filter(function (m) { return !(W[m[1]] && W[m[1]].st === 'filed'); }); }
+    window.ECOTEAM = { flags: flags, missing: missing, missingAll: missingAll, expiring: expiring, T: T };
     window.ECOCHAT = { card: card, open: A.tcOpen, unread: unreadAll, badge: badge };
     var r0 = UI.render;
     UI.render = function () { var out = r0.apply(this, arguments); try { badge(); } catch (e) {} return out; };
