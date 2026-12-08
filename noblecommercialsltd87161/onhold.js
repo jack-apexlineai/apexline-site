@@ -36,8 +36,9 @@
     box.querySelector('[data-shok]').onclick = function () { if (onOk(box) !== false) close(); };
     return box;
   }
-  function reasonHtml(pre, list) {
-    return '<label class="f"><span class="lb">Why</span><select class="in" id="' + pre + 'Why">' + (list || REASONS).map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('') + '</select></label>' +
+  /* blank: the picker starts on "Pick a reason", so a quick click cannot record the wrong one (Not coming in, 8 Dec review) */
+  function reasonHtml(pre, list, blank) {
+    return '<label class="f"><span class="lb">Why</span><select class="in" id="' + pre + 'Why">' + (blank ? '<option value="">Pick a reason</option>' : '') + (list || REASONS).map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('') + '</select></label>' +
       '<label class="f"><span class="lb">Note <span class="muted sm">(optional)</span></span><input class="in" id="' + pre + 'Note" maxlength="200" placeholder="Like: rang on Monday, back in January"></label>';
   }
   function reasonOf() { var w = $('hWhy').value, n = $('hNote').value.trim(); return w + (n ? ': ' + n : ''); }
@@ -71,7 +72,8 @@
     });
   };
   O.jobNotComing = function (j) {
-    sheet(reg(j) + ': not coming in', '<div class="muted sm" style="margin-bottom:10px">The job is cancelled and comes off every calendar and count. It stays under Not coming in at the top of the vehicle calendar, where Undo puts it back.</div>' + reasonHtml('h', GONE_REASONS), 'Not coming in', function () {
+    sheet(reg(j) + ': not coming in', '<div class="muted sm" style="margin-bottom:10px">The job is cancelled and comes off every calendar and count. It stays under Not coming in at the top of the vehicle calendar, where Undo puts it back.</div>' + reasonHtml('h', GONE_REASONS, true), 'Not coming in', function () {
+      if (!$('hWhy').value) { WS.toast('Pick a reason first.', 'bad'); $('hWhy').focus(); return false; }
       var why = reasonOf();
       j.cancelled = { reason: why, at: WS.nowStamp(), by: who(), date: j.date || (j.held && j.held.date) || '', fitterId: j.fitterId || '', bay: j.bay || (j.held && j.held.bay) || '', status: j.status === 'hold' ? ((j.held && j.held.status) || 'booked') : j.status };
       j.status = 'cancelled'; j.date = ''; j.bay = ''; delete j.held;

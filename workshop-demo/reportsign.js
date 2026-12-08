@@ -73,7 +73,7 @@
     function was(a, k) { return a.was && a.was[k] != null ? a.was[k] : null; }   // a red reading replaced: old to new
     function side(a, s) { return a.na ? '<span class="muted">N/A</span>' : a[s].map(function (x, k) { return val(x, WS.treadCls, was(a, s + k)); }).join(' / '); }
     var f = WS.axleFlags(ins.axles);
-    return '<h3 style="margin:16px 0 8px">Tyre depths and brake pads (mm)</h3>' +
+    return '<h3 style="margin:16px 0 8px">Tyre depths and brake pads (' + (anyPct ? 'mm or %' : 'mm') + ')</h3>' +
       (f.red ? '<div class="flagbox">' + f.red + ' reading' + (f.red > 1 ? 's' : '') + ' below the limit (tread under 1mm or pads under 2mm' + (anyPct ? ' or 10%' : '') + ').</div>' : '') +
       '<div class="tablewrap"><table class="tbl"><thead><tr><th>Axle</th><th>Tyres nearside</th><th>Tyres offside</th><th>Pads NS</th><th>Pads OS</th></tr></thead><tbody>' +
       ins.axles.map(function (a, ai) {
