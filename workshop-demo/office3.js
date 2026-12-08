@@ -58,6 +58,8 @@
       return;
     }
     var defects = 0;
+    /* off the road only when it really was: a sheet locked as NOT roadworthy, or (not locked yet) the vehicle marked off the road now */
+    var offRoad = ins.lockedAt ? !!ins.notRoadworthy : !!(v && v.vor);
     ins.sections.forEach(function (s) { s.items.forEach(function (i) { if (i.state === 'D') defects++; }); });
     var body = O.reportHead(j, ins) +
       (ins.notRoadworthy
@@ -95,7 +97,7 @@
                 return '<div class="dnote"' + (k ? ' style="border-top:1px dashed var(--line);margin-top:8px;padding-top:8px"' : '') + '>' + (i.more && i.more.length ? '<div class="muted sm">Defect ' + (k + 1) + '</div>' : '') +
                   '<b>' + esc(d.note) + '</b>' + (d.photo || (d.photos || []).length || (d.videos || []).length ? '<div style="margin-top:6px">' + (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') + (WS.storePhotoHtml ? WS.storePhotoHtml(d) : '') + '</div>' : '') +
                   (d.rectBy && d.rectAt ? (d.fix ? '<div style="margin-top:4px">' + esc(d.fix) + '</div>' : '') + '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(d.rectBy) + ' on ' + WS.dateUK(d.rectAt) + '</div>' + O.defectTimeHtml(j, sec, i, d, k)
-                    : '<div style="margin-top:4px;color:var(--bad);font-weight:700">Not rectified: the vehicle was reported off the road</div>') + '</div>';
+                    : '<div style="margin-top:4px;color:var(--bad);font-weight:700">' + (offRoad ? 'Not rectified: the vehicle was reported off the road' : 'Not rectified yet') + '</div>') + '</div>';
               }).join('') : '') +
               '</div>';
           }).join('') + '</div>';
