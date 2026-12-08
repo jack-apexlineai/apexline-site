@@ -364,7 +364,11 @@
     ['hours', 'rate', 'labour', 'partsNet', 'discount', 'net', 'vat', 'total', 'cost'].forEach(function (k) { inv[k] = q[k]; });
     inv.outHours = q.outHours || 0; inv.outRate = q.outRate || null;
     inv.parts = q.billed ? q.parts : (j.parts || []).concat(q.workParts || []);
-    inv.labourLines = q.billed ? q.labourLines : null;
+    /* a raised invoice keeps its own words (8 Dec): each labour line keeps the wording it was raised with, write-up and all.
+       A return changes parts, never labour, so the lines are the same ones; if they are not, the write-up goes on as when raised. */
+    var old = inv.labourLines || [], nl = q.billed ? q.labourLines : null;
+    if (nl) nl = old.length === nl.length ? nl.map(function (l, k) { return old[k] && old[k].desc ? Object.assign({}, l, { desc: old[k].desc }) : l; }) : (WS.writeUpLabour ? WS.writeUpLabour(j, nl) : nl);
+    inv.labourLines = nl;
     inv.priceLines = (q.billed ? q.priceLines : (j.priceLines || [])).map(function (l) { var c = WS.xeroCodeFor ? WS.xeroCodeFor(l) : ''; return c ? Object.assign({}, l, { xeroCode: c }) : Object.assign({}, l); });
     inv.fixedNet = q.fixedNet || 0;
   }
