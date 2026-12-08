@@ -649,6 +649,7 @@ WS.jobTimeOn = function (fitterId, day) {
   (WS.state.jobs || []).forEach(function (j) {
     (j.clockOns || []).forEach(function (c) {
       if (c.fitterId !== fitterId || !c.start || String(c.start).slice(0, 10) !== day) return;
+      if (c.noPay) return;   // the office took it off this day's pay (already in another day, 8 Dec): it stays on the job card
       var s = new Date(c.start).getTime(), e = c.end ? new Date(c.end).getTime() : now;
       if (!(e > s)) return;
       var x = (e - s) / 3600000; tot += x;

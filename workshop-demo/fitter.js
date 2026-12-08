@@ -544,8 +544,11 @@
       e = dayOn(oc && String(oc.start).slice(0, 10) === today() ? oc.start : clockStamp()); saveDay(f);
     }
     var st = WS.dayStatusOf(f), a = WS.dayActive(e);
-    if (!e || !e.on || e.off) return '<div class="card daycard"><div class="inline"><div><div class="b" style="font-size:16px">' + (e && e.off ? 'Clocked off at ' + esc(String(e.off).slice(11, 16)) : 'Not clocked on yet') + '</div>' +
-      '<div class="muted sm">' + (e && e.off ? 'Back in? Clock on again.' : 'Clock on when you get here, before your first job.') + '</div></div></div>' +
+    /* clocked off by the office (8 Dec: the office has the final say): who and when, big, so he knows it was not him */
+    var oo = e && e.off && f.officeOff && typeof f.officeOff === 'object' ? f.officeOff[today()] : null, ooBy = oo && !oo.jobsOnly && oo.off === e.off ? String(oo.by || 'the office') : '';
+    if (!e || !e.on || e.off) return '<div class="card daycard"' + (ooBy ? ' data-offby="' + esc(ooBy) + '"' : '') + '><div class="inline"><div><div class="b" style="font-size:' + (ooBy ? '22px;font-weight:900' : '16px') + '">' +
+      (e && e.off ? (ooBy ? 'Clocked off by ' + esc(ooBy) + ' at ' : 'Clocked off at ') + esc(String(e.off).slice(11, 16)) : 'Not clocked on yet') + '</div>' +
+      '<div class="muted sm">' + (ooBy ? 'The office clocked you off. Back at work? Clock on again: the office sees it.' : e && e.off ? 'Back in? Clock on again.' : 'Clock on when you get here, before your first job.') + '</div></div></div>' +
       '<button type="button" class="btn block lg dayon" id="fDayOn">Clock on (on site)</button></div>';
     var btn = function (k, txt) { return '<button type="button" class="btn ' + (a && a.k === k ? '' : 'alt ') + 'daybtn" data-dayk="' + k + '">' + txt + '</button>'; };
     return '<div class="card daycard"><div class="inline" style="align-items:flex-start;gap:10px"><div style="min-width:0">' +

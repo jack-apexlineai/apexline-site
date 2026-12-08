@@ -578,6 +578,7 @@ WS.jobTimeOn = function (fitterId, day) {
   (WS.state.jobs || []).forEach(function (j) {
     (j.clockOns || []).forEach(function (c) {
       if (c.fitterId !== fitterId || !c.start || String(c.start).slice(0, 10) !== day) return;
+      if (c.noPay) return;   // the office took it off this day's pay (already in another day, 8 Dec): it stays on the job card
       var s = new Date(c.start).getTime(), e = c.end ? new Date(c.end).getTime() : now;
       if (!(e > s)) return;
       var x = (e - s) / 3600000; tot += x;
@@ -796,6 +797,29 @@ WS.toast = function (msg, kind) {
   // no more than three at once, the oldest goes first
   while (wrap.children.length > 3) wrap.removeChild(wrap.firstChild);
   setTimeout(function () { t.remove(); }, 4000);
+  if (kind === 'bad' && !WS._bigSkip && WS.bigMsg) { try { WS.bigMsg(msg); } catch (e) { console.warn('bigMsg', e); } }
+};
+/* Anything refused or not saved is never only a small message (8 Dec, after an office clock off never
+   reached the server and nobody saw why): a big red box in the middle of the screen, on top of everything, says what did not save
+   and why (the message itself says what to do), and stays until OK is pressed. One at a time: a newer one replaces it.
+   Saves that worked keep the normal green message. */
+WS.bigMsg = function (msg, title) {
+  var old = document.getElementById('wsBig'); if (old) old.remove();
+  var held = /kept on this device|sends again|sends when|still waiting/i.test(String(msg));
+  var d = document.createElement('div');
+  d.id = 'wsBig'; d.setAttribute('role', 'alert'); d.setAttribute('data-wsbig', '1');
+  d.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px';
+  d.innerHTML = '<div style="background:#c0262d;color:#fff;max-width:600px;width:100%;padding:26px 24px;border-radius:16px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4)">' +
+    '<div style="font-size:28px;font-weight:900;line-height:1.2;margin-bottom:12px" data-wsbigt></div>' +
+    '<div style="font-size:20px;font-weight:700;line-height:1.4" data-wsbigb></div>' +
+    '<button type="button" data-wsbigok style="margin-top:20px;background:#fff;color:#111;border:0;border-radius:10px;font-size:20px;font-weight:800;padding:12px 34px;cursor:pointer">OK</button></div>';
+  d.querySelector('[data-wsbigt]').textContent = title || (held ? 'Not saved yet' : 'Not saved');
+  d.querySelector('[data-wsbigb]').textContent = String(msg || '');
+  document.body.appendChild(d);
+  var ok = d.querySelector('[data-wsbigok]');
+  ok.onclick = function () { d.remove(); };
+  try { ok.focus(); } catch (e) { }
+  return d;
 };
 
 /* ---------- theme and brand ---------- */

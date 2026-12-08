@@ -113,13 +113,14 @@
     R = R || WS.payRulesOf(f);
     var out = { date: d, clocked: 0, lunch: 0, paid: 0, normal: 0, ot: 0, weekend: 0, bank: 0, hol: 0, sick: 0, other: 0, jobs: 0 };
     if (!R) return out;
-    var clocked = gateRawH || 0;
-    if (!clocked && WS.daySplit) { var sp = WS.daySplit(f, d); if (sp.open) { out.open = true; return out; } clocked = sp.span != null ? sp.span : sp.onSite || 0; }
+    var clocked = gateRawH || 0, ap = WS.payApproved(f, d);
+    if (!clocked && WS.daySplit) { var sp = WS.daySplit(f, d); if (sp.open && !ap) { out.open = true; return out; } clocked = sp.span != null ? sp.span : sp.onSite || 0; }
     var jobs = WS.jobTimeOn ? WS.jobTimeOn(f.id, d).actual : 0;   // the time clocked (the book time on a finish early yes is billed, never paid)
     var lunch = clocked > R.lunchAfter && !WS.noLunchOn(f, d) ? R.lunch : 0;
     // a college day (4 Dec, George: "they're still at work, still get paid for it") is paid as his normal day, on top of anything clocked
     var col = WS.collegeHours ? WS.collegeHours(f, d) : 0;
-    var paid = r2(Math.max(clocked - lunch, jobs) + col);
+    var paid = ap ? r2(+ap.h) : r2(Math.max(clocked - lunch, jobs) + col);   // approved by the office: that figure (8 Dec)
+    if (ap) out.approved = ap;
     out.clocked = r2(clocked); out.lunch = r2(lunch); out.jobs = r2(jobs); out.paid = paid; out.college = r2(col);
     var wd = WS.parse(d).getDay(), weekend = wd === 6 || (wd === 0 && R.sundayAsSat);
     var e = WS.timeOff ? WS.timeOff(f.id, d) : null;
@@ -139,7 +140,41 @@
      Timesheets showed Aaron 1h 46m, his job clocks only, and a day George added by hand for Peter showed nothing, while
      pay used the whole day). The gate clock, or the app's Clock on to Clock off when that is switched on, less lunch; or
      the job clocks if more; plus a college day. On the daily rules, the rules' paid hours. */
+  /* Paid hours approved by the office (8 Dec, George, Danielle and Lily: "the office has the final say on paid hours"). On a
+     fitter's day: pay the clocked time, pay the worked time only (jobs, clinic, other, maintenance, waiting on parts: no
+     unaccounted time, no lunch), or hours typed in. Kept on his record, f.payOk[date] = { mode, h, by, at, basis } (basis: the
+     paid hours the clocks gave when it was approved). Pay uses the approved figure from then on, whatever the clocks say;
+     the iPad never sends it (only changed fields are sent). Only the owner or someone with Manage users approves. */
+  WS.PAY_OK_MODES = { clocked: 'the clocked time', worked: 'worked time only', typed: 'hours typed in' };
+  WS.payApproved = function (f, d) { var a = f && f.payOk; return a && typeof a === 'object' && a[d] && a[d].h != null && isFinite(+a[d].h) ? a[d] : null; };
+  WS.payApprovedText = function (x) { return 'Approved: pay ' + WS.dur(+x.h) + ' (' + (WS.PAY_OK_MODES[x.mode] || x.mode) + '), by ' + (x.by || 'the office') + (x.at && WS.whenUK ? ', ' + WS.whenUK(x.at) : ''); };
+  WS.canApprovePay = function () { var u = WS.me && WS.me(); return !!(u && (u.owner || (u.perms && u.perms.users))) || !!(WS.isOwner && WS.isOwner()); };
+  WS.approvePay = function (f, d, mode, h, basis) {
+    if (!WS.canApprovePay()) { WS.toast('Approving paid hours needs the owner or Manage users. Ask George.', 'bad'); return false; }
+    h = r2(+h);
+    if (!f || !d || !(h >= 0) || h > 24) { WS.toast('Put in the hours to pay, from 0 to 24.', 'bad'); return false; }
+    var u = WS.me && WS.me(), by = (u && (u.first || u.name)) || 'Office', all = f.payOk && typeof f.payOk === 'object' ? f.payOk : {}, keep = {};
+    Object.keys(all).forEach(function (k) { if (k !== d) keep[k] = all[k]; });
+    keep[d] = { mode: mode, h: h, by: by, at: WS.nowStamp(), basis: basis != null ? r2(+basis) : null };
+    f.payOk = keep;
+    f.timeEdits = (f.timeEdits || []).concat([{ at: WS.nowStamp(), by: by, date: d, what: 'Paid hours approved: ' + WS.dur(h) + ' (' + (WS.PAY_OK_MODES[mode] || mode) + ')' + (basis != null ? '; the clocks gave ' + WS.dur(+basis) : '') }]).slice(-200);
+    WS.save();
+    return true;
+  };
+  WS.unapprovePay = function (f, d) {
+    if (!WS.canApprovePay() || !WS.payApproved(f, d)) return false;
+    var u = WS.me && WS.me(), by = (u && (u.first || u.name)) || 'Office', keep = {};
+    Object.keys(f.payOk).forEach(function (k) { if (k !== d) keep[k] = f.payOk[k]; });
+    f.payOk = keep;
+    f.timeEdits = (f.timeEdits || []).concat([{ at: WS.nowStamp(), by: by, date: d, what: 'Paid hours approval taken off: pay goes back to the clocks' }]).slice(-200);
+    WS.save();
+    return true;
+  };
   WS.dayPaidHours = function (f, dd) {
+    var ap0 = WS.payApproved(f, dd); if (ap0) return r2(+ap0.h);   // approved by the office: that figure
+    return WS.dayPaidHoursRaw(f, dd);
+  };
+  WS.dayPaidHoursRaw = function (f, dd) {
     var st = WS.state, set = st.settings, R = WS.payRulesOf ? WS.payRulesOf(f) : null, g = null, gr = 0;
     (st.dayClocks || []).forEach(function (c) { if (c.fitterId === f.id && c.date === dd) { g = (g || 0) + gateHours(c, false, f); gr += gateHours(c, true); } });
     if (R) return WS.payDayOf(f, dd, R, gr).paid;
@@ -182,7 +217,7 @@
       st.jobs.forEach(function (j) {
         (j.clockOns || []).forEach(function (c) {
           var dd = String(c.start).slice(0, 10);
-          if (c.fitterId !== f.id || dd < from || dd > to) return;
+          if (c.fitterId !== f.id || dd < from || dd > to || c.noPay) return;   // noPay: taken off this day's pay by the office
           var s = new Date(c.start).getTime(), e = c.end ? new Date(c.end).getTime() : Date.now();
           if (e > s) job[dd] = (job[dd] || 0) + (e - s) / 3600000;
         });
@@ -198,7 +233,7 @@
       var hours = 0, basicHours = 0, over = 0, worked = 0, labour = 0, satH = 0, holH = 0, sickH = 0, offH = 0, autoOt = 0, colH = 0, byDay = [], open = [], wkDays = 0;
       days.forEach(function (dd) {
         labour += job[dd] || 0;
-        if (WS.daySplit && WS.daySplit(f, dd).open && !(gateRaw[dd] > 0)) open.push(dd);   // never clocked off: held, said on screen
+        if (WS.daySplit && WS.daySplit(f, dd).open && !(gateRaw[dd] > 0) && !WS.payApproved(f, dd)) open.push(dd);   // never clocked off: held, said on screen
         if (R) {
           var g = WS.payDayOf(f, dd, R, gateRaw[dd]);
           if (g.paid || g.hol || g.sick || g.other) byDay.push(g);

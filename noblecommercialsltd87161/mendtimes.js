@@ -109,7 +109,7 @@
     if (!st) { WS.toast('Put in the date and time they clocked on.', 'bad'); return false; }
     if (!open && !en) { WS.toast('Put in the date and time they clocked off, or tick Still on it now.', 'bad'); return false; }
     en = nextDayOff(st, en);
-    if (ms(st) > now || (en && ms(en) > now)) { WS.toast('That time is in the future.', 'bad'); return false; }
+    if (ms(st) > now || (en && ms(en) > now)) { WS.toast('That time is in the future. Put a time up to now (' + WS.nowStamp().slice(11, 16) + ').', 'bad'); return false; }
     if (en && ms(en) <= ms(st)) { WS.toast(offBefore(st, en), 'bad'); return false; }
     var c = idx >= 0 ? j.clockOns[idx] : null;
     if (idx >= 0 && !c) { WS.toast('That clock on has changed. Open the job again.', 'bad'); return false; }
@@ -167,6 +167,7 @@
       '<label class="f"><span class="lb">Clocked off (not working) from</span><input class="in" type="time" data-gpf value="' + esc(hm(g.from)) + '"></label>' +
       '<label class="f"><span class="lb">Back on at</span><input class="in" type="time" data-gpt value="' + esc(hm(g.to)) + '"></label>' +
       '<button type="button" class="btn alt sm" data-gprm="' + i + '" title="Remove" style="margin-bottom:8px">Remove</button>' +
+      (g.office ? payPill(false, 'not working') : payPill(true, 'clocked off and on again on the iPad: paid as it stands unless Not paid is ticked')) +
       (!g._ipad ? '' : '<label class="inline muted sm" style="grid-column:1/-1;gap:8px;margin:-4px 0 8px;align-items:flex-start"><input type="checkbox" data-gpnp' + (g.office ? ' checked' : '') + ' style="width:18px;height:18px">' +
         '<span><b>Not paid</b> (not working then). Clocked off and on again on the iPad, so paid as it stands: first clock on to last clock off. Changing the times makes it not paid too.</span></label>') + '</div>';
   }
@@ -225,6 +226,27 @@
     });
     if ($('mdOffAdd')) $('mdOffAdd').onclick = function () { if (O.timeOff) O.timeOff(f.id, date); };
   }
+  /* Danielle, 8 Dec: "I can't tell if they count towards pay". Every entry says it plainly, big enough to read. */
+  function payPill(yes, why) {
+    return '<div class="mt-pay" data-mtpay="' + (yes ? 'yes' : 'no') + '" style="grid-column:1/-1;margin:-2px 0 8px;font-weight:800;font-size:14px;color:' + (yes ? 'var(--ok,#0f7b3a)' : 'var(--bad,#c0262d)') + '">' +
+      (yes ? 'Counted in pay' : 'Not counted in pay') + (why ? '<span style="font-weight:600"> (' + esc(why) + ')</span>' : '') + '</div>';
+  }
+  /* a job clock the office takes off a day's pay (8 Dec: Aaron signed Sunday's jobs off on Monday, 2 to 5 minute clocks on
+     Monday, the work already in Sunday): the clock stays on the job card and the inspection sheet; pay and the day's job
+     time leave it out. Its history says who, when and why. */
+  WS.toggleNoPay = function (jobId, i, done) {
+    if (!WS.canMendTimes()) { WS.toast('Changing what counts in pay needs Manage users or Book in jobs. Ask George.', 'bad'); return; }
+    var j = WS.job(jobId), c = j && (j.clockOns || [])[i]; if (!c) { WS.toast('That clock on has changed. Open it again.', 'bad'); return; }
+    var f = WS.fitter(c.fitterId), span = hm(c.start) + ' to ' + (c.end ? hm(c.end) : 'now'), nm = f ? f.name : 'the technician';
+    if (c.noPay) delete c.noPay;
+    else c.noPay = { by: who(), at: WS.nowStamp(), why: 'Already in another day' };
+    var what = 'Clock on ' + span + ' for ' + nm + (c.noPay ? ': not counted in pay (already in another day). Still on the job card and sheet' : ': counted in pay again');
+    WS.audit(j, who(), what);
+    if (f) logDay(f, String(c.start).slice(0, 10), regOf(j) + ' ' + what);
+    WS.save();
+    WS.toast(c.noPay ? 'Not counted in pay: ' + regOf(j) + ' ' + span + '. It stays on the job card.' : 'Counted in pay again: ' + regOf(j) + ' ' + span + '.', 'ok');
+    if (done) done();
+  };
   function rowHtml(p, i) {
   var K = KINDS();
     return '<div class="mt-row" data-mtst="' + i + '">' +
@@ -232,7 +254,8 @@
       '<label class="f"><span class="lb">From</span><input class="in" type="time" data-mts value="' + esc(hm(p.start)) + '"></label>' +
       '<label class="f"><span class="lb">To</span><input class="in" type="time" data-mte value="' + esc(hm(p.end)) + '" placeholder="still on"></label>' +
       '<label class="f"><span class="lb">Note or site</span><input class="in" data-mtn maxlength="60" value="' + esc(p.note || '') + '"></label>' +
-      '<button type="button" class="btn alt sm" data-mtrm="' + i + '" title="Remove">Remove</button></div>';
+      '<button type="button" class="btn alt sm" data-mtrm="' + i + '" title="Remove">Remove</button>' +
+      (p.k === 'lunch' ? payPill(false, 'unpaid lunch: half an hour comes off a day over 6 hours, unless No lunch taken is ticked') : p.k ? payPill(true, 'inside the day clock, paid like the rest of the day') : '') + '</div>';
   }
   WS.mendDay = function (fid, date) {
     if (!WS.canMendTimes()) { WS.toast('Mending times needs Manage users or Book in jobs. Ask George.', 'bad'); return; }
@@ -250,7 +273,10 @@
       '<div class="mt-two"><label class="f"><span class="lb">Technician</span><select class="in" id="mdFit">' + F.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === f.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
       '<label class="f"><span class="lb">Day</span><input class="in" type="date" id="mdDate" value="' + esc(date) + '"></label></div>' +
       offHtml(f, date) +
-      (e ? '<h3 style="margin:6px 0 8px">The day clock</h3>' +
+      (e ? '<div class="mt-paid" data-mdpaid style="margin:4px 0 10px;padding:10px 12px;border-radius:10px;background:var(--soft,#f1f3f6)"><span class="muted sm">Paid hours this day</span>' +
+          '<div style="font-size:26px;font-weight:900">' + (WS.daySplit && WS.daySplit(f, date).open ? '<span style="color:var(--bad)">Not clocked off: held, not paid yet</span>' : esc(WS.dur(WS.dayPaidHours ? WS.dayPaidHours(f, date) : 0))) + '</div>' +
+          (WS.payApproved && WS.payApproved(f, date) ? '<div class="sm b">' + esc(WS.payApprovedText(WS.payApproved(f, date))) + '</div>' : '') + '</div>' +
+        '<h3 style="margin:6px 0 8px">The day clock</h3>' +
         '<div class="mt-two"><label class="f"><span class="lb">Clocked on (on site)</span><input class="in" type="time" id="mdOn" value="' + esc(hm(e.on)) + '"></label>' +
         '<label class="f"><span class="lb">Clocked off (blank if still on site)</span><input class="in" type="time" id="mdOff" value="' + esc(hm(e.off)) + '"></label></div>' +
         '<div id="mdGaps">' + gp.map(gapHtml).join('') + '</div>' +
@@ -267,11 +293,14 @@
           '<label class="f"><span class="lb">Took a lunch?</span><select class="in" id="mdNewLunch" style="max-width:260px"><option value="">Pick one</option><option value="yes">Yes, lunch taken</option><option value="no">No lunch taken</option></select></label>' +
           '<button type="button" class="btn sm" id="mdNew">Add the day</button></div>') +
       '<h3 style="margin:14px 0 8px">Job clock ons that day</h3>' +
-      (jobsToday.length ? '<div class="tablewrap"><table class="tbl"><thead><tr><th>Job</th><th>On</th><th>Off</th><th class="num">Time</th><th></th></tr></thead><tbody>' +
+      (jobsToday.length ? '<div class="tablewrap"><table class="tbl"><thead><tr><th>Job</th><th>On</th><th>Off</th><th class="num">Time</th><th>Pay</th><th></th></tr></thead><tbody>' +
         jobsToday.map(function (x) {
-          var h = ((x.c.end ? ms(x.c.end) : Date.now()) - ms(x.c.start)) / 3600000;
-          return '<tr><td>' + esc(regOf(x.j)) + (x.c.assist ? ' <span class="pill">assisting</span>' : '') + '</td><td>' + esc(hm(x.c.start)) + '</td><td>' + (x.c.end ? esc(hm(x.c.end)) : '<span class="pill go">on it now</span>') + '</td>' +
-            '<td class="num">' + WS.hhmm(Math.max(0, h)) + '</td><td><button type="button" class="btn alt sm mt-edit" data-mdjob="' + esc(x.j.id) + '" data-mdi="' + x.i + '">Edit</button></td></tr>';
+          var h = ((x.c.end ? ms(x.c.end) : Date.now()) - ms(x.c.start)) / 3600000, np = !!x.c.noPay;
+          return '<tr data-mdclock="' + esc(x.j.id) + '|' + x.i + '"' + (np ? ' style="opacity:.75"' : '') + '><td>' + esc(regOf(x.j)) + (x.c.assist ? ' <span class="pill">assisting</span>' : '') + (h < 5 / 60 && x.c.end ? ' <span class="pill warn">under 5 min</span>' : '') + '</td><td>' + esc(hm(x.c.start)) + '</td><td>' + (x.c.end ? esc(hm(x.c.end)) : '<span class="pill go">on it now</span>') + '</td>' +
+            '<td class="num">' + WS.hhmm(Math.max(0, h)) + '</td>' +
+            '<td style="min-width:170px">' + (np ? '<b style="color:var(--bad)">Not counted in pay</b><div class="muted sm">already in another day (' + esc(x.c.noPay.by || '') + ')</div>' : '<b style="color:var(--ok,#0f7b3a)">Counted in pay</b>') +
+              '<div><button type="button" class="lnk" data-mdnopay="' + esc(x.j.id) + '" data-mdi="' + x.i + '">' + (np ? 'Count it in pay again' : 'Don\'t count this in pay (already in another day)') + '</button></div></td>' +
+            '<td><button type="button" class="btn alt sm mt-edit" data-mdjob="' + esc(x.j.id) + '" data-mdi="' + x.i + '">Edit</button></td></tr>';
         }).join('') + '</tbody></table></div>' : '<div class="hint">No job clock ons that day. Add a missed one from the job card (Clock ons).</div>') +
       (e || jobsToday.length ? '<h3 style="margin:14px 0 8px">Wrong login? Move the whole day</h3>' +
         '<div class="hint" style="margin-bottom:8px">For when someone clocked on as somebody else. Moves the day clock and every job clock on that day to the right technician.</div>' +
@@ -286,6 +315,7 @@
     $('mdFit').onchange = function () { WS.mendDay(this.value, $('mdDate').value || date); };
     $('mdDate').onchange = function () { if (this.value) WS.mendDay(f.id, this.value); };
     document.querySelectorAll('[data-mdjob]').forEach(function (b) { b.onclick = function () { WS.mendClock(b.dataset.mdjob, +b.dataset.mdi, reopen); }; });
+    document.querySelectorAll('[data-mdnopay]').forEach(function (b) { b.onclick = function () { WS.toggleNoPay(b.dataset.mdnopay, +b.dataset.mdi, reopen); }; });
     if ($('mdAddSt')) $('mdAddSt').onclick = function () {
       readRows(st);
       st.push({ k: 'lunch', start: '', end: '', note: '' });
@@ -296,7 +326,7 @@
       var on = stamp(date, $('mdNewOn').value), off = $('mdNewOff').value ? stamp(date, $('mdNewOff').value) : '';
       if (!on) { WS.toast('Put in the time they clocked on.', 'bad'); return; }
       off = nextDayOff(on, off);
-      if (ms(on) > Date.now() + 5 * 60000) { WS.toast('That time is in the future.', 'bad'); return; }
+      if (ms(on) > Date.now() + 5 * 60000) { WS.toast('That time is in the future. Put a time up to now (' + WS.nowStamp().slice(11, 16) + ').', 'bad'); return; }
       if (off && ms(off) <= ms(on)) { WS.toast(offBefore(on, off), 'bad'); return; }
       var lch = $('mdNewLunch').value;
       if (off && !lch) { WS.toast('Took a lunch? Pick yes or no.', 'bad'); return; }
@@ -342,14 +372,14 @@
     // a day that runs past midnight: anything typed earlier than the clock on is the next morning
     var nd = off && off.slice(0, 10) !== date ? off.slice(0, 10) : '';
     var at = function (t) { var x = stamp(date, t); if (x && nd && ms(x) < ms(on)) x = stamp(nd, t); return x; };
-    if (ms(on) > now || (off && ms(off) > now)) { WS.toast('That time is in the future.', 'bad'); return false; }
+    if (ms(on) > now || (off && ms(off) > now)) { WS.toast('That time is in the future. Put a time up to now (' + WS.nowStamp().slice(11, 16) + ').', 'bad'); return false; }
     if (off && ms(off) <= ms(on)) { WS.toast(offBefore(on, off), 'bad'); return false; }
     /* clocked off (not working): inside the day, from before to, not in the future, never overlapping. A time not changed
        keeps its seconds; a gap from the iPad that is not changed stays the iPad's (paid) */
     var keepS = function (x, w) { return x && w && String(x).slice(0, 16) === String(w).slice(0, 16) ? w : x; };
     // a day still running from an earlier date: a gap typed earlier than the clock on is the next morning
     var atG = function (t) { var x = at(t); if (x && !off && date < WS.day(0) && ms(x) <= ms(on)) { var d = WS.parse(date); d.setDate(d.getDate() + 1); x = stamp(WS.iso(d), t); } return x; };
-    var away = [], dayTo = off || '';
+    var away = [], dayTo = off || '', adj = [];   // adj: what Save sorted out by itself (the office has the final say, 8 Dec: only impossible times are refused)
     var dayKept = String(on).slice(0, 16) === String(e.on || '').slice(0, 16) && String(off || '').slice(0, 16) === String(e.off || '').slice(0, 16);
     for (var gi0 = 0; gi0 < gp.length; gi0++) {
       var g0 = gp[gi0], w0 = g0._was || {};
@@ -359,14 +389,24 @@
       if (same0) { var gs = { from: ga, to: gb }; if (g0.office) gs.office = true; gs._same = true; away.push(gs); continue; }   // as it was: not checked again
       var gtx = 'Clocked off (not working) ' + hm(ga) + ' to ' + hm(gb);
       if (ms(gb) <= ms(ga)) { WS.toast(gtx + ': back on has to be after ' + hm(ga) + '.', 'bad'); return false; }
-      if (ms(ga) <= ms(on) || (dayTo && ms(gb) >= ms(dayTo))) { WS.toast(gtx + ' has to be inside the day (on ' + hm(on) + ', off ' + (dayTo ? hm(dayTo) : 'still on site') + ').', 'bad'); return false; }
+      if (ms(ga) <= ms(on) || (dayTo && ms(gb) >= ms(dayTo))) {   // past the day clock: only the part inside the day is kept
+        if (ms(ga) <= ms(on)) ga = WS.stampOf(new Date(ms(on) + 60000));
+        if (dayTo && ms(gb) >= ms(dayTo)) gb = WS.stampOf(new Date(ms(dayTo) - 60000));
+        if (ms(gb) <= ms(ga)) { adj.push(gtx + ' is outside the day, so it was left out'); continue; }
+        adj.push(gtx + ' made ' + hm(ga) + ' to ' + hm(gb) + ', inside the day');
+      }
       if (ms(gb) > Date.now() + 60000) { WS.toast(gtx + ': back on is in the future.', 'bad'); return false; }
       var mine = g0.office || !g0._was || ga !== w0.from || gb !== w0.to;
       var gq = { from: ga, to: gb }; if (mine) gq.office = true;
       away.push(gq);
     }
     away.sort(function (a, b) { return String(a.from).localeCompare(String(b.from)); });
-    for (var gk = 1; gk < away.length; gk++) if (!(away[gk]._same && away[gk - 1]._same) && ms(away[gk].from) < ms(away[gk - 1].to)) { WS.toast('Clocked off (not working) ' + hm(away[gk - 1].from) + ' to ' + hm(away[gk - 1].to) + ' and ' + hm(away[gk].from) + ' to ' + hm(away[gk].to) + ' overlap.', 'bad'); return false; }
+    for (var gk = 1; gk < away.length; gk++) if (!(away[gk]._same && away[gk - 1]._same) && ms(away[gk].from) < ms(away[gk - 1].to)) {   // overlapping: made one
+      var g1 = away[gk - 1], g2 = away[gk];
+      adj.push('Clocked off (not working) ' + hm(g1.from) + ' to ' + hm(g1.to) + ' and ' + hm(g2.from) + ' to ' + hm(g2.to) + ' overlapped, so they were made one');
+      if (ms(g2.to) > ms(g1.to)) g1.to = g2.to;
+      g1.office = true; delete g1._same; away.splice(gk, 1); gk--;
+    }
     var list = [], openN = 0;
     for (var i = 0; i < st.length; i++) {
       var p = st[i], s = p._typed ? at(p.start) : p.start, en = p._typed ? (p.end ? at(p.end) : '') : p.end;
@@ -377,12 +417,12 @@
       var nm = K[p.k] || p.k;
       if (!s) { WS.toast(nm + ': put in the time it started.', 'bad'); return false; }
       if (en && ms(en) <= ms(s)) { WS.toast(nm + ': the end has to be after the start.', 'bad'); return false; }
-      if (!en) { if (off) { WS.toast(nm + ' needs an end time: they clocked off at ' + hm(off) + '.', 'bad'); return false; } openN++; }
-      if (p.k === 'clinic' && !p.note) { WS.toast('Clinic: put in the site.', 'bad'); return false; }
+      if (!en && off) { en = ms(s) < ms(off) ? off : s; adj.push(nm + ' ended at ' + hm(off) + ', when they clocked off'); }
+      if (!en) openN++;
       var q = { k: p.k, start: s, end: en, note: p.note || '', job: p.job || '' }; if (p.aj) q.aj = p.aj; if (p.madeJob) q.madeJob = p.madeJob;   // made into a job (makejob.js): the mark stays
       list.push(q);
     }
-    if (openN > 1) { WS.toast('Only one of them can still be going.', 'bad'); return false; }
+
     /* a part outside the day clock: offer to move the day clock to take it in, never refuse without a way through (4 Dec
        call: Aaron's day was 14:31 to 14:32, the buttons pressed in a minute; George put his clinic at 05:00 to 07:00 and
        Save only said it had to be between clocking on and off). A day of a few minutes is replaced, a real one is widened. */
@@ -395,19 +435,19 @@
       var nOff = !off ? off : tiny || ms(last) > ms(off) ? last : off;
       var o0 = outs[0], o0n = (K[o0.k] || o0.k) + ' ' + hm(o0.start) + ' to ' + (o0.end ? hm(o0.end) : 'now');
       if (!confirm(o0n + ' is outside the day clock (on ' + hm(on) + ', off ' + (off ? hm(off) : 'not yet') + ').\n\n' +
-        'Make the day clock on ' + hm(nOn) + ', off ' + (nOff ? hm(nOff) : 'not yet') + '?')) { WS.toast((K[o0.k] || o0.k) + ' has to be between clocking on and off.', 'bad'); return false; }
-      on = nOn; off = nOff;
+        'Make the day clock on ' + hm(nOn) + ', off ' + (nOff ? hm(nOff) : 'not yet') + '?\n\n(Cancel keeps the day clock as you typed it.)')) adj.push(o0n + ' is outside the day clock, kept as typed (time outside the day clock is not paid)');
+      else { on = nOn; off = nOff; }
     }
     list.sort(function (a, b) { return String(a.start).localeCompare(String(b.start)); });
-    for (var k = 1; k < list.length; k++) {
+    for (var k = 1; k < list.length; k++) {   // one still going or overlapping the next: it ends where the next starts
       var pv = list[k - 1];
-      if (!pv.end || ms(pv.end) > ms(list[k].start)) { WS.toast((K[pv.k] || pv.k) + ' and ' + (K[list[k].k] || list[k].k) + ' overlap.', 'bad'); return false; }
+      if (!pv.end || ms(pv.end) > ms(list[k].start)) { adj.push((K[pv.k] || pv.k) + ' ' + hm(pv.start) + ' now ends at ' + hm(list[k].start) + ', when ' + (K[list[k].k] || list[k].k) + ' started'); pv.end = list[k].start; }
     }
     // nothing clocked while not working (a status still going counts to now)
     for (var gi = 0; gi < away.length; gi++) {
       var g = away[gi]; if (!g.office) continue;   // the iPad's own gaps are left as they are
       var inG = list.filter(function (q) { return ms(q.start) < ms(g.to) && (q.end ? ms(q.end) : Infinity) > ms(g.from); })[0];
-      if (inG) { WS.toast((K[inG.k] || inG.k) + ' ' + hm(inG.start) + ' to ' + (inG.end ? hm(inG.end) : 'now') + ' is while ' + f.name + ' was clocked off (not working, ' + hm(g.from) + ' to ' + hm(g.to) + '). Change one of them.', 'bad'); return false; }
+      if (inG) adj.push((K[inG.k] || inG.k) + ' ' + hm(inG.start) + ' to ' + (inG.end ? hm(inG.end) : 'now') + ' is while ' + f.name + ' was clocked off (not working, ' + hm(g.from) + ' to ' + hm(g.to) + '): kept as you set it');
     }
     away.forEach(function (g) { delete g._same; });
     var was = dayText(e), nl = !!($('mdNoLunch') && $('mdNoLunch').checked);
@@ -423,7 +463,7 @@
     if (off) e.at = '';
     forgetOff(f.id, date);
     if (WS.noteOfficeDay) WS.noteOfficeDay(f, date, wasDay, who());   // his iPad's older copy of the day can never undo this mend
-    logDay(f, date, 'Day mended in the office: was ' + was + '; now ' + dayText(e) + (why ? '. Why: ' + why : ''));
+    logDay(f, date, 'Day mended in the office: was ' + was + '; now ' + dayText(e) + (why ? '. Why: ' + why : '') + (adj.length ? '. Sorted out on save: ' + adj.join('; ') : ''));
     WS.save();
     /* pay is the day less lunch or the job clocks, whichever is more: a job clock through time marked not working still pays it */
     var jw = [];
@@ -433,6 +473,7 @@
       og.forEach(function (g) { if (!jw.length && cs < ms(g.to) && ce > ms(g.from)) jw.push(regOf(j) + ' (' + hm(c.start) + ' to ' + (c.end ? hm(c.end) : 'now') + ')'); });
     }); });
     if (jw.length) WS.toast('Day mended for ' + f.name + '. ' + jw[0] + ' is clocked on in the time marked not working, so it is still paid. Mend that job clock below.', 'warn');
+    else if (adj.length) WS.toast('Day mended for ' + f.name + '. Also sorted out: ' + adj.join('; ') + '.', 'warn');
     else WS.toast('Day mended for ' + f.name + '.', 'ok');
     setTimeout(function () { WS.mendDay(f.id, date); }, 0);
     return false;
@@ -527,7 +568,7 @@
   }
   function picksFor(f, T, e, run) {
     var on = e && e.on ? e.on : run.length ? run[0].c.start : '', out = [], now = Date.now();
-    var fl = floorOf(f, T, e, run), lo = fl ? fl.t : 0;
+    var lo = on ? ms(on) : 0;   // the office has the final say: any time from his clock on (8 Dec)
     var add = function (t, label) {
       var x = stamp(T, t); if (!x || ms(x) < lo || ms(x) > now) return;
       if (out.some(function (o) { return o.t === t; })) return;
@@ -565,7 +606,7 @@
   }
   WS.ocBig = ocBig;
   function refuse(msg, pick) {
-    WS.toast(msg, 'bad');
+    WS._bigSkip = 1; try { WS.toast(msg, 'bad'); } finally { WS._bigSkip = 0; }   // this box says it with the time to pick
     ocBig(false, 'Not clocked off. Nothing was saved.', msg + (pick && msg.indexOf('Pick ') < 0 ? ' ' + pick : ''));
     return false;
   }
@@ -598,7 +639,7 @@
       (a && a.k !== 'assist' ? '. ' + (K[a.k] || a.k) + (a.note ? ': ' + a.note : '') + ' since ' + hm(a.start) : '') + '.';
     O.modal('Clock off ' + f.name,
       '<div class="hint" style="margin-bottom:12px">' + esc(now) + ' This does what his iPad\'s Clock off does, at the time you put: ' +
-        (run.length ? 'the job clock stops, ' : '') + 'the day clock goes off and pay counts to then. It goes on his record with your name.</div>' +
+        (run.length ? 'the job clock stops, ' : '') + 'the day clock goes off and pay counts to then. Anything on his day after that time ends there. The office has the final say: his iPad can not undo it. It goes on his record with your name.</div>' +
       '<label class="f"><span class="lb">Clocked off at (today)</span><input class="in" type="time" id="ocTime" value="' + esc(WS.nowStamp().slice(11, 16)) + '" style="max-width:170px"></label>' +
       (picks.length ? '<div class="inline" style="gap:6px;flex-wrap:wrap;margin:-4px 0 12px">' + picks.map(function (p) { return '<button type="button" class="btn alt sm" data-octime="' + esc(p.t) + '">' + esc(p.label) + '</button>'; }).join('') + '</div>' : '') +
       (dayOff ? '' : lunch.length ? '<div class="hint" style="margin-bottom:12px">Lunch on his iPad: ' + esc(lunch.map(function (p) { return hm(p.start) + ' to ' + (p.end ? hm(p.end) : 'now'); }).join(', ')) + '.</div>'
@@ -614,12 +655,14 @@
     if (!WS.canMendTimes()) return refuse('Clocking someone off needs Manage users or Book in jobs. Ask George.');
     if (!((e && e.on && !e.off) || run.length)) { WS.toast(f.name + ' is already clocked off.', ''); O.closeModal(); if (O.render) O.render(); ocBig(true, f.name + ' is already clocked off', (e ? 'Day: ' + dayText(e) : 'No day clock') + '. Nothing was changed.'); return false; }
     var at = stamp(T, $('ocTime').value), why = $('ocWhy').value.trim();
-    var fl = floorOf(f, T, e, run), pickFl = fl ? 'Pick ' + upHM(fl.t) + ' or later.' : '';
-    if (!at) return refuse('Put in the time ' + first + ' clocked off.', pickFl);
-    if (ms(at) > Date.now()) return refuse('That is after now (' + WS.nowStamp().slice(11, 16) + '). Put the time ' + first + ' went home.', pickFl ? pickFl.replace(' or later.', ' to ' + WS.nowStamp().slice(11, 16) + '.') : '');
-    if (e && e.on && ms(at) < ms(e.on)) return refuse('That is before ' + first + ' clocked on at ' + hm(e.on) + '.', pickFl);
-    if (fl && ms(at) < fl.t) return refuse(fl.why + ' Pick ' + upHM(fl.t) + ' or later.');
-    var dayOff = !!(e && e.on && e.off);   // he clocked off the day himself, then went back on a job: only the job clock stops
+    /* the office has the final say (8 Dec): only an impossible time is refused, before he clocked on or after now. Whatever his
+       iPad started after the time picked ends there (WS.cutDayAt) */
+    var onAt = e && e.on ? e.on : run.reduce(function (s, x) { return !s || ms(x.c.start) < ms(s) ? x.c.start : s; }, '');
+    var pickOk = onAt ? 'Pick ' + upHM(onAt) + ' to ' + WS.nowStamp().slice(11, 16) + '.' : '';
+    if (!at) return refuse('Put in the time ' + first + ' clocked off.', pickOk);
+    if (ms(at) > Date.now()) return refuse('That is after now (' + WS.nowStamp().slice(11, 16) + '). Put the time ' + first + ' went home.', pickOk);
+    if (onAt && ms(at) < ms(onAt)) return refuse('That is before ' + first + ' clocked on at ' + hm(onAt) + '.', pickOk);
+    var dayOff = !!(e && e.on && e.off && ms(at) >= ms(e.off));   // he clocked off the day himself, then went back on a job: only the job clock stops
     var hadLunch = dayOff || !!(e && (e.st || []).some(function (p) { return p.k === 'lunch'; }));
     var lch = $('ocLunch') ? $('ocLunch').value : '';
     if (!hadLunch && !lch) return refuse('Took a lunch? Pick yes or no.');
@@ -630,13 +673,17 @@
       e = { date: T, on: st0, off: '', st: [] };
       f.dayLog = (f.dayLog || []).concat([e]).sort(function (x, y) { return String(x.date).localeCompare(String(y.date)); }).slice(-62);
     }
-    run.forEach(function (x) { x.c.end = at; });
+    run.forEach(function (x) { x.c.end = ms(x.c.start) >= ms(at) ? x.c.start : at; });   // started after the time picked: counts nothing
+    var cut = WS.cutDayAt ? WS.cutDayAt(f, T, at, who(), why) : { st: [], jobs: [] };   // everything else of his after that time
     if (!dayOff) {
       var act = WS.dayActive(e); if (act) act.end = at;
       e.off = at; e.at = '';
       if (!hadLunch) e.noLunch = lch === 'no';
     }
-    var note = { on: e.on, off: at, by: who(), at: WS.nowStamp(), why: why, jobs: run.map(function (x) { return { id: x.j.id, start: x.c.start }; }) };
+    var jl = run.map(function (x) { return { id: x.j.id, start: x.c.start }; });
+    cut.jobs.forEach(function (r) { if (!jl.some(function (y) { return y.id === r.id && y.start === r.start; })) jl.push(r); });
+    var note = { on: e.on, off: at, by: who(), at: WS.nowStamp(), why: why, jobs: jl };
+    if (dayOff) note.jobsOnly = true;
     if (!hadLunch) note.noLunch = lch === 'no';
     var keep = {}, from = WS.day(-14), oo = f.officeOff && typeof f.officeOff === 'object' ? f.officeOff : {};
     Object.keys(oo).forEach(function (d) { if (d >= from && d !== T) keep[d] = oo[d]; });
@@ -644,7 +691,7 @@
     if (WS.renoteOfficeDay) WS.renoteOfficeDay(f, T, preDay);   // a day the office mended earlier: its note now ends at this clock off
     var regs = run.map(function (x) { return regOf(x.j); }).filter(function (r, i, l) { return l.indexOf(r) === i; });
     logDay(f, T, 'Clocked off in the office at ' + hm(at) + ': ' + (dayOff ? 'the day clock was already off (' + was + ')' : 'was ' + was + '; now ' + dayText(e)) + (hadLunch || lch === 'no' ? '' : '; lunch taken') +
-      (regs.length ? '; stopped the clock on ' + regs.join(', ') : '') + '. Why: ' + why);
+      (regs.length ? '; stopped the clock on ' + regs.join(', ') : '') + (cut.st.length || cut.jobs.length ? '; ended at ' + hm(at) + ': ' + (cut.st.length + cut.jobs.length) + ' thing' + (cut.st.length + cut.jobs.length === 1 ? '' : 's') + ' his iPad had going after it' : '') + '. Why: ' + why);
     var done = {};
     run.forEach(function (x) { if (done[x.j.id]) return; done[x.j.id] = 1; WS.audit(x.j, who(), 'Clocked off (clocked off for the day) for ' + f.name + ' by the office at ' + hm(at) + '. Why: ' + why); });
     WS.save();

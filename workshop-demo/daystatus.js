@@ -85,37 +85,69 @@
     return out;
   };
 
+  /* The office has the final say on a clock off (8 Dec, after a call with the office team): at that time everything
+     on his day ends. A status or job clock going on past it ends there; one started after it (his iPad, not knowing yet)
+     ends where it started, so it counts nothing, and stays on record; a stretch clocked off (not working) after it goes.
+     Only his job clocks started that day. Each job touched gets a line in its history (who: the office). Returns
+     { st, jobs: [{ id, start }] } of what changed. */
+  WS.cutDayAt = function (f, d, at, who, why) {
+    var t = ms(at), e = WS.dayEntry(f, d), st = [], jobs = [];
+    if (!f || !at || isNaN(t)) return { st: st, jobs: jobs };
+    if (e) {
+      (e.st || []).forEach(function (p) {
+        if (!p || !p.start) return;
+        if (ms(p.start) >= t) { if (p.end !== p.start) { p.end = p.start; st.push(p); } }
+        else if (!p.end || ms(p.end) > t) { p.end = at; st.push(p); }
+      });
+      if (Array.isArray(e.away) && e.away.some(function (g) { return g && ((g.from && ms(g.from) >= t) || (g.to && ms(g.to) > t)); })) {
+        e.away = e.away.filter(function (g) { return g && !(g.from && ms(g.from) >= t); }).map(function (g) { if (g.to && ms(g.to) > t) g.to = at; return g; });
+        st.push({ away: true });
+      }
+    }
+    (WS.state.jobs || []).forEach(function (j) {
+      var hit = false;
+      (j.clockOns || []).forEach(function (c) {
+        if (!c || c.fitterId !== f.id || !c.start || String(c.start).slice(0, 10) !== d) return;
+        if (c.end && ms(c.end) <= t) return;
+        c.end = ms(c.start) >= t ? c.start : at; hit = true; jobs.push({ id: j.id, start: c.start });
+      });
+      if (hit && who && WS.audit) WS.audit(j, who, 'Clock on ended at ' + String(at).slice(11, 16) + ' for ' + f.name + ': clocked off by the office' + (why ? '. Why: ' + why : ''));
+    });
+    return { st: st, jobs: jobs };
+  };
   /* A clock off from the office's Live view (mendtimes.js, 6 Dec) leaves a note on the technician's record:
-     f.officeOff[date] = { on, off, jobs: [{ id, start }], noLunch }. His iPad sends his day and his job clocks whole, so an
-     iPad that was out of signal when the office clocked him off can send its older copy back and open the day again. Every
-     device puts it right from the note: a day still open with the same clock on, nothing on it started after that clock off
-     and not clocked on again since, is clocked off at that time again, and the job clocks it stopped are stopped again.
-     A day he clocked on again himself, or one the office mended by hand (the note goes), is left as it is.
+     f.officeOff[date] = { on, off, by, jobs: [{ id, start }], noLunch, jobsOnly }. His iPad sends his day and his job clocks
+     whole, so an iPad out of signal when the office clocked him off can send its older copy back, still going, or clocked off
+     later by himself. Every device puts it right from the note: the day goes off at the office's time and everything after it
+     ends there (WS.cutDayAt), whatever his iPad did meanwhile. Only a fresh Clock on after the office's clock off (his iPad
+     keeps the time away from that clock off, from = the office's time) is his own again; a day the office mended by hand
+     (the note goes) is left as it is. jobsOnly: he had clocked off the day himself, only the job clocks were stopped.
      Only the office's devices and his own iPad put it right (review, 7 Dec): another technician's iPad would send his
-     job's clocks whole. It runs once when the app opens, so a day reopened overnight is put right when the office opens,
-     and again whenever the data changes. */
+     job's clocks whole. It runs once when the app opens, and again whenever the data changes. */
   WS.officeOffFix = function () {
     var F = WS.state && WS.state.settings && WS.state.settings.fitters, hit = false;
     if (!Array.isArray(F)) return false;
     var me = window.NB && NB.kind === 'fitter' ? String((NB.me && NB.me.fitter_id) || '') : null;   // a fitter iPad: only its own technician
+    var m16 = function (v) { return String(v || '').slice(0, 16); };
     F.forEach(function (f) {
       if (me !== null && (!f || f.id !== me)) return;
       var oo = f && f.officeOff; if (!oo || typeof oo !== 'object') return;
       Object.keys(oo).forEach(function (d) {
         var x = oo[d]; if (!x || !x.off || !x.on) return;
-        var t = ms(x.off), e = WS.dayEntry(f, d);
-        if (e && e.on && !e.off && String(e.on) === String(x.on) &&
-          !(e.away || []).some(function (g) { return g && g.to && ms(g.to) > t; }) &&
-          !(e.st || []).some(function (p) { return p && p.start && ms(p.start) > t; })) {
-          (e.st || []).forEach(function (p) { if (p && !p.end) p.end = x.off; });
-          e.off = x.off; e.at = '';
-          if (x.noLunch != null && e.noLunch == null) e.noLunch = x.noLunch;
-          hit = true;
+        var e = WS.dayEntry(f, d);
+        if (x.jobsOnly) {   // only the job clocks it stopped
+          (x.jobs || []).forEach(function (r) {
+            var j = r && WS.job ? WS.job(r.id) : null; if (!j) return;
+            (j.clockOns || []).forEach(function (c) { if (c && c.fitterId === f.id && String(c.start) === String(r.start) && (!c.end || ms(c.end) > ms(x.off))) { c.end = ms(c.start) >= ms(x.off) ? c.start : x.off; hit = true; } });
+          });
+          return;
         }
-        (x.jobs || []).forEach(function (r) {
-          var j = r && WS.job ? WS.job(r.id) : null; if (!j) return;
-          (j.clockOns || []).forEach(function (c) { if (c && c.fitterId === f.id && !c.end && String(c.start) === String(r.start)) { c.end = x.off; hit = true; } });
-        });
+        if (!e || !e.on || String(e.on) !== String(x.on)) return;   // another clock on (mended): not this note's day
+        if ((e.away || []).some(function (g) { return g && m16(g.from) === m16(x.off); })) return;   // he clocked on again after it himself
+        var c = WS.cutDayAt(f, d, x.off, 'Office', '');
+        if (c.st.length || c.jobs.length) hit = true;
+        if (e.off !== x.off) { e.off = x.off; e.at = ''; hit = true; }
+        if (x.noLunch != null && e.noLunch == null) { e.noLunch = x.noLunch; hit = true; }
       });
     });
     return hit;
