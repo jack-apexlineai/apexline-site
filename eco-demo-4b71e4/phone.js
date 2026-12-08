@@ -35,9 +35,10 @@
   }
 
 
+  function PV3() { try { if (window.parent && window.parent !== window && window.parent.ECOV3) return window.parent.ECOV3; } catch (e) {} return window.ECOV3; }
   var V = {};
   /* gross profit this month: the same figure as Ben's Home and the report below, once the order history is loaded */
-  function monthGp() { var f = null; try { f = window.ECOV3 && window.ECOV3.forecast && window.ECOV3.forecast(); } catch (e) { f = null; } return f ? { margin: f.cur.s.margin } : S.months[S.months.length - 1]; }
+  function monthGp() { var f = null; try { f = PV3() && PV3().forecast && PV3().forecast(); } catch (e) { f = null; } return f ? { margin: f.cur.s.margin } : S.months[S.months.length - 1]; }
   V.home = function () {
     var st = CS.stats(), mtd = monthGp(), rv = (S.reviews || []).filter(function (r) { return r.st === 'waiting'; }).length;
     return '<div class="phello"><h2>' + greeting() + ', Ben</h2><p>Your business at a glance. The team runs the day from the office.</p></div>' +
@@ -55,7 +56,7 @@
   /* ---------- the team: who's in and what each person brings in, the same figures as the office's Team page ---------- */
   function teamIn() { var T = (S.cover && S.cover.team) || []; return T.filter(function (p) { return p.st !== 'out'; }); }
   V.team = function () {
-    var T = (S.cover && S.cover.team) || [], snap = S.teamSnap, ST = { in: 'In', out: 'Out', call: 'On a call' };
+    var T = (S.cover && S.cover.team) || [], snap = (function () { try { var W = window.parent; if (W && W !== window && W.ECOPROFIT && W.ECOPROFIT.snap) { W.ECOPROFIT.snap(); return W.CS.S.teamSnap; } } catch (e) {} return S.teamSnap; })(), ST = { in: 'In', out: 'Out', call: 'On a call' };
     var rows = snap && snap.list ? snap.list : [];
     return '<div class="phello"><h2>Your team</h2><p>' + (T.length ? teamIn().length + ' of ' + T.length + ' in today.' : 'Who\'s in today.') + '</p></div>' +
       (T.length ? '<div class="plist">' + T.map(function (p) { return '<div class="pjob"><span class="av" style="--c:' + h(p.c || '#E5007E') + '">' + h(CS.initials(p.n)) + '</span><span class="bd"><b>' + h(p.n) + '</b><small>' + h(p.r) + '</small></span><span class="tag ' + (p.st === 'out' ? '' : 'ok') + '">' + h(ST[p.st] || 'In') + '</span></div>'; }).join('') + '</div>' : '') +
@@ -85,7 +86,7 @@
   function pctOf(a, b) { return b ? Math.round(a / b * 1000) / 10 : 0; }
   function sumOf(l) { return l.reduce(function (a, o) { a.rev += o.sell; a.m += o.sell - o.cost; a.n++; return a; }, { rev: 0, m: 0, n: 0 }); }
   function figs() {
-    var V3 = window.ECOV3; if (!(V3 && V3.forecast && V3.all)) return null;
+    var V3 = PV3(); if (!(V3 && V3.forecast && V3.all)) return null;
     var D = CS.S, f = V3.forecast(), cur = f.cur, prev = f.prev, all = V3.all();
     var target = Math.round((prev ? prev.s.rev : cur.s.rev) * 1.02 / 5000) * 5000;
     /* customers: gross profit over the last 90 days, best first */
@@ -178,7 +179,7 @@
     return best;
   }
   function mins(n) { return n >= 90 ? (Math.round(n / 30) / 2) + ' hours' : n + ' minutes'; }
-  function V3all() { try { return window.ECOV3 && window.ECOV3.all ? window.ECOV3.all() : []; } catch (e) { return []; } }
+  function V3all() { try { return PV3() && PV3().all ? PV3().all() : []; } catch (e) { return []; } }
   function custSpend(c) {
     var y = CS.dayDate(0).getFullYear(), all = V3all().filter(function (o) { return o.cust === c.id && o.off <= 0 && CS.dayDate(o.off).getFullYear() === y; });
     var s = sumOf(all), owed = 0, over = 0;
