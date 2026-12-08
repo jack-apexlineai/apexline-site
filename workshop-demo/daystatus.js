@@ -90,16 +90,16 @@
      ends where it started, so it counts nothing, and stays on record; a stretch clocked off (not working) after it goes.
      Only his job clocks started that day. Each job touched gets a line in its history (who: the office). Returns
      { st, jobs: [{ id, start }] } of what changed. */
-  WS.cutDayAt = function (f, d, at, who, why) {
-    var t = ms(at), e = WS.dayEntry(f, d), st = [], jobs = [];
+  WS.cutDayAt = function (f, d, at, who, why, until) {
+    var t = ms(at), e = WS.dayEntry(f, d), st = [], jobs = [], u = until ? ms(until) : Infinity;
     if (!f || !at || isNaN(t)) return { st: st, jobs: jobs };
     if (e) {
       (e.st || []).forEach(function (p) {
-        if (!p || !p.start) return;
+        if (!p || !p.start || ms(p.start) >= u) return;   // started on a fresh Clock on after it: his own
         if (ms(p.start) >= t) { if (p.end !== p.start) { p.end = p.start; st.push(p); } }
         else if (!p.end || ms(p.end) > t) { p.end = at; st.push(p); }
       });
-      if (Array.isArray(e.away) && e.away.some(function (g) { return g && ((g.from && ms(g.from) >= t) || (g.to && ms(g.to) > t)); })) {
+      if (u === Infinity && Array.isArray(e.away) && e.away.some(function (g) { return g && ((g.from && ms(g.from) >= t) || (g.to && ms(g.to) > t)); })) {
         e.away = e.away.filter(function (g) { return g && !(g.from && ms(g.from) >= t); }).map(function (g) { if (g.to && ms(g.to) > t) g.to = at; return g; });
         st.push({ away: true });
       }
@@ -107,7 +107,7 @@
     (WS.state.jobs || []).forEach(function (j) {
       var hit = false;
       (j.clockOns || []).forEach(function (c) {
-        if (!c || c.fitterId !== f.id || !c.start || String(c.start).slice(0, 10) !== d) return;
+        if (!c || c.fitterId !== f.id || !c.start || String(c.start).slice(0, 10) !== d || ms(c.start) >= u) return;
         if (c.end && ms(c.end) <= t) return;
         c.end = ms(c.start) >= t ? c.start : at; hit = true; jobs.push({ id: j.id, start: c.start });
       });
@@ -135,6 +135,25 @@
       Object.keys(oo).forEach(function (d) {
         var x = oo[d]; if (!x || !x.off || !x.on) return;
         var e = WS.dayEntry(f, d);
+        /* a note written before the final say (v146, 6 to 8 Dec, no ver) keeps its old rule: only a day still open on the same
+           clock on, with nothing on it after the clock off, is closed again, and only the job clocks it stopped that are still
+           going (review, 8 Dec: the new rule must never re-apply to those days on first load) */
+        if (!(x.ver >= 2)) {
+          var t0 = ms(x.off);
+          if (e && e.on && !e.off && String(e.on) === String(x.on) &&
+            !(e.away || []).some(function (g) { return g && g.to && ms(g.to) > t0; }) &&
+            !(e.st || []).some(function (p) { return p && p.start && ms(p.start) > t0; })) {
+            (e.st || []).forEach(function (p) { if (p && !p.end) p.end = x.off; });
+            e.off = x.off; e.at = '';
+            if (x.noLunch != null && e.noLunch == null) e.noLunch = x.noLunch;
+            hit = true;
+          }
+          (x.jobs || []).forEach(function (r) {
+            var j = r && WS.job ? WS.job(r.id) : null; if (!j) return;
+            (j.clockOns || []).forEach(function (c) { if (c && c.fitterId === f.id && !c.end && String(c.start) === String(r.start)) { c.end = x.off; hit = true; } });
+          });
+          return;
+        }
         if (x.jobsOnly) {   // only the job clocks it stopped
           (x.jobs || []).forEach(function (r) {
             var j = r && WS.job ? WS.job(r.id) : null; if (!j) return;
@@ -144,9 +163,23 @@
         }
         if (!e || !e.on || String(e.on) !== String(x.on)) return;   // another clock on (mended): not this note's day
         if ((e.away || []).some(function (g) { return g && m16(g.from) === m16(x.off); })) return;   // he clocked on again after it himself
-        var c = WS.cutDayAt(f, d, x.off, 'Office', '');
+        /* his iPad, out of signal, clocked off later by itself and then on again: what he started from that fresh Clock on is his
+           own and is never ended; only what ran between the office's time and it ends, and the time between is clocked off */
+        var t = ms(x.off), reOn = (e.away || []).filter(function (g) { return g && g.to && ms(g.to) > t; })
+          .reduce(function (m, g) { return !m || ms(g.to) < ms(m) ? g.to : m; }, '');
+        var c = WS.cutDayAt(f, d, x.off, 'Office', '', reOn);
         if (c.st.length || c.jobs.length) hit = true;
-        if (e.off !== x.off) { e.off = x.off; e.at = ''; hit = true; }
+        if (reOn) {
+          // one gap from the office's time to his fresh Clock on, in place of his iPad's own clock off inside it
+          var gs = (e.away || []).filter(function (g) { return g && !(g.from && ms(g.from) >= t && g.to && ms(g.to) < ms(reOn)); });
+          var g0 = gs.filter(function (g) { return g && g.to === reOn; })[0];
+          if (g0 && (!g0.from || ms(g0.from) > t)) { g0.from = x.off; hit = true; }
+          if (gs.length !== (e.away || []).length) { e.away = gs; hit = true; }
+          if (x.noLunch != null && e.noLunch == null) { e.noLunch = x.noLunch; hit = true; }
+          return;
+        }
+        // never later than his own clock off: a day his iPad clocked off before the office's time keeps its clock off
+        if (!e.off || ms(e.off) > t) { e.off = x.off; e.at = ''; hit = true; }
         if (x.noLunch != null && e.noLunch == null) { e.noLunch = x.noLunch; hit = true; }
       });
     });
@@ -248,13 +281,38 @@
     var now = WS.dayCanon(e);
     olds = olds.filter(function (o, i, l) { return o !== now && l.indexOf(o) === i; }).slice(-6);
     if (!olds.length) { f.officeDay = keep; return; }   // nothing the office replaced: no note needed
+    /* base: the day as it was before the office's first mend in this note, so the fields the office set are known (review 8 Dec) */
+    var base = x && x.base !== undefined ? x.base : was !== undefined ? (was ? JSON.parse(JSON.stringify(was)) : null) : undefined;
     keep[date] = { day: e ? JSON.parse(JSON.stringify(e)) : null, olds: olds, at: WS.nowStamp(), by: by || (x && x.by) || '' };
+    if (base !== undefined) keep[date].base = base;
     f.officeDay = keep;
   };
   /* a day the office changed by other means (Clock off, Made into a job): the note follows it, if there is one; was: the day
      just before that change, so an older copy of it is put right too */
   WS.renoteOfficeDay = function (f, date, was) { if (f && f.officeDay && typeof f.officeDay === 'object' && f.officeDay[date]) WS.noteOfficeDay(f, date, was); };
   var toldDay = {};
+  /* what the office set (want against base) put back on e; returns true when anything changed */
+  function reMend(e, base, want) {
+    var s = function (v) { return String(v || ''); }, ch = false;
+    base = base || { st: [], away: [] };
+    ['on', 'off'].forEach(function (k) { if (s(base[k]) !== s(want[k]) && s(e[k]) !== s(want[k])) { e[k] = want[k] || ''; if (k === 'off') e.at = ''; ch = true; } });
+    if (!!base.noLunch !== !!want.noLunch && !!e.noLunch !== !!want.noLunch) { e.noLunch = want.noLunch; ch = true; }
+    [['st', 'start', function (p) { return JSON.stringify([s(p.k), s(p.start), s(p.end), s(p.note), s(p.madeJob)]); }],
+     ['away', 'from', function (g) { return JSON.stringify([s(g.from), s(g.to), !!g.office]); }]].forEach(function (L) {
+      var key = L[0], at = L[1], cn = L[2], m16 = function (v) { return s(v).slice(0, 16); };
+      var bs = (base[key] || []).filter(Boolean), ws = (want[key] || []).filter(Boolean), es = (e[key] || []).filter(Boolean);
+      var bC = bs.map(cn), wC = ws.map(cn);
+      var set = ws.filter(function (p) { return bC.indexOf(cn(p)) < 0; });   // added or changed by the office
+      var gone = bs.filter(function (p) { return wC.indexOf(cn(p)) < 0; });   // changed or removed by the office
+      if (!set.length && !gone.length) return;
+      var goneAt = gone.map(function (p) { return m16(p[at]); }), setAt = set.map(function (p) { return m16(p[at]); });
+      var out = es.filter(function (p) { var t = m16(p[at]); return goneAt.indexOf(t) < 0 && setAt.indexOf(t) < 0; })
+        .concat(set.map(function (p) { return JSON.parse(JSON.stringify(p)); }))
+        .sort(function (p, q) { return s(p[at]).localeCompare(s(q[at])); });
+      if (JSON.stringify(out.map(cn)) !== JSON.stringify(es.map(cn))) { e[key] = out; ch = true; }
+    });
+    return ch;
+  }
   WS.officeDayFix = function () {
     var F = WS.state && WS.state.settings && WS.state.settings.fitters, hit = false;
     if (!Array.isArray(F)) return false;
@@ -273,12 +331,19 @@
           hit = true;
           return;
         }
-        // something else: his own taps since, or a copy the office never saw. Left as it is; on a past day the office mended as
-        // finished (clocked off), the office is told
+        /* something else: his own taps since, or an older copy with a tap of his on it (review 8 Dec: today's day mended, then one
+           offline tap sent the old day back). What the office set (the fields it changed from base) goes back whatever else
+           changed; his own changes to anything else stay. If the office's part had been undone, the office is told: a conflict */
+        var put = x.day && e && x.base !== undefined ? reMend(e, x.base, x.day) : false;
+        if (put) {
+          hit = true;
+          if (!x.conflictAt) x.conflictAt = WS.nowStamp();
+        }
         var k = f.id + '|' + d + '|' + now;
-        if (!x.day || !x.day.off || toldDay[k] || d >= WS.day(0) || (window.NB && NB.kind === 'fitter') || !WS.toast) return;
+        if (!(put || (x.day && x.day.off && d < WS.day(0))) || toldDay[k] || (window.NB && NB.kind === 'fitter') || !WS.toast) return;
         toldDay[k] = 1;
-        WS.toast((f.name || 'A technician') + ', ' + (WS.dateShort ? WS.dateShort(d) : d) + ': the day is not what the office mended it to (their iPad sent a different copy). Check it in Mend a day.', 'warn');
+        WS.toast((f.name || 'A technician') + ', ' + (WS.dateShort ? WS.dateShort(d) : d) + (put ? ': their iPad sent an older copy of the day over the office\'s mend, with other changes on it. The office\'s mend is back; check the rest in Mend a day.'
+          : ': the day is not what the office mended it to (their iPad sent a different copy). Check it in Mend a day.'), put ? 'bad' : 'warn');
       });
     });
     return hit;

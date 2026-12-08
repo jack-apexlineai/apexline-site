@@ -126,7 +126,9 @@
     if (c) {
       if (!(c.fitterId === fid && ms(c.start) === ms(st) && (c.end ? ms(c.end) : 0) === (en ? ms(en) : 0))) forgetOff(c.fitterId, String(c.start).slice(0, 10));
       if (c.fitterId === fid && ms(c.start) === ms(st) && (c.end ? ms(c.end) : 0) === (en ? ms(en) : 0)) { WS.toast('Nothing changed.', ''); return false; }   // the same moment written another way (with Z) is not a change (review 4 Dec)
+      var np1 = WS.clockNoPay(j, c); if (np1) setNoPay(j, c, false);
       c.fitterId = fid; c.start = st; c.end = en;
+      if (np1) setNoPay(j, c, np1);   // taken off pay stays taken off on the mended clock
     } else {
       c = { fitterId: fid, start: st, end: en, added: true };
       j.clockOns = j.clockOns || [];
@@ -228,23 +230,32 @@
   }
   /* Danielle, 8 Dec: "I can't tell if they count towards pay". Every entry says it plainly, big enough to read. */
   function payPill(yes, why) {
-    return '<div class="mt-pay" data-mtpay="' + (yes ? 'yes' : 'no') + '" style="grid-column:1/-1;margin:-2px 0 8px;font-weight:800;font-size:14px;color:' + (yes ? 'var(--ok,#0f7b3a)' : 'var(--bad,#c0262d)') + '">' +
+    return '<div class="mt-pay" data-mtpay="' + (yes ? 'yes' : 'no') + '" style="grid-column:1/-1;margin:-2px 0 8px;font-weight:800;font-size:16px;color:' + (yes ? 'var(--ok,#0f7b3a)' : 'var(--bad,#c0262d)') + '">' +
       (yes ? 'Counted in pay' : 'Not counted in pay') + (why ? '<span style="font-weight:600"> (' + esc(why) + ')</span>' : '') + '</div>';
   }
   /* a job clock the office takes off a day's pay (8 Dec: Aaron signed Sunday's jobs off on Monday, 2 to 5 minute clocks on
      Monday, the work already in Sunday): the clock stays on the job card and the inspection sheet; pay and the day's job
      time leave it out. Its history says who, when and why. */
+  /* on (true) or off (false): the note on his record (store.js WS.clockNoPay); returns the note or null */
+  function setNoPay(j, c, on, from) {
+    var f = WS.fitter(c.fitterId); if (!f) return null;
+    var all = f.noPay && typeof f.noPay === 'object' ? f.noPay : {}, keep = {}, k = WS.npKey(j, c), cut = Date.now() - 62 * 864e5;
+    Object.keys(all).forEach(function (x) { var t = +String(x).split('|').pop(); if (x !== k && !(t < cut)) keep[x] = all[x]; });
+    if (on) keep[k] = typeof on === 'object' ? on : { by: who(), at: WS.nowStamp(), why: 'Already in another day' };
+    f.noPay = keep;
+    if (c.noPay) delete c.noPay;
+    return on ? keep[k] : null;
+  }
   WS.toggleNoPay = function (jobId, i, done) {
     if (!WS.canMendTimes()) { WS.toast('Changing what counts in pay needs Manage users or Book in jobs. Ask George.', 'bad'); return; }
     var j = WS.job(jobId), c = j && (j.clockOns || [])[i]; if (!c) { WS.toast('That clock on has changed. Open it again.', 'bad'); return; }
     var f = WS.fitter(c.fitterId), span = hm(c.start) + ' to ' + (c.end ? hm(c.end) : 'now'), nm = f ? f.name : 'the technician';
-    if (c.noPay) delete c.noPay;
-    else c.noPay = { by: who(), at: WS.nowStamp(), why: 'Already in another day' };
-    var what = 'Clock on ' + span + ' for ' + nm + (c.noPay ? ': not counted in pay (already in another day). Still on the job card and sheet' : ': counted in pay again');
+    var np = setNoPay(j, c, !WS.clockNoPay(j, c));
+    var what = 'Clock on ' + span + ' for ' + nm + (np ? ': not counted in pay (already in another day). Still on the job card and sheet' : ': counted in pay again');
     WS.audit(j, who(), what);
     if (f) logDay(f, String(c.start).slice(0, 10), regOf(j) + ' ' + what);
     WS.save();
-    WS.toast(c.noPay ? 'Not counted in pay: ' + regOf(j) + ' ' + span + '. It stays on the job card.' : 'Counted in pay again: ' + regOf(j) + ' ' + span + '.', 'ok');
+    WS.toast(np ? 'Not counted in pay: ' + regOf(j) + ' ' + span + '. It stays on the job card.' : 'Counted in pay again: ' + regOf(j) + ' ' + span + '.', 'ok');
     if (done) done();
   };
   function rowHtml(p, i) {
@@ -273,6 +284,8 @@
       '<div class="mt-two"><label class="f"><span class="lb">Technician</span><select class="in" id="mdFit">' + F.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === f.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
       '<label class="f"><span class="lb">Day</span><input class="in" type="date" id="mdDate" value="' + esc(date) + '"></label></div>' +
       offHtml(f, date) +
+      (f.officeDay && f.officeDay[date] && f.officeDay[date].conflictAt ? '<div class="flagbox" id="mdConflict" style="margin:4px 0 10px;font-size:17px;font-weight:800">His iPad sent an older copy of this day over your mend, with other changes on it (' +
+        esc(WS.whenUK ? WS.whenUK(f.officeDay[date].conflictAt) : f.officeDay[date].conflictAt) + '). Your mend was put back. Check the rest of the day below.</div>' : '') +
       (e ? '<div class="mt-paid" data-mdpaid style="margin:4px 0 10px;padding:10px 12px;border-radius:10px;background:var(--soft,#f1f3f6)"><span class="muted sm">Paid hours this day</span>' +
           '<div style="font-size:26px;font-weight:900">' + (WS.daySplit && WS.daySplit(f, date).open ? '<span style="color:var(--bad)">Not clocked off: held, not paid yet</span>' : esc(WS.dur(WS.dayPaidHours ? WS.dayPaidHours(f, date) : 0))) + '</div>' +
           (WS.payApproved && WS.payApproved(f, date) ? '<div class="sm b">' + esc(WS.payApprovedText(WS.payApproved(f, date))) + '</div>' : '') + '</div>' +
@@ -295,11 +308,11 @@
       '<h3 style="margin:14px 0 8px">Job clock ons that day</h3>' +
       (jobsToday.length ? '<div class="tablewrap"><table class="tbl"><thead><tr><th>Job</th><th>On</th><th>Off</th><th class="num">Time</th><th>Pay</th><th></th></tr></thead><tbody>' +
         jobsToday.map(function (x) {
-          var h = ((x.c.end ? ms(x.c.end) : Date.now()) - ms(x.c.start)) / 3600000, np = !!x.c.noPay;
+          var h = ((x.c.end ? ms(x.c.end) : Date.now()) - ms(x.c.start)) / 3600000, npx = WS.clockNoPay(x.j, x.c), np = !!npx;
           return '<tr data-mdclock="' + esc(x.j.id) + '|' + x.i + '"' + (np ? ' style="opacity:.75"' : '') + '><td>' + esc(regOf(x.j)) + (x.c.assist ? ' <span class="pill">assisting</span>' : '') + (h < 5 / 60 && x.c.end ? ' <span class="pill warn">under 5 min</span>' : '') + '</td><td>' + esc(hm(x.c.start)) + '</td><td>' + (x.c.end ? esc(hm(x.c.end)) : '<span class="pill go">on it now</span>') + '</td>' +
             '<td class="num">' + WS.hhmm(Math.max(0, h)) + '</td>' +
-            '<td style="min-width:170px">' + (np ? '<b style="color:var(--bad)">Not counted in pay</b><div class="muted sm">already in another day (' + esc(x.c.noPay.by || '') + ')</div>' : '<b style="color:var(--ok,#0f7b3a)">Counted in pay</b>') +
-              '<div><button type="button" class="lnk" data-mdnopay="' + esc(x.j.id) + '" data-mdi="' + x.i + '">' + (np ? 'Count it in pay again' : 'Don\'t count this in pay (already in another day)') + '</button></div></td>' +
+            '<td style="min-width:170px">' + (np ? '<b style="color:var(--bad);font-size:16px">Not counted in pay</b><div class="muted sm">already in another day (' + esc(npx.by || '') + ')</div>' : '<b style="color:var(--ok,#0f7b3a);font-size:16px">Counted in pay</b>') +
+              '<div style="margin-top:6px"><button type="button" class="btn alt sm" data-mdnopay="' + esc(x.j.id) + '" data-mdi="' + x.i + '">' + (np ? 'Count it in pay again' : 'Don\'t count this in pay (already in another day)') + '</button></div></td>' +
             '<td><button type="button" class="btn alt sm mt-edit" data-mdjob="' + esc(x.j.id) + '" data-mdi="' + x.i + '">Edit</button></td></tr>';
         }).join('') + '</tbody></table></div>' : '<div class="hint">No job clock ons that day. Add a missed one from the job card (Clock ons).</div>') +
       (e || jobsToday.length ? '<h3 style="margin:14px 0 8px">Wrong login? Move the whole day</h3>' +
@@ -500,7 +513,9 @@
     if (e && WS.noteOfficeDay) { WS.noteOfficeDay(f, date, eWas, who()); WS.noteOfficeDay(t, date, null, who()); }   // an older copy on either iPad can not undo the move
     var jobsMoved = {};
     clocks.forEach(function (x) {
+      var npm = WS.clockNoPay(x.j, x.c); if (npm) setNoPay(x.j, x.c, false);
       x.c.fitterId = t.id;
+      if (npm) setNoPay(x.j, x.c, npm);
       if (jobsToo && x.j.fitterId === f.id && x.j.date === date) { x.j.fitterId = t.id; jobsMoved[x.j.id] = 1; }
     });
     var touched = {};
@@ -682,7 +697,7 @@
     }
     var jl = run.map(function (x) { return { id: x.j.id, start: x.c.start }; });
     cut.jobs.forEach(function (r) { if (!jl.some(function (y) { return y.id === r.id && y.start === r.start; })) jl.push(r); });
-    var note = { on: e.on, off: at, by: who(), at: WS.nowStamp(), why: why, jobs: jl };
+    var note = { ver: 2, on: e.on, off: at, by: who(), at: WS.nowStamp(), why: why, jobs: jl };   // ver 2: the final say rule (daystatus.js)
     if (dayOff) note.jobsOnly = true;
     if (!hadLunch) note.noLunch = lch === 'no';
     var keep = {}, from = WS.day(-14), oo = f.officeOff && typeof f.officeOff === 'object' ? f.officeOff : {};

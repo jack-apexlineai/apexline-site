@@ -25,7 +25,11 @@
     if (u) return !!(u.owner || (u.perms || {}).money);
     return !WS.can || WS.can('money');
   }
-  function cleared() { var s = WS.state.settings || (WS.state.settings = {}); return s.unbilledCleared || (s.unbilledCleared = {}); }
+  /* each put-away is its own settings field, 'ubc:<key>' (review 8 Dec): reading never makes one, and a device with an older copy
+     only sends the field it changed, so it can never wipe someone else's ticks */
+  var UBC = 'ubc:';
+  function cleared() { var s = WS.state.settings || {}, out = {}; Object.keys(s).forEach(function (k) { if (k.indexOf(UBC) === 0 && s[k]) out[k.slice(UBC.length)] = s[k]; }); return out; }
+  function setCleared(k, v) { var s = WS.state.settings; if (!s) return; if (v) s[UBC + k] = v; else delete s[UBC + k]; }
   function rate(opId) { var rc = opId ? WS.rateFor(opId) : {}; var r = +rc.rate || +((WS.state.settings || {}).labourRate) || 0; return r * (1 - (+rc.discount || 0) / 100); }
   function fromDay() {
     var v = ''; try { v = localStorage.getItem(FKEY) || ''; } catch (e) { }
@@ -179,6 +183,9 @@
       b.onclick = function () {
         var j = WS.job(b.dataset.ubbill);
         if (!j || j.invoiceId) { WS.toast('That job has an invoice already.', ''); back(); return; }
+        // review 8 Dec: raising an invoice (and sending it to Xero) is never one tap
+        var q = WS.quoteJob(j), xs = !!(WS.XERO_LINK && WS.xeroOk && WS.xeroOk() && WS.state.settings.xero && WS.state.settings.xero.autoSend);
+        if (!confirm('Raise invoice for ' + WS.money(q.total || 0) + (xs ? ' and send to Xero?' : '?') + '\n\n' + j.no + (regOf(j) ? ', ' + regOf(j) : '') + (opName(j.operatorId) ? ', ' + opName(j.operatorId) : ''))) return;
         O.createInvoice(j); memo.at = 0;
       };
     });
@@ -188,12 +195,12 @@
         if (!this.checked) return;
         var k = this.dataset.ubkey || this.dataset.ubclear, x = WS.unbilledItems().filter(function (i) { return i.key === k; })[0];
         if (!x || !confirm('Put this away as already billed elsewhere?\n\n' + WS.money(x.value) + ': ' + x.what + '\n\nIt comes off this list with your name. Put it back undoes it.')) { this.checked = false; return; }
-        cleared()[k] = { by: me(), at: WS.nowStamp(), value: x.value, what: String(x.what).slice(0, 160) };
+        setCleared(k, { by: me(), at: WS.nowStamp(), value: x.value, what: String(x.what).slice(0, 160) });
         WS.save(); WS.toast('Put away: billed elsewhere.', 'ok'); back();
       };
     });
     document.querySelectorAll('[data-ubback]').forEach(function (b) {
-      b.onclick = function () { delete cleared()[b.dataset.ubback]; WS.save(); WS.toast('Back on the list.', 'ok'); back(); };
+      b.onclick = function () { setCleared(b.dataset.ubback, null); WS.save(); WS.toast('Back on the list.', 'ok'); back(); };
     });
   };
 

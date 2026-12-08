@@ -54,7 +54,8 @@
         if (!(b3 > a3)) return;
         var v = WS.vehicle(j.vehicleId) || {}, lab = (v.reg || j.no) + ' ' + hm(a3) + ' to ' + hm(b3);
         /* taken off this day's pay by the office (already in another day): listed, not counted (8 Dec) */
-        if (c.noPay) { out.clocks.push({ jid: j.id, i: ci, np: true, text: 'Not counted in pay (already in another day): ' + lab + ', by ' + (c.noPay.by || 'the office') }); return; }
+        var np0 = WS.clockNoPay ? WS.clockNoPay(j, c) : null;
+        if (np0) { out.clocks.push({ jid: j.id, i: ci, np: true, text: 'Not counted in pay (already in another day): ' + lab + ', by ' + (np0.by || 'the office') }); return; }
         // a 2 to 5 minute clock: often a job signed off late, the work already in another day (Danielle, 8 Dec)
         if (c.end && b3 - a3 < 5 * 60000) out.clocks.push({ jid: j.id, i: ci, np: false, text: 'A job clock under 5 minutes: ' + lab + ' (' + WS.dur((b3 - a3) / 3600000) + '). Signed off late? If the work is already in another day, don\'t count it in pay' });
         if (!c.end && !today) flags.push('A job clock on ' + (v.reg || j.no) + ' was never stopped: counted to 23:59');
@@ -269,13 +270,14 @@
   };
   WS.timeChecksHtml = function (fid, from, to) {
     var c = []; try { c = WS.timeChecks(fid, from, to); } catch (e) { console.warn('timeChecks', e); }
-    return c.length ? '<div class="tb-chk" data-tbchk style="color:var(--bad);font-weight:800;font-size:13px;margin-top:3px;max-width:340px;white-space:normal">Check: ' + esc(c.join(' · ')) + '</div>' : '';
+    return c.length ? '<div class="tb-chk" data-tbchk style="color:var(--bad);font-weight:800;font-size:16px;margin-top:3px;max-width:340px;white-space:normal">Check: ' + esc(c.join(' · ')) + '</div>' : '';
   };
   function reopen() { var L = WS._tbLast; if (L) WS.openTimeBreak(L[0], L[1], L[2], L[3], WS._tbBack); }
   /* Approve paid hours for one day: the clocked time, worked time only, or hours typed in */
   WS.approvePayForm = function (fid, d) {
     var f = WS.fitter(fid); if (!f) return;
     if (!WS.canApprovePay()) { WS.toast('Approving paid hours needs the owner or Manage users. Ask George.', 'bad'); return; }
+    if (WS.dayIsOpen && WS.dayIsOpen(f, d)) { WS.toast(f.name + ' is not clocked off on ' + WS.dateShort(d) + '. Clock off or mend the day first, then approve.', 'bad'); return; }
     var x = WS.timeBreakDay(f, d), raw = WS.dayPaidHoursRaw ? WS.dayPaidHoursRaw(f, d) : WS.dayPaidHours(f, d), wk = workedOf(x), ap = WS.payApproved(f, d);
     var opt = function (v, label, h, sub) { return '<label class="inline" style="gap:10px;align-items:flex-start;margin:8px 0;font-size:17px"><input type="radio" name="apMode" value="' + v + '"' + ((ap ? ap.mode : 'clocked') === v ? ' checked' : '') + ' style="width:22px;height:22px">' +
       '<span><b>' + esc(label) + (h != null ? ': ' + esc(WS.dur(h)) : '') + '</b>' + (sub ? '<div class="muted sm">' + esc(sub) + '</div>' : '') + '</span></label>'; };

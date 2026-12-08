@@ -1582,8 +1582,13 @@
   }
   function runningBy(j) { var c = (j.clockOns || []).filter(function (c) { return !c.end && c.fitterId !== me.id; })[0]; return c ? WS.fitter(c.fitterId) || { name: 'Someone' } : null; }
   function onMyDay(j) { return onIt(j) && j.date === today(); }
+  /* taken on another iPad in the last 15 minutes (review 8 Dec): said before anyone takes it again */
+  function justTaken(j) {
+    var t = j && j.taken; if (!t || !t.at || t.fid === me.id) return null;
+    var a = new Date(t.at).getTime(); return !isNaN(a) && Date.now() - a < 15 * 60000 ? t : null;
+  }
   function jobPick(j) {
-    var f = j.fitterId && WS.fitter(j.fitterId), on = runningBy(j);
+    var f = j.fitterId && WS.fitter(j.fitterId), on = runningBy(j), tk = justTaken(j);
     var who = !f ? 'No one on it yet' : f.id === me.id ? 'Yours' : f.name;
     var when = !j.date ? 'no date' : j.date === today() ? 'today' : WS.dayName(j.date);
     var what = String(j.notes || '').split('\n')[0].trim();
@@ -1592,7 +1597,8 @@
       : '<button type="button" class="btn fj-take" data-fjtake="' + esc(j.id) + '">' + (onMyDay(j) ? 'Open it' : 'Take this job') + '</button>';
     return '<div class="fj-row" data-fjrow="' + esc(j.id) + '"><div class="fj-main"><div class="fj-top"><b>' + esc(j.no) + '</b> <span>' + esc(j.type || 'Job') + '</span></div>' +
       (what ? '<div class="fj-what">' + esc(what.slice(0, 120)) + '</div>' : '') +
-      '<div class="fj-who">' + esc(who) + ', ' + esc(when) + '</div></div>' + act + '</div>';
+      '<div class="fj-who">' + esc(who) + ', ' + esc(when) + '</div>' +
+      (tk ? '<div class="fj-taken" style="font-size:18px;font-weight:800;color:var(--bad,#c0262d);margin-top:4px">Taken by ' + esc(tk.by || 'someone') + ' at ' + esc(String(tk.at).slice(11, 16)) + '</div>' : '') + '</div>' + act + '</div>';
   }
   function topSheet() { var m = document.querySelectorAll('.mask'); return m.length ? m[m.length - 1] : null; }
   function closeTop() { var m = topSheet(); if (m) m.remove(); document.body.style.overflow = ''; }
@@ -1603,6 +1609,8 @@
     if (parked(j)) { WS.toast('The office has taken this job off the calendar. Ask them before you start it.', 'bad'); return; }
     if (j.invoiceId || /^(done|qc)$/.test(j.status || '')) { WS.toast(j.no + ' is finished already.', 'bad'); render(); return; }
     var on = runningBy(j); if (on) { WS.toast(on.name + ' is on ' + j.no + ' now. Ask him, or the office.', 'bad'); return; }
+    var tk = justTaken(j);
+    if (tk && !onMyDay(j) && !confirm('Taken by ' + (tk.by || 'someone') + ' at ' + String(tk.at).slice(11, 16) + '.\n\nTake ' + j.no + ' from them?')) return;
     if (!onMyDay(j)) {
       var was = j.fitterId && WS.fitter(j.fitterId), fromDate = j.date || '';
       j.taken = { by: me.name, fid: me.id, at: WS.nowStamp(), fromFid: j.fitterId || '', fromName: was ? was.name : '', fromDate: fromDate };

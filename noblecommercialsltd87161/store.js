@@ -644,12 +644,22 @@ WS.weekStart = function (offset) {
    Efficiency and the reports. Timesheets and the technician's own My hours on the iPad both use this, so they match to the
    minute (Lily, 3 Dec 15:03). Before 3 Dec Timesheets counted a clock on the day the JOB was booked for, so a job booked for
    30 Nov and worked today showed under 30 Nov. Returns the day's total (rounded as Timesheets rounds a day) and each job. */
+/* "Don't count this in pay" (8 Dec, review): kept on the technician's record, f.noPay[jobId|start], a field the office owns
+   like the clock off note, never inside the job's clock ons, so an iPad sending that job's clocks again can not take it away
+   and pay never comes back by itself. A clock moved in the office takes it along (mendtimes.js). */
+WS.npKey = function (j, c) { var t = new Date(c && c.start).getTime(); return String(j && j.id) + '|' + (isNaN(t) ? String(c && c.start) : t); };
+WS.clockNoPay = function (j, c) {
+  if (!j || !c) return null;
+  var f = ((WS.state.settings && WS.state.settings.fitters) || []).filter(function (x) { return x && x.id === c.fitterId; })[0];
+  var m = f && f.noPay && typeof f.noPay === 'object' ? f.noPay : null;
+  return (m && m[WS.npKey(j, c)]) || null;
+};
 WS.jobTimeOn = function (fitterId, day) {
   var by = {}, list = [], tot = 0, now = Date.now();
   (WS.state.jobs || []).forEach(function (j) {
     (j.clockOns || []).forEach(function (c) {
       if (c.fitterId !== fitterId || !c.start || String(c.start).slice(0, 10) !== day) return;
-      if (c.noPay) return;   // the office took it off this day's pay (already in another day, 8 Dec): it stays on the job card
+      if (WS.clockNoPay(j, c)) return;   // the office took it off this day's pay (already in another day, 8 Dec): it stays on the job card
       var s = new Date(c.start).getTime(), e = c.end ? new Date(c.end).getTime() : now;
       if (!(e > s)) return;
       var x = (e - s) / 3600000; tot += x;
@@ -859,6 +869,23 @@ WS.xeroPush = function () {
 };
 
 /* ---------- toasts ---------- */
+/* which red messages also get the big box (review 8 Dec): real failures and refusals of a save only. An ordinary prompt to
+   fill something in ("Pick the job type.", "Type the reg.", "Say what the job is.") stays the normal small message. A
+   no-signal or still-waiting message shows big once in 10 minutes, not at every drop. */
+WS._bigSeen = {};
+WS.bigWorthy = function (msg) {
+  var m = String(msg || '').trim();
+  if (!m) return false;
+  var refuse = /not saved|nothing was saved|could not|couldn'?t|would not|wouldn'?t|refused|not allowed|needs (the owner|manage|book|users)|only the owner|failed|error|future|after now|before \w+ clocked on|was not|did not|didn'?t|can ?not|already|finished|on it now|taken|off the calendar|not clocked off|signal|waiting to send|kept on this device|sends again|sends when/i;
+  var prompt = /^(pick|type|say|put|tick|choose|fill|write|enter|add|give|select|set)\b/i.test(m) || /^[^.]{0,60}?: (pick|type|say|put|tick|choose)\b/i.test(m);
+  if (prompt && !refuse.test(m)) return false;
+  if (/signal|waiting to send|kept on this device|sends again|sends when|still waiting/i.test(m)) {
+    var k = m.toLowerCase().replace(/\d+/g, '#'), now = Date.now();
+    if (WS._bigSeen[k] && now - WS._bigSeen[k] < 10 * 60000) return false;
+    WS._bigSeen[k] = now;
+  }
+  return true;
+};
 WS.toast = function (msg, kind) {
   var wrap = document.querySelector('.toasts');
   if (!wrap) { wrap = document.createElement('div'); wrap.className = 'toasts'; document.body.appendChild(wrap); }

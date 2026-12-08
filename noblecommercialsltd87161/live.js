@@ -949,7 +949,7 @@
     if (!NB.online && /office (can )?see|office sees|sent to the office|office has/i.test(String(msg)))
       msg = String(msg).replace(/\s*The office (can see it live|sees it)[^.]*\./i, '') + ' Saved on this phone: it reaches the office as soon as there is signal.';
     var r = toast0.call(WS, msg, kind);
-    if (kind === 'bad' && !WS._bigSkip) { try { WS.bigMsg(msg); } catch (e) { console.warn('bigMsg', e); } }
+    if (kind === 'bad' && !WS._bigSkip && (!WS.bigWorthy || WS.bigWorthy(msg))) { try { WS.bigMsg(msg); } catch (e) { console.warn('bigMsg', e); } }
     return r;
   };
   /* Anything refused or not saved is never only a small message (8 Dec, after the office clocked Aaron off and it never

@@ -149,10 +149,13 @@
   WS.payApproved = function (f, d) { var a = f && f.payOk; return a && typeof a === 'object' && a[d] && a[d].h != null && isFinite(+a[d].h) ? a[d] : null; };
   WS.payApprovedText = function (x) { return 'Approved: pay ' + WS.dur(+x.h) + ' (' + (WS.PAY_OK_MODES[x.mode] || x.mode) + '), by ' + (x.by || 'the office') + (x.at && WS.whenUK ? ', ' + WS.whenUK(x.at) : ''); };
   WS.canApprovePay = function () { var u = WS.me && WS.me(); return !!(u && (u.owner || (u.perms && u.perms.users))) || !!(WS.isOwner && WS.isOwner()); };
+  /* a day still going (clocked on, not off): its hours are not known yet, so it can not be approved (review 8 Dec) */
+  WS.dayIsOpen = function (f, d) { var e = WS.dayEntry && WS.dayEntry(f, d); if (e && e.on && !e.off) return true; var sp = WS.daySplit ? WS.daySplit(f, d) : null; return !!(sp && sp.open); };
   WS.approvePay = function (f, d, mode, h, basis) {
     if (!WS.canApprovePay()) { WS.toast('Approving paid hours needs the owner or Manage users. Ask George.', 'bad'); return false; }
     h = r2(+h);
     if (!f || !d || !(h >= 0) || h > 24) { WS.toast('Put in the hours to pay, from 0 to 24.', 'bad'); return false; }
+    if (WS.dayIsOpen && WS.dayIsOpen(f, d)) { WS.toast(f.name + ' is not clocked off on ' + WS.dateShort(d) + '. Clock off or mend the day first, then approve.', 'bad'); return false; }   // review 8 Dec
     var u = WS.me && WS.me(), by = (u && (u.first || u.name)) || 'Office', all = f.payOk && typeof f.payOk === 'object' ? f.payOk : {}, keep = {};
     Object.keys(all).forEach(function (k) { if (k !== d) keep[k] = all[k]; });
     keep[d] = { mode: mode, h: h, by: by, at: WS.nowStamp(), basis: basis != null ? r2(+basis) : null };
@@ -217,7 +220,7 @@
       st.jobs.forEach(function (j) {
         (j.clockOns || []).forEach(function (c) {
           var dd = String(c.start).slice(0, 10);
-          if (c.fitterId !== f.id || dd < from || dd > to || c.noPay) return;   // noPay: taken off this day's pay by the office
+          if (c.fitterId !== f.id || dd < from || dd > to || (WS.clockNoPay && WS.clockNoPay(j, c))) return;   // noPay: taken off this day's pay by the office
           var s = new Date(c.start).getTime(), e = c.end ? new Date(c.end).getTime() : Date.now();
           if (e > s) job[dd] = (job[dd] || 0) + (e - s) / 3600000;
         });

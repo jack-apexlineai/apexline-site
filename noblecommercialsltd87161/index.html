@@ -46,17 +46,17 @@
 </div>
 <div class="toasts"></div>
 <script src="data.js?v=13"></script>
-<script src="store.js?v=49"></script>
+<script src="store.js?v=50"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 /* live.js is fetched here, not with a plain tag, so a dropped request is tried again (4 more tries) and never leaves a blank page (5 Dec);
    the database library too when its tag did not load (8 Dec) */
 (function () {
-  var SRC = 'live.js?v=35', WAITS = [400, 1000, 2000, 4000], KEY = 'noble:autoRetry', tries = 0;
+  var SRC = 'live.js?v=36', WAITS = [400, 1000, 2000, 4000], KEY = 'noble:autoRetry', tries = 0;
   function start() { NB.start('office', ['forms.js?v=22', 'ui.js?v=34', 'personalise.js?v=5', 'team.js?v=9', 'apx-import.js?v=1', 'import.js?v=7',
-  'startup.js?v=15', 'live-office.js?v=37', 'paylock.js?v=3', 'wheel.js?v=9', 'office.js?v=51', 'office2.js?v=34', 'motsteps.js?v=4', 'jobhelpers.js?v=2', 'addwork.js?v=1', 'mendtimes.js?v=11', 'signinlink.js?v=1', 'defects.js?v=4', 'fitterpay.js?v=20', 'efficiency.js?v=5', 'xero-owed.js?v=1', 'xero-bills.js?v=1',
+  'startup.js?v=15', 'live-office.js?v=37', 'paylock.js?v=3', 'wheel.js?v=9', 'office.js?v=51', 'office2.js?v=34', 'motsteps.js?v=4', 'jobhelpers.js?v=2', 'addwork.js?v=1', 'mendtimes.js?v=12', 'signinlink.js?v=1', 'defects.js?v=4', 'fitterpay.js?v=21', 'efficiency.js?v=5', 'xero-owed.js?v=1', 'xero-bills.js?v=1',
   'money.js?v=11', 'overheads.js?v=2', 'business.js?v=12', 'cashflow.js?v=5', 'booking.js?v=10', 'reglookup.js?v=6', 'vcal.js?v=22', 'schedule.js?v=7', 'vcaldrag.js?v=6', 'customers.js?v=11', 'tfhistory.js?v=2',
-  'assistant.js?v=7', 'reports-live.js?v=20', 'dvla.js?v=4', 'dvsa.js?v=2', 'bays.js?v=2', 'settings-live.js?v=27', 'billing.js?v=22', 'breakdown.js?v=3', 'export.js?v=2', 'honest.js?v=1', 'portal-office.js?v=37', 'xero-live.js?v=18', 'onhold.js?v=4', 'daystatus.js?v=16', 'makejob.js?v=4', 'timebreak.js?v=4', 'regnear.js?v=1', 'livetimers.js?v=1', 'fullview.js?v=1', 'sendshop.js?v=1', 'boardfit.js?v=8', 'sheetlist.js?v=3', 'stages.js?v=5', 'controlroom.js?v=7', 'reportsign.js?v=11', 'nav.js?v=3', 'clinic.js?v=7', 'unbilled.js?v=1', 'office3.js?v=65', 'partsdesk.js?v=5', 'goodsin.js?v=2', 'purlogic.js?v=2', 'purchasing.js?v=3', 'tasks.js?v=2', 'jobdocs.js?v=3', 'quotepdf.js?v=2', 'timeoff.js?v=4', 'holidays.js?v=2', 'authask.js?v=2', 'cleanslate.js?v=1', 'techday.js?v=3', 'clockwatch.js?v=4', 'signoff.js?v=3', 'devices.js?v=4', 'screen.js?v=1']); }
+  'assistant.js?v=7', 'reports-live.js?v=20', 'dvla.js?v=4', 'dvsa.js?v=2', 'bays.js?v=2', 'settings-live.js?v=27', 'billing.js?v=23', 'breakdown.js?v=3', 'export.js?v=2', 'honest.js?v=1', 'portal-office.js?v=37', 'xero-live.js?v=18', 'onhold.js?v=4', 'daystatus.js?v=17', 'makejob.js?v=4', 'timebreak.js?v=5', 'regnear.js?v=1', 'livetimers.js?v=1', 'fullview.js?v=1', 'sendshop.js?v=1', 'boardfit.js?v=8', 'sheetlist.js?v=3', 'stages.js?v=5', 'controlroom.js?v=7', 'reportsign.js?v=11', 'nav.js?v=3', 'clinic.js?v=7', 'unbilled.js?v=2', 'office3.js?v=65', 'partsdesk.js?v=5', 'goodsin.js?v=2', 'purlogic.js?v=2', 'purchasing.js?v=3', 'tasks.js?v=2', 'jobdocs.js?v=3', 'quotepdf.js?v=2', 'timeoff.js?v=4', 'holidays.js?v=2', 'authask.js?v=2', 'cleanslate.js?v=1', 'techday.js?v=3', 'clockwatch.js?v=4', 'signoff.js?v=3', 'devices.js?v=4', 'screen.js?v=1']); }
   function used() { try { return +sessionStorage.getItem(KEY) || 0; } catch (e) { return 0; } }
   function fail(f) {
     try { localStorage.setItem('noble:loadFail', JSON.stringify({ file: f || SRC, tries: tries + 1, at: new Date().toISOString(), online: navigator.onLine })); } catch (e) { }
