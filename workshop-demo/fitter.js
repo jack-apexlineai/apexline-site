@@ -653,7 +653,12 @@
         if (hn > 16 || new Date(nx).getTime() > Date.now()) { WS.toast('That is before you clocked on (' + String(e.on).slice(11, 16) + ').', 'bad'); return; }
         at = nx;
       }
-      endStatus(e, at); e.off = at; if ($('fDayOffNoL') && $('fDayOffNoL').checked) e.noLunch = true; saveDay(f); WS.toast('Saved: clocked off at ' + t + '.', 'ok'); render();
+      /* never two days over the same minutes (review 8 Dec): a job started after midnight opened the next day, so this day
+         stops when that one started, and the rest stays on the next day's clock */
+      var nd = WS.iso(new Date(WS.parse(d).getTime() + 864e5)), ne = WS.dayEntry(f, nd), capped = false;
+      if (ne && ne.on && at > ne.on) { at = ne.on; capped = true; }
+      endStatus(e, at); e.off = at; if ($('fDayOffNoL') && $('fDayOffNoL').checked) e.noLunch = true; saveDay(f);
+      WS.toast(capped ? 'Saved: clocked off at ' + String(at).slice(11, 16) + ', when your next day started. The time after that is on that day, so it is never counted twice.' : 'Saved: clocked off at ' + t + '.', 'ok'); render();
     };
   }
   /* a clock left running from an earlier day: say so and stop it at the time they really finished */

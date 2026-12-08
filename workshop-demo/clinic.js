@@ -177,7 +177,7 @@
     if (!p || p.k !== 'clinic' || !p.start) return null;
     var f = WS.fitter(fid), e = f && (f.dayLog || []).filter(function (x) { return (x.st || []).indexOf(p) >= 0; })[0];
     if (!e) return null;
-    var k = fid + '|' + e.date + '|' + key(String(p.note || '').trim() || NO_SITE);
+    var k = fid + '|' + e.date + '|' + key(WS.clinicSiteOf(p.note));   // a typed name linked to a site counts as that site (review 8 Dec)
     return WS.clinicJobOf(k + '|' + p.start) || WS.clinicJobOf(k);   // the entry; a whole day on an older clinic invoice
   }
   var cmj0 = WS.canMakeJob, jfe0 = WS.jobFromEntry;
@@ -406,6 +406,9 @@
   /* Settings, Clinic sites: the day clinic billing starts (8 Dec: the owner can bill earlier clinic time). Owner or
      money only. Moving it earlier brings clinic time from that day not on an invoice yet onto the drafts; nothing is sent. */
   function canBill() { var u = WS.me && WS.me(); return !!(u && (u.owner || (u.perms || {}).money)); }
+  /* Settings only reach the server for the owner or Manage users (live.js, NB.canWrite; the database says the same): anyone
+     else would see Saved and keep it on that PC alone (review 8 Dec), so the controls that save Settings are not shown to them */
+  function setOk() { return !(window.NB && NB.canWrite) || !!NB.canWrite('settings', 'main'); }
   function fromBox() {
     var s = WS.state.settings || {}, by = s.clinicFromBy ? '<div class="muted sm">Set by ' + esc(s.clinicFromBy) + '</div>' : '';
     return '<div id="ciFromBox" style="margin-top:12px;padding:12px;border:2px solid var(--line);border-radius:10px">' +
@@ -456,7 +459,7 @@
       return '<div class="ci-lr' + (c ? '' : ' ci-un') + '" data-cilr="' + i + '"><div class="ci-ln"><b>' + esc(x) + '</b>' + (h ? ' <span class="muted sm">' + esc(WS.hrs(h)) + ' clinic time lately</span>' : '') + '</div>' +
         '<select class="in" data-cilink="' + i + '" aria-label="Customer ' + esc(x) + ' is billed to">' + opOpts(c ? c.id : '') + '</select></div>';
     }).join('');
-    var typed = typedNames().map(function (t, i) {
+    var typed = !setOk() ? '' : typedNames().map(function (t, i) {
       return '<div class="ci-lr" data-citr="' + i + '"><div class="ci-ln"><b>' + esc(t.name) + '</b> <span class="muted sm">typed on an iPad</span></div>' +
         '<select class="in" data-cialias="' + esc(t.name) + '" aria-label="Which site ' + esc(t.name) + ' is"><option value="">Not one of the sites</option>' +
         sites.map(function (x) { return '<option' + (key(t.to) === key(x) ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div>';
@@ -510,8 +513,8 @@
     if (ws0) W.settings = function () {
       var r = ws0.apply(this, arguments), ta = $('dsClinic');
       if (ta && !$('ciSetHint')) ta.insertAdjacentHTML('beforebegin', '<div class="hint" id="ciSetHint" style="margin-bottom:8px">Who each site is billed to is picked on Money, Invoices out, under Clinic invoices to review.</div>');
-      if (ta && canBill() && !$('ciFrom')) ta.insertAdjacentHTML('afterend', fromBox());
-      if (ta && canBill() && !$('ciLink')) $('ciFromBox').insertAdjacentHTML('afterend', linkBox());
+      if (ta && canBill() && setOk() && !$('ciFrom')) ta.insertAdjacentHTML('afterend', fromBox());
+      if (ta && canBill() && !$('ciLink')) ($('ciFromBox') || ta).insertAdjacentHTML('afterend', linkBox());
       wireFrom(); wireLink();
       return r;
     };

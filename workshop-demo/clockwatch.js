@@ -97,6 +97,8 @@
   var O = WS.O, S = O.SCREENS, W = O.WIRE;
   function who() { var u = WS.me && WS.me(); return (u && (u.first || u.username)) || 'The office'; }
   function canMend() { return !WS.canMendTimes || WS.canMendTimes(); }
+  /* Checked is kept in Settings, which only reach the server for the owner or Manage users (review 8 Dec) */
+  function canCheck() { return canMend() && (!(window.NB && NB.canWrite) || !!NB.canWrite('settings', 'main')); }
   function strip() {
     var a = WS.clockWatch(), b = WS.clockOdd();
     if (!a.length && !b.length) return '<div class="card tight cw-ok" id="cwStrip" style="margin-bottom:14px"><b>Clocks:</b> <span class="muted">everyone on site is on a job clock or a status.</span></div>';
@@ -109,7 +111,7 @@
     var odd = function (x) {
       return '<div class="cw-r cw-odd" data-cwkey="' + esc(x.key) + '"><div class="m"><b>' + esc(x.f.name) + '</b> <span class="cw-t">' + esc(x.text) + '</span></div>' +
         (canMend() && WS.mendDay ? '<button type="button" class="btn sm" data-cwmend="' + esc(x.f.id) + '" data-cwd="' + esc(x.date) + '">Mend it</button>' : '') +
-        (canMend() ? '<button type="button" class="btn alt sm" data-cwchk="' + esc(x.key) + '">Checked</button>' : '') + '</div>';
+        (canCheck() ? '<button type="button" class="btn alt sm" data-cwchk="' + esc(x.key) + '">Checked</button>' : '') + '</div>';
     };
     return '<div class="cw" id="cwStrip">' +
       (a.length ? '<div class="card tight cw-box" id="cwNot"><div class="cw-h"><b>Not on a job clock (' + a.length + ')</b> <span class="muted sm">on site but not clocked on to a job</span></div>' + a.map(row).join('') + '</div>' : '') +
@@ -130,6 +132,7 @@
     document.querySelectorAll('[data-cwmend]').forEach(function (b) { b.onclick = function () { WS.mendDay(b.dataset.cwmend, b.dataset.cwd); }; });
     document.querySelectorAll('[data-cwchk]').forEach(function (b) {
       b.onclick = function () {
+        if (!canCheck()) { WS.toast('Checked is kept in Settings: ask someone with Manage users.', 'bad'); return; }
         var s = WS.state.settings; s.clockChecked = Object.assign({}, s.clockChecked || {});
         Object.keys(s.clockChecked).forEach(function (k) { if (String(k.split('|')[2] || '').slice(0, 10) < WS.day(-14)) delete s.clockChecked[k]; });   // a fortnight is enough
         s.clockChecked[b.dataset.cwchk] = { by: who(), at: WS.nowStamp() };

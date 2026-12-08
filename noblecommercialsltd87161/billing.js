@@ -81,7 +81,7 @@
      is not a write up. Where there is none, the line stays as it was. */
   function oneLine(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
   function realFix(f) { f = oneLine(f); return f && !/^rectified \(on the sheet\)$/i.test(f) ? f : ''; }
-  /* the technician's clock card notes for this job (Lily, 8 Dec: "I only know that through his clock card"): a status on this
+  /* the technician's clock card notes for this job (Lily, 8 Dec: "I only know that through his clock card"): assisting on this
      job, or a note naming its reg on a day it was worked. Each with the first name and the date. */
   function regKey(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
   WS.clockNotes = function (j) {
@@ -93,7 +93,9 @@
         (e && e.st || []).forEach(function (s) {
           var n = oneLine(s && s.note), nk = regKey(n), k = n.toLowerCase();
           if (!n || nk === rk || seen[k]) return;   // nothing written, or only the reg (Assisting)
-          if (!(s.job === j.id || s.aj === j.id || (rk.length >= 4 && nk.indexOf(rk) >= 0 && days[e.date]))) return;
+          /* s.job is the job he was paused FROM, so a note there can be about anything (review 8 Dec): only the job he was
+             assisting on, or a note naming this job's reg on a day it was worked */
+          if (!(s.aj === j.id || (rk.length >= 4 && nk.indexOf(rk) >= 0 && days[e.date]))) return;
           seen[k] = 1;
           out.push({ text: n, by: String(f.name || '').split(' ')[0], date: e.date, at: s.start || e.date });
         });

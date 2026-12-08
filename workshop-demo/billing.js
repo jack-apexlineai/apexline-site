@@ -100,7 +100,9 @@
         (e && e.st || []).forEach(function (s) {
           var n = oneLine(s && s.note), nk = regKey(n), k = n.toLowerCase();
           if (!n || nk === rk || seen[k]) return;   // nothing written, or only the reg (Assisting)
-          if (!(s.job === j.id || s.aj === j.id || (rk.length >= 4 && nk.indexOf(rk) >= 0 && days[e.date]))) return;
+          /* s.job is the job he was paused FROM, so a note there can be about anything (review 8 Dec): only the job he was
+             assisting on, or a note naming this job's reg on a day it was worked */
+          if (!(s.aj === j.id || (rk.length >= 4 && nk.indexOf(rk) >= 0 && days[e.date]))) return;
           seen[k] = 1;
           out.push({ text: n, by: String(f.name || '').split(' ')[0], date: e.date, at: s.start || e.date });
         });

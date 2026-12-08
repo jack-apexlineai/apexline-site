@@ -1,10 +1,10 @@
 /* Noble live: keeps the app itself on the phone so it opens with no signal.
    Data is not cached here (live.js keeps it on the device and queues changes). */
-var CACHE = 'noble-live-v143';
+var CACHE = 'noble-live-v144';
 var CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
-    return c.addAll(['./', 'index.html', 'fitter.html', 'app.css?v=44', 'live.css?v=41', 'data.js?v=13', 'store.js?v=48', 'live.js?v=34', 'forms.js?v=21', 'daystatus.js?v=13', 'makejob.js?v=3', 'regnear.js?v=1', 'holidays.js?v=2', 'breakdown.js?v=3', 'clockwatch.js?v=3', 'fitter.js?v=74', 'devices.js?v=4', 'brand/noble-badge.png', CDN]).catch(function () { });
+    return c.addAll(['./', 'index.html', 'fitter.html', 'app.css?v=44', 'live.css?v=41', 'data.js?v=13', 'store.js?v=48', 'live.js?v=34', 'forms.js?v=21', 'daystatus.js?v=13', 'makejob.js?v=3', 'regnear.js?v=1', 'holidays.js?v=2', 'breakdown.js?v=3', 'clockwatch.js?v=4', 'fitter.js?v=75', 'devices.js?v=4', 'brand/noble-badge.png', CDN]).catch(function () { });
   }));
   self.skipWaiting();
 });
