@@ -253,7 +253,7 @@
     var rn = (oneLine(j.fitterNotes) || clockText(j).join('. ').slice(0, 300)).replace(/[.\s]+$/, ''), bare = out.filter(function (l) { return !l.wu && l.on; });   // a line that will be charged
     if (rn && !out.some(function (l) { return oneLine(l.desc).toLowerCase().indexOf(rn.toLowerCase()) >= 0; })) {
       if (bare.length) { var l0 = bare[0]; l0.desc = (l0.base || String(l0.desc).replace(/:\s*rectified \(on the sheet\)$/i, '')) + ': ' + rn; l0.wu = true; }
-      else if (out.length) out.push({ key: 'notes', desc: 'Technician: ' + rn, hours: 0, on: true, keep: true, wu: true, note: 'what the technician wrote up: listed at 0 unless you put hours on it' });   // never dropped (8 Dec)
+      else out.push({ key: 'notes', desc: 'Technician: ' + rn, hours: 0, on: true, keep: true, wu: true, note: 'what the technician wrote up: listed at 0 unless you put hours on it' });   // never dropped (8 Dec)
     }
     return out;
   };
@@ -329,10 +329,11 @@
     var rc = WS.rateFor(j.operatorId), sv = WS.serviceDefaults(j), dl = WS.defectLines(j), pl = WS.partLines(j), sund = WS.sundries();
     var noSvc = !sv.length, clocked = r2(WS.hoursBilled ? WS.hoursBilled(j, false) : WS.hoursOn(j, false));   // a finish early yes: at least the book time
     // a job with no service and nothing written up as a defect: the time clocked is the labour, as before
-    if (noSvc && !dl.some(function (d) { return d.on; })) dl.unshift({ key: 'clock', desc: WS.labourDesc(j), hours: clocked, on: true });
+    /* the write-up's own line (notes) is not work: with nothing else, the clocked time is the labour and carries the write-up */
+    if (noSvc && !dl.some(function (d) { return d.on && d.key !== 'notes'; })) { dl = dl.filter(function (d) { return d.key !== 'notes'; }); dl.unshift({ key: 'clock', desc: WS.labourDesc(j), hours: clocked, on: true }); }
     // no service on the job and one defect with no hours: the time clocked on the job is the time on that defect
-    var onNoHrs = dl.filter(function (d) { return d.on && !d.hours; });
-    if (noSvc && dl.filter(function (d) { return d.on; }).length === 1 && onNoHrs.length === 1 && clocked > 0) onNoHrs[0].hours = clocked;
+    var onNoHrs = dl.filter(function (d) { return d.on && !d.hours && d.key !== 'notes'; });
+    if (noSvc && dl.filter(function (d) { return d.on && d.key !== 'notes'; }).length === 1 && onNoHrs.length === 1 && clocked > 0) onNoHrs[0].hours = clocked;
     var me0 = WS.me && WS.me() ? (WS.me().first + ' ' + WS.me().last) : '';
     var opts = prices().filter(function (p) { return p.price != null && !/labour rates/i.test(p.section); })
       .map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.section + ': ' + p.name) + '</option>'; }).join('');
