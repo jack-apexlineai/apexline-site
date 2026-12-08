@@ -267,7 +267,7 @@
     /* off the inspection sheet (8 Dec): every defect and every advisory with a note, on by default. With no time it still goes
        on the invoice, at 0 (keep), so it shows there and in Xero */
     sl.forEach(function (x) {
-      out.push({ key: x.key, desc: x.desc, hours: x.hours, on: true, sheet: true, keep: true, wu: true, part: x.part, base: x.item, sn: x.note,
+      out.push({ key: x.key, desc: x.desc, hours: x.hours, on: true, sheet: true, keep: true, wu: true, work: x.kind === 'D' && !!x.done, part: x.part, base: x.item, sn: x.note,
         note: (x.kind === 'A' ? 'advisory on the sheet' : x.done ? 'defect on the sheet, rectified' + (x.by ? ' by ' + x.by : '') : 'defect on the sheet, not rectified') + (x.clocked > 0 ? ', clocked ' + WS.dur(x.clocked) + ' on it' : x.hours ? ', ' + WS.hrsDec(x.hours) + 'h typed on the sheet' : ', no time typed: listed at 0') });
     });
     var rn = (oneLine(j.fitterNotes) || clockText(j).join('. ').slice(0, 300)).replace(/[.\s]+$/, ''), bare = out.filter(function (l) { return !l.wu && l.on; });   // a line that will be charged
@@ -358,7 +358,9 @@
     }
     // no service on the job and one defect with no hours: the time clocked on the job is the time on that defect
     var onNoHrs = dl.filter(function (d) { return d.on && !d.hours && d.key !== 'notes' && !d.keep; });
-    if (noSvc && dl.filter(function (d) { return d.on && d.key !== 'notes' && !d.keep; }).length === 1 && onNoHrs.length === 1 && clocked > 0) onNoHrs[0].hours = clocked;
+    /* review 8 Dec: a defect rectified on the sheet is work too, so with it on there is no knowing which line the clocked time is
+       for: the 0 hours question asks */
+    if (noSvc && dl.filter(function (d) { return d.on && d.key !== 'notes' && (!d.keep || d.work); }).length === 1 && onNoHrs.length === 1 && clocked > 0) onNoHrs[0].hours = clocked;
     var me0 = WS.me && WS.me() ? (WS.me().first + ' ' + WS.me().last) : '';
     var opts = prices().filter(function (p) { return p.price != null && !/labour rates/i.test(p.section); })
       .map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.section + ': ' + p.name) + '</option>'; }).join('');
