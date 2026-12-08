@@ -1052,7 +1052,7 @@
       (jobs.length ? jobs.slice(0, 25).map(function (j) {
         var f = WS.fitter(j.fitterId);
         return '<tr class="click" data-vjob="' + j.id + '"><td>' + WS.dateShort(j.date) + '</td>' +
-          '<td>' + esc(j.type) + '<div class="muted sm">' + esc(j.no) + '</div></td>' +
+          '<td>' + esc(j.type) + '<div class="muted sm">' + esc(j.no) + '</div>' + (WS.techWriteUpHtml ? WS.techWriteUpHtml(j, true) : '') + '</td>' +
           '<td class="hide-sm">' + esc(f ? f.name : '') + '</td>' +
           '<td>' + pill(WS.statusLabel(j.status), WS.statusCls(j.status)) + '</td>' +
           '<td class="num">' + WS.hrs(WS.hoursOn(j)) + '</td></tr>';
