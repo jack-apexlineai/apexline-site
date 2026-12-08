@@ -360,7 +360,10 @@
       myTimeOff() +
       (WS.collegeCard ? WS.collegeCard(myFitter()) : '') +
       (WS.bdFitterTop ? WS.bdFitterTop() : '') +
+      officeNudge() +
       dayCard(open) +
+      statusNudge(open) +
+      '<div class="muted sm fsync" id="fSync" aria-live="polite"></div>' +
       overnight(open) +
       mySoFar() +
       (open ? '<div class="card tight" style="border-color:var(--brand);margin-bottom:14px">' +
@@ -557,7 +560,51 @@
       })() +
       '<div class="daybtns">' + btn('lunch', 'Lunch') + btn('parts', 'Waiting on parts') + btn('maint', 'Workshop maintenance') + btn('other', 'Other') + btn('assist', 'Assisting another tech') + btn('clinic', 'Clinic') + '</div></div>';
   }
+  /* 8 Dec (clocking): the office's "Tell their iPad" note (clockwatch.js), seen with one tap */
+  function officeNudge() {
+    var n = WS.clockNudgeFor ? WS.clockNudgeFor(myFitter()) : null; if (!n) return '';
+    return '<div class="flagbox" id="fOffNudge" style="margin-bottom:14px;font-size:17px"><b>' + esc(n.by || 'The office') + ', ' + esc(String(n.at).slice(11, 16)) + ':</b> ' + esc(n.text || '') +
+      '<div style="margin-top:8px"><button type="button" class="btn sm" id="fOffNudgeOk">OK, seen</button></div></div>';
+  }
+  /* 45 minutes on Workshop maintenance or Other: on a job? clock on to it, so the office sees the job */
+  function statusNudge(open) {
+    var e = myDay(), a = WS.dayActive(e); if (open || !a || (a.k !== 'maint' && a.k !== 'other')) return '';
+    var m = Math.round((Date.now() - new Date(a.start).getTime()) / 60000); if (!(m >= 45)) return '';
+    return '<div class="flagbox" id="fStNudge" style="margin-bottom:14px;font-size:17px"><b>On ' + esc(WS.DAY_KINDS[a.k]) + ' for ' + esc(WS.hhmm(m / 60)) + '.</b> On a job? Clock on to it, so the office sees the job.' +
+      '<div style="margin-top:8px"><button type="button" class="btn sm" id="fStNudgeGo">Back to work, pick the job</button></div></div>';
+  }
+  /* a job open for a reg typed in an Other note ("Brake pads on MK75 JZP"): his own, one with no fitter, or one to help on */
+  function regInNote(note) {
+    var k = regKey(note); if (k.length < 5) return null;
+    var hits = WS.state.jobs.filter(function (j) {
+      if (/^(done|qc|hold|cancelled)$/.test(j.status)) return false;
+      var r = regKey((WS.vehicle(j.vehicleId) || {}).reg); return r.length >= 5 && k.indexOf(r) >= 0;
+    });
+    hits.sort(function (a, b) { return (b.date === today() ? 1 : 0) - (a.date === today() ? 1 : 0) || (b.status === 'in_progress' ? 1 : 0) - (a.status === 'in_progress' ? 1 : 0); });
+    return hits[0] || null;
+  }
+  /* the line under the day card: saved on the iPad, sending, or the office has it (8 Dec: the same tap 2 to 5 times) */
+  var syncSig = '', syncAt = 0;
+  function syncLine() {
+    var el = $('fSync'); if (!el) return;
+    var f = myFitter(), e = myDay(), o = openJob && openJob();
+    var sig = JSON.stringify([e && e.on, e && e.off, e && (e.st || []).length, e && WS.dayActive(e) && WS.dayActive(e).start, o && o.id, o && (o.clockOns || []).length]);
+    if (sig !== syncSig) { if (syncSig) syncAt = Date.now(); syncSig = sig; }
+    var q = window.NB && NB.outbox ? NB.outbox.length : 0, t = '';
+    if (navigator.onLine === false && syncAt) t = 'No signal: saved on this iPad. It goes to the office when you have signal.';
+    else if (q && syncAt) t = 'Saved on this iPad, sending to the office...';
+    else if (syncAt && Date.now() - syncAt < 120000) t = 'Done. The office can see it.';
+    if (el.textContent !== t) el.textContent = t;
+    el.className = 'muted sm fsync' + (t && !q && navigator.onLine !== false ? ' ok' : '');
+    if (!f) return;
+  }
   function wireDay() {
+    if ($('fOffNudgeOk')) $('fOffNudgeOk').onclick = function () { var f = myFitter(), n = WS.clockNudgeFor(f); if (f && n) { f.nudgeSeen = n.id; WS.save(); } render(); };
+    if ($('fStNudgeGo')) $('fStNudgeGo').onclick = function () {
+      backToWork();
+      setTimeout(function () { var r = document.querySelector('#fview [data-job]'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'center' }); }, 50);
+    };
+    syncLine();
     if ($('fDayOn')) $('fDayOn').onclick = function () { dayOn(clockStamp()); saveDay(myFitter()); WS.toast('Clocked on. Morning ' + me.name.split(' ')[0] + '.', 'ok'); render(); };
     if ($('fDayOff')) $('fDayOff').onclick = dayOff;
     if ($('fDayBack')) $('fDayBack').onclick = backToWork;
@@ -585,6 +632,15 @@
         sheet('Other', '<label class="f"><span class="lb">What are you doing</span><input class="in" id="dayNote" maxlength="80" placeholder="Like: collecting a part, cleaning the bay"></label>', 'Start', function () {
           var n = $('dayNote').value.trim();
           if (!n) { WS.toast('Put a few words in.', 'bad'); return false; }
+          /* 8 Dec: a reg in the note with a job open for it: clock on to that job instead, so the time goes on the job */
+          var rj = regInNote(n);
+          if (rj && !(rj.clockOns || []).some(function (c) { return c.fitterId === me.id && !c.end; })) {
+            var rr = (WS.vehicle(rj.vehicleId) || {}).reg || rj.no, lead = rj.fitterId && rj.fitterId !== me.id ? WS.fitter(rj.fitterId) : null;
+            if (confirm(rr + ' has a job open' + (lead ? ' (' + lead.name.split(' ')[0] + '\'s)' : '') + '. Clock on to that job instead, so your time goes on it?\n\nOK: ' + (lead ? 'assist on ' : 'clock on to ') + rr + '. Cancel: start Other.')) {
+              if (lead) startAssist(rj); else { jobId = rj.id; clockOn(rj); }
+              return;
+            }
+          }
           dayStatus('other', n);
         });
       };
@@ -592,7 +648,11 @@
     if ($('fDayOffGo')) $('fDayOffGo').onclick = function () {
       var d = this.dataset.date, f = myFitter(), e = WS.dayEntry(f, d), t = $('fDayOffT').value || '17:00', at = d + 'T' + t + ':00';
       if (!e) { render(); return; }
-      if (at <= e.on) { WS.toast('That is before you clocked on (' + String(e.on).slice(11, 16) + ').', 'bad'); return; }
+      if (at <= e.on) {   // 8 Dec: nights (on at 20:21, finished 03:41): a time before the clock on is the next morning, up to 16 hours on
+        var nx = WS.iso(new Date(WS.parse(d).getTime() + 864e5)) + 'T' + t + ':00', hn = (new Date(nx).getTime() - new Date(e.on).getTime()) / 3600000;
+        if (hn > 16 || new Date(nx).getTime() > Date.now()) { WS.toast('That is before you clocked on (' + String(e.on).slice(11, 16) + ').', 'bad'); return; }
+        at = nx;
+      }
       endStatus(e, at); e.off = at; if ($('fDayOffNoL') && $('fDayOffNoL').checked) e.noLunch = true; saveDay(f); WS.toast('Saved: clocked off at ' + t + '.', 'ok'); render();
     };
   }
@@ -2818,7 +2878,11 @@
   }
 
   /* ---------------- running timers ---------------- */
+  var nudgeChk = 0;
   function tick() {
+    try { syncLine(); } catch (x) { }
+    // the 45 minute nudge appears by itself (checked every 30 seconds, only on My day and never while typing)
+    try { if (view === 'jobs' && me && Date.now() - nudgeChk > 30000 && !typing() && !document.querySelector('.sheet, .mask')) { nudgeChk = Date.now(); if (!!statusNudge(openJob()) !== !!$('fStNudge')) render(); } } catch (x) { }
     document.querySelectorAll('[data-start]').forEach(function (el) {
       el.textContent = WS.hms(Date.now() - new Date(el.dataset.start).getTime());
     });
