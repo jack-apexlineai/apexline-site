@@ -85,6 +85,11 @@
   WS.clockNudgeFor = function (f) {
     var n = f && f.nudge;
     if (!n || !n.id || !n.at || String(n.at).slice(0, 10) !== WS.day(0) || f.nudgeSeen === n.id) return null;
+    // done what it asked already (clocked on, off Maintenance or Other, on a job): the note goes by itself
+    var e = WS.dayEntry ? WS.dayEntry(f, WS.day(0)) : null, act = e && WS.dayActive ? WS.dayActive(e) : null;
+    if (n.k === 'none' && e && e.on) return null;
+    if (n.k === 'status' && !(act && (act.k === 'maint' || act.k === 'other'))) return null;
+    if ((n.k === 'idle' || n.k === 'nojob') && WS.runningJobOf && WS.runningJobOf(f.id)) return null;
     return n;
   };
 
@@ -134,7 +139,7 @@
   }
   var css = document.createElement('style');
   css.textContent = '.cw{margin-bottom:14px;display:grid;gap:10px}.cw-box{border-left:3px solid var(--warn)}#cwOdd{border-left-color:var(--bad)}' +
-    '.cw-h{margin-bottom:6px}.cw-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)}' +
+    '.cw-h{margin-bottom:6px}.cw-h b{font-size:19px;font-weight:800}.cw-r{font-size:15px}.cw-r b{font-weight:800}#cwNot .cw-h b{color:var(--warn)}#cwOdd .cw-h b{color:var(--bad)}.cw-ok b{font-size:15px}.cw-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)}' +
     '.cw-r .m{flex:1 1 260px;min-width:0}.cw-t{color:var(--ink)}';
   document.head.appendChild(css);
   /* office3.js has already run O.boot() by the time this loads (as devices.js), so wrap the Live view straight away */

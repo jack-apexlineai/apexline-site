@@ -575,14 +575,14 @@
   /* 8 Dec (clocking): the office's "Tell their iPad" note (clockwatch.js), seen with one tap */
   function officeNudge() {
     var n = WS.clockNudgeFor ? WS.clockNudgeFor(myFitter()) : null; if (!n) return '';
-    return '<div class="flagbox" id="fOffNudge" style="margin-bottom:14px"><b>' + esc(n.by || 'The office') + ', ' + esc(String(n.at).slice(11, 16)) + ':</b> ' + esc(n.text || '') +
+    return '<div class="flagbox" id="fOffNudge" style="margin-bottom:14px;font-size:17px"><b>' + esc(n.by || 'The office') + ', ' + esc(String(n.at).slice(11, 16)) + ':</b> ' + esc(n.text || '') +
       '<div style="margin-top:8px"><button type="button" class="btn sm" id="fOffNudgeOk">OK, seen</button></div></div>';
   }
   /* 45 minutes on Workshop maintenance or Other: on a job? clock on to it, so the office sees the job */
   function statusNudge(open) {
     var e = myDay(), a = WS.dayActive(e); if (open || !a || (a.k !== 'maint' && a.k !== 'other')) return '';
     var m = Math.round((Date.now() - new Date(a.start).getTime()) / 60000); if (!(m >= 45)) return '';
-    return '<div class="flagbox" id="fStNudge" style="margin-bottom:14px"><b>On ' + esc(WS.DAY_KINDS[a.k]) + ' for ' + esc(WS.hhmm(m / 60)) + '.</b> On a job? Clock on to it, so the office sees the job.' +
+    return '<div class="flagbox" id="fStNudge" style="margin-bottom:14px;font-size:17px"><b>On ' + esc(WS.DAY_KINDS[a.k]) + ' for ' + esc(WS.hhmm(m / 60)) + '.</b> On a job? Clock on to it, so the office sees the job.' +
       '<div style="margin-top:8px"><button type="button" class="btn sm" id="fStNudgeGo">Back to work, pick the job</button></div></div>';
   }
   /* a job open for a reg typed in an Other note ("Brake pads with Steve on LO73 VTN"): his own, one with no fitter, or one to help on */
