@@ -284,8 +284,8 @@
       '<div class="mt-two"><label class="f"><span class="lb">Technician</span><select class="in" id="mdFit">' + F.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === f.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
       '<label class="f"><span class="lb">Day</span><input class="in" type="date" id="mdDate" value="' + esc(date) + '"></label></div>' +
       offHtml(f, date) +
-      (f.officeDay && f.officeDay[date] && f.officeDay[date].conflictAt ? '<div class="flagbox" id="mdConflict" style="margin:4px 0 10px;font-size:17px;font-weight:800">His iPad sent an older copy of this day over your mend, with other changes on it (' +
-        esc(WS.whenUK ? WS.whenUK(f.officeDay[date].conflictAt) : f.officeDay[date].conflictAt) + '). Your mend was put back. Check the rest of the day below.</div>' : '') +
+      (WS.putBackDue && WS.putBackDue(f, date) ? '<div class="flagbox" id="mdConflict" style="margin:4px 0 10px;font-size:17px;font-weight:800">' + esc(f.name.split(' ')[0]) + '\'s iPad sent an older copy of this day over your change. Put your change back?' +
+        '<div><button type="button" class="btn sm" id="mdPutBack" style="margin-top:8px">Put my change back</button></div></div>' : '') +
       (e ? '<div class="mt-paid" data-mdpaid style="margin:4px 0 10px;padding:10px 12px;border-radius:10px;background:var(--soft,#f1f3f6)"><span class="muted sm">Paid hours this day</span>' +
           '<div style="font-size:26px;font-weight:900">' + (WS.daySplit && WS.daySplit(f, date).open ? '<span style="color:var(--bad)">Not clocked off: held, not paid yet</span>' : esc(WS.dur(WS.dayPaidHours ? WS.dayPaidHours(f, date) : 0))) + '</div>' +
           (WS.payApproved && WS.payApproved(f, date) ? '<div class="sm b">' + esc(WS.payApprovedText(WS.payApproved(f, date))) + '</div>' : '') + '</div>' +
@@ -347,6 +347,10 @@
       if (WS.noteOfficeDay) WS.noteOfficeDay(f, date, null, who());   // an older copy without the day can not take it away
       logDay(f, date, 'Day added in the office: on ' + hm(on) + ', off ' + (off ? hm(off) : 'not yet') + (lch === 'no' ? ', no lunch taken' : lch === 'yes' ? ', lunch taken' : ''));
       WS.save(); WS.toast('Day added for ' + f.name + '.', 'ok'); reopen();
+    };
+    if ($('mdPutBack')) $('mdPutBack').onclick = function () {
+      if (WS.putBackMend(f, date)) WS.toast('Your change is back.', 'ok'); else WS.toast('Nothing to put back: the day has changed since.', '');
+      WS.mendDay(f.id, date);
     };
     if ($('mdDelDay')) $('mdDelDay').onclick = function () {
       var cur = WS.dayEntry(f, date); if (!cur) return;

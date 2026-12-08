@@ -313,6 +313,55 @@
     });
     return ch;
   }
+  /* the latest time on a copy of a day: a tap he made after the mend has a time after it */
+  function newestOn(e) {
+    var t = 0, add = function (v) { var x = v ? ms(v) : NaN; if (!isNaN(x) && x > t) t = x; };
+    if (!e) return 0;
+    add(e.on); add(e.off);
+    (e.st || []).forEach(function (p) { if (p) { add(p.start); add(p.end); } });
+    (e.away || []).forEach(function (g) { if (g) { add(g.from); add(g.to); } });
+    return t;
+  }
+  /* an older copy over the office's mend, not an exact one: every time on it before the mend, and it undoes something the
+     office set. Only then is the office asked */
+  WS.putBackDue = function (f, d) {
+    var x = f && f.officeDay && f.officeDay[d], e = WS.dayEntry(f, d);
+    if (!x || !x.day || !e || x.base === undefined || !x.at) return false;
+    if (WS.dayCanon(e) === WS.dayCanon(x.day) || (x.olds || []).indexOf(WS.dayCanon(e)) >= 0) return false;
+    if (newestOn(e) >= ms(x.at)) return false;   // a tap after the mend: his, it stands
+    return reMend(JSON.parse(JSON.stringify(e)), x.base, x.day);
+  };
+  /* the office's one button: what the office set goes back on the day, once, and the note takes in the copy it replaced */
+  WS.putBackMend = function (f, d) {
+    if (!WS.putBackDue(f, d)) return false;
+    var x = f.officeDay[d], e = WS.dayEntry(f, d), was = JSON.parse(JSON.stringify(e));
+    reMend(e, x.base, x.day);
+    WS.noteOfficeDay(f, d, was, x.by || '');
+    WS.save();
+    return true;
+  };
+  WS.askPutBack = function (f, d) {
+    if (window.NB && NB.kind === 'fitter') return;
+    var old = document.getElementById('wsAsk'); if (old) old.remove();
+    var first = String(f.name || 'Their').split(' ')[0], when = WS.dateShort ? WS.dateShort(d) : d;
+    var box = document.createElement('div');
+    box.id = 'wsAsk'; box.setAttribute('role', 'alertdialog'); box.setAttribute('data-wsask', f.id + '|' + d);
+    box.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px';
+    box.innerHTML = '<div style="background:#c0262d;color:#fff;max-width:600px;width:100%;padding:26px 24px;border-radius:16px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4)">' +
+      '<div style="font-size:26px;font-weight:900;line-height:1.25" data-wsaskt></div>' +
+      '<div style="font-size:17px;font-weight:700;margin-top:10px;line-height:1.4">Everything on it is from before your change. Anything he did after your change is never touched.</div>' +
+      '<button type="button" data-wsaskyes style="margin-top:20px;background:#fff;color:#111;border:0;border-radius:10px;font-size:20px;font-weight:800;padding:12px 30px;cursor:pointer">Put my change back</button>' +
+      '<div><button type="button" data-wsaskno style="margin-top:12px;background:none;color:#fff;border:0;font-size:16px;font-weight:700;text-decoration:underline;cursor:pointer">Leave it as it is</button></div></div>';
+    box.querySelector('[data-wsaskt]').textContent = first + '\'s iPad sent an older copy of ' + when + '. Put your change back?';
+    document.body.appendChild(box);
+    box.querySelector('[data-wsaskyes]').onclick = function () {
+      box.remove();
+      if (WS.putBackMend(f, d)) WS.toast('Your change to ' + first + '\'s ' + when + ' is back.', 'ok');
+      else WS.toast('Nothing to put back: the day has changed since.', '');
+      if (window.O && O.render) O.render();
+    };
+    box.querySelector('[data-wsaskno]').onclick = function () { box.remove(); };
+  };
   WS.officeDayFix = function () {
     var F = WS.state && WS.state.settings && WS.state.settings.fitters, hit = false;
     if (!Array.isArray(F)) return false;
@@ -331,19 +380,15 @@
           hit = true;
           return;
         }
-        /* something else: his own taps since, or an older copy with a tap of his on it (review 8 Dec: today's day mended, then one
-           offline tap sent the old day back). What the office set (the fields it changed from base) goes back whatever else
-           changed; his own changes to anything else stay. If the office's part had been undone, the office is told: a conflict */
-        var put = x.day && e && x.base !== undefined ? reMend(e, x.base, x.day) : false;
-        if (put) {
-          hit = true;
-          if (!x.conflictAt) x.conflictAt = WS.nowStamp();
-        }
+        /* something else (third review, 8 Dec: safe by design, never automatic). Anything on his copy timed after the mend is his
+           own later tap: it always stands and nothing is asked. A copy with every time on it before the mend that undoes
+           something the office set is an older copy: the office is asked, once, with one button (WS.askPutBack); nothing
+           changes unless the office presses it. */
+        if (me !== null || !WS.putBackDue(f, d)) return;
         var k = f.id + '|' + d + '|' + now;
-        if (!(put || (x.day && x.day.off && d < WS.day(0))) || toldDay[k] || (window.NB && NB.kind === 'fitter') || !WS.toast) return;
+        if (toldDay[k]) return;
         toldDay[k] = 1;
-        WS.toast((f.name || 'A technician') + ', ' + (WS.dateShort ? WS.dateShort(d) : d) + (put ? ': their iPad sent an older copy of the day over the office\'s mend, with other changes on it. The office\'s mend is back; check the rest in Mend a day.'
-          : ': the day is not what the office mended it to (their iPad sent a different copy). Check it in Mend a day.'), put ? 'bad' : 'warn');
+        WS.askPutBack(f, d);
       });
     });
     return hit;

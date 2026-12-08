@@ -159,12 +159,14 @@
      tacho paper... and the coolant he topped up"): every defect, rectified or not, and every advisory with a note, in the
      technician's own words, with any time typed in the note ("Replaced Aiden 0.25", "15 mins", "0.5h"). Each goes on the
      invoice as its own line under the inspection: charged on time when it has time, else at 0 so it still shows. */
-  /* second review, 8 Dec: only what is surely time goes on as hours. Sure: a decimal in brackets, "(.25)", "(0.25)" or "(.25"
-     ending a line, each one counted; or one decimal ending a line right after (or before) a technician's name from the team
-     list ("Replaced Aiden 0.25"). A unit (1.5h, 2 hrs, 15 mins) only as the last thing on the line and never after after, again, in,
-     every, within, cost, £, worn, to or imbalance ("retorque after 30 mins", "check again in 2 hours"): found, shown big at
-     Pass QC as "From the note", never put in by itself. Anything else (worn to 1.6, cost 4.50, brake imbalance 0.3) is not
-     time. At most 8 hours on one line. Returns { h, sure }. */
+  /* third review, 8 Dec: hours from a note are NEVER put in or charged by themselves. They are only a suggestion at Pass QC,
+     "From the note: 0.25h?" with a one-tap "Use 0.25h"; the line starts at its clocked task time, else 0 (listed at £0).
+     What is suggested: a decimal in brackets, "(.25)" or "(.25" ending a line; one decimal ending a line right next to a
+     technician's name ("Replaced Aiden 0.25"); a unit (1.5h, 15 mins) as the last thing on the line, never after after, again,
+     in, every, within, cost, £, worn, to or imbalance. Never on a line with a measurement or money word (worn, cost, £,
+     pads, tyre, tread, depth, imbalance, left, right, booked, x, mm, psi, litres, %, torque, M12, reading, pressure).
+     At most 8 hours on one line. Returns { h, sure }: sure is a name or brackets. */
+  var MEASURE = /(?:\bworn\b|\bcost|£|\bpads?\b|\btyres?\b|\btires?\b|\btread\b|\bdepth\b|\bimbalance\b|\bleft\b|\bright\b|\bbooked\b|\bx\b|\bmm\b|\bpsi\b|\blitres?\b|%|\btorque\b|\bM\d+\b|\breading\b|\bpressure\b)/i;
   var NOT_TIME = /(?:\b(?:after|again|in|every|within|cost|worn|to|imbalance)|£)\s*$/i;
   function teamNames() {
     var out = [];
@@ -177,13 +179,14 @@
   WS.noteTime = function (s) {
     s = String(s || '');
     var ok = function (h) { return h > 0 && h <= 8 ? r2(h) : 0; }, m, t = 0, re, unit = 0, named = 0;
-    re = /\((\d?\.\d{1,2})\s*(?:\)|$)/gm; while ((m = re.exec(s))) t += +m[1];
+    s.split(/\n/).forEach(function (ln) { if (MEASURE.test(ln)) return; var r = /\((\d?\.\d{1,2})\s*(?:\)|$)/g, q; while ((q = r.exec(ln))) t += +q[1]; });
     if (ok(t)) return { h: ok(t), sure: true };
     var nm = teamNames(), NM = nm.length ? '(?:' + nm.join('|') + ')' : '';
     s.split(/\n/).forEach(function (ln) {
       ln = ln.replace(/[\s.]+$/, '');
+      if (MEASURE.test(ln)) return;
       if (!named && NM) {
-        var x = new RegExp('(?:^|\\s)' + NM + '\\s*[:,-]?\\s*(\\d?\\.\\d{1,2})$', 'i').exec(ln) || new RegExp('(?:^|[^\\d.\\w])(\\d?\\.\\d{1,2})\\s+' + NM + '$', 'i').exec(ln);
+        var x = new RegExp('(?:^|\\s)' + NM + '\\s+(\\d?\\.\\d{1,2})$', 'i').exec(ln) || new RegExp('(?:^|[^\\d.\\w])(\\d?\\.\\d{1,2})\\s+' + NM + '$', 'i').exec(ln);
         if (x) named = ok(+x[1]);
       }
       if (!unit) {
@@ -215,15 +218,15 @@
               if (t) usedT[t.id] = 1; seenD[dk] = 1;
               var clocked = t && WS.taskHours ? r2(WS.taskHours(j, t.id)) : 0, nt = noteT(fix, note);
               out.push({ key: t ? 'task:' + t.id : 'sheet:' + n + ':' + si + ':' + ii + ':' + k, task: t ? t.id : '', clocked: clocked, kind: 'D', item: it.name, note: note, fix: fix, done: done, by: d.rectBy || '',
-                hours: clocked > 0 ? clocked : nt.sure ? nt.h : 0, noteH: clocked > 0 ? 0 : nt.h, noteSure: nt.sure, part: PART_RE.test(fix + ' ' + note),
+                hours: clocked > 0 ? clocked : 0, noteH: clocked > 0 ? 0 : nt.h, noteSure: nt.sure, part: PART_RE.test(fix + ' ' + note),
                 desc: it.name + (note ? ' (' + note + ')' : '') + (done ? ': ' + (fix || 'rectified') : ': defect found, not rectified') });
             });
           } else if (it.state === 'A' && oneLine(it.note)) {
             var nt = oneLine(it.note), ak = 'a|' + String(it.name || '').toLowerCase() + '|' + nt.toLowerCase();
             if (seenD[ak]) return; seenD[ak] = 1;
             var at = WS.noteTime(nt);
-            out.push({ key: 'adv:' + n + ':' + si + ':' + ii, kind: 'A', item: it.name, note: nt, fix: '', done: PART_RE.test(nt) || (at.sure && at.h > 0), by: '',
-              hours: at.sure ? at.h : 0, noteH: at.h, noteSure: at.sure, part: PART_RE.test(nt), desc: it.name + ' (advisory): ' + nt });
+            out.push({ key: 'adv:' + n + ':' + si + ':' + ii, kind: 'A', item: it.name, note: nt, fix: '', done: PART_RE.test(nt), by: '',
+              hours: 0, noteH: at.h, noteSure: at.sure, part: PART_RE.test(nt), desc: it.name + ' (advisory): ' + nt });
           }
         });
       });
@@ -231,7 +234,7 @@
     if (!sheets.length) (j.defects || []).forEach(function (d, k) {   // no sheet on the job: the defects kept on it
       if (sdT[String(d.item || '').toLowerCase()]) return;
       var fix = realFix(d.fix), note = oneLine(d.note), done = !!(d.rectBy && d.rectAt), nt = noteT(fix, note);
-      out.push({ key: 'sheet:' + k, kind: 'D', item: d.item || 'Defect', note: note, fix: fix, done: done, by: d.rectBy || '', hours: nt.sure ? nt.h : 0, noteH: nt.h, noteSure: nt.sure, part: PART_RE.test(fix + ' ' + note),
+      out.push({ key: 'sheet:' + k, kind: 'D', item: d.item || 'Defect', note: note, fix: fix, done: done, by: d.rectBy || '', hours: 0, noteH: nt.h, noteSure: nt.sure, part: PART_RE.test(fix + ' ' + note),
         desc: (d.item || 'Defect') + (note ? ' (' + note + ')' : '') + (done ? ': ' + (fix || 'rectified') : ': defect found, not rectified') });
     });
     return out;
@@ -286,7 +289,7 @@
        on the invoice, at 0 (keep), so it shows there and in Xero */
     sl.forEach(function (x) {
       out.push({ key: x.key, desc: x.desc, hours: x.hours, noteH: x.noteH || 0, noteSure: !!x.noteSure, on: true, sheet: true, keep: true, wu: true, work: x.kind === 'D' && !!x.done, part: x.part, base: x.item, sn: x.note,
-        note: (x.kind === 'A' ? 'advisory on the sheet' : x.done ? 'defect on the sheet, rectified' + (x.by ? ' by ' + x.by : '') : 'defect on the sheet, not rectified') + (x.clocked > 0 ? ', clocked ' + WS.dur(x.clocked) + ' on it' : x.hours ? ', time typed on the sheet' : x.noteH ? ', the note has a time: not put in, type it if it is right' : ', no time typed: listed at 0') });
+        note: (x.kind === 'A' ? 'advisory on the sheet' : x.done ? 'defect on the sheet, rectified' + (x.by ? ' by ' + x.by : '') : 'defect on the sheet, not rectified') + (x.clocked > 0 ? ', clocked ' + WS.dur(x.clocked) + ' on it' : x.hours ? ', time typed on the sheet' : x.noteH ? ', the note has a time: not charged unless you tap Use' : ', no time typed: listed at 0') });
     });
     var rn = (oneLine(j.fitterNotes) || clockText(j).join('. ').slice(0, 300)).replace(/[.\s]+$/, ''), bare = out.filter(function (l) { return !l.wu && l.on; });   // a line that will be charged
     if (rn && !out.some(function (l) { return oneLine(l.desc).toLowerCase().indexOf(rn.toLowerCase()) >= 0; })) {
@@ -393,7 +396,8 @@
       '<h3 class="bq-h">Labour on defects</h3><div class="tablewrap"><table class="tbl fitsm bq-t" id="bqLab"><thead><tr><th>Work</th><th class="num">Hours</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>' +
       (dl.length ? dl.map(function (d) {
         return '<tr data-lab="' + esc(d.key) + '"' + (d.keep ? ' data-keep="1"' : '') + '><td><label class="inline" style="gap:8px;align-items:flex-start"><input type="checkbox" class="bqOn"' + (d.on ? ' checked' : '') + '><input class="in bqDesc" value="' + esc(d.desc) + '" aria-label="What was done"></label>' + (d.note ? '<div class="muted sm bqNote">' + esc(d.note) + '</div>' : '') +
-          (d.noteH ? '<div class="bqFromNote" style="font-size:18px;font-weight:800;margin-top:4px;color:' + (d.noteSure ? 'var(--ink)' : 'var(--warn,#b45309)') + '">From the note: ' + esc(WS.hrsDec(d.noteH)) + 'h' + (d.noteSure ? '' : ' (check it, not put in)') + '</div>' : '') + '</td>' +
+          (d.noteH ? '<div class="bqFromNote" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px"><span style="font-size:18px;font-weight:800;color:var(--warn,#b45309)">From the note: ' + esc(WS.hrsDec(d.noteH)) + 'h?</span>' +
+            '<button type="button" class="btn sm" data-usenote="' + esc(String(d.noteH)) + '">Use ' + esc(WS.hrsDec(d.noteH)) + 'h</button></div>' : '') + '</td>' +
           '<td class="num"><input class="in bqHrs" type="number" min="0" step="0.05" value="' + (d.hours || '') + '" placeholder="0" style="width:76px" aria-label="Hours"></td>' +
           '<td class="num">' + WS.money(rc.rate) + '</td><td class="num bqAmt"></td></tr>';
       }).join('') : '<tr><td colspan="4" class="muted">No defects on this job.</td></tr>') + '</tbody></table></div>' +
@@ -495,6 +499,20 @@
       m.addEventListener('input', function () { paintTotal(j); });
       m.addEventListener('change', function () { paintTotal(j); });
     }
+    // third review, 8 Dec: a note's time is charged only with this one tap
+    document.querySelectorAll('[data-usenote]').forEach(function (b) {
+      b.onclick = function () {
+        var tr = b.closest('tr'), h = tr && tr.querySelector('.bqHrs'), on = tr && tr.querySelector('.bqOn'); if (!h) return;
+        var was = parseFloat(h.value) || 0, add = (parseFloat(b.dataset.usenote) || 0) - was;
+        h.value = b.dataset.usenote; if (on) on.checked = true;
+        /* no service: the Workshop labour line is the clocked time less the sheet lines' time, so the time used here comes off
+           it and the clocked time is still billed once */
+        var ck = document.querySelector('#bqLab tr[data-lab="clock"] .bqHrs');
+        if (ck && add > 0) ck.value = String(r2(Math.max(0, (parseFloat(ck.value) || 0) - add)));
+        b.disabled = true;
+        h.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+    });
     if ($('bqAddPart')) $('bqAddPart').onclick = function () { O.closeModal(); O.addPart(j, function () { O.qcPass(j); }); };
     $('bqAdd').onchange = function () {
       var id = this.value; this.value = ''; if (!id) return;
