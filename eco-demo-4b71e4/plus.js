@@ -10,7 +10,7 @@
 
   /* ---------- waste and carbon ---------- */
   function totals() {
-    var rows = S().customers.map(function (c) { return CS.report(c.id); }).filter(function (r) { return r.moves; });
+    var rows = S().customers.map(function (c) { return CS.report(c.id); }).filter(function (r) { return r.moves || r.wtnAll; });
     var t = { rows: rows, tonnes: 0, diverted: 0, co2: 0, moves: 0, wtnAll: 0, sites: 0, streams: {} };
     rows.forEach(function (r) {
       t.tonnes += r.tonnes; t.diverted += r.tonnes * r.pct / 100; t.co2 += r.co2; t.moves += r.moves; t.wtnAll += r.wtnAll; t.sites += Object.keys(r.sites).length;
@@ -28,7 +28,7 @@
     return '<div class="grid g4 kpis" style="margin-bottom:16px">' +
       '<div class="card kpi hero"><small>' + ic('leaf') + 'Kept out of landfill</small><b>' + t.pct + '%</b><span class="d">' + r1(t.diverted).toLocaleString('en-GB') + ' of ' + (+t.tonnes).toLocaleString('en-GB') + ' tonnes this month</span></div>' +
       '<div class="card kpi"><small>' + ic('truck') + 'Waste moved</small><b>' + t.tonnes + ' t</b><span class="d">' + t.moves + ' loads across ' + t.sites + ' sites</span></div>' +
-      '<div class="card kpi"><small>' + ic('certificate') + 'Transfer notes on file</small><b>' + wtnPct + '%</b><span class="d">' + t.moves + ' of ' + t.wtnAll + (t.moves < t.wtnAll ? ', the rest are being chased' : ' loads, every one covered') + '</span></div>' +
+      '<div class="card kpi"><small>' + ic('certificate') + 'Transfer notes on file</small><b>' + wtnPct + '%</b><span class="d">' + t.moves + ' of ' + t.wtnAll + (t.moves < t.wtnAll ? ', ' + (t.wtnAll - t.moves) + ' not back after 7 days' : ' loads, every one covered') + '</span></div>' +
       '<div class="card kpi"><small>' + ic('sparkles') + 'Carbon, estimated</small><b>' + (t.co2 >= 1000 ? r1(t.co2 / 1000) + ' t' : t.co2 + ' kg') + '</b><span class="d">CO2e from disposal, UK 2026 factors</span></div></div>' +
       '<div class="grid g2" style="margin-bottom:16px;align-items:start">' +
       '<div class="card"><div class="hd"><h2>' + ic('trending-up') + 'Six months</h2><span class="muted" style="font-size:12px">tonnes moved, and % kept out of landfill</span></div><div class="bd"><div class="pchart">' +

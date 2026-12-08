@@ -51,7 +51,7 @@
       var c = CS.cust(j.cust), acc = onAcc(c), inv = { id: CS.nextId('inv', 'INV-'), cust: c.id, amount: j.sell, issued: 0, due: acc ? 30 : 0, status: 'unpaid', jobs: [jid], pay: acc ? 'account' : 'link' };
       S().invoices.unshift(inv); CS.jobLog(j, 'Invoiced on ' + inv.id);
       var t = CS.newThread({ type: 'customer', id: c.id }, 'email', 'Invoice ' + inv.id);
-      CS.addMsg(t, 'out', 'Hi ' + first(c.contact) + ',\n\nPlease find invoice ' + inv.id + ' attached for ' + jid + ', ' + CS.jobDesc(j).toLowerCase() + ', ' + money(j.sell) + ' + VAT (' + money(j.sell * 1.2) + ' with VAT).\n\n' + (acc ? 'Due on your ' + String(c.terms || '30 day account').toLowerCase() + '.' : 'You can pay by card with the link on the invoice.') + '\n\nThanks,\nBen\nEco-Cycle Waste Management', { by: 'Ben', att: [{ n: inv.id + '.pdf', t: 'inv', job: inv.id }] });
+      CS.addMsg(t, 'out', 'Hi ' + first(c.contact) + ',\n\nPlease find invoice ' + inv.id + ' attached for ' + jid + ', ' + CS.lcDesc(CS.jobDesc(j)) + ', ' + money(j.sell) + ' + VAT (' + money(j.sell * 1.2) + ' with VAT).\n\n' + (acc ? 'Due on your ' + String(c.terms || '30 day account').toLowerCase() + '.' : 'You can pay by card with the link on the invoice.') + '\n\nThanks,\nBen\nEco-Cycle Waste Management', { by: 'Ben', att: [{ n: inv.id + '.pdf', t: 'inv', job: inv.id }] });
       return inv;
     }
     window.ECOINV = raiseInv;
@@ -116,7 +116,7 @@
     /* email the customer about their skip: how long it has been out, exchange or collection? */
     function skMailText(x) {
       var j = x.j, c = CS.cust(j.cust), s = CS.jobSite(j), place = (s.name && s.name !== s.pc ? s.name + ', ' : '') + s.pc;
-      return 'Hi ' + first(c.contact) + ',\n\nYour ' + CS.jobDesc(j).toLowerCase() + ' at ' + place + ' (' + j.id + ') has been on site for ' + plural(x.on, 'day') + '. ' +
+      return 'Hi ' + first(c.contact) + ',\n\nYour ' + CS.lcDesc(CS.jobDesc(j)) + ' at ' + place + ' (' + j.id + ') has been on site for ' + plural(x.on, 'day') + '. ' +
         (x.due ? 'The hire period was ' + plural(x.period, 'day') + ', so extra hire is now building up at ' + money(x.su.weekRate || 25) + ' a week.' : 'The hire period is ' + plural(x.period, 'day') + ', so it is due ' + (x.left <= 0 ? 'now' : 'in ' + plural(x.left, 'day')) + '.') +
         '\n\nWould you like us to book an exchange or a collection? Just reply with the day and we will sort it.\n\nThanks,\nBen\nEco-Cycle Waste Management';
     }
@@ -145,7 +145,7 @@
       var ex = SKP.ex, d = SKP.day == null ? 1 : SKP.day, c = CS.cust(j.cust), s = CS.jobSite(j), su = CS.sup(j.sup), when = dLong(d), place = (s.name && s.name !== s.pc ? s.name + ', ' : '') + s.pc, inv = null;
       if (ex) { j.status = 'exchange'; j.exDay = d; } else { j.status = 'collection'; j.colDay = d; }
       CS.jobLog(j, (ex ? 'Exchange' : 'Collection') + ' booked for ' + when + ' by Ben');
-      supWa(su, 'Hi ' + first(su.contact) + ', can you do ' + (ex ? 'an exchange on' : 'a collection of') + ' the ' + CS.jobDesc(j).toLowerCase() + ' at ' + place + ', ' + when + ' please. Ref ' + j.id + '. Thanks, ' + CS.sig() + ' (Eco-Cycle)');
+      supWa(su, 'Hi ' + first(su.contact) + ', can you do ' + (ex ? 'an exchange on' : 'a collection of') + ' the ' + CS.lcDesc(CS.jobDesc(j)) + ' at ' + place + ', ' + when + ' please. Ref ' + j.id + '. Thanks, ' + CS.sig() + ' (Eco-Cycle)');
       if (ex) {
         inv = CS.nextId('inv', 'INV-');
         S().invoices.unshift({ id: inv, cust: c.id, amount: j.sell, issued: 0, due: onAcc(c) ? 30 : 0, status: 'unpaid', jobs: [j.id], pay: onAcc(c) ? 'account' : 'link' });
@@ -324,7 +324,7 @@
       var k = el && el.dataset && el.dataset.k, j = k ? CS.job(el.dataset.id) : null;
       if (j) {
         var c = CS.cust(j.cust), su = CS.sup(j.sup), s = CS.jobSite(j);
-        if (k === 'link') { custEmail(c, 'Hi ' + first(c.contact) + ', just a reminder your ' + CS.jobDesc(j).toLowerCase() + ' is booked for tomorrow. Please pay by the link in your confirmation email so we can send it out. Thanks, ' + CS.sig() + ', Eco-Cycle Waste Management', 'Payment for ' + j.id); CS.jobLog(j, 'Payment link sent again at half four'); toast('Link sent again to ' + h(first(c.contact)) + '.', 'send'); }
+        if (k === 'link') { custEmail(c, 'Hi ' + first(c.contact) + ', just a reminder your ' + CS.lcDesc(CS.jobDesc(j)) + ' is booked for tomorrow. Please pay by the link in your confirmation email so we can send it out. Thanks, ' + CS.sig() + ', Eco-Cycle Waste Management', 'Payment for ' + j.id); CS.jobLog(j, 'Payment link sent again at half four'); toast('Link sent again to ' + h(first(c.contact)) + '.', 'send'); }
         if (k === 'delay') { j.day = CS.wd(2); CS.jobLog(j, 'Moved a day, not paid by half four'); supWa(su, 'Hi ' + first(su.contact) + ', can we move ' + j.id + ' at ' + s.pc + ' to ' + dLong(j.day) + ' please. Thanks, ' + CS.sig() + ' (Eco-Cycle)'); custEmail(c, 'Hi ' + first(c.contact) + ', as the payment has not come through yet we have moved your skip to ' + dLong(j.day) + '. Pay by the link and it goes out that day. Thanks, ' + CS.sig() + ', Eco-Cycle Waste Management', 'Your skip, ' + j.id); toast(j.id + ' moved to ' + h(dLong(j.day)) + '. Supplier and customer told.', 'calendar'); }
         if (k === 'cancel') { S().xCancel = S().xCancel || {}; S().xCancel[j.id] = { at: Date.now(), why: 'Not paid by half four the day before' }; supWa(su, 'Hi ' + first(su.contact) + ', please cancel ' + j.id + ' at ' + s.pc + ' tomorrow, sorry. Thanks, ' + CS.sig() + ' (Eco-Cycle)'); custEmail(c, 'Hi ' + first(c.contact) + ', as we have not had payment we have cancelled tomorrow\'s skip, ' + j.id + '. If you still need it, just pay by the link or give us a ring and we will rebook it. Thanks, ' + CS.sig() + ', Eco-Cycle Waste Management', 'Cancelled, ' + j.id); toast(j.id + ' cancelled. Supplier and customer told.', 'x'); }
         CS.commit();
@@ -349,16 +349,18 @@
 
     /* ---------- carbon page: the digital waste report for Defra ---------- */
     function dwtRows() {
-      return S().jobs.filter(function (j) { return /skip|grab|muck/.test(j.svc) && (j.status === 'done' || j.wtn === 'received'); }).map(function (j) {
-        var s = CS.jobSite(j), su = CS.sup(j.sup), sv = S().services[j.svc] || {}, t = j.svc === 'skip' ? Math.round((j.size || 8) * 0.27 * 10) / 10 : 12 * (j.qty || 1);
-        return [CS.dayDate(j.day).toISOString().slice(0, 10), j.id, sv.ewc || '', sv.waste || '', t, 'Solid', j.svc === 'skip' ? 'Skip' : 'Tipper lorry', s.pc || '', su ? su.name : '', su ? su.cbdu : '', 'R5'];
+      var L = []; S().customers.forEach(function (c) { var r = CS.report(c.id); if (r && r.jobs) L = L.concat(r.jobs); });
+      return L.map(function (j) {
+        var s = {}; try { s = CS.jobSite(j) || {}; } catch (e) {} if (!s.pc) { var cu = CS.cust(j.cust) || {}; s = (cu.sites || [])[0] || {}; }
+        var su = CS.sup(j.sup), sv = S().services[j.svc] || {}, t = Math.round(CS.tonnes(j) * 10) / 10, dy = j.day != null ? j.day : (j.off || 0);
+        return [CS.dayDate(dy).toISOString().slice(0, 10), j.id, sv.ewc || '', sv.waste || '', t, 'Solid', j.svc === 'skip' ? 'Skip' : 'Tipper lorry', s.pc || '', su ? su.name : '', su ? su.cbdu : '', 'R5'];
       });
     }
     A.xmDwt = function () {
       var head = ['Date', 'Order', 'EWC code', 'Waste description', 'Tonnes (estimate)', 'Physical form', 'Container', 'Site postcode', 'Carrier', 'Carrier registration', 'Recovery code'];
       var csv = [head].concat(dwtRows()).map(function (r) { return r.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
       try { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'ECO-digital-waste-report.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); } catch (e) {}
-      toast('Digital waste report downloaded, ' + plural(dwtRows().length, 'record') + '.', 'download');
+      toast('Digital waste report downloaded, ' + plural(dwtRows().length, 'record') + ' from this month\'s loads.', 'download');
     };
     /* the report builder: every account and site, monthly on the 1st, to all customers or the ones picked (run-through 7 Dec, item 26) */
     function rbAll() { return S().customers.filter(function (c) { return S().jobs.some(function (j) { return j.cust === c.id; }) || c.w; }); }
@@ -394,7 +396,7 @@
     document.addEventListener('change', function (e) { var t = e.target; if (t && t.dataset && t.dataset.rbc && ui.rb) { var i = ui.rb.ids.indexOf(t.dataset.rbc); if (t.checked && i < 0) ui.rb.ids.push(t.dataset.rbc); if (!t.checked && i >= 0) ui.rb.ids.splice(i, 1); var b = q('[data-act="xmRbWho"][data-v="some"]'); if (b) b.textContent = 'Selected customers' + (ui.rb.ids.length ? ', ' + ui.rb.ids.length : ''); } });
     document.addEventListener('input', function (e) { if (e.target && e.target.id === 'rbQ' && ui.rb) { ui.rb.q = e.target.value; var l = q('.xm-rbl'); if (l) { var tmp = document.createElement('div'); tmp.innerHTML = rbBody(); var nl = tmp.querySelector('.xm-rbl'); if (nl) l.innerHTML = nl.innerHTML; } } });
     A.xmDefra = function () {
-      modal('Send to Defra', ic('shield-check') + ' Send to Defra', '<p style="margin:0 0 10px;font-size:14px;line-height:1.45">' + plural(dwtRows().length, 'waste record') + ' ready, in Defra\'s digital waste tracking format, built from your waste transfer notes.</p>' +
+      modal('Send to Defra', ic('shield-check') + ' Send to Defra', '<p style="margin:0 0 10px;font-size:14px;line-height:1.45">' + plural(dwtRows().length, 'waste record') + ' from this month\'s loads ready, in Defra\'s digital waste tracking format, built from your waste transfer notes.</p>' +
         '<ul class="xm-done"><li>' + ic('circle-check') + '<span>Download the report and upload it to Defra\'s service, ready now</span></li><li>' + ic('clock') + '<span>Sending it straight to Defra\'s service from here, once digital waste tracking applies to brokers</span></li></ul>' +
         '<p class="muted" style="font-size:12.5px;margin:10px 0 0">You broker, so there is no tip of your own: every figure comes from the transfer notes your suppliers send back, read with each supplier\'s own template.</p>',
         '<button class="btn" data-act="close">Close</button><span class="sp"></span><button class="btn pri" data-act="xmDwt">' + ic('download') + 'Download the report</button>');

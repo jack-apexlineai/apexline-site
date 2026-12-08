@@ -150,6 +150,7 @@
     return { name: p.contact || 'New number', sub: p.company || '', first: firstOf(p.contact), kind: 'New contact' };
   };
   CS.jobSite = function (j) { var c = CS.cust(j.cust); var s = c && j.site != null && c.sites[j.site]; return s || { name: j.siteName || j.pc || 'Site', pc: j.pc || '' }; };
+  CS.lcDesc = function (s) { s = String(s == null ? '' : s); return /^Type \d/.test(s) ? s : s.replace(/^([A-Z])(?=[a-z]+\b(?!\s+\d))/, function (m) { return m.toLowerCase(); }); };
   CS.jobDesc = function (j) {
     var sv = CS.svc(j.svc);
     if (j.svc === 'skip') return (j.qty > 1 ? j.qty + ' x ' : '') + (j.size >= 20 ? j.size + ' yard RoRo' : j.size + ' yard skip');
@@ -496,15 +497,15 @@
     if (scn.kind === 'exchange' || scn.kind === 'collect') {
       j = CS.job(scn.job); c = CS.cust(j.cust); sup = CS.sup(j.sup); s = CS.jobSite(j);
       var dd = scn.day != null ? scn.day : 1, ex = scn.kind === 'exchange';
-      S.title = (ex ? 'Exchange ' : 'Collect ') + CS.jobDesc(j).toLowerCase() + ', ' + CS.fmtDay(dd);
+      S.title = (ex ? 'Exchange ' : 'Collect ') + CS.lcDesc(CS.jobDesc(j)) + ', ' + CS.fmtDay(dd);
       S.summary = 'Matched to ' + j.id + ' at ' + s.name + ', on hire with ' + sup.name + ' since ' + CS.fmtDay(j.day) + '.';
       S.chips = [{ k: 'Job', v: j.id }, { k: 'Site', v: s.name + ', ' + s.pc }, { k: 'When', v: CS.fmtDay(dd) }, { k: 'Supplier', v: sup.name }];
       var exCost = ex ? j.cost : Math.round(j.cost * 0.15), exSell = ex ? j.sell : 0;
-      S.lines = [{ desc: ex ? 'Exchange, ' + CS.jobDesc(j).toLowerCase() : 'Collection (included in hire)', sup: j.sup, cost: ex ? exCost : 0, sell: exSell }];
+      S.lines = [{ desc: ex ? 'Exchange, ' + CS.lcDesc(CS.jobDesc(j)) : 'Collection (included in hire)', sup: j.sup, cost: ex ? exCost : 0, sell: exSell }];
       S.sell = exSell; S.cost = ex ? exCost : 0; S.margin = S.sell - S.cost;
       S.job = j.id; S.day = dd;
       S.drafts.push({ to: 'customer', party: t.party, ch: replyCh(t.ch), text: greet(c.first) + ' no problem, ' + (ex ? 'swap' : 'collection') + ' booked ' + CS.dayPhrase(dd).replace(/^on /, 'for ') + ' at ' + s.name + '.' + (ex ? ' Same price as before, ' + CS.money(exSell) + ' + VAT.' : '') + ' ' + signoff(owner) });
-      S.drafts.push({ to: 'supplier', party: { type: 'supplier', id: sup.id }, ch: 'wa', text: 'Hi ' + sup.contact + ', can you ' + (ex ? 'exchange the ' + j.size + 'yd' : 'collect the ' + CS.jobDesc(j).toLowerCase()) + ' at ' + s.name + ', ' + s.pc + ' ' + CS.fmtDayLong(dd) + ' please. Ref ' + j.id + '. WTN to this number as usual. Thanks, ' + sig(owner) + ' (Eco-Cycle)' });
+      S.drafts.push({ to: 'supplier', party: { type: 'supplier', id: sup.id }, ch: 'wa', text: 'Hi ' + sup.contact + ', can you ' + (ex ? 'exchange the ' + j.size + 'yd' : 'collect the ' + CS.lcDesc(CS.jobDesc(j))) + ' at ' + s.name + ', ' + s.pc + ' ' + CS.fmtDayLong(dd) + ' please. Ref ' + j.id + '. WTN to this number as usual. Thanks, ' + sig(owner) + ' (Eco-Cycle)' });
       S.approve = ex ? 'Approve: book the exchange' : 'Approve: book the collection'; S.mins = 6;
       return S;
     }
@@ -515,7 +516,7 @@
       S.summary = 'Read the email, found the note and the photo, and matched them to ' + j.id + ' for ' + c.name + '.';
       S.chips = [{ k: 'Job', v: j.id + ', ' + CS.jobDesc(j) }, { k: 'Delivered', v: 'Today 08:40' }, { k: 'WTN', v: 'Attached, signed' }, { k: 'Waste', v: CS.svc(j.svc).waste + ', EWC ' + CS.svc(j.svc).ewc }];
       S.notes = ['The WTN gets filed against the job and the customer, kept for 2 years as the duty of care code asks.'];
-      S.drafts.push({ to: 'customer', party: { type: 'customer', id: c.id }, ch: 'wa', text: greet(c.first) + ' your ' + CS.jobDesc(j).toLowerCase() + ' is down at ' + s.name + ', dropped at 08:40 on the drive. ' + signoff(owner) });
+      S.drafts.push({ to: 'customer', party: { type: 'customer', id: c.id }, ch: 'wa', text: greet(c.first) + ' your ' + CS.lcDesc(CS.jobDesc(j)) + ' is down at ' + s.name + ', dropped at 08:40 on the drive. ' + signoff(owner) });
       S.approve = 'Approve: file the WTN and tell ' + c.first; S.job = j.id; S.mins = 4;
       return S;
     }
@@ -525,7 +526,7 @@
       S.title = sup.name + ' confirmed ' + j.id;
       S.summary = 'Supplier confirmed. The job is marked confirmed and ' + c.first + '\'s confirmation is ready.';
       S.chips = [{ k: 'Job', v: j.id + ', ' + CS.jobDesc(j) }, { k: 'When', v: CS.fmtDay(j.day) + (/8am/.test(lastIn.text) ? ' 8am' : ' AM') }, { k: 'Site', v: s.name }];
-      S.drafts.push({ to: 'customer', party: { type: 'customer', id: c.id }, ch: 'wa', text: greet(c.first) + ' all confirmed, ' + CS.jobDesc(j).toLowerCase() + ' at ' + s.name + ' ' + CS.dayPhrase(j.day) + (/8am/.test(lastIn.text) ? ' at 8am, the driver will ring you 30 minutes before.' : ' in the morning.') + ' ' + signoff(j.owner) });
+      S.drafts.push({ to: 'customer', party: { type: 'customer', id: c.id }, ch: 'wa', text: greet(c.first) + ' all confirmed, ' + CS.lcDesc(CS.jobDesc(j)) + ' at ' + s.name + ' ' + CS.dayPhrase(j.day) + (/8am/.test(lastIn.text) ? ' at 8am, the driver will ring you 30 minutes before.' : ' in the morning.') + ' ' + signoff(j.owner) });
       S.approve = 'Approve: confirm to ' + c.first; S.job = j.id; S.mins = 4;
       return S;
     }
@@ -789,7 +790,7 @@
   CS.chaseSupplier = function (jid) {
     var j = CS.job(jid), su = CS.sup(j.sup), s = CS.jobSite(j);
     var ch = su.pref === 'wa' ? 'wa' : 'email', t = CS.threadFor({ type: 'supplier', id: su.id }, ch);
-    CS.addMsg(t, 'out', 'Hi ' + su.contact + ', can you confirm ' + j.id + ', ' + CS.jobDesc(j).toLowerCase() + ' at ' + s.pc + ' ' + CS.dayPhrase(j.day) + ' please? Thanks, ' + sig() + ' (Eco-Cycle)', { by: 'Chase' });
+    CS.addMsg(t, 'out', 'Hi ' + su.contact + ', can you confirm ' + j.id + ', ' + CS.lcDesc(CS.jobDesc(j)) + ' at ' + s.pc + ' ' + CS.dayPhrase(j.day) + ' please? Thanks, ' + sig() + ' (Eco-Cycle)', { by: 'Chase' });
     j.chased = (j.chased || 0) + 1; CS.jobLog(j, 'Supplier chased ' + (ch === 'wa' ? 'on WhatsApp' : 'by email'));
     CS.schedule(5, { type: 'supReply', sup: su.id, job: j.id, subject: ch === 'email' ? 'Re: ' + j.id + ' confirmed' : null, text: 'Hi ' + sig() + ', can do ' + CS.dayPhrase(j.day).replace(/^on /, '') + ', confirmed for ' + j.id + '. Thanks, ' + su.contact });
     CS.saved(3); CS.feed('Chased ' + su.name + ' for ' + j.id, 'bell');
@@ -812,7 +813,7 @@
     var q = CS.quote(qid); var p = q.cust ? { type: 'customer', id: q.cust } : { type: 'lead', id: q.lead };
     var who = CS.party(p);
     var t = CS.threadFor(p, 'wa');
-    CS.addMsg(t, 'out', greet(who.first) + ' just checking you got the price for ' + q.desc.toLowerCase() + ', ' + CS.money(q.sell) + ' + VAT? Happy to get it booked in. ' + signoff(q.owner), { by: 'Chase' });
+    CS.addMsg(t, 'out', greet(who.first) + ' just checking you got the price for ' + CS.lcDesc(q.desc) + ', ' + CS.money(q.sell) + ' + VAT? Happy to get it booked in. ' + signoff(q.owner), { by: 'Chase' });
     q.chased = (q.chased || 0) + 1; CS.saved(2); CS.feed('Followed up ' + q.id, 'file-text');
   };
   CS.chaseLists = function () {
@@ -939,6 +940,8 @@
     var js = CS.S.jobs.filter(function (j) { return j.cust === custId && j.wtn === 'received' && CS.tonnes(j) > 0; });
     /* plus every finished load in the last 30 days of order history, so the figures match the volume (Master Chat 7 Dec) */
     var hx = window.ECOV3 && window.ECOV3.all ? window.ECOV3.all().filter(function (o) { return o.src === 'h' && o.cust === custId && o.off <= 0 && o.off > -30 && (o.svc === 'skip' || o.svc === 'grab') && CS.tonnes(o) > 0; }) : [];
+    var MS = {}; try { (window.ECOTEAM && window.ECOTEAM.missingAll ? window.ECOTEAM.missingAll() : []).forEach(function (m) { MS[m[0]] = 1; }); } catch (e) {}
+    var hxAll = hx.length; hx = hx.filter(function (o) { return !MS[o.id]; });
     js = js.concat(hx);
     var c = CS.cust(custId), r = { jobs: js, moves: js.length, tonnes: 0, diverted: 0, co2: 0, sites: {}, streams: {} };
     js.forEach(function (j) {
@@ -950,7 +953,7 @@
       r.streams[st] = (r.streams[st] || 0) + t;
     });
     r.pct = r.tonnes ? Math.round(r.diverted / r.tonnes * 100) : 0; r.tonnes = Math.round(r.tonnes * 10) / 10; r.co2 = Math.round(r.co2);
-    r.wtnAll = CS.S.jobs.filter(function (j) { return j.cust === custId && j.wtn && j.status !== 'booked' && j.status !== 'confirmed'; }).length + hx.length;
+    r.wtnAll = CS.S.jobs.filter(function (j) { return j.cust === custId && CS.tonnes(j) > 0 && (j.wtn === 'received' || ((j.wtn === 'missing' || j.wtn === 'chased') && j.day <= -7)); }).length + hxAll;
     r.cust = c; return r;
   };
   /* The last six months, built from the loads themselves: tonnes and % kept out of landfill per month.
@@ -977,7 +980,7 @@
     var S = CS.S, st = CS.stats(), ch = CS.chaseLists(), lk = CS.leakTotals();
     var today = S.jobs.filter(function (j) { return j.day === 0 || j.exDay === 0 || j.colDay === 0; });
     var L = ['Morning Ben. Here\'s ' + CS.dayDate(0).toLocaleDateString('en-GB', { weekday: 'long' }) + '.'];
-    L.push('On today: ' + (today.length ? today.map(function (j) { return CS.jobDesc(j).toLowerCase() + ' for ' + CS.cust(j.cust).name; }).join(', ') : 'nothing booked yet') + '.');
+    L.push('On today: ' + (today.length ? today.map(function (j) { return CS.lcDesc(CS.jobDesc(j)) + ' for ' + CS.cust(j.cust).name; }).join(', ') : 'nothing booked yet') + '.');
     L.push(st.needs + ' messages came in and are drafted, ready for a tap.');
     if (ch.sup.length) L.push('Not confirmed yet: ' + ch.sup.map(function (x) { return CS.sup(x.j.sup).name + ' (' + x.j.id + ')'; }).join(', ') + '. Chased.');
     if (ch.pay.length) L.push(CS.money(st.overdue) + ' overdue across ' + ch.pay.length + ' invoices. Reminders ready.');

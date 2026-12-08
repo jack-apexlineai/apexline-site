@@ -236,7 +236,7 @@
       }).join('') + '</div>';
       A.lines.forEach(function (l, i) {
         if (!l.alts || l.alts.length < 2) { if (l.why && l.sup) supHtml += '<div class="note">' + ic('star') + '<span><b>' + h(CS.sup(l.sup).name) + '</b>: ' + h(l.why) + '</span></div>'; return; }
-        supHtml += '<div class="supsel"><div class="sec"><h3>Supplier for ' + h(l.desc.toLowerCase()) + '</h3></div>' + l.alts.map(function (a) {
+        supHtml += '<div class="supsel"><div class="sec"><h3>Supplier for ' + h(CS.lcDesc(l.desc)) + '</h3></div>' + l.alts.map(function (a) {
           var su = CS.sup(a.sup);
           return '<button class="supopt' + (a.sup === l.sup ? ' on' : '') + '" data-act="pickSup" data-id="' + t.id + '" data-i="' + l.idx + '" data-s="' + a.sup + '"><span class="nm"><b>' + h(su.name) + '</b><small>' + su.onTime + '% on time · confirms in ~' + su.resp + ' min' + (su.wtn ? ' · WTNs ' + su.wtn + '%' : '') + '</small></span><b class="num">' + money(a.cost) + '</b>' + (a.sup === l.sup ? ic('circle-check') : '') + '</button>';
         }).join('') + (l.why ? '<div class="note">' + ic('star') + '<span>' + h(l.why) + '</span></div>' : '') + '</div>';
@@ -320,7 +320,7 @@
     var avgM = won.length ? Math.round(won.reduce(function (a, q) { return a + CS.pct(q.sell - q.cost, q.sell); }, 0) / won.length) : 0;
     return '<div class="grid g4 kpis" style="margin-bottom:16px">' +
       '<div class="card kpi"><small>Open quotes</small><b>' + open.length + '</b><span class="d">' + money(open.reduce(function (a, q) { return a + q.sell; }, 0)) + ' of work</span></div>' +
-      '<div class="card kpi"><small>Won this month</small><b>' + won.length + '</b><span class="d up">' + Math.round(won.length / Math.max(1, won.length + lost.length) * 100) + '% win rate</span></div>' +
+      (function () { var qm = CS.quoteMonth(window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler' ? 'tyler' : null); return '<div class="card kpi"><small>Won this month</small><b>' + qm.won + '</b><span class="d up">' + qm.rate + '% win rate, ' + qm.won + ' of ' + qm.sent + '</span></div>'; })() +
       '<div class="card kpi"><small>Average margin on won</small><b>' + avgM + '%</b><span class="d">target ' + (CS.targetGp ? CS.targetGp('skip') : 20) + '%</span></div>' +
       '<div class="card kpi"><small>Need a follow up</small><b>' + CS.chaseLists().quotes.length + '</b><span class="d">sent 3+ days, no answer</span></div></div>' +
       '<div class="card"><div class="hd"><h2>' + ic('file-text') + 'Quotes</h2><div class="seg hide-sm">' + [['all', 'All'], ['draft', 'Draft'], ['sent', 'Sent'], ['won', 'Won'], ['lost', 'Lost']].map(function (x) { return '<button data-act="qFilter" data-v="' + x[0] + '" class="' + (ui.qFilter === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div><button class="btn pri sm" data-act="newQuote">' + ic('plus') + 'Quick quote</button></div>' +

@@ -218,7 +218,7 @@
       try {
         var su = CS.sup(j.sup), c = CS.cust(j.cust), me = window.ECOSTAFF.first();
         var ts = CS.threadFor({ type: 'supplier', id: su.id }, 'wa'); CS.addMsg(ts, 'out', 'Hi ' + su.contact + ', ' + j.id + ' (' + CS.jobDesc(j) + ', ' + CS.jobSite(j).pc + ') has moved to ' + dLabel(to) + ', ' + X2.eta(j) + '. Can you confirm? Thanks, ' + me + ' (Eco-Cycle)', { by: me }); ts.done = true;
-        var tc = CS.threadFor({ type: 'customer', id: c.id }, 'wa'); CS.addMsg(tc, 'out', 'Hi ' + (c.first || '') + ', your ' + CS.jobDesc(j).toLowerCase() + ' at ' + CS.jobSite(j).name + ' is now ' + dLabel(to) + ', ' + X2.eta(j) + '. Any problem just reply. Cheers, ' + me, { by: me }); tc.done = true;
+        var tc = CS.threadFor({ type: 'customer', id: c.id }, 'wa'); CS.addMsg(tc, 'out', 'Hi ' + (c.first || '') + ', your ' + CS.lcDesc(CS.jobDesc(j)) + ' at ' + CS.jobSite(j).name + ' is now ' + dLabel(to) + ', ' + X2.eta(j) + '. Any problem just reply. Cheers, ' + me, { by: me }); tc.done = true;
       } catch (e) {}
     }
     A.wpUndo = function () {

@@ -41,7 +41,7 @@
   V.home = function () {
     var st = CS.stats(), mtd = monthGp(), rv = (S.reviews || []).filter(function (r) { return r.st === 'waiting'; }).length;
     return '<div class="phello"><h2>' + greeting() + ', Ben</h2><p>Your business at a glance. The team runs the day from the office.</p></div>' +
-      '<div class="ptiles"><button class="ptile" data-act="tab" data-v="jobs"><small>Jobs today</small><b>' + st.today + '</b></button><button class="ptile" data-act="tab" data-v="team"><small>Team</small><b>' + teamIn().length + ' in</b></button><button class="ptile hero" data-act="tab" data-v="money"><small>Margin, month</small><b>£' + (mtd.margin / 1000).toFixed(1) + 'k</b></button></div>' +
+      '<div class="ptiles"><button class="ptile" data-act="tab" data-v="jobs"><small>Jobs today</small><b>' + jobsToday(st.today) + '</b></button><button class="ptile" data-act="tab" data-v="team"><small>Team</small><b>' + teamIn().length + ' in</b></button><button class="ptile hero" data-act="tab" data-v="money"><small>Margin, month</small><b>£' + (mtd.margin / 1000).toFixed(1) + 'k</b></button></div>' +
       '<div class="psec">' + ic('trending-up') + 'Reports</div><div class="plist"><button class="pjob" data-act="tab" data-v="report"><span class="bd"><b>Weekly report</b><small>Revenue, gross profit, quotes, overdue, top customers</small></span>' + ic('chevron-right') + '</button><button class="pjob" data-act="tab" data-v="team"><span class="bd"><b>Team</b><small>Who\'s in, and what each person brings in</small></span>' + ic('chevron-right') + '</button><button class="pjob" data-act="pask"><span class="bd"><b>Ask</b><small>Anything about a customer, a partner, a job or the month</small></span>' + ic('chevron-right') + '</button></div>' +
       (rv ? '<div class="acard"><span class="muted" style="font-size:13px">' + ic('check') + ' ' + rv + ' thing' + (rv === 1 ? '' : 's') + ' for your review, at your desk.</span></div>' : '') +
       '<div class="psec">' + ic('hourglass') + 'Done for you today</div><div class="acard"><b style="font-size:26px">' + Math.floor(S.saved.mins / 60) + 'h ' + (S.saved.mins % 60) + 'm</b><span class="muted" style="font-size:13px">of admin, ' + S.saved.actions + ' tasks. Estimate.</span></div>';
@@ -61,6 +61,7 @@
       (T.length ? '<div class="plist">' + T.map(function (p) { return '<div class="pjob"><span class="av" style="--c:' + h(p.c || '#E5007E') + '">' + h(CS.initials(p.n)) + '</span><span class="bd"><b>' + h(p.n) + '</b><small>' + h(p.r) + '</small></span><span class="tag ' + (p.st === 'out' ? '' : 'ok') + '">' + h(ST[p.st] || 'In') + '</span></div>'; }).join('') + '</div>' : '') +
       (rows.length ? '<div class="psec">' + ic('trending-up') + 'Profit per person, ' + h(String(snap.label || 'this month').toLowerCase()) + '</div><div class="plist">' + rows.map(function (r, i) { return '<div class="pjob"><span class="bd"><b>' + (i + 1) + '. ' + h(r.n) + '</b><small>' + r.orders + ' orders · ' + money(r.rev) + ' revenue · ' + r.wkOrders + ' this week</small></span><span class="tag ' + (r.profit >= 0 ? 'ok' : 'bad') + '">' + money(r.profit) + '</span></div>'; }).join('') + '</div><small class="muted" style="font-size:11.5px;padding:0 4px">After their wage and an equal share of rent, software, phones, broadband and insurance.</small>' : '');
   };
+  function jobsToday(dflt) { try { var B = (window.parent && window.parent !== window && window.parent.ECOBOARD) || window.ECOBOARD; var d = B && B.data(); if (d && d.n && d.n.all != null) return d.n.all; } catch (e) {} return dflt; }
   V.jobs = function () {
     var waiting = S.jobs.filter(function (j) { return j.status === 'booked'; });
     /* today and tomorrow only: what happens on the job those days, a delivery, a swap or a collection, with that day's date (Jack, 8 Dec) */
@@ -227,11 +228,11 @@
   function chaseToday() {
     var F = figs(), rows = [], n = 0;
     var sup = CS.S.jobs.filter(function (j) { return j.status === 'booked'; });
-    if (sup.length) { n += sup.length; rows.push(['Partners to confirm', sup.slice(0, 3).map(function (j) { return j.id + ' ' + (CS.sup(j.sup) || {}).name; }).join(', ') + (sup.length > 3 ? ' and ' + (sup.length - 3) + ' more' : '')]); }
+    if (sup.length) { n += sup.length; rows.push(['Partners to confirm, ' + sup.length, sup.map(function (j) { return j.id + ' ' + (CS.sup(j.sup) || {}).name; }).join(', ')]); }
     var q = CS.S.quotes.filter(function (x) { return x.status === 'sent' && x.day <= -3; });
-    if (q.length) { n += q.length; rows.push(['Quotes gone quiet', q.slice(0, 3).map(function (x) { var c = x.cust ? CS.cust(x.cust) : null; return x.id + (c ? ' ' + c.name : ''); }).join(', ') + (q.length > 3 ? ' and ' + (q.length - 3) + ' more' : '')]); }
-    var mn = missingNotes(), mc = /^(\d+) job/.exec(mn.t); if (mc) { n += +mc[1]; rows.push(['Transfer notes', mn.rows.map(function (r) { return r[0]; }).join(', ')]); }
-    if (F && F.lateL.length) { n += F.lateL.length; rows.push(['Late payers', F.lateL.slice(0, 3).map(function (d) { return d.c.name + ' ' + gbp(d.over); }).join(', ') + '. Nicola has them']); }
+    if (q.length) { n += q.length; rows.push(['Quotes gone quiet, ' + q.length, q.map(function (x) { var c = x.cust ? CS.cust(x.cust) : null; return x.id + (c ? ' ' + c.name : ''); }).join(', ')]); }
+    var mn = missingNotes(), mc = /^(\d+) job/.exec(mn.t); if (mc) { n += +mc[1]; rows.push(['Transfer notes, ' + mc[1], mn.rows.map(function (r) { return r[0]; }).join(', ')]); }
+    if (F && F.lateL.length) { n += F.lateL.length; rows.push(['Late payers, ' + F.lateL.length, F.lateL.map(function (d) { return d.c.name + ' ' + gbp(d.over); }).join(', ') + '. Nicola has them']); }
     if (!n) return { t: 'Nothing to chase today. Everything is confirmed, back and paid.' };
     return { t: n + ' thing' + (n === 1 ? '' : 's') + ' to chase today:', rows: rows };
   }
@@ -255,9 +256,9 @@
     }
     if (/job|deliver|collect|exchange|skip|lorr|on today|today|tomorrow/.test(lo) && /today|tomorrow|on now|this morning|this afternoon/.test(lo)) {
       var dd = /tomorrow/.test(lo) ? 1 : 0, J = CS.S.jobs;
-      var del = J.filter(function (j) { return j.day === dd; }).length, ex = J.filter(function (j) { return j.exDay === dd; }).length, col = J.filter(function (j) { return j.colDay === dd; }).length, tot = dd ? st.tomorrow : st.today;
+      var del = J.filter(function (j) { return j.day === dd; }).length, ex = J.filter(function (j) { return j.exDay === dd; }).length, col = J.filter(function (j) { return j.colDay === dd; }).length, tot = dd ? st.tomorrow : jobsToday(st.today);
       var wait = J.filter(function (j) { return j.status === 'booked'; }).length;
-      return { t: tot + ' job' + (tot === 1 ? '' : 's') + (dd ? ' tomorrow' : ' today') + ': ' + del + ' deliver' + (del === 1 ? 'y' : 'ies') + ', ' + ex + ' exchange' + (ex === 1 ? '' : 's') + ' and ' + col + ' collection' + (col === 1 ? '' : 's') + '.' + (wait ? ' ' + wait + ' still waiting on the partner to confirm, being chased.' : ''), go: ['jobs', 'Open jobs'] };
+      return { t: tot + ' job' + (tot === 1 ? '' : 's') + (dd ? ' tomorrow' : ' today, deliveries, swaps and collections across the team') + (dd ? ': ' + del + ' deliver' + (del === 1 ? 'y' : 'ies') + ', ' + ex + ' exchange' + (ex === 1 ? '' : 's') + ' and ' + col + ' collection' + (col === 1 ? '' : 's') : '') + '.' + (wait ? ' ' + wait + ' still waiting on the partner to confirm, being chased.' : ''), go: ['jobs', 'Open jobs'] };
     }
     if (/quote/.test(lo)) { if (!fig()) return { t: HELP }; return { t: F.quotes.length + ' quote' + (F.quotes.length === 1 ? '' : 's') + ' waiting, ' + gbp(F.qVal) + ' of work. ' + F.win + '% won this month.', rows: F.quotes.slice(0, 3).map(function (x) { var c = x.cust ? CS.cust(x.cust) : null; return [x.id + (c ? ', ' + c.name : ''), gbp(x.sell)]; }), go: ['report', 'Open the report'] }; }
     if (/week/.test(lo) && /revenue|sales|turnover|takings|profit|margin|\bgp\b|made|make|do|how|money|last/.test(lo)) { if (!fig()) return { t: HELP }; return { t: 'Last week: ' + gbp(F.wk.rev) + ' from ' + F.wk.n + ' orders, ' + gbp(F.wk.m) + ' gross profit (' + pctOf(F.wk.m, F.wk.rev) + '%).', go: ['report', 'Open the report'] }; }
