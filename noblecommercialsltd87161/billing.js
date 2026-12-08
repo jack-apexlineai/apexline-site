@@ -121,7 +121,9 @@
     var d = [], who = [], at = '';
     (j.tasks || []).forEach(function (t) { if (t.bd && realFix(t.fix)) { d.push((t.desc || String(t.text || '').replace(/\s*\(\d+m\)\s*$/, '')) + ': ' + realFix(t.fix)); if (t.doneBy && who.indexOf(t.doneBy) < 0) who.push(t.doneBy); if (t.doneAt > at) at = t.doneAt; } });
     (j.work || []).forEach(function (w) { var f = oneLine(w.fix); if (f) d.push([oneLine(w.concern), f].filter(Boolean).join(': ')); });
-    (j.defects || []).forEach(function (x) { var f = realFix(x.fix); if (f) { d.push((x.item || 'Defect') + ': ' + f); if (x.rectBy && who.indexOf(x.rectBy) < 0) who.push(x.rectBy); } });
+    var sdOn = {}; (j.tasks || []).forEach(function (t) { if (t.sd) sdOn[String(t.item).toLowerCase()] = 1; });   // a sheet defect already on the tasks: once
+    (j.defects || []).forEach(function (x) { var f = realFix(x.fix); if (f && !sdOn[String(x.item).toLowerCase()]) { d.push((x.item || 'Defect') + ': ' + f); if (x.rectBy && who.indexOf(x.rectBy) < 0) who.push(x.rectBy); } });
+    d = d.filter(function (x, i) { return d.indexOf(x) === i; });
     if (d.length) return { text: d.join('\n'), by: who.join(', '), at: at, src: 'defects' };
     var t = String(j.fitterNotes || '').trim();
     if (t) {
