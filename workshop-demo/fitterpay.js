@@ -373,7 +373,8 @@
           : (r.over && !r.answered ? '<span class="muted sm">' + WS.hrs(r.over) + ' past ' + WS.dur(r.otAfter) + ', not added</span>' : '<span class="muted">-</span>');
         var btn = function (lbl) { return '<button class="btn alt sm" data-fpx="' + r.fitter.id + '">' + lbl + '</button>'; };
         var openTxt = r.open && r.open.length ? '<div class="sm" style="color:var(--warn)" data-fpopen="' + r.fitter.id + '">Not clocked off on ' + esc(andList(r.open.map(function (d) { return WS.dateUK(d); }))) + ': not paid until the day is mended (Timesheets, Mend a day).</div>' : '';   // audit C11
-        return '<tr data-fprow="' + r.fitter.id + '"><td><b>' + esc(r.fitter.name) + '</b>' + openTxt +
+        var tbl = WS.timeBreakLink ? WS.timeBreakLink(r.fitter.id, p.from, p.to, r.hours) : '';   // where the time went (8 Dec)
+        return '<tr data-fprow="' + r.fitter.id + '"' + (tbl ? ' data-tbrow="1" style="cursor:pointer"' : '') + '><td><b>' + esc(r.fitter.name) + '</b>' + openTxt + (tbl ? '<div>' + tbl + '</div>' : '') +
           '<div class="muted sm">' + esc(WS.payLabel(r.fitter)) + (r.fitter.payPeriod ? ' · paid ' + (r.fitter.payPeriod === 'month' ? 'monthly' : 'weekly') : '') + (r.auto ? ' · ' + WS.dur(r.rules.normal) + ' day, on the rules' : WS.payRulesOf && (WS.state.settings.payRules || {}).on ? ' · <span style="color:var(--warn)">overtime rule not set</span>' : '') + '</div>' +
           '<div class="only-sm" style="margin-top:6px">' + btn(r.answered ? 'Change extras' : 'Add extras') + '</div></td>' +
           '<td class="num hide-sm">' + (r.days || '<span class="muted">-</span>') + '</td>' +

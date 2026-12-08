@@ -671,7 +671,8 @@
       '<th class="num">Total</th><th class="num">Time off</th><th class="num">Sold</th><th class="num">Recovery</th></tr></thead><tbody>' +
       p.rows.map(function (r) {
         var offT = 0;
-        return '<tr><td>' + esc(r.fitter.name) + '<div class="muted sm">' + esc(r.fitter.role) + '</div></td>' +
+        var tbl = WS.timeBreakLink ? WS.timeBreakLink(r.fitter.id, p.days[0], p.days[p.days.length - 1], r.total) : '';   // where the time went (George, 8 Dec)
+        return '<tr' + (tbl ? ' data-tbrow="1" style="cursor:pointer"' : '') + '><td>' + esc(r.fitter.name) + '<div class="muted sm">' + esc(r.fitter.role) + '</div>' + (tbl ? '<div>' + tbl + '</div>' : '') + '</td>' +
           r.days.map(function (h, di) {
             // a day off (holiday, sick, other) shows on the day with its paid hours, counted apart from the clock (3 Dec 13:30)
             var d = p.days[di], oh = WS.offHours ? WS.offHours(r.fitter.id, d) : 0, oe = oh ? WS.timeOff(r.fitter.id, d) : null; offT += oh;

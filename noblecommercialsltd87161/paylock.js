@@ -79,7 +79,7 @@
     if (t.closest('[data-payshow]')) { e.preventDefault(); O.payUnlock(); return; }
     if (WS.payOpen()) { if (t.closest('.payzone, .payv, .modal')) touch(); return; }
     if (t.closest('.paypin')) return;
-    var z = t.closest('.payv') || (t.closest('.payzone') && !t.closest('[data-pfp], [data-pm], .paybar, .mh .x, [data-close]') ? t : null);
+    var z = t.closest('.payv') || (t.closest('.payzone') && !t.closest('[data-pfp], [data-pm], [data-tbf], .paybar, .mh .x, [data-close]') ? t : null);   // [data-tbf]: Where the time went is hours only, it opens without the PIN (8 Dec)
     if (!z || !WS.isOwner()) return;
     e.preventDefault(); e.stopPropagation();
     O.payUnlock();
