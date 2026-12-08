@@ -203,6 +203,7 @@
     if (!b) {
       var tr = t.closest('tr[data-tbrow]');
       if (!tr || t.closest('button, a, input, select, textarea, label, [data-toff]')) return;
+      for (var el = t; el && el !== tr; el = el.parentElement) if (el.onclick) return;   // a cell with its own tap (a Timesheets day opens his day)
       b = tr.querySelector('[data-tbf]'); if (!b) return;
     }
     ev.preventDefault();
