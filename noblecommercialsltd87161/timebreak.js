@@ -184,12 +184,17 @@
       'Fitter pay takes the unpaid lunch off and pays the job clocks if they come to more, so its hours can differ from Clocked in.</div></div>';
   };
 
-  WS.openTimeBreak = function (fid, from, to, paid) {
+  /* back: the week it was opened from, when one day of it is opened (Danielle, 8 Dec: a day row opens that day) */
+  WS.openTimeBreak = function (fid, from, to, paid, back) {
     if (!WS.timeBreakOk()) { WS.toast('Only the owner, or someone with See money, can open this.', 'bad'); return; }
     var f = WS.fitter(fid); if (!f || !from || !to) return;
     var B = WS.timeBreak(f, from, to);
-    O.modal('Where ' + f.name + '\'s time went', WS.timeBreakHtml(B, paid), null, null, 'wide', '<button class="btn alt" id="tbPrint">Print</button>');
+    WS._tbOpen = [fid, from, to, paid];
+    O.modal('Where ' + f.name + '\'s time went' + (from === to ? ', ' + (WS.dow3 ? WS.dow3(from) + ' ' : '') + WS.dateShort(from) : ''), WS.timeBreakHtml(B, paid), null, null, 'wide',
+      (back ? '<button class="btn alt" id="tbBack">&lsaquo; Back to the week</button>' : '') + '<button class="btn alt" id="tbPrint">Print</button>');
     var pb = $('tbPrint'); if (pb) pb.onclick = function () { O.printModal(); };
+    var bb = $('tbBack'); if (bb) bb.onclick = function () { WS.openTimeBreak(back[0], back[1], back[2], back[3]); };
+    if (from !== to) document.querySelectorAll('#tbDays tr[data-tbday]').forEach(function (tr) { tr.style.cursor = 'pointer'; tr.title = 'Open this day'; });
   };
   WS.timeBreakLink = function (fid, from, to, paid) {
     if (!WS.timeBreakOk()) return '';
@@ -199,6 +204,12 @@
   // a click on the link, or anywhere on a fitter's row that has one (not its buttons and boxes)
   document.addEventListener('click', function (ev) {
     var t = ev.target; if (!t || !t.closest) return;
+    var dr = t.closest('#tbDays tr[data-tbday]');   // a day row in a week's breakdown: that day on its own
+    if (dr) {
+      var L = WS._tbOpen;
+      if (L && L[1] !== L[2] && !t.closest('button, a, input, select, textarea, label')) { ev.preventDefault(); WS.openTimeBreak(L[0], dr.dataset.tbday, dr.dataset.tbday, null, L); }
+      return;
+    }
     var b = t.closest('[data-tbf]');
     if (!b) {
       var tr = t.closest('tr[data-tbrow]');
