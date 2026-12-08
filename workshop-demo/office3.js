@@ -565,7 +565,7 @@
         if (e) e.stopPropagation();
         var v = WS.vehicle(b.dataset.book);
         var k = b.dataset.kind;
-        var t = k === 'PMI' ? 'PMI' : k === 'LOLER' ? 'LOLER' : k === 'Annual test' ? 'MOT prep' : 'PMI';
+        var t = k === 'PMI' ? 'PMI' : k === 'LOLER' ? 'LOLER' : k === 'Annual test' ? 'MOT' : 'PMI';   // an MOT is one job (8 Dec)
         O.bookinDraft = { op: v.operatorId, veh: v.id, type: t, est: WS.stdTime(t) };
         O.go('bookin');
       };

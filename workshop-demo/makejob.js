@@ -228,7 +228,7 @@
     document.querySelectorAll('[data-mjf]').forEach(function (b) { b.onclick = function (ev) { ev.stopPropagation(); WS.makeJobForm(b.dataset.mjf, b.dataset.mjd, b.dataset.mjs, back); }; });
     document.querySelectorAll('[data-mjopen]').forEach(function (b) { b.onclick = function (ev) { ev.stopPropagation(); O.jobCard(b.dataset.mjopen); }; });
   }
-  function types() { var s = WS.state.settings.standardTimes || {}; return Object.keys(s); }
+  function types() { var s = WS.state.settings.standardTimes || {}; return WS.bookTypes ? WS.bookTypes(Object.keys(s)) : Object.keys(s); }   // an MOT is one job (8 Dec)
 
   /* the form: end (when it has none), vehicle (reg lookup, or customer then vehicle), job type, write up */
   WS.makeJobForm = function (fid, date, start, back) {

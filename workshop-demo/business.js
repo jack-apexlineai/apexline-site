@@ -305,7 +305,7 @@
   };
 
   /* forecast: booked, due not booked, run-rate */
-  var DUE_TYPE = { nextPmi: 'PMI', annualTest: 'MOT inspection', tacho: 'Tacho calibration', loler: 'LOLER' };
+  var DUE_TYPE = { nextPmi: 'PMI', annualTest: 'MOT', tacho: 'Tacho calibration', loler: 'LOLER' };
   WS.bizTypicalParts = function () {
     var T = WS.day(0), since = add(T, -183), by = {};
     invs().forEach(function (i) {

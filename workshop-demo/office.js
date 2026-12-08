@@ -636,7 +636,7 @@
   /* ============================ book in ============================ */
   S.bookin = function () {
     var st = WS.state, d = O.bookinDraft;
-    var types = Object.keys(st.settings.standardTimes);
+    var types = WS.bookTypes ? WS.bookTypes(Object.keys(st.settings.standardTimes)) : Object.keys(st.settings.standardTimes);   // an MOT is one job (8 Dec)
     /* 2 Dec: "when we do a PMI, there should be a drop-down here for PMI trailer". It is still a PMI on the job card and the
        price list; picking it puts the trailer safety inspection sheet on the job and marks the vehicle as a trailer. */
     var typeOpts = types.slice(), pmiAt = typeOpts.indexOf('PMI');
