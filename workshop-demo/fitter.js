@@ -354,7 +354,7 @@
     var capCls = planned > cap ? 'bad' : planned >= cap - 0.5 ? 'warn' : 'ok';
     return '<div class="phead" style="margin-bottom:14px"><div><h1>My day</h1>' +
       '<div class="sub">' + esc(WS.dayName(WS.day(0))) + ' · ' + list.length + ' to do' + (done.length ? ', ' + done.length + ' finished' : '') + '</div></div>' +
-      '<div class="sp">' + (WS.jobFromEntry ? '<button type="button" class="btn sm" id="fAddJob">+ Add a job</button>' : '') + '<button type="button" class="btn alt sm" id="fMySig">' + ((myFitter() || {}).sig ? 'My signature' : 'Add my signature') + '</button>' +
+      '<div class="sp"><button type="button" class="btn sm fj-btn" id="fFindJob">Find a job</button>' + (WS.jobFromEntry ? '<button type="button" class="btn sm" id="fAddJob">+ Add a job</button>' : '') + '<button type="button" class="btn alt sm" id="fMySig">' + ((myFitter() || {}).sig ? 'My signature' : 'Add my signature') + '</button>' +
         (WS.holMine ? '<button type="button" class="btn alt sm" id="fHol">Holidays</button>' : '') + '</div></div>' +
       daysStrip(list.length) +
       myTimeOff() +
@@ -753,6 +753,7 @@
     wireDay();
     if ($('fMySig')) $('fMySig').onclick = mySignature;
     if ($('fAddJob')) $('fAddJob').onclick = addJobSheet;
+    if ($('fFindJob')) $('fFindJob').onclick = function () { findJobSheet(''); };
     if ($('fHol')) $('fHol').onclick = function () { WS.holMine(myFitter(), sheet, render); };
     if (WS.wireCollege) WS.wireCollege(myFitter(), sheet, render);
     if ($('fSoFar')) $('fSoFar').onclick = function () { hoursBack = 0; view = 'hours'; render(); };
@@ -1451,7 +1452,8 @@
      customer if it is a lorry we have never had, the job type and what the job is, and it starts. On Other, the time since
      the Other started goes on the new job (makejob.js), so nothing is left under Other to mend. Customers are only picked:
      a new customer is added in the office. */
-  function addJobSheet() {
+  function addJobSheet(pre) {
+    pre = typeof pre === 'string' ? pre : '';
     var e = myDay(), a = WS.dayActive(e), useOther = a && a.k === 'other' && WS.canMakeJob(me.id, a) ? a : null;
     var guess = useOther ? WS.regInNote(a.note) : null;
     var T = Object.keys(WS.state.settings.standardTimes || {}); if (WS.bookTypes) T = WS.bookTypes(T);   // an MOT is one job (8 Dec)
@@ -1460,8 +1462,8 @@
     sheet('Add a job',
       (useOther ? '<label class="inline" style="gap:10px;align-items:flex-start;margin-bottom:12px"><input type="checkbox" id="ajOther" checked style="width:22px;height:22px;margin-top:1px">' +
         '<span><b>Put my Other time on it</b><div class="muted sm">Since ' + esc(String(a.start).slice(11, 16)) + (a.note ? ': ' + esc(a.note) : '') + '</div></span></label>' : '') +
-      '<label class="f"><span class="lb">Reg</span><input class="in" id="ajReg" maxlength="12" autocapitalize="characters" placeholder="Like MK75 JZP" value="' + esc(guess ? guess.reg : '') + '"></label>' +
-      '<div class="hint" id="ajFound" style="margin:-4px 0 10px"></div>' +
+      '<label class="f"><span class="lb">Reg</span><input class="in" id="ajReg" maxlength="12" autocapitalize="characters" placeholder="Like MK75 JZP" value="' + esc(guess ? guess.reg : pre) + '"></label>' +
+      '<div class="hint" id="ajFound" style="margin:-4px 0 10px"></div><div id="ajOpen"></div>' +
       '<label class="f" id="ajOpWrap"><span class="lb">Customer</span><select class="in" id="ajOp"><option value="">Pick the customer</option>' +
         ops.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>'; }).join('') + '</select></label>' +
       '<div id="ajNear"></div>' +
@@ -1483,6 +1485,14 @@
         } else if (!v.operatorId || !WS.operator(v.operatorId)) { WS.toast(reg + ' is not on a customer\'s fleet. Ask the office.', 'bad'); return false; }
         if (!type) { WS.toast('Pick the job type.', 'bad'); return false; }
         if (!note) { WS.toast('Say what the job is.', 'bad'); return false; }
+        // a job already open on this lorry is shown first, so the same work is never booked twice (8 Dec); a second tap adds it
+        var oj = v ? openJobsOn(v.id) : [], ob = $('ajOpen');
+        if (oj.length && ob && ob.dataset.shown !== regKey(reg)) {
+          ob.dataset.shown = regKey(reg);
+          ob.innerHTML = '<div class="fj-warn">' + esc(v.reg) + ' already has ' + (oj.length > 1 ? oj.length + ' open jobs' : 'an open job') + '. Take it below, or tap Add and start again for a new job.</div>' + oj.map(jobPick).join('');
+          bindTake(ob); ob.scrollIntoView({ block: 'nearest' });
+          return false;
+        }
         if (tooSoon('addjob')) return false;
         if (useOther && $('ajOther') && $('ajOther').checked) {
           var o = { fitterId: me.id, date: today(), start: useOther.start, vehicleId: v ? v.id : '', newVehicle: nv, type: type, note: note, who: me.name, running: true };
@@ -1509,12 +1519,91 @@
       });
     var found = function () {
       var v = WS.vehicleByReg($('ajReg').value), o = v && WS.operator(v.operatorId);
+      if ($('ajOpen') && $('ajOpen').dataset.shown !== regKey($('ajReg').value)) { $('ajOpen').innerHTML = ''; $('ajOpen').dataset.shown = ''; }
       $('ajFound').textContent = v ? v.reg + (v.make ? ', ' + v.make : '') + (o ? ', ' + o.name : '') : regKey($('ajReg').value).length >= 4 ? 'Not one we have had before: pick the customer.' : '';
       $('ajOpWrap').style.display = v ? 'none' : '';
     };
     $('ajReg').oninput = found; found();
   }
   function parked(j) { return !!j && (j.status === 'hold' || j.status === 'cancelled'); }
+
+  /* ---------------- Find a job (8 Dec) ----------------
+     A technician types a reg (or part of one) and sees every open job on that lorry: booked, any date, his, someone else's or
+     no one's. Take this job puts it on his day (today, in his name) and opens it; the office sees who took it and when (the
+     job's taken, its audit and the job card). No job open: Add a job with the reg filled in. Never a second job for the same work. */
+  function openJobsOn(vid) {
+    return WS.state.jobs.filter(function (j) { return j.vehicleId === vid && !j.invoiceId && !/^(done|qc|cancelled)$/.test(j.status || ''); })
+      .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
+  }
+  function runningBy(j) { var c = (j.clockOns || []).filter(function (c) { return !c.end && c.fitterId !== me.id; })[0]; return c ? WS.fitter(c.fitterId) || { name: 'Someone' } : null; }
+  function onMyDay(j) { return onIt(j) && j.date === today(); }
+  function jobPick(j) {
+    var f = j.fitterId && WS.fitter(j.fitterId), on = runningBy(j);
+    var who = !f ? 'No one on it yet' : f.id === me.id ? 'Yours' : f.name;
+    var when = !j.date ? 'no date' : j.date === today() ? 'today' : WS.dayName(j.date);
+    var what = String(j.notes || '').split('\n')[0].trim();
+    var act = parked(j) ? '<div class="fj-why">On hold: ask the office</div>'
+      : on ? '<div class="fj-why">' + esc(on.name) + ' is on it now</div>'
+      : '<button type="button" class="btn fj-take" data-fjtake="' + esc(j.id) + '">' + (onMyDay(j) ? 'Open it' : 'Take this job') + '</button>';
+    return '<div class="fj-row" data-fjrow="' + esc(j.id) + '"><div class="fj-main"><div class="fj-top"><b>' + esc(j.no) + '</b> <span>' + esc(j.type || 'Job') + '</span></div>' +
+      (what ? '<div class="fj-what">' + esc(what.slice(0, 120)) + '</div>' : '') +
+      '<div class="fj-who">' + esc(who) + ', ' + esc(when) + '</div></div>' + act + '</div>';
+  }
+  function topSheet() { var m = document.querySelectorAll('.mask'); return m.length ? m[m.length - 1] : null; }
+  function closeTop() { var m = topSheet(); if (m) m.remove(); document.body.style.overflow = ''; }
+  function bindTake(box) { box.querySelectorAll('[data-fjtake]').forEach(function (b) { b.onclick = function () { closeTop(); takeJob(b.dataset.fjtake); }; }); }
+  function takeJob(id) {
+    var j = WS.job(id); if (!j) return;
+    if (tooSoon('take:' + id)) return;
+    if (parked(j)) { WS.toast('The office has taken this job off the calendar. Ask them before you start it.', 'bad'); return; }
+    if (j.invoiceId || /^(done|qc)$/.test(j.status || '')) { WS.toast(j.no + ' is finished already.', 'bad'); render(); return; }
+    var on = runningBy(j); if (on) { WS.toast(on.name + ' is on ' + j.no + ' now. Ask him, or the office.', 'bad'); return; }
+    if (!onMyDay(j)) {
+      var was = j.fitterId && WS.fitter(j.fitterId), fromDate = j.date || '';
+      j.taken = { by: me.name, fid: me.id, at: WS.nowStamp(), fromFid: j.fitterId || '', fromName: was ? was.name : '', fromDate: fromDate };
+      j.fitterId = me.id; j.date = today(); j.order = 99;
+      if (j.helpers) j.helpers = j.helpers.filter(function (x) { return x !== me.id; });
+      WS.audit(j, me.name, 'Taken on the iPad' + (was && was.id !== me.id ? ' from ' + was.name : was ? '' : ' (no one was on it)') + (fromDate && fromDate !== today() ? ', it was on ' + fromDate : ''));
+      WS.save();
+      WS.toast(j.no + ' is on your day now. The office can see you took it.', 'ok');
+    }
+    jobId = j.id; view = 'job'; render();
+  }
+  function findJobSheet(pre) {
+    sheet('Find a job',
+      '<label class="f"><span class="lb fj-lb">Reg</span><input class="in fj-reg" id="fjReg" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Type the reg, like MK75 JZP" value="' + esc(pre || '') + '"></label>' +
+      '<div id="fjList"></div>', null, null);
+    var paint = function () {
+      var box = $('fjList'); if (!box) return;
+      var typed = String($('fjReg').value || '').trim().toUpperCase(), k = regKey(typed);
+      if (k.length < 3) { box.innerHTML = '<div class="fj-hint">Type 3 or more letters or numbers of the reg.</div>'; return; }
+      var vs = WS.state.vehicles.filter(function (v) { return v && regKey(v.reg).indexOf(k) >= 0; })
+        .sort(function (a, b) { return (regKey(a.reg) === k ? 0 : 1) - (regKey(b.reg) === k ? 0 : 1); });
+      var groups = vs.map(function (v) { return { v: v, jobs: openJobsOn(v.id) }; }).filter(function (g) { return g.jobs.length; }).slice(0, 6);
+      var add = WS.jobFromEntry ? '<button type="button" class="btn fj-add" id="fjAdd">+ Add a job' + (groups.length ? ' instead' : '') + '</button>' : '';
+      box.innerHTML = groups.length ? groups.map(function (g) {
+        var o = WS.operator(g.v.operatorId);
+        return '<div class="fj-veh"><div class="fj-vh"><span class="reg">' + esc(g.v.reg) + '</span>' + (o ? ' <b>' + esc(o.name) + '</b>' : '') + '</div>' + g.jobs.map(jobPick).join('') + '</div>';
+      }).join('') + '<div class="fj-foot">Not one of these?' + add + '</div>'
+        : '<div class="fj-none"><div class="fj-big">No open job on ' + esc(vs.length === 1 ? vs[0].reg : typed) + '</div>' + add + '</div>';
+      bindTake(box);
+      if ($('fjAdd')) $('fjAdd').onclick = function () { var r = vs.length === 1 ? vs[0].reg : typed; closeTop(); addJobSheet(r); };
+    };
+    $('fjReg').oninput = paint; paint();
+    try { $('fjReg').focus(); } catch (x) { }
+  }
+  (function () {
+    var css = document.createElement('style');
+    css.textContent = '.fj-btn{font-weight:800}.fj-lb{font-size:18px;font-weight:800}.fj-reg{font-size:24px;font-weight:800;letter-spacing:1px;text-transform:uppercase}' +
+      '.fj-hint{font-size:16px;color:var(--muted);margin-top:6px}.fj-veh{margin-top:14px}.fj-vh{display:flex;gap:10px;align-items:center;font-size:18px;margin-bottom:6px}' +
+      '.fj-row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}' +
+      '.fj-main{min-width:0;flex:1}.fj-top{font-size:20px;font-weight:800}.fj-top span{font-size:16px;font-weight:700;color:var(--muted)}' +
+      '.fj-what{font-size:16px;font-weight:600;margin-top:2px}.fj-who{font-size:16px;font-weight:700;margin-top:2px}' +
+      '.fj-take{font-size:18px;font-weight:800;padding:14px 18px;white-space:nowrap}.fj-why{font-size:16px;font-weight:800;color:var(--warn);text-align:right}' +
+      '.fj-none{margin-top:14px}.fj-big{font-size:22px;font-weight:800;margin-bottom:12px}.fj-foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px;font-size:16px;font-weight:700}' +
+      '.fj-add{font-size:17px;font-weight:800}.fj-warn{font-size:17px;font-weight:800;color:var(--warn);margin:4px 0 6px}';
+    document.head.appendChild(css);
+  })();
   function clockOn(j, taskId) {
     if (tooSoon('clock:' + j.id)) return;
     if (parked(j)) { WS.toast('The office has taken this job off the calendar. Ask them before you start it.', 'bad'); render(); return; }
