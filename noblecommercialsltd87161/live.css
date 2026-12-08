@@ -447,3 +447,6 @@ body.modal-open .upops, body:has(> .mask) .upops{display:none !important}
 .bd-gopin{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}.bd-gopin label{display:inline-flex;align-items:center;gap:5px;font-size:13px}
 .bd-gop .in{width:110px;padding:6px 8px;min-height:0}
 .bd-rec button{min-width:90px}
+
+/* 8 Dec clocking: the line under the day card */
+.fsync{margin:-8px 0 12px}.fsync:empty{display:none}.fsync.ok{color:var(--ok)}
