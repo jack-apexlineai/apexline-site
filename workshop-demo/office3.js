@@ -101,7 +101,10 @@
               }).join('') : '') +
               '</div>';
           }).join('') + '</div>';
-      }).join('');
+      }).join('') +
+      // photos of what was done (8 Dec), on the report and its print
+      (WS.rectPhotoList && WS.rectPhotoList(j).length ? '<div class="isec rectsec"><div class="sh">Rectification photo' + (WS.rectPhotoList(j).length > 1 ? 's' : '') +
+        '<span class="cnt">' + WS.rectPhotoList(j).length + '</span></div><div style="padding:8px 4px">' + WS.rectPhotosHtml(j, { big: true }) + '</div></div>' : '');
     O.modal('Safety inspection · ' + (v ? v.reg : ''), body, null, null, 'wide',
       '<button class="btn alt" id="shPrint">Print</button>');
     $('shPrint').onclick = function () { O.printModal(); };

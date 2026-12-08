@@ -143,7 +143,9 @@
   };
   /* big at the top of the job card and Pass QC; one clipped line in a list, the whole text on hover */
   WS.techWriteUpHtml = function (j, small) {
-    var w = WS.techWriteUp(j);
+    var w = WS.techWriteUp(j), rp = !small && WS.rectPhotosHtml ? WS.rectPhotosHtml(j, { big: true }) : '';
+    if (!w && rp) return '<div class="card tight techwu" id="jTech" style="margin-bottom:14px;border-left:5px solid var(--ok)"><h3 style="margin:0 0 6px;font-size:19px;font-weight:800">What the technician did</h3>' +
+      '<div class="muted sm">Nothing written up yet.</div>' + rp + '</div>';
     if (!w) return '';
     var who = [w.by, w.at ? WS.whenUK(w.at) : ''].filter(Boolean).join(', ');
     if (small) return '<div class="muted sm techwu" title="' + esc(w.text) + '" style="max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Technician: ' + esc(oneLine(w.text.replace(/\n/g, '. '))) + '</div>';
@@ -151,7 +153,7 @@
       '<h3 style="margin:0 0 6px;font-size:19px;font-weight:800">What the technician did</h3>' +
       '<div id="' + (w.src === 'notes' ? 'jRect' : 'jTechText') + '" style="white-space:pre-wrap;font-size:18px;font-weight:700;line-height:1.4;color:var(--ink)">' + esc(w.text) + '</div>' +
       (who ? '<div class="muted sm" id="jRectBy" style="margin-top:6px">' + esc(who) + '</div>' : '') +
-      (w.src === 'clock' ? '<div class="muted sm" style="margin-top:6px">From the clock card: nothing written up on the job.</div>' : '') + '</div>';
+      (w.src === 'clock' ? '<div class="muted sm" style="margin-top:6px">From the clock card: nothing written up on the job.</div>' : '') + rp + '</div>';
   };
   /* everything the technician recorded on the inspection sheet (Lily 56349, 8 Dec: "nothing on there to say that he replaced the
      tacho paper... and the coolant he topped up"): every defect, rectified or not, and every advisory with a note, in the
@@ -471,6 +473,7 @@
       paintTotal(j);
     };
     paintTotal(j);
+    if (WS.fillStorePhotos) WS.fillStorePhotos(document.querySelector('.mask'));   // the rectification photos with the write up (8 Dec)
   };
 
 

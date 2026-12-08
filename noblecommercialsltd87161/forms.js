@@ -224,6 +224,60 @@ var WS = window.WS || {};
       return '';
     }).join('');
   };
+  /* RECTIFICATION PHOTOS (Danielle 56368, 8 Dec: "add a photo of the rectification, what was done"). On the Rectification box
+     on the iPad and in the office, beside the defect photos. As many as needed, through the same photo queue as defect
+     photos: the job keeps only { q, at, by } and then where it is in the file store (j.rectPhotos), never the photo itself.
+     Shown big with the write up on the office job card and Pass QC, and on the inspection report as Rectification photo. */
+  WS.rectPhotoList = function (j) { return ((j && j.rectPhotos) || []).filter(function (p) { return p && (p.path || p.q); }); };
+  WS.rectPhotoBtn = function (j, capture) {
+    var n = WS.rectPhotoList(j).length;
+    return '<label class="btn alt sm rectph-add">' + (n ? '+ Add another rectification photo' : 'Add rectification photo') +
+      '<input type="file" accept="image/*"' + (capture ? ' capture="environment"' : '') + ' data-rectph="' + WS.esc(j.id) + '" hidden></label>';
+  };
+  /* o.big: the office size; o.add: the Add button after the photos (o.capture: the iPad's camera) */
+  WS.rectPhotosHtml = function (j, o) {
+    o = o || {};
+    var ph = WS.rectPhotoList(j);
+    if (!ph.length && !o.add) return '';
+    var w = o.big ? 220 : 130, h = o.big ? 165 : 98;
+    var st = 'width:' + w + 'px;height:' + h + 'px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#ddd);display:block';
+    return '<div class="rectph" style="margin-top:10px">' +
+      (ph.length ? '<div class="rectph-h" style="font-weight:800;font-size:' + (o.big ? '17px' : '15px') + ';margin-bottom:6px">Rectification photo' + (ph.length > 1 ? 's (' + ph.length + ')' : '') + '</div>' : '') +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">' +
+      ph.map(function (p) {
+        if (p.path) return '<img class="rph" data-dpx="' + WS.esc(p.path) + '" alt="Rectification photo" style="' + st + '">';
+        return '<span class="pqw" style="display:inline-flex;flex-direction:column;align-items:center;gap:2px"><img class="rph" data-dpq="' + WS.esc(p.q) + '" alt="Rectification photo waiting to upload" style="' + st + '"><small class="muted" style="font-size:10px">Waiting to upload</small></span>';
+      }).join('') +
+      (o.add ? WS.rectPhotoBtn(j, o.capture) : '') + '</div></div>';
+  };
+  /* a photo picked: shrunk, kept on this device, the mark on the job, then up to the store. by: a name or a function for one */
+  WS.rectPhotoAdd = function (j, file, by, done) {
+    WS.readPhoto(file, function (url) {
+      if (!url) { WS.toast('That photo could not be read. Try again.', 'bad'); return; }
+      var who = typeof by === 'function' ? by() : by || '';
+      WS.photoQ.add(j.id, url, who).then(function (m) {
+        var jj = WS.job(j.id) || j;
+        jj.rectPhotos = (jj.rectPhotos || []).concat([m]);
+        WS.audit(jj, who || 'Office', 'Rectification photo added');
+        WS.save();
+        if (done) done(jj, m);
+        WS.photoQ.flush().then(function () {
+          WS.photoQ.src(m.q);
+          if (!m.path) WS.toast('Rectification photo saved on this device. It uploads by itself when there is signal.', 'ok');
+        });
+      }, function () { WS.toast('That photo could not be kept on this device. Try again.', 'bad'); });
+    });
+  };
+  WS.wireRectPhotos = function (root, by, done) {
+    ((root || document).querySelectorAll('input[data-rectph]') || []).forEach(function (inp) {
+      inp.onchange = function () {
+        var j = WS.job(inp.dataset.rectph), f = inp.files && inp.files[0];
+        if (!j || !f) return;
+        WS.rectPhotoAdd(j, f, by, done);
+        try { inp.value = ''; } catch (e) { }
+      };
+    });
+  };
   /* VIDEOS on defects and advisories (Lily 55915, 4 Dec: "we need to be able to add videos as well as photos to show the office
      what's wrong with the truck"). Clips of up to 60 seconds, kept on the iPad in the same queue as photos and uploaded by
      themselves to jobs/<job>/videos/. The job keeps only a mark { q or path, kind: 'video', dur, size, at, by } in d.videos.

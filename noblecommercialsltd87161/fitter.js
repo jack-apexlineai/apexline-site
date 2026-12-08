@@ -866,7 +866,8 @@
       '<div class="card"><h2>Rectification</h2><div class="muted sm" style="margin-top:3px">What you found and what you did to fix it.</div><div class="sep" style="margin:10px 0"></div>' +
       '<div class="inline" style="align-items:flex-start"><textarea class="in" id="jNotes" data-job="' + j.id + '" placeholder="What you found, what you did to fix it">' + esc(noteDraft(j) != null ? noteDraft(j) : (j.fitterNotes || '')) + '</textarea>' +
       (WS.speechOk() ? '<button class="mic" id="jMic" title="Speak the note" aria-label="Speak the note">🎤</button>' : '') + '</div>' +
-      '<button class="btn alt block" id="jSaveNotes" style="margin-top:10px">Save</button></div>' +
+      '<button class="btn alt block" id="jSaveNotes" style="margin-top:10px">Save</button>' +
+      (WS.rectPhotosHtml ? '<div id="jRectPh">' + WS.rectPhotosHtml(j, { add: true, capture: true }) + '</div>' : '') + '</div>' +
 
       '<div class="card"><h2>Found something else wrong</h2><div class="sep" style="margin:10px 0"></div>' +
       (myAppr.length ? myAppr.map(function (a) {
@@ -1431,6 +1432,7 @@
     if ($('jExtra')) $('jExtra').onclick = function () { raiseExtra(j); };
     if ($('jLib')) $('jLib').onclick = function () { library(j); };
     wireDefects(j);
+    if (WS.wireRectPhotos) { WS.wireRectPhotos($('jRectPh'), function () { return me.name; }, function () { render(); }); if (WS.fillStorePhotos) WS.fillStorePhotos($('jRectPh')); }   // photos of what was done (Danielle 56368, 8 Dec)
     wireMic('jNotes', 'jMic');
     var saveNotes = function (quiet) {
       var nv = $('jNotes') ? $('jNotes').value : '';
