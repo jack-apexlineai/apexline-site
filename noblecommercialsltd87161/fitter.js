@@ -78,7 +78,7 @@
   function render() {
     // notes typed but not saved (the phone's swipe back, a tap elsewhere) are kept
     var nb = $('jNotes'), nj = nb && WS.job(nb.dataset.job);
-    if (nj && me && nb.value !== (nj.fitterNotes || '')) { nj.fitterNotes = nb.value; setDraft(nj.id, null); WS.audit(nj, me.name, 'Rectification updated'); WS.save(); }
+    if (nj && me && nb.value !== (nj.fitterNotes || '')) { nj.fitterNotes = nb.value; nj.fitterNotesBy = me.name; nj.fitterNotesAt = WS.nowStamp(); setDraft(nj.id, null); WS.audit(nj, me.name, 'Rectification updated'); WS.save(); }
     syncHistory();
     var v = $('fview');
     // signed out if the office suspends or removes them
@@ -1428,7 +1428,7 @@
     var saveNotes = function (quiet) {
       var nv = $('jNotes') ? $('jNotes').value : '';
       if (nv === (j.fitterNotes || '')) { if (!quiet) WS.toast('Notes saved.', 'ok'); return; }   // already saved as you left the box
-      j.fitterNotes = nv; setDraft(j.id, null);
+      j.fitterNotes = nv; j.fitterNotesBy = me.name; j.fitterNotesAt = WS.nowStamp(); setDraft(j.id, null);   // who wrote it and when, for the office (8 Dec)
       WS.audit(j, me.name, 'Rectification updated');
       if (quiet) quietAt = Date.now();
       WS.save();

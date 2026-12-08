@@ -86,6 +86,31 @@
   };
   /* the one labour line on an invoice not passed at QC: Workshop labour, then the write up */
   WS.labourDesc = function (j) { var w = j ? WS.jobWriteUp(j) : ''; return 'Workshop labour' + (w ? ': ' + w : ''); };
+  /* passed at QC before the technician wrote it up (Lily, 8 Dec): a new invoice's bare Workshop labour line carries the write up
+     now. Only when the invoice is raised: an invoice already raised keeps its own words. */
+  WS.writeUpLabour = function (j, lines) {
+    return (lines || []).map(function (l) { return /^workshop labour$/i.test(oneLine(l.desc)) && WS.jobWriteUp(j) ? Object.assign({}, l, { desc: WS.labourDesc(j) }) : l; });
+  };
+  /* the Rectification the technician wrote on the iPad, with who and when: kept on the job from 8 Dec, before that the
+     last Rectification updated on the job's history */
+  WS.techWriteUp = function (j) {
+    var t = String((j && j.fitterNotes) || '').trim();
+    if (!t) return null;
+    var by = j.fitterNotesBy || '', at = j.fitterNotesAt || '';
+    if (!by && !at) (j.audit || []).forEach(function (a) { if (a && a.what === 'Rectification updated') { by = a.who || ''; at = a.at || ''; } });
+    return { text: t, by: by, at: at };
+  };
+  /* big at the top of the job card and Pass QC; one clipped line in a list, the whole text on hover */
+  WS.techWriteUpHtml = function (j, small) {
+    var w = WS.techWriteUp(j);
+    if (!w) return '';
+    var who = [w.by, w.at ? WS.whenUK(w.at) : ''].filter(Boolean).join(', ');
+    if (small) return '<div class="muted sm techwu" title="' + esc(w.text) + '" style="max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Technician: ' + esc(oneLine(w.text)) + '</div>';
+    return '<div class="card tight techwu" id="jTech" style="margin-bottom:14px;border-left:5px solid var(--ok)">' +
+      '<h3 style="margin:0 0 6px;font-size:19px;font-weight:800">What the technician did</h3>' +
+      '<div id="jRect" style="white-space:pre-wrap;font-size:18px;font-weight:700;line-height:1.4;color:var(--ink)">' + esc(w.text) + '</div>' +
+      (who ? '<div class="muted sm" id="jRectBy" style="margin-top:6px">' + esc(who) + '</div>' : '') + '</div>';
+  };
   /* each defect, with its hours: booked defects, work written up on the job card, and defects off the inspection sheet */
   WS.defectLines = function (j) {
     var out = [];
@@ -184,7 +209,7 @@
     var me0 = WS.me && WS.me() ? (WS.me().first + ' ' + WS.me().last) : '';
     var opts = prices().filter(function (p) { return p.price != null && !/labour rates/i.test(p.section); })
       .map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.section + ': ' + p.name) + '</option>'; }).join('');
-    return '<div class="hint">Tick what was sold. Services go at their price, only defect work goes on time, and every part needs a sell price. The invoice is built from this, line by line.</div>' +
+    return WS.techWriteUpHtml(j) + '<div class="hint">Tick what was sold. Services go at their price, only defect work goes on time, and every part needs a sell price. The invoice is built from this, line by line.</div>' +
       (j.finishEarly && j.finishEarly.ans === 'yes' ? '<div class="hint" data-billed>Finished early, yes at Job done: the time on it is billed at least the book time, ' + esc(WS.dur(WS.feBook(j))) + ' (time really on the job ' + esc(WS.dur(WS.hoursTaken(j, false))) + ').</div>' : '') +
       axleWarning(j) +
       '<h3 class="bq-h">Services</h3><div class="tablewrap"><table class="tbl fitsm bq-t" id="bqSvc"><thead><tr><th>Service</th><th class="num">Qty</th><th class="num">Price each £</th><th class="num">Amount</th></tr></thead><tbody>' +
