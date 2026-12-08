@@ -5,7 +5,7 @@
   var esc = WS.esc, O = WS.O;
   var css = document.createElement('style');
   css.textContent = '.mot-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.mot-tabs .btn.on{outline:2px solid var(--brand);outline-offset:1px}' +
-    '.mot-step-pill{margin-left:6px}.mot-chip{margin-left:6px;white-space:nowrap}.mot-times{margin-bottom:12px}';
+    '.mot-step-pill{margin-left:6px}.mot-chip{margin-left:6px;white-space:nowrap}.mot-times{margin-bottom:12px}.mot-big{font-size:19px;font-weight:800;color:var(--ink);margin-bottom:4px}';
   document.head.appendChild(css);
   function stepSheets(j) {
     var out = (j.motSteps || []).map(function (x) { return { n: x.step, i: x.inspection }; });
@@ -41,7 +41,7 @@
         if (h && !h.querySelector('.mot-step-pill')) h.insertAdjacentHTML('beforeend', ' <span class="pill ' + (fin ? 'ok' : 'go') + ' mot-step-pill">' + (fin ? 'all 3 MOT steps done' : 'MOT step ' + n + ' of 3: ' + esc(WS.MOT_STEPS[n - 1].name)) + '</span>');
         /* one job card, the time on each step (8 Dec) */
         var mb = document.querySelector('.modal .mb');
-        if (mb && WS.motTimesText && !document.getElementById('motTimes')) mb.insertAdjacentHTML('afterbegin', '<div class="note mot-times" id="motTimes"><b>MOT, one job card in three steps.</b> Time clocked on each: ' + esc(WS.motTimesText(j)) + '</div>');
+        if (mb && WS.motTimesText && !document.getElementById('motTimes')) mb.insertAdjacentHTML('afterbegin', '<div class="note mot-times" id="motTimes"><div class="mot-big">' + (fin ? 'MOT: all 3 steps done' : 'MOT step ' + n + ' of 3: ' + esc(WS.MOT_STEPS[n - 1].name)) + '</div><b>MOT, one job card in three steps.</b> Time clocked on each: ' + esc(WS.motTimesText(j)) + '</div>');
       }
       return r;
     };
