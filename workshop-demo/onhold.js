@@ -12,6 +12,10 @@
   WS.STATUS.cancelled = { label: 'Not coming in', cls: '' };
   WS.parked = function (j) { return !!j && (j.status === 'hold' || j.status === 'cancelled'); };
   var REASONS = ['Off the road (VOR)', 'Customer not bringing it in', 'Waiting on parts', 'Other'];
+  /* Not coming in also has "Booked twice by mistake" (8 Dec ask: a duplicate job card). It is a Not coming in like any other:
+     status cancelled, so it is off every calendar, count, report and the profit figures. */
+  var GONE_REASONS = ['Booked twice by mistake'].concat(REASONS);
+  WS.GONE_REASONS = GONE_REASONS;
   WS.HOLD_REASONS = REASONS;
   function who() { var u = WS.me && WS.me(); return (u && (u.first || u.username)) || 'Office'; }
   function reg(j) { var v = WS.vehicle(j.vehicleId); return v ? v.reg : j.type; }
@@ -32,8 +36,8 @@
     box.querySelector('[data-shok]').onclick = function () { if (onOk(box) !== false) close(); };
     return box;
   }
-  function reasonHtml(pre) {
-    return '<label class="f"><span class="lb">Why</span><select class="in" id="' + pre + 'Why">' + REASONS.map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('') + '</select></label>' +
+  function reasonHtml(pre, list) {
+    return '<label class="f"><span class="lb">Why</span><select class="in" id="' + pre + 'Why">' + (list || REASONS).map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('') + '</select></label>' +
       '<label class="f"><span class="lb">Note <span class="muted sm">(optional)</span></span><input class="in" id="' + pre + 'Note" maxlength="200" placeholder="Like: rang on Monday, back in January"></label>';
   }
   function reasonOf() { var w = $('hWhy').value, n = $('hNote').value.trim(); return w + (n ? ': ' + n : ''); }
@@ -67,7 +71,7 @@
     });
   };
   O.jobNotComing = function (j) {
-    sheet(reg(j) + ': not coming in', '<div class="muted sm" style="margin-bottom:10px">The job is cancelled and comes off every calendar and count. It stays under Not coming in at the top of the vehicle calendar, where Undo puts it back.</div>' + reasonHtml('h'), 'Not coming in', function () {
+    sheet(reg(j) + ': not coming in', '<div class="muted sm" style="margin-bottom:10px">The job is cancelled and comes off every calendar and count. It stays under Not coming in at the top of the vehicle calendar, where Undo puts it back.</div>' + reasonHtml('h', GONE_REASONS), 'Not coming in', function () {
       var why = reasonOf();
       j.cancelled = { reason: why, at: WS.nowStamp(), by: who(), date: j.date || (j.held && j.held.date) || '', fitterId: j.fitterId || '', bay: j.bay || (j.held && j.held.bay) || '', status: j.status === 'hold' ? ((j.held && j.held.status) || 'booked') : j.status };
       j.status = 'cancelled'; j.date = ''; j.bay = ''; delete j.held;
