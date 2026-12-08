@@ -55,6 +55,11 @@
       if (i && i.brake && ((i.brake.service !== '' && i.brake.service != null) || i.brake.photo)) { var bt = findPrice('Other services', /brake test/i); add(bt, bt && /axle/i.test(bt.unit || '') ? ax : 1); }
     } else if (/mot/.test(t)) {
       add(tr ? findPrice('MOT inspection', ax >= 3 ? /trailer 3/i : /trailer 2/i) : findPrice('MOT inspection', /2, 3, 4 axle/i));
+      /* Settings, Invoices: an MOT job (one job card) can also carry the MOT test fee by axle and the lane fee (8 Dec, off by default) */
+      if (WS.isMotJob && WS.isMotJob(j) && WS.state.settings.motTestFees) {
+        add(tr ? findPrice('MOT test fee', ax >= 3 ? /trailer 3/i : /trailer 2/i) : findPrice('MOT test fee', new RegExp('^' + Math.min(4, Math.max(2, ax)) + ' axle', 'i')));
+        add(findPrice('MOT test fee', /lane/i));
+      }
     } else if (/callout|call out|breakdown|roadside/.test(t)) add(findPrice('Breakdown service', /call out/i));
     // services booked in, or added on the job card from the price list, at the price on the job
     (j.priceLines || []).forEach(function (l) {

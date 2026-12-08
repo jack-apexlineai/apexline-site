@@ -358,7 +358,7 @@ WS.erStats = function () {
   var pmiOnTime = withPmi.length ? Math.round((withPmi.length - late) / withPmi.length * 100) : 100;
   var defects = pmis.reduce(function (s, j) { return s + (j.defects || []).length; }, 0);
   var perPmi = pmis.length ? Math.round(defects / pmis.length * 100) / 100 : 0;
-  var mots = S.jobs.filter(function (j) { return j.type === 'MOT prep' && j.status === 'done'; });
+  var mots = S.jobs.filter(function (j) { return (j.type === 'MOT prep' || j.type === 'MOT') && j.status === 'done'; });
   var motFirst = mots.length ? 100 - Math.min(20, mots.length * 2) : 100;
   var drivers = S.drivers.length;
   var todayChecks = S.checks.filter(function (c) { return c.date === T; }).length;

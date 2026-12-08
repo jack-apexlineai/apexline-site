@@ -99,6 +99,11 @@
   function confirmJob(j) {
     var o = WS.operator(j.operatorId), v = WS.vehicle(j.vehicleId);
     j.requested = false;
+    /* the portal still asks for "MOT prep" (its database list): confirmed, it is one MOT job card with the three steps (8 Dec) */
+    if (j.type === 'MOT prep' && !j.inspection && !(j.clockOns || []).length && WS.isMotJob) {
+      j.type = 'MOT'; var sdm = (WS.state.settings.standardTimes || {}).MOT; if (sdm > 0) j.estHours = +sdm;
+      WS.audit(j, who(), 'Booked as one MOT job card: pre MOT checks, MOT inspection and final checks');
+    }
     if (!(j.tasks || []).length) j.tasks = (WS.tasksFor ? WS.tasksFor(j.type) : (WS.JOB_TASKS[j.type] || [])).map(function (t, i) { return { id: 't' + i, text: t, done: false }; });
     WS.audit(j, who(), 'Confirmed the portal booking');
     WS.save(); O.closeModal(); O.render();

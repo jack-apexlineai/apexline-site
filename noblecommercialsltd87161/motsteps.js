@@ -5,7 +5,7 @@
   var esc = WS.esc, O = WS.O;
   var css = document.createElement('style');
   css.textContent = '.mot-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.mot-tabs .btn.on{outline:2px solid var(--brand);outline-offset:1px}' +
-    '.mot-step-pill{margin-left:6px}';
+    '.mot-step-pill{margin-left:6px}.mot-chip{margin-left:6px;white-space:nowrap}.mot-times{margin-bottom:12px}';
   document.head.appendChild(css);
   function stepSheets(j) {
     var out = (j.motSteps || []).map(function (x) { return { n: x.step, i: x.inspection }; });
@@ -39,10 +39,24 @@
         var h = document.querySelector('.modal .mh h2'), n = WS.motStepOf(j), done = (j.motSteps || []).length;
         var fin = done >= 3 || (n === 3 && j.inspection && j.inspection.lockedAt);
         if (h && !h.querySelector('.mot-step-pill')) h.insertAdjacentHTML('beforeend', ' <span class="pill ' + (fin ? 'ok' : 'go') + ' mot-step-pill">' + (fin ? 'all 3 MOT steps done' : 'MOT step ' + n + ' of 3: ' + esc(WS.MOT_STEPS[n - 1].name)) + '</span>');
+        /* one job card, the time on each step (8 Dec) */
+        var mb = document.querySelector('.modal .mb');
+        if (mb && WS.motTimesText && !document.getElementById('motTimes')) mb.insertAdjacentHTML('afterbegin', '<div class="note mot-times" id="motTimes"><b>MOT, one job card in three steps.</b> Time clocked on each: ' + esc(WS.motTimesText(j)) + '</div>');
       }
       return r;
     };
   }
+  /* the board, Live view and day planner: an MOT job card says which step it is on */
+  function decorate() {
+    var view = document.getElementById('view'); if (!view || !WS.isMotJob) return;
+    view.querySelectorAll('[data-job]').forEach(function (el) {
+      var j = WS.job(el.dataset.job); if (!j || !WS.isMotJob(j) || j.status === 'done' || el.querySelector('.mot-chip')) return;
+      var t = document.createElement('span'); t.className = 'chip mot-chip'; t.textContent = WS.jobChip(j);
+      (el.querySelector('.t3') || el.querySelector('.r2') || el).appendChild(t);   // with the job's details: planner .t3, Live and bay cards .r2
+    });
+  }
+  var r0 = O.render;
+  if (r0) O.render = WS.rerender = function () { var r = r0.apply(this, arguments); try { decorate(); } catch (e) { console.warn('motsteps', e); } return r; };
   var boot0 = O.boot;
   O.boot = function () { install(); return boot0.apply(this, arguments); };
 })();

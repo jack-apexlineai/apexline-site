@@ -677,6 +677,44 @@ var WS = window.WS || {};
      j.motSteps; the step being done is j.inspection; j.motStep is 1, 2 or 3. The old three job types still work as before. */
   WS.MOT_STEPS = [{ n: 1, name: 'Pre MOT checks', form: 'pre_mot' }, { n: 2, name: 'MOT inspection', form: 'mot' }, { n: 3, name: 'Final checks before the MOT', form: 'mot_qc' }];
   WS.isMotJob = function (j) { return !!j && j.type === 'MOT'; };
+  /* 8 Dec (George's critical task: "MOT job need to go under one umbrella"): a new MOT booking is ONE job card, type MOT.
+     The three old types (MOT prep, MOT inspection, MOT QC) are never offered for a new booking; a job that already is one
+     keeps its type (keep) and works as before. */
+  WS.MOT_OLD = ['MOT prep', 'MOT inspection', 'MOT QC'];
+  WS.bookTypes = function (list, keep) {
+    var out = [];
+    (list || []).forEach(function (t) {
+      if (WS.MOT_OLD.indexOf(t) >= 0 && t !== keep) { if (out.indexOf('MOT') < 0 && (list || []).indexOf('MOT') < 0) out.push('MOT'); return; }
+      if (out.indexOf(t) < 0) out.push(t);
+    });
+    if (out.indexOf('MOT') < 0) out.push('MOT');
+    return out;
+  };
+  /* the time on an MOT job split by step: clock time up to step 1's sign off is step 1, then up to step 2's is step 2, the rest step 3 */
+  function stampMs(s) { var t = s ? new Date(s).getTime() : NaN; return isNaN(t) ? null : t; }
+  WS.motStepTimes = function (j) {
+    if (!WS.isMotJob(j)) return null;
+    var end = {};
+    (j.motSteps || []).forEach(function (x) { var i = x && x.inspection, at = i && (i.lockedAt || (i.sign && i.sign.inspector && i.sign.inspector.at)); var t = stampMs(at); if (t != null) end[x.step] = t; });
+    var b = [-Infinity, end[1] != null ? end[1] : Infinity, end[2] != null ? end[2] : Infinity, Infinity], mins = [0, 0, 0, 0], now = Date.now();
+    if (b[2] < b[1]) b[2] = b[1];
+    (j.clockOns || []).forEach(function (c) {
+      var s = stampMs(c && c.start), e = c && c.end ? stampMs(c.end) : now;
+      if (s == null || e == null || !(e > s)) return;
+      for (var n = 1; n <= 3; n++) { var lo = Math.max(s, b[n - 1]), hi = Math.min(e, b[n]); if (hi > lo) mins[n] += (hi - lo) / 60000; }
+    });
+    return WS.MOT_STEPS.map(function (st) { return { n: st.n, name: st.name, hours: mins[st.n] / 60 }; });
+  };
+  WS.motTimesText = function (j) {
+    var t = WS.motStepTimes(j); if (!t) return '';
+    return t.map(function (x) { return x.n + '. ' + x.name + ' ' + WS.hhmm(x.hours); }).join(' · ');
+  };
+  /* the chip on a job: an MOT job says which step it is on */
+  WS.jobChip = function (j) {
+    if (!WS.isMotJob(j)) return j ? j.type : '';
+    var done = (j.motSteps || []).length, n = WS.motStepOf(j), fin = done >= 3 || (n === 3 && j.inspection && j.inspection.lockedAt);
+    return fin ? 'MOT, all 3 steps done' : 'MOT, step ' + n + ' of 3';
+  };
   /* the step an MOT job is on: as recorded, else from the sheet it already has (a job switched to MOT part way) */
   WS.motStepOf = function (j) {
     var n = +(j && j.motStep);

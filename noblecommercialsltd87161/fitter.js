@@ -210,7 +210,7 @@
 
   /* "Start PMI", "Start repair": the button says what you are starting */
   function startLabel(j) {
-    var t = (j && j.type) || 'job', m = { 'MOT prep': 'MOT prep', 'PMI': 'PMI', 'LOLER': 'LOLER' };
+    var t = (j && j.type) || 'job', m = { 'MOT prep': 'MOT prep', 'MOT': 'MOT', 'PMI': 'PMI', 'LOLER': 'LOLER' };
     return 'Start ' + (m[t] || t.toLowerCase());
   }
   /* his own booked time off, today and the next two weeks (3 Dec: the office puts it in, he sees it here) */
@@ -254,7 +254,7 @@
     return '<div class="fjob" data-job="' + esc(j.id) + '"><div class="r1">' +
       (j.fitterId === me.id && j._planStart != null ? '<span class="muted sm mono">' + WS.clockHM(j._planStart) + '</span>' : '') +
       '<span class="rg">' + WS.fleetLead(v) + esc(v.reg || j.type) + WS.fleetTag(v) + '</span>' +
-      '<span class="chip">' + esc(j.type) + '</span>' +
+      '<span class="chip">' + esc(WS.jobChip ? WS.jobChip(j) : j.type) + '</span>' +
       (helping(j) ? '<span class="pill go">with ' + esc(((WS.fitter(j.fitterId) || {}).name || 'another tech').split(' ')[0]) + '</span>' : '') +
       '<span class="muted sm right mono">' + WS.hrs(j.estHours || WS.stdTime(j.type)) + '</span></div>' +
       '<div class="mk">' + esc(o.name || '') + (v.make || v.model ? ' · ' + esc(((v.make || '') + ' ' + (v.model || '')).trim()) : '') + '</div>' +
@@ -287,7 +287,7 @@
     return '<button class="btn alt sm" id="jBack" style="margin-bottom:14px">← My jobs</button>' +
       '<div class="card" id="jLater">' +
       '<div class="inline"><span class="rg" style="font-size:22px;font-weight:800">' + WS.fleetLead(v) + esc(v.reg || j.type) + WS.fleetTag(v) + '</span>' +
-      '<span class="chip">' + esc(j.type) + '</span>' +
+      '<span class="chip">' + esc(WS.jobChip ? WS.jobChip(j) : j.type) + '</span>' +
       '<span class="pill ' + WS.statusCls(j.status) + ' right">' + esc(WS.statusLabel(j.status)) + '</span></div>' +
       '<div class="muted sm" style="margin-top:5px">' + esc(((v.make || '') + ' ' + (v.model || '')).trim()) + (o.name ? ' · ' + esc(o.name) : '') + '</div>' +
       '<div class="muted sm">' + (j.bay ? esc(j.bay) + ' · ' : '') + 'job ' + esc(j.no) + (j.orderNo ? ' · order ' + esc(j.orderNo) : '') + '</div>' +
@@ -715,7 +715,7 @@
       '<div class="r1">' +
       (j._planStart != null ? '<span class="muted sm mono">' + WS.clockHM(j._planStart) + '</span>' : '') +
       '<span class="rg">' + WS.fleetLead(v) + esc(v.reg || j.type) + WS.fleetTag(v) + '</span>' +
-      '<span class="chip">' + esc(j.type) + '</span>' +
+      '<span class="chip">' + esc(WS.jobChip ? WS.jobChip(j) : j.type) + '</span>' +
       (helping(j) ? '<span class="pill go">with ' + esc(((WS.fitter(j.fitterId) || {}).name || 'another tech').split(' ')[0]) + '</span>' : '') +
       (function () {   // the part it waits for, then Parts here once the partsman marks it arrived
         var pw = j.partsWait || [], w = pw.filter(function (e) { return e.status !== 'arrived'; });
@@ -817,7 +817,7 @@
     return '<button class="btn alt sm" id="jBack" style="margin-bottom:14px">← My jobs</button>' +
       '<div class="card">' +
       '<div class="inline"><span class="rg" style="font-size:22px;font-weight:800">' + WS.fleetLead(v) + esc(v.reg) + WS.fleetTag(v) + '</span>' +
-      '<span class="chip">' + esc(j.type) + '</span>' +
+      '<span class="chip">' + esc(WS.jobChip ? WS.jobChip(j) : j.type) + '</span>' +
       '<span class="pill ' + WS.statusCls(j.status) + ' right">' + esc(WS.statusLabel(j.status)) + '</span></div>' +
       '<div class="muted sm" style="margin-top:5px">' + esc(v.make + ' ' + v.model) + ' · ' + esc(o.name || '') + '</div>' +
       '<div class="muted sm">' + (j.bay ? esc(j.bay) + ' · ' : '') + 'job ' + esc(j.no) + '</div>' +   // bays are optional
@@ -918,13 +918,15 @@
   }
   function motStepsHtml(j) {
     var cur = WS.motStepOf(j), done = j.motSteps || [];
-    return '<div class="card" id="jMot"><h2>MOT in three steps</h2><div class="hint" style="margin:4px 0 10px">One step at a time: the next one opens when this one is signed off.</div>' +
+    var tms = WS.motStepTimes ? WS.motStepTimes(j) : null;
+    return '<div class="card" id="jMot"><h2>MOT in three steps</h2><div class="hint" style="margin:4px 0 10px">One job card. One step at a time: the next one opens when this one is signed off.</div>' +
       WS.MOT_STEPS.map(function (s) {
+        var tm = tms && tms[s.n - 1] && tms[s.n - 1].hours > 0 ? ' · ' + WS.hhmm(tms[s.n - 1].hours) + ' clocked' : '';
         var d = done.filter(function (x) { return x.step === s.n; })[0], on = !d && s.n === cur, lock = !d && s.n > cur, skip = !d && s.n < cur;
         var by = d && d.inspection && d.inspection.sign && d.inspection.sign.inspector ? d.inspection.sign.inspector.name : '';
         return '<div class="mstep' + (d ? ' done' : on ? ' on' : ' locked') + '" data-mstep="' + s.n + '"><span class="mnum">' + (d ? '✓' : lock ? '&#128274;' : s.n) + '</span>' +
           '<div><b>' + s.n + '. ' + esc(s.name) + '</b><div class="muted sm">' +
-          (d ? 'Done' + (by ? ' by ' + esc(by) : '') + (d.inspection && d.inspection.lockedAt ? ', ' + esc(WS.whenUK(d.inspection.lockedAt)) : '') : on ? 'Doing this one now' : skip ? 'Not done on this job' : 'Opens when step ' + (s.n - 1) + ' is done') + '</div></div></div>';
+          (d ? 'Done' + (by ? ' by ' + esc(by) : '') + (d.inspection && d.inspection.lockedAt ? ', ' + esc(WS.whenUK(d.inspection.lockedAt)) : '') + tm : on ? 'Doing this one now' + tm : skip ? 'Not done on this job' : 'Opens when step ' + (s.n - 1) + ' is done') + '</div></div></div>';
       }).join('') + '</div>';
   }
   function syncSheetJob(j) {
@@ -1471,7 +1473,8 @@
   function addJobSheet() {
     var e = myDay(), a = WS.dayActive(e), useOther = a && a.k === 'other' && WS.canMakeJob(me.id, a) ? a : null;
     var guess = useOther ? WS.regInNote(a.note) : null;
-    var T = Object.keys(WS.state.settings.standardTimes || {}), defType = T.indexOf('Repair') >= 0 ? 'Repair' : T[0] || '';
+    var T = Object.keys(WS.state.settings.standardTimes || {}); if (WS.bookTypes) T = WS.bookTypes(T);   // an MOT is one job (8 Dec)
+    var defType = T.indexOf('Repair') >= 0 ? 'Repair' : T[0] || '';
     var ops = WS.pickOps().slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
     sheet('Add a job',
       (useOther ? '<label class="inline" style="gap:10px;align-items:flex-start;margin-bottom:12px"><input type="checkbox" id="ajOther" checked style="width:22px;height:22px;margin-top:1px">' +

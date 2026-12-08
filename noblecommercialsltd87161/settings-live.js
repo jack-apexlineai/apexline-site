@@ -274,6 +274,8 @@
       '<label class="f"><span class="lb">Normal hours from</span><input class="in" id="ivFrom" type="time" value="' + (s.normalFrom || '07:00') + '"' + ro() + '></label>' +
       '<label class="f"><span class="lb">to</span><input class="in" id="ivTo" type="time" value="' + (s.normalTo || '17:00') + '"' + ro() + '></label></div>' +
       '<label class="inline" style="gap:6px;margin-bottom:10px"><input type="checkbox" id="ivOohOn"' + (s.chargeOutOfHours ? ' checked' : '') + ro() + '> Charge time clocked outside normal hours at the out of hours rate (customers on their own labour rate stay on it)</label>' +
+      '<div class="sep"></div><h3 style="margin:6px 0 8px">MOT jobs</h3>' +
+      '<label class="inline" style="gap:6px;margin-bottom:10px"><input type="checkbox" id="ivMotFees"' + (s.motTestFees ? ' checked' : '') + ro() + '> On an MOT job, also put the MOT test fee (by axle) and the lane fee on the invoice. Off: the MOT inspection fee only</label>' +
       (canEdit() ? '<div><button class="btn" id="ivSave">Save</button></div>' : '') + '</div>';
   }
   function wireInvoices() {
@@ -296,6 +298,7 @@
       if (T('ivFrom')) s.normalFrom = $('ivFrom').value || '07:00';
       if (T('ivTo')) s.normalTo = $('ivTo').value || '17:00';
       if (T('ivOohOn') || T('ivOoh')) s.chargeOutOfHours = $('ivOohOn').checked && !!s.labourRateOut;
+      if (T('ivMotFees')) s.motTestFees = $('ivMotFees').checked;
       saved('Invoice settings saved.');
     };
   }

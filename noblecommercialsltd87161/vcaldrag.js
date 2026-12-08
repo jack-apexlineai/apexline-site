@@ -9,7 +9,7 @@
    Changes go through the normal save, so they reach the database, the other office screens and the fitters' phones. */
 (function () {
   var $ = WS.$, esc = WS.esc, O = WS.O, S = O.SCREENS, W = O.WIRE;
-  var DUE_TYPE = { nextPmi: 'PMI', annualTest: 'MOT inspection', brakeTest: 'PMI', tacho: 'Service', loler: 'LOLER' };
+  var DUE_TYPE = { nextPmi: 'PMI', annualTest: 'MOT', brakeTest: 'PMI', tacho: 'Service', loler: 'LOLER' };   // an MOT is one job (8 Dec)
 
   function me() { return (WS.me && WS.me()) || {}; }
   function who() { var u = me(); return ((u.first || '') + ' ' + (u.last || '')).trim() || u.username || 'Office'; }

@@ -36,13 +36,13 @@
 </div>
 <div class="toasts ftoasts"></div>
 <script src="data.js?v=13"></script>
-<script src="store.js?v=47"></script>
+<script src="store.js?v=48"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 /* live.js is fetched here, not with a plain tag, so a dropped request is tried again (4 more tries) and never leaves a blank page (5 Dec) */
 (function () {
   var SRC = 'live.js?v=34', WAITS = [400, 1000, 2000, 4000], KEY = 'noble:autoRetry', tries = 0;
-  function start() { NB.start('fitter', ['forms.js?v=20', 'daystatus.js?v=13', 'makejob.js?v=2', 'regnear.js?v=1', 'holidays.js?v=2', 'breakdown.js?v=3', 'clockwatch.js?v=3', 'fitter.js?v=73', 'devices.js?v=4']); }
+  function start() { NB.start('fitter', ['forms.js?v=21', 'daystatus.js?v=13', 'makejob.js?v=3', 'regnear.js?v=1', 'holidays.js?v=2', 'breakdown.js?v=3', 'clockwatch.js?v=3', 'fitter.js?v=74', 'devices.js?v=4']); }
   function used() { try { return +sessionStorage.getItem(KEY) || 0; } catch (e) { return 0; } }
   function fail() {
     try { localStorage.setItem('noble:loadFail', JSON.stringify({ file: SRC, tries: tries + 1, at: new Date().toISOString(), online: navigator.onLine })); } catch (e) { }
