@@ -781,6 +781,33 @@ var WS = window.WS || {};
     if (n === 3) return WS.form('mot_qc');
     return WS.form(WS.isTrailer(WS.vehicle ? WS.vehicle(j.vehicleId) : null) ? 'mot_trailer' : 'mot_hgv');
   };
+  /* An MOT booked as MOT prep or MOT inspection before 8 Dec (Lily 56392, JC16036): the MOT QC job can no longer be booked,
+     so Start the QC makes it one MOT job. Its sheet is that step; Step 3: Final checks (the MOT QC sheet) opens on the same
+     job when that sheet is completed and locked, straight away if it already is (the same rule as a new MOT job, so the
+     control room still signs the locked sheet). Not when an MOT QC job is already booked for the lorry (WS.motOldQc). */
+  WS.motOld = function (j) { return !!j && (j.type === 'MOT prep' || j.type === 'MOT inspection') && !j.invoiceId && !/^(done|cancelled)$/.test(j.status || ''); };
+  WS.motOldQc = function (j) { return (WS.state.jobs || []).filter(function (x) { return x.id !== j.id && x.vehicleId === j.vehicleId && x.type === 'MOT QC' && !x.invoiceId && !/^(done|cancelled)$/.test(x.status || ''); })[0] || null; };
+  WS.motMakeOne = function (j, who) {
+    if (!WS.motOld(j) || WS.motOldQc(j)) return 0;
+    var was = j.type, i = j.inspection, n = was === 'MOT prep' ? 1 : 2;
+    j.type = 'MOT';
+    if (i && i.formId) n = WS.motStepOf(j);
+    if (i && i.lockedAt && n < 3) {   // that step is locked already: it is done, the next one opens now
+      j.motSteps = (j.motSteps || []).filter(function (x) { return x.step !== n; }).concat([{ step: n, inspection: i }]);
+      delete j.inspection; n++;
+      if (j.status === 'qc') j.status = 'in_progress';
+    }
+    j.motStep = n;
+    WS.audit(j, who || 'Office', 'Start the QC: made one MOT job (was ' + was + '). Step ' + n + ' open: ' + WS.MOT_STEPS[n - 1].name);
+    WS.save();
+    return n;
+  };
+  WS.motOldText = function (j) {
+    var i = j.inspection, lk = i && i.lockedAt;
+    return j.type === 'MOT prep' ? 'Press Start the QC and this becomes one MOT job. The MOT inspection is then step 2 and Step 3: Final checks (the MOT QC sheet) comes after it, on the same job.'
+      : lk ? 'Press Start the QC and Step 3: Final checks (the MOT QC sheet) opens on the technician\'s iPad now, on this job.'
+      : 'Press Start the QC and this becomes one MOT job. Step 3: Final checks (the MOT QC sheet) opens on the technician\'s iPad, on this job, as soon as the inspection sheet is completed and locked.';
+  };
   WS.formFor = function (j) {
     if (!j) return null;
     if (WS.isMotJob(j)) return j.inspection && j.inspection.formId && WS.form(j.inspection.formId) ? WS.form(j.inspection.formId) : WS.motStepForm(j, WS.motStepOf(j));

@@ -42,41 +42,28 @@
         if (h && !h.querySelector('.mot-step-pill')) h.insertAdjacentHTML('beforeend', ' <span class="pill ' + (fin ? 'ok' : 'go') + ' mot-step-pill">' + (fin ? 'all 3 MOT steps done' : 'MOT step ' + n + ' of 3: ' + esc(WS.MOT_STEPS[n - 1].name)) + '</span>');
         /* one job card, the time on each step (8 Dec) */
         var mb = document.querySelector('.modal .mb');
-        if (mb && WS.motTimesText && !document.getElementById('motTimes')) mb.insertAdjacentHTML('afterbegin', '<div class="note mot-times" id="motTimes"><div class="mot-big">' + (fin ? 'MOT: all 3 steps done' : 'MOT step ' + n + ' of 3: ' + esc(WS.MOT_STEPS[n - 1].name)) + '</div><b>MOT, one job card in three steps.</b> Time clocked on each: ' + esc(WS.motTimesText(j)) + '</div>');
+        if (mb && WS.motTimesText && !document.getElementById('motTimes')) mb.insertAdjacentHTML('afterbegin', '<div class="note mot-times" id="motTimes"><div class="mot-big">' + (fin ? 'MOT: all 3 steps done' : 'MOT step ' + n + ' of 3: ' + esc(WS.MOT_STEPS[n - 1].name)) + '</div><b>MOT, one job card in three steps.</b> Time clocked on each: ' + esc(WS.motTimesText(j)) +
+          (fin ? '' : '<div id="motQcWhere" style="font-size:16px;font-weight:800;margin-top:6px">The QC is Step 3: Final checks, on the technician\'s iPad' + (n < 3 ? ', after step ' + n + ' is signed off.' : ', now.') + '</div>') + '</div>');
       }
       return r;
     };
   }
-  /* An MOT booked before 8 Dec as MOT prep or MOT inspection (Lily 56392, JC16036): the MOT QC job can no longer be booked,
-     so the QC had nowhere to go. One tap makes it one MOT job: its sheet is that step, and the final checks before the MOT
-     (the old MOT QC sheet) open as step 3 on the same job when the step before is signed off. A signed off sheet counts
-     as done: the next step opens straight away. Not offered when an MOT QC job is already booked for the lorry. */
-  function who() { var u = WS.me && WS.me(); return (u && (u.first ? u.first + ' ' + (u.last || '') : u.name)) || 'Office'; }
-  function oldQcJob(j) { return WS.state.jobs.filter(function (x) { return x.id !== j.id && x.vehicleId === j.vehicleId && x.type === 'MOT QC' && !x.invoiceId && !/^(done|cancelled)$/.test(x.status || ''); })[0] || null; }
+  /* An old MOT prep / MOT inspection job (Lily 56392): where the QC is, and Start the QC (forms.js WS.motMakeOne) */
+  function who() { var u = WS.me && WS.me(); return (u && (u.first ? (u.first + ' ' + (u.last || '')).trim() : u.username)) || 'Office'; }
   function oldMot(j) {
-    if (!j || (j.type !== 'MOT prep' && j.type !== 'MOT inspection') || j.invoiceId || /^(done|cancelled)$/.test(j.status || '') || document.getElementById('motOld')) return;
+    if (!WS.motOld || !WS.motOld(j) || document.getElementById('motOld')) return;
     var mb = document.querySelector('.modal .mb'); if (!mb) return;
-    var qc = oldQcJob(j);
+    var qc = WS.motOldQc(j);
     mb.insertAdjacentHTML('afterbegin', '<div class="note mot-times" id="motOld" style="border-left:5px solid var(--warn)"><div class="mot-big">Where is the MOT QC?</div>' +
-      (qc ? '<div style="font-size:16px;font-weight:700">The MOT QC for this lorry is its own job: ' + WS.esc(qc.no) + '.</div>'
-        : '<div style="font-size:16px;font-weight:700;margin-bottom:8px">An MOT is now one job in 3 steps. Make this one MOT job and the final checks (the MOT QC sheet) open on the technician\'s iPad as step 3, on this job.</div>' +
-          '<button type="button" class="btn" id="motOldGo" style="font-size:17px;font-weight:800">Make it one MOT job</button>') + '</div>');
+      (qc ? '<div style="font-size:16px;font-weight:700">The MOT QC for this lorry is its own job: ' + esc(qc.no) + '.</div>'
+        : '<div style="font-size:16px;font-weight:700;margin-bottom:8px">' + esc(WS.motOldText(j)) + '</div>' +
+          '<button type="button" class="btn" id="motOldGo" style="font-size:17px;font-weight:800">Start the QC (final checks)</button>') + '</div>');
     var b = document.getElementById('motOldGo'); if (!b) return;
     b.onclick = function () {
-      var jj = WS.job(j.id); if (!jj || (jj.type !== 'MOT prep' && jj.type !== 'MOT inspection')) return;
-      if (!confirm('Make ' + jj.no + ' one MOT job?\n\nThe MOT QC (final checks) is then step 3 on this job, on the technician\'s iPad.')) return;
-      var was = jj.type, i = jj.inspection, n = was === 'MOT prep' ? 1 : 2;
-      jj.type = 'MOT';
-      if (i && i.formId) n = WS.motStepOf(jj);
-      if (i && i.lockedAt && n < 3) {   // that step is signed off already: it is done, the next one opens
-        jj.motSteps = (jj.motSteps || []).filter(function (x) { return x.step !== n; }).concat([{ step: n, inspection: i }]);
-        delete jj.inspection; n++;
-        if (jj.status === 'qc') jj.status = 'in_progress';
-      }
-      jj.motStep = n;
-      WS.audit(jj, who(), 'Made one MOT job (was ' + was + '). Step ' + n + ' open: ' + WS.MOT_STEPS[n - 1].name);
-      WS.save();
-      WS.toast(jj.no + ' is one MOT job. Step ' + n + ' of 3: ' + WS.MOT_STEPS[n - 1].name + '.', 'ok');
+      var jj = WS.job(j.id); if (!jj) return;
+      if (!confirm('Start the QC on ' + jj.no + '?\n\n' + WS.motOldText(jj))) return;
+      var n = WS.motMakeOne(jj, who()); if (!n) return;
+      WS.toast(jj.no + ' is one MOT job, step ' + n + ' of 3: ' + WS.MOT_STEPS[n - 1].name + '.', 'ok');
       O.jobCard(jj.id);
     };
   }

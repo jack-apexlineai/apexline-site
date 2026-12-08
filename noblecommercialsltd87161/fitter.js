@@ -854,6 +854,7 @@
       voiceHtml(j) +
 
       (WS.isMotJob && WS.isMotJob(j) ? motStepsHtml(j) : '') +
+      (WS.motOld && WS.motOld(j) ? motOldHtml(j) : '') +
       (WS.formFor(j) ? '<div class="card"><div class="ch"><h2>' + esc((WS.isMotJob && WS.isMotJob(j) ? 'Step ' + WS.motStepOf(j) + ': ' : '') + ((j.inspection && j.inspection.formName) || WS.formFor(j).name)) + '</h2>' +
         (j.inspection && j.inspection.lockedAt ? '<span class="pill ok right">signed off</span>' : '') + '</div>' +
         '<div class="hint" style="margin-bottom:12px">Every item Serviceable, Defect, Advisory or N/A' + (WS.formFor(j).brake ? ', the brake test' : '') + ' and sign off.</div>' +
@@ -926,6 +927,21 @@
     });
     return hit;
   }
+  /* an MOT booked the old way (MOT prep / MOT inspection, before 8 Dec): where the QC is, and Start the QC (Lily 56392) */
+  function motOldHtml(j) {
+    var qc = WS.motOldQc(j);
+    return '<div class="card" id="jMotOld" style="border-left:6px solid var(--warn)"><h2>Where is the MOT QC?</h2>' +
+      (qc ? '<div style="font-size:17px;font-weight:700">The MOT QC for this lorry is its own job: ' + esc(qc.no) + '.</div>'
+        : '<div style="font-size:17px;font-weight:700;margin:4px 0 10px">' + esc(WS.motOldText(j)) + '</div><button type="button" class="btn" id="fMotOld" style="font-size:18px;font-weight:800;padding:14px 18px">Start the QC (final checks)</button>') + '</div>';
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('#fMotOld'); if (!b || !me) return;
+    var j = WS.job(jobId); if (!j || tooSoon('motold')) return;
+    if (!confirm('Start the QC on ' + j.no + '?\n\n' + WS.motOldText(j))) return;
+    var n = WS.motMakeOne(j, me.name); if (!n) { render(); return; }
+    WS.toast('One MOT job now. Step ' + n + ' of 3: ' + WS.MOT_STEPS[n - 1].name + '.', 'ok');
+    render();
+  });
   function motStepsHtml(j) {
     var cur = WS.motStepOf(j), done = j.motSteps || [];
     var tms = WS.motStepTimes ? WS.motStepTimes(j) : null;
