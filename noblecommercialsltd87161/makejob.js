@@ -15,6 +15,8 @@
    Shared by the office and the fitter app. */
 (function () {
   var MAKE = { other: 1, clinic: 1 };
+  /* Workshop maintenance with a reg in the note is work on a customer's vehicle too (Stev, SN73ZTF, 7 Dec): it can be made a job */
+  function makeable(p) { return !!(p && (MAKE[p.k] || (p.k === 'maint' && WS.regInNote(p.note)))); }
   WS.MAKE_JOB_KINDS = MAKE;
   function ms(s) { return s ? WS.parse(s).getTime() : NaN; }
   function hm(s) { return String(s || '').slice(11, 16); }
@@ -46,7 +48,7 @@
       (j && j.status === 'cancelled' && fromClocks(j, fid).length ? j : null) ||
       all.filter(function (x) { return fromClocks(x, fid).length; })[0] || null;
   };
-  WS.canMakeJob = function (fid, p) { var h = WS.madeJobOf(fid, p); return !!(p && MAKE[p.k] && (!h || h.status === 'cancelled')); };
+  WS.canMakeJob = function (fid, p) { var h = WS.madeJobOf(fid, p); return !!(makeable(p) && (!h || h.status === 'cancelled')); };
 
   /* a vehicle by its reg or fleet number, on any customer's fleet */
   WS.vehicleByReg = function (reg) {
@@ -75,7 +77,7 @@
   WS.jobFromEntry = function (o) {
     var f = WS.fitter(o.fitterId), p = f && WS.entryOf(o.fitterId, o.date, o.start);
     if (!p) return { err: 'That time has changed since this opened. Open it again.' };
-    if (!MAKE[p.k]) return { err: 'Only Other and Clinic time can be made into a job.' };
+    if (!makeable(p)) return { err: 'Only Other, Clinic, and Workshop maintenance with a reg, can be made into a job.' };
     var made = WS.madeJobOf(f.id, p);
     if (made && made.status !== 'cancelled') return { err: 'That time is already on ' + made.no + '.', job: made, already: true };
     var moving = made ? fromClocks(made, f.id) : [];   // made before, then cancelled: its clock moves to the new job
@@ -140,7 +142,7 @@
     var out = split0.apply(this, arguments), e = WS.dayEntry(f, d);
     if (!e || !out) return out;
     (e.st || []).forEach(function (p) {
-      if (!MAKE[p.k] || !p.end || !WS.madeJobOf(f.id, p) || out[p.k] == null) return;
+      if (!(MAKE[p.k] || p.k === 'maint') || !p.end || !WS.madeJobOf(f.id, p) || out[p.k] == null) return;
       var h = (ms(p.end) - ms(p.start)) / 3600000;
       if (h > 0) out[p.k] = Math.max(0, Math.round((out[p.k] - h) * 100) / 100);
     });

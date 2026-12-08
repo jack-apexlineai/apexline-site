@@ -10,6 +10,7 @@
 
   var VIEWS = [
     ['overview', 'Overview'],
+    ['unbilled', 'Work not billed yet'],
     ['invoices', 'Invoices out (receivables)'],
     ['credit', 'Credit control'],
     ['efficiency', 'Efficiency per fitter'],
@@ -69,7 +70,7 @@
   S.money = function () {
     var v = O.getMoneyView();
     if (!okView(v)) return bar(v) + '<div class="card">' + empty('Nothing here for you.') + '</div>';
-    var inner = v === 'invoices' ? S.invoices() : v === 'credit' ? creditScreen() : v === 'efficiency' ? O.effScreen() : v === 'profit' ? O.profitScreen() : v === 'prices' ? O.priceListScreen() : v === 'bills' ? billsScreen() : v === 'pay' ? S.fitterpay() : overview();
+    var inner = v === 'unbilled' ? O.unbilledScreen() : v === 'invoices' ? S.invoices() : v === 'credit' ? creditScreen() : v === 'efficiency' ? O.effScreen() : v === 'profit' ? O.profitScreen() : v === 'prices' ? O.priceListScreen() : v === 'bills' ? billsScreen() : v === 'pay' ? S.fitterpay() : overview();
     if (v === 'pay' || v === 'profit') inner = O.payBar() + '<div class="payzone">' + inner + '</div>';   // blurred until the owner shows it
     return bar(v) + '<div class="mview" data-mview="' + v + '">' + inner + '</div>';
   };
@@ -82,7 +83,8 @@
       window.scrollTo(0, 0);
       O.render();
     };
-    if (v === 'invoices') W.invoices();
+    if (v === 'unbilled') O.wireUnbilled();
+    else if (v === 'invoices') W.invoices();
     else if (v === 'pay') W.fitterpay();
     else if (v === 'bills') wireBills();
     else if (v === 'credit') { wireCredit(); if (O.wireAgedDebt) O.wireAgedDebt(); }
