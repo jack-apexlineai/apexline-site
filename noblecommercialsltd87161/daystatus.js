@@ -189,12 +189,75 @@
     });
     return hit;
   };
+  /* A day mended in the office (Mend a day, Add a day, Remove the day, Move the day; mendtimes.js, 8 Dec) leaves a note on the
+     technician's record: f.officeDay[date] = { day: the day as the office left it (null: removed), olds: [the versions the
+     office replaced], at, by }. His iPad sends his whole list of days whenever he taps anything; one out of signal when the
+     office mended a day still holds the older copy and can send it back over the mend (George, 8 Dec: "office mends must
+     never be overwritten by an iPad"). Every device puts the office's day back from the note when the day on the record is
+     one of the versions the office replaced. Anything else he did on the day since (his own taps after the mend) is left as
+     it is; on a past day that means his iPad sent a day the office never saw, and the office is told to check it.
+     The note is a field of its own, so his iPad's older copy of his days never takes the note away (only changed fields are
+     sent). The same devices as the office clock off: the office's, and his own iPad. Notes older than 35 days go. */
+  WS.dayCanon = function (e) {
+    if (!e) return 'none';
+    var s = function (v) { return String(v || ''); };
+    return JSON.stringify([s(e.on), s(e.off), !!e.noLunch,
+      (e.st || []).filter(Boolean).map(function (p) { return [s(p.k), s(p.start), s(p.end), s(p.note), s(p.madeJob)]; }),
+      (e.away || []).filter(Boolean).map(function (g) { return [s(g.from), s(g.to), !!g.office]; })]);
+  };
+  /* the office has just changed the day on date (was: the day before the change, a copy; undefined when only refreshing) */
+  WS.noteOfficeDay = function (f, date, was, by) {
+    if (!f || !date) return;
+    var all = f.officeDay && typeof f.officeDay === 'object' ? f.officeDay : {}, from = WS.day(-35), keep = {};
+    Object.keys(all).forEach(function (d) { if (d >= from && d !== date) keep[d] = all[d]; });
+    var x = all[date] || null, e = WS.dayEntry(f, date), olds = x && Array.isArray(x.olds) ? x.olds.slice() : [];
+    if (x) olds.push(WS.dayCanon(x.day));
+    if (was !== undefined) olds.push(WS.dayCanon(was));
+    var now = WS.dayCanon(e);
+    olds = olds.filter(function (o, i, l) { return o !== now && l.indexOf(o) === i; }).slice(-6);
+    if (!olds.length) { f.officeDay = keep; return; }   // nothing the office replaced: no note needed
+    keep[date] = { day: e ? JSON.parse(JSON.stringify(e)) : null, olds: olds, at: WS.nowStamp(), by: by || (x && x.by) || '' };
+    f.officeDay = keep;
+  };
+  /* a day the office changed by other means (Clock off, Made into a job): the note follows it, if there is one; was: the day
+     just before that change, so an older copy of it is put right too */
+  WS.renoteOfficeDay = function (f, date, was) { if (f && f.officeDay && typeof f.officeDay === 'object' && f.officeDay[date]) WS.noteOfficeDay(f, date, was); };
+  var toldDay = {};
+  WS.officeDayFix = function () {
+    var F = WS.state && WS.state.settings && WS.state.settings.fitters, hit = false;
+    if (!Array.isArray(F)) return false;
+    var me = window.NB && NB.kind === 'fitter' ? String((NB.me && NB.me.fitter_id) || '') : null;
+    F.forEach(function (f) {
+      if (me !== null && (!f || f.id !== me)) return;
+      var nn = f && f.officeDay; if (!nn || typeof nn !== 'object') return;
+      Object.keys(nn).forEach(function (d) {
+        var x = nn[d]; if (!x || !Array.isArray(x.olds)) return;
+        var e = WS.dayEntry(f, d), now = WS.dayCanon(e), want = WS.dayCanon(x.day);
+        if (now === want) return;
+        if (x.olds.indexOf(now) >= 0) {   // an older copy came back over the office's mend: the office's day goes back
+          var rest = (f.dayLog || []).filter(function (y) { return y && y.date !== d; });
+          if (x.day) rest.push(JSON.parse(JSON.stringify(x.day)));
+          f.dayLog = rest.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).slice(-62);
+          hit = true;
+          return;
+        }
+        // something else: his own taps since, or a copy the office never saw. Left as it is; on a past day the office mended as
+        // finished (clocked off), the office is told
+        var k = f.id + '|' + d + '|' + now;
+        if (!x.day || !x.day.off || toldDay[k] || d >= WS.day(0) || (window.NB && NB.kind === 'fitter') || !WS.toast) return;
+        toldDay[k] = 1;
+        WS.toast((f.name || 'A technician') + ', ' + (WS.dateShort ? WS.dateShort(d) : d) + ': the day is not what the office mended it to (their iPad sent a different copy). Check it in Mend a day.', 'warn');
+      });
+    });
+    return hit;
+  };
   var offT = null, offFixing = false;
   function offFixSoon() {
     if (offFixing) return;
     clearTimeout(offT);
     offT = setTimeout(function () {
       offFixing = true;
+      try { if (WS.officeDayFix()) { console.warn('office mend put back'); WS.save(); } } catch (x) { console.error('officeDayFix', x); }
       try { if (WS.officeOffFix()) { console.warn('office clock off put back'); WS.save(); } } catch (x) { console.error('officeOffFix', x); }
       try { if (WS.officeGapsFix()) { console.warn('office not working time put back'); WS.save(); } } catch (x) { console.error('officeGapsFix', x); }
       offFixing = false;

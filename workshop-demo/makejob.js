@@ -125,8 +125,10 @@
       WS.audit(made, who, 'Clock on ' + hm(p.start) + ' to ' + (moving[0].end ? hm(moving[0].end) : 'now') + ' moved to ' + j.no + ' (made again from the same time)');
       j.audit.push({ at: WS.nowStamp(), who: who, what: 'Made again: ' + made.no + ' was cancelled, its clock moved here' });
     }
+    var pe = WS.dayEntry(f, o.date), preDay = pe ? JSON.parse(JSON.stringify(pe)) : null;
     if (!p.end) p.end = end || stampNow();   // the Other ends here: the time is the job's now
     p.madeJob = j.id;
+    if (WS.renoteOfficeDay) WS.renoteOfficeDay(f, o.date, preDay);   // a mended day: its note keeps the made job
     if (o.running) { var e = WS.dayEntry(f, o.date); if (e) e.resume = ''; }
     f.timeEdits = (f.timeEdits || []).concat([{ at: WS.nowStamp(), by: who, date: o.date, what: 'Made into ' + j.no + ': ' + span }]).slice(-200);
     WS.state.jobs.push(j);

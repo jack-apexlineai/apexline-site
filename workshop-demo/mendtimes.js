@@ -301,14 +301,17 @@
       var lch = $('mdNewLunch').value;
       if (off && !lch) { WS.toast('Took a lunch? Pick yes or no.', 'bad'); return; }
       f.dayLog = (f.dayLog || []).concat([{ date: date, on: on, off: off, st: [], noLunch: lch === 'no' }]).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).slice(-62);
+      if (WS.noteOfficeDay) WS.noteOfficeDay(f, date, null, who());   // an older copy without the day can not take it away
       logDay(f, date, 'Day added in the office: on ' + hm(on) + ', off ' + (off ? hm(off) : 'not yet') + (lch === 'no' ? ', no lunch taken' : lch === 'yes' ? ', lunch taken' : ''));
       WS.save(); WS.toast('Day added for ' + f.name + '.', 'ok'); reopen();
     };
     if ($('mdDelDay')) $('mdDelDay').onclick = function () {
       var cur = WS.dayEntry(f, date); if (!cur) return;
       if (!confirm('Remove ' + f.name + '\'s day on ' + WS.dateShort(date) + '?\n' + dayText(cur) + '\n\nJob clock ons are not touched.')) return;
+      var was0 = JSON.parse(JSON.stringify(cur));
       f.dayLog = (f.dayLog || []).filter(function (x) { return x !== cur; });
       forgetOff(f.id, date); forgetGaps(f, date);
+      if (WS.noteOfficeDay) WS.noteOfficeDay(f, date, was0, who());   // an older copy can not bring the day back
       logDay(f, date, 'Day removed in the office (was ' + dayText(cur) + ')');
       WS.save(); WS.toast('Day removed.', 'ok'); reopen();
     };
@@ -410,7 +413,7 @@
     var was = dayText(e), nl = !!($('mdNoLunch') && $('mdNoLunch').checked);
     var after = { date: e.date, on: on, off: off, st: list, noLunch: nl, away: away };
     if (dayText(after) === was) { WS.toast('Nothing changed.', ''); return false; }
-    var wasOff = e.off || '';
+    var wasOff = e.off || '', wasDay = JSON.parse(JSON.stringify(e));
     e.on = on; e.off = off; e.st = list;
     if (away.length || e.away) e.away = away;   // set, never removed (a removed field can come back through a merge)
     var og = away.filter(function (g) { return g.office; });
@@ -419,6 +422,7 @@
     if (nl || e.noLunch != null) e.noLunch = nl;   // set, never removed (a removed field can come back through a merge)
     if (off) e.at = '';
     forgetOff(f.id, date);
+    if (WS.noteOfficeDay) WS.noteOfficeDay(f, date, wasDay, who());   // his iPad's older copy of the day can never undo this mend
     logDay(f, date, 'Day mended in the office: was ' + was + '; now ' + dayText(e) + (why ? '. Why: ' + why : ''));
     WS.save();
     /* pay is the day less lunch or the job clocks, whichever is more: a job clock through time marked not working still pays it */
@@ -443,6 +447,7 @@
     var run = clocks.filter(function (x) { return !x.c.end; })[0], tRun = WS.runningJobOf && WS.runningJobOf(t.id);
     if (run && tRun) { WS.toast(t.name + ' is on ' + regOf(tRun) + ' now, and ' + f.name + ' is on ' + regOf(run.j) + '. Stop one first.', 'bad'); return; }
     if (!confirm('Move ' + f.name + '\'s ' + WS.dateShort(date) + ' to ' + t.name + '?\n' + (e ? 'The day clock (' + dayText(e) + ')\n' : '') + clocks.length + ' job clock on' + (clocks.length === 1 ? '' : 's') + (jobsToo ? ', and the jobs planned for ' + f.name + ' that day' : ''))) return;
+    var eWas = e ? JSON.parse(JSON.stringify(e)) : null;
     if (e) {
       f.dayLog = (f.dayLog || []).filter(function (x) { return x !== e; });
       t.dayLog = (t.dayLog || []).concat([e]).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).slice(-62);
@@ -451,6 +456,7 @@
     var gn = f.officeGaps && typeof f.officeGaps === 'object' ? f.officeGaps[date] : null;
     forgetGaps(f, date); forgetGaps(t, date);
     if (e && gn) noteGaps(t, date, gn);   // the office's clocked off (not working) note goes with the day
+    if (e && WS.noteOfficeDay) { WS.noteOfficeDay(f, date, eWas, who()); WS.noteOfficeDay(t, date, null, who()); }   // an older copy on either iPad can not undo the move
     var jobsMoved = {};
     clocks.forEach(function (x) {
       x.c.fitterId = t.id;
@@ -540,8 +546,43 @@
     if (oh && !oh.closed && /^\d\d:\d\d$/.test(oh.close || '')) add(oh.close, 'Closing time');
     return out;
   }
+  /* Clock off has to be impossible to miss (8 Dec: a customer's office clocked a technician off and it never saved, nobody saw why). A refused
+     save shows a big red box in the middle of the screen with why and what time to pick; a saved one a big green box that
+     stays until closed and says when it is on the server. The small message still shows as well. */
+  function ocBig(good, title, body, sub) {
+    var old = document.getElementById('ocBig'); if (old) old.remove();
+    var d = document.createElement('div');
+    d.id = 'ocBig'; d.setAttribute('data-ocbig', good ? 'ok' : 'bad'); d.setAttribute('role', good ? 'status' : 'alert');
+    d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px';
+    d.innerHTML = '<div style="background:' + (good ? '#0f7b3a' : '#c0262d') + ';color:#fff;max-width:600px;width:100%;padding:28px 26px;border-radius:16px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4)">' +
+      '<div style="font-size:30px;font-weight:900;line-height:1.2;margin-bottom:12px" data-ocbigt>' + esc(title) + '</div>' +
+      '<div style="font-size:21px;font-weight:700;line-height:1.4" data-ocbigb>' + esc(body) + '</div>' +
+      (sub ? '<div style="font-size:18px;font-weight:700;margin-top:12px;opacity:.95" data-ocbigs>' + esc(sub) + '</div>' : '') +
+      '<button type="button" data-ocbigclose style="margin-top:20px;background:#fff;color:#111;border:0;border-radius:10px;font-size:20px;font-weight:800;padding:12px 30px;cursor:pointer">' + (good ? 'Close' : 'OK, change it') + '</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('[data-ocbigclose]').onclick = function () { d.remove(); };
+    return d;
+  }
+  WS.ocBig = ocBig;
+  function refuse(msg, pick) {
+    WS.toast(msg, 'bad');
+    ocBig(false, 'Not clocked off. Nothing was saved.', msg + (pick && msg.indexOf('Pick ') < 0 ? ' ' + pick : ''));
+    return false;
+  }
+  /* the green box: on the server once nothing for him is waiting to be sent */
+  function watchSent(box, fid) {
+    var line = box.querySelector('[data-ocbigs]'), t0 = Date.now();
+    var tick = function () {
+      if (!document.body.contains(box) || !line) return;
+      var wait = window.NB && Array.isArray(NB.outbox) ? NB.outbox.filter(function (o) { return o && o.coll === 'fitters' && String(o.id) === String(fid); }).length : 0;
+      if (!wait) { line.textContent = 'Saved on the server.'; line.setAttribute('data-ocsent', '1'); return; }
+      if (Date.now() - t0 > 15000) line.textContent = 'Not on the server yet (no signal?). Keep this screen open: it sends when the signal is back.';
+      if (Date.now() - t0 < 300000) setTimeout(tick, 500);
+    };
+    setTimeout(tick, 300);
+  }
   WS.officeClockOff = function (fid) {
-    if (!WS.canMendTimes() || (WS.isScreen && WS.isScreen())) { WS.toast('Clocking someone off needs Manage users or Book in jobs. Ask the owner.', 'bad'); return; }
+    if (!WS.canMendTimes() || (WS.isScreen && WS.isScreen())) { refuse('Clocking someone off needs Manage users or Book in jobs. Ask the owner.'); return; }
     var f = WS.fitter(fid); if (!f) return;
     var T = WS.day(0);
     if (!WS.stillClockedOn(f)) { WS.toast(f.name + ' is not clocked on.', ''); if (O.render) O.render(); return; }
@@ -570,20 +611,20 @@
   }
   function saveClockOff(f, T) {
     var e = WS.dayEntry(f, T), run = runningOf(f.id, T), first = f.name.split(' ')[0];
-    if (!WS.canMendTimes()) { WS.toast('Clocking someone off needs Manage users or Book in jobs. Ask the owner.', 'bad'); return false; }
-    if (!((e && e.on && !e.off) || run.length)) { WS.toast(f.name + ' is already clocked off.', ''); O.closeModal(); if (O.render) O.render(); return false; }
+    if (!WS.canMendTimes()) return refuse('Clocking someone off needs Manage users or Book in jobs. Ask the owner.');
+    if (!((e && e.on && !e.off) || run.length)) { WS.toast(f.name + ' is already clocked off.', ''); O.closeModal(); if (O.render) O.render(); ocBig(true, f.name + ' is already clocked off', (e ? 'Day: ' + dayText(e) : 'No day clock') + '. Nothing was changed.'); return false; }
     var at = stamp(T, $('ocTime').value), why = $('ocWhy').value.trim();
-    if (!at) { WS.toast('Put in the time ' + first + ' clocked off.', 'bad'); return false; }
-    if (ms(at) > Date.now()) { WS.toast('That is after now (' + WS.nowStamp().slice(11, 16) + '). Put the time ' + first + ' went home.', 'bad'); return false; }
-    if (e && e.on && ms(at) < ms(e.on)) { WS.toast('That is before ' + first + ' clocked on at ' + hm(e.on) + '.', 'bad'); return false; }
-    var fl = floorOf(f, T, e, run);
-    if (fl && ms(at) < fl.t) { WS.toast(fl.why + ' Pick ' + upHM(fl.t) + ' or later.', 'bad'); return false; }
+    var fl = floorOf(f, T, e, run), pickFl = fl ? 'Pick ' + upHM(fl.t) + ' or later.' : '';
+    if (!at) return refuse('Put in the time ' + first + ' clocked off.', pickFl);
+    if (ms(at) > Date.now()) return refuse('That is after now (' + WS.nowStamp().slice(11, 16) + '). Put the time ' + first + ' went home.', pickFl ? pickFl.replace(' or later.', ' to ' + WS.nowStamp().slice(11, 16) + '.') : '');
+    if (e && e.on && ms(at) < ms(e.on)) return refuse('That is before ' + first + ' clocked on at ' + hm(e.on) + '.', pickFl);
+    if (fl && ms(at) < fl.t) return refuse(fl.why + ' Pick ' + upHM(fl.t) + ' or later.');
     var dayOff = !!(e && e.on && e.off);   // he clocked off the day himself, then went back on a job: only the job clock stops
     var hadLunch = dayOff || !!(e && (e.st || []).some(function (p) { return p.k === 'lunch'; }));
     var lch = $('ocLunch') ? $('ocLunch').value : '';
-    if (!hadLunch && !lch) { WS.toast('Took a lunch? Pick yes or no.', 'bad'); return false; }
-    if (!why) { WS.toast('Say why, like: forgot to clock off.', 'bad'); return false; }
-    var was = e ? dayText(e) : 'no day clock';
+    if (!hadLunch && !lch) return refuse('Took a lunch? Pick yes or no.');
+    if (!why) return refuse('Say why, like: forgot to clock off.');
+    var was = e ? dayText(e) : 'no day clock', preDay = e ? JSON.parse(JSON.stringify(e)) : null;
     if (!e) {   // on a job but never clocked on for the day: on site from when that job started, as his iPad does
       var st0 = run.reduce(function (s, x) { return !s || ms(x.c.start) < ms(s) ? x.c.start : s; }, '');
       e = { date: T, on: st0, off: '', st: [] };
@@ -600,6 +641,7 @@
     var keep = {}, from = WS.day(-14), oo = f.officeOff && typeof f.officeOff === 'object' ? f.officeOff : {};
     Object.keys(oo).forEach(function (d) { if (d >= from && d !== T) keep[d] = oo[d]; });
     keep[T] = note; f.officeOff = keep;
+    if (WS.renoteOfficeDay) WS.renoteOfficeDay(f, T, preDay);   // a day the office mended earlier: its note now ends at this clock off
     var regs = run.map(function (x) { return regOf(x.j); }).filter(function (r, i, l) { return l.indexOf(r) === i; });
     logDay(f, T, 'Clocked off in the office at ' + hm(at) + ': ' + (dayOff ? 'the day clock was already off (' + was + ')' : 'was ' + was + '; now ' + dayText(e)) + (hadLunch || lch === 'no' ? '' : '; lunch taken') +
       (regs.length ? '; stopped the clock on ' + regs.join(', ') : '') + '. Why: ' + why);
@@ -609,6 +651,8 @@
     O.closeModal();
     WS.toast(f.name + ' clocked off at ' + hm(at) + '.', 'ok');
     if (O.render) O.render();
+    watchSent(ocBig(true, f.name + ' clocked off at ' + hm(at), (dayOff ? 'The day clock was already off' : 'Day clock off at ' + hm(at)) +
+      (regs.length ? '. Job clock stopped on ' + regs.join(', ') : '') + '. Pay counts to ' + hm(at) + '.', 'Saving to the server...'), f.id);
     return false;
   }
   /* the office mending the day or its clocks by hand takes over from a Live view clock off: its note goes, so the day is
