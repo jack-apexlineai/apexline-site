@@ -398,6 +398,29 @@
     redraw();
   };
 
+  /* Settings, Clinic sites: the day clinic billing starts (8 Dec, George: bill 30 Nov to 6 Dec clinic himself). Owner or
+     money only. Moving it earlier brings clinic time from that day not on an invoice yet onto the drafts; nothing is sent. */
+  function canBill() { var u = WS.me && WS.me(); return !!(u && (u.owner || (u.perms || {}).money)); }
+  function fromBox() {
+    var s = WS.state.settings || {}, by = s.clinicFromBy ? '<div class="muted sm">Set by ' + esc(s.clinicFromBy) + '</div>' : '';
+    return '<div id="ciFromBox" style="margin-top:12px;padding:12px;border:2px solid var(--line);border-radius:10px">' +
+      '<label class="f" style="margin:0"><span class="lb" style="font-size:17px;font-weight:800;color:var(--ink)">Bill clinic work from</span>' +
+      '<input class="in" type="date" id="ciFrom" value="' + esc(WS.clinicFrom()) + '" max="' + esc(WS.day(0)) + '" style="max-width:200px;font-size:16px;font-weight:700"></label>' +
+      '<div class="muted sm" style="margin-top:6px">Clinic time on and after this day comes onto Clinic invoices to review (Money, Invoices out). Earlier time is left as it was. Nothing is sent or invoiced until you raise it.</div>' + by + '</div>';
+  }
+  function wireFrom() {
+    var x = $('ciFrom'); if (!x) return;
+    x.onchange = function () {
+      var v = this.value, was = WS.clinicFrom();
+      if (!/^\d{4}-\d\d-\d\d$/.test(v) || v > WS.day(0)) { WS.toast('Pick a day, today or before.', 'bad'); this.value = was; return; }
+      if (v === was) return;
+      if (!confirm('Bill clinic work from ' + dshort(v) + '?\n\nClinic time from that day that is not on an invoice yet comes onto Clinic invoices to review, and efficiency and profit count it as sold hours. Nothing is sent or invoiced until you raise it.')) { this.value = was; return; }
+      WS.state.settings.clinicFrom = v; WS.state.settings.clinicFromBy = who() + ', ' + WS.nowStamp();
+      WS.save(); WS.toast('Clinic billing now starts from ' + dshort(v) + '. The drafts are on Money, Invoices out.', 'ok');
+      O.render();
+    };
+  }
+
   function install() {
     var S = O.SCREENS, W = O.WIRE;
     /* Pass QC builds lines from the job's defects and clocks: on a clinic invoice's job it would put back one empty
@@ -418,6 +441,8 @@
     if (ws0) W.settings = function () {
       var r = ws0.apply(this, arguments), ta = $('dsClinic');
       if (ta && !$('ciSetHint')) ta.insertAdjacentHTML('beforebegin', '<div class="hint" id="ciSetHint" style="margin-bottom:8px">Who each site is billed to is picked on Money, Invoices out, under Clinic invoices to review.</div>');
+      if (ta && canBill() && !$('ciFrom')) ta.insertAdjacentHTML('afterend', fromBox());
+      wireFrom();
       return r;
     };
   }
