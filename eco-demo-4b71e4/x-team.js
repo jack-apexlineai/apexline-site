@@ -238,12 +238,12 @@
     };
 
     /* ---------- duty of care ---------- */
-    /* five of Tyler's recent loads whose notes are not back: three from Marshside (a layout we have not seen yet), two from Aireside */
+    /* five of Tyler's loads whose notes are not back after 7 days: three from Calderway (a layout we have not seen yet), two from Aireside */
     var MISS0 = null, TIMES = ['07:42', '13:15', '09:05', '08:20', '11:50'];
     function MISSL() {
       if (MISS0) return MISS0; var mc = RL.myCust(), out = [];
-      [['s17', 3], ['s14', 2]].forEach(function (w) {
-        V3.all().filter(function (o) { return o.src === 'h' && o.sup === w[0] && mc.indexOf(o.cust) >= 0 && o.off <= -2 && o.off >= -14 && /^(skip|grab|muck)$/.test(o.svc); })
+      [['s15', 3], ['s14', 2]].forEach(function (w) {
+        V3.all().filter(function (o) { return o.src === 'h' && o.sup === w[0] && mc.indexOf(o.cust) >= 0 && o.off <= -8 && o.off >= -21 && /^(skip|grab|muck)$/.test(o.svc); })
           .sort(function (a, b) { return b.off - a.off; }).slice(0, w[1]).forEach(function (o) { out.push([o.id, w[0], TIMES[out.length], CS.jobSite(o).name.split(',')[0]]); });
       });
       return (MISS0 = out);
@@ -278,7 +278,7 @@
         return '<div class="dc-r"><span class="tag ' + (x.d <= 30 ? 'bad' : 'amber') + '">' + x.d + ' days</span><span><b>' + h(x.s.name) + ': ' + h(x.what) + '</b><small>Runs out ' + h(dShort(x.d)) + '. Not bookable from that day without the new one.</small></span>' + (asked ? '<span class="tag ok">' + ic('check') + 'Asked</span>' : '<button class="btn sm" data-act="dcAskDoc" data-id="' + x.s.id + '" data-w="' + h(x.what) + '">' + ic('mail') + 'Ask for the new one</button>') + '</div>';
       }).join('') : '<p class="muted">' + ic('circle-check') + 'Nothing runs out in the next 60 days.</p>') + '</section>';
       var keys = Object.keys(G), filed = Object.keys(W).filter(function (k) { return W[k].st === 'filed'; });
-      var miss = '<section class="card dc-card"><div class="hd"><h2>' + ic('certificate') + 'Missing waste transfer notes</h2><span class="muted">' + missing().length + ' job' + (missing().length === 1 ? '' : 's') + '</span></div>' +
+      var miss = '<section class="card dc-card"><div class="hd"><h2>' + ic('certificate') + 'Waste transfer notes not back after 7 days</h2><span class="tag ' + (missing().length ? 'amber' : 'ok') + '">' + missing().length + ' missing</span></div>' +
         (keys.length ? keys.map(function (k) {
           var s = CS.sup(k), L = G[k], w = W[k] || {}, sites = L.map(function (m) { return m[3]; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
           return '<div class="dc-g"><div class="dc-gh"><b>' + h(s.name) + '</b><small>' + L.length + ' note' + (L.length === 1 ? '' : 's') + ' not back: ' + h(sites.join(', ')) + '</small></div>' +
@@ -330,8 +330,10 @@
     var pap0 = UI.V.paperwork;
     UI.V.paperwork = function () {
       var r = me(); if (r === 'nicola') return pap0.apply(this, arguments);
-      if (r !== 'tyler') { var all = pap0.apply(this, arguments), nm = missing().length + CS.S.jobs.filter(function (j) { return j.wtn === 'missing' || j.wtn === 'chased'; }).length;   /* one missing count for the whole page */
-        all = all.replace(/(Transfer notes missing<\/small><b[^>]*>)\d+(<\/b><span class="d">)[^<]*/, '$1' + nm + '$2across every order'); return dcTop() + permitsCard() + all; }
+      if (r !== 'tyler') { var all = pap0.apply(this, arguments), nm = missing().length;   /* one missing count for the whole page: not back after 7 days */
+        all = all.replace(/(Transfer notes missing<\/small><b[^>]*>)\d+(<\/b><span class="d">)[^<]*/, '$1' + nm + '$2not back after 7 days');
+        try { var tb = document.createElement('template'); tb.innerHTML = all; [].forEach.call(tb.content.querySelectorAll('.card'), function (c) { var h2 = c.querySelector('h2'); if (h2 && /file themselves|not back after/.test(h2.textContent)) c.remove(); }); all = tb.innerHTML; } catch (e) {}
+        return dcTop() + permitsCard() + all; }
       var S = CS.S, J = S.jobs, out;
       S.jobs = J.filter(RL.jobMine);
       try { out = pap0.apply(this, arguments); } finally { var add = S.jobs.filter(function (j) { return J.indexOf(j) < 0; }); S.jobs = J.concat(add); }

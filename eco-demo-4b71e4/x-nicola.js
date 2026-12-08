@@ -222,7 +222,7 @@
       var L = AC().filter(function (a) { return a.st === 'open'; }), done = AC().filter(function (a) { return a.st === 'sent'; });
       return card('Additional charges', 'receipt', (L.length ? L.map(function (a) {
         var j = CS.job(a.job) || {}, c = CS.cust(j.cust) || {};
-        return '<div class="fin-row"><span><b>' + h(c.name) + ' · ' + h(a.job) + (j.po ? ' · PO ' + h(j.po) : '') + '</b><small>' + (a.say ? h(a.say) : h(CS.cap1(acWords(a))) + (a.typed ? ', added by ' + h(a.from) : ', on ' + h(a.from) + (/s$/.test(a.from) ? '\'' : '\'s') + ' ticket')) + (a.addTo ? ' · goes on ' + h(a.addTo) : '') + '</small></span><span class="fin-amt">' + money(acTot(a)) + '</span><button class="btn sm pri" data-act="nkAcSend" data-id="' + a.id + '">' + ic('send') + 'Invoice and send</button></div>';
+        return '<div class="fin-row"><span><b>' + h(c.name) + ' · ' + h(a.job) + (j.po ? ' · PO ' + h(j.po) : '') + '</b><small>' + (a.say ? h(a.say) : h(CS.cap1(acWords(a))) + (a.typed ? ', added by ' + h(a.from) : ', on ' + h(a.from) + (/s$/.test(a.from) ? '\'' : '\'s') + ' ticket')) + (a.addTo ? ' · goes on ' + h(a.addTo) : '') + '</small></span><span class="fin-amt">' + money(acTot(a)) + '</span><button class="btn sm" data-act="nkAcOpen" data-id="' + a.id + '">' + ic('pencil') + 'Open</button><button class="btn sm pri" data-act="nkAcSend" data-id="' + a.id + '">' + ic('send') + 'Invoice and send</button></div>';
       }).join('') : '<p class="fin-l">Nothing waiting. Every extra is on an invoice.</p>') +
         (done.length ? '<p class="fin-sent">' + ic('check') + done.length + ' sent: ' + done.map(function (a) { return h(a.inv); }).join(', ') + '.</p>' : '') +
         '<div class="fin-acts"><button class="btn sm" data-act="nkAcAdd">' + ic('plus') + 'Add a charge</button><button class="btn sm" data-act="nkAcRec">' + ic('checks') + 'Check against partner extras</button></div>', '', '<span class="muted">' + L.length + ' to invoice</span>').replace('class="card md-c fin-c"', 'class="card md-c fin-c fin-wide"');
@@ -247,6 +247,33 @@
       a.st = 'sent'; a.inv = inv.id; a.sentAt = Date.now(); CS.feed('Additional charges ' + inv.id + ' sent to ' + c.name + ', ' + money(tot), 'receipt'); CS.saved(8); CS.commit(); UI.render();
       toast((added ? 'Added to ' + inv.id + ' and the updated copy sent to ' : inv.id + ' sent to ') + h(c.first) + ', ' + money(tot) + ' + VAT, one line per item. It goes to Xero with the rest.', 'send');
     };
+    function acOpenBody(a) {
+      var j = CS.job(a.job) || {}, c = CS.cust(j.cust) || {};
+      return '<p class="nk-n">' + h(c.name) + ' · ' + h(a.job) + (j.po ? ' · PO ' + h(j.po) : '') + '</p>' + (a.say ? '<p class="muted" style="margin:0 0 10px">' + h(a.say) + '</p>' : '') +
+        '<table class="dt"><thead><tr><th>Item</th><th class="r">Partner charges</th><th class="r">Your price, each</th><th class="r">Line</th></tr></thead><tbody>' + a.lines.map(function (l, i) {
+          return '<tr><td>' + h(CS.cap1(lineW(l))) + '</td><td class="r">' + money(l.cost || 0) + unitW(l) + '</td><td class="r"><input class="nkAcEach" data-i="' + i + '" inputmode="decimal" value="' + h(l.each) + '" aria-label="Charge-out price for ' + h(l.n) + '" style="width:90px;text-align:right"></td><td class="r nkAcL" data-i="' + i + '">' + money(l.each * l.q) + '</td></tr>';
+        }).join('') + '</tbody></table><p class="nk-n" id="nkAcSum" style="margin-top:12px"></p>';
+    }
+    var acOpenId = null;
+    function acOpenRead() {
+      var a = AC().filter(function (x) { return x.id === acOpenId; })[0]; if (!a) return null;
+      [].forEach.call(document.querySelectorAll('#layer .nkAcEach'), function (inp) { var v = parseFloat(String(inp.value).replace(/[^\d.]/g, '')), l = a.lines[+inp.dataset.i]; if (l && isFinite(v) && v >= 0) l.each = Math.round(v * 100) / 100; });
+      return a;
+    }
+    function acOpenSum() {
+      var a = acOpenRead(), s = document.getElementById('nkAcSum'); if (!a || !s) return;
+      a.lines.forEach(function (l, i) { var td = document.querySelector('#layer .nkAcL[data-i="' + i + '"]'); if (td) td.textContent = money(l.each * l.q); });
+      var tot = acTot(a), co = acCost(a);
+      s.innerHTML = 'Customer pays <b>' + money(tot) + ' + VAT</b> · partner charges ' + money(co) + ' · you make <b>' + money(tot - co) + '</b>';
+    }
+    A.nkAcOpen = function (el) {
+      var a = AC().filter(function (x) { return x.id === el.dataset.id; })[0]; if (!a || a.st !== 'open') return; acOpenId = a.id;
+      modal('Additional charge', acOpenBody(a), '<span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn" data-act="nkAcKeep">' + ic('check') + 'Save price</button><button class="btn pri" data-act="nkAcGo">' + ic('send') + 'Recharge the customer</button>');
+      acOpenSum(); var f = document.querySelector('#layer .nkAcEach'); if (f) { f.focus(); f.select(); }
+    };
+    document.addEventListener('input', function (e) { if (e.target && e.target.classList && e.target.classList.contains('nkAcEach')) acOpenSum(); });
+    A.nkAcKeep = function () { var a = acOpenRead(); if (!a) return; CS.commit(); document.getElementById('layer').innerHTML = ''; UI.render(); toast('Price saved, ' + money(acTot(a)) + ' + VAT ready to invoice.', 'check'); };
+    A.nkAcGo = function () { var a = acOpenRead(); if (!a) return; document.getElementById('layer').innerHTML = ''; A.nkAcSend({ dataset: { id: a.id } }); };
     var acF = null;
     function matches(q) {
       var t = String(q || '').trim().toLowerCase(); if (t.length < 3) return [];

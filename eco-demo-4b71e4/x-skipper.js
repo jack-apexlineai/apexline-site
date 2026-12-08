@@ -162,6 +162,14 @@
     if (window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler' && /\b(owe|owes|owed|owing|overdue|unpaid|paid|pay|paying|late pay\w*|revenue|takings|turnover|made|make|making|profit|margin|money|cash|credit|statement|invoice|invoices|spent|spend|worth|sales figures?|how much (have|has|did|do) we)\b/.test(lo)) return '<p>That\'s for Ben and Nicola. I can help with your messages, jobs, quotes and customers.</p>' + suggHTML();
     if (/\b(read|show|open|latest|last|newest|most recent)\b.*\b(e-?mails?|mail|messages?|whatsapps?|texts?|enquir(y|ies))\b|\b(e-?mails?|messages?|whatsapps?)\b.*\b(from|about)\b/.test(lo)) return readMsg(q, lo);
     if (/quote|enquir/.test(lo) && /(last|past) hour|\bnew\b|just in|today/.test(lo)) return newQuotes(lo);
+    if (window.ECOASK && window.ECOSTAFF && window.ECOSTAFF.as() === 'ben') {   /* the same answers as Ben's phone (8 Dec) */
+      var pa = window.ECOASK.answer(q);
+      if (pa && pa.t && !/^I can't answer that one yet/.test(pa.t)) {
+        var GO = { report: 'home', money: 'money', team: 'team', jobs: 'board', home: 'home' };
+        return '<p>' + h(gp(pa.t)) + '</p>' + (pa.sent ? '<blockquote class="sk-sent">' + h(pa.sent) + '</blockquote>' : '') + rowsHTML(pa.rows) +
+          (pa.go && GO[pa.go[0]] ? actBtn('go', 'data-v="' + GO[pa.go[0]] + '"', pa.go[1]) : '');
+      }
+    }
     if (/needs? (me|my|doing|attention|sorting|a reply)|what.*(to do|outstanding|waiting for me)|to-?do|anything for me|what'?s on/.test(lo)) return needsMe();
     if (/chas|gone quiet|follow.?up|waiting on/.test(lo)) return chase();
     var fn = window.ECOQ && window.ECOQ.answer; if (!fn) return '<p>Try one of these.</p>' + suggHTML();

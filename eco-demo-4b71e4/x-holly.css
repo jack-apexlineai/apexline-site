@@ -59,7 +59,7 @@
 
 /* their price, typed over (x-holly.js money3) */
 .gx-pin{display:flex;align-items:center;gap:2px;font-size:19px;font-weight:800}
-.gx-price{width:100%;min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;font-size:19px;font-weight:800;padding:1px 6px;font-variant-numeric:tabular-nums}
-.gx-price:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:transparent}
+.gx-price,.gx-cost{width:100%;min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;font-size:19px;font-weight:800;padding:1px 6px;font-variant-numeric:tabular-nums}
+.gx-price:focus,.gx-cost:focus{outline:2px solid var(--brand);outline-offset:1px;border-color:transparent}
 .gx-gp em{font-style:normal;font-size:12px;font-weight:700;margin-left:2px}
 .gx-tel{color:var(--brand-ink,#9A4D10);font-weight:800;text-decoration:underline;text-underline-offset:2px}

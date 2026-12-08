@@ -87,7 +87,7 @@
       try { L = (CS.lookup(CS.outward(F.pc), { svc: 'grab', qty: 1 }) || []).slice(0, 3); } catch (e) {}
       return L.map(function (x) { var su = x.sup && x.sup.id ? x.sup : CS.sup(x.sup); return { id: su.id, name: su.name, contact: su.contact || 'there', cost: x.cost, sell: x.sell, onTime: su.onTime }; });
     }
-    function lpick(t) { var L = lsups(t), s = L.filter(function (s) { return s.id === t.lxSup; })[0] || L[0] || { id: sfacts(t).sup, name: sfacts(t).supName, contact: 'there', cost: sfacts(t).cost, sell: sfacts(t).sell }; if (t.lxSell) s.sell = t.lxSell; return s; }
+    function lpick(t) { var L = lsups(t), s = L.filter(function (s) { return s.id === t.lxSup; })[0] || L[0] || { id: sfacts(t).sup, name: sfacts(t).supName, contact: 'there', cost: sfacts(t).cost, sell: sfacts(t).sell }; if (t.lxSell) s.sell = t.lxSell; if (t.lxCost) s.cost = t.lxCost; return s; }
     function lsupMsg(t, s) {
       var F = sfacts(t);
       return 'Hi ' + s.contact + ', can you do a grab lorry for soil and clay at ' + F.site + ', ' + F.pc + ' tomorrow, AM if possible? Confirming ' + money(s.cost) + ' as per your price. Ref ECO-' + CS.S.counters.job + '. Thanks, ' + CS.sig() + ' (Eco-Cycle)';
@@ -95,9 +95,21 @@
     function lcustMsg(t) { var s = lpick(t); return t.lxDraft != null ? t.lxDraft : 'Hi Nathan, yes no problem mate. Grab booked in for tomorrow at the Garforth site, ' + money(s.sell) + ' + VAT. Have requested AM, will confirm the window as soon as possible.'; }
     /* their price can be typed over: the gross profit and the message change with it */
     function money3(s, k) {
-      return '<div class="gx-money" data-cost="' + s.cost + '"><span><small>Their price</small><label class="gx-pin">£<input class="gx-price" data-k="' + (k || '') + '" value="' + Math.round(s.sell) + '" inputmode="numeric" aria-label="Their price"></label></span><span><small>Supplier cost</small><b>' + money(s.cost) + '</b></span><span class="gp"><small>Gross profit</small><b class="gx-gp">' + money(s.sell - s.cost) + ' <em>' + (s.sell ? Math.round((s.sell - s.cost) / s.sell * 100) : 0) + '%</em></b></span></div>';
+      return '<div class="gx-money" data-cost="' + s.cost + '"><span><small>Their price</small><label class="gx-pin">£<input class="gx-price" data-k="' + (k || '') + '" value="' + Math.round(s.sell) + '" inputmode="numeric" aria-label="Their price"></label></span><span><small>Supplier cost</small><label class="gx-pin">£<input class="gx-cost" data-k="' + (k || '') + '" value="' + Math.round(s.cost) + '" inputmode="numeric" aria-label="Supplier cost"></label></span><span class="gp"><small>Gross profit</small><b class="gx-gp">' + money(s.sell - s.cost) + ' <em>' + (s.sell ? Math.round((s.sell - s.cost) / s.sell * 100) : 0) + '%</em></b></span></div>';
     }
     function tel(p) { return '<a class="gx-tel" href="tel:' + String(p).replace(/[^\d+]/g, '') + '">' + h(p) + '</a>'; }
+    document.addEventListener('input', function (e) {
+      var el = e.target; if (!el || !el.classList || !el.classList.contains('gx-cost')) return;
+      var nv = parseInt(String(el.value).replace(/[^\d]/g, ''), 10); if (!(nv >= 0) || isNaN(nv)) return;
+      var k = el.dataset.k, t, box = el.closest('.gx-money'), pi = box && box.querySelector('.gx-price'), sell = pi ? parseInt(String(pi.value).replace(/[^\d]/g, ''), 10) || 0 : 0, old = Number(box && box.dataset.cost) || 0, ta = null;
+      if (k === 'gx') { t = gem(); if (!t) return; facts(t).cost = nv; }
+      else if (k === 'lx') { t = CS.thread('t15'); if (!t) return; t.lxCost = nv; ta = document.getElementById('lxSupText'); }
+      else { t = ui.sel && CS.thread(ui.sel); if (!t) return; sfacts(t).cost = nv; }
+      if (box) box.dataset.cost = nv;
+      if (ta && old !== nv) { ta.value = ta.value.split(money(old)).join(money(nv)); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+      var gp = box && box.querySelector('.gx-gp'); if (gp && sell) gp.innerHTML = money(sell - nv) + ' <em>' + Math.round((sell - nv) / sell * 100) + '%</em>';
+      CS.save();
+    });
     document.addEventListener('input', function (e) {
       var el = e.target; if (!el || !el.classList || !el.classList.contains('gx-price')) return;
       var nv = parseInt(String(el.value).replace(/[^\d]/g, ''), 10); if (!(nv > 0)) return;
@@ -283,7 +295,7 @@
       hideBubble(); t.unread = false; CS.save(); ui.gxBooking = t.id;
       /* one click: the job goes to the partner and the result screen shows what went where (run-through 7 Dec, item 11) */
       if (window.ECOSW) window.ECOSW.hold = true;
-      try { V2.x.order({ cust: 'c7', site: 0, cname: c.contact, cphone: c.phone, svc: 'grab', qty: 1, sell: F.sell, sup: F.sup || null, mat: 'Soil and stones', day: F.day, time: '8 to 12', pay: 'account', send: 'email', note: 'Clean soil. From Holly\'s email.' }); } finally { if (window.ECOSW) window.ECOSW.hold = false; }
+      try { V2.x.order({ cust: 'c7', site: 0, cname: c.contact, cphone: c.phone, svc: 'grab', qty: 1, sell: F.sell, cost: F.cost, sup: F.sup || null, mat: 'Soil and stones', day: F.day, time: '8 to 12', pay: 'account', send: 'email', note: 'Clean soil. From Holly\'s email.' }); } finally { if (window.ECOSW) window.ECOSW.hold = false; }
       var sw = window.ECOSW; if (sw) sw.hold = true;
       try { A.ordPlace(); } finally { if (sw) sw.hold = false; }
     };
@@ -292,7 +304,10 @@
       var ids = {}; CS.S.jobs.forEach(function (j) { ids[j.id] = 1; });
       op.call(this, el);
       var t = ui.gxBooking ? CS.thread(ui.gxBooking) : null, nj = CS.S.jobs.filter(function (j) { return !ids[j.id] && j.cust === 'c7'; })[0];
-      if (t && nj) { t.gx = 3; t.gxJob = nj.id; t.done = true; t.unread = false; ui.gxBooking = null; CS.commit(); }
+      if (t && nj) { t.gx = 3; t.gxJob = nj.id; t.done = true; t.unread = false; ui.gxBooking = null;
+        /* the partner confirms by itself a short while later: their reply lands and the job turns confirmed (Jack, 8 Dec) */
+        var su = CS.sup(nj.sup); if (su && nj.status === 'booked') CS.schedule(8, { type: 'supReply', sup: su.id, job: nj.id, subject: su.pref === 'wa' ? null : 'Re: ' + nj.id + ' confirmed', text: 'Hi, all good for ' + CS.dayPhrase(nj.day).replace(/^on /, '') + ', 8 to 12, confirmed for ' + nj.id + '. Thanks, ' + su.contact });
+        CS.commit(); }
     };
     /* for the guided tour: make sure the reply has gone and she has answered, then show the bubble */
     window.ECOGX = { force: function () {

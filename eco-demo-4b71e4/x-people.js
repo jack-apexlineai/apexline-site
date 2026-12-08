@@ -250,7 +250,7 @@
     if (!id || !ok(id)) id = ok('c6') ? 'c6' : (cs[0] ? cs[0].id : '');
     return id;
   }
-  function portalUrl(id) { return 'portal.html?c=' + encodeURIComponent(id); }
+  function portalUrl(id) { return 'portal.html?c=' + encodeURIComponent(id) + (window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler' ? '&nm=1' : ''); }
   /* pick the customer: a search box with a drop-down, not a wall of buttons */
   function portalList(q) {
     var cs = (S().customers || []).slice(), cur = portalCust();

@@ -227,7 +227,7 @@
             '<div class="cprem"><span>' + ic('bell') + h(remTxt) + '</span>' + (d.exp != null ? '<label class="cpsel">Remind<select data-cprem="' + sid + '|' + d.k + '" aria-label="When to remind">' + [14, 30, 60, 90].map(function (x) { return '<option value="' + x + '"' + (x === rem ? ' selected' : '') + '>' + x + ' days before</option>'; }).join('') + '</select></label>' : '') + '</div>' +
             (t.ins ? (d.chk ? '<div class="cpchk ok">' + ic('circle-check') + '<span>Checked by <b>' + h(d.chk.by) + '</b>, ' + h(C.when(d.chk.at)) + '</span></div>' : '<div class="cpchk"><span>' + ic('eye') + '<b>New certificate, not looked at yet.</b> A person checks insurance, not the software.</span><button class="btn sm pri" data-act="cpChk" data-id="' + sid + '" data-k="' + d.k + '">' + ic('check') + 'I have checked it</button></div>') : '') +
             (d.k === 'wcl' ? (d.reg ? regBox(d.reg) : '') : '') +
-            '<div class="cpdacts">' + (st !== 'ok' ? '<button class="btn sm pri" data-act="cpChase" data-id="' + sid + '" data-k="' + d.k + '">' + ic('mail') + 'Chase for the new one</button>' : '') + '<button class="btn sm" data-act="cpRenew" data-id="' + sid + '" data-k="' + d.k + '">' + ic('download') + 'Upload the new one</button>' + (d.k === 'wcl' ? '<button class="btn sm" data-act="cpSupReg" data-id="' + sid + '">' + ic('shield-check') + 'Check the register' + (d.reg ? ' again' : '') + '</button>' : '') + '</div></div>';
+            '<div class="cpdacts">' + (st !== 'ok' || (d.exp != null && d.exp < 60) ? '<button class="btn sm pri" data-act="cpChase" data-id="' + sid + '" data-k="' + d.k + '">' + ic('mail') + 'Chase for the new one</button>' : '') + '<button class="btn sm" data-act="cpRenew" data-id="' + sid + '" data-k="' + d.k + '">' + ic('download') + 'Upload the new one</button>' + (d.k === 'wcl' ? '<button class="btn sm" data-act="cpSupReg" data-id="' + sid + '">' + ic('shield-check') + 'Check the register' + (d.reg ? ' again' : '') + '</button>' : '') + '</div></div>';
         }).join('');
       }).join('');
       var log = C.S().log.filter(function (x) { return x.sup === sid || (r.app && x.sup === r.app); }).slice(-8).reverse();
@@ -373,7 +373,8 @@
     }
     A.cpChase = function (el) {
       var su = chaseSend(el.dataset.id, el.dataset.k); commit();
-      toast('Chased ' + h(su.contact) + ' at ' + h(su.name) + ' by ' + (su.pref === 'email' ? 'email' : 'WhatsApp') + '. In their conversation and the audit trail.', 'mail'); redraw();
+      toast('Chased ' + h(su.contact) + ' at ' + h(su.name) + ' by ' + (su.pref === 'email' ? 'email' : 'WhatsApp') + ' for the new one. In their conversation and the audit trail.', 'mail'); redraw();
+      if (el.closest && el.closest('#hbk, .dbd') && !el.closest('.drawer[data-cp]')) el.outerHTML = '<span class="tag ok">' + ic('check') + 'Chased just now</span>';
     };
     A.cpChaseAll = function () {
       var L = allDocs().filter(function (x) { return (x.st === 'expired' || x.st === 'due' || x.st === 'missing') && !x.opt; }), done = {};
@@ -439,7 +440,7 @@
         var b = C.bookable(su.id), ds = allDocs().filter(function (x) { return x.su.id === su.id && !x.opt; });
         return '<div class="sec"><h3>Licences and insurance</h3><button class="btn sm" data-act="cpSup" data-id="' + su.id + '">' + ic('shield-check') + 'Compliance record</button></div>' +
           (b.ok ? '' : '<div class="note bad" style="margin-bottom:6px">' + ic('lock') + '<span><b>Cannot be booked.</b> ' + b.why.map(h).join('. ') + '.</span></div>') +
-          ds.map(function (x) { var soon = x.st === 'ok' && x.d && x.d.exp != null && x.d.exp < 60; return '<div class="rowline' + (soon ? ' hb-soon' : '') + '"><div class="bd"><b>' + h(x.t.n.replace(' for each tip site', '')) + '</b><small>' + (x.d ? h(what(x.d)) + ' · ' + dShort(x.d.exp) : 'Not on file') + '</small></div>' + (soon ? '<span class="tag amber">' + ic('calendar') + 'Runs out ' + (x.d.exp >= 25 && x.d.exp <= 45 ? 'in about a month' : 'in ' + Math.round(x.d.exp / 7) + ' weeks') + '</span>' : stTag(x.st)) + '</div>'; }).join('') +
+          ds.map(function (x) { var soon = (x.st === 'ok' || x.st === 'due') && x.d && x.d.exp != null && x.d.exp > 0 && x.d.exp < 60; return '<div class="rowline' + (soon ? ' hb-soon' : '') + '"><div class="bd"><b>' + h(x.t.n.replace(' for each tip site', '')) + '</b><small>' + (x.d ? h(what(x.d)) + ' · ' + dShort(x.d.exp) : 'Not on file') + '</small></div>' + (soon ? '<span class="tag ' + (x.st === 'due' ? 'bad' : 'amber') + '">' + ic('calendar') + 'Runs out ' + (x.d.exp >= 25 && x.d.exp <= 45 ? 'in about a month' : 'in ' + Math.round(x.d.exp / 7) + ' weeks') + '</span>' : stTag(x.st)) + (soon || x.st === 'due' || x.st === 'expired' ? '<button class="btn sm pri" data-act="cpChase" data-id="' + su.id + '" data-k="' + x.t.k + '">' + ic('mail') + 'Chase for the new one</button>' : '') + '</div>'; }).join('') +
           '<div class="rowline"><div class="bd"><b>Credit terms they give you</b><small>Pay on ' + h(C.terms(su.id)) + '</small></div></div>';
       },
       heldNote: function (held, short) {

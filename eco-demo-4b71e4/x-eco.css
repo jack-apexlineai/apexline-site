@@ -742,3 +742,11 @@ small.xro{display:block;margin-top:3px;font-size:11px;font-weight:600;color:var(
 .wc-site{display:flex!important;align-items:center;gap:4px;font-size:11.5px;color:var(--mute,#6B6580)}.wc-site .ic{width:12px;height:12px}
 .hb-soon{background:rgba(245,158,11,.08);border-radius:8px}
 .dc-pg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}@media (max-width:1000px){.dc-pg{grid-template-columns:1fr}}
+.pipe.ty5{grid-template-columns:repeat(5,minmax(170px,1fr))}
+.pipe.ty5 .bcol[data-stage="won"]{border-style:dashed}
+.pipe.ty5 .lcb{flex-wrap:wrap}
+.pipe.ty5 .lcb .btn{flex:1 1 auto}
+.pipe.ty5 .lcb [data-act="dealConvert"]{flex-basis:100%}
+.qo-money .qo-u{margin-left:4px;color:var(--mut,#6B6488);font-weight:700}
+.qo-ro3{margin-top:0}
+@media (max-width:640px){.fin-c.fin-wide .fin-row{flex-wrap:wrap}.fin-c.fin-wide .fin-row>span:first-child{flex:1 1 100%}.fin-c.fin-wide .fin-row .btn{flex:1 1 auto;justify-content:center}}

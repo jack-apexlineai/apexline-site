@@ -139,7 +139,7 @@
     function isOrder(x) { return !x.done && needsYou(x) && /^(book|quote|exchange|collect|hold)$/.test(KIND[x.id] || ''); }
     function isUnread(x) { return x.unread && !x.done; }
     function inTab(k, x) { return k === 'all' || (k === 'needs' ? needsYou(x) : k === 'unread' ? isUnread(x) : k === 'orders' ? isOrder(x) : k === 'open' ? !x.done : k === 'done' ? !!x.done : x.party.type === k); }
-    var tabs = [['all', 'All'], ['unread', 'Unread'], ['needs', 'Needs you'], ['orders', 'Orders'], ['lead', 'New leads'], ['supplier', 'Suppliers'], ['open', 'Not closed']].map(function (x) { return [x[0], x[1], all.filter(function (y) { return inTab(x[0], y); }).length]; });
+    var tabs = [['all', 'All'], ['unread', 'Unread'], ['needs', 'Needs you'], ['orders', 'Orders'], ['lead', 'New leads'], ['customer', 'Customers'], ['supplier', 'Suppliers'], ['open', 'Not closed']].map(function (x) { return [x[0], x[1], all.filter(function (y) { return inTab(x[0], y); }).length]; });
     var list = all.filter(function (x) { return inTab(ui.tab, x); });
     if (ui.sel && !CS.thread(ui.sel)) ui.sel = null;
     var t = ui.sel ? CS.thread(ui.sel) : null;
@@ -161,7 +161,7 @@
     }).join('');
     ui.newIds = {};
     return '<div class="inbox' + (ui.open && t ? ' open' : '') + (showAsst ? '' : ' noasst') + '">' +
-      '<div class="col list"><div class="ilist-hd"><div class="tabs">' + tabs.map(function (x) { return '<button data-act="tab" data-v="' + x[0] + '" class="' + (ui.tab === x[0] ? 'on' : '') + '">' + x[1] + ' <span class="n' + (x[0] === 'unread' && x[2] ? ' red' : '') + '">' + x[2] + '</span></button>'; }).join('') + '</div></div>' +
+      '<div class="col list"><div class="ilist-hd"><div class="tabs">' + tabs.map(function (x) { return '<button data-act="tab" data-v="' + x[0] + '" class="' + (ui.tab === x[0] ? 'on' : '') + '">' + x[1] + ' <span class="n' + (x[0] === 'unread' && x[2] ? ' red' : '') + '">' + x[2] + '</span></button>'; }).join('') + '<button data-act="tcOpen" class="ib-team">' + ic('users') + 'Team</button></div></div>' +
       '<div class="ilist" data-keep="ilist">' + (items || '<div class="empty">' + ic('circle-check') + 'Nothing here. Inbox zero.</div>') + '</div></div>' +
       '<div class="col mid">' + (t ? threadHTML(t) : '<div class="blank" id="inboxBlank"><img class="lg-l" src="brand/eco-logo.svg" alt="Eco-Cycle Waste Management"><img class="lg-d" src="brand/eco-logo-inverted.svg" alt=""><b>Your inbox</b><small>WhatsApp, email and the website, all in one place. Pick a conversation on the left.</small><small class="k">Press <kbd>Esc</kbd> any time to come back here.</small></div>') + '</div>' +
       (showAsst ? '<div class="col asst asst-col' + (ui.skMore && ui.skMore[t.id] ? ' sk-open' : '') + '" data-keep="asst">' + asstHTML(t) + '</div>' : '') + '</div>';
@@ -328,7 +328,7 @@
       qs.map(function (q) { var who = q.cust ? CS.cust(q.cust).name : CS.lead(q.lead).company; var m = q.sell - q.cost;
         var stc = { draft: '', sent: 'amber', won: 'ok', lost: 'bad' }[q.status];
         return '<tr class="click" data-act="openQuote" data-id="' + q.id + '"><td><b>' + q.id + '</b><small>' + CS.fmtDay(q.day) + '</small></td><td><b>' + h(who) + '</b><small>' + h(q.desc) + '</small></td><td class="r num">' + money(q.sell) + '</td><td class="r num hide-sm">' + money(q.cost) + '</td><td class="r"><span class="marg">' + money(m) + '<small>' + CS.pct(m, q.sell) + '%</small></span></td><td><span class="tag ' + stc + '">' + q.status.replace(/^./, function (x) { return x.toUpperCase(); }) + '</span>' + (q.status === 'lost' && q.lostWhy ? '<small>' + h(q.lostWhy) + '</small>' : (q.repriced ? '<small>Repriced</small>' : q.phone ? '<small>Given on the phone</small>' : '')) + '</td><td class="xq-age">' + qAge(q) + '</td><td class="hide-sm xq-next">' + qNext(q) + '</td><td class="hide-md">' + CS.ownName(q.owner) + '</td>' +
-          '<td class="r xq-act">' + (q.status === 'sent' || q.status === 'draft' ? '<button class="btn sm pri" data-act="qoFromQuote" data-id="' + q.id + '">' + ic('truck') + '<span class="hide-sm">Place order</span></button> ' : '') + (q.status === 'sent' ? '<button class="btn sm" data-act="chaseQuote" data-id="' + q.id + '">' + ic('bell') + '<span class="hide-sm">Chase</span></button>' : q.status === 'draft' ? '<button class="btn sm" data-act="sendQuote" data-id="' + q.id + '">' + ic('send') + '<span class="hide-sm">Send</span></button>' : '') + '</td></tr>'; }).join('') +
+          '<td class="r xq-act">' + (q.status === 'sent' || q.status === 'draft' ? '<button class="btn sm pri" data-act="qoFromQuote" data-id="' + q.id + '">' + ic('truck') + '<span class="hide-sm">Place order</span></button> ' : '') + (q.status === 'sent' ? '<button class="btn sm" data-act="chaseQuote" data-id="' + q.id + '">' + ic('bell') + '<span class="hide-sm">Chase quote</span></button>' : q.status === 'draft' ? '<button class="btn sm" data-act="sendQuote" data-id="' + q.id + '">' + ic('send') + '<span class="hide-sm">Send</span></button>' : '') + '</td></tr>'; }).join('') +
       '</tbody></table></div></div>';
   };
 

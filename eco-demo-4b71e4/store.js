@@ -140,12 +140,14 @@
   CS.quote = function (id) { return CS.S.quotes.filter(function (c) { return c.id === id; })[0]; };
   CS.thread = function (id) { return CS.S.threads.filter(function (c) { return c.id === id; })[0]; };
   CS.svc = function (k) { return CS.S.services[k] || { name: k, short: k, icon: 'truck' }; };
+  /* a first name to greet them by; a new number has none yet, so it is Hi there (Jack, 8 Dec: not Hi New) */
+  function firstOf(n) { n = String(n || '').trim(); return !n || /^new (contact|number)$/i.test(n) ? 'there' : n.split(' ')[0]; }
   CS.party = function (p) {
     if (!p) return { name: 'Unknown', sub: '', first: 'there' };
     if (p.type === 'customer') { var c = CS.cust(p.id); return { name: c.contact, sub: c.name, first: c.first, kind: 'Customer', obj: c, phone: c.phone, email: c.email }; }
     if (p.type === 'supplier') { var s = CS.sup(p.id); return { name: s.name, sub: s.contact + ', ' + s.base, first: s.contact, kind: 'Supplier', obj: s, phone: s.phone }; }
-    if (p.type === 'lead') { var l = CS.lead(p.id); return { name: l.contact, sub: l.company, first: l.contact.split(' ')[0], kind: 'New lead', obj: l }; }
-    return { name: p.contact || 'New number', sub: p.company || '', first: (p.contact || 'there').split(' ')[0], kind: 'New contact' };
+    if (p.type === 'lead') { var l = CS.lead(p.id); return { name: l.contact, sub: l.company, first: firstOf(l.contact), kind: 'New lead', obj: l }; }
+    return { name: p.contact || 'New number', sub: p.company || '', first: firstOf(p.contact), kind: 'New contact' };
   };
   CS.jobSite = function (j) { var c = CS.cust(j.cust); var s = c && j.site != null && c.sites[j.site]; return s || { name: j.siteName || j.pc || 'Site', pc: j.pc || '' }; };
   CS.jobDesc = function (j) {
