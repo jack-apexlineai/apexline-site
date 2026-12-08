@@ -157,19 +157,33 @@
      tacho paper... and the coolant he topped up"): every defect, rectified or not, and every advisory with a note, in the
      technician's own words, with any time typed in the note ("Replaced Aiden 0.25", "15 mins", "0.5h"). Each goes on the
      invoice as its own line under the inspection: charged on time when it has time, else at 0 so it still shows. */
+  /* review 8 Dec: only what is clearly time. A unit (1.5h, 2 hrs, 15 mins, never "h/lamp"); a decimal in brackets, "(.25)",
+     "(0.25)" or "(.25" ending a line, each one counted; or one decimal ending a line, after or before a name ("Replaced Aiden
+     0.25", "Topped up 0.25 Aiden", "seat belt 1.5"). Never a measurement (3.5 mm, 8.5 bar, 1.5 litres, 4.50 each), a date
+     (8.12.26) or a time of day (booked in 7.30). At most 8 hours on one line. */
   WS.noteHours = function (s) {
-    s = String(s || ''); var m = /(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\b/i.exec(s);
-    if (m && +m[1] > 0 && +m[1] <= 12) return r2(+m[1]);
-    m = /(\d+)\s*(?:min|mins|minutes)\b/i.exec(s); if (m && +m[1] > 0 && +m[1] <= 600) return r2(+m[1] / 60);
-    var re = /(?:^|[\s(])(\d?\.\d{1,2})(?=[\s).,;]|$)/g, t = 0; while ((m = re.exec(s))) if (+m[1] > 0 && +m[1] <= 12) t += +m[1];   // "(.25)" twice is 0.5
-    return t > 0 && t <= 12 ? r2(t) : 0;
+    s = String(s || '');
+    var ok = function (h) { return h > 0 && h <= 8 ? r2(h) : 0; }, m, t = 0, re;
+    m = /(?:^|[^\d.\w])(\d{1,2}(?:\.\d{1,2})?|\.\d{1,2})\s*(?:h|hr|hrs|hour|hours)(?![\w\/])/i.exec(s); if (m) return ok(+m[1]);
+    m = /(?:^|[^\d.\w])(\d{1,3})\s*(?:min|mins|minute|minutes)(?![\w\/])/i.exec(s); if (m) return ok(+m[1] / 60);
+    re = /\((\d?\.\d{1,2})\s*(?:\)|$)/gm; while ((m = re.exec(s))) t += +m[1];
+    if (t) return ok(t);
+    s.split(/\n/).forEach(function (ln) {
+      if (t) return;
+      var x = /(?:^|[^\d.\w:@\/-])(\d?\.\d{1,2})(?:\s+[A-Z][a-z]+)?[\s.]*$/.exec(ln);
+      var pre = ln.slice(0, x ? x.index + 1 : 0);
+      if (x && !/(?:\b(?:in|at|by|from|until|till|for|on|before|after)|@)\s*$/i.test(pre) &&
+        !/(?:tread|tyres?|tires?|depth|pressure|lining|pads?|discs?|thickness|reading|volt\w*|temp\w*|torque|play|wear|size|ratio|level|mm)\W*\w*\W*$/i.test(pre)) t = +x[1];   // "Tread 3.5" is a reading
+    });
+    return ok(t);
   };
   var PART_RE = /replac|top(?:ped)?\s*up|topped|fitted|renew|refill|changed|new\s/i;
   function cleanFix(f) { return realFix(String(f || '').replace(/^\s*rectified \(on the sheet\)\s*/i, '')); }
   WS.sheetLines = function (j) {
     var out = [], sdT = {};
     (j.tasks || []).forEach(function (t) { if (t && t.sd) { var k = String(t.item || '').toLowerCase(); (sdT[k] = sdT[k] || []).push(t); } });   // a sheet defect that is a task too: one line
-    var sheets = (j.motSteps || []).map(function (x) { return x && x.inspection; }).concat([j.inspection]).filter(function (i) { return i && i.sections; });
+    var sheets = (j.motSteps || []).map(function (x) { return x && x.inspection; }).concat([j.inspection]).filter(function (i, n, a) { return i && i.sections && a.indexOf(i) === n; });
+    var usedT = {}, seenD = {};   // review 8 Dec: the same defect on an MOT step and the job's sheet is one line, its clocked time once
     sheets.forEach(function (sh, n) {
       sh.sections.forEach(function (sc, si) {
         (sc.items || []).forEach(function (it, ii) {
@@ -177,13 +191,17 @@
           if (it.state === 'D') {
             [it].concat(it.more || []).forEach(function (d, k) {
               var t = (sdT[String(it.name || '').toLowerCase()] || [])[k] || null, fix = cleanFix(d.fix) || (t ? cleanFix(t.fix) : ''), note = oneLine(d.note), done = !!(d.rectBy && d.rectAt) || !!(t && t.done);
+              var dk = String(it.name || '').toLowerCase() + '|' + note.toLowerCase();
+              if ((t && usedT[t.id]) || seenD[dk]) return;
+              if (t) usedT[t.id] = 1; seenD[dk] = 1;
               var clocked = t && WS.taskHours ? r2(WS.taskHours(j, t.id)) : 0;
               out.push({ key: t ? 'task:' + t.id : 'sheet:' + n + ':' + si + ':' + ii + ':' + k, task: t ? t.id : '', clocked: clocked, kind: 'D', item: it.name, note: note, fix: fix, done: done, by: d.rectBy || '',
                 hours: clocked > 0 ? clocked : WS.noteHours(fix) || WS.noteHours(note), part: PART_RE.test(fix + ' ' + note),
                 desc: it.name + (note ? ' (' + note + ')' : '') + (done ? ': ' + (fix || 'rectified') : ': defect found, not rectified') });
             });
           } else if (it.state === 'A' && oneLine(it.note)) {
-            var nt = oneLine(it.note);
+            var nt = oneLine(it.note), ak = 'a|' + String(it.name || '').toLowerCase() + '|' + nt.toLowerCase();
+            if (seenD[ak]) return; seenD[ak] = 1;
             out.push({ key: 'adv:' + n + ':' + si + ':' + ii, kind: 'A', item: it.name, note: nt, fix: '', done: PART_RE.test(nt) || WS.noteHours(nt) > 0, by: '',
               hours: WS.noteHours(nt), part: PART_RE.test(nt), desc: it.name + ' (advisory): ' + nt });
           }
@@ -323,10 +341,15 @@
     var noSvc = !sv.length, clocked = r2(WS.hoursBilled ? WS.hoursBilled(j, false) : WS.hoursOn(j, false));   // a finish early yes: at least the book time
     // a job with no service and nothing written up as a defect: the time clocked is the labour, as before
     /* the write-up's own line (notes) is not work: with nothing else, the clocked time is the labour and carries the write-up */
-    if (noSvc && !dl.some(function (d) { return d.on && d.key !== 'notes'; })) { dl = dl.filter(function (d) { return d.key !== 'notes'; }); dl.unshift({ key: 'clock', desc: WS.labourDesc(j), hours: clocked, on: true }); }
+    /* review 8 Dec: sheet lines are listed, not the work. With no service and no booked defect or job card work, the clocked
+       time is still billed: the Workshop labour line carries what is not already on a sheet line with its own time */
+    if (noSvc && !dl.some(function (d) { return d.on && d.key !== 'notes' && !d.keep; })) {
+      var onSheet = r2(dl.reduce(function (a, d) { return a + (d.keep && d.on ? +d.hours || 0 : 0); }, 0)), rest = r2(Math.max(0, clocked - onSheet));
+      if (rest > 0 || !dl.some(function (d) { return d.key !== 'notes'; })) dl = dl.filter(function (d) { return d.key !== 'notes'; }), dl.unshift({ key: 'clock', desc: WS.labourDesc(j), hours: rest, on: true, note: 'clocked on the job ' + WS.hrsDec(clocked) + 'h' + (onSheet ? ', less ' + WS.hrsDec(onSheet) + 'h on the sheet lines' : '') });
+    }
     // no service on the job and one defect with no hours: the time clocked on the job is the time on that defect
-    var onNoHrs = dl.filter(function (d) { return d.on && !d.hours && d.key !== 'notes'; });
-    if (noSvc && dl.filter(function (d) { return d.on && d.key !== 'notes'; }).length === 1 && onNoHrs.length === 1 && clocked > 0) onNoHrs[0].hours = clocked;
+    var onNoHrs = dl.filter(function (d) { return d.on && !d.hours && d.key !== 'notes' && !d.keep; });
+    if (noSvc && dl.filter(function (d) { return d.on && d.key !== 'notes' && !d.keep; }).length === 1 && onNoHrs.length === 1 && clocked > 0) onNoHrs[0].hours = clocked;
     var me0 = WS.me && WS.me() ? (WS.me().first + ' ' + WS.me().last) : '';
     var opts = prices().filter(function (p) { return p.price != null && !/labour rates/i.test(p.section); })
       .map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.section + ': ' + p.name) + '</option>'; }).join('');

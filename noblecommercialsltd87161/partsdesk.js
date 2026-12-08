@@ -369,7 +369,9 @@
     var old = inv.labourLines || [], nl = q.billed ? q.labourLines : null;
     if (nl) nl = old.length === nl.length ? nl.map(function (l, k) { return old[k] && old[k].desc ? Object.assign({}, l, { desc: old[k].desc }) : l; }) : (WS.writeUpLabour ? WS.writeUpLabour(j, nl) : nl);
     inv.labourLines = nl;
-    inv.priceLines = (q.billed ? q.priceLines : (j.priceLines || []).concat((inv.priceLines || []).filter(function (l) { return l && l.note; }))).map(function (l) { var c = WS.xeroCodeFor ? WS.xeroCodeFor(l) : ''; return c ? Object.assign({}, l, { xeroCode: c }) : Object.assign({}, l); });
+    var pl = q.billed ? q.priceLines : (j.priceLines || []), have = pl.map(function (l) { return String(l.name || ''); });   // review 8 Dec: the 0 lines the invoice was raised with stay
+    pl = pl.concat((inv.priceLines || []).filter(function (l) { return l && l.note && have.indexOf(String(l.name || '')) < 0; }));
+    inv.priceLines = pl.map(function (l) { var c = WS.xeroCodeFor ? WS.xeroCodeFor(l) : ''; return c ? Object.assign({}, l, { xeroCode: c }) : Object.assign({}, l); });
     inv.fixedNet = q.fixedNet || 0;
   }
   O.returnPart = function (j, i) {
