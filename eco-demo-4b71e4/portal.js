@@ -1,6 +1,8 @@
 /* Eco-Cycle customer portal: what a customer sees. A dashboard, book a job, their orders and their paperwork.
    Every request lands in the Eco-Cycle inbox for a person to approve. Sample data only, nothing is really sent. */
 (function () {
+  /* inside the office, the order history is the office's own, so every order number belongs to one customer only (Master Chat, 8 Dec) */
+  try { if (window.parent && window.parent !== window && window.parent.ECOV3 && window.parent.ECOV3.all) window.ECOV3 = window.parent.ECOV3; } catch (e) {}
   var CS = window.CS, h = CS.esc, money = CS.money, ic = window.ic;
   var params = new URLSearchParams(location.search);
   var embed = !!params.get('embed');
