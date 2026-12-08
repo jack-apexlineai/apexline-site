@@ -262,12 +262,12 @@
   T.addTask = function (bid, gid, title) { var b = board(bid); return b ? addTask(b, gid, title) : null; };
   function removeTask(t) { var l = tasksAll(), i = l.indexOf(t); if (i >= 0) l.splice(i, 1); }
   /* a post in the thread: saved on its own, straight away */
-  function post(t, text) {
+  function post(t, text, quiet) {
     text = String(text || '').trim(); if (!text) return null;
     var b = board(t.boardId);
     var u = addUp(t, text.slice(0, 4000), 'msg', mentionsIn(text, b));
     var r = seenRec(true); r[t.id] = u.at;
-    WS.save();
+    if (!quiet) WS.save();
     return u;
   }
   T.post = function (id, text) { var t = task(id); return t ? post(t, text) : null; };
@@ -289,13 +289,14 @@
     return '<span class="tt-avs">' + (ids || []).slice(0, 8).map(function (id) { return '<span class="tt-av" title="' + esc(nameOf(id)) + '">' + esc(inits(id)) + '</span>'; }).join('') + '</span>';
   }
   function rowHtml(t, b) {
-    var st = sOf(t.status), pr = pOf(t.priority), nNew = news(t).length, nUp = ups(t).filter(function (u) { return u.kind === 'msg'; }).length;
+    var st = sOf(t.status), pr = pOf(t.priority), nNew = news(t).length, msgs = ups(t).filter(function (u) { return u.kind === 'msg'; }), nUp = msgs.length, last = msgs[nUp - 1];
     return '<div class="tt-row' + (t.status === 'done' ? ' done' : '') + (nNew ? ' unread' : '') + '" data-tt="' + esc(t.id) + '" style="--sc:' + st.c + '">' +
       '<button type="button" class="tt-grip" aria-label="Drag ' + esc(t.title) + ' to move it">' + GRIP + '</button>' +
-      '<button type="button" class="tt-title" data-tto="' + esc(t.id) + '"><span class="tt-tx">' + esc(t.title) + '</span>' +
+      '<div class="tt-tcell"><button type="button" class="tt-title" data-tto="' + esc(t.id) + '"><span class="tt-tx">' + esc(t.title) + '</span>' +
       (nNew ? '<span class="tt-new" title="New for you">' + nNew + ' new</span>' : '') +
       (t.link ? '<span class="tt-link">' + esc(linkLabel(t.link)) + '</span>' : '') +
-      (nUp ? '<span class="tt-ups" title="' + nUp + (nUp === 1 ? ' update' : ' updates') + '">' + BUBBLE + nUp + '</span>' : '') + '</button>' +
+      (last ? '<span class="tt-last"><b>' + esc(last.by === myId() ? 'You' : firstOf(last.by) || 'Someone') + '</b> ' + esc(String(last.text).replace(/\s+/g, ' ').slice(0, 110)) + ' <span class="muted">' + esc(whenText(last.at)) + '</span></span>' : '') + '</button>' +
+      '<button type="button" class="tt-upb" data-ttup="' + esc(t.id) + '" title="Write an update or a note back">' + BUBBLE + (nUp ? nUp : '') + '<span class="tt-upl">' + (nUp ? '' : 'Update') + '</span></button></div>' +
       '<select class="tt-sel tt-own" data-ttown="' + esc(t.id) + '" aria-label="Owner">' + ownerOpts(b, t.owner) + '</select>' +
       '<select class="tt-sel tt-pill" data-ttst="' + esc(t.id) + '" aria-label="Status" style="background:' + st.c + '">' + selOpts(STATUS, t.status) + '</select>' +
       '<select class="tt-sel tt-pill' + (pr.k ? '' : ' none') + '" data-ttpr="' + esc(t.id) + '" aria-label="Priority"' + (pr.c ? ' style="background:' + pr.c + '"' : '') + '>' + selOpts(PRIO, t.priority) + '</select>' +
@@ -367,7 +368,8 @@
     var q = $('ttQ');
     if (q) q.oninput = function () { O.tt.q = q.value; clearTimeout(O._ttQT); O._ttQT = setTimeout(function () { O.render(); var x = $('ttQ'); if (x) { x.focus(); try { x.setSelectionRange(x.value.length, x.value.length); } catch (e) { } } }, 250); };
     document.querySelectorAll('[data-tto]').forEach(function (x) { x.onclick = function () { T.open(x.dataset.tto); }; });
-    document.querySelectorAll('[data-ttst]').forEach(function (x) { x.onchange = function () { var t = task(x.dataset.ttst); if (t) setField(t, 'status', x.value); O.render(); }; });
+    document.querySelectorAll('[data-ttup]').forEach(function (x) { x.onclick = function () { T.open(x.dataset.ttup, { write: true }); }; });
+    document.querySelectorAll('[data-ttst]').forEach(function (x) { x.onchange = function () { var t = task(x.dataset.ttst); if (!t) return; var was = t.status; setField(t, 'status', x.value); O.render(); if (x.value === 'done' && was !== 'done') doneNote(t); }; });
     document.querySelectorAll('[data-ttpr]').forEach(function (x) { x.onchange = function () { var t = task(x.dataset.ttpr); if (t) setField(t, 'priority', x.value); O.render(); }; });
     document.querySelectorAll('[data-ttown]').forEach(function (x) { x.onchange = function () { var t = task(x.dataset.ttown); if (t) setField(t, 'owner', x.value); O.render(); }; });
     document.querySelectorAll('[data-ttgt]').forEach(function (x) { x.onclick = function () { var g = x.dataset.ttgt; if (O.tt.shut[g]) delete O.tt.shut[g]; else O.tt.shut[g] = 1; keepPref(); O.render(); }; });
@@ -475,7 +477,7 @@
   /* ---------------------------------------------------------------- one task */
   var openId = '', linkPick = null;
   function modalOpen() { return !!document.querySelector('.tt-modal') && openId; }
-  T.open = function (id) {
+  T.open = function (id, opt) {
     var t = task(id);
     if (!t || !board(t.boardId)) { WS.toast('That task is not on a board you are on.', 'bad'); return; }
     if (O.screen !== 'teamtasks') { O.tt.board = t.boardId; keepPref(); O.go('teamtasks'); }
@@ -496,12 +498,13 @@
       '<input class="in" id="ttmLinkQ" placeholder="Type a job number, reg or customer name" autocomplete="off"><div class="tt-lres" id="ttmLinkR"></div></div>' +
       '<label class="f"><span class="lb">Notes</span><textarea class="in" id="ttmNotes" rows="3" maxlength="4000">' + esc(t.notes || '') + '</textarea></label>' +
       '<div class="hint">Added by ' + esc(nameOf(t.createdBy) || 'someone') + ' ' + esc(whenText(t.createdAt)) + (t.changedAt ? '. Last changed by ' + esc(nameOf(t.changedBy) || 'someone') + ' ' + esc(whenText(t.changedAt)) : '') + '.</div>' +
-      '</div><div class="tt-mthread"><div class="lb tt-thh">Updates</div><div class="tt-thread" id="ttmThread"></div>' +
-      '<div class="tt-compose"><textarea class="in" id="ttmMsg" rows="2" maxlength="4000" placeholder="Write an update. Type @ to name someone on the board."></textarea><div class="tt-atl" id="ttmAt"></div>' +
+      '</div><div class="tt-mthread"><div class="lb tt-thh">Updates and notes back</div><div class="tt-thread" id="ttmThread"></div>' +
+      '<div class="tt-compose"><label class="lb" for="ttmMsg">' + esc(writeLabel(t)) + '</label><textarea class="in" id="ttmMsg" rows="2" maxlength="4000" placeholder="Write an update or a note back. Everyone on the board sees it with your name and the time. Type @ to name someone."></textarea><div class="tt-atl" id="ttmAt"></div>' +
       '<button class="btn" id="ttmPost" type="button">Post update</button></div></div></div>';
     O.modal(t.title || 'Task', body, 'Save', function () { saveModal(t.id); }, 'wide tt-modal', '<button class="btn alt" id="ttmDel" style="margin-right:auto;color:var(--bad)">Delete task</button>');
     openId = t.id;
     paintLink(); paintThread(true);
+    if (opt && opt.write) setTimeout(function () { var m = $('ttmMsg'); if (m) { try { m.scrollIntoView({ block: 'center' }); } catch (e) { } m.focus(); } }, 60);
     if (markSeen(t)) paintBadge();
     var days = $('ttmDays');
     days.oninput = function () { var n = parseInt(days.value, 10); if (n >= 0 && n <= 365) $('ttmDue').value = WS.day(n); };
@@ -581,10 +584,13 @@
     var t = task(id); if (!t) { WS.toast('That task has been deleted.', 'bad'); O.closeModal(); O.render(); return; }
     var title = String($('ttmTitle').value || '').trim();
     if (!title) { WS.toast('Give the task a name.', 'bad'); $('ttmTitle').focus(); return; }
-    var n = 0, touched = function (el) { return el && O.touched(el); };
+    var n = 0, touched = function (el) { return el && O.touched(el); }, wasDone0 = t.status === 'done';
     if (touched($('ttmTitle')) && title !== t.title) { t.title = title.slice(0, 300); n++; }
     [['ttmOwner', 'owner'], ['ttmStatus', 'status'], ['ttmPrio', 'priority'], ['ttmDue', 'due']].forEach(function (x) { var el = $(x[0]); if (touched(el) && setField(t, x[1], el.value, true)) n++; });
-    if (touched($('ttmNotes')) && $('ttmNotes').value !== (t.notes || '')) { t.notes = $('ttmNotes').value.slice(0, 4000); n++; }
+    if (touched($('ttmNotes')) && $('ttmNotes').value !== (t.notes || '')) { t.notes = $('ttmNotes').value.slice(0, 4000); addUp(t, 'changed the notes', 'sys'); n++; }
+    /* an update typed but not posted: Save posts it, so a note back is never lost to the wrong button (8 Dec ask) */
+    var left = $('ttmMsg'), leftTx = left ? String(left.value || '').trim() : '';
+    if (leftTx) { post(t, leftTx, true); left.value = ''; n++; }
     if (linkTouched) { t.link = linkPick || null; if (!t.link) delete t.link; n++; }
     var g = $('ttmGroup');
     if (touched(g) && g.value !== t.groupId) { t.groupId = g.value; t.order = nextOrder(t.boardId, g.value); var gg = groupsOf(board(t.boardId)).filter(function (x) { return x.id === g.value; })[0]; addUp(t, 'moved it to ' + (gg ? gg.name : 'another sub heading'), 'sys'); n++; }
@@ -602,9 +608,27 @@
     }
     if (n) { t.changedBy = myId(); t.changedAt = stamp(); }
     O.closeModal(); openId = ''; linkTouched = false;
-    if (n) { WS.save(); WS.toast('Saved.', 'ok'); } else WS.toast('Nothing changed.', '');
+    if (n) { WS.save(); WS.toast(leftTx ? 'Saved, with your update.' : 'Saved.', 'ok'); } else WS.toast('Nothing changed.', '');
     O.render();
+    if (!wasDone0 && t.status === 'done' && !leftTx) doneNote(t);
   }
+  /* who the note goes back to: whoever set the task, when that is someone else */
+  function setter(t) { return t && t.createdBy && t.createdBy !== myId() && user(t.createdBy) ? t.createdBy : ''; }
+  function writeLabel(t) { var s = setter(t); return s ? 'Write an update or a note back to ' + firstOf(s) : 'Write an update'; }
+  /* ticked done on a task someone else set: a box to write them a note back, never in the way (Skip closes it) */
+  function doneNote(t) {
+    var s = setter(t); if (!s || !canUse()) return;
+    O.modal('Done. A note back to ' + firstOf(s) + '?', '<div class="hint" style="margin-bottom:8px">' + esc(t.title) + '</div>' +
+      '<textarea class="in" id="ttDoneMsg" rows="3" maxlength="4000" placeholder="For example what you did, who you spoke to, anything ' + esc(firstOf(s)) + ' needs to know. Leave it empty to skip."></textarea>',
+      'Post note', function () {
+        var m = $('ttDoneMsg'), tx = m ? String(m.value || '').trim() : '', cur = task(t.id);
+        if (!tx) { O.closeModal(); return; }
+        if (!cur) { WS.toast('That task has been deleted.', 'bad'); O.closeModal(); return; }
+        post(cur, tx); O.closeModal(); O.render(); WS.toast('Note sent back to ' + firstOf(s) + '.', 'ok');
+      }, 'tt-done');
+    setTimeout(function () { var m = $('ttDoneMsg'); if (m) m.focus(); }, 40);
+  }
+  T.doneNote = function (id) { var t = task(id); if (t) doneNote(t); };
 
   /* ---------------------------------------------------------------- news arriving: redraw, badge, a small note */
   var pinged = null;
@@ -1019,6 +1043,10 @@
     '.tt-title:focus-visible,.tt-due:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}' +
     '.tt-tx{overflow-wrap:anywhere}.tt-link{font-size:11px;font-weight:700;background:var(--brand-l);color:var(--brand-ink);border-radius:6px;padding:1px 6px}' +
     '.tt-ups{display:inline-flex;gap:3px;align-items:center;font-size:12px;color:var(--muted);font-weight:600}' +
+    '.tt-tcell{display:flex;gap:6px;align-items:center;min-width:0}.tt-tcell .tt-title{flex:1 1 auto}' +
+    '.tt-last{flex:1 1 100%;font-size:12.5px;font-weight:500;color:var(--muted);overflow-wrap:anywhere}.tt-last b{color:var(--ink);font-weight:650}' +
+    '.tt-upb{flex:0 0 auto;display:inline-flex;gap:4px;align-items:center;border:1px solid var(--line);background:var(--card);color:var(--brand-ink);border-radius:8px;padding:5px 8px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}' +
+    '.tt-upb:hover{border-color:var(--brand-m)}.tt-upb:focus-visible{outline:2px solid var(--brand);outline-offset:2px}' +
     '.tt-sel{border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:6px 6px;width:100%;min-width:0;cursor:pointer}' +
     '.tt-pill{color:#fff;border-color:transparent;font-weight:700;text-align:center;text-align-last:center}.tt-pill.none{background:var(--card);color:var(--muted);border-color:var(--line);font-weight:600}' +
     '.tt-pill option{background:var(--card);color:var(--ink)}' +
@@ -1048,7 +1076,7 @@
     '.tt-cmap{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}.tt-cm{display:grid;gap:3px;font-size:12.5px;color:var(--muted)}.tt-cm .in{padding:7px 9px;font-size:13.5px}' +
     '@media(max-width:860px){.tt-mgrid{grid-template-columns:1fr}.tt-thread{max-height:300px}}' +
     '@media(max-width:760px){.tt-hrow{display:none}.tt-row{grid-template-columns:24px 1fr 1fr;grid-template-areas:"g t t" "g o o" "g s p" "g d d"}' +
-    '.tt-row .tt-grip{grid-area:g}.tt-row .tt-title{grid-area:t}.tt-row .tt-own{grid-area:o}.tt-row [data-ttst]{grid-area:s}.tt-row [data-ttpr]{grid-area:p}.tt-row .tt-due{grid-area:d;text-align:left}' +
+    '.tt-row .tt-grip{grid-area:g}.tt-row .tt-tcell{grid-area:t}.tt-row .tt-own{grid-area:o}.tt-row [data-ttst]{grid-area:s}.tt-row [data-ttpr]{grid-area:p}.tt-row .tt-due{grid-area:d;text-align:left}' +
     '.tt-two{grid-template-columns:1fr}.tt-q{min-width:0}}' +
     '@media print{.tt-ping{display:none}}';
   document.head.appendChild(css);
