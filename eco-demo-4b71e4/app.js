@@ -425,7 +425,8 @@
   };
 
   V.paperwork = function () {
-    var wj = S.jobs.filter(function (j) { return j.wtn; });
+    var wj = S.jobs.filter(function (j) { return j.wtn; }), seenW = {}; wj.forEach(function (j) { seenW[j.id] = 1; });
+    try { if (window.ECODCW) window.ECODCW().forEach(function (j) { if (!seenW[j.id]) wj.push(j); }); } catch (e) {}
     var rec = wj.filter(function (j) { return j.wtn === 'received'; }).length, miss = wj.filter(function (j) { return j.wtn === 'missing' || j.wtn === 'chased'; }).length;
     var lic = S.suppliers.filter(function (s) { return s.licExp != null; }), soon = lic.filter(function (s) { return s.licExp < 60; });
     return '<div class="grid g4 kpis" style="margin-bottom:16px">' +
@@ -434,8 +435,8 @@
       '<div class="card kpi"><small>' + ic('shield-check') + 'Carrier licences</small><b>' + lic.length + '</b><span class="d">' + soon.length + ' renewing soon</span></div>' +
       '<div class="card kpi"><small>' + ic('calendar') + 'Digital waste tracking</small><b style="font-size:20px">Ready</b><span class="d">brokers in from Oct 2027</span></div></div>' +
       '<div class="grid g64"><div class="card"><div class="hd"><h2>' + ic('certificate') + 'Waste transfer notes</h2><button class="btn sm pri" data-act="auditPack">' + ic('download') + 'Audit pack</button></div><div class="tw"><table class="t"><thead><tr><th>Job</th><th>Customer and site</th><th class="hide-md">Carrier</th><th class="hide-sm">Waste</th><th>WTN</th><th></th></tr></thead><tbody>' +
-      wj.slice().sort(function (a, b) { return a.day - b.day; }).map(function (j) { var c = CS.cust(j.cust), s = CS.jobSite(j), su = CS.sup(j.sup), sv = CS.svc(j.svc);
-        return '<tr><td><a class="link" data-act="openJob" data-id="' + j.id + '">' + j.id + '</a><small>' + CS.fmtDay(j.day) + '</small></td><td><b>' + h(c.name) + '</b><small>' + h(s.name) + ', ' + h(s.pc) + '</small></td><td class="hide-md">' + h(su.name) + '<small>' + h(su.cbdu) + '</small></td><td class="hide-sm">' + h(sv.waste || '') + '<small>EWC ' + h(sv.ewc || '') + '</small></td><td>' + wtnTag(j.wtn) + '</td>' +
+      wj.slice().sort(function (a, b) { var ma = a.wtn === 'missing' || a.wtn === 'chased' ? 0 : 1, mb = b.wtn === 'missing' || b.wtn === 'chased' ? 0 : 1; return ma - mb || a.day - b.day; }).map(function (j) { var c = CS.cust(j.cust) || {}, s = {}; try { s = CS.jobSite(j) || {}; } catch (e) {} if (!s.pc) s = (c.sites || [])[0] || {}; var su = CS.sup(j.sup) || {}, sv = CS.svc(j.svc) || {};
+        return '<tr><td><a class="link" data-act="' + (j.dc ? 'ordOpen' : 'openJob') + '" data-id="' + j.id + '">' + j.id + '</a><small>' + CS.fmtDay(j.day) + '</small></td><td><b>' + h(c.name) + '</b><small>' + h(s.name) + ', ' + h(s.pc) + '</small></td><td class="hide-md">' + h(su.name) + '<small>' + h(su.cbdu) + '</small></td><td class="hide-sm">' + h(sv.waste || '') + '<small>EWC ' + h(sv.ewc || '') + '</small></td><td>' + wtnTag(j.wtn) + '</td>' +
           '<td class="r">' + (j.wtn === 'received' ? '<button class="btn sm" data-act="viewWtn" data-id="' + j.id + '">' + ic('eye') + '<span class="hide-sm">View</span></button>' : (j.wtn === 'missing' || j.wtn === 'chased') ? '<button class="btn sm" data-act="chaseWtn" data-id="' + j.id + '">' + ic('bell') + '<span class="hide-sm">Chase</span></button>' : '') + '</td></tr>'; }).join('') +
       '</tbody></table></div></div>' +
       '<div class="grid" style="align-content:start"><div class="card"><div class="hd"><h2>' + ic('shield-check') + 'Supplier licences</h2><button class="btn sm" data-act="checkAll">' + ic('refresh') + 'Check the register</button></div><div class="bd" style="padding-top:2px;padding-bottom:2px">' +

@@ -83,8 +83,10 @@
         S.customers = cu.filter(function (c) { return mc.indexOf(c.id) >= 0; }); S.leads = le.filter(function (l) { return leadOwner(l) === 'tyler' || ml[l.id]; });
       }
       var f0 = S.threads, c0 = S.customers, l0 = S.leads, q0 = S.quotes;
+      CS.quotesAll = qu;
       try { out = fn.apply(self, args); }
       finally {
+        CS.quotesAll = null;
         if (S.threads !== th) { f0.forEach(function (t) { if (th.indexOf(t) < 0) th.push(t); }); S.threads = th; }
         if (S.customers !== cu) { c0.forEach(function (c) { if (cu.indexOf(c) < 0) cu.push(c); }); S.customers = cu; }
         if (S.leads !== le) { l0.forEach(function (l) { if (le.indexOf(l) < 0) le.push(l); }); S.leads = le; }

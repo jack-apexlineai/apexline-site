@@ -107,8 +107,8 @@
     var c = CS.cust(cid), js = jobs(), now = CS.dayDate(0);
     var on = js.filter(onSite), month = js.filter(function (j) { var d = CS.dayDate(j.day); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); });
     var unpaid = S.invoices.filter(function (i) { return i.cust === cid && i.status !== 'paid'; }), owed = unpaid.reduce(function (a, i) { return a + i.amount; }, 0);
-    var wtns = js.filter(function (j) { return j.wtn === 'received'; });
-    var toCome = js.filter(function (j) { return j.wtn && j.wtn !== 'received' && (onSite(j) || j.status === 'done'); });
+    var allJ = js.concat(pastJobs()), wtns = allJ.filter(wtnOn);
+    var toCome = allJ.filter(function (j) { return hasWaste(j) && !coming(j) && j.status !== 'cancelled' && (onSite(j) || j.status === 'done' || past(j)) && !wtnOn(j); });
     var r = gSum(gLoads(), gRange('all')), w = waitRows();
     var sites = c.sites.map(function (s, i) {
       var live = js.filter(function (j) { return j.site === i && j.status !== 'done'; }).sort(function (a, b) { return (onSite(b) ? 1 : 0) - (onSite(a) ? 1 : 0) || a.day - b.day; });
@@ -117,7 +117,7 @@
         (live.map(siteJob).join('') || '<div class="cp-none">Nothing on this site right now.</div>') +
         '<div class="ft"><button class="btn" data-act="book" data-site="' + i + '">' + ic('plus') + 'Book a job for this site</button></div></div>';
     }).join('');
-    var recent = js.slice().sort(byNew).slice(0, 4);
+    var recent = allJ.slice().sort(function (a, b) { return docRank(a) - docRank(b) || byNew(a, b); }).slice(0, 4);
     return '<div class="cp-hero"><div class="bd"><h1>Hello ' + h(c.first) + '</h1><p>' + h(c.name) + '. Your sites, orders and paperwork in one place.</p></div><button class="btn pri" data-act="book">' + ic('plus') + 'Book a job</button></div>' +
       (w ? '<div class="cp-sec">' + ic('clock') + 'Waiting for Eco-Cycle to confirm</div><div class="cp-card cp-wait">' + w + '</div>' : '') +
       '<div class="cp-stats">' +
@@ -355,7 +355,8 @@
     });
   }
   /* one card per order that has gone out: tap it for the invoice and the waste transfer note */
-  function docOrders() { return jobs().filter(function (j) { return !coming(j); }).sort(byNew); }
+  function docRank(j) { return coming(j) ? 3 : onSite(j) ? 2 : wtnOn(j) ? 0 : 1; }
+  function docOrders() { return jobs().concat(pastJobs()).filter(function (j) { return !coming(j); }).sort(function (a, b) { return docRank(a) - docRank(b) || byNew(a, b); }); }
   function invFor(j) { return S.invoices.filter(function (i) { return i.cust === cid && (i.jobs || []).indexOf(j.id) >= 0; })[0] || null; }
   function hasWaste(j) { return !!(CS.svc(j.svc) || {}).waste; }
   function mset() { var m = {}; try { var T = (window.parent && window.parent !== window && window.parent.ECOTEAM) || window.ECOTEAM; if (T && T.missingAll) T.missingAll().forEach(function (x) { m[x[0]] = 1; }); } catch (e) {} return m; }
