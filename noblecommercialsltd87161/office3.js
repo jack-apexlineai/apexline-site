@@ -125,7 +125,7 @@
       xeroExported: '', xeroId: '', paid: '', parts: q.billed ? q.parts : (j.parts || []).concat(q.workParts || []),
       labourLines: q.billed ? WS.writeUpLabour(j, q.labourLines) : null,   // passed at QC: one labour line per defect
       labourDesc: q.billed ? '' : WS.labourDesc(j),   // not passed at QC: Workshop labour, then what the technician wrote (4 Dec)
-      priceLines: (q.billed ? q.priceLines : (j.priceLines || [])).map(function (l) { var c = WS.xeroCodeFor ? WS.xeroCodeFor(l) : ''; return c ? Object.assign({}, l, { xeroCode: c }) : Object.assign({}, l); }),   // each price list line keeps its own Xero code
+      priceLines: (q.billed ? q.priceLines.concat(WS.qcMissed ? WS.qcMissed(j, q) : []) : (j.priceLines || []).concat(WS.sheetNoteLines ? WS.sheetNoteLines(j) : [])).map(function (l) { var c = WS.xeroCodeFor ? WS.xeroCodeFor(l) : ''; return c ? Object.assign({}, l, { xeroCode: c }) : Object.assign({}, l); }),   // each price list line keeps its own Xero code
       fixedNet: q.fixedNet || 0, orderNo: j.orderNo || ''
     };
     WS.state.invoices.push(inv);

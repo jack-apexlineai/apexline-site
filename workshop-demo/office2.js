@@ -53,7 +53,7 @@
         '<td class="num">' + WS.hhmm(mins / 60) + '</td></tr>';
     }).join('');
 
-    var body = (WS.techWriteUpHtml ? WS.techWriteUpHtml(j) : '') +   // what the technician did, first thing the office sees (8 Dec)
+    var body = (WS.sheetWorkHtml ? WS.sheetWorkHtml(j) : '') + (WS.techWriteUpHtml ? WS.techWriteUpHtml(j) : '') +   // what the technician did, first thing the office sees (8 Dec)
       '<div class="grid g2" style="margin-bottom:14px">' +
       '<div><div class="muted sm">Vehicle</div>' +
       '<div style="font-size:19px;font-weight:800">' + (v ? WS.fleetLead(v) : '') + esc(v ? v.reg : 'No vehicle') + (v ? WS.fleetTag(v) : '') +

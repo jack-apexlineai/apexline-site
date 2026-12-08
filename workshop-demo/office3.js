@@ -119,7 +119,7 @@
       hours: q.hours, rate: q.rate, labour: q.labour, partsNet: q.partsNet,
       discount: q.discount, net: q.net, vat: q.vat, total: q.total, cost: q.cost,
       xeroExported: '', xeroId: '', paid: '', parts: q.billed ? q.parts : (j.parts || []).concat(q.workParts || []), orderNo: j.orderNo || '',
-      labourLines: q.billed ? WS.writeUpLabour(j, q.labourLines) : null, labourDesc: q.billed ? '' : WS.labourDesc(j), priceLines: q.billed ? q.priceLines : [], fixedNet: q.fixedNet || 0   // passed at QC: itemised
+      labourLines: q.billed ? WS.writeUpLabour(j, q.labourLines) : null, labourDesc: q.billed ? '' : WS.labourDesc(j), priceLines: q.billed ? q.priceLines.concat(WS.qcMissed ? WS.qcMissed(j, q) : []) : (WS.sheetNoteLines ? WS.sheetNoteLines(j) : []), fixedNet: q.fixedNet || 0   // passed at QC: itemised
     };
     WS.state.invoices.push(inv);
     j.invoiceId = inv.id;
