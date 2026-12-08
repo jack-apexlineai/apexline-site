@@ -76,16 +76,39 @@
      is not a write up. Where there is none, the line stays as it was. */
   function oneLine(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
   function realFix(f) { f = oneLine(f); return f && !/^rectified \(on the sheet\)$/i.test(f) ? f : ''; }
-  WS.jobWriteUp = function (j) {
+  /* the technician's clock card notes for this job (Lily, 8 Dec: "I only know that through his clock card"): a status on this
+     job, or a note naming its reg on a day it was worked. Each with the first name and the date. */
+  function regKey(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  WS.clockNotes = function (j) {
+    var v = WS.vehicle(j.vehicleId) || {}, rk = regKey(v.reg), days = {}, out = [], seen = {};
+    if (j.date) days[j.date] = 1;
+    (j.clockOns || []).forEach(function (c) { if (c && c.start) days[String(c.start).slice(0, 10)] = 1; });
+    ((WS.state.settings || {}).fitters || []).forEach(function (f) {
+      (f.dayLog || []).forEach(function (e) {
+        (e && e.st || []).forEach(function (s) {
+          var n = oneLine(s && s.note), nk = regKey(n), k = n.toLowerCase();
+          if (!n || nk === rk || seen[k]) return;   // nothing written, or only the reg (Assisting)
+          if (!(s.job === j.id || s.aj === j.id || (rk.length >= 4 && nk.indexOf(rk) >= 0 && days[e.date]))) return;
+          seen[k] = 1;
+          out.push({ text: n, by: String(f.name || '').split(' ')[0], date: e.date, at: s.start || e.date });
+        });
+      });
+    });
+    return out.sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); });
+  };
+  function clockText(j) { return WS.clockNotes(j).map(function (c) { return c.by + ' ' + WS.dateShort(c.date) + ': ' + c.text; }); }
+  /* before: the rule as it was when invoices already raised were built (no clock card notes), so they never change */
+  WS.jobWriteUp = function (j, before) {
     var out = [], seen = {};
     function add(s) { s = oneLine(s).replace(/[.\s]+$/, ''); var k = s.toLowerCase(); if (s && !seen[k]) { seen[k] = 1; out.push(s); } }
     (j.tasks || []).forEach(function (t) { if (t.bd && realFix(t.fix)) add((t.desc || String(t.text || '').replace(/\s*\(\d+m\)\s*$/, '')) + ': ' + realFix(t.fix)); });
     (j.work || []).forEach(function (w) { var f = oneLine(w.fix); if (f) add([oneLine(w.concern), f].filter(Boolean).join(': ')); });
     add(j.fitterNotes);
+    if (!out.length && !before) { var c = clockText(j).join('. '); if (c) out.push(c.length > 300 ? c.slice(0, 297).replace(/\s+\S*$/, '') + '...' : c); }   // nothing written up: the clock card notes, kept short
     return out.join('. ').slice(0, 1500);
   };
   /* the one labour line on an invoice not passed at QC: Workshop labour, then the write up */
-  WS.labourDesc = function (j) { var w = j ? WS.jobWriteUp(j) : ''; return 'Workshop labour' + (w ? ': ' + w : ''); };
+  WS.labourDesc = function (j, before) { var w = j ? WS.jobWriteUp(j, before) : ''; return 'Workshop labour' + (w ? ': ' + w : ''); };
   /* passed at QC before the technician wrote it up (Lily, 8 Dec): a new invoice's bare Workshop labour line carries the write up
      now. Only when the invoice is raised: an invoice already raised keeps its own words. */
   WS.writeUpLabour = function (j, lines) {
@@ -94,22 +117,32 @@
   /* the Rectification the technician wrote on the iPad, with who and when: kept on the job from 8 Dec, before that the
      last Rectification updated on the job's history */
   WS.techWriteUp = function (j) {
-    var t = String((j && j.fitterNotes) || '').trim();
-    if (!t) return null;
-    var by = j.fitterNotesBy || '', at = j.fitterNotesAt || '';
-    if (!by && !at) (j.audit || []).forEach(function (a) { if (a && a.what === 'Rectification updated') { by = a.who || ''; at = a.at || ''; } });
-    return { text: t, by: by, at: at };
+    if (!j) return null;
+    var d = [], who = [], at = '';
+    (j.tasks || []).forEach(function (t) { if (t.bd && realFix(t.fix)) { d.push((t.desc || String(t.text || '').replace(/\s*\(\d+m\)\s*$/, '')) + ': ' + realFix(t.fix)); if (t.doneBy && who.indexOf(t.doneBy) < 0) who.push(t.doneBy); if (t.doneAt > at) at = t.doneAt; } });
+    (j.work || []).forEach(function (w) { var f = oneLine(w.fix); if (f) d.push([oneLine(w.concern), f].filter(Boolean).join(': ')); });
+    (j.defects || []).forEach(function (x) { var f = realFix(x.fix); if (f) { d.push((x.item || 'Defect') + ': ' + f); if (x.rectBy && who.indexOf(x.rectBy) < 0) who.push(x.rectBy); } });
+    if (d.length) return { text: d.join('\n'), by: who.join(', '), at: at, src: 'defects' };
+    var t = String(j.fitterNotes || '').trim();
+    if (t) {
+      var by = j.fitterNotesBy || '', at2 = j.fitterNotesAt || '';
+      if (!by && !at2) (j.audit || []).forEach(function (a) { if (a && a.what === 'Rectification updated') { by = a.who || ''; at2 = a.at || ''; } });
+      return { text: t, by: by, at: at2, src: 'notes' };
+    }
+    var c = clockText(j);
+    return c.length ? { text: c.join('\n'), by: '', at: '', src: 'clock' } : null;
   };
   /* big at the top of the job card and Pass QC; one clipped line in a list, the whole text on hover */
   WS.techWriteUpHtml = function (j, small) {
     var w = WS.techWriteUp(j);
     if (!w) return '';
     var who = [w.by, w.at ? WS.whenUK(w.at) : ''].filter(Boolean).join(', ');
-    if (small) return '<div class="muted sm techwu" title="' + esc(w.text) + '" style="max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Technician: ' + esc(oneLine(w.text)) + '</div>';
+    if (small) return '<div class="muted sm techwu" title="' + esc(w.text) + '" style="max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Technician: ' + esc(oneLine(w.text.replace(/\n/g, '. '))) + '</div>';
     return '<div class="card tight techwu" id="jTech" style="margin-bottom:14px;border-left:5px solid var(--ok)">' +
       '<h3 style="margin:0 0 6px;font-size:19px;font-weight:800">What the technician did</h3>' +
-      '<div id="jRect" style="white-space:pre-wrap;font-size:18px;font-weight:700;line-height:1.4;color:var(--ink)">' + esc(w.text) + '</div>' +
-      (who ? '<div class="muted sm" id="jRectBy" style="margin-top:6px">' + esc(who) + '</div>' : '') + '</div>';
+      '<div id="' + (w.src === 'notes' ? 'jRect' : 'jTechText') + '" style="white-space:pre-wrap;font-size:18px;font-weight:700;line-height:1.4;color:var(--ink)">' + esc(w.text) + '</div>' +
+      (who ? '<div class="muted sm" id="jRectBy" style="margin-top:6px">' + esc(who) + '</div>' : '') +
+      (w.src === 'clock' ? '<div class="muted sm" style="margin-top:6px">From the clock card: nothing written up on the job.</div>' : '') + '</div>';
   };
   /* each defect, with its hours: booked defects, work written up on the job card, and defects off the inspection sheet */
   WS.defectLines = function (j) {
@@ -125,7 +158,7 @@
     (j.work || []).forEach(function (w) { out.push({ key: 'work:' + w.id, desc: [w.concern, w.fix].filter(Boolean).join(': ') || 'Work on the job card', hours: parseFloat(w.labour) || 0, on: true, wu: !!oneLine(w.fix), note: w.extraWhy ? 'took longer: ' + w.extraWhy : '' }); });
     var sdOn = {}; (j.tasks || []).forEach(function (t) { if (t.sd) sdOn[String(t.item).toLowerCase()] = 1; });
     (j.defects || []).forEach(function (d, k) { if (sdOn[String(d.item).toLowerCase()]) return; var df = realFix(d.fix); out.push({ key: 'sheet:' + k, desc: df ? (d.item || 'Defect') + (d.note ? ' (' + oneLine(d.note) + ')' : '') + ': ' + df : (d.item || 'Defect') + (d.note ? ': ' + d.note : ''), hours: 0, on: !!(d.rectBy && d.rectAt), sheet: true, wu: !!df }); });
-    var rn = oneLine(j.fitterNotes).replace(/[.\s]+$/, ''), bare = out.filter(function (l) { return !l.wu && l.on; });   // a line that will be charged
+    var rn = (oneLine(j.fitterNotes) || clockText(j).join('. ').slice(0, 300)).replace(/[.\s]+$/, ''), bare = out.filter(function (l) { return !l.wu && l.on; });   // a line that will be charged
     if (rn && bare.length && !out.some(function (l) { return oneLine(l.desc).toLowerCase().indexOf(rn.toLowerCase()) >= 0; })) {
       var l0 = bare[0]; l0.desc = (l0.base || String(l0.desc).replace(/:\s*rectified \(on the sheet\)$/i, '')) + ': ' + rn; l0.wu = true;
     }

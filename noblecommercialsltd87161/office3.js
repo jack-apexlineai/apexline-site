@@ -222,7 +222,7 @@
       function row(desc, qty, unit, acc) { rows.push([o.name, o.email, i.no, v.reg, WS.dateUK(i.date), WS.dateUK(i.due), desc, qty, unit, acc, x.taxType, 'Vehicle', v.reg]); }
       /* one line per thing on the invoice, so Xero's total matches ours to the penny */
       if ((i.labourLines || []).length) i.labourLines.forEach(function (l) { row(l.desc + ', ' + WS.hrsDec(l.hours) + ' hours (decimal)', l.hours, l.rate, x.salesAccount); });
-      else if (i.labour) row((i.labourDesc || WS.labourDesc(WS.job(i.jobId))) + ', ' + WS.hrsDec(i.hours) + ' hours (decimal)' + (i.outHours ? ', includes ' + WS.hrsDec(i.outHours) + ' out of hours' : ''), 1, i.labour, x.salesAccount);
+      else if (i.labour) row((i.labourDesc || WS.labourDesc(WS.job(i.jobId), true)) + ', ' + WS.hrsDec(i.hours) + ' hours (decimal)' + (i.outHours ? ', includes ' + WS.hrsDec(i.outHours) + ' out of hours' : ''), 1, i.labour, x.salesAccount);
       (i.priceLines || []).forEach(function (l) { row(l.name, l.qty, l.price, l.xeroCode || (WS.xeroCodeFor && WS.xeroCodeFor(l)) || x.salesAccount); });
       if (i.discount) row('Contract discount', 1, -i.discount, x.salesAccount);
       (i.parts || []).forEach(function (p) {
@@ -273,7 +273,7 @@
         return '<tr><td>' + esc(l.desc) + '<div class="muted" style="font-size:11px">Labour, ' + WS.dur(l.hours) + '</div></td><td style="text-align:right">' + WS.hrsDec(l.hours) + '</td>' +
           '<td style="text-align:right">' + WS.money(l.rate) + '</td><td style="text-align:right">' + WS.money(l.amount) + '</td></tr>';
       }).join('') :
-      (i.hours && i.labour) || !(i.priceLines || []).length ? '<tr><td>' + esc(i.labourDesc || WS.labourDesc(j)) + '<div class="muted" style="font-size:11px">Labour, ' + WS.dur(i.hours) + '. Qty is in hours</div></td><td style="text-align:right">' + WS.hrsDec(i.hours) + '</td>' +
+      (i.hours && i.labour) || !(i.priceLines || []).length ? '<tr><td>' + esc(i.labourDesc || WS.labourDesc(j, true)) + '<div class="muted" style="font-size:11px">Labour, ' + WS.dur(i.hours) + '. Qty is in hours</div></td><td style="text-align:right">' + WS.hrsDec(i.hours) + '</td>' +
       '<td style="text-align:right">' + WS.money(i.rate) + '</td><td style="text-align:right">' + WS.money(i.labour) + '</td></tr>' : '') +
       (i.outHours ? '<tr><td colspan="4" class="muted" style="font-size:11px">Includes ' + WS.dur(i.outHours) + ' out of hours at ' + WS.money(i.outRate) + ' an hour</td></tr>' : '') +
       (i.priceLines || []).map(function (l) {
