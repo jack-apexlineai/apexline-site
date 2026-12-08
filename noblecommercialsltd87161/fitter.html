@@ -39,13 +39,14 @@
 <script src="store.js?v=49"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-/* live.js is fetched here, not with a plain tag, so a dropped request is tried again (4 more tries) and never leaves a blank page (5 Dec) */
+/* live.js is fetched here, not with a plain tag, so a dropped request is tried again (4 more tries) and never leaves a blank page (5 Dec);
+   the database library too when its tag did not load (8 Dec) */
 (function () {
   var SRC = 'live.js?v=35', WAITS = [400, 1000, 2000, 4000], KEY = 'noble:autoRetry', tries = 0;
   function start() { NB.start('fitter', ['forms.js?v=22', 'daystatus.js?v=16', 'makejob.js?v=4', 'regnear.js?v=1', 'holidays.js?v=2', 'breakdown.js?v=3', 'clockwatch.js?v=4', 'fitter.js?v=77', 'devices.js?v=4']); }
   function used() { try { return +sessionStorage.getItem(KEY) || 0; } catch (e) { return 0; } }
-  function fail() {
-    try { localStorage.setItem('noble:loadFail', JSON.stringify({ file: SRC, tries: tries + 1, at: new Date().toISOString(), online: navigator.onLine })); } catch (e) { }
+  function fail(f) {
+    try { localStorage.setItem('noble:loadFail', JSON.stringify({ file: f || SRC, tries: tries + 1, at: new Date().toISOString(), online: navigator.onLine })); } catch (e) { }
     var d = document.getElementById('nbLoading') || document.body.appendChild(document.createElement('div')), gone = false, t = null;
     d.id = 'nbLoading'; d.className = 'nb-loading';
     d.innerHTML = '<img src="brand/noble-badge.png" alt=""><div>Could not reach the workshop system. Check the signal and try again.</div><button class="btn" type="button">Try again</button>';
@@ -53,12 +54,24 @@
     d.querySelector('button').onclick = function () { again(false); };
     if (used() < 3) { t = setTimeout(function () { again(true); }, 15000); window.addEventListener('online', function () { setTimeout(function () { again(true); }, 1500); }); }
   }
-  (function load() {
+  /* the database library: when its plain tag above did not load (a dropped request, Gavin 8 Dec: the page stopped on
+     window.supabase), it is fetched again here the same way, 4 more tries, before live.js */
+  var LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js', ltries = 0;
+  function lib(go) {
+    if (window.supabase && window.supabase.createClient) return go();
+    var s = document.createElement('script'); s.src = LIB;
+    function again() { s.remove(); if (ltries < WAITS.length) setTimeout(function () { lib(go); }, WAITS[ltries++]); else fail(LIB); }
+    s.onload = function () { if (window.supabase && window.supabase.createClient) go(); else again(); };
+    s.onerror = again;
+    document.body.appendChild(s);
+  }
+  function load() {
     var s = document.createElement('script'); s.src = SRC;
     s.onload = function () { if (window.NB && NB.start) start(); else fail(); };
     s.onerror = function () { s.remove(); if (tries < WAITS.length) setTimeout(load, WAITS[tries++]); else fail(); };
     document.body.appendChild(s);
-  })();
+  }
+  lib(load);
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
 </script>
