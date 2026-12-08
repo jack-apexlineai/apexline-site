@@ -22,6 +22,11 @@
   var LEAF_JS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js', LEAF_CSS = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';
   WS.BD_TYPE = TYPE;
   WS.isBreakdown = function (j) { return !!j && (j.type === TYPE || !!j.breakdown); };
+  /* GOP taken (George, 8 Dec: a guarantee of payment on a call out, "e.g. £350"): kept on the job as
+     j.bdGop = { amount, ref, by, at }, written by the office only; null when taken off. The iPad shows GOP taken, never the amount. */
+  WS.BD_GOP = 350;
+  WS.bdGop = function (j) { var g = j && j.bdGop; return g && g.at && +g.amount > 0 ? g : null; };
+  WS.bdGopWhen = function (at) { return at ? WS.dateShort(String(at).slice(0, 10)) + ' ' + String(at).slice(11, 16) : ''; };
 
   /* ---------------------------------------------------------------- shared */
   function r2(n) { return Math.round((+n || 0) * 100) / 100; }
@@ -362,6 +367,45 @@
           (st.recovery ? '<div style="margin-top:6px"><b>Needs recovery: ' + (st.recovery === 'yes' ? 'Yes' : 'No') + '</b>' + (st.recoveryNote ? ', ' + esc(st.recoveryNote) : '') + '</div>' : '') +
           ((st.photos || []).length ? '<div class="thumbs" style="margin-top:8px">' + WS.bdPhotosHtml(j) + '</div>' : '') + '</div>' : '');
     }
+    /* GOP taken, on the job: the button, or the amount with who and when; Change and Take off, each with a line in the history */
+    function gopNum(x) { var n = Math.round(parseFloat(String(x == null ? '' : x).replace(/[£,\s]/g, '')) * 100) / 100; return n > 0 && n <= 100000 ? n : 0; }
+    function gopHtml(j, edit) {
+      var g = WS.bdGop(j);
+      if (edit) return '<div class="bd-gop"><b>GOP taken</b><span class="bd-gopin"><label>£ <input class="in" id="bdGopEAmt" type="number" min="1" step="0.01" inputmode="decimal" value="' + esc(g ? g.amount : WS.BD_GOP) + '" aria-label="GOP amount in pounds"></label>' +
+        '<label>Ref <input class="in" id="bdGopERef" maxlength="60" autocomplete="off" placeholder="Optional" value="' + esc(g ? g.ref || '' : '') + '" aria-label="GOP reference"></label></span>' +
+        '<button type="button" class="btn sm" id="bdGopSave">Save</button><button type="button" class="btn alt sm" id="bdGopCancel">Cancel</button>' +
+        (g ? '<button type="button" class="btn alt sm" id="bdGopOff" style="color:var(--bad)">Take it off</button>' : '') + '</div>';
+      if (g) return '<div class="bd-gop on" id="bdGopNow"><span class="pill ok">GOP taken</span><b>' + esc(WS.money(g.amount)) + '</b>' + (g.ref ? '<span>Ref ' + esc(g.ref) + '</span>' : '') +
+        '<span class="muted sm">by ' + esc(g.by || 'Office') + ', ' + esc(WS.bdGopWhen(g.at)) + '</span><button type="button" class="btn alt sm" id="bdGopEdit">Change</button></div>';
+      return '<div class="bd-gop" id="bdGopNow"><button type="button" class="btn sm" id="bdGopEdit">GOP taken</button><span class="muted sm">No guarantee of payment recorded yet. Took one? Tap GOP taken and put in the amount.</span></div>';
+    }
+    function wireGop(id) {
+      var box = $('bdGop'); if (!box) return;
+      var e = $('bdGopEdit');
+      if (e) e.onclick = function () { var j = WS.job(id); if (!j) return; box.innerHTML = gopHtml(j, true); wireGop(id); var a = $('bdGopEAmt'); if (a) { a.focus(); a.select(); } };
+      var c = $('bdGopCancel'); if (c) c.onclick = function () { var j = WS.job(id); box.innerHTML = gopHtml(j, false); wireGop(id); };
+      var sv = $('bdGopSave');
+      if (sv) sv.onclick = function () {
+        var j = WS.job(id); if (!j) return;
+        var amt = gopNum($('bdGopEAmt').value), ref = String($('bdGopERef').value || '').trim().slice(0, 60), g = WS.bdGop(j);
+        if (!amt) { WS.toast('Type the GOP amount in pounds.', 'bad'); $('bdGopEAmt').focus(); return; }
+        if (g && g.amount === amt && (g.ref || '') === ref) { box.innerHTML = gopHtml(j, false); wireGop(id); return; }
+        j.bdGop = { amount: amt, ref: ref, by: who(), at: stampNow() };
+        WS.audit(j, who(), g ? 'GOP changed from ' + WS.money(g.amount) + ' to ' + WS.money(amt) + (ref ? ', ref ' + ref : '') : 'GOP taken: ' + WS.money(amt) + (ref ? ', ref ' + ref : ''));
+        WS.save();
+        box.innerHTML = gopHtml(j, false); wireGop(id);
+        WS.toast('GOP taken: ' + WS.money(amt) + '. Saved on ' + (j.no || 'the job') + '.', 'ok');
+      };
+      var off = $('bdGopOff');
+      if (off) off.onclick = function () {
+        var j = WS.job(id), g = WS.bdGop(j); if (!j || !g) return;
+        if (!window.confirm('Take the GOP of ' + WS.money(g.amount) + ' off ' + (j.no || 'this job') + '?')) return;
+        j.bdGop = null;
+        WS.audit(j, who(), 'GOP taken off (was ' + WS.money(g.amount) + ')');
+        WS.save();
+        box.innerHTML = gopHtml(j, false); wireGop(id);
+      };
+    }
     /* the map on the job: workshop, breakdown, the technician and the way he came */
     function mapOpts(j) {
       var f = WS.fitter(j.fitterId), stage = WS.bdStage(j), seen = stage === 'onway' && j.bdSeen && j.bdSeen.lat != null ? j.bdSeen : null;
@@ -372,6 +416,7 @@
       var box = $('bdPanel'), j = box && WS.job(box.dataset.job);
       if (!box || !j) { clearInterval(panelT); panelT = null; panelMap = null; return; }
       var inf = $('bdInfo'); if (inf) { inf.innerHTML = infoHtml(j); wireInfo(j); if (WS.fillStorePhotos) WS.fillStorePhotos(inf); }
+      var gb = $('bdGop'); if (gb && !$('bdGopEAmt')) { var h = gopHtml(j, false); if (gb.innerHTML !== h) { gb.innerHTML = h; wireGop(j.id); } }   // never while it is being typed in
       if (panelMap) panelMap.set(Object.assign(mapOpts(j), { fit: false }));
     }
     function wireInfo(j) {
@@ -386,8 +431,8 @@
     function dressJob(id) {
       var j = WS.job(id), m = document.querySelector('.mask .modal .mb');
       if (!j || !m || !WS.isBreakdown(j) || $('bdPanel')) return;
-      m.insertAdjacentHTML('afterbegin', '<div class="bd-panel" id="bdPanel" data-job="' + esc(j.id) + '"><div id="bdInfo">' + infoHtml(j) + '</div><div class="bd-map" id="bdJobMap"></div></div>');
-      wireInfo(j);
+      m.insertAdjacentHTML('afterbegin', '<div class="bd-panel" id="bdPanel" data-job="' + esc(j.id) + '"><div id="bdInfo">' + infoHtml(j) + '</div><div id="bdGop">' + gopHtml(j, false) + '</div><div class="bd-map" id="bdJobMap"></div></div>');
+      wireInfo(j); wireGop(j.id);
       if (WS.fillStorePhotos) WS.fillStorePhotos($('bdInfo'));
       panelJob = j.id;
       panelMap = WS.bdMap($('bdJobMap'));
@@ -402,7 +447,7 @@
       var v = WS.vehicle(j.vehicleId) || {}, o = WS.operator(j.operatorId) || {}, f = WS.fitter(j.fitterId), b = info(j), stage = WS.bdStage(j);
       return '<div class="bd-live" data-bdopen="' + esc(j.id) + '" data-job="' + esc(j.id) + '">' +
         '<div class="inline" style="gap:8px;flex-wrap:wrap"><span class="rg b">' + esc(v.reg || j.no) + '</span><span class="pill ' + STAGE_CLS[stage] + '">' + esc(STAGE[stage]) + '</span>' +
-        '<span class="muted sm">' + esc(j.no) + (o.name ? ' · ' + esc(o.name) : '') + '</span></div>' +
+        '<span class="muted sm">' + esc(j.no) + (o.name ? ' · ' + esc(o.name) : '') + '</span>' + (WS.bdGop(j) ? '<span class="pill ok">GOP ' + esc(WS.money(WS.bdGop(j).amount)) + '</span>' : '') + '</div>' +
         '<div class="muted sm" style="margin-top:4px">' + esc(b.place || b.loc || '') + (f ? ' · ' + esc(f.name) : '') + '</div>' +
         (stage === 'onway' ? '<div class="sm" style="margin-top:4px">' + esc(WS.bdSeenText(j)) + '</div>' : '') + '</div>';
     }
@@ -434,6 +479,9 @@
         '<div class="row"><label class="f"><span class="lb">Driver\'s name</span><input class="in" id="bdDName" autocomplete="off" value="' + esc(d.dName || '') + '"></label>' +
           '<label class="f"><span class="lb">Driver\'s number</span><input class="in" id="bdDPhone" type="tel" autocomplete="off" value="' + esc(d.dPhone || '') + '"></label></div>' +
         '<label class="f"><span class="lb">What is wrong</span><textarea class="in" id="bdFault" placeholder="What the driver says: no power, air leak, warning lights, flat tyre">' + esc(d.fault || '') + '</textarea></label>' +
+        '<div class="bd-gop bd-gopf"><label class="bd-gopon"><input type="checkbox" id="bdGopOn"' + (d.gopOn ? ' checked' : '') + '> GOP taken (guarantee of payment)</label>' +
+          '<span class="bd-gopin" id="bdGopIn"' + (d.gopOn ? '' : ' style="display:none"') + '><label>£ <input class="in" id="bdGopAmt" type="number" min="1" step="0.01" inputmode="decimal" value="' + esc(d.gopAmt != null ? d.gopAmt : WS.BD_GOP) + '" aria-label="GOP amount in pounds"></label>' +
+          '<label>Ref <input class="in" id="bdGopRef" maxlength="60" autocomplete="off" placeholder="Optional" value="' + esc(d.gopRef || '') + '" aria-label="GOP reference"></label></span></div>' +
         '<div class="row"><label class="f"><span class="lb">Technician</span><select class="in" id="bdFit"><option value="">Pick the technician</option>' +
           fits.map(function (f) { return '<option value="' + esc(f.id) + '"' + (f.id === fit ? ' selected' : '') + '>' + esc(f.name + (oc && oc.id === f.id ? ' (on call this week)' : '')) + '</option>'; }).join('') + '</select></label>' +
           '<div class="f"><span class="lb">On call this week</span><div class="inline" style="gap:8px;flex-wrap:nowrap"><select class="in" id="bdOnCall"><option value="">Nobody set</option>' +
@@ -448,6 +496,8 @@
       document.querySelectorAll('[data-bdopen]').forEach(function (r) { r.onclick = function () { O.jobCard(r.dataset.bdopen); }; });
       function keep(id, k) { var e = $(id); if (e) e.oninput = function () { d[k] = this.value; }; }
       keep('bdOdo', 'odo'); keep('bdCName', 'cName'); keep('bdCPhone', 'cPhone'); keep('bdDName', 'dName'); keep('bdDPhone', 'dPhone'); keep('bdFault', 'fault');
+      keep('bdGopAmt', 'gopAmt'); keep('bdGopRef', 'gopRef');
+      $('bdGopOn').onchange = function () { d.gopOn = this.checked; $('bdGopIn').style.display = this.checked ? '' : 'none'; if (this.checked) $('bdGopAmt').focus(); };
       $('bdFit').onchange = function () { d.fit = this.value; };
       var opAll = WS.pickOps(op.value).slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
       $('bdOpQ').oninput = function () {
@@ -559,6 +609,8 @@
       if (!loc && !d.pt) { WS.toast('Say where it is: a postcode is best.', 'bad'); $('bdLoc').focus(); return; }
       if (!cPh && !dPh) { WS.toast('Put in a number for the driver or the customer, so the technician can call.', 'bad'); return; }
       if (!fit) { WS.toast('Pick the technician.', 'bad'); return; }
+      var gopOn = $('bdGopOn').checked, gopAmt = gopNum($('bdGopAmt').value);
+      if (gopOn && !gopAmt) { WS.toast('Type the GOP amount, or untick GOP taken.', 'bad'); $('bdGopAmt').focus(); return; }
       if (!d.pt && !opt.again && !confirm('It is not on the map yet. Send it anyway? The technician gets the address as typed, and there are no miles.')) return;
       var v = vId && vId !== '__new' ? WS.vehicle(vId) : null;
       if (!v && reg) v = WS.state.vehicles.filter(function (x) { return (WS.normReg ? WS.normReg(x.reg) : x.reg) === reg && x.operatorId === opId; })[0] || null;
@@ -595,6 +647,7 @@
         audit: [{ at: WS.nowStamp(), who: who(), what: 'Breakdown call out sent to ' + (f ? f.name : 'the technician') + ', urgent' }]
       };
       if (odo > 0) { j.odometer = odo; if (v && !(+v.odometer >= odo)) v.odometer = odo; }
+      if (gopOn) { j.bdGop = { amount: gopAmt, ref: $('bdGopRef').value.trim().slice(0, 60), by: who(), at: at }; j.audit.push({ at: WS.nowStamp(), who: who(), what: 'GOP taken: ' + WS.money(gopAmt) + (j.bdGop.ref ? ', ref ' + j.bdGop.ref : '') }); }
       WS.state.jobs.push(j);
       WS.save();
       O.bdDraft = {};
@@ -692,6 +745,7 @@
         (b.place && b.place !== b.loc ? '<div class="muted sm">' + esc(b.place) + '</div>' : '') +
         (b.miles != null ? '<div class="muted sm">About ' + esc(String(r1(WS.bdRoad(b.miles)))) + ' miles from the workshop by road</div>' : '') +
         (b.fault ? '<div class="infor" style="margin-top:8px"><b>What is wrong:</b> ' + esc(b.fault) + '</div>' : '') +
+        (WS.bdGop(j) ? '<div style="margin-top:8px" id="bdFGop"><span class="pill ok">GOP taken</span> <span class="muted sm">The office has a guarantee of payment for this call out.</span></div>' : '') +
         '<div class="bd-fbtns">' + btnLink(L.apple, 'Open in Maps', '', ' target="_blank" rel="noopener" id="bdApple"') + btnLink(L.google, 'Google Maps', 'alt', ' target="_blank" rel="noopener" id="bdGoogle"') +
           (b.dPhone ? btnLink(telHref(b.dPhone), 'Call driver' + (b.dName ? ' (' + b.dName.split(' ')[0] + ')' : ''), 'alt', ' id="bdCallD"') : '') +
           (b.cPhone ? btnLink(telHref(b.cPhone), 'Call customer' + (b.cName ? ' (' + b.cName.split(' ')[0] + ')' : ''), 'alt', ' id="bdCallC"') : '') + '</div>';
