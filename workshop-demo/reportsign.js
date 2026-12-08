@@ -24,12 +24,15 @@
   };
   WS.axleBlank = function (t) { return { t: t, ns: t === 'twin' ? ['', ''] : [''], os: t === 'twin' ? ['', ''] : [''], pns: '', pos: '' }; };
   WS.treadCls = function (x) { if (x === '' || x == null || isNaN(+x)) return ''; return +x < 1 ? 'bad' : +x < 3 ? 'warn' : 'ok'; };
-  WS.padCls = function (x) { if (x === '' || x == null || isNaN(+x)) return ''; return +x < 2 ? 'bad' : +x < 3 ? 'warn' : 'ok'; };
+  /* brake pads in mm (a gauge) or % (some scanners show what is left as a percentage on the dash; a workshop owner, 8 Dec). The unit is
+     kept per axle as a.pu = '%'; no pu is mm, so every reading taken before stays mm. Under 10% red, under 20% amber. */
+  WS.padUnit = function (a) { return a && a.pu === '%' ? '%' : 'mm'; };
+  WS.padCls = function (x, u) { if (x === '' || x == null || isNaN(+x)) return ''; if (u === '%') return +x < 10 ? 'bad' : +x < 20 ? 'warn' : 'ok'; return +x < 2 ? 'bad' : +x < 3 ? 'warn' : 'ok'; };
   WS.axleFlags = function (axles) {
     var red = 0, amber = 0;
     (axles || []).forEach(function (a) {
       a.ns.concat(a.os).forEach(function (x) { var c = WS.treadCls(x); if (c === 'bad') red++; if (c === 'warn') amber++; });
-      [a.pns, a.pos].forEach(function (x) { var c = WS.padCls(x); if (c === 'bad') red++; if (c === 'warn') amber++; });
+      [a.pns, a.pos].forEach(function (x) { var c = WS.padCls(x, WS.padUnit(a)); if (c === 'bad') red++; if (c === 'warn') amber++; });
     });
     return { red: red, amber: amber };
   };
@@ -65,20 +68,21 @@
   function axleView(ins) {
     if (!ins.axles || !ins.axles.length) return '';
     var kind = {}; WS.AXLE_KINDS.forEach(function (k) { kind[k[0]] = k[1]; });
-    function val(x, cls, old) { return (old != null ? '<span class="ax-v bad" style="text-decoration:line-through">' + esc(old) + '</span> to ' : '') + '<span class="ax-v ' + cls(x) + '">' + (x === '' || x == null ? '-' : esc(x)) + '</span>'; }
+    function val(x, cls, old, u) { var sfx = u === '%' ? '%' : ''; return (old != null ? '<span class="ax-v bad" style="text-decoration:line-through">' + esc(old) + sfx + '</span> to ' : '') + '<span class="ax-v ' + cls(x, u) + '">' + (x === '' || x == null ? '-' : esc(x) + sfx) + '</span>'; }
+    var anyPct = ins.axles.some(function (a) { return WS.padUnit(a) === '%'; });
     function was(a, k) { return a.was && a.was[k] != null ? a.was[k] : null; }   // a red reading replaced: old to new
     function side(a, s) { return a.na ? '<span class="muted">N/A</span>' : a[s].map(function (x, k) { return val(x, WS.treadCls, was(a, s + k)); }).join(' / '); }
     var f = WS.axleFlags(ins.axles);
     return '<h3 style="margin:16px 0 8px">Tyre depths and brake pads (mm)</h3>' +
-      (f.red ? '<div class="flagbox">' + f.red + ' reading' + (f.red > 1 ? 's' : '') + ' below the limit (tread under 1mm or pads under 2mm).</div>' : '') +
+      (f.red ? '<div class="flagbox">' + f.red + ' reading' + (f.red > 1 ? 's' : '') + ' below the limit (tread under 1mm or pads under 2mm' + (anyPct ? ' or 10%' : '') + ').</div>' : '') +
       '<div class="tablewrap"><table class="tbl"><thead><tr><th>Axle</th><th>Tyres nearside</th><th>Tyres offside</th><th>Pads NS</th><th>Pads OS</th></tr></thead><tbody>' +
       ins.axles.map(function (a, ai) {
         return '<tr><td class="b">' + (ai + 1) + '<div class="muted sm">' + esc(kind[a.t] || a.t) + '</div></td><td>' + side(a, 'ns') + '</td><td>' + side(a, 'os') + '</td>' +
-          (a.na || ins.padsNA ? '<td colspan="2" class="muted">' + (a.na ? 'N/A' : 'Drum brakes') + '</td></tr>' : '<td>' + val(a.pns, WS.padCls, was(a, 'pns')) + '</td><td>' + val(a.pos, WS.padCls, was(a, 'pos')) + '</td></tr>');
+          (a.na || ins.padsNA ? '<td colspan="2" class="muted">' + (a.na ? 'N/A' : 'Drum brakes') + '</td></tr>' : '<td>' + val(a.pns, WS.padCls, was(a, 'pns'), WS.padUnit(a)) + '</td><td>' + val(a.pos, WS.padCls, was(a, 'pos'), WS.padUnit(a)) + '</td></tr>');
       }).join('') + '</tbody></table></div>' +
       psiView(ins) + tyreInfoView(ins) +
       (ins.axleNAReason ? '<div class="flagbox" style="margin-top:8px"><b>No tyre readings (every axle N/A):</b> ' + esc(ins.axleNAReason) + '</div>' : '') +
-      '<div class="muted sm" style="margin-top:6px">Twins are shown outer / inner on the nearside and inner / outer on the offside. Red: tread under 1mm, pads under 2mm. Amber: under 3mm. A struck through figure was replaced: old to new.</div>';
+      '<div class="muted sm" style="margin-top:6px">Twins are shown outer / inner on the nearside and inner / outer on the offside. Red: tread under 1mm, pads under 2mm. Amber: under 3mm.' + (anyPct ? ' Pads marked % were read from a scanner as what is left: red under 10%, amber under 20%.' : '') + ' A struck through figure was replaced: old to new.</div>';
   }
   function sigBox(title, s, extra) {
     return '<div class="rs-box"><div class="muted sm">' + esc(title) + '</div>' +

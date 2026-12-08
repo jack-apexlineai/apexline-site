@@ -1852,12 +1852,15 @@
   };
   WS.axleBlank = function (t) { return { t: t, ns: t === 'twin' ? ['', ''] : [''], os: t === 'twin' ? ['', ''] : [''], pns: '', pos: '' }; };
   WS.treadCls = function (x) { if (x === '' || x == null || isNaN(+x)) return ''; return +x < 1 ? 'bad' : +x < 3 ? 'warn' : 'ok'; };
-  WS.padCls = function (x) { if (x === '' || x == null || isNaN(+x)) return ''; return +x < 2 ? 'bad' : +x < 3 ? 'warn' : 'ok'; };
+  /* brake pads in mm (a gauge) or % (some scanners show what is left as a percentage on the dash; a workshop owner, 8 Dec). The unit is
+     kept per axle as a.pu = '%'; no pu is mm, so every reading taken before stays mm. Under 10% red, under 20% amber. */
+  WS.padUnit = function (a) { return a && a.pu === '%' ? '%' : 'mm'; };
+  WS.padCls = function (x, u) { if (x === '' || x == null || isNaN(+x)) return ''; if (u === '%') return +x < 10 ? 'bad' : +x < 20 ? 'warn' : 'ok'; return +x < 2 ? 'bad' : +x < 3 ? 'warn' : 'ok'; };
   WS.axleFlags = function (axles) {
     var red = 0, amber = 0;
     (axles || []).forEach(function (a) {
       a.ns.concat(a.os).forEach(function (x) { var c = WS.treadCls(x); if (c === 'bad') red++; if (c === 'warn') amber++; });
-      [a.pns, a.pos].forEach(function (x) { var c = WS.padCls(x); if (c === 'bad') red++; if (c === 'warn') amber++; });
+      [a.pns, a.pos].forEach(function (x) { var c = WS.padCls(x, WS.padUnit(a)); if (c === 'bad') red++; if (c === 'warn') amber++; });
     });
     return { red: red, amber: amber };
   };
@@ -1912,8 +1915,12 @@
         : box(ai, s, 0, a.os[0], 'in') + '<span class="ax-sl">/</span>' + box(ai, s, 1, a.os[1], 'out');
     }
     function pad(ai, k, val) {
-      var d = dis || (i.axles[ai].na || i.padsNA ? ' disabled' : '');
-      return '<input class="in ax-in ' + WS.padCls(val) + '" type="number" inputmode="decimal" step="0.1" min="0" max="40" data-ax="' + ai + '" data-pad="' + k + '" value="' + esc(val) + '" placeholder="mm" aria-label="Axle ' + (ai + 1) + ' ' + (k === 'pns' ? 'NS' : 'OS') + ' brake pad mm"' + d + '>';
+      var d = dis || (i.axles[ai].na || i.padsNA ? ' disabled' : ''), u = WS.padUnit(i.axles[ai]);
+      return '<input class="in ax-in ' + WS.padCls(val, u) + '" type="number" inputmode="decimal" step="' + (u === '%' ? '1' : '0.1') + '" min="0" max="' + (u === '%' ? 100 : 40) + '" data-ax="' + ai + '" data-pad="' + k + '" value="' + esc(val) + '" placeholder="' + u + '" aria-label="Axle ' + (ai + 1) + ' ' + (k === 'pns' ? 'NS' : 'OS') + ' brake pad ' + u + '"' + d + '>';
+    }
+    function padUnitSel(ai) {
+      var u = WS.padUnit(i.axles[ai]), d = dis || (i.axles[ai].na || i.padsNA ? ' disabled' : '');
+      return '<select class="in ax-pu" data-axpu="' + ai + '" aria-label="Axle ' + (ai + 1) + ' brake pad readings in"' + d + '><option value="mm"' + (u === 'mm' ? ' selected' : '') + '>mm</option><option value="%"' + (u === '%' ? ' selected' : '') + '>%</option></select>';
     }
     return '<div class="ax-grid"><div class="ax-h"><span></span><span>Nearside (mm)</span><span>Offside (mm)</span></div>' +
       i.axles.map(function (a, ai) {
@@ -1923,21 +1930,22 @@
           '<div class="ax-s">' + side(a, ai, 'ns') + '</div><div class="ax-s">' + side(a, ai, 'os') + '</div></div>';
       }).join('') + '</div>' +
       '<h3 style="margin:14px 0 6px">Brake pads</h3>' +
-      '<label class="ax-na" style="margin-bottom:6px"><input type="checkbox" id="axPadsNA"' + (i.padsNA ? ' checked' : '') + dis + '> Drum brakes, no pads to measure</label><div class="ax-grid"><div class="ax-h"><span></span><span>Nearside (mm)</span><span>Offside (mm)</span></div>' +
+      '<label class="ax-na" style="margin-bottom:6px"><input type="checkbox" id="axPadsNA"' + (i.padsNA ? ' checked' : '') + dis + '> Drum brakes, no pads to measure</label><div class="ax-grid" id="axPads"><div class="ax-h"><span>Reading in</span><span>Nearside</span><span>Offside</span></div>' +
       i.axles.map(function (a, ai) {
-        return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b></div><div class="ax-s">' + pad(ai, 'pns', a.pns) + '</div><div class="ax-s">' + pad(ai, 'pos', a.pos) + '</div></div>';
+        return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b>' + padUnitSel(ai) + '</div><div class="ax-s">' + pad(ai, 'pns', a.pns) + '</div><div class="ax-s">' + pad(ai, 'pos', a.pos) + '</div></div>';
       }).join('') + '</div>' +
       psiRows(i, dis) + (WS.tyreInfoOn && WS.tyreInfoOn(i) ? tyreRows(i, dis) : '') +
       (locked ? '' : '<div class="inline" style="gap:8px;margin-top:10px"><button type="button" class="btn alt sm" id="axAdd">+ Add axle</button>' +
         (i.axles.length > 1 ? '<button type="button" class="btn alt sm" id="axDel">Remove last axle</button>' : '') + '</div>') +
-      '<div class="hint" style="margin-top:8px">Tread under 1mm is red (below the legal minimum), under 3mm amber. Pads under 2mm red, under 3mm amber. Replaced a red one? Type the new depth over it; the report shows old to new.</div>' +
+      '<div class="hint" style="margin-top:8px">Tread under 1mm is red (below the legal minimum), under 3mm amber. Pads under 2mm red, under 3mm amber; in % (from a scanner) under 10% red, under 20% amber. Replaced a red one? Type the new depth over it; the report shows old to new.</div>' +
       '<div id="axWasBox">' + wasList(i) + '</div>';
   }
   function wasList(i) {
     var w = [];
     (i.axles || []).forEach(function (a, ai) { Object.keys(a.was || {}).forEach(function (k) {
       var now = k === 'pns' || k === 'pos' ? a[k] : (a[k.slice(0, 2)] || [])[+k.slice(2)];
-      w.push('Axle ' + (ai + 1) + ' ' + (k === 'pns' ? 'NS pad' : k === 'pos' ? 'OS pad' : k.slice(0, 2).toUpperCase() + ' tyre') + ' ' + a.was[k] + 'mm to ' + now + 'mm');
+      var u = k === 'pns' || k === 'pos' ? WS.padUnit(a) : 'mm';
+      w.push('Axle ' + (ai + 1) + ' ' + (k === 'pns' ? 'NS pad' : k === 'pos' ? 'OS pad' : k.slice(0, 2).toUpperCase() + ' tyre') + ' ' + a.was[k] + u + ' to ' + now + u);
     }); });
     return w.length ? '<div class="note" id="axWas" style="margin-top:8px"><b>Replaced:</b> ' + esc(w.join(', ')) + '</div>' : '';
   }
@@ -1957,20 +1965,32 @@
         el.onchange = function () { var ai = +el.dataset.axna; i.axles[ai].na = el.checked; save('Axle ' + (ai + 1) + (el.checked ? ' readings N/A' : ' readings needed')); redraw(); };
       });
       if ($('axPadsNA')) $('axPadsNA').onchange = function () { i.padsNA = this.checked; save(this.checked ? 'Drum brakes: no pads to measure' : 'Brake pads to be measured'); redraw(); };
+      box.querySelectorAll('[data-axpu]').forEach(function (el) {
+        el.onchange = function () {
+          var ai = +el.dataset.axpu, a = i.axles[ai], u = el.value === '%' ? '%' : 'mm', had = [a.pns, a.pos].filter(function (x) { return x !== '' && x != null; });
+          if (u === WS.padUnit(a)) return;
+          /* a reading means something else in the other unit: the ones typed go, after a yes */
+          if (had.length && !window.confirm('Change axle ' + (ai + 1) + ' brake pads to ' + u + '? The readings typed (' + had.map(function (x) { return x + WS.padUnit(a); }).join(', ') + ') are cleared so they can be typed again in ' + u + '.')) { el.value = WS.padUnit(a); return; }
+          if (had.length) { a.pns = ''; a.pos = ''; if (a.was) { delete a.was.pns; delete a.was.pos; } }
+          if (u === '%') a.pu = '%'; else delete a.pu;
+          save('Axle ' + (ai + 1) + ' brake pads read in ' + u); redraw();
+        };
+      });
       box.querySelectorAll('[data-ax]').forEach(function (el) {
         el.onchange = function () {
-          var raw = String(el.value).trim(), max = el.dataset.pad ? 40 : 30, num = Number(raw);
-          var a0 = i.axles[+el.dataset.ax], was = el.dataset.pad ? a0[el.dataset.pad] : a0[el.dataset.side][+el.dataset.k];
-          if (raw !== '' && (isNaN(num) || num < 0 || num > max)) { WS.toast((el.dataset.pad ? 'Pads' : 'Tread') + ' readings are 0 to ' + max + 'mm.', 'bad'); el.value = was; return; }
+          var a0 = i.axles[+el.dataset.ax], pu = el.dataset.pad ? WS.padUnit(a0) : 'mm';
+          var raw = String(el.value).trim(), max = el.dataset.pad ? (pu === '%' ? 100 : 40) : 30, num = Number(raw);
+          var was = el.dataset.pad ? a0[el.dataset.pad] : a0[el.dataset.side][+el.dataset.k];
+          if (raw !== '' && (isNaN(num) || num < 0 || num > max)) { WS.toast((el.dataset.pad ? 'Pads' : 'Tread') + ' readings are 0 to ' + max + pu + '.', 'bad'); el.value = was; return; }
           var a = a0, v = raw === '' ? '' : Math.round(num * 100) / 100;   // 2.25 stays 2.25
-          var key = el.dataset.pad || (el.dataset.side + el.dataset.k), redWas = (el.dataset.pad ? WS.padCls(was) : WS.treadCls(was)) === 'bad';
+          var key = el.dataset.pad || (el.dataset.side + el.dataset.k), redWas = (el.dataset.pad ? WS.padCls(was, pu) : WS.treadCls(was)) === 'bad';
           a0.was = a0.was || {};
           if (redWas && v !== '' && v !== was && a0.was[key] == null) a0.was[key] = was;   // the first red reading stays on the report: old to new
           if (a0.was[key] != null && (v === '' || v === a0.was[key])) delete a0.was[key];
-          if (el.dataset.pad) { a[el.dataset.pad] = v; el.className = 'in ax-in ' + WS.padCls(v); }
+          if (el.dataset.pad) { a[el.dataset.pad] = v; el.className = 'in ax-in ' + WS.padCls(v, pu); }
           else { a[el.dataset.side][+el.dataset.k] = v; el.className = 'in ax-in ' + WS.treadCls(v); }
           if (box.querySelector('#axWasBox')) box.querySelector('#axWasBox').innerHTML = wasList(i);
-          save('Axle ' + (+el.dataset.ax + 1) + (el.dataset.pad ? ' brake pad ' : ' tread ') + (el.dataset.pad ? (el.dataset.pad === 'pns' ? 'NS' : 'OS') : el.dataset.side.toUpperCase()) + ' ' + (v === '' ? 'cleared' : v + 'mm'));
+          save('Axle ' + (+el.dataset.ax + 1) + (el.dataset.pad ? ' brake pad ' : ' tread ') + (el.dataset.pad ? (el.dataset.pad === 'pns' ? 'NS' : 'OS') : el.dataset.side.toUpperCase()) + ' ' + (v === '' ? 'cleared' : v + pu));
         };
       });
       box.querySelectorAll('[data-psi]').forEach(function (el) {
@@ -2001,7 +2021,7 @@
       box.querySelectorAll('[data-axt]').forEach(function (el) {
         el.onchange = function () {
           var ai = +el.dataset.axt, old = i.axles[ai], n = WS.axleBlank(el.value);
-          n.pns = old.pns; n.pos = old.pos; n.na = old.na;
+          n.pns = old.pns; n.pos = old.pos; n.na = old.na; if (old.pu) n.pu = old.pu;
           ['tsize', 'tdate'].forEach(function (kk) { if (old[kk]) n[kk] = { ns: [tiVal(old, kk, 'ns', 0)].concat(n.t === 'twin' ? [tiVal(old, kk, 'ns', 1)] : []), os: [tiVal(old, kk, 'os', 0)].concat(n.t === 'twin' ? [tiVal(old, kk, 'os', 1)] : []) }; });
           if (old.psi) n.psi = { ns: [psiVal(old, 'ns', 0)].concat(n.t === 'twin' ? [psiVal(old, 'ns', 1)] : []), os: [psiVal(old, 'os', 0)].concat(n.t === 'twin' ? [psiVal(old, 'os', 1)] : []) };
           // keep every reading that still has a box (twin to single and back keeps the inner one tucked away)
@@ -2598,7 +2618,7 @@
     var out = [];
     (i.axles || []).forEach(function (a, ai) {
       ['ns', 'os'].forEach(function (sd) { (a[sd] || []).forEach(function (x) { if (WS.treadCls(x) === 'bad') out.push('Axle ' + (ai + 1) + ' ' + sd.toUpperCase() + ' tyre ' + x + 'mm'); }); });
-      if (!i.padsNA) [['pns', 'NS'], ['pos', 'OS']].forEach(function (k) { if (WS.padCls(a[k[0]]) === 'bad') out.push('Axle ' + (ai + 1) + ' ' + k[1] + ' pad ' + a[k[0]] + 'mm'); });
+      if (!i.padsNA) [['pns', 'NS'], ['pos', 'OS']].forEach(function (k) { if (WS.padCls(a[k[0]], WS.padUnit(a)) === 'bad') out.push('Axle ' + (ai + 1) + ' ' + k[1] + ' pad ' + a[k[0]] + WS.padUnit(a)); });
     });
     return out;
   }
