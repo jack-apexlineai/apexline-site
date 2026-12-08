@@ -23,6 +23,16 @@
       CS.save();
       return t;
     }
+    function sofaLine() {
+      if (!CS.S.addch) { try { window.ECONICOLA.acCard(); } catch (e) {} }
+      CS.S.addch = CS.S.addch || [];
+      var a = CS.S.addch.filter(function (x) { return x.id === 'aSofa'; })[0]; if (a) return a;
+      var su = CS.sup(SUP) || {};
+      a = { id: 'aSofa', job: JOB, lines: [{ n: 'Sofa', q: QTY, each: SELL, cost: EACH, unit: '' }], from: su.name || 'the partner', st: 'open', typed: false, addTo: null,
+        say: JOB + ' came back with 2 sofas, supplier charges ' + money(EACH) + ' + VAT each, ready to raise' };
+      CS.S.addch.unshift(a); CS.save();
+      return a;
+    }
     function card(t) {
       var j = CS.job(JOB) || {}, c = CS.cust(j.cust) || {};
       if (t.sofaSt) return '<div class="gx-line ok">' + ic('circle-check') + '<span><b>' + (t.sofaSt === 'po' ? 'Added under PO ' + h(j.po) + '.' : 'Sent to Nicola.') + '</b> Nicola has it in Additional charges, ready to raise for ' + h(c.name) + '.</span></div>';
@@ -41,11 +51,10 @@
     A.sofaGo = function (el) {
       var t = thread(); if (!t || t.sofaSt) return; var v = el.dataset.v === 'po' ? 'po' : 'nicola';
       var j = CS.job(JOB), c = CS.cust(j.cust) || {}, su = CS.sup(SUP) || {};
-      if (!CS.S.addch) { try { window.ECONICOLA.acCard(); } catch (e) {} }
-      CS.S.addch = CS.S.addch || [];
       var inv = CS.S.invoices.filter(function (i) { return i.status !== 'paid' && i.jobs && i.jobs.indexOf(JOB) >= 0; })[0];
-      CS.S.addch.unshift({ id: 'aSofa', job: JOB, lines: [{ n: 'Sofa', q: QTY, each: SELL, cost: EACH, unit: '' }], from: su.name || 'the partner', st: 'open', typed: v === 'nicola', addTo: v === 'po' && inv ? inv.id : null,
-        say: JOB + ' came back with 2 sofas, supplier charges ' + money(EACH) + ' + VAT each' + (v === 'po' ? '. Tyler: add it under the same PO, ' + (j.po || PO) : '. From Tyler') });
+      var a = sofaLine();
+      if (a.st === 'open') { a.typed = v === 'nicola'; a.addTo = v === 'po' && inv ? inv.id : null;
+        a.say = JOB + ' came back with 2 sofas, supplier charges ' + money(EACH) + ' + VAT each' + (v === 'po' ? '. Tyler: add it under the same PO, ' + (j.po || PO) : '. From Tyler'); }
       t.sofaSt = v; t.done = true; t.unread = false;
       CS.addMsg(t, 'out', 'Thanks ' + (su.contact || '') + ', yes please, add them under the same PO. Cheers, ' + CS.sig(), { by: CS.sig() });
       CS.jobLog(j, '2 sofas came back in the skip, ' + money(EACH) + ' + VAT each from ' + (su.name || 'the partner') + '. Passed to Nicola to raise');
@@ -54,7 +63,7 @@
       toast('Sent to Nicola. She has it in Additional charges, ready to raise for ' + h(c.name) + '.', 'receipt');
     };
     var sa = SK.after; SK.after = function () { sa.apply(this, arguments); try { paint(); } catch (e) {} };
-    seed(); UI.render();
+    seed(); sofaLine(); UI.render();
     window.ECOSOFA = { thread: thread, seed: seed };
   }
   start(0);

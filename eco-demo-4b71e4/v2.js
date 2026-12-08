@@ -315,7 +315,7 @@
       sup: su.id, cost: r.cost, sell: r.sell, status: 'booked', day: O.day, bookedAt: Date.now(), wtn: /skip|grab|muck/.test(it.svc) ? 'pending' : null, owner: CS.meId(), log: [],
       contact: { name: O.cname || c.contact, phone: O.cphone || c.phone }, note: [O.mat && wasteSvc(it.svc) ? O.mat + ' (EWC ' + CS.ewcOf(O.mat) + ')' : '', O.note].filter(Boolean).join('. '), eta: O.time === 'Any time' ? null : O.time };
     if (O.mat && wasteSvc(it.svc)) j.mat = O.mat;
-    var ro = CS.roro && CS.roro(su, it); if (ro) j.roro = ro;   /* a RoRo: the flat rate includes the tonnes, then a rate per tonne over */
+    var ro = CS.roro && CS.roro(su, it), rt = window.ECOQRO; if (ro && rt) { ro = Object.assign({}, ro, rt); ro.made = ro.sell - ro.cost; } if (ro) j.roro = ro;   /* the RoRo terms as typed on New order */   /* a RoRo: the flat rate includes the tonnes, then a rate per tonne over */
     var po = String(O.po || '').trim(); if (po) j.po = po;
     if (!other) { delete j.siteName; delete j.pc; }
     CS.jobLog(j, 'Order placed by Ben'); s.jobs.push(j);
@@ -574,14 +574,14 @@
   function tyPipe() { return !!(window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler'); }
   function pipeHTML() {
     return '<div class="card pad" style="margin-bottom:12px;padding-bottom:12px"><div class="row" style="flex-wrap:wrap"><h2 style="flex:1;min-width:200px">' + ic('trending-up') + 'Pipeline</h2><span class="muted" style="font-size:12.5px">Drag a deal to move it on. WhatsApp or email straight from the card.</span></div></div>' +
-      '<div class="pipe dragp' + (tyPipe() ? ' ty4' : '') + '">' + (tyPipe() ? STAGES.slice(0, 4) : STAGES).map(function (st) {
-        var ls = S().leads.filter(function (l) { return l.stage === st[0]; }), val = ls.reduce(function (a, l) { return a + l.value; }, 0);
+      '<div class="pipe dragp' + (tyPipe() ? ' ty5' : '') + '">' + (tyPipe() ? STAGES.slice(0, 4).concat([['won', 'Customer']]) : STAGES).map(function (st) {
+        var ls = tyPipe() && st[0] === 'won' ? [] : S().leads.filter(function (l) { return l.stage === st[0]; }), val = ls.reduce(function (a, l) { return a + l.value; }, 0);
         return '<div class="bcol" data-stage="' + st[0] + '"><div class="bh">' + st[1] + '<span class="n">' + ls.length + (val ? ' · ' + money(val) : '') + '</span></div><div class="bb">' + ls.map(function (l) {
           deal(l);
           return '<div class="lc" draggable="true" role="button" tabindex="0" data-act="openLead" data-id="' + l.id + '"><b>' + h(l.company) + '</b><small>' + h(l.contact) + ' · ' + h(l.phone) + '</small><small>' + ic('map-pin') + h(l.area) + ' · ~' + money(l.value) + '/mo · ' + h(l.source) + '</small>' +
             (l.next != null && st[0] !== 'won' ? '<span class="due ' + (l.next < 0 ? 'late' : l.next === 0 ? 'today' : '') + '">' + ic('calendar') + ' ' + (l.next < 0 ? (-l.next) + ' days late' : CS.fmtDay(l.next)) + ': ' + h(l.nextWhat) + '</span>' : '') +
             '<span class="lcb"><button class="btn sm" data-act="dealMsg" data-id="' + l.id + '" data-v="wa" aria-label="WhatsApp ' + h(l.contact) + '">' + ic('whatsapp') + 'WhatsApp</button><button class="btn sm" data-act="dealMsg" data-id="' + l.id + '" data-v="email" aria-label="Email ' + h(l.contact) + '">' + ic('mail') + 'Email</button>' + (tyPipe() && st[0] === 'trial' ? '<button class="btn sm pri" data-act="dealConvert" data-id="' + l.id + '">' + ic('user-plus') + 'Convert to customer</button>' : '') + '</span></div>';
-        }).join('') + (ls.length ? '' : '<div class="empty" style="padding:14px 6px;font-size:12.5px">Drop a deal here</div>') + '</div></div>';
+        }).join('') + (ls.length ? '' : '<div class="empty" style="padding:14px 6px;font-size:12.5px">' + (tyPipe() && st[0] === 'won' ? 'Drop a deal here to make them your customer' : 'Drop a deal here') + '</div>') + '</div></div>';
       }).join('') + '</div>';
   }
   function salesView(old) {
@@ -803,6 +803,7 @@
     document.addEventListener('drop', function (e) {
       var t = over(e); if (!t || !drag) return; e.preventDefault(); var d = drag; drag = null; clear();
       if (d.k === 'tile') { var to = t.getAttribute('data-tile'); if (to === d.id) { H.render(); return; } var a = D().home, from = a.indexOf(d.id), dest = a.indexOf(to); a.splice(from, 1); a.splice(dest, 0, d.id); CS.save(); H.render(); }
+      else if (tyPipe() && t.getAttribute('data-stage') === 'won' && H.A.dealConvert) H.A.dealConvert({ dataset: { id: d.id } });
       else if (!setStage(d.id, t.getAttribute('data-stage'))) H.render();
     });
     document.addEventListener('dragend', function () { drag = null; clear(); Array.prototype.forEach.call(document.querySelectorAll('.dragging'), function (x) { x.classList.remove('dragging'); }); });

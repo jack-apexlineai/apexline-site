@@ -111,6 +111,7 @@
   function custName(o) { var c = CS.cust(o.cust); return c ? c.name : 'Customer'; }
   function custShort(o) { return custName(o).split(' ').filter(function (w) { return w.replace(/\W/g, '').length > 2; })[0] || custName(o); }
   function supName(o) { var s = CS.sup(o.sup); return s ? s.name : 'Supplier'; }
+  function tyNM() { return !!(window.ECOSTAFF && window.ECOSTAFF.as() === 'tyler'); }
   function shortOf(o) { return o.svc === 'skip' ? (o.size >= 20 ? o.size + 'yd RoRo' : o.size + 'yd skip') : CS.svc(o.svc).short; }
   function payTag(o) { return o.pay === 'paid' ? '<span class="tag ok">Paid</span>' : o.pay === 'unpaid' ? '<span class="tag amber">Not paid yet</span>' : '<span class="tag">To invoice</span>'; }
   var GROUP = { booked: 'booked', confirmed: 'booked', onhire: 'site', exchange: 'site', collection: 'site', done: 'done' };
@@ -124,10 +125,10 @@
     var c = CS.cust(o.cust), s = CS.jobSite(o);
     return '<tr class="click" data-act="ordOpen" data-id="' + o.id + '">' + (withDate ? '<td><b>' + dShort(o.off) + '</b><small>' + DOW[(date(o.off).getDay() + 6) % 7] + '</small></td>' : '') +
       '<td><b>' + o.id + '</b><small>' + h(CS.jobDesc(o)) + '</small></td><td><b>' + h(c.name) + '</b><small>' + h(s.name) + ', ' + h(s.pc) + '</small></td>' +
-      '<td class="hide-sm">' + h(supName(o)) + '</td><td class="hide-md">' + H.stTag(o.status) + '</td><td class="r"><b class="num">' + money(o.sell) + '</b><small>' + money(o.sell - o.cost) + ' margin</small></td><td class="r hide-sm">' + payTag(o) + '</td></tr>';
+      '<td class="hide-sm">' + h(supName(o)) + '</td><td class="hide-md">' + H.stTag(o.status) + '</td>' + (tyNM() ? '' : '<td class="r"><b class="num">' + money(o.sell) + '</b><small>' + money(o.sell - o.cost) + ' margin</small></td><td class="r hide-sm">' + payTag(o) + '</td>') + '</tr>';
   }
   function tableOf(list, withDate) {
-    return '<div class="tw"><table class="t"><thead><tr>' + (withDate ? '<th>Date</th>' : '') + '<th>Order</th><th>Customer and site</th><th class="hide-sm">Supplier</th><th class="hide-md">Status</th><th class="r">Price</th><th class="r hide-sm">Paid</th></tr></thead><tbody>' +
+    return '<div class="tw"><table class="t"><thead><tr>' + (withDate ? '<th>Date</th>' : '') + '<th>Order</th><th>Customer and site</th><th class="hide-sm">Supplier</th><th class="hide-md">Status</th>' + (tyNM() ? '' : '<th class="r">Price</th><th class="r hide-sm">Paid</th>') + '</tr></thead><tbody>' +
       list.map(function (o) { return rowOf(o, withDate); }).join('') + '</tbody></table></div>';
   }
   function monthView(d, list) {
@@ -138,11 +139,11 @@
     for (var day = 1; day <= len; day++) {
       var off = offOf(new Date(y, m, day)), l = by[day] || [], we = !isWd(date(off)), sm = sums(l);
       cells += '<button class="dcell' + (off === 0 ? ' today' : '') + (we ? ' we' : '') + (l.length ? '' : ' none') + (off > 0 ? ' fut' : '') + '" data-act="diaDay" data-v="' + off + '" aria-label="' + day + ' ' + MONL[m] + ', ' + plural(l.length, 'order') + '"><span class="dn">' + day + '</span>' +
-        (l.length ? '<b class="dc">' + l.length + '</b><small class="dv">' + money(sm.rev) + '</small><span class="dch">' + l.slice(0, 2).map(function (o) { return '<i>' + h(shortOf(o)) + ' · ' + h(custShort(o)) + '</i>'; }).join('') + (l.length > 2 ? '<i class="more">' + (l.length - 2) + ' more</i>' : '') + '</span>' : '') + '</button>';
+        (l.length ? '<b class="dc">' + l.length + '</b>' + (tyNM() ? '' : '<small class="dv">' + money(sm.rev) + '</small>') + '<span class="dch">' + l.slice(0, 2).map(function (o) { return '<i>' + h(shortOf(o)) + ' · ' + h(custShort(o)) + '</i>'; }).join('') + (l.length > 2 ? '<i class="more">' + (l.length - 2) + ' more</i>' : '') + '</span>' : '') + '</button>';
     }
     for (var tr = (lead + len) % 7; tr && tr < 7; tr++) cells += '<span class="dcell blank"></span>';
     var line = !inM.length ? (fut ? 'Nothing booked for ' + MONL[m] + ' yet.' : 'No orders in ' + MONL[m] + ' ' + y + '. Your history here starts on ' + dShort(firstOff()) + '.')
-      : '<b>' + plural(isCur ? sofar.n : t.n, 'order') + '</b>' + (isCur ? ' so far' : '') + ', <b>' + money(isCur ? sofar.rev : t.rev) + '</b> sales, <b>' + money(isCur ? sofar.margin : t.margin) + '</b> margin' + (isCur && t.n > sofar.n ? ', and ' + (t.n - sofar.n) + ' more booked in' : '') + '.';
+      : tyNM() ? '<b>' + plural(isCur ? sofar.n : t.n, 'order') + '</b>' + (isCur ? ' so far' : '') + '.' : '<b>' + plural(isCur ? sofar.n : t.n, 'order') + '</b>' + (isCur ? ' so far' : '') + ', <b>' + money(isCur ? sofar.rev : t.rev) + '</b> sales, <b>' + money(isCur ? sofar.margin : t.margin) + '</b> margin' + (isCur && t.n > sofar.n ? ', and ' + (t.n - sofar.n) + ' more booked in' : '') + '.';
     return '<p class="dsum">' + line + '</p><div class="dgrid"><div class="dhead">' + DOW.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div><div class="dbody">' + cells + '</div></div>' +
       '<p class="muted" style="font-size:12.5px;margin:10px 0 0">Tap a day to see its orders. The number is how many orders were delivered that day.</p>';
   }
@@ -152,14 +153,15 @@
     for (var i = 0; i < 7; i++) {
       var off = a + i, l = list.filter(function (o) { return o.off === off; }); tot = tot.concat(l);
       cols += '<div class="wcol' + (off === 0 ? ' today' : '') + '"><button class="wh" data-act="diaDay" data-v="' + off + '"><b>' + DOW[i] + ' ' + date(off).getDate() + '</b><small>' + (l.length ? plural(l.length, 'order') : 'None') + '</small></button>' +
-        l.map(function (o) { return '<button class="ocard" data-act="ordOpen" data-id="' + o.id + '"><b>' + h(shortOf(o)) + '</b><small>' + h(custName(o)) + '</small><small>' + h(CS.jobSite(o).pc) + ' · ' + money(o.sell) + '</small></button>'; }).join('') + '</div>';
+        l.map(function (o) { return '<button class="ocard" data-act="ordOpen" data-id="' + o.id + '"><b>' + h(shortOf(o)) + '</b><small>' + h(custName(o)) + '</small><small>' + h(CS.jobSite(o).pc) + (tyNM() ? '' : ' · ' + money(o.sell)) + '</small></button>'; }).join('') + '</div>';
     }
     var t = sums(tot);
+    if (tyNM()) return '<p class="dsum"><b>' + plural(t.n, 'order') + '</b> this week.</p><div class="wgrid">' + cols + '</div>';
     return '<p class="dsum"><b>' + plural(t.n, 'order') + '</b> this week, <b>' + money(t.rev) + '</b> sales, <b>' + money(t.margin) + '</b> margin.</p><div class="wgrid">' + cols + '</div>';
   }
   function dayView(d, list) {
     var l = list.filter(function (o) { return o.off === d.off; }), t = sums(l);
-    return '<p class="dsum"><b>' + dLong(d.off) + '.</b> ' + (l.length ? plural(t.n, 'order') + ', ' + money(t.rev) + ' sales, ' + money(t.margin) + ' margin.' : 'No orders ' + (d.off > 0 ? 'booked yet.' : 'that day.')) + '</p>' +
+    return '<p class="dsum"><b>' + dLong(d.off) + '.</b> ' + (l.length ? plural(t.n, 'order') + (tyNM() ? '.' : ', ' + money(t.rev) + ' sales, ' + money(t.margin) + ' margin.') : 'No orders ' + (d.off > 0 ? 'booked yet.' : 'that day.')) + '</p>' +
       (l.length ? '<div class="card">' + tableOf(l, false) + '</div>' : '<div class="card"><div class="empty">' + ic('calendar') + 'Nothing here.' + (d.off >= 0 ? ' <button class="btn sm pri" data-act="newOrder" style="margin-left:8px">' + ic('plus') + 'New order</button>' : '') + '</div></div>');
   }
   /* one matcher for the diary list and the search box in the top bar: order number, PO number, customer, site, postcode, supplier, service.

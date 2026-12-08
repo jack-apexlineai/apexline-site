@@ -12,7 +12,9 @@
   var VIEWS = ['home', 'book', 'orders', 'docs', 'green'];
   var view = (location.hash || '').replace('#', '') || params.get('v') || ''; if (view === 'documents') view = 'docs'; if (VIEWS.indexOf(view) < 0) view = 'home';
   var docTab = 'ord', docQ = '', ordF = 'all', B = null;
-  var gP = 'all', gFrom = '', gTo = '';   /* Waste and carbon: the period picked */
+  var NM = (function () { if (params.get('nm') === '1') return true; try { var P = window.parent !== window && window.parent.ECOSTAFF; return !!(P && P.as() === 'tyler'); } catch (e) { return false; } })();
+  var gP = 'all', gFrom = '', gTo = '', gS = 'all';   /* gS: one site, or all (Jack, 8 Dec: their report by site) */
+  function gL() { return gLoads().filter(function (l) { return gS === 'all' || l.site === gS; }); }   /* Waste and carbon: the period picked */
   try { var gs0 = JSON.parse(sessionStorage.getItem('eco-portal-green') || 'null'); if (gs0 && gs0.c === cid) { gP = gs0.p || 'all'; gFrom = gs0.f || ''; gTo = gs0.t || ''; } } catch (e) {}
 
   var DOWL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -33,6 +35,13 @@
   function byNew(a, b) { return b.day - a.day || (a.id < b.id ? 1 : -1); }
   function onSite(j) { return j.status === 'onhire' || j.status === 'exchange' || j.status === 'collection'; }
   function coming(j) { return j.status === 'booked' || j.status === 'confirmed'; }
+  /* their earlier orders on file, last 30 days, for Past */
+  var PASTJ = {};
+  function pastJobs() {
+    var mine = {}; jobs().forEach(function (j) { mine[j.id] = 1; }); PASTJ = {};
+    try { return CS.report(cid).jobs.filter(function (j) { var d = j.day != null ? j.day : j.off; return !mine[j.id] && d < 0; }).map(function (j) { var k = {}; Object.keys(j).forEach(function (x) { k[x] = j[x]; }); if (k.day == null) k.day = k.off; if (k.status !== 'cancelled') k.status = 'done'; PASTJ[k.id] = k; return k; }); } catch (e) { return []; }
+  }
+  function past(j) { return j.status === 'done' || j.status === 'cancelled' || (!onSite(j) && !coming(j) && (Number(j.day) || 0) < 0); }
   function siteLine(j) { var s = CS.jobSite(j); return s.name + (s.pc ? ', ' + s.pc : ''); }
   function whenTxt(j) {
     if (j.status === 'exchange') return 'Swap ' + low(CS.fmtDay(j.exDay));
@@ -92,7 +101,7 @@
       (can ? '<div class="cp-sjb"><button class="btn pri" data-act="swap" data-id="' + j.id + '">' + ic('exchange') + 'Swap it</button><button class="btn" data-act="collect" data-id="' + j.id + '">' + ic('archive') + 'Collect it</button></div>' : '') + '</div>';
   }
   function orderRow(j) {
-    return '<button class="cp-row" data-act="conf" data-id="' + j.id + '"><span class="rico">' + ic(CS.svc(j.svc).icon || 'truck') + '</span><span class="bd"><b>' + h(CS.jobDesc(j)) + '</b><small>' + j.id + ' · ' + h(siteLine(j)) + ' · ' + h(whenTxt(j)) + '</small></span>' + stTag(j) + ic('chevron-right', 'go') + '</button>';
+    return '<button class="cp-row" data-act="ordDocs" data-id="' + j.id + '"><span class="rico">' + ic(CS.svc(j.svc).icon || 'truck') + '</span><span class="bd"><b>' + h(CS.jobDesc(j)) + '</b><small>' + j.id + ' · ' + h(siteLine(j)) + ' · ' + h(whenTxt(j)) + '</small></span>' + stTag(j) + ic('chevron-right', 'go') + '</button>';
   }
   function vHome() {
     var c = CS.cust(cid), js = jobs(), now = CS.dayDate(0);
@@ -114,7 +123,7 @@
       '<div class="cp-stats">' +
       '<button class="cp-stat" data-act="ordF" data-f="site"><small>' + ic('skip') + 'On site now</small><b>' + on.length + '</b><span>' + (on.length === 1 ? 'job on your sites' : 'jobs on your sites') + '</span></button>' +
       '<button class="cp-stat" data-act="ordF" data-f="all"><small>' + ic('calendar') + 'Orders this month</small><b>' + month.length + '</b><span>' + MONL[now.getMonth()] + ' ' + now.getFullYear() + '</span></button>' +
-      '<button class="cp-stat" data-act="docTab" data-tab="inv"><small>' + ic('receipt') + 'Invoices to pay</small><b>' + unpaid.length + '</b><span>' + (unpaid.length ? money(owed, true) + ' + VAT' : 'All paid up') + '</span></button>' +
+      (NM ? '<button class="cp-stat" data-act="go" data-v="docs"><small>' + ic('certificate') + 'Paperwork</small><b>' + docOrders().length + '</b><span>Orders with their notes</span>' : '<button class="cp-stat" data-act="docTab" data-tab="inv"><small>' + ic('receipt') + 'Invoices to pay</small><b>' + unpaid.length + '</b><span>' + (unpaid.length ? money(owed, true) + ' + VAT' : 'All paid up') + '</span>') + '</button>' +
       '<button class="cp-stat" data-act="docTab" data-tab="wtn"><small>' + ic('certificate') + 'Waste transfer notes</small><b>' + wtns.length + '</b><span>on file</span></button>' +
       '</div>' +
       '<div class="cp-sec">' + ic('map-pin') + 'Your sites</div><div class="cp-sites' + (c.sites.length === 1 ? ' solo' : '') + '">' + sites + '</div>' +
@@ -238,7 +247,7 @@
       '<p class="cp-per-sub" id="gRangeTxt">' + ic('calendar') + '<span>' + gRangeTxt(rg) + '</span></p></div>';
   }
   function gBody() {
-    var c = CS.cust(cid), r = gSum(gLoads(), gRange()), bk = r.bk.list, many = bk.length > 7;
+    var c = CS.cust(cid), r = gSum(gL(), gRange()), bk = r.bk.list, many = bk.length > 7;
     var mx = Math.max.apply(null, bk.map(function (x) { return x.tr; }).concat([0.1]));
     var wtnPct = r.notesAll ? Math.round(r.notes / r.notesAll * 100) : 0, ns = r.sites.length;
     var none = '<div class="cp-none">No loads in this period. Try a longer one.</div>';
@@ -272,7 +281,7 @@
   function vGreen() {
     var c = CS.cust(cid);
     return '<div class="cp-hero"><div class="bd"><h1>Waste and carbon</h1><p>' + h(c.name) + '. Every load we have moved for you, where it went, how much was kept out of landfill and the carbon, from the notes on file.</p></div><button class="btn pri" data-act="greenCsv">' + ic('download') + 'Download your report</button></div>' +
-      gPicker() + '<div class="cp-gbody" id="gBody">' + gBody() + '</div>';
+      gPicker() + (c.sites.length > 1 ? '<div class="cp-seg cp-sites" role="group" aria-label="Site" style="margin:-4px 0 14px">' + ['all'].concat(c.sites.map(function (s) { return s.name; })).map(function (n) { return '<button type="button" data-act="gSite" data-v="' + h(n) + '" class="' + (gS === n ? 'on' : '') + '">' + (n === 'all' ? 'All sites' : h(n)) + '</button>'; }).join('') + '</div>' : '') + '<div class="cp-gbody" id="gBody">' + gBody() + '</div>';
   }
   /* the dates are typed a part at a time, so only the figures below them are redrawn */
   function gRedraw() {
@@ -285,10 +294,10 @@
 
   /* ---------- orders ---------- */
   function vOrders() {
-    var js = jobs().sort(byNew), w = waitRows();
-    var F = [['all', 'All', js.length], ['site', 'On site', js.filter(onSite).length], ['coming', 'Coming up', js.filter(coming).length], ['done', 'Completed', js.filter(function (j) { return j.status === 'done'; }).length]];
+    var js = jobs().concat(pastJobs()).sort(byNew), w = waitRows();
+    var F = [['all', 'All', js.length], ['site', 'On site', js.filter(onSite).length], ['coming', 'Coming up', js.filter(coming).length], ['past', 'Past', js.filter(past).length]];
     if (!F.some(function (f) { return f[0] === ordF && f[2]; })) ordF = 'all';
-    var list = js.filter(function (j) { return ordF === 'all' || (ordF === 'site' && onSite(j)) || (ordF === 'coming' && coming(j)) || (ordF === 'done' && j.status === 'done'); });
+    var list = js.filter(function (j) { return ordF === 'all' || (ordF === 'site' && onSite(j)) || (ordF === 'coming' && coming(j)) || (ordF === 'past' && past(j)); });
     return '<div class="cp-h"><div class="bd"><h1>Your orders</h1><p>Everything booked with Eco-Cycle, live and past. Tap one to see the order.</p></div></div>' +
       (w ? '<div class="cp-sec">' + ic('clock') + 'Waiting for Eco-Cycle to confirm</div><div class="cp-card cp-wait">' + w + '</div>' : '') +
       '<div class="cp-seg">' + F.filter(function (f) { return f[0] === 'all' || f[2]; }).map(function (f) { return '<button data-act="ordF" data-f="' + f[0] + '" class="' + (ordF === f[0] ? 'on' : '') + '">' + f[1] + ' ' + f[2] + '</button>'; }).join('') + '</div>' +
@@ -378,10 +387,11 @@
     }).join('') || '<div class="cp-none">' + (all.length ? 'Nothing matches that search.' : 'None on file yet.') + '</div>';
   }
   function vDocs() {
+    if (NM) docTab = 'ord';
     if (DT.every(function (t) { return t[0] !== docTab; })) docTab = 'ord';
     var ord = docTab === 'ord';
     return '<div class="cp-h"><div class="bd"><h1>Your documents</h1><p>' + (ord ? 'One card for each order. Tap one for its invoice and waste transfer note.' : 'Your invoices, and a statement for each month.') + '</p></div></div>' +
-      '<div class="cp-tools"><div class="cp-tabs cp-tabs3">' + DT.map(function (t) { return '<button data-act="docTab" data-tab="' + t[0] + '" class="' + (docTab === t[0] ? 'on' : '') + '"><span>' + t[1] + '</span><i>' + docCount(t[0]) + '</i></button>'; }).join('') + '</div>' +
+      '<div class="cp-tools"><div class="cp-tabs cp-tabs3">' + DT.filter(function (t) { return !NM || t[0] === 'ord'; }).map(function (t) { return '<button data-act="docTab" data-tab="' + t[0] + '" class="' + (docTab === t[0] ? 'on' : '') + '"><span>' + t[1] + '</span><i>' + docCount(t[0]) + '</i></button>'; }).join('') + '</div>' +
       '<label class="cp-search">' + ic('search') + '<input id="docQ" data-bind="docQ" type="search" autocomplete="off" placeholder="' + (ord ? 'Search order number, site or postcode' : 'Search invoice number, order or site') + '" aria-label="Search documents" value="' + h(docQ) + '"></label></div>' +
       (ord ? '<div class="cp-ocs" id="docList">' + docList() + '</div><p class="cp-note">Orders still to be delivered are under Orders. Their paperwork shows here once the job has gone out.</p>' : '<div class="cp-card" id="docList">' + docList() + '</div>');
   }
@@ -392,7 +402,7 @@
   }
   /* the order's own sheet: what it was, then its documents */
   function ordSheet(id) {
-    var j = CS.job(id); if (!j || j.cust !== cid) return;
+    var j = (CS.job(id) || PASTJ[id]); if (!j || j.cust !== cid) return;
     var inv = invFor(j), w = j.wtn === 'received', s = CS.jobSite(j);
     function act(on, a, icon, t, sub) {
       return on ? '<button class="cp-oact" data-act="' + a + '" data-id="' + h(j.id) + '"><span class="rico">' + ic(icon) + '</span><span class="bd"><b>' + t + '</b><small>' + sub + '</small></span>' + ic('chevron-right', 'go') + '</button>'
@@ -400,16 +410,16 @@
     }
     var invSub = inv ? h(inv.id) + ' · ' + (inv.status === 'paid' ? 'Paid' : inv.due < 0 ? (-inv.due) + ' days over' : 'Due ' + low(CS.fmtDay(inv.due))) : money(j.sell, true) + ' + VAT · ' + h(CS.cust(cid).terms);
     $('#layer').innerHTML = '<div class="scrim" data-act="closeL"></div><div class="modal cpsheet" role="dialog" aria-label="Order ' + h(j.id) + '"><div class="mhd"><h2>Order ' + h(j.id) + '</h2><button class="iconbtn" data-act="closeL" aria-label="Close">' + ic('x') + '</button></div><div class="mbd">' +
-      '<div class="cp-osum"><b>' + h(CS.jobDesc(j)) + '</b><span>' + ic('map-pin') + h(s.name) + (s.pc ? ', ' + h(s.pc) : '') + '</span><span>' + ic('calendar') + 'Delivered ' + dLong(j.day) + ' ' + CS.dayDate(j.day).getFullYear() + '</span></div>' +
-      '<div class="cp-oacts">' + act(true, 'ordInv', 'receipt', 'View invoice', invSub) +
+      '<div class="cp-osum"><b>' + h(CS.jobDesc(j)) + '</b><span>' + ic('map-pin') + h(s.name) + (s.pc ? ', ' + h(s.pc) : '') + '</span><span>' + ic('calendar') + (coming(j) ? 'Due ' : 'Delivered ') + dLong(j.day) + ' ' + CS.dayDate(j.day).getFullYear() + '</span></div>' +
+      '<div class="cp-oacts">' + (NM ? '' : act(true, 'ordInv', 'receipt', 'View invoice', invSub)) +
       act(w, 'ordWtn', 'certificate', 'View waste transfer note', h(wtnWhy(j))) +
-      act(true, 'ordConf', 'file-text', 'View order confirmation', 'What was booked, where and when') + '</div></div></div>';
+      act(true, 'ordConf', 'file-text', 'View booking confirmation', 'What was booked, where and when') + '</div></div></div>';
   }
   function docHead(title, sub) { return '<div class="dochd"><img src="brand/eco-logo.svg" alt="Eco-Cycle Waste Management"><div><h4>' + title + '</h4><span>' + sub + '</span></div></div>'; }
   function bx(k, v) { return '<div class="bx"><small>' + k + '</small>' + v + '</div>'; }
   var D = {
     wtn: function (id, back) {
-      var j = CS.job(id); if (!j) return;
+      var j = (CS.job(id) || PASTJ[id]); if (!j) return;
       var su = CS.sup(j.sup) || {}, sv = CS.svc(j.svc), c = CS.cust(cid), s = CS.jobSite(j), t = CS.tonnes(j), soil = j.svc !== 'skip';
       docModal('Waste transfer note ' + j.id, docHead('Waste Transfer Note', 'Ref ' + j.id + ' · ' + dNum(j.day)) + '<div class="dg">' +
         bx('Waste', h(sv.waste || '') + '<br>EWC ' + h(sv.ewc || '') + '<br>Container: ' + h(CS.jobDesc(j))) + bx('Site', h(s.name) + '<br>' + h(s.pc)) +
@@ -419,17 +429,17 @@
         bx('Broker', 'Eco-Cycle Waste Management Ltd<br>CBDU555070') + bx('Signed', '<span class="sig">' + h(su.contact || '') + '</span><br>' + h(c.contact)) + '</div>', back);
     },
     conf: function (id, back) {
-      var j = CS.job(id); if (!j) return;
+      var j = CS.job(id) || PASTJ[id]; if (!j) return;
       var c = CS.cust(cid), s = CS.jobSite(j), wait = j.status === 'booked', st = ST[j.status] || [cap(j.status)];
       docModal((wait ? 'Order ' : 'Order confirmation ') + j.id, docHead(wait ? 'Order, waiting to be confirmed' : 'Order confirmation', 'Order ' + j.id) + '<div class="dg">' +
         bx('Customer', h(c.name) + '<br>' + h(c.contact)) + bx('Site', h(s.name) + '<br>' + h(s.pc)) +
         bx('What', '<span class="big">' + h(CS.jobDesc(j)) + '</span>') + bx(j.status === 'onhire' || j.status === 'done' || j.status === 'exchange' || j.status === 'collection' ? 'Delivered' : 'Delivery day', dNum(j.day) + (j.eta && coming(j) ? '<br>Window ' + h(j.eta) : '')) +
-        bx('Price', '<span class="big">' + money(j.sell, true) + '</span> + VAT') + bx('Status', h(st[0]) + (j.status === 'exchange' ? '<br>Swap ' + dNum(j.exDay) : j.status === 'collection' ? '<br>Collection ' + dNum(j.colDay) : '')) + '</div>' +
+        (NM ? '' : bx('Price', '<span class="big">' + money(j.sell, true) + '</span> + VAT')) + bx('Status', h(st[0]) + (j.status === 'exchange' ? '<br>Swap ' + dNum(j.exDay) : j.status === 'collection' ? '<br>Collection ' + dNum(j.colDay) : '')) + '</div>' +
         '<p class="dn">' + (wait ? 'Eco-Cycle is confirming this order. You will get a confirmation once it is booked.' : 'Booked through Eco-Cycle Waste Management Ltd, CBDU555070.' + (j.wtn ? ' The waste transfer note is filed under Documents once it is in.' : '')) + '</p>', back);
     },
     /* an order with no invoice of its own on file: the invoice built from the order itself */
     ordInv: function (id) {
-      var j = CS.job(id), c = CS.cust(cid); if (!j) return;
+      var j = (CS.job(id) || PASTJ[id]), c = CS.cust(cid); if (!j) return;
       var s = CS.jobSite(j);
       docModal('Invoice for order ' + j.id, docHead('Invoice', 'Order ' + j.id + ' · ' + dNum(j.day)) + '<div class="dg" style="margin-bottom:12px">' + bx('To', h(c.name) + '<br>' + h(c.contact)) +
         bx('Site', h(s.name) + '<br>' + h(s.pc)) + '</div>' +
@@ -520,7 +530,7 @@
         '<div class="cp-grp">' + ic('stack') + 'Something else</div>' +
         (B.more ? '<div class="cp-form"><div class="field"><label for="bkOther">What do you need?</label><select id="bkOther" data-bind="other">' + OTHER.map(function (o) { return '<option value="' + o[0] + '"' + (B.other === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
           '<button class="btn pri" data-act="bkOther">Choose' + ic('arrow-right') + '</button></div>'
-          : '<button class="cp-opt rowy" data-act="bkMore"><span class="pin">' + ic('plus') + '</span><span class="bd"><b>Something else</b><small>Muck away, toilets, welfare, fencing, sweeper and more. Eco-Cycle will send you a price.</small></span>' + ic('chevron-right') + '</button>');
+          : '<button class="cp-opt rowy" data-act="bkMore"><span class="pin">' + ic('plus') + '</span><span class="bd"><b>Something else</b><small>Aggregates, readymix concrete, site toilets, welfare units and storage containers. Eco-Cycle will send you a price.</small></span>' + ic('chevron-right') + '</button>');
     } else {
       var it = item(), r = rate(B.site, it), other = it.svc !== 'skip' && it.svc !== 'grab';
       out += '<div class="cp-q">Which day?<small>' + h(cap(itemLabel(it))) + ' · ' + h(bSite()) + '</small></div><div class="cp-days">' + [1, 2, 3, 4, 5].map(function (n) {
@@ -587,16 +597,17 @@
     ordF: function (el) { ordF = el.dataset.f; go('orders', view === 'orders'); },
     docTab: function (el) { var t = el.dataset.tab; docTab = t === 'wtn' || t === 'conf' ? 'ord' : t; docQ = ''; go('docs', view === 'docs'); },
     ordDocs: function (el) { ordSheet(el.dataset.id); },
-    ordInv: function (el) { var j = CS.job(el.dataset.id); if (!j) return; var i = invFor(j); if (i) D.inv(i.id, j.id); else D.ordInv(j.id); },
+    ordInv: function (el) { if (NM) return; var j = (CS.job(el.dataset.id) || PASTJ[el.dataset.id]); if (!j) return; var i = invFor(j); if (i) D.inv(i.id, j.id); else D.ordInv(j.id); },
     ordWtn: function (el) { D.wtn(el.dataset.id, el.dataset.id); },
     ordConf: function (el) { D.conf(el.dataset.id, el.dataset.id); },
+    gSite: function (el) { gS = el.dataset.v; render(); gChartEnd(); },
     gPer: function (el) {
       var p = el.dataset.p; if (!GP.some(function (x) { return x[0] === p; })) return;
       if (p === 'pick' && gP !== 'pick') { var rg = gRange(); gFrom = iso(rg.a); gTo = iso(rg.b); }
       gP = p; gSave(); render(); gChartEnd();
     },
     greenCsv: function () {
-      var rg = gRange(), r = gSum(gLoads(), rg), c = CS.cust(cid), rows = [['Waste and carbon, ' + gRangeTxt(rg)], [], ['Date', 'Order', 'Site', 'What', 'Material', 'Taken to', 'Tonnes', 'Recycled or recovered %']];
+      var rg = gRange(), r = gSum(gL(), rg), c = CS.cust(cid), rows = [['Waste and carbon, ' + (gS === 'all' ? '' : gS + ', ') + gRangeTxt(rg)], [], ['Date', 'Order', 'Site', 'What', 'Material', 'Taken to', 'Tonnes', 'Recycled or recovered %']];
       r.loads.forEach(function (l) { rows.push([dNum(l.day), l.id, l.siteLine, l.desc, l.mat, (l.sup.name || '') + (l.sup.base ? ', ' + l.sup.base : ''), r1(l.t), Math.round(l.rec * 100)]); });
       rows.push([]); rows.push(['Total', '', '', r.n + (r.n === 1 ? ' load' : ' loads'), '', '', r.t, r.pct]);
       var csv = rows.map(function (x) { return x.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
@@ -607,8 +618,8 @@
     collect: function (el) { request('collect', el.dataset.id); },
     wtn: function (el) { D.wtn(el.dataset.id); },
     conf: function (el) { D.conf(el.dataset.id); },
-    inv: function (el) { D.inv(el.dataset.id); },
-    stmt: function (el) { D.stmt(el.dataset.id); },
+    inv: function (el) { if (!NM) D.inv(el.dataset.id); },
+    stmt: function (el) { if (!NM) D.stmt(el.dataset.id); },
     bkSite: function (el) { var v = el.dataset.site; B.svc = null; B.day = null; if (v === 'new') { B.site = 'new'; render(); var a = $('#bkAddr'); if (a) a.focus(); } else { B.site = +v; B.step = 2; render(); window.scrollTo(0, 0); } },
     bkNew: function () {
       if (clean(B.addr).length < 4) { toast('Add the site address.', 'map-pin'); return; }

@@ -31,7 +31,9 @@
     function custOf(c) { return myCust().indexOf(c.id) >= 0 ? 'tyler' : c.owner || 'ben'; }
     function jobMine(j) {
       if (!j) return false; if (myCust().indexOf(j.cust) >= 0) return true;
-      try { return window.ECOAUDIT.hist(j).some(function (e) { return e.what === 'Booked' && e.who === 'tyler'; }); } catch (e) { return false; }
+      /* Tyler sees only his own: his customers, and what he books today for anyone (Jack, 8 Dec: no Ben-owned Thornfield job on his board) */
+      var c = CS.cust(j.cust), t0 = CS.dayDate(0).getTime(), own = !c || !c.owner || c.owner === 'tyler';
+      try { return window.ECOAUDIT.hist(j).some(function (e) { return e.what === 'Booked' && e.who === 'tyler' && (own || e.at >= t0); }); } catch (e) { return false; }
     }
     function quoteMine(q) { return q.owner === 'tyler' || (!!q.cust && myCust().indexOf(q.cust) >= 0 && q.owner !== 'sam'); }
     function byTyler(t) { return t.msgs && t.msgs.some(function (m) { return m.dir === 'out' && m.by === 'Tyler'; }); }
@@ -539,7 +541,16 @@
       var k = function (n, l, s, cls) { return '<div class="card eb-k' + (cls ? ' ' + cls : '') + '"><b>' + n + '</b><span>' + l + '</span>' + (s ? '<small>' + s + '</small>' : '') + '</div>'; };
       var body = out.slice(i).replace(/<small class="(ok|bad)">[^<]*<\/small>/g, '').replace('Today, across the country', 'Your jobs today').replace('Every job today', 'Your jobs today').replace('Map of today\'s jobs and skips on site', 'Map of your jobs today and your skips on site');
       return tabs + '<div class="eb-kpis rl-bk">' + k(N.all, 'Your jobs today', N.done + ' done · ' + N.way + ' on the way') + k(N.wait, 'Waiting on a partner', N.wait ? 'chase is written' : 'all confirmed', N.wait ? 'warn' : '') +
-        k(N.skips, 'Your skips and units out', N.due ? N.due + ' past their hire' : 'none overdue', N.due ? 'bad' : '') + k(N.parts, 'Partners on your jobs', 'today') + '</div>' + body;
+        k(N.skips, 'Your skips and units out', N.due ? N.due + ' past their hire' : 'none overdue', N.due ? 'bad' : '') + k(N.parts, 'Partners on your jobs', 'today') + '</div>' + bookedToday() + body;
+    }
+    /* what Tyler booked today, any day it goes out, and whether the partner has confirmed it (Jack, 8 Dec: Holly's booking shows confirmed) */
+    function bookedToday() {
+      var t0 = CS.dayDate(0).getTime(), L = CS.S.jobs.filter(function (j) { try { return window.ECOAUDIT.hist(j).some(function (e) { return e.what === 'Booked' && e.who === 'tyler' && e.at >= t0; }); } catch (e) { return false; } });
+      if (!L.length) return '';
+      return '<section class="card rl-bt" style="margin-bottom:16px"><div class="hd"><h2>' + ic('calendar') + 'Booked by you today</h2><span class="muted">' + L.length + '</span></div><div class="bd">' + L.map(function (j) {
+        var c = CS.cust(j.cust), su = CS.sup(j.sup) || {}, ok = j.status !== 'booked';
+        return '<div class="rowline click" data-act="openJob" data-id="' + j.id + '" role="button" tabindex="0"><div class="bd"><b>' + j.id + ', ' + h(CS.jobDesc(j)) + '</b><small>' + h(c ? c.name : '') + ' · ' + h(CS.fmtDay(j.day)) + ' · ' + h(su.name || '') + '</small></div><span class="tag ' + (ok ? 'ok' : 'amber') + '">' + ic(ok ? 'circle-check' : 'clock') + (ok ? 'Confirmed' : 'Waiting on the partner') + '</span></div>';
+      }).join('') + '</div></section>';
     }
     var board0 = UI.V.board;
     UI.V.board = function () {

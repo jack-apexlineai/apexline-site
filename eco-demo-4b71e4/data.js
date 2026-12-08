@@ -25,7 +25,7 @@
     { id: 's13', pref: 'email', recov: 88, hireDays: 28, weekRate: 25, name: 'Brookvale Skip Hire', contact: 'Gav', phone: '07700 900162', base: 'Stoke-on-Trent', services: ['skip'],
       areas: ['WA', 'CW', 'ST', 'B', 'WS', 'CV'],
       rates: { skip: { 2: 107, 4: 145, 6: 172, 8: 195, 10: 232, 12: 255, 14: 280, 16: 305, 20: 268, 30: 298, 35: 310, 40: 325 }, roroT: 88 },
-      resp: 35, onTime: 91, wtn: 84, jobs: 38, cbdu: 'CBDU377415', licExp: 38 },
+      resp: 35, onTime: 91, wtn: 84, jobs: 38, cbdu: 'CBDU377415', licExp: 410 },
     { id: 's3', pref: 'email', recov: 86, hireDays: 28, weekRate: 25, name: 'Yarebank Waste', contact: 'Martin', phone: '07700 900118', base: 'Norwich', services: ['skip'],
       areas: ['NR', 'IP', 'PE'],
       rates: { skip: { 2: 117, 4: 155, 6: 185, 8: 210, 10: 245, 12: 270, 14: 295, 16: 320, 20: 280, 30: 310, 35: 325, 40: 340 }, roroT: 90 },
@@ -320,7 +320,7 @@
 
   /* partners are booked by email unless they asked for WhatsApp; a few did, so the live jobs show a mix (run-through 7 Dec, item 2) */
   SUPPLIERS.forEach(function (su) { if (!su.email) su.email = 'bookings@' + su.name.toLowerCase().replace(/[^a-z]+/g, '') + '.co.uk';   /* same as the handbook's bookings address (v2.js hb) */ });
-  SUPPLIERS.forEach(function (su) { if (!su.pref) su.pref = { s11: 1, s14: 1, s8: 1 }[su.id] ? 'wa' : 'email'; });
+  SUPPLIERS.forEach(function (su) { if (!su.pref) su.pref = { s11: 1, s14: 1, s8: 1, s10: 1, s9: 1 }[su.id] ? 'wa' : 'email'; });   /* a mix: most by email, a few on WhatsApp */
   window.SEED = function () {
     return JSON.parse(JSON.stringify({
       services: SERVICES, suppliers: SUPPLIERS, customers: CUSTOMERS, jobs: JOBS, quotes: QUOTES, invoices: INVOICES, bills: BILLS,

@@ -2,8 +2,9 @@
 (function () {
   var CS = window.CS, h = CS.esc, money = CS.money, ic = window.ic;
   var params = new URLSearchParams(location.search);
-  if (params.get('embed')) document.body.classList.add('embed');
-  var S = CS.load();
+  var ASKONLY = !document.getElementById('ptabs');   /* loaded in the office: answers only, nothing drawn */
+  if (params.get('embed') && !ASKONLY) document.body.classList.add('embed');
+  var S = ASKONLY ? CS.S : CS.load();
   var ui = { tab: /^(home|team|jobs|money|report)$/.test(params.get('tab') || '') ? params.get('tab') : 'home', thread: null, done: {}, reading: {}, per: ssGet('eco-pper') === 'week' ? 'week' : 'month', chat: chatLoad(), pend: false };
   function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function ssSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
@@ -62,8 +63,10 @@
   };
   V.jobs = function () {
     var waiting = S.jobs.filter(function (j) { return j.status === 'booked'; });
-    var soon = S.jobs.filter(function (j) { return [j.day, j.exDay, j.colDay].some(function (d) { return d === 0 || d === 1; }) && j.status !== 'booked'; });
-    function row(j, chase) { var c = CS.cust(j.cust), s = CS.jobSite(j); return '<div class="pjob"><span class="bd"><b>' + j.id + ', ' + h(CS.jobDesc(j)) + '</b><small>' + h(c.name) + ', ' + h(s.pc) + ' · ' + CS.fmtDay(j.day) + ' · ' + h(CS.sup(j.sup).name) + '</small></span>' + (chase ? '<span class="tag amber">' + ic('bell') + 'Being chased</span>' : '<span class="tag ok">' + money(j.sell - j.cost) + '</span>') + '</div>'; }
+    /* today and tomorrow only: what happens on the job those days, a delivery, a swap or a collection, with that day's date (Jack, 8 Dec) */
+    function soonOf(j) { var d = j.day === 0 || j.day === 1 ? ['Delivery', j.day] : j.exDay === 0 || j.exDay === 1 ? ['Exchange', j.exDay] : j.colDay === 0 || j.colDay === 1 ? ['Collection', j.colDay] : null; return d && j.status !== 'done' && j.status !== 'cancelled' ? d : null; }
+    var soon = S.jobs.filter(function (j) { return soonOf(j) && j.status !== 'booked'; }).sort(function (a, b) { return soonOf(a)[1] - soonOf(b)[1]; });
+    function row(j, chase) { var c = CS.cust(j.cust), s = CS.jobSite(j), sd = !chase && soonOf(j); return '<div class="pjob"><span class="bd"><b>' + j.id + ', ' + h(CS.jobDesc(j)) + '</b><small>' + h(c.name) + ', ' + h(s.pc) + ' · ' + (sd ? sd[0] + ' ' + (sd[1] === 0 ? 'today' : 'tomorrow') : CS.fmtDay(j.day)) + ' · ' + h(CS.sup(j.sup).name) + '</small></span>' + (chase ? '<span class="tag amber">' + ic('bell') + 'Being chased</span>' : '<span class="tag ok">' + money(j.sell - j.cost) + '</span>') + '</div>'; }
     return '<div class="psec">' + ic('clock') + 'Waiting on suppliers</div><div class="plist">' + (waiting.map(function (j) { return row(j, true); }).join('') || '<div class="empty">' + ic('circle-check') + 'All confirmed.</div>') + '</div>' +
       '<div class="psec">' + ic('truck') + 'Today and tomorrow</div><div class="plist">' + (soon.map(function (j) { return row(j); }).join('') || '<div class="empty">Nothing booked.</div>') + '</div>';
   };
@@ -209,7 +212,7 @@
     return { t: id + ' for ' + oc.name + ' was ' + (o.off < 0 ? 'done on ' + CS.dayDate(o.off).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'booked for ' + CS.fmtDay(o.off)) + ' with ' + os.name + ', ' + gbp(o.sell) + ' + VAT.', rows: o.inv ? [['Invoice', o.inv + ', ' + (o.pay === 'paid' ? 'paid' : 'not paid yet')]] : [] };
   }
   function missingNotes() {
-    var T = null; try { T = window.parent && window.parent !== window && window.parent.ECOTEAM; } catch (e) { T = null; }
+    var T = null; try { T = (window.parent && window.parent !== window && window.parent.ECOTEAM) || window.ECOTEAM; } catch (e) { T = window.ECOTEAM || null; }
     if (T && T.missing) {
       var L = T.missing(), g = {};
       L.forEach(function (m) { (g[m[1]] = g[m[1]] || []).push(m); });
@@ -324,6 +327,8 @@
     },
     pchatGo: function (el) { A.closeL(); ui.tab = el.dataset.v; ui.thread = null; render(); window.scrollTo(0, 0); },
   };
+  window.ECOASK = { answer: function (q) { S = CS.S; return answer(q); } };
+  if (ASKONLY) return;
   document.addEventListener('click', function (e) { var el = e.target.closest('[data-act]'); if (!el) return; var a = el.getAttribute('data-act'); if (A[a]) { e.preventDefault(); A[a](el); } });
   document.addEventListener('input', function (e) { var el = e.target; if (el.dataset.draft != null) { var t = CS.thread(el.dataset.id); t.edits = t.edits || {}; t.edits[el.dataset.draft] = el.value; CS.save(); } });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') A.closeL(); if (e.key === 'Enter' && e.target.id === 'pchatIn') { e.preventDefault(); A.pchatSend(); } });
