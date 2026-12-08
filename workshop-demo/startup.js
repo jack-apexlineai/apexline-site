@@ -451,6 +451,8 @@
     /* a click on empty space or a key: first finishes the build, then carries on. Esc carries on straight away */
     function skip(e) {
       if (over) return;
+      // the welcome screen taken away some other way: stop listening, never swallow a key meant for the page (8 Dec)
+      if (!ov.isConnected) { over = true; ['pointerdown', 'keydown'].forEach(function (ev) { document.removeEventListener(ev, skip, true); }); return; }
       if (e.type === 'keydown') {
         if (/^(Shift|Control|Alt|Meta|CapsLock|Tab)$/.test(e.key)) return;
         var li = e.target && e.target.closest && e.target.closest('.bt-line');

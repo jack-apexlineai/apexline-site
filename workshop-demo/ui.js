@@ -393,7 +393,7 @@
   }
 
   /* the old money screens all open inside Money now, on the right view */
-  var MONEY_VIEWS = { invoices: 'invoices', bills: 'bills', fitterpay: 'pay', payroll: 'pay', profit: 'profit', efficiency: 'efficiency' };
+  var MONEY_VIEWS = { unbilled: 'unbilled', invoices: 'invoices', bills: 'bills', fitterpay: 'pay', payroll: 'pay', profit: 'profit', efficiency: 'efficiency' };
   O.go = function (s) {
     if (MONEY_VIEWS[s] && O.setMoneyView) { O.setMoneyView(MONEY_VIEWS[s]); s = 'money'; }
     if (!O.SCREENS[s]) s = 'home';

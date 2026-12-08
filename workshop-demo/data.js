@@ -978,3 +978,62 @@ WS.seed = function () {
 };
 
 window.WS = WS;
+
+/* Work not billed yet (Money): a few realistic lines so the screen shows what it finds. All made up.
+   Other with a reg in the note (time nobody can bill), Workshop maintenance with a reg, clinic at a site with no customer
+   picked, and an invoice for fewer hours than were clocked. Done jobs with no invoice are already in the seed. */
+(function () {
+  var seed0 = WS.seed;
+  function at(d, hm) { return d + 'T' + hm + ':00'; }
+  WS.seed = function () {
+    var s = seed0.apply(this, arguments);
+    try {
+      var F = s.settings.fitters || [], used = {};
+      /* a weekday in the last fortnight when the technician has no day logged and a gap with no job clock, len minutes long */
+      function gap(f, d, len) {
+        var cl = [];
+        s.jobs.forEach(function (j) { (j.clockOns || []).forEach(function (c) { if (c.fitterId === f.id && c.start && String(c.start).slice(0, 10) === d) cl.push([new Date(c.start).getTime(), c.end ? new Date(c.end).getTime() : Date.now()]); }); });
+        for (var m = 7 * 60; m + len <= 17 * 60; m += 15) {
+          var a = new Date(d + 'T' + String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') + ':00').getTime(), b = a + len * 60000;
+          if (!cl.some(function (c) { return c[0] < b && c[1] > a; })) return m;
+        }
+        return -1;
+      }
+      function hhmm(m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+      function slot(skip, len) {
+        for (var n = 1; n <= 12; n++) {
+          var d = WS.day(-n), w = WS.parse(d).getDay(); if (w === 0 || w === 6) continue;
+          for (var k = 0; k < F.length; k++) {
+            var f = F[(k + skip) % F.length];
+            if (used[f.id + d] || (f.dayLog || []).some(function (e) { return e.date === d; })) continue;
+            var m = gap(f, d, len); if (m < 0) continue;
+            used[f.id + d] = 1; return { f: f, d: d, s: hhmm(m), e: hhmm(m + len) };
+          }
+        }
+        return null;
+      }
+      var lorry = s.vehicles.filter(function (v) { return !/trailer/i.test(v.type) && v.operatorId; });
+      function put(x, st) { x.f.dayLog = (x.f.dayLog || []).concat([{ date: x.d, on: at(x.d, '07:00'), off: at(x.d, '17:00'), st: st }]); }
+      var a = slot(0, 165), b = slot(1, 150), c = slot(2, 270);
+      if (a && lorry[3]) put(a, [{ k: 'other', start: at(a.d, a.s), end: at(a.d, a.e), note: 'Air leak on ' + lorry[3].reg.toLowerCase() + ', replaced the brake chamber' }]);
+      if (b && lorry[7]) put(b, [{ k: 'maint', start: at(b.d, b.s), end: at(b.d, b.e), note: 'Mirror arm and wing ' + lorry[7].reg }]);
+      s.settings.clinicSites = ['Hilltop Haulage yard', 'Riverside depot'];
+      s.settings.clinicFrom = WS.day(-13);
+      if (c) put(c, [{ k: 'clinic', start: at(c.d, c.s), end: at(c.d, c.e), note: 'Riverside depot' }]);
+      /* an invoice for fewer hours than were clocked: 1.5h off its labour */
+      var since = WS.day(-13), rateOf = function (op) { var o = s.operators.filter(function (x) { return x.id === op; })[0]; return +(o && o.labourRate) || +s.settings.labourRate || 0; };
+      var inv = s.invoices.filter(function (i) {
+        var j = s.jobs.filter(function (j) { return j.id === i.jobId; })[0];
+        if (!j || i.date < since || (i.priceLines || []).length || !(i.hours >= 3)) return false;
+        return true;
+      }).sort(function (x, y) { return y.date.localeCompare(x.date); })[0];
+      if (inv) {
+        var r = +inv.rate || rateOf(inv.operatorId), h = Math.round((inv.hours - 1.5) * 100) / 100, r2 = function (n) { return Math.round(n * 100) / 100; };
+        inv.hours = h; inv.labour = r2(h * r);
+        var op = s.operators.filter(function (x) { return x.id === inv.operatorId; })[0] || {}, gross = r2(inv.labour + (+inv.partsNet || 0)), disc = Math.round(gross * (+op.discount || 0)) / 100;
+        inv.discount = disc; inv.net = r2(gross - disc); inv.vat = r2(inv.net * (+s.settings.vat || 20) / 100); inv.total = r2(inv.net + inv.vat);
+      }
+    } catch (e) { console.warn('unbilled sample', e); }
+    return s;
+  };
+})();

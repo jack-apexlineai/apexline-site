@@ -36,8 +36,15 @@
   WS.clinicMonday = monday;
   WS.clinicFrom = function () { var v = String((WS.state.settings || {}).clinicFrom || ''); return /^\d{4}-\d\d-\d\d$/.test(v) ? v : FROM; };
 
+  /* a name typed on the iPad ("GS Yard clinic") the office has said is one of the listed sites (settings.clinicAlias, 8 Dec) */
+  WS.clinicSiteOf = function (name) {
+    var n = String(name || '').trim(); if (!n) return NO_SITE;
+    var al = (WS.state.settings || {}).clinicAlias || {}, to = al[key(n)];
+    return to ? String(to) : n;
+  };
   /* the customer a clinic site is billed to */
   WS.clinicCustomer = function (site) {
+    site = WS.clinicSiteOf(site);
     var k = key(site); if (!k) return null;
     return (WS.state.operators || []).filter(function (o) { return (o.clinicSites || []).some(function (s) { return key(s) === k; }); })[0] || null;
   };
@@ -50,7 +57,7 @@
     clinicJobs().forEach(function (j) {
       (j.clinic.hours || []).forEach(function (h) {
         if (!h || !h.fitterId || !h.date) return;
-        var k = h.fitterId + '|' + h.date + '|' + key(j.clinic.site), x = out[k] || (out[k] = { hours: 0, jobs: [] });
+        var k = h.fitterId + '|' + h.date + '|' + key(WS.clinicSiteOf(j.clinic.site)), x = out[k] || (out[k] = { hours: 0, jobs: [] });
         x.hours = r2(x.hours + (+h.hours || 0)); if (x.jobs.indexOf(j) < 0) x.jobs.push(j);
       });
     });
@@ -70,7 +77,7 @@
         if (!e || !e.date || e.date < from || e.date > to) return;
         (e.st || []).forEach(function (p) {
           if (!p || p.k !== 'clinic' || !p.start) return;
-          var site = String(p.note || '').trim() || NO_SITE;
+          var site = WS.clinicSiteOf(p.note);
           if (WS.madeJobOf && WS.madeJobOf(f.id, p)) return;   // made into a job: that job bills it
           if (!p.end) { held.push({ fid: f.id, name: f.name, date: e.date, site: site, start: p.start, running: e.date === T && !e.off }); return; }
           var a = ms(p.start), b = ms(p.end); if (!(b > a)) return;
@@ -396,8 +403,95 @@
     redraw();
   };
 
+  /* Settings, Clinic sites: the day clinic billing starts (8 Dec: the owner can bill earlier clinic time). Owner or
+     money only. Moving it earlier brings clinic time from that day not on an invoice yet onto the drafts; nothing is sent. */
+  function canBill() { var u = WS.me && WS.me(); return !!(u && (u.owner || (u.perms || {}).money)); }
+  function fromBox() {
+    var s = WS.state.settings || {}, by = s.clinicFromBy ? '<div class="muted sm">Set by ' + esc(s.clinicFromBy) + '</div>' : '';
+    return '<div id="ciFromBox" style="margin-top:12px;padding:12px;border:2px solid var(--line);border-radius:10px">' +
+      '<label class="f" style="margin:0"><span class="lb" style="font-size:17px;font-weight:800;color:var(--ink)">Bill clinic work from</span>' +
+      '<input class="in" type="date" id="ciFrom" value="' + esc(WS.clinicFrom()) + '" max="' + esc(WS.day(0)) + '" style="max-width:200px;font-size:16px;font-weight:700"></label>' +
+      '<div class="muted sm" style="margin-top:6px">Clinic time on and after this day comes onto Clinic invoices to review (Money, Invoices out). Earlier time is left as it was. Nothing is sent or invoiced until you raise it.</div>' + by + '</div>';
+  }
+  function wireFrom() {
+    var x = $('ciFrom'); if (!x) return;
+    x.onchange = function () {
+      var v = this.value, was = WS.clinicFrom();
+      if (!/^\d{4}-\d\d-\d\d$/.test(v) || v > WS.day(0)) { WS.toast('Pick a day, today or before.', 'bad'); this.value = was; return; }
+      if (v === was) return;
+      if (!confirm('Bill clinic work from ' + dshort(v) + '?\n\nClinic time from that day that is not on an invoice yet comes onto Clinic invoices to review, and efficiency and profit count it as sold hours. Nothing is sent or invoiced until you raise it.')) { this.value = was; return; }
+      WS.state.settings.clinicFrom = v; WS.state.settings.clinicFromBy = who() + ', ' + WS.nowStamp();
+      WS.save(); WS.toast('Clinic billing now starts from ' + dshort(v) + '. The drafts are on Money, Invoices out.', 'ok');
+      O.render();
+    };
+  }
+
+  /* Settings, Clinic sites: who each site is billed to, picked from the customer list, and names typed on the iPad that are
+     one of the sites (8 Dec: no site was linked, so no clinic time was drafting). Owner or money only. */
+  function siteHours() {
+    var out = {}, log = WS.clinicLog(WS.isoAdd(WS.clinicFrom() < WS.day(-63) ? WS.clinicFrom() : WS.day(-63), 0), WS.day(0));
+    log.rows.forEach(function (r) { var k = key(r.site); out[k] = r2((out[k] || 0) + r.hours); });
+    return out;
+  }
+  function typedNames() {
+    var sites = {}, al = (WS.state.settings || {}).clinicAlias || {}, seen = {}, out = [], from = WS.day(-63);
+    WS.clinicSites().forEach(function (x) { sites[key(x)] = 1; });
+    fitters().forEach(function (f) {
+      (f.dayLog || []).forEach(function (e) {
+        if (!e || !e.date || e.date < from) return;
+        (e.st || []).forEach(function (p) {
+          var n = p && p.k === 'clinic' ? String(p.note || '').trim() : ''; if (!n || sites[key(n)] || seen[key(n)]) return;
+          seen[key(n)] = 1; out.push({ name: n, to: al[key(n)] || '' });
+        });
+      });
+    });
+    return out.sort(function (a, b) { return a.name.localeCompare(b.name); });
+  }
+  function opsSorted() { return (WS.state.operators || []).filter(function (o) { return o && o.name && !o.deleted; }).slice().sort(function (a, b) { return a.name.localeCompare(b.name); }); }
+  function linkBox() {
+    var hrs = siteHours(), ops = opsSorted(), sites = WS.clinicSites();
+    var opOpts = function (sel) { return '<option value="">Not linked yet: nothing bills</option>' + ops.map(function (o) { return '<option value="' + esc(o.id) + '"' + (sel === o.id ? ' selected' : '') + '>' + esc(o.name) + '</option>'; }).join(''); };
+    var rows = sites.map(function (x, i) {
+      var c = WS.clinicCustomer(x), h = hrs[key(x)] || 0;
+      return '<div class="ci-lr' + (c ? '' : ' ci-un') + '" data-cilr="' + i + '"><div class="ci-ln"><b>' + esc(x) + '</b>' + (h ? ' <span class="muted sm">' + esc(WS.hrs(h)) + ' clinic time lately</span>' : '') + '</div>' +
+        '<select class="in" data-cilink="' + i + '" aria-label="Customer ' + esc(x) + ' is billed to">' + opOpts(c ? c.id : '') + '</select></div>';
+    }).join('');
+    var typed = typedNames().map(function (t, i) {
+      return '<div class="ci-lr" data-citr="' + i + '"><div class="ci-ln"><b>' + esc(t.name) + '</b> <span class="muted sm">typed on an iPad</span></div>' +
+        '<select class="in" data-cialias="' + esc(t.name) + '" aria-label="Which site ' + esc(t.name) + ' is"><option value="">Not one of the sites</option>' +
+        sites.map(function (x) { return '<option' + (key(t.to) === key(x) ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div>';
+    }).join('');
+    var un = sites.filter(function (x) { return !WS.clinicCustomer(x); }).length;
+    return '<div id="ciLink" style="margin-top:12px;padding:12px;border:2px solid ' + (un ? 'var(--warn)' : 'var(--line)') + ';border-radius:10px">' +
+      '<div style="font-size:17px;font-weight:800;color:var(--ink)">Who each clinic site is billed to</div>' +
+      (un ? '<div class="ci-warn">' + un + ' of ' + sites.length + ' sites not linked to a customer. Their clinic time is not billed until you pick one.</div>' : '<div class="muted sm">Every site is linked to a customer.</div>') +
+      rows + (typed ? '<div style="font-size:15px;font-weight:800;margin-top:12px">Names typed on the iPad</div><div class="muted sm">Say which site each one is, so its time bills with that site.</div>' + typed : '') + '</div>';
+  }
+  function wireLink() {
+    var sites = WS.clinicSites();
+    document.querySelectorAll('[data-cilink]').forEach(function (x) {
+      x.onchange = function () {
+        var site = sites[+x.dataset.cilink], id = x.value; if (!site) return;
+        if (!id) { var was = WS.clinicCustomer(site); if (!was) return; was.clinicSites = (was.clinicSites || []).filter(function (s) { return key(s) !== key(site); }); WS.save(); WS.toast(site + ' is not linked to a customer now.', 'ok'); O.render(); return; }
+        if (!setSite(site, id)) return;
+        WS.save(); WS.toast(site + ' is billed to ' + WS.operator(id).name + '. Its clinic time drafts on Money, Invoices out.', 'ok'); O.render();
+      };
+    });
+    document.querySelectorAll('[data-cialias]').forEach(function (x) {
+      x.onchange = function () {
+        var st = WS.state.settings, k = key(x.dataset.cialias); st.clinicAlias = Object.assign({}, st.clinicAlias || {});
+        if (x.value) st.clinicAlias[k] = x.value; else delete st.clinicAlias[k];
+        WS.save(); WS.toast(x.value ? '"' + x.dataset.cialias + '" now bills as ' + x.value + '.' : '"' + x.dataset.cialias + '" is not one of the sites now.', 'ok'); O.render();
+      };
+    });
+  }
+
   function install() {
     var S = O.SCREENS, W = O.WIRE;
+    var css = document.createElement('style');
+    css.textContent = '.ci-lr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}.ci-ln{flex:1 1 240px;font-size:15px}' +
+      '.ci-lr select{max-width:340px;font-size:15px}.ci-un .ci-ln b{color:var(--bad)}.ci-warn{font-size:15px;font-weight:800;color:var(--bad);margin:6px 0}';
+    document.head.appendChild(css);
     /* Pass QC builds lines from the job's defects and clocks: on a clinic invoice's job it would put back one empty
        Workshop labour line and lose each technician's day. Its lines are set on the clinic review. */
     var qc0 = O.qcPass;
@@ -416,6 +510,9 @@
     if (ws0) W.settings = function () {
       var r = ws0.apply(this, arguments), ta = $('dsClinic');
       if (ta && !$('ciSetHint')) ta.insertAdjacentHTML('beforebegin', '<div class="hint" id="ciSetHint" style="margin-bottom:8px">Who each site is billed to is picked on Money, Invoices out, under Clinic invoices to review.</div>');
+      if (ta && canBill() && !$('ciFrom')) ta.insertAdjacentHTML('afterend', fromBox());
+      if (ta && canBill() && !$('ciLink')) $('ciFromBox').insertAdjacentHTML('afterend', linkBox());
+      wireFrom(); wireLink();
       return r;
     };
   }
