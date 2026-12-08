@@ -177,8 +177,10 @@
     if (!p || p.k !== 'clinic' || !p.start) return null;
     var f = WS.fitter(fid), e = f && (f.dayLog || []).filter(function (x) { return (x.st || []).indexOf(p) >= 0; })[0];
     if (!e) return null;
-    var k = fid + '|' + e.date + '|' + key(WS.clinicSiteOf(p.note));   // a typed name linked to a site counts as that site (review 8 Dec)
-    return WS.clinicJobOf(k + '|' + p.start) || WS.clinicJobOf(k);   // the entry; a whole day on an older clinic invoice
+    /* a typed name linked to a site counts as that site (review 8 Dec); the name as typed is checked too, so a link changed or
+       removed after invoicing never lets that time be made a job again */
+    var k = fid + '|' + e.date + '|' + key(WS.clinicSiteOf(p.note)), kr = fid + '|' + e.date + '|' + key(String(p.note || '').trim() || NO_SITE);
+    return WS.clinicJobOf(k + '|' + p.start) || WS.clinicJobOf(k) || WS.clinicJobOf(kr + '|' + p.start) || WS.clinicJobOf(kr);   // the entry; a whole day on an older clinic invoice
   }
   var cmj0 = WS.canMakeJob, jfe0 = WS.jobFromEntry;
   if (cmj0) WS.canMakeJob = function (fid, p) { return onClinicInv(fid, p) ? false : cmj0.apply(this, arguments); };
