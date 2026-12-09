@@ -268,6 +268,14 @@
       '<button type="button" class="btn alt sm" data-mtrm="' + i + '" title="Remove">Remove</button>' +
       (p.k === 'lunch' ? payPill(false, 'unpaid lunch: half an hour comes off a day over 6 hours, unless No lunch taken is ticked') : p.k ? payPill(true, 'inside the day clock, paid like the rest of the day') : '') + '</div>';
   }
+  /* Mend a day is wider than other boxes on a desktop, and its job clock ons never squash to a letter a line (9 Dec) */
+  (function () {
+    if (document.getElementById('mdWideCss')) return;
+    var st = document.createElement('style'); st.id = 'mdWideCss';
+    st.textContent = '.modal.mt-modal{max-width:min(1100px,92vw)}.mt-modal .md-reg{font-weight:700;white-space:nowrap}.mt-modal td.md-job{min-width:100px}' +
+      '.mt-modal td.md-t,.mt-modal td.md-pay b,.mt-modal td.md-pay .btn{white-space:nowrap}.mt-modal th{white-space:nowrap}';
+    document.head.appendChild(st);
+  })();
   WS.mendDay = function (fid, date) {
     if (!WS.canMendTimes()) { WS.toast('Mending times needs Manage users or Book in jobs. Ask the owner.', 'bad'); return; }
     var F = fitters(), f = WS.fitter(fid) || F[0]; if (!f) return;
@@ -309,12 +317,13 @@
       (jobsToday.length ? '<div class="tablewrap"><table class="tbl"><thead><tr><th>Job</th><th>On</th><th>Off</th><th class="num">Time</th><th>Pay</th><th></th></tr></thead><tbody>' +
         jobsToday.map(function (x) {
           var h = ((x.c.end ? ms(x.c.end) : Date.now()) - ms(x.c.start)) / 3600000, npx = WS.clockNoPay(x.j, x.c), np = !!npx;
-          return '<tr data-mdclock="' + esc(x.j.id) + '|' + x.i + '"' + (np ? ' style="opacity:.75"' : '') + '><td>' + esc(regOf(x.j)) + (x.c.assist ? ' <span class="pill">assisting</span>' : '') + (h < 5 / 60 && x.c.end ? ' <span class="pill warn">under 5 min</span>' : '') + '</td><td>' + esc(hm(x.c.start)) + '</td><td>' + (x.c.end ? esc(hm(x.c.end)) : '<span class="pill go">on it now</span>') + '</td>' +
-            '<td class="num">' + WS.hhmm(Math.max(0, h)) + '</td>' +
-            '<td style="min-width:170px">' + (np ? '<b style="color:var(--bad);font-size:16px">Not counted in pay</b><div class="muted sm">already in another day (' + esc(npx.by || '') + ')</div>' : '<b style="color:var(--ok,#0f7b3a);font-size:16px">Counted in pay</b>') +
-              '<div style="margin-top:6px"><button type="button" class="btn alt sm" data-mdnopay="' + esc(x.j.id) + '" data-mdi="' + x.i + '">' + (np ? 'Count it in pay again' : 'Don\'t count this in pay (already in another day)') + '</button></div></td>' +
+          /* one line each: reg, on, off, time; the pay button short, the reason in its tooltip and once under the table (9 Dec) */
+          return '<tr data-mdclock="' + esc(x.j.id) + '|' + x.i + '"' + (np ? ' style="opacity:.75"' : '') + '><td class="md-job"><span class="md-reg">' + esc(regOf(x.j)) + '</span>' + (x.c.assist ? ' <span class="pill">assisting</span>' : '') + (h < 5 / 60 && x.c.end ? ' <span class="pill warn">under 5 min</span>' : '') + '</td><td class="md-t">' + esc(hm(x.c.start)) + '</td><td class="md-t">' + (x.c.end ? esc(hm(x.c.end)) : '<span class="pill go">on it now</span>') + '</td>' +
+            '<td class="num md-t">' + WS.hhmm(Math.max(0, h)) + '</td>' +
+            '<td class="md-pay">' + (np ? '<b style="color:var(--bad);font-size:16px">Not counted in pay</b><div class="muted sm">already in another day (' + esc(npx.by || '') + ')</div>' : '<b style="color:var(--ok,#0f7b3a);font-size:16px">Counted in pay</b>') +
+              '<div style="margin-top:6px"><button type="button" class="btn alt sm" data-mdnopay="' + esc(x.j.id) + '" data-mdi="' + x.i + '" title="' + (np ? 'Count this clock on in this day\'s pay again' : 'Don\'t count this in pay (already in another day). It stays on the job card and sheet.') + '">' + (np ? 'Count it in pay again' : 'Take out of pay') + '</button></div></td>' +
             '<td><button type="button" class="btn alt sm mt-edit" data-mdjob="' + esc(x.j.id) + '" data-mdi="' + x.i + '">Edit</button></td></tr>';
-        }).join('') + '</tbody></table></div>' : '<div class="hint">No job clock ons that day. Add a missed one from the job card (Clock ons).</div>') +
+        }).join('') + '</tbody></table></div><div class="muted sm md-payhint" style="margin-top:6px">Take out of pay: for a clock on that is already in another day (signed off late). It stays on the job card and sheet.</div>' : '<div class="hint">No job clock ons that day. Add a missed one from the job card (Clock ons).</div>') +
       (e || jobsToday.length ? '<h3 style="margin:14px 0 8px">Wrong login? Move the whole day</h3>' +
         '<div class="hint" style="margin-bottom:8px">For when someone clocked on as somebody else. Moves the day clock and every job clock on that day to the right technician.</div>' +
         '<div class="inline" style="gap:8px;flex-wrap:wrap"><select class="in" id="mdTo" style="max-width:240px"><option value="">Move to</option>' +
