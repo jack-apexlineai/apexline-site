@@ -1181,11 +1181,13 @@ document.addEventListener("visibilitychange", () => {
 
 /* boot: monogram + sweep, car draws while the HUD counts up. Tap skips. Reduced motion shows the finished frame. */
 const BOOT = { timer: 0, raf: 0, done: null, ended: false };
+const HUD_FIXED = { mrr: 598, cash: 4850 };
 function hudTiles(s){
   const m = money(s), c = todayCounts(s);
   return [
-    { v: m.mrr, label: "MRR", sub: m.nextLive && !m.liveMrr ? "starts " + fmtDay(m.nextLive) : m.customers + (m.customers === 1 ? " customer" : " customers") },
-    { v: m.cashMonth, label: "Cash this month", sub: m.unpaid ? gbp(m.unpaid) + " not paid yet" : "collected" },
+    // TEMP (Jack, 9 Dec 2026): load-in screen shows these two figures by hand. Delete HUD_FIXED to go back to live numbers.
+    { v: HUD_FIXED.mrr != null ? HUD_FIXED.mrr : m.mrr, label: "MRR", sub: m.nextLive && !m.liveMrr ? "starts " + fmtDay(m.nextLive) : m.customers + (m.customers === 1 ? " customer" : " customers") },
+    { v: HUD_FIXED.cash != null ? HUD_FIXED.cash : m.cashMonth, label: "Cash this month", sub: HUD_FIXED.cash != null ? "collected" : (m.unpaid ? gbp(m.unpaid) + " not paid yet" : "collected") },
     { v: m.pipeline, label: "Pipeline", sub: "open, not yet won" },
     { v: c.open, label: "Today", sub: c.open + " tasks, " + c.calls + (c.calls === 1 ? " call" : " calls"), plain: true },
   ];
