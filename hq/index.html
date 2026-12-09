@@ -1228,7 +1228,7 @@ function unlockAndBoot(){
     if (el < countStart + countLen) BOOT.raf = requestAnimationFrame(tick);
   };
   BOOT.raf = requestAnimationFrame(tick);
-  BOOT.timer = setTimeout(finish, 3500);
+  BOOT.timer = setTimeout(finish, 8000);   // count-up ends at 3s, then the numbers sit on screen for 5s (Jack, 9 Dec). Tap skips.
 }
 $("#boot").addEventListener("click", () => BOOT.done && BOOT.done());
 document.addEventListener("keydown", () => { if (!$("#boot").classList.contains("hide") && BOOT.done) BOOT.done(); });
