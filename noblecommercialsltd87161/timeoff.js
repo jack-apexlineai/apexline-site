@@ -53,7 +53,7 @@
             '<div class="hint" style="margin-bottom:10px">These are planned on ' + esc(first) + ' while ' + (e.kind === 'Holiday' ? 'he is on holiday' : 'he is off') + '. They stay on him until you move them.</div>' +
             '<div class="tablewrap"><table class="tbl"><tbody>' + jobs.map(function (j) { var v = WS.vehicle(j.vehicleId);
               return '<tr class="click" data-tojob="' + esc(j.id) + '"><td>' + esc(WS.dayName(j.date)) + '</td><td><span class="reg">' + esc(v ? v.reg : j.no) + '</span> <span class="muted sm">' + esc(j.type) + '</span></td></tr>'; }).join('') +
-            '</tbody></table></div>', 'Open the Day planner', function () { O.closeModal(); O.planDay = WS.daysBetween(WS.day(0), jobs[0].date); O.go('planner'); });
+            '</tbody></table></div>', 'Open the Day planner', function () { O.closeModal(); O.planDay = WS.daysBetween(WS.day(0), jobs[0].date); if (O.planOpenDay) O.planOpenDay(jobs[0].date); O.go('planner'); });
           document.querySelectorAll('[data-tojob]').forEach(function (r) { r.onclick = function () { O.jobCard(r.dataset.tojob); }; });
         } else if (O.render) O.render();
       });

@@ -27,7 +27,7 @@
   };
 
   /* from the calendar: the planner keeps the calendar's customer filter (their jobs stand out) until you leave the planner */
-  O.openPlanner = function (iso) { O.planDay = WS.daysBetween(WS.day(0), iso); O.suggest = null; O.vcal.fromCal = true; O.go('planner'); };
+  O.openPlanner = function (iso) { O.planDay = WS.daysBetween(WS.day(0), iso); if (O.planOpenDay) O.planOpenDay(iso); O.suggest = null; O.vcal.fromCal = true; O.go('planner'); };
   var go0 = O.go;
   O.go = WS.go = function (s) { if (s !== 'planner' && O.vcal) O.vcal.fromCal = false; return go0.apply(this, arguments); };
   function planCust() { var c = O.vcal && O.vcal.fromCal && O.vcal.cust; return c && WS.operator(c) ? WS.operator(c) : null; }

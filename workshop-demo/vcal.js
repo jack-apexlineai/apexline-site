@@ -125,7 +125,7 @@
     var sc = j.status === 'done' || j.status === 'qc' ? ' st-done' : j.status === 'in_progress' ? ' st-prog' : ' st-wait';
     return '<button type="button" class="vchip bk vwk' + sc + (lock ? ' vlock' : '') + '" data-vdrag="job" data-vjob="' + j.id + '" data-vdate="' + j.date + '" title="' + esc(WS.bookingLine(j) + (lock ? ' · locked: ' + lock : '')) + '">' +
       '<span class="wk1"><b>' + (v && v.reg && WS.fleetLead ? WS.fleetLead(v) : '') + esc(vehId(v) || j.no) + (v && v.reg && WS.fleetTag ? WS.fleetTag(v) : '') + '</b>' + (time ? '<em>' + esc(time) + '</em>' : '') + '</span>' +
-      '<span class="wk2">' + esc(typeOf(j, v)) + '</span>' +
+      '<span class="wk2">' + esc(typeOf(j, v)) + (SHOWH && j.estHours ? ' · <b class="wkh">' + esc(WS.hrs(j.estHours)) + '</b>' : '') + '</span>' +
       '<span class="wk3">' + esc(j.no) + (j.orderNo ? ' · Order ' + esc(j.orderNo) : '') + '</span>' +
       '<span class="wk4">' + esc(cust(j.operatorId || (v && v.operatorId))) + '</span>' +
       '<span class="wk5">' + (lock ? '<i class="vlk" aria-hidden="true"></i>' : '') + esc(st + (f ? ' · ' + f.name.split(' ')[0] : '')) + '</span></button>';
@@ -138,6 +138,12 @@
       '<span class="wk4">' + esc(x.op ? WS.shortName(x.op.name) : '') + '</span>' +
       '<span class="wk5">' + (bj ? 'Booked ' + esc(bj.no) + ', ' + esc(WS.dayLabel(bj.date)) : 'Not booked') + '</span></button>';
   }
+  /* the Day planner's Week (planweek.js): this week grid for any week, every customer, with the hours booked on each job */
+  var SHOWH = false;
+  O.vcalWeekHtml = function (w0) {
+    var wk = O.vcal.week, c = O.vcal.cust; O.vcal.week = w0; O.vcal.cust = ''; SHOWH = true;
+    try { return weekHtml(); } finally { O.vcal.week = wk; O.vcal.cust = c; SHOWH = false; }
+  };
   function weekHtml() {
     var T = WS.day(0), w0 = O.vcal.week || WS.weekStartOf(T), w1 = WS.isoAdd(w0, 6);
     var items = WS.dueBetween(w0, w1).filter(calOk), byDay = {};
@@ -338,6 +344,7 @@
     $('vaCall').onclick = function () { WS.toast('Calling ' + op.contact + ' on ' + op.phone + '.', 'ok'); };
     return m;
   };
+  O.vcalWireChips = function (root) { wireChips(root); };
   function wireChips(root) {
     (root || document).querySelectorAll('[data-vveh]').forEach(function (b) {
       b.onclick = function (e) { e.stopPropagation(); if (O.vdragJust && O.vdragJust()) return; O.closeModal(); O.vcalAct(b.dataset.vveh, b.dataset.vkey === 'nextPmi' ? b.dataset.vdate : ''); };
