@@ -209,10 +209,46 @@ WS.stdTime = function (type) {
 };
 
 /* every job planned to a fitter on a day, in running order, with a planned clock */
+/* a job from another day a technician is on now: his clock is running on it, or it is his and in progress.
+   It joins today, marked, whatever day it was booked for. */
+WS.isoAdd = function (iso, days) { var d = WS.parse(iso); d.setDate(d.getDate() + days); return WS.iso(d); };   // also in booking.js (the same)
+WS.carriedTo = function (j, fitterId, day) {
+  if (!j || !day || j.date === day || day !== WS.day(0)) return false;
+  /* one card per job: under whoever is clocked on to it (the owner first, if he is), else under the owner while in progress */
+  var on = (j.clockOns || []).filter(function (c) { return !c.end; }).map(function (c) { return c.fitterId; });
+  if (on.length) return (on.indexOf(j.fitterId) >= 0 ? j.fitterId : on[0]) === fitterId;
+  if (j.fitterId !== fitterId || j.status !== 'in_progress') return false;
+  /* not every old job left In progress lands on today: only one booked or clocked in the last 14 days */
+  var last = j.date || '';
+  (j.clockOns || []).forEach(function (c) { var d = String(c.end || c.start || '').slice(0, 10); if (d > last) last = d; });
+  return last >= WS.isoAdd(day, -14);
+};
+/* is this job on today's screens only because it is carried over? */
+WS.carriedNow = function (j) {
+  var T = WS.day(0);
+  return !!(j && j.date && j.date !== T && (WS.state.settings.fitters || []).some(function (f) { return WS.carriedTo(j, f.id, T); }));
+};
+/* a carried-over job the office gives to someone else or takes off (planner, board, job page, clear the day) becomes today's
+   job, so it stays on today's screens instead of going back to the day it was first booked. Its end date moves with it. */
+WS.toToday = function (j, by) {
+  var T = WS.day(0); if (!j || !j.date || j.date === T) return false;
+  var was = j.date, n = WS.daysBetween(was, T);
+  if (j.dateTo) { j.dateTo = WS.isoAdd(j.dateTo, n); if (j.dateTo < T) j.dateTo = T; }
+  j.date = T;
+  if (WS.audit) WS.audit(j, by || 'Office', 'Moved from ' + WS.dow3(was) + ' ' + String(WS.dateShort(was)).replace(/^0/, '') + ' to today');
+  return true;
+};
+WS.carriedChip = function (j, day) {
+  if (!j || !j.date || !day || j.date === day) return '';
+  var w = WS.dow3(j.date) + ' ' + String(WS.dateShort(j.date)).replace(/^0/, '');
+  return '<span class="chip warn" data-carried="' + j.date + '" style="font-weight:800;white-space:normal;max-width:100%">' + (j.date < day ? 'Carried over from ' + w : 'Booked for ' + w + ', started early') + '</span>';
+};
 WS.dayPlan = function (fitterId, day) {
   var list = WS.state.jobs.filter(function (j) {
-    return j.date === day && j.fitterId === fitterId;
+    return (j.date === day && j.fitterId === fitterId) || WS.carriedTo(j, fitterId, day);
   }).sort(function (a, b) {
+    var ca = a.date !== day ? 0 : 1, cb = b.date !== day ? 0 : 1;   // what he is on from another day comes first
+    if (ca !== cb) return ca - cb;
     if ((a.order || 0) !== (b.order || 0)) return (a.order || 0) - (b.order || 0);
     return a.no.localeCompare(b.no);
   });

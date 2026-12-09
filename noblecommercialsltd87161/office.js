@@ -232,7 +232,7 @@
       '<span class="rg">' + (v ? WS.fleetLead(v) : '') + esc(v ? v.reg : j.type) + (v ? WS.fleetTag(v) : '') + '</span>' +
       '<span class="es">' + WS.hrs(j.estHours) + '</span></div>' +
       '<div class="t2">' + (v ? esc(j.type) + (op ? ' · ' + esc(op.name) : '') : 'Internal work') + '</div>' +
-      '<div class="t3">' + pstate(j, p) +
+      '<div class="t3">' + (inPool ? '' : WS.carriedChip(j, WS.day(O.planDay || 0))) + pstate(j, p) +
       (j.priority === 'high' ? chip('urgent', 'bad') : '') +
       (j.source && j.source !== 'Office' && j.source !== 'Vehicle calendar' ? chip(j.source === 'Customer portal' ? 'booked on the portal' : j.source, 'warn') : '') + '</div>' +   // George, 2 Dec: the Vehicle calendar tag read like it was not in the fitter's name
       (inPool ? '' : '<div class="hd">' +
@@ -379,6 +379,7 @@
       if (!confirm('Take ' + list.length + ' job' + (list.length > 1 ? 's' : '') + ' off the day? They go back to waiting to be planned.' +
         (held ? '\n\n' + held + ' job' + (held > 1 ? 's have' : ' has') + ' already been started and will stay put.' : ''))) return;
       list.forEach(function (j) {
+        if (WS.carriedNow(j)) WS.toToday(j, 'Office');
         j.fitterId = ''; j.order = 99;
         WS.audit(j, 'Office', 'Taken off the day plan');
       });
@@ -401,6 +402,7 @@
         if (!confirm('Clear ' + f.name + "'s day? " + list.length + ' job' + (list.length > 1 ? 's go' : ' goes') + ' back to waiting to be planned.' +
           (held ? '\n\n' + held + ' job' + (held > 1 ? 's are' : ' is') + ' already under way and will stay with him.' : ''))) return;
         list.forEach(function (j) {
+          if (WS.carriedNow(j)) WS.toToday(j, 'Office');
           j.fitterId = ''; j.order = 99;
           WS.audit(j, 'Office', 'Taken off ' + f.name + "'s day");
         });
@@ -453,6 +455,7 @@
       var fo = WS.fitter(fitterId);
       if (!window.confirm(fo.name.split(' ')[0] + ' is ' + (offE.kind === 'Holiday' ? 'on holiday' : offE.kind === 'Sick' ? 'off sick' : offE.kind === 'College' ? 'at college' : 'off') + ' on ' + WS.dayName(day) + (+offE.hours > 0 ? ' (' + offE.hours + 'h)' : '') + '. Put the job on him anyway?')) { O.render(); return; }
     }
+    var carried = day === WS.day(0) && WS.carriedNow(j);   // decided before anything changes (the status can go back to booked)
     var startedBy = '';
     if (!fitterId && !WS.notStarted(j)) {
       /* a started job can come out of someone's name once nobody is on it (George, 3 Dec 11:56: "this job needs to come out
@@ -465,6 +468,7 @@
       startedBy = who ? who.name : '';
       if (j.status === 'in_progress' || j.status === 'in_bay') j.status = 'booked';
     }
+    if (carried) WS.toToday(j, 'Office');   // carried over: it becomes today's job, today's waiting list if taken off
     var f = WS.fitter(fitterId);
     if (fitterId) {
       j.order = WS.dayPlan(fitterId, day).length;
@@ -500,7 +504,9 @@
     var T = WS.day(0), st = WS.state;
     var cols = (WS.fitterSort ? WS.fitterSort(st.settings.fitters) : st.settings.fitters).map(function (f) {
       var plan = WS.dayPlan(f.id, T);
-      var live = plan.filter(function (j) { return (j.clockOns || []).some(function (c) { return !c.end; }); })[0] || null;
+      var live = plan.filter(function (j) { return (j.clockOns || []).some(function (c) { return !c.end && c.fitterId === f.id; }); })[0] ||
+        plan.filter(function (j) { return (j.clockOns || []).some(function (c) { return !c.end; }); })[0] || null;
+      if (!live && WS.runningJobOf && !(WS.dayStatusOf && WS.dayStatusOf(f).k === 'assist')) live = WS.runningJobOf(f.id);   // on a job in another's column
       var planned = plan.reduce(function (s2, j) { return s2 + (j.estHours || 0); }, 0);
       var worked = plan.reduce(function (s2, j) { return s2 + WS.hoursOn(j); }, 0);
       var doneN = plan.filter(function (j) { return j.status === 'done' || j.status === 'qc'; }).length;
@@ -508,7 +514,8 @@
     });
     var running = cols.filter(function (c) { return c.live; }).length;
     var over = 0;
-    st.jobs.forEach(function (j) { if (j.date === T && WS.jobProgress(j).state === 'over') over++; });
+    var onToday = {}; st.jobs.forEach(function (j) { if (j.date === T) onToday[j.id] = j; }); cols.forEach(function (c) { c.plan.forEach(function (j) { onToday[j.id] = j; }); });
+    Object.keys(onToday).forEach(function (id) { if (WS.jobProgress(onToday[id]).state === 'over') over++; });
 
     return head('Live view', 'Every fitter, what they are on and whether it is running to time',
       '<button class="btn alt sm" data-go="planner">Day planner</button>' +
@@ -564,6 +571,7 @@
     return '<div class="lrow ' + cls + '" data-job="' + j.id + '">' + ic +
       '<div class="bd"><div class="r1"><span class="rg">' + (v ? WS.fleetLead(v) : '') + esc(v ? v.reg : j.type) + (v ? WS.fleetTag(v) : '') + '</span>' +
       '<span class="ty">' + esc(v ? j.type : 'Internal') + '</span></div>' +
+      (WS.carriedChip(j, WS.day(0)) ? '<div style="margin:3px 0">' + WS.carriedChip(j, WS.day(0)) + '</div>' : '') +
       '<div class="r2"><span>' + WS.clockHM(j._planStart || 0) + '</span>' +
       '<span>est <b>' + WS.hrs(p.est) + '</b></span>' +
       (p.actual ? '<span>run <b>' + WS.hhmm(p.actual) + '</b></span>' : '') +
