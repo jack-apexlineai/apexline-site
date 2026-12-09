@@ -805,7 +805,7 @@
       });
       go('bdOnway', function () {
         if (!step(j, 'onway', 'Breakdown: on my way')) return;
-        if (FA().clockOn && !(j.clockOns || []).some(function (c) { return c.fitterId === me().id && !c.end; })) FA().clockOn(j);   // saves and redraws
+        if (FA().clockOn && !(j.clockOns || []).some(function (c) { return c.fitterId === me().id && !c.end; })) FA().clockOn(j, true);   // saves and redraws; On my way is its own step, so no 5 minute question (review 9 Dec: a No there left the step unsaved)
         else { WS.save(); FA().render(); }
         track.now();
       });

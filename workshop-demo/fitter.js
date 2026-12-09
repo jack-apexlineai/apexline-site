@@ -13,7 +13,7 @@
   function hello() { var h = new Date().getHours(); return h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening'; }
   var quietAt = 0;
   /* what breakdown.js needs from this screen (6 Dec): who is signed in, the clock, a redraw and a quiet save */
-  WS.FA = { me: function () { return me; }, clockOn: function (j) { return clockOn(j); }, render: function () { render(); },
+  WS.FA = { me: function () { return me; }, clockOn: function (j, sure) { return clockOn(j, null, sure); }, render: function () { render(); },
     quiet: function () { quietAt = Date.now(); }, readPhoto: function (f, cb) { return readPhoto(f, cb); } };
   function bdTop(j) { return !!(me && WS.isBreakdown && WS.isBreakdown(j) && WS.bdOpen(j) && j.fitterId === me.id); }   // shown red at the top of My day instead     // a save that must not redraw the screen (notes saved as you leave the box: your next tap still lands)
 
@@ -614,7 +614,7 @@
     if ($('fDayResume')) $('fDayResume').onclick = function (ev) {
       ev.stopPropagation();
       if (Date.now() - resumeAt < 600) return;   // it appears in the spot Back to work was: a double tap on Back to work is not a Carry on
-      var j = WS.job(this.dataset.resume); if (j) { jobId = j.id; clockOn(j); }
+      var j = WS.job(this.dataset.resume); if (j) { jobId = j.id; clockOn(j, null, true); }   // lunch or waiting paused it, he did not clock off: no 5 minute question (9 Dec)
     };
     document.querySelectorAll('[data-dayk]').forEach(function (b) {
       b.onclick = function () {
@@ -800,7 +800,7 @@
       (j.photos || []).map(function (p, i) { return '<img class="thumb" src="' + p + '" data-ph="' + i + '" alt="job photo">'; }).join('') +
       '<label class="addph">Add<br>photo<input type="file" accept="image/*" capture="environment" id="jPhoto" hidden></label></div>';
 
-    return '<button class="btn alt sm" id="jBack" style="margin-bottom:14px">← My jobs</button>' +
+    return '<button class="btn alt sm" id="jBack" style="margin-bottom:14px">← My jobs</button>' + clockBanner(j, running) +
       '<div class="card">' +
       '<div class="inline"><span class="rg" style="font-size:22px;font-weight:800">' + WS.fleetLead(v) + esc(v.reg) + WS.fleetTag(v) + '</span>' +
       '<span class="chip">' + esc(WS.jobChip ? WS.jobChip(j) : j.type) + '</span>' +
@@ -1446,7 +1446,39 @@
   var lastFlip = {}, resumeAt = 0;
   /* a double or triple tap on the SAME button is ignored for a second; a different button always works
      (Start and Pause are the same button on screen, so they share one key per job) */
-  function tooSoon(k) { k = k || 'x'; var n = Date.now(); if (n - (lastFlip[k] || 0) < 1000) return true; lastFlip[k] = n; return false; }
+  function tooSoon(k, ms) { k = k || 'x'; var n = Date.now(); if (n - (lastFlip[k] || 0) < (ms || 1000)) return true; lastFlip[k] = n; return false; }
+  /* double taps on the clock (9 Dec, a technician: 11:35-11:35, 11:35-11:36, then 11:36 on). A repeat tap on Start or Pause inside
+     3 seconds is ignored. A Pause within 5 minutes of starting the job, or a Start within 5 minutes of coming off the same
+     job, asks first (9 Dec: 5 minutes, not 2) in a big box in the middle of the screen; No leaves the clock as it is. */
+  var QUICK_MS = 300000, FLIP_MS = 3000;
+  function runSince(j) {   // when his clock on this job started, back through the stretches a defect change split it into
+    var mine = (j.clockOns || []).filter(function (c) { return c.fitterId === me.id; });
+    var cur = mine.filter(function (c) { return !c.end; })[0]; if (!cur) return '';
+    var s = String(cur.start), k = 0, prev;
+    while (k++ < 60 && (prev = mine.filter(function (c) { return c.end && String(c.end) === s && String(c.start) !== s; })[0])) s = String(prev.start);
+    return s;
+  }
+  function lastOff(j) { var e = ''; (j.clockOns || []).forEach(function (c) { if (c.fitterId === me.id && c.end && String(c.end) > e) e = String(c.end); }); return e; }
+  function agoMs(st) { var t = st ? new Date(st).getTime() : NaN; return isNaN(t) ? Infinity : Date.now() - t; }
+  function agoText(ms) { var m = Math.floor(ms / 60000); return m < 1 ? 'less than a minute ago' : m === 1 ? '1 minute ago' : m + ' minutes ago'; }
+  function quickAsk(title, yes, no, onYes) {
+    if (document.getElementById('fQuick')) return;   // one at a time: a tap behind it does nothing
+    var d = document.createElement('div');
+    d.id = 'fQuick'; d.setAttribute('role', 'alertdialog');
+    d.innerHTML = '<div class="fq-card"><div class="fq-t" data-qt></div><div class="fq-b">' +
+      '<button type="button" class="fq-yes" data-qyes></button><button type="button" class="fq-no" data-qno></button></div></div>';
+    d.querySelector('[data-qt]').textContent = title;
+    d.querySelector('[data-qyes]').textContent = yes;
+    d.querySelector('[data-qno]').textContent = no;
+    document.body.appendChild(d);
+    d.querySelector('[data-qyes]').onclick = function () { d.remove(); onYes(); };
+    d.querySelector('[data-qno]').onclick = function () { d.remove(); render(); };
+  }
+  function clockBanner(j, running) {
+    if (running) return '<div class="fClk on" id="fClkBan">ON: ' + esc(j.no) + ' since ' + esc(String(runSince(j) || running.start).slice(11, 16)) + '</div>';
+    if (j.status === 'done' || j.status === 'qc') return '';
+    return '<div class="fClk off" id="fClkBan">OFF<span>Not clocked on to ' + esc(j.no) + '</span></div>';
+  }
   /* ---------------- + Add a job (from a voice note, 5 Dec) ----------------
      A job that is not on their list (a lorry that turned up, work they were sent out to): they type the reg, pick the
      customer if it is a lorry we have never had, the job type and what the job is, and it starts. On Other, the time since
@@ -1609,13 +1641,26 @@
       '.fj-what{font-size:16px;font-weight:600;margin-top:2px}.fj-who{font-size:16px;font-weight:700;margin-top:2px}' +
       '.fj-take{font-size:18px;font-weight:800;padding:14px 18px;white-space:nowrap}.fj-why{font-size:16px;font-weight:800;color:var(--warn);text-align:right}' +
       '.fj-none{margin-top:14px}.fj-big{font-size:22px;font-weight:800;margin-bottom:12px}.fj-foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px;font-size:16px;font-weight:700}' +
-      '.fj-add{font-size:17px;font-weight:800}.fj-warn{font-size:17px;font-weight:800;color:var(--warn);margin:4px 0 6px}';
+      '.fj-add{font-size:17px;font-weight:800}.fj-warn{font-size:17px;font-weight:800;color:var(--warn);margin:4px 0 6px}' +
+      '.fClk{font-size:30px;font-weight:900;text-align:center;padding:14px 12px;border-radius:14px;margin-bottom:14px;color:#fff;letter-spacing:.5px}' +
+      '.fClk.on{background:#1a7f37}.fClk.off{background:#4b5563}.fClk span{display:block;font-size:18px;font-weight:700;letter-spacing:0;margin-top:2px}' +
+      '#fQuick{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}' +
+      '#fQuick .fq-card{background:#fff;color:#111;max-width:560px;width:100%;padding:28px 22px;border-radius:18px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4)}' +
+      '#fQuick .fq-t{font-size:28px;font-weight:900;line-height:1.25}#fQuick .fq-b{display:flex;gap:12px;margin-top:24px}' +
+      '#fQuick button{flex:1;font-size:22px;font-weight:800;padding:18px 10px;border-radius:12px;border:0;cursor:pointer}' +
+      '#fQuick .fq-yes{background:#1a7f37;color:#fff}#fQuick .fq-no{background:#e5e7eb;color:#111}';
     document.head.appendChild(css);
   })();
-  function clockOn(j, taskId) {
-    if (tooSoon('clock:' + j.id)) return;
+  function clockOn(j, taskId, sure) {
+    if (!sure && tooSoon('clock:' + j.id, FLIP_MS)) { WS.toast('Got it. Wait a moment before tapping again.', ''); return; }   // a repeat tap inside 3 s: ignored, and said so
     if (parked(j)) { WS.toast('The office has taken this job off the calendar. Ask them before you start it.', 'bad'); render(); return; }
     if ((j.clockOns || []).some(function (c) { return c.fitterId === me.id && !c.end; })) { render(); return; }   // already on it (a double tap)
+    var offAgo = agoMs(lastOff(j));
+    if (!sure && offAgo >= 0 && offAgo < QUICK_MS) {
+      quickAsk('You clocked off this job ' + agoText(offAgo) + '. Clock back on?', 'Yes, clock back on', 'No, stay off',
+        function () { clockOn(WS.job(j.id) || j, taskId, true); });
+      return;
+    }
     var mf = myFitter();
     if (mf) {   // starting a job ends lunch or waiting, and puts them on site for the day if they had not clocked on
       var de = WS.dayEntry(mf, today()), was = !de || !de.on || de.off;
@@ -1646,9 +1691,15 @@
   }
 
   function clockStamp() { return WS.nowStamp(); }   // the demo stamps clocks to the minute
-  function clockOff(j) {
-    if (tooSoon('clock:' + j.id)) return;
+  function clockOff(j, sure) {
+    if (!sure && tooSoon('clock:' + j.id, FLIP_MS)) { WS.toast('Got it. Wait a moment before tapping again.', ''); return; }   // a repeat tap inside 3 s: ignored, and said so
     if (!(j.clockOns || []).some(function (c) { return c.fitterId === me.id && !c.end; })) { render(); return; }   // already paused (a double tap)
+    var onAgo = agoMs(runSince(j));
+    if (!sure && onAgo >= 0 && onAgo < QUICK_MS) {
+      quickAsk('You only clocked on ' + agoText(onAgo) + '. Clock off ' + j.no + ' now?', 'Yes, clock off', 'No, keep me on',
+        function () { clockOff(WS.job(j.id) || j, true); });
+      return;
+    }
     j.clockOns.forEach(function (c) { if (c.fitterId === me.id && !c.end) c.end = WS.nowStamp(); });
     var de = myDay(), da = WS.dayActive(de);
     if (da && da.k === 'assist' && da.aj === j.id) { da.end = WS.nowStamp(); de.resume = da.job || ''; }
