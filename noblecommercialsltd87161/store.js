@@ -220,6 +220,7 @@ WS.carriedTo = function (j, fitterId, day) {
   var on = (j.clockOns || []).filter(function (c) { return !c.end; }).map(function (c) { return c.fitterId; });
   if (on.length) return (on.indexOf(j.fitterId) >= 0 ? j.fitterId : on[0]) === fitterId;
   if (j.fitterId !== fitterId || j.status !== 'in_progress') return false;
+  if (j.date && j.date > day) return false;   // booked for a later day: it stays there (only a running clock brings it on)
   /* not every old job left In progress lands on today: only one booked or clocked in the last 14 days */
   var last = j.date || '';
   (j.clockOns || []).forEach(function (c) { var d = String(c.end || c.start || '').slice(0, 10); if (d > last) last = d; });
