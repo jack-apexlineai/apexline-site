@@ -1,4 +1,4 @@
-/* Mend times (3 Dec: "if Will comes to me and says I forgot to clock off one of the jobs, I need a way of
+/* Mend times (3 Dec: "if a fitter comes to me and says I forgot to clock off one of the jobs, I need a way of
    going in and mending their times"; and video 709f14d2, a technician who clocked on under someone else's login).
    The office can correct:
    - a job's clock ons (on the job card, Clock ons, Edit or Add a missed clock on): start, end, which technician, add a
@@ -81,7 +81,7 @@
       '<div class="mt-two"><label class="f"><span class="lb">Clocked off, date</span><input class="in" type="date" id="mtOffD" value="' + esc(off ? off.slice(0, 10) : (on ? on.slice(0, 10) : (j.date || T))) + '"></label>' +
       '<label class="f"><span class="lb">Time</span><input class="in" type="time" id="mtOffT" value="' + esc(hm(off)) + '"></label></div>' +
       '<label class="inline" style="gap:8px;margin:2px 0 12px"><input type="checkbox" id="mtOpen"' + (c && !c.end ? ' checked' : '') + '> Still on it now (no clock off yet)</label>' +
-      '<label class="f"><span class="lb">Why (goes in the job history)</span><input class="in" id="mtWhy" maxlength="120" placeholder="Like: Will forgot to clock off, finished at 12:30"></label>',
+      '<label class="f"><span class="lb">Why (goes in the job history)</span><input class="in" id="mtWhy" maxlength="120" placeholder="Like: forgot to clock off, finished at 12:30"></label>',
       'Save', function () { return saveClock(j, add ? -1 : idx, back); }, '',
       (add ? '' : '<button class="btn alt" id="mtDel" style="margin-right:auto;color:var(--bad)">Remove this clock on</button>') +
       '<button class="btn alt" id="mtBack">Back</button>');

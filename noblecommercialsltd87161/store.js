@@ -719,7 +719,7 @@ WS.payroll = function (weekOffset) {
     var perDay = WS.dayPaidHours ? days.map(function (d) { return WS.dayPaidHours(f, d); }) : jobDays;
     var normal = 0, over = 0;
     var otF = WS.otAfterOf ? WS.otAfterOf(f) : ot;   // his own normal day (Villma 10 hours)
-    perDay.forEach(function (h) { normal += Math.min(h, otF); over += Math.max(0, h - otF); });
+    perDay.forEach(function (h) { if (f.noOvertime) { normal += h; return; } normal += Math.min(h, otF); over += Math.max(0, h - otF); });   // no overtime: all normal
     normal = Math.round(normal * 100) / 100;
     over = Math.round(over * 100) / 100;
     var cost = Math.round((normal * f.costRate + over * f.costRate * otx) * 100) / 100;

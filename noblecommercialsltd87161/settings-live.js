@@ -391,12 +391,12 @@
       '<label class="f"><span class="lb">Unpaid lunch (minutes)</span><input class="in" id="prLunch" type="number" step="5" min="0" value="' + (pr.lunchMins != null ? pr.lunchMins : 30) + '"' + ro() + '></label>' +
       '<label class="f"><span class="lb">Lunch comes off on a day over (hours)</span><input class="in" id="prLunchAfter" type="number" step="0.5" min="0" value="' + (pr.lunchAfter != null ? pr.lunchAfter : 6) + '"' + ro() + '></label></div>' +
       '<label class="inline" style="gap:8px;margin-bottom:10px;cursor:pointer"><input type="checkbox" id="prSun"' + (pr.sundayAsSat !== false ? ' checked' : '') + ro() + '> Sunday hours paid like Saturday</label>' +
-      '<div class="hint" style="margin-bottom:8px">Tick each technician paid this way and put their normal day: past it is overtime at their own overtime rate. Untick anyone paid differently: their overtime is added by hand as before. Paid weekly or monthly: Fitter pay shows the weekly staff on a week and the monthly staff on a month.</div>' +
-      '<div class="tablewrap"><table class="tbl" id="prTbl"><thead><tr><th>Technician</th><th>On the rules</th><th class="num">Normal day (hours)</th><th class="num">Holiday a year (days, incl. bank holidays)</th><th>Paid</th></tr></thead><tbody>' + techs.map(function (f) {
+      '<div class="hint" style="margin-bottom:8px"><b>Overtime: No overtime</b> pays every hour at his normal rate, on the rules or not; weekends and bank holidays stay as these rules say. Tick each technician paid this way and put their normal day: past it is overtime at their own overtime rate. Untick anyone paid differently: their overtime is added by hand as before. Paid weekly or monthly: Fitter pay shows the weekly staff on a week and the monthly staff on a month.</div>' +
+      '<div class="tablewrap"><table class="tbl" id="prTbl"><thead><tr><th>Technician</th><th>On the rules</th><th class="num">Normal day (hours)</th><th class="num">Holiday a year (days, incl. bank holidays)</th><th>Paid</th><th>Overtime</th></tr></thead><tbody>' + techs.map(function (f) {
         return '<tr><td>' + esc(f.name) + '<div class="muted sm">' + esc(f.role || '') + '</div></td><td><input type="checkbox" data-pron="' + esc(f.id) + '"' + (f.onPayRules ? ' checked' : '') + ro() + ' style="width:18px;height:18px"></td>' +
           '<td class="num"><input class="in" data-prday="' + esc(f.id) + '" type="number" step="0.5" min="1" max="14" value="' + (+f.dayHours || 8) + '" style="max-width:90px"' + ro() + '></td>' +
           '<td class="num"><input class="in" data-prhol="' + esc(f.id) + '" type="number" step="0.5" min="0" max="60" value="' + (f.holidayDays != null && f.holidayDays !== '' ? +f.holidayDays : '') + '" placeholder="' + (s.holidayDays || 28) + '" style="max-width:90px"' + ro() + '></td>' +
-          '<td><select class="in" data-prper="' + esc(f.id) + '" style="max-width:130px"' + ro() + '><option value="">Not set</option><option value="week"' + (f.payPeriod === 'week' ? ' selected' : '') + '>Weekly</option><option value="month"' + (f.payPeriod === 'month' ? ' selected' : '') + '>Monthly</option></select></td></tr>';
+          '<td><select class="in" data-prper="' + esc(f.id) + '" style="max-width:130px"' + ro() + '><option value="">Not set</option><option value="week"' + (f.payPeriod === 'week' ? ' selected' : '') + '>Weekly</option><option value="month"' + (f.payPeriod === 'month' ? ' selected' : '') + '>Monthly</option></select></td>' + '<td style="min-width:240px">' + (WS.otModeHtml ? WS.otModeHtml(f, 'data-prnot') : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
   function wirePay() {
@@ -412,6 +412,7 @@
         document.querySelectorAll('[data-prday]').forEach(function (i) { var f = WS.fitter(i.dataset.prday), v = parseFloat(i.value); if (f && v >= 1 && v <= 14) f.dayHours = Math.round(v * 2) / 2; });
         // each technician's own holiday allowance; empty uses Holiday days a year above
         document.querySelectorAll('[data-prhol]').forEach(function (i) { var f = WS.fitter(i.dataset.prhol), v = i.value.trim(), n = Math.round(parseFloat(v) * 2) / 2; if (!f) return; if (v === '') delete f.holidayDays; else if (n >= 0 && n <= 60) f.holidayDays = n; });
+        document.querySelectorAll('[data-prnot]').forEach(function (i) { var f = WS.fitter(i.dataset.prnot); if (f && WS.setNoOt) WS.setNoOt(f, i.value === 'none'); });   // only a change is written, with who
         document.querySelectorAll('[data-prper]').forEach(function (i) { var f = WS.fitter(i.dataset.prper); if (!f) return; if (i.value) f.payPeriod = i.value; else delete f.payPeriod; });
       }
       saved('Pay rules saved.');

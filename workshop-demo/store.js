@@ -647,7 +647,7 @@ WS.payroll = function (weekOffset) {
        for a whole day at work, and a technician's day added by hand showed nothing); the job clocks where pay is not loaded */
     var perDay = WS.dayPaidHours ? days.map(function (d) { return WS.dayPaidHours(f, d); }) : jobDays;
     var normal = 0, over = 0;
-    perDay.forEach(function (h) { normal += Math.min(h, ot); over += Math.max(0, h - ot); });
+    perDay.forEach(function (h) { if (f.noOvertime) { normal += h; return; } normal += Math.min(h, ot); over += Math.max(0, h - ot); });   // no overtime: all normal
     normal = Math.round(normal * 100) / 100;
     over = Math.round(over * 100) / 100;
     var cost = Math.round((normal * f.costRate + over * f.costRate * otx) * 100) / 100;

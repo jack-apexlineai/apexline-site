@@ -25,7 +25,7 @@
   /* one day: { date, on, off, total, by: { job, assist, ... none }, jobs: { id: { job, h, assist } }, sites, notes, gaps, flags } */
   WS.timeBreakDay = function (f, d) {
     var st = WS.state, now = Date.now(), e = WS.dayEntry ? WS.dayEntry(f, d) : null, today = d === WS.day(0);
-    var win = [], segs = [], flags = [], out = { date: d, on: '', off: '', total: 0, by: {}, jobs: {}, sites: {}, notes: [], gaps: [], flags: flags, clocks: [], mends: [] };
+    var win = [], segs = [], flags = [], out = { date: d, on: '', off: '', total: 0, by: {}, jobs: {}, sites: {}, sitesNp: {}, unpaid: 0, notes: [], gaps: [], flags: flags, clocks: [], mends: [] };
     KINDS.forEach(function (k) { out.by[k[0]] = 0; });
     var dayEnd = today ? now : ms(d + 'T23:59:00');
     if (e && e.on) {
@@ -97,7 +97,8 @@
       ST_ORDER.some(function (k) { stx = on.filter(function (s) { return s.t === k; })[0] || null; return !!stx; });
       if (stx) {
         out.by[stx.t] += h; gap = null;
-        if (stx.t === 'clinic') { var site = String(stx.p.note || 'Site not given'); out.sites[site] = (out.sites[site] || 0) + h; }
+        if (stx.p && stx.p.unpaid && stx.t !== 'lunch') out.unpaid += h;   // ticked Not paid by the office: never offered as worked time (review 9 Dec)
+        if (stx.t === 'clinic') { var site = String(stx.p.note || 'Site not given'); out.sites[site] = (out.sites[site] || 0) + h; if (stx.p.unpaid) out.sitesNp[site] = (out.sitesNp[site] || 0) + h; }
         if (stx.t === 'other') {
           var nk = stx.i;
           if (!noteAt[nk]) { noteAt[nk] = { note: String(stx.p.note || '').trim() || 'No note given', from: stx.p.start, to: stx.p.end || '', h: 0, unpaid: !!stx.p.unpaid }; out.notes.push(noteAt[nk]); }
@@ -117,14 +118,14 @@
       out.mends.push(x);
       flags.push('Changed in the office by ' + (x.by || 'the office') + ', ' + (WS.whenUK ? WS.whenUK(x.at) : x.at) + ': ' + x.what);
     });
-    out.total = r2(out.total);
+    out.total = r2(out.total); out.unpaid = r2(out.unpaid);
     Object.keys(out.by).forEach(function (k) { out.by[k] = r2(out.by[k]); });
     return out;
   };
 
   /* the period: the days, then the totals, the jobs, the sites, the notes and the stretches with nothing on */
   WS.timeBreak = function (f, from, to) {
-    var days = [], t = { total: 0, by: {}, jobs: {}, sites: {}, notes: [], gaps: [], flags: [], clocks: [] };
+    var days = [], t = { total: 0, by: {}, jobs: {}, sites: {}, sitesNp: {}, notes: [], gaps: [], flags: [], clocks: [] };
     KINDS.forEach(function (k) { t.by[k[0]] = 0; });
     for (var d = from; d <= to; d = addDays(d, 1)) {
       var x = WS.timeBreakDay(f, d);
@@ -134,6 +135,7 @@
       Object.keys(x.by).forEach(function (k) { t.by[k] += x.by[k]; });
       Object.keys(x.jobs).forEach(function (k) { var a = x.jobs[k], b = t.jobs[k] || (t.jobs[k] = { job: a.job, reg: a.reg, h: 0, assist: 0 }); b.h += a.h; b.assist += a.assist; });
       Object.keys(x.sites).forEach(function (k) { t.sites[k] = (t.sites[k] || 0) + x.sites[k]; });
+      Object.keys(x.sitesNp || {}).forEach(function (k) { t.sitesNp[k] = (t.sitesNp[k] || 0) + x.sitesNp[k]; });
       x.notes.forEach(function (o) { t.notes.push(Object.assign({ date: d }, o)); });
       x.gaps.forEach(function (g) { t.gaps.push({ date: d, a: g.a, b: g.b, h: g.h }); });
       x.flags.forEach(function (m) { t.flags.push({ date: d, text: m }); });
@@ -183,7 +185,8 @@
       '<div><b>Paid hours: ' + esc(WS.dur(r.hours)) + '</b> <span class="muted sm">(each day: the clocked day less unpaid lunch, or the job clocks if more, or the hours the office approved)</span></div>' +
       (r.auto ? '<div><b>On the daily rules:</b> basic ' + esc(WS.dur(r.basicHours)) + ', overtime ' + esc(WS.dur(r.otHours)) + ' worked out by the rules, weekend ' + esc(WS.dur(r.weekendHours || 0)) + '.</div>'
         : '<div><b>Basic: ' + esc(WS.dur(r.basicHours)) + '</b>' + esc(rate) + esc(m(r.basic)) + ' <span class="muted sm">(up to ' + esc(WS.dur(r.otAfter)) + ' a day)</span></div>' +
-          '<div data-tbover style="font-weight:800;color:' + (r.over && !r.otHours ? 'var(--bad)' : 'inherit') + '">' + (r.over ? esc(WS.dur(r.over)) + ' past ' + esc(WS.dur(r.otAfter)) + ' a day, ' + (r.otHours ? 'overtime added: ' + esc(WS.dur(r.otHours)) + esc(m(r.otPay)) : 'not added') : 'Nothing past ' + esc(WS.dur(r.otAfter)) + ' a day') + '</div>' +
+          (r.noOt ? '<div data-tbnoot style="font-weight:800">No overtime: every hour at the normal rate</div>' : '') +
+          (r.noOt ? '' : '<div data-tbover style="font-weight:800;color:' + (r.over && !r.otHours ? 'var(--bad)' : 'inherit') + '">' + (r.over ? esc(WS.dur(r.over)) + ' past ' + esc(WS.dur(r.otAfter)) + ' a day, ' + (r.otHours ? 'overtime added: ' + esc(WS.dur(r.otHours)) + esc(m(r.otPay)) : 'not added') : 'Nothing past ' + esc(WS.dur(r.otAfter)) + ' a day') + '</div>') +
           '<div class="sm">On Fitter pay, <b>Add</b> puts the hours past the normal day in as overtime at the overtime rate. It does not lock or finalise anything: you can change it or take it off again any time before you send pay.</div>') +
       (unapproved ? '<div style="font-weight:800;color:var(--bad)">' + unapproved + ' day' + (unapproved === 1 ? '' : 's') + ' with hours not approved yet (Paid column below).</div>' : '') +
       '</div></div>';
@@ -194,7 +197,7 @@
     var det = {
       job: list(jobs.filter(function (J) { return J.h - J.assist > 0.004; }).map(function (J) { return line('<b>' + esc(J.reg || '') + '</b> ' + esc(J.job.no || '') + ' <span class="muted sm">' + esc(J.job.type || '') + '</span>', WS.dur(J.h - J.assist), ' data-tbjob="' + esc(J.job.id) + '"'); })),
       assist: list(jobs.filter(function (J) { return J.assist > 0.004; }).map(function (J) { return line('Assisting on <b>' + esc(J.reg || '') + '</b> ' + esc(J.job.no || ''), WS.dur(J.assist)); })),
-      clinic: list(Object.keys(t.sites).sort(function (a, b) { return t.sites[b] - t.sites[a]; }).map(function (s) { return line(esc(s), WS.dur(t.sites[s]), ' data-tbsite="1"'); })),
+      clinic: list(Object.keys(t.sites).sort(function (a, b) { return t.sites[b] - t.sites[a]; }).map(function (s) { return line(esc(s) + (t.sitesNp[s] ? ' <b style="color:var(--bad)" data-tbsitenp="1">not paid (office) ' + esc(WS.dur(t.sitesNp[s])) + '</b>' : ''), WS.dur(t.sites[s]), ' data-tbsite="1"'); })),
       other: list(t.notes.slice().sort(function (a, b) { return b.h - a.h; }).map(function (o) {
         return line('<b>' + esc(o.note) + '</b>' + (o.unpaid ? ' <b style="color:var(--bad)">not paid (office)</b>' : '') + ' <span class="muted sm">' + esc(dayHead(o.from ? isoOf(ms(o.from)) : o.date)) + ', ' + esc(hm(ms(o.from))) + ' to ' + esc(o.to ? hm(ms(o.to)) : 'not ended') + '</span>', WS.dur(o.h), ' data-tbnote="1"'); })),
       none: list(t.gaps.filter(function (g) { return g.h >= 1 / 60; }).sort(function (a, b) { return b.h - a.h; }).slice(0, 25).map(function (g) {
@@ -278,7 +281,7 @@
     var f = WS.fitter(fid); if (!f) return;
     if (!WS.canApprovePay()) { WS.toast('Approving paid hours needs the owner or Manage users. Ask the owner.', 'bad'); return; }
     if (WS.dayIsOpen && WS.dayIsOpen(f, d)) { WS.toast(f.name + ' is not clocked off on ' + WS.dateShort(d) + '. Clock off or mend the day first, then approve.', 'bad'); return; }
-    var x = WS.timeBreakDay(f, d), raw = WS.dayPaidHoursRaw ? WS.dayPaidHoursRaw(f, d) : WS.dayPaidHours(f, d), wk = r2(Math.max(0, workedOf(x) - ((WS.daySplit && WS.daySplit(f, d).unpaid) || 0))), ap = WS.payApproved(f, d);
+    var x = WS.timeBreakDay(f, d), raw = WS.dayPaidHoursRaw ? WS.dayPaidHoursRaw(f, d) : WS.dayPaidHours(f, d), wk = r2(Math.max(0, workedOf(x) - (x.unpaid || 0))), ap = WS.payApproved(f, d);
     var opt = function (v, label, h, sub) { return '<label class="inline" style="gap:10px;align-items:flex-start;margin:8px 0;font-size:17px"><input type="radio" name="apMode" value="' + v + '"' + ((ap ? ap.mode : 'clocked') === v ? ' checked' : '') + ' style="width:22px;height:22px">' +
       '<span><b>' + esc(label) + (h != null ? ': ' + esc(WS.dur(h)) : '') + '</b>' + (sub ? '<div class="muted sm">' + esc(sub) + '</div>' : '') + '</span></label>'; };
     O.modal('Approve paid hours: ' + f.name + ', ' + (WS.dow3 ? WS.dow3(d) + ' ' : '') + WS.dateShort(d),

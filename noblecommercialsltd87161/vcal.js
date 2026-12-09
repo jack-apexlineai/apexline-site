@@ -151,12 +151,15 @@
     var h = '<div class="vcal-week">';
     for (var d = w0; d <= w1; d = WS.isoAdd(d, 1)) {
       var list = byDay[d] || [], bk = bookedOn(d), cap = WS.dayCapacity(d);
+      /* the Day planner's Week (review 9 Dec): a job carried over from before this week, still being worked on, shows on today */
+      var carry = SHOWH && d === T && WS.carriedNow ? WS.state.jobs.filter(function (j) { return j.vehicleId && j.date < w0 && jobOk(j) && WS.carriedNow(j); }) : [];
       h += '<div class="vw-col' + (d === T ? ' today' : '') + (cap.closed ? ' wkend' : '') + '" data-vday="' + d + '"><div class="vw-h"><button type="button" class="vc-dn wk" data-vplan="' + d + '" title="Open in the day planner">' + esc(WS.dayLabel(d)) + '</button>' +
         '<span>' + (cap.closed ? 'Closed' : WS.dur(cap.free) + ' free') + '</span>' +
         // who is off that day (holiday, sick)
         (cap.closed || !WS.offHours ? '' : (function () { var off = (WS.state.settings.fitters || []).filter(function (f) { return WS.offHours(f.id, d) > 0; });
           return off.length ? '<span class="muted sm" style="display:block;color:var(--warn)" data-voff="' + d + '">' + esc(off.map(function (f) { return f.name.split(' ')[0]; }).join(', ')) + ' off</span>' : ''; })()) + '</div>' +
-        (list.length || bk.length ? bk.slice().sort(function (p, q) { return (startOf(p) || '99').localeCompare(startOf(q) || '99'); }).map(weekJob).join('') +
+        carry.map(function (j) { var h = weekJob(j).replace('class="vchip bk vwk', 'data-vcarry="1" class="vchip bk vwk'), at = h.lastIndexOf('</button>'); return h.slice(0, at) + '<span class="sm" style="display:block;font-weight:800">Carried over from ' + esc(WS.dayLabel(j.date)) + '</span></button>'; }).join('') +
+        (list.length || bk.length || carry.length ? bk.slice().sort(function (p, q) { return (startOf(p) || '99').localeCompare(startOf(q) || '99'); }).map(weekJob).join('') +
           list.map(weekDue).join('') : '<div class="vw-none">' + (cust0() ? 'Nothing for ' + esc(cust(cust0())) : 'Nothing due') + '</div>') + '</div>';
     }
     return h + '</div>';

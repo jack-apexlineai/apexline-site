@@ -79,6 +79,13 @@
     iv.sort(function (x, y) { return x[0] - y[0]; });
     var reach = -Infinity;
     iv.forEach(function (x) { var a = Math.max(x[0], reach); if (x[1] > a) out.unpaid += (x[1] - a) / 3600000; reach = Math.max(reach, x[1]); });
+    /* Not paid over a recorded lunch (review 9 Dec): those minutes are already off as lunch, so they are counted once.
+       out.unpaidLunch is the overlap; the lunch taken off is the lunch rule less it (WS.lunchLess) */
+    function merge(L) { var m = []; L.slice().sort(function (x, y) { return x[0] - y[0]; }).forEach(function (x) { var l = m[m.length - 1]; if (l && x[0] <= l[1]) l[1] = Math.max(l[1], x[1]); else m.push([x[0], x[1]]); }); return m; }
+    var lr = [];
+    (e.st || []).forEach(function (p) { if (!p || p.k !== 'lunch' || !p.start) return; var a = Math.max(ms(p.start), ms(e.on)), b = Math.min(p.end ? ms(p.end) : end, end); if (b > a) lr.push([a, b]); });
+    out.unpaidLunch = 0;
+    merge(iv).forEach(function (x) { merge(lr).forEach(function (y) { var a = Math.max(x[0], y[0]), b = Math.min(x[1], y[1]); if (b > a) out.unpaidLunch += (b - a) / 3600000; }); });
     out.spanFull = out.span;   // the whole day: the lunch rule goes by this, so Not paid never switches lunch off
     out.span = Math.max(0, out.span - out.unpaid);
     out.onSite = Math.max(0, out.onSite);

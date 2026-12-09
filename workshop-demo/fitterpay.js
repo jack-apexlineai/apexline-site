@@ -24,6 +24,8 @@
      to say no lunch was taken"): the day entry carries noLunch true, and no unpaid lunch comes off that day. Set on the iPad at
      clock off, or in the office (Mend a day, Add the day). False or missing: the lunch comes off as the Pay rules say. */
   WS.noLunchOn = function (f, d) { var e = f && d && WS.dayEntry ? WS.dayEntry(f, d) : null; return !!(e && e.noLunch === true); };
+  /* the lunch to take off a day from its split: the lunch rule, less Not paid minutes already over a recorded lunch (review 9 Dec) */
+  WS.lunchLess = function (sp, f, d) { var on = sp.span != null ? sp.span : sp.onSite; return Math.max(0, WS.lunchFor(sp.spanFull || on, f, d) - (sp.unpaidLunch || 0)); };
   WS.lunchFor = function (h, f, d) { if (f && d && WS.noLunchOn(f, d)) return 0; var pr = WS.state.settings.payRules || {}, after = pr.lunchAfter != null && pr.lunchAfter !== '' ? +pr.lunchAfter : 6, mins = pr.lunchMins != null && pr.lunchMins !== '' ? +pr.lunchMins : 30; return h > after ? Math.min(h, mins / 60) : 0; };
   /* pay is the owner's: anyone else is told, never shown "Saved" for a change the database will refuse (audit A1) */
   WS.payBlocked = function () { if (WS.isOwner && !WS.isOwner()) { WS.toast('Only the owner can change pay at the moment, so this was not saved. Ask the owner.', 'bad'); return true; } return false; };
@@ -113,13 +115,13 @@
     var out = { date: d, clocked: 0, lunch: 0, paid: 0, normal: 0, ot: 0, weekend: 0, bank: 0, hol: 0, sick: 0, other: 0, jobs: 0 };
     if (!R) return out;
     var clocked = gateRawH || 0, ap = WS.payApproved(f, d);
-    var lunchOn = 0, unp = 0;
-    if (!clocked && WS.daySplit) { var sp = WS.daySplit(f, d); if (sp.open && !ap) { out.open = true; return out; } clocked = sp.span != null ? sp.span : sp.onSite || 0; lunchOn = sp.spanFull || 0; unp = sp.unpaid || 0; }
+    var lunchOn = 0, unp = 0, unpL = 0;
+    if (!clocked && WS.daySplit) { var sp = WS.daySplit(f, d); if (sp.open && !ap) { out.open = true; return out; } clocked = sp.span != null ? sp.span : sp.onSite || 0; lunchOn = sp.spanFull || 0; unp = sp.unpaid || 0; unpL = sp.unpaidLunch || 0; }
     var jobs = WS.jobTimeOn ? WS.jobTimeOn(f.id, d).actual : 0;   // the time clocked (the book time on a finish early yes is billed, never paid)
-    var lunch = Math.max(clocked, lunchOn) > R.lunchAfter && !WS.noLunchOn(f, d) ? R.lunch : 0;
+    var lunch = Math.max(0, (Math.max(clocked, lunchOn) > R.lunchAfter && !WS.noLunchOn(f, d) ? R.lunch : 0) - unpL);   // Not paid over a recorded lunch is not taken twice
     // a college day is paid as his normal day, on top of anything clocked
     var col = WS.collegeHours ? WS.collegeHours(f, d) : 0;
-    var paid = ap ? r2(+ap.h) : r2(Math.max(clocked - lunch, jobs - unp) + col);   // approved by the office: that figure (8 Dec)
+    var paid = ap ? r2(Math.max(0, +ap.h)) : r2(Math.max(0, clocked - lunch, jobs - unp) + col);   // never below nothing (review 9 Dec: a day all Not paid gave -0.5h)   // approved by the office: that figure (8 Dec)
     if (ap) out.approved = ap;
     out.clocked = r2(clocked); out.lunch = r2(lunch); out.jobs = r2(jobs); out.paid = paid; out.college = r2(col);
     var wd = WS.parse(d).getDay(), weekend = wd === 6 || (wd === 0 && R.sundayAsSat);
@@ -128,6 +130,7 @@
     var bank = !weekend && wd !== 0 && wd !== 6 && WS.bankHol && WS.bankHol(d) && !(e && e.kind === 'Holiday');
     if (weekend) out.weekend = paid;
     else if (bank) { out.bank = paid; out.bankName = WS.bankHol(d); }
+    else if (WS.noOtOf(f)) { out.normal = paid; out.ot = 0; out.noOt = true; }   // no overtime: every weekday hour at his normal rate
     else { out.normal = r2(Math.min(paid, R.normal)); out.ot = r2(Math.max(0, paid - R.normal)); }
     if (e && e.kind !== 'College' && wd !== 0 && wd !== 6) {
       var oh = +e.hours > 0 ? Math.min(R.normal, +e.hours) : R.normal;
@@ -178,19 +181,38 @@
     return WS.dayPaidHoursRaw(f, dd);
   };
   WS.dayPaidHoursRaw = function (f, dd) {
-    var st = WS.state, set = st.settings, R = WS.payRulesOf ? WS.payRulesOf(f) : null, g = null, gr = 0;
+    var st = WS.state, set = st.settings, R = WS.payRulesOf ? WS.payRulesOf(f) : null, g = null, gr = 0, appSp = null;
     (st.dayClocks || []).forEach(function (c) { if (c.fitterId === f.id && c.date === dd) { g = (g || 0) + gateHours(c, false, f); gr += gateHours(c, true); } });
     if (R) return WS.payDayOf(f, dd, R, gr).paid;
     if (g == null && WS.daySplit && set.payFromAppClock === true) {
       var sp = WS.daySplit(f, dd), on = sp.span != null ? sp.span : sp.onSite;
       if (sp.open) return 0;   // not clocked off: held until the day is mended (it shows on Fitter pay)
-      if (on) g = Math.max(0, on - WS.lunchFor(sp.spanFull || on, f, dd));
+      if (on) g = Math.max(0, on - WS.lunchLess(sp, f, dd));
+      appSp = sp;
     }
-    var job = WS.jobTimeOn ? WS.jobTimeOn(f.id, dd).actual : 0, unp = WS.daySplit && set.payFromAppClock === true ? (WS.daySplit(f, dd).unpaid || 0) : 0;
-    return r2(Math.max(g || 0, job - unp) + (WS.collegeHours ? WS.collegeHours(f, dd) : 0));
+    /* Not paid comes off only a day the app's clock gives: a gate clock day is the gate's, the same as on the pay rules (review 9 Dec) */
+    var job = WS.jobTimeOn ? WS.jobTimeOn(f.id, dd).actual : 0, unp = appSp ? (appSp.unpaid || 0) : 0;
+    return r2(Math.max(0, g || 0, job - unp) + (WS.collegeHours ? WS.collegeHours(f, dd) : 0));
   };
   /* where a technician's overtime starts: his own normal day (Settings, Hours in a day; the office, 3 Dec: "a technician 10hr days"),
      else the workshop's overtime after */
+  /* no overtime for this person (9 Dec): every hour at his normal rate; nothing past his normal
+     day waits to be added; weekends and bank holidays as the pay rules say. f.otLog says who set it and when. */
+  WS.noOtOf = function (f) { return !!(f && f.noOvertime); };
+  WS.otModeHtml = function (f, attr) {
+    var on = WS.noOtOf(f), last = (f.otLog || []).slice(-1)[0];
+    return '<select class="in" ' + attr + '="' + WS.esc(f.id) + '" style="font-weight:700' + (on ? ';border-color:var(--warn,#b45309)' : '') + '">' +
+      '<option value="ot"' + (on ? '' : ' selected') + '>Paid at overtime rate</option>' +
+      '<option value="none"' + (on ? ' selected' : '') + '>No overtime, every hour at normal rate</option></select>' +
+      (last ? '<div class="muted sm" data-otlog="' + WS.esc(f.id) + '">' + WS.esc(last.what + ' by ' + last.by + ', ' + WS.dateShort(String(last.at).slice(0, 10))) + '</div>' : '');
+  };
+  WS.setNoOt = function (f, on) {
+    if (!f || WS.noOtOf(f) === !!on) return false;
+    var u = WS.me && WS.me(), by = u ? (u.first ? u.first + (u.last ? ' ' + u.last : '') : u.name || 'Office') : 'Office';
+    if (on) f.noOvertime = true; else delete f.noOvertime;
+    f.otLog = (f.otLog || []).concat([{ at: WS.nowStamp(), by: by, what: on ? 'Set to no overtime' : 'Set to paid at overtime rate' }]).slice(-20);
+    return true;
+  };
   WS.otAfterOf = function (f) { var s = WS.state.settings; return +(f && f.dayHours) > 0 ? +f.dayHours : (s.overtimeAfter || 8); };
   /* the overtime rate a technician is offered: his own (Settings, the pay boxes), else his rate times the workshop's overtime
      rate (4 Dec call: a technician's own overtime rate is her normal 18 an hour, the box offered 22.50) */
@@ -214,7 +236,7 @@
       if (WS.daySplit && set.payFromAppClock !== false) days.forEach(function (dd) {
         if (gate[dd] != null) return;
         var sp = WS.daySplit(f, dd), on = sp.span != null ? sp.span : sp.onSite; if (!on || sp.open) return;
-        gate[dd] = Math.max(0, on - WS.lunchFor(sp.spanFull || on, f, dd));
+        gate[dd] = Math.max(0, on - WS.lunchLess(sp, f, dd));
       });
       st.jobs.forEach(function (j) {
         (j.clockOns || []).forEach(function (c) {
@@ -229,7 +251,7 @@
          unpaid lunch on a day long enough to have one, or the job clocks if more; on a weekday up to his normal day is basic and
          the rest is overtime at his overtime rate; every hour on a Saturday or Sunday is at the weekend rate; a booked holiday is
          paid at his normal day (or the hours put on it). Sick and other time off are listed, not paid here. */
-      var R = WS.payRulesOf ? WS.payRulesOf(f) : null, otF = WS.otAfterOf(f);
+      var R = WS.payRulesOf ? WS.payRulesOf(f) : null, otF = WS.otAfterOf(f), noOt = WS.noOtOf(f);
       var bankH = 0, bankDays = 0;
       var hours = 0, basicHours = 0, over = 0, worked = 0, labour = 0, satH = 0, holH = 0, sickH = 0, offH = 0, autoOt = 0, colH = 0, byDay = [], open = [], wkDays = 0;
       days.forEach(function (dd) {
@@ -246,18 +268,18 @@
         var colD = WS.collegeHours ? WS.collegeHours(f, dd) : 0; colH += colD;
         var h = WS.dayPaidHours(f, dd);   // a college day is a day at work
         if (!h) return;
-        hours += h; basicHours += Math.min(h, otF);
-        if (h - otF >= 0.25) over += h - otF;
+        hours += h; basicHours += noOt ? h : Math.min(h, otF);
+        if (!noOt && h - otF >= 0.25) over += h - otF;
         worked += h >= 6 ? 1 : 0.5;
       });
       hours = r2(hours); basicHours = r2(basicHours); over = r2(over); labour = r2(Math.min(labour, hours));
       var basic = pay.type === 'day' ? r2(worked * pay.rate) : r2(basicHours * pay.rate);
       var hourly = pay.type === 'day' ? pay.rate / (f.dayHours || set.dayHours || 8) : pay.rate;
       var x = saved[f.id] || null;
-      var otHours = x && !x.none ? r2(x.otHours) : 0, otRate = x && !x.none ? r2(x.otRate) : 0;
+      var otHours = x && !x.none && !noOt ? r2(x.otHours) : 0, otRate = x && !x.none && !noOt ? r2(x.otRate) : 0;   // no overtime: one added before never counts
       var satPay = 0, holPay = 0, bankPay = 0;
       if (R) {   // the rules work out the overtime: only one off extras are asked for
-        otHours = r2(autoOt); otRate = WS.otRateOf(f, hourly);
+        otHours = r2(autoOt); otRate = noOt ? 0 : WS.otRateOf(f, hourly);
         satH = r2(satH); holH = r2(holH); sickH = r2(sickH); offH = r2(offH);
         satPay = pay.type === 'day' ? r2(wkDays * pay.rate * R.weekendRate) : r2(satH * hourly * R.weekendRate); holPay = r2(holH * hourly);
         bankH = r2(bankH); bankPay = pay.type === 'day' ? r2(bankDays * pay.rate * R.bankRate) : r2(bankH * hourly * R.bankRate);
@@ -266,7 +288,7 @@
       return {
         fitter: f, pay: pay, missing: pay.missing, days: r2(worked + wkDays + bankDays), open: open, hours: hours, labour: labour, basicHours: basicHours, over: R ? 0 : over,
         otRateSuggest: WS.otRateOf(f, hourly), otAfter: otF, basic: basic, otHours: otHours, otRate: otRate, otPay: otPay,
-        auto: !!R, rules: R, weekendHours: satH, weekendPay: satPay, bankHours: bankH, bankPay: bankPay, holidayHours: holH, holidayPay: holPay, sickHours: sickH, otherOffHours: offH, collegeHours: r2(colH), byDay: byDay,
+        auto: !!R, rules: R, noOt: noOt, weekendHours: satH, weekendPay: satPay, bankHours: bankH, bankPay: bankPay, holidayHours: holH, holidayPay: holPay, sickHours: sickH, otherOffHours: offH, collegeHours: r2(colH), byDay: byDay,
         extra: extra, note: x && !x.none ? (x.note || '') : '', answered: !!x || !!R,
         total: r2(basic + otPay + satPay + bankPay + holPay + extra)
       };
@@ -502,7 +524,8 @@
           '<option value="hour"' + (p.type === 'hour' ? ' selected' : '') + '>The hour</option>' +
           '<option value="day"' + (p.type === 'day' ? ' selected' : '') + '>The day</option></select></label>' +
           '<label class="f" style="flex:1 1 110px"><span class="lb">Rate £</span><input class="in" type="number" step="0.01" min="0" data-prr="' + f.id + '" value="' + (+f.payRate > 0 ? f2(f.payRate) : '') + '" placeholder="Add pay rate"></label>' +
-          '<label class="f" style="flex:1 1 110px"><span class="lb">Overtime £ an hour</span><input class="in" type="number" step="0.01" min="0" data-pro="' + f.id + '" value="' + (+f.otRate > 0 ? f2(f.otRate) : '') + '" placeholder="' + (p.type === 'hour' && p.rate ? f2(p.rate * otMult()) : 'Rate x ' + otMult()) + '"></label></div>';
+          '<label class="f" style="flex:1 1 110px"><span class="lb">Overtime £ an hour</span><input class="in" type="number" step="0.01" min="0" data-pro="' + f.id + '" value="' + (+f.otRate > 0 ? f2(f.otRate) : '') + '" placeholder="' + (p.type === 'hour' && p.rate ? f2(p.rate * otMult()) : 'Rate x ' + otMult()) + '"></label>' +
+          '<label class="f" style="flex:1 1 230px"><span class="lb">Overtime</span>' + WS.otModeHtml(f, 'data-pnot') + '</label></div>';
       }).join(''),
       'Save the rates', function (mask) {
         /* a blank box is "no rate yet" for someone who has none, and the rest still save (4 Dec call: another technician had no rate, so
@@ -522,6 +545,7 @@
           if (O.touched(rb) && v > 0) f.payRate = r2(v);
           var ob = mask.querySelector('[data-pro="' + f.id + '"]'), o = ob ? parseFloat(ob.value) : NaN;   // their standing overtime rate (audit A3); empty is the workshop's x rate
           if (ob && O.touched(ob)) { if (o > 0) f.otRate = r2(o); else delete f.otRate; }
+          var nb = mask.querySelector('[data-pnot="' + f.id + '"]'); if (nb) WS.setNoOt(f, nb.value === 'none');   // only a change is written, with who
         });
         WS.save(); O.closeModal(); O.render();
         WS.toast('Pay rates saved.' + (none.length ? ' No rate yet for ' + andList(none) + '.' : ''), 'ok');
@@ -552,7 +576,8 @@
       : 'No hours on the clock for this period.';
     var body = (single ? '' : stepsBar(1)) +
       '<div class="muted sm">' + (single ? '' : 'Fitter ' + (i + 1) + ' of ' + p.rows.length + ' · ') + esc(periodLabel(p)) + '</div>' +
-      '<h3 style="margin:8px 0 6px;font-size:17px" id="fxQ">Any overtime or extras for ' + esc(f.name) + '?</h3>' +
+      '<h3 style="margin:8px 0 6px;font-size:17px" id="fxQ">' + (r.noOt ? 'Any extras for ' : 'Any overtime or extras for ') + esc(f.name) + '?</h3>' +
+      (r.noOt ? '<div class="note" id="fxNoOt" style="margin-bottom:8px;font-weight:700">' + esc(first) + ' is on no overtime: every hour is at the normal rate' + (r.auto ? ' (weekends and bank holidays as the pay rules say)' : '') + '. Add only one off extras here.</div>' : '') +
       '<div class="hint">' + esc(clock) + '</div>' +
       (r.over ? '<div class="flagbox" style="margin-bottom:0">The clock shows <b>' + WS.hrs(r.over) + '</b> past ' + WS.dur(r.otAfter) + ', ' + first + '\'s normal day. ' +
         'It is not paid unless you add it as overtime.</div>' : '') +
@@ -572,7 +597,8 @@
     var okLabel = single ? 'Save' : (last ? 'Next: who gets it' : 'Next fitter');
     var back = !single ? '<button class="btn alt" id="fxBack">Back</button>' : '';
     var mask = O.modal(single ? 'Overtime and extras' : 'Send fitter pay', body, okLabel, function () { commit(); }, '', back);
-    if (r.auto) {   // on the rules: the overtime is worked out, only one off extras are asked for
+    if (r.noOt) { var nr = $('fxOtH'); if (nr && nr.closest('.row')) nr.closest('.row').style.display = 'none'; }   // no overtime: no overtime boxes
+    if (r.auto && !r.noOt) {   // on the rules: the overtime is worked out, only one off extras are asked for
       var oh = $('fxOtH'), orr = $('fxOtR');
       if (oh) { oh.value = r.otHours || 0; oh.disabled = true; }
       if (orr) { orr.value = f2(r.otRate); orr.disabled = true; }
@@ -584,8 +610,8 @@
 
     function vals() {
       return {   // on the rules the overtime boxes only show the rules' figures: what was stored stays (review 4 Dec)
-        otHours: r.auto ? (yes ? r2(x.otHours || 0) : 0) : r2(Math.max(0, parseFloat($('fxOtH').value) || 0)),
-        otRate: r.auto ? (yes ? r2(x.otRate || 0) : 0) : r2(Math.max(0, parseFloat($('fxOtR').value) || 0)),
+        otHours: r.noOt ? 0 : r.auto ? (yes ? r2(x.otHours || 0) : 0) : r2(Math.max(0, parseFloat($('fxOtH').value) || 0)),
+        otRate: r.noOt ? 0 : r.auto ? (yes ? r2(x.otRate || 0) : 0) : r2(Math.max(0, parseFloat($('fxOtR').value) || 0)),
         extra: r2(parseFloat($('fxEx').value) || 0),
         note: $('fxNote').value.trim()
       };
