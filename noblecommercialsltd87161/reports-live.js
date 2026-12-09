@@ -299,7 +299,9 @@
       Object.keys(ex[key] || {}).forEach(function (fid) {
         var x = ex[key][fid], r = rows[fid]; if (!x || !r) return;
         if (!r.entered) { r.entered = true; r.ot = 0; }
-        if (!x.none) r.extras += (+x.otHours || 0) * (+x.otRate || 0) + (+x.extra || 0);
+        // no overtime for him: saved overtime hours count for nothing, as on Fitter pay; only the extra money counts
+        var noOt = !!(WS.noOtOf && WS.noOtOf(r.f || WS.fitter(fid)));
+        if (!x.none) r.extras += (noOt ? 0 : (+x.otHours || 0) * (+x.otRate || 0)) + (+x.extra || 0);
       });
     });
     var list = F.map(function (f) {

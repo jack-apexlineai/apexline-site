@@ -184,10 +184,10 @@
       '<div style="display:grid;gap:6px;font-size:16px">' +
       '<div><b>Paid hours: ' + esc(WS.dur(r.hours)) + '</b> <span class="muted sm">(each day: the clocked day less unpaid lunch, or the job clocks if more, or the hours the office approved)</span></div>' +
       (r.auto ? '<div><b>On the daily rules:</b> basic ' + esc(WS.dur(r.basicHours)) + ', overtime ' + esc(WS.dur(r.otHours)) + ' worked out by the rules, weekend ' + esc(WS.dur(r.weekendHours || 0)) + '.</div>'
-        : '<div><b>Basic: ' + esc(WS.dur(r.basicHours)) + '</b>' + esc(rate) + esc(m(r.basic)) + ' <span class="muted sm">(up to ' + esc(WS.dur(r.otAfter)) + ' a day)</span></div>' +
+        : '<div><b>Basic: ' + esc(WS.dur(r.basicHours)) + '</b>' + esc(rate) + esc(m(r.basic)) + ' <span class="muted sm">' + (r.noOt ? '(every hour he works, at the normal rate)' : '(up to ' + esc(WS.dur(r.otAfter)) + ' a day)') + '</span></div>' +
           (r.noOt ? '<div data-tbnoot style="font-weight:800">No overtime: every hour at the normal rate</div>' : '') +
           (r.noOt ? '' : '<div data-tbover style="font-weight:800;color:' + (r.over && !r.otHours ? 'var(--bad)' : 'inherit') + '">' + (r.over ? esc(WS.dur(r.over)) + ' past ' + esc(WS.dur(r.otAfter)) + ' a day, ' + (r.otHours ? 'overtime added: ' + esc(WS.dur(r.otHours)) + esc(m(r.otPay)) : 'not added') : 'Nothing past ' + esc(WS.dur(r.otAfter)) + ' a day') + '</div>') +
-          '<div class="sm">On Fitter pay, <b>Add</b> puts the hours past the normal day in as overtime at the overtime rate. It does not lock or finalise anything: you can change it or take it off again any time before you send pay.</div>') +
+          (r.noOt ? '' : '<div class="sm">On Fitter pay, <b>Add</b> puts the hours past the normal day in as overtime at the overtime rate. It does not lock or finalise anything: you can change it or take it off again any time before you send pay.</div>')) +
       (unapproved ? '<div style="font-weight:800;color:var(--bad)">' + unapproved + ' day' + (unapproved === 1 ? '' : 's') + ' with hours not approved yet (Paid column below).</div>' : '') +
       '</div></div>';
   }
