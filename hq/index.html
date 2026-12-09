@@ -1185,7 +1185,7 @@ const HUD_FIXED = { mrr: 598, cash: 4850 };
 function hudTiles(s){
   const m = money(s), c = todayCounts(s);
   return [
-    // TEMP (Jack, 9 Dec 2026): load-in screen shows these two figures by hand. Delete HUD_FIXED to go back to live numbers.
+    // TEMP (Jack, 9 Dec 2026): load-in screen, Today and Money tiles show these two figures by hand. Set both to null to go back to live numbers.
     { v: HUD_FIXED.mrr != null ? HUD_FIXED.mrr : m.mrr, label: "MRR", sub: m.nextLive && !m.liveMrr ? "starts " + fmtDay(m.nextLive) : m.customers + (m.customers === 1 ? " customer" : " customers") },
     { v: HUD_FIXED.cash != null ? HUD_FIXED.cash : m.cashMonth, label: "Cash this month", sub: HUD_FIXED.cash != null ? "collected" : (m.unpaid ? gbp(m.unpaid) + " not paid yet" : "collected") },
     { v: m.pipeline, label: "Pipeline", sub: "open, not yet won" },
@@ -1579,8 +1579,8 @@ function renderToday(el){
   const dl = S.settings.deadline || "2026-12-31", daysLeft = Math.max(1, Math.ceil((new Date(dl + "T23:59:59") - new Date()) / 864e5));
   el.innerHTML = phead(longDate(), `Good ${greet().toLowerCase()}, Jack`, `<button id="hAdd">+ Task</button>`) +
   `<div class="kpis" id="tStats">
-    ${kpi(gbp(m.mrr), "MRR", m.nextLive && !m.liveMrr ? `${m.customers} customer, starts ${fmtDay(m.nextLive)}` : `${m.customers} ${m.customers === 1 ? "customer" : "customers"}`, { hi: true, k: "tmrr" })}
-    ${kpi(gbp(m.cashMonth), "Cash this month", cashSub(m), { warn: !!m.unpaid, k: "tcash" })}
+    ${kpi(gbp(HUD_FIXED.mrr != null ? HUD_FIXED.mrr : m.mrr), "MRR", m.nextLive && !m.liveMrr ? `${m.customers} customer, starts ${fmtDay(m.nextLive)}` : `${m.customers} ${m.customers === 1 ? "customer" : "customers"}`, { hi: true, k: "tmrr" })}
+    ${kpi(gbp(HUD_FIXED.cash != null ? HUD_FIXED.cash : m.cashMonth), "Cash this month", HUD_FIXED.cash != null ? "collected" : cashSub(m), { warn: HUD_FIXED.cash == null && !!m.unpaid, k: "tcash" })}
     ${kpi(gbp(m.pipeline), PIPE_LAB, pipeSub(m), { k: "tpipe" })}
     ${kpi(`${c.done}<span class="muted" style="font-size:18px">/${c.total}</span>`, "Tasks done today", `${c.open} left, ${c.calls} ${c.calls === 1 ? "call" : "calls"}`)}
   </div>
@@ -1880,9 +1880,9 @@ function renderMoney(el){
   const signed = S.deals.filter(x => SIGNED_STAGES.includes(x.stage));
   el.innerHTML = phead(new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric" }), "Money") +
   `<div class="kpis" id="mStats">
-    ${kpi(gbp(m.mrr), "MRR", m.nextLive && !m.liveMrr ? "the month opens here, starts " + fmtDay(m.nextLive) : "the month opens here", { hi: true, k: "mrr" })}
+    ${kpi(gbp(HUD_FIXED.mrr != null ? HUD_FIXED.mrr : m.mrr), "MRR", m.nextLive && !m.liveMrr ? "the month opens here, starts " + fmtDay(m.nextLive) : "the month opens here", { hi: true, k: "mrr" })}
     ${kpi(gbp(m.won), "Won this month", "contract value signed", { k: "won" })}
-    ${kpi(gbp(m.cashMonth), "Cash collected", "banked this month, counts to target", { hi: true, k: "cash" })}
+    ${kpi(gbp(HUD_FIXED.cash != null ? HUD_FIXED.cash : m.cashMonth), "Cash collected", "banked this month, counts to target", { hi: true, k: "cash" })}
     ${kpi(gbp(m.unpaid), "Invoiced, not paid", m.unpaidCount + (m.unpaidCount === 1 ? " invoice out" : " invoices out") + (m.scheduled ? ", " + gbp(m.scheduled) + " due on go-live" : ""), { warn: !!m.unpaid, k: "unpaid" })}
   </div>
   <div class="dash">
