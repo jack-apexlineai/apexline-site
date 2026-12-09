@@ -1511,14 +1511,14 @@
        to Jack and put on his HQ list), straight into support_requests if that fails, and kept on the device until there is
        signal. The same error is sent once an hour per device, so a loop cannot flood his inbox.
      One place, every form and every button, office and iPad. */
-  var errSent = {}, reportN = 0, lastBtn = null, saveN = 0;
+  var errSent = {}, reportN = 0, lastBtn = null, saveN = 0, saveTry = 0;
   var save1 = WS.save;
   // counted once the save has gone through: a save that threw is never "Saved" (6 Dec, the red bar said not reaching the office
   // while this said "Saved, but the screen did not refresh")
-  WS.save = function () { var r = save1.apply(this, arguments); saveN++; return r; };
+  WS.save = function () { saveTry++; var r = save1.apply(this, arguments); saveN++; return r; };   // saveTry: a save was started (it may throw)
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest && e.target.closest('button, [role=button], a, label.btn, input[type=checkbox], select');
-    if (b) lastBtn = { el: b, at: Date.now(), saves: saveN };
+    if (b) { var lb = lastBtn = { el: b, at: Date.now(), saves: saveN, tries: saveTry, live: true }; setTimeout(function () { lb.live = false; }, 0); }   // live: still inside the press itself
   }, true);
   function btnText(b) { return b ? String(b.getAttribute('aria-label') || b.textContent || b.title || b.id || '').replace(/\s+/g, ' ').trim().slice(0, 60) : ''; }
   function boxTitle() { var h = document.querySelector('.mask .modal .mh h2, .modal .mh h2, .sheet h2'); return h ? h.textContent.trim().slice(0, 80) : ''; }
@@ -1574,22 +1574,35 @@
     var queued = !!(err && err.__nbQueued), part = !!(err && err.__nbPart);
     if (!queued && NB.me && WS.state) { try { var rn = rescueSoon(); queued = rn > 0 || rn < 0; } catch (e) { } }
     var b = lastBtn && Date.now() - lastBtn.at < 2000 ? lastBtn : null, label = b ? btnText(b.el) : '';
+    /* "That didn't save" only when a save was started after the press and did not go through, or the press itself threw
+       (9 Dec: a page error from elsewhere, a moment later, told the office a Pass QC that had saved did not) */
     var okBtn = !!(b && b.el.matches && b.el.matches('[data-ok], .btn:not(.alt)'));
-    var saving = okBtn || /save|add|update|done|book|mend|send|next|confirm|create|apply|move|set|keep|record|sign|pay|remove|delete/i.test(label);
+    var saving = !!(b && ((saveTry > b.tries && saveN === b.saves) ||   // a save started and did not go through
+      (b.live && (okBtn || /save|add|update|done|book|mend|send|next|confirm|create|apply|move|set|keep|record|sign|pay|remove|delete/i.test(label)))));   // or a Save press failed before saving
     if (b) {
       var saved = saveN > b.saves || queued;
       WS.toast(saved && part ? 'Your change is on its way to the office, but something else on this device is not. Jack has been told.' : saved ? 'Saved, but the screen did not refresh. Jack has been told.' : saving ? 'That didn\'t save. Jack has been told.' : 'That didn\'t work. Jack has been told.', saved ? '' : 'bad');
     }
     WS.reportError(b ? (saving ? 'Save' : 'Button') + ' "' + label + '"' : 'Page', err, { saved: !!(b && saveN > b.saves), queued: queued });
   }
+  /* only our own code is ours to report (9 Dec, reports 136 and 138: Safari's own video controls threw "Can't find variable:
+     EmptyRanges" inside the browser, with no frame from our scripts): an error counts when it was thrown in one of our
+     files (this site's address in its file name or its stack). Anything else, and EmptyRanges always, goes to the console only. */
+  NB.ourError = function (msg, file, err) {
+    var o = location.origin, mine = function (s) { s = String(s || ''); return !!s && (o && o !== 'null' ? s.indexOf(o) >= 0 : /\.(js|html)\b/.test(s)); };
+    if (/EmptyRanges/.test(String(msg || '') + ' ' + String(err && err.message || ''))) return false;
+    return mine(file) || !!(err && mine(err.stack));
+  };
   window.addEventListener('error', function (e) {
     // harmless browser noise has no error object: a ResizeObserver loop, or a cross-origin "Script error." (review 4 Dec)
     if (!e.error && /ResizeObserver|^Script error/.test(String(e.message || ''))) return;
+    if (!NB.ourError(e.message, e.filename, e.error)) { try { console.warn('[save guard] not ours, not reported:', e.message, e.filename || '', e.error && e.error.stack || ''); } catch (x) { } return; }
     try { guardHit(e.error || e.message); } catch (x) { }
   });
   window.addEventListener('unhandledrejection', function (e) {
     var r = e.reason;   // only mistakes in the code: a dropped signal is handled where it happens
     if (!(r instanceof TypeError || r instanceof ReferenceError || r instanceof RangeError || r instanceof SyntaxError) || /fetch|network|load failed|abort/i.test(String(r && r.message))) return;
+    if (!NB.ourError(r && r.message, '', r)) { try { console.warn('[save guard] not ours, not reported:', r && r.message, r && r.stack || ''); } catch (x) { } return; }
     try { guardHit(r); } catch (x) { }
   });
   setTimeout(function () { NB.flushErrors(); }, 15000);
