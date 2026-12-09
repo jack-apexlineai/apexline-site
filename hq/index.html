@@ -1189,7 +1189,7 @@ document.addEventListener("visibilitychange", () => {
 
 /* boot: monogram + sweep, car draws while the HUD counts up. Tap skips. Reduced motion shows the finished frame. */
 const BOOT = { timer: 0, raf: 0, done: null, ended: false };
-const HUD_FIXED = { mrr: 598, cash: 4850 };
+const HUD_FIXED = { mrr: null, cash: null };   // live numbers again (Jack, 9 Dec). Put figures here to show them by hand.
 function hudTiles(s){
   const m = money(s), c = todayCounts(s);
   return [
