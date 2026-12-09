@@ -234,7 +234,7 @@
       }).join('') + '</tbody></table></div></div>');
   };
   function uploadBody(kind) {
-    return '<label class="drop" for="upFile">' + ic('download') + '<b>Drop the ' + (kind === 'supplier' ? 'supplier\'s price list' : 'customer\'s rate sheet') + ' here</b><span>PDF, Excel, CSV or a photo. Or forward the email to prices@eco-cyclewaste.co.uk.</span><input type="file" id="upFile" accept=".pdf,.csv,.xlsx,.xls,.png,.jpg,.jpeg" hidden></label>' +
+    return '<label class="drop" for="upFile">' + ic('download') + '<b>Drop the ' + (kind === 'supplier' ? 'supplier\'s price list' : 'customer\'s rate sheet') + ' here</b><span>PDF, Excel, CSV or a photo. Or forward the email to suppliers@eco-cyclewaste.co.uk.</span><input type="file" id="upFile" accept=".pdf,.csv,.xlsx,.xls,.png,.jpg,.jpeg" hidden></label>' +
       '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><span class="muted" style="font-size:12.5px">No file to hand?</span><button class="btn sm" data-act="upSample" data-v="' + kind + '">' + ic('file-text') + 'Use the last one they sent: ' + (kind === 'supplier' ? 'Brookvale Skip Hire, prices from 1 Jan.pdf' : 'Thornfield Homes agreed rates.xlsx') + '</button></div><div id="upRes" style="margin-top:12px"></div>';
   }
   function upResult(kind) {

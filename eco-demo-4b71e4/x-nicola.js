@@ -150,10 +150,10 @@
     /* ---------- statements: every account customer with a balance, end of last month ---------- */
     function stmtList() { return CS.S.customers.filter(function (c) { return !/card/i.test(c.terms || '') && CS.aged && CS.aged(c.id).total > 0; }); }
     function stmtCard() {
-      var L = stmtList(), lm = D(-D(0).getDate()).toLocaleDateString('en-GB', { month: 'long' }), sent = F().stmts;
+      var L = stmtList(), lm = D(-D(0).getDate()).toLocaleDateString('en-GB', { month: 'long' }), sent = F().stmts, ab = CS.S.autobill, auto = !sent && (!ab || (ab.on && ab.stmt));
       return card('Statements', 'file-text', '<p class="fin-l"><b>' + L.length + '</b> account customers with a balance. Statements to the end of ' + h(lm) + ', each with their open invoices.</p>' +
-        (sent ? '<p class="fin-sent">' + ic('check') + 'All ' + L.length + ' emailed at ' + h(sent) + '.</p>' : '') +
-        '<div class="fin-acts"><button class="btn sm pri" data-act="nkStmtAll"' + (sent ? ' disabled' : '') + '>' + ic('send') + (sent ? 'Sent' : 'Email all ' + L.length) + '</button>' + (L[0] ? '<button class="btn sm" data-act="statement" data-id="' + L[0].id + '">' + ic('file-text') + 'See one</button>' : '') + '</div>');
+        (sent ? '<p class="fin-sent">' + ic('check') + 'All ' + L.length + ' emailed at ' + h(sent) + '.</p>' : auto ? '<p class="fin-sent">' + ic('check') + 'All ' + L.length + ' went out by themselves at 07:00 on Tue 1 Dec.</p>' : '') +
+        '<div class="fin-acts"><button class="btn sm pri" data-act="nkStmtAll"' + (sent ? ' disabled' : '') + '>' + ic('send') + (sent ? 'Sent' : auto ? 'Send them again' : 'Email all ' + L.length) + '</button>' + (L[0] ? '<button class="btn sm" data-act="statement" data-id="' + L[0].id + '">' + ic('file-text') + 'See one</button>' : '') + '</div>');
     }
     A.nkStmtAll = function () {
       var L = stmtList(), lm = D(-D(0).getDate()).toLocaleDateString('en-GB', { month: 'long' });
