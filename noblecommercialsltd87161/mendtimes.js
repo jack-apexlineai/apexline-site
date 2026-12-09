@@ -153,7 +153,7 @@
     if (!e) return 'no day';
     var K = KINDS();
     return 'on ' + hm(e.on) + ', off ' + (e.off ? hm(e.off) : 'not yet') + gapText(e) +
-      ((e.st || []).length ? '; ' + e.st.map(function (p) { return (K[p.k] || p.k) + (p.note ? ' (' + p.note + ')' : '') + ' ' + hm(p.start) + ' to ' + (p.end ? hm(p.end) : 'now'); }).join(', ') : '') +
+      ((e.st || []).length ? '; ' + e.st.map(function (p) { return (K[p.k] || p.k) + (p.note ? ' (' + p.note + ')' : '') + ' ' + hm(p.start) + ' to ' + (p.end ? hm(p.end) : 'now') + (p.unpaid && p.k !== 'lunch' ? ' not paid' : ''); }).join(', ') : '') +
       (e.noLunch === true ? '; no lunch taken' : '');
   }
   /* CLOCKED OFF (NOT WORKING) inside a day (7 Dec: "he clocks off at 10 in the morning ... he's coming back in the evening.
@@ -258,6 +258,11 @@
     WS.toast(np ? 'Not counted in pay: ' + regOf(j) + ' ' + span + '. It stays on the job card.' : 'Counted in pay again: ' + regOf(j) + ' ' + span + '.', 'ok');
     if (done) done();
   };
+  /* Paid or Not paid (Danielle, 9 Dec): the office has the final say on pay. Not paid takes the time off the day's paid hours */
+  function paidSeg(p, i) {
+    var b = function (v, t) { var on = v === (p.unpaid ? '0' : '1'); return '<button type="button" role="radio" aria-checked="' + on + '"' + (on ? ' class="on"' : '') + ' data-mtpaid="' + i + '" data-v="' + v + '" style="font-size:16px;font-weight:800;padding:9px 18px' + (on ? ';color:#fff;background:' + (v === '1' ? 'var(--ok,#0f7b3a)' : 'var(--bad,#c0262d)') + ';border-color:' + (v === '1' ? 'var(--ok,#0f7b3a)' : 'var(--bad,#c0262d)') : '') + '">' + t + '</button>'; };
+    return '<div class="seg mt-pseg" role="radiogroup" aria-label="Paid or not paid" style="grid-column:1/-1;margin:2px 0 4px">' + b('1', 'Paid') + b('0', 'Not paid') + '</div>';
+  }
   function rowHtml(p, i) {
   var K = KINDS();
     return '<div class="mt-row" data-mtst="' + i + '">' +
@@ -266,7 +271,8 @@
       '<label class="f"><span class="lb">To</span><input class="in" type="time" data-mte value="' + esc(hm(p.end)) + '" placeholder="still on"></label>' +
       '<label class="f"><span class="lb">Note or site</span><input class="in" data-mtn maxlength="60" value="' + esc(p.note || '') + '"></label>' +
       '<button type="button" class="btn alt sm" data-mtrm="' + i + '" title="Remove">Remove</button>' +
-      (p.k === 'lunch' ? payPill(false, 'unpaid lunch: half an hour comes off a day over 6 hours, unless No lunch taken is ticked') : p.k ? payPill(true, 'inside the day clock, paid like the rest of the day') : '') + '</div>';
+      (p.k === 'lunch' ? payPill(false, 'unpaid lunch: half an hour comes off a day over 6 hours, unless No lunch taken is ticked') : p.k === 'assist' ? payPill(true, 'time on a job, from the job clocks') :
+        p.k ? paidSeg(p, i) + payPill(!p.unpaid, p.unpaid ? 'office choice: comes off this day\'s paid hours' : 'inside the day clock, paid like the rest of the day') : '') + '</div>';
   }
   /* Mend a day is wider than other boxes on a desktop, and its job clock ons never squash to a letter a line (Danielle, 9 Dec) */
   (function () {
@@ -286,7 +292,7 @@
     (WS.state.jobs || []).forEach(function (j) { (j.clockOns || []).forEach(function (c, i) { if (c.fitterId === f.id && String(c.start).slice(0, 10) === date) jobsToday.push({ j: j, c: c, i: i }); }); });
     jobsToday.sort(function (x, y) { return String(x.c.start).localeCompare(String(y.c.start)); });
     var log = (f.timeEdits || []).filter(function (x) { return x.date === date; }).slice(-8).reverse();
-    var st = e ? (e.st || []).map(function (p) { return { k: p.k, start: p.start, end: p.end, note: p.note || '', job: p.job || '', aj: p.aj, madeJob: p.madeJob }; }) : [];
+    var st = e ? (e.st || []).map(function (p) { return { k: p.k, start: p.start, end: p.end, note: p.note || '', job: p.job || '', aj: p.aj, madeJob: p.madeJob, unpaid: !!p.unpaid }; }) : [];
     var gp = gapsOf(e).map(function (g) { return { from: g.from, to: g.to, office: !!g.office, _ipad: !g.office, _was: { from: g.from, to: g.to } }; });
     O.modal('Mend a day',
       '<div class="mt-two"><label class="f"><span class="lb">Technician</span><select class="in" id="mdFit">' + F.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === f.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
@@ -295,7 +301,7 @@
       (WS.putBackDue && WS.putBackDue(f, date) ? '<div class="flagbox" id="mdConflict" style="margin:4px 0 10px;font-size:17px;font-weight:800">' + esc(f.name.split(' ')[0]) + '\'s iPad sent an older copy of this day over your change. Put your change back?' +
         '<div><button type="button" class="btn sm" id="mdPutBack" style="margin-top:8px">Put my change back</button></div></div>' : '') +
       (e ? '<div class="mt-paid" data-mdpaid style="margin:4px 0 10px;padding:10px 12px;border-radius:10px;background:var(--soft,#f1f3f6)"><span class="muted sm">Paid hours this day</span>' +
-          '<div style="font-size:26px;font-weight:900">' + (WS.daySplit && WS.daySplit(f, date).open ? '<span style="color:var(--bad)">Not clocked off: held, not paid yet</span>' : esc(WS.dur(WS.dayPaidHours ? WS.dayPaidHours(f, date) : 0))) + '</div>' +
+          '<div style="font-size:26px;font-weight:900" data-mdpaidh>' + (WS.daySplit && WS.daySplit(f, date).open ? '<span style="color:var(--bad)">Not clocked off: held, not paid yet</span>' : esc(WS.dur(WS.dayPaidHours ? WS.dayPaidHours(f, date) : 0))) + '</div>' +
           (WS.payApproved && WS.payApproved(f, date) ? '<div class="sm b">' + esc(WS.payApprovedText(WS.payApproved(f, date))) + '</div>' : '') + '</div>' +
         '<h3 style="margin:6px 0 8px">The day clock</h3>' +
         '<div class="mt-two"><label class="f"><span class="lb">Clocked on (on site)</span><input class="in" type="time" id="mdOn" value="' + esc(hm(e.on)) + '"></label>' +
@@ -343,7 +349,10 @@
       st.push({ k: 'lunch', start: '', end: '', note: '' });
       $('mdSt').innerHTML = st.map(row).join(''); wireRows(st);
     };
+    live = { f: f, date: date, st: st };
     wireRows(st); wireGaps(gp); wireOff(f, date);
+    ['mdOn', 'mdOff', 'mdNoLunch'].forEach(function (id) { var x = $(id); if (x) { x.addEventListener('input', livePaid); x.addEventListener('change', livePaid); } });
+    if ($('mdAddSt')) { var add0 = $('mdAddSt').onclick; $('mdAddSt').onclick = function () { add0.apply(this, arguments); livePaid(); }; }
     if ($('mdNew')) $('mdNew').onclick = function () {
       var on = stamp(date, $('mdNewOn').value), off = $('mdNewOff').value ? stamp(date, $('mdNewOff').value) : '';
       if (!on) { WS.toast('Put in the time they clocked on.', 'bad'); return; }
@@ -373,6 +382,32 @@
     };
     if ($('mdMove')) $('mdMove').onclick = function () { moveDay(f, date, $('mdTo').value, $('mdJobsToo').checked); };
   };
+  /* Paid hours this day as typed (Danielle, 9 Dec: it stayed 15h while she typed): worked out from the boxes as they stand,
+     the day put back straight after, nothing saved. An approved day keeps its approved figure. */
+  var live = null;
+  function livePaid() {
+    var box = document.querySelector('[data-mdpaidh]'); if (!box || !live || !$('mdOn')) return;
+    var f = live.f, date = live.date, st = live.st, e = WS.dayEntry(f, date); if (!e) return;
+    if (WS.payApproved && WS.payApproved(f, date)) return;
+    readRows(st);
+    var on = stamp(date, $('mdOn').value); if (!on) return;
+    var off = nextDayOff(on, $('mdOff').value ? stamp(date, $('mdOff').value) : '');
+    var nd = off && off.slice(0, 10) !== date ? off.slice(0, 10) : '';
+    var at = function (t) { var x = stamp(date, t); if (x && nd && ms(x) < ms(on)) x = stamp(nd, t); return x; };
+    var keep = { on: e.on, off: e.off, st: e.st }, hadNL = Object.prototype.hasOwnProperty.call(e, 'noLunch'), nl0 = e.noLunch;
+    try {
+      e.on = on; e.off = off; e.noLunch = !!($('mdNoLunch') && $('mdNoLunch').checked);
+      e.st = st.map(function (p) {
+        var s = p._typed ? at(p.start) : p.start, en = p._typed ? (p.end ? at(p.end) : '') : p.end;
+        return s ? { k: p.k, start: s, end: en || '', unpaid: !!p.unpaid } : null;
+      }).filter(Boolean);
+      var sp = WS.daySplit(f, date);
+      box.innerHTML = sp.open ? '<span style="color:var(--bad)">Not clocked off: held, not paid yet</span>' : esc(WS.dur(WS.dayPaidHours(f, date)));
+    } catch (x) { } finally {
+      e.on = keep.on; e.off = keep.off; e.st = keep.st;
+      if (hadNL) e.noLunch = nl0; else delete e.noLunch;
+    }
+  }
   function readRows(st) {
     document.querySelectorAll('#mdSt [data-mtst]').forEach(function (r) {
       var p = st[+r.dataset.mtst]; if (!p) return;
@@ -383,9 +418,16 @@
     });
   }
   function wireRows(st) {
+    var redo = function () { $('mdSt').innerHTML = st.map(function (p, i) { return rowHtml(p, i); }).join(''); wireRows(st); livePaid(); };
     document.querySelectorAll('[data-mtrm]').forEach(function (b) {
-      b.onclick = function () { readRows(st); st.splice(+b.dataset.mtrm, 1); $('mdSt').innerHTML = st.map(function (p, i) { return rowHtml(p, i); }).join(''); wireRows(st); };
+      b.onclick = function () { readRows(st); st.splice(+b.dataset.mtrm, 1); redo(); };
     });
+    // Paid / Not paid: one tap; What changed: the row shows its own pay line; any time typed: the paid hours follow
+    document.querySelectorAll('#mdSt [data-mtpaid]').forEach(function (b) {
+      b.onclick = function () { readRows(st); var p = st[+b.dataset.mtpaid]; if (!p) return; p.unpaid = b.dataset.v === '0'; redo(); };
+    });
+    document.querySelectorAll('#mdSt [data-mtk]').forEach(function (s) { s.addEventListener('change', function () { readRows(st); redo(); }); });
+    document.querySelectorAll('#mdSt input').forEach(function (x) { x.addEventListener('input', livePaid); x.addEventListener('change', livePaid); });
   }
   function saveDay(f, date, st, gp) {
     var e = WS.dayEntry(f, date); if (!e) return false;
@@ -446,6 +488,7 @@
       if (!en && off) { en = ms(s) < ms(off) ? off : s; adj.push(nm + ' ended at ' + hm(off) + ', when they clocked off'); }
       if (!en) openN++;
       var q = { k: p.k, start: s, end: en, note: p.note || '', job: p.job || '' }; if (p.aj) q.aj = p.aj; if (p.madeJob) q.madeJob = p.madeJob;   // made into a job (makejob.js): the mark stays
+      if (p.unpaid && p.k !== 'lunch' && p.k !== 'assist') q.unpaid = true;   // the office ticked Not paid (9 Dec)
       list.push(q);
     }
 

@@ -114,12 +114,13 @@
     var out = { date: d, clocked: 0, lunch: 0, paid: 0, normal: 0, ot: 0, weekend: 0, bank: 0, hol: 0, sick: 0, other: 0, jobs: 0 };
     if (!R) return out;
     var clocked = gateRawH || 0, ap = WS.payApproved(f, d);
-    if (!clocked && WS.daySplit) { var sp = WS.daySplit(f, d); if (sp.open && !ap) { out.open = true; return out; } clocked = sp.span != null ? sp.span : sp.onSite || 0; }
+    var lunchOn = 0, unp = 0;
+    if (!clocked && WS.daySplit) { var sp = WS.daySplit(f, d); if (sp.open && !ap) { out.open = true; return out; } clocked = sp.span != null ? sp.span : sp.onSite || 0; lunchOn = sp.spanFull || 0; unp = sp.unpaid || 0; }
     var jobs = WS.jobTimeOn ? WS.jobTimeOn(f.id, d).actual : 0;   // the time clocked (the book time on a finish early yes is billed, never paid)
-    var lunch = clocked > R.lunchAfter && !WS.noLunchOn(f, d) ? R.lunch : 0;
+    var lunch = Math.max(clocked, lunchOn) > R.lunchAfter && !WS.noLunchOn(f, d) ? R.lunch : 0;
     // a college day (4 Dec, George: "they're still at work, still get paid for it") is paid as his normal day, on top of anything clocked
     var col = WS.collegeHours ? WS.collegeHours(f, d) : 0;
-    var paid = ap ? r2(+ap.h) : r2(Math.max(clocked - lunch, jobs) + col);   // approved by the office: that figure (8 Dec)
+    var paid = ap ? r2(+ap.h) : r2(Math.max(clocked - lunch, jobs - unp) + col);   // approved by the office: that figure (8 Dec)
     if (ap) out.approved = ap;
     out.clocked = r2(clocked); out.lunch = r2(lunch); out.jobs = r2(jobs); out.paid = paid; out.college = r2(col);
     var wd = WS.parse(d).getDay(), weekend = wd === 6 || (wd === 0 && R.sundayAsSat);
@@ -184,10 +185,10 @@
     if (g == null && WS.daySplit && set.payFromAppClock === true) {
       var sp = WS.daySplit(f, dd), on = sp.span != null ? sp.span : sp.onSite;
       if (sp.open) return 0;   // not clocked off: held until the day is mended (it shows on Fitter pay)
-      if (on) g = Math.max(0, on - WS.lunchFor(on, f, dd));
+      if (on) g = Math.max(0, on - WS.lunchFor(sp.spanFull || on, f, dd));
     }
-    var job = WS.jobTimeOn ? WS.jobTimeOn(f.id, dd).actual : 0;
-    return r2(Math.max(g || 0, job) + (WS.collegeHours ? WS.collegeHours(f, dd) : 0));
+    var job = WS.jobTimeOn ? WS.jobTimeOn(f.id, dd).actual : 0, unp = WS.daySplit && set.payFromAppClock === true ? (WS.daySplit(f, dd).unpaid || 0) : 0;
+    return r2(Math.max(g || 0, job - unp) + (WS.collegeHours ? WS.collegeHours(f, dd) : 0));
   };
   /* where a technician's overtime starts: his own normal day (Settings, Hours in a day; Danielle, 3 Dec: "Vilma 10hr days"),
      else the workshop's overtime after */
@@ -215,7 +216,7 @@
       if (WS.daySplit && set.payFromAppClock === true) days.forEach(function (dd) {
         if (gate[dd] != null) return;
         var sp = WS.daySplit(f, dd), on = sp.span != null ? sp.span : sp.onSite; if (!on || sp.open) return;
-        gate[dd] = Math.max(0, on - WS.lunchFor(on, f, dd));
+        gate[dd] = Math.max(0, on - WS.lunchFor(sp.spanFull || on, f, dd));
       });
       st.jobs.forEach(function (j) {
         (j.clockOns || []).forEach(function (c) {

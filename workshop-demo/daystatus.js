@@ -62,6 +62,25 @@
     out.open = !e.off && d < WS.day(0);   // a past day never clocked off: pay waits until it is mended (C11), not counted to 23:59
     (e.away || []).forEach(function (g) { var a = ms(g.from), b = ms(g.to); if (b > a) { out.onSite -= (b - a) / 3600000; if (g.office) { out.span -= (b - a) / 3600000; out.notWorking += (b - a) / 3600000; } } });
     out.span = Math.max(0, out.span);   // clocked off and back on: the gap is not on site
+    /* a stretch the office ticked Not paid in Mend a day (9 Dec): kept on the day as it was, its time off the paid span. Lunch has its own rule; assisting is job time. */
+    out.unpaid = 0;
+    var iv = [];
+    (e.st || []).forEach(function (p) {
+      if (!p || !p.unpaid || p.k === 'lunch' || p.k === 'assist' || !p.start) return;
+      var a = Math.max(ms(p.start), ms(e.on)), b = Math.min(p.end ? ms(p.end) : end, end);
+      if (b > a) iv.push([a, b]);
+    });
+    /* minutes already off the span are not taken off twice: an office Clocked off (not working) gap, or two Not paid rows
+       over the same minutes (review 9 Dec) */
+    (e.away || []).forEach(function (g) {
+      var ga = ms(g.from), gb = ms(g.to); if (!g.office || !(gb > ga)) return;
+      iv = [].concat.apply([], iv.map(function (x) { if (gb <= x[0] || ga >= x[1]) return [x]; var o = []; if (ga > x[0]) o.push([x[0], ga]); if (gb < x[1]) o.push([gb, x[1]]); return o; }));
+    });
+    iv.sort(function (x, y) { return x[0] - y[0]; });
+    var reach = -Infinity;
+    iv.forEach(function (x) { var a = Math.max(x[0], reach); if (x[1] > a) out.unpaid += (x[1] - a) / 3600000; reach = Math.max(reach, x[1]); });
+    out.spanFull = out.span;   // the whole day: the lunch rule goes by this, so Not paid never switches lunch off
+    out.span = Math.max(0, out.span - out.unpaid);
     out.onSite = Math.max(0, out.onSite);
     (e.st || []).forEach(function (p) {
       var a = ms(p.start), b = p.end ? ms(p.end) : end;
@@ -267,7 +286,7 @@
     if (!e) return 'none';
     var s = function (v) { return String(v || ''); };
     return JSON.stringify([s(e.on), s(e.off), !!e.noLunch,
-      (e.st || []).filter(Boolean).map(function (p) { return [s(p.k), s(p.start), s(p.end), s(p.note), s(p.madeJob)]; }),
+      (e.st || []).filter(Boolean).map(function (p) { return [s(p.k), s(p.start), s(p.end), s(p.note), s(p.madeJob)].concat(p.unpaid ? [1] : []); }),
       (e.away || []).filter(Boolean).map(function (g) { return [s(g.from), s(g.to), !!g.office]; })]);
   };
   /* the office has just changed the day on date (was: the day before the change, a copy; undefined when only refreshing) */
@@ -297,7 +316,7 @@
     base = base || { st: [], away: [] };
     ['on', 'off'].forEach(function (k) { if (s(base[k]) !== s(want[k]) && s(e[k]) !== s(want[k])) { e[k] = want[k] || ''; if (k === 'off') e.at = ''; ch = true; } });
     if (!!base.noLunch !== !!want.noLunch && !!e.noLunch !== !!want.noLunch) { e.noLunch = want.noLunch; ch = true; }
-    [['st', 'start', function (p) { return JSON.stringify([s(p.k), s(p.start), s(p.end), s(p.note), s(p.madeJob)]); }],
+    [['st', 'start', function (p) { return JSON.stringify([s(p.k), s(p.start), s(p.end), s(p.note), s(p.madeJob)].concat(p.unpaid ? [1] : [])); }],
      ['away', 'from', function (g) { return JSON.stringify([s(g.from), s(g.to), !!g.office]); }]].forEach(function (L) {
       var key = L[0], at = L[1], cn = L[2], m16 = function (v) { return s(v).slice(0, 16); };
       var bs = (base[key] || []).filter(Boolean), ws = (want[key] || []).filter(Boolean), es = (e[key] || []).filter(Boolean);

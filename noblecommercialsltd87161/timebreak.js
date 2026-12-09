@@ -100,7 +100,7 @@
         if (stx.t === 'clinic') { var site = String(stx.p.note || 'Site not given'); out.sites[site] = (out.sites[site] || 0) + h; }
         if (stx.t === 'other') {
           var nk = stx.i;
-          if (!noteAt[nk]) { noteAt[nk] = { note: String(stx.p.note || '').trim() || 'No note given', from: stx.p.start, to: stx.p.end || '', h: 0 }; out.notes.push(noteAt[nk]); }
+          if (!noteAt[nk]) { noteAt[nk] = { note: String(stx.p.note || '').trim() || 'No note given', from: stx.p.start, to: stx.p.end || '', h: 0, unpaid: !!stx.p.unpaid }; out.notes.push(noteAt[nk]); }
           noteAt[nk].h += h;
         }
         continue;
@@ -196,7 +196,7 @@
       assist: list(jobs.filter(function (J) { return J.assist > 0.004; }).map(function (J) { return line('Assisting on <b>' + esc(J.reg || '') + '</b> ' + esc(J.job.no || ''), WS.dur(J.assist)); })),
       clinic: list(Object.keys(t.sites).sort(function (a, b) { return t.sites[b] - t.sites[a]; }).map(function (s) { return line(esc(s), WS.dur(t.sites[s]), ' data-tbsite="1"'); })),
       other: list(t.notes.slice().sort(function (a, b) { return b.h - a.h; }).map(function (o) {
-        return line('<b>' + esc(o.note) + '</b> <span class="muted sm">' + esc(dayHead(o.from ? isoOf(ms(o.from)) : o.date)) + ', ' + esc(hm(ms(o.from))) + ' to ' + esc(o.to ? hm(ms(o.to)) : 'not ended') + '</span>', WS.dur(o.h), ' data-tbnote="1"'); })),
+        return line('<b>' + esc(o.note) + '</b>' + (o.unpaid ? ' <b style="color:var(--bad)">not paid (office)</b>' : '') + ' <span class="muted sm">' + esc(dayHead(o.from ? isoOf(ms(o.from)) : o.date)) + ', ' + esc(hm(ms(o.from))) + ' to ' + esc(o.to ? hm(ms(o.to)) : 'not ended') + '</span>', WS.dur(o.h), ' data-tbnote="1"'); })),
       none: list(t.gaps.filter(function (g) { return g.h >= 1 / 60; }).sort(function (a, b) { return b.h - a.h; }).slice(0, 25).map(function (g) {
         return line(esc(dayHead(isoOf(g.a))) + ', ' + esc(hm(g.a)) + ' to ' + (isoOf(g.b) !== isoOf(g.a) ? esc(dayHead(isoOf(g.b))) + ' ' : '') + esc(hm(g.b)), WS.dur(g.h), ' data-tbgap="1"'); }))   // its own date (after midnight on an overnight day)
     };
@@ -278,7 +278,7 @@
     var f = WS.fitter(fid); if (!f) return;
     if (!WS.canApprovePay()) { WS.toast('Approving paid hours needs the owner or Manage users. Ask George.', 'bad'); return; }
     if (WS.dayIsOpen && WS.dayIsOpen(f, d)) { WS.toast(f.name + ' is not clocked off on ' + WS.dateShort(d) + '. Clock off or mend the day first, then approve.', 'bad'); return; }
-    var x = WS.timeBreakDay(f, d), raw = WS.dayPaidHoursRaw ? WS.dayPaidHoursRaw(f, d) : WS.dayPaidHours(f, d), wk = workedOf(x), ap = WS.payApproved(f, d);
+    var x = WS.timeBreakDay(f, d), raw = WS.dayPaidHoursRaw ? WS.dayPaidHoursRaw(f, d) : WS.dayPaidHours(f, d), wk = r2(Math.max(0, workedOf(x) - ((WS.daySplit && WS.daySplit(f, d).unpaid) || 0))), ap = WS.payApproved(f, d);
     var opt = function (v, label, h, sub) { return '<label class="inline" style="gap:10px;align-items:flex-start;margin:8px 0;font-size:17px"><input type="radio" name="apMode" value="' + v + '"' + ((ap ? ap.mode : 'clocked') === v ? ' checked' : '') + ' style="width:22px;height:22px">' +
       '<span><b>' + esc(label) + (h != null ? ': ' + esc(WS.dur(h)) : '') + '</b>' + (sub ? '<div class="muted sm">' + esc(sub) + '</div>' : '') + '</span></label>'; };
     O.modal('Approve paid hours: ' + f.name + ', ' + (WS.dow3 ? WS.dow3(d) + ' ' : '') + WS.dateShort(d),
