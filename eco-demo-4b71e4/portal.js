@@ -151,7 +151,7 @@
   function gLoad(j) {
     var su = CS.sup(j.sup) || {}, soil = j.svc !== 'skip', sv = CS.svc(j.svc) || {};
     return { id: j.id, day: j.day, t: CS.tonnes(j), rec: (su.recov || 90) / 100, soil: soil, mat: j.mat || (soil ? 'Soil and stones' : 'Mixed construction waste'), ewc: sv.ewc || '',
-      sup: su, site: CS.jobSite(j).name, desc: CS.jobDesc(j), siteLine: siteLine(j), wb: !!j.t };
+      sup: su, site: CS.jobSite(j).name, desc: CS.jobDesc(j), siteLine: siteLine(j), wb: !!j.t, src: j };
   }
   var gCache = null;
   function gLoads() {
@@ -274,6 +274,7 @@
       '<div class="card"><div class="hd"><h2>' + ic('stack') + 'By waste stream</h2></div><div class="bd">' +
       (Object.keys(r.streams).map(function (k) { var v = r.streams[k]; return '<div class="hbar" style="grid-template-columns:170px minmax(0,1fr) 60px"><span>' + h(k) + '</span><span class="tr"><i style="width:' + Math.round(v / (r.t || 1) * 100) + '%"></i></span><span class="v">' + v + ' t</span></div>'; }).join('') || none) +
       '<div class="note" style="margin-top:12px">' + ic('certificate') + '<span>Use the diversion figure for BREEAM and your own carbon reporting. Every number comes off the transfer notes and weighbridge tickets.</span></div></div></div></div>' +
+      loadsCard(r) +
       '<div class="card cp-gk"><div class="hd"><h2>' + ic('map-pin') + 'Every site</h2></div><div class="tw"><table class="t"><thead><tr><th>Site</th><th class="r">Tonnes</th><th class="r">Loads</th><th class="r">Out of landfill</th></tr></thead><tbody>' +
       (r.sites.map(function (x) { return '<tr><td><b>' + h(x.n) + '</b></td><td class="r num">' + x.tr + '</td><td class="r num">' + x.loads + '</td><td class="r"><span class="tag ' + (x.p >= 90 ? 'ok' : 'amber') + '">' + x.p + '%</span></td></tr>'; }).join('') +
         (r.sites.length > 1 ? '<tr class="cp-trtot"><td><b>Total</b></td><td class="r num"><b>' + r.t + '</b></td><td class="r num"><b>' + r.n + '</b></td><td class="r"><span class="tag ' + (r.pct >= 90 ? 'ok' : 'amber') + '">' + r.pct + '%</span></td></tr>' : '') || '<tr><td colspan="4">No loads in this period.</td></tr>') +
@@ -284,6 +285,43 @@
     var c = CS.cust(cid);
     return '<div class="cp-hero"><div class="bd"><h1>Waste and carbon</h1><p>' + h(c.name) + '. Every load we have moved for you, where it went, how much was kept out of landfill and the carbon, from the notes on file.</p></div><button class="btn pri" data-act="greenCsv">' + ic('download') + 'Download your report</button></div>' +
       gPicker() + (c.sites.length > 1 ? '<div class="cp-seg cp-sites" role="group" aria-label="Site" style="margin:-4px 0 14px">' + ['all'].concat(c.sites.map(function (s) { return s.name; })).map(function (n) { return '<button type="button" data-act="gSite" data-v="' + h(n) + '" class="' + (gS === n ? 'on' : '') + '">' + (n === 'all' ? 'All sites' : h(n)) + '</button>'; }).join('') + '</div>' : '') + '<div class="cp-gbody" id="gBody">' + gBody() + '</div>';
+  }
+  /* every load in the period, each with its weighbridge ticket and its transfer note, to open or download */
+  var LOADJ = {}, gShow = 10, PACK = 60;
+  function tkNo(id) { var n = 0; String(id).split('').forEach(function (ch) { n = (n * 31 + ch.charCodeAt(0)) % 89999; }); return 'T' + (10000 + n); }
+  function loadJob(id) { return CS.job(id) || PASTJ[id] || LOADJ[id]; }
+  function loadsCard(r) {
+    var L = r.loads.slice().sort(function (a, b) { return b.day - a.day || (a.id < b.id ? 1 : -1); }), n = L.length, show = L.slice(0, gShow);
+    L.forEach(function (l) { if (l.src && !CS.job(l.id) && !PASTJ[l.id]) LOADJ[l.id] = l.src; });
+    return '<div class="card cp-gk cp-loads" id="gLoads"><div class="hd"><h2>' + ic('truck') + 'Every load, with its ticket and transfer note</h2><span class="sp"></span>' +
+      (n ? '<button class="btn" data-act="greenCsv">' + ic('download') + 'Spreadsheet</button><button class="btn pri" data-act="greenPdf">' + ic('download') + 'Every ticket and note, PDF</button>' : '') + '</div>' +
+      (n ? '<div class="tw"><table class="t"><thead><tr><th>Date</th><th>Order</th><th class="hide-sm">Site</th><th>What</th><th class="r">Weight</th><th class="r">Out of landfill</th><th>Documents</th></tr></thead><tbody>' +
+        show.map(function (l) {
+          return '<tr><td>' + dNum(l.day) + '</td><td><b>' + h(l.id) + '</b></td><td class="hide-sm">' + h(l.site) + '</td><td>' + h(l.desc) + '<small class="cp-lm">' + h(l.mat) + '</small></td><td class="r num"><b>' + r1(l.t) + ' t</b></td><td class="r"><span class="tag ' + (l.rec >= 0.9 ? 'ok' : 'amber') + '">' + Math.round(l.rec * 100) + '%</span></td>' +
+            '<td class="cp-ld"><button class="btn sm" data-act="ticket" data-id="' + h(l.id) + '">' + ic('receipt') + 'Ticket</button><button class="btn sm" data-act="wtn" data-id="' + h(l.id) + '">' + ic('certificate') + 'Transfer note</button></td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        (n > 10 ? '<div class="cp-lmore"><span class="muted">Showing the latest ' + Math.min(gShow, n) + ' of ' + n + '</span>' + (n > gShow ? '<button class="btn" data-act="gAllLoads" data-v="more">Show ' + Math.min(40, n - gShow) + ' more</button>' : '') + (gShow > 10 ? '<button class="btn" data-act="gAllLoads" data-v="less">Show the latest 10</button>' : '') + '</div>' : '')
+        : '<div class="cp-none">No loads in this period. Try a longer one.</div>') + '</div>';
+  }
+  function wtnHtml(j) {
+      var su = CS.sup(j.sup) || {}, sv = CS.svc(j.svc), c = CS.cust(cid), s = CS.jobSite(j), t = CS.tonnes(j), soil = j.svc !== 'skip';
+    return docHead('Waste Transfer Note', 'Ref ' + j.id + ' · ' + dNum(j.day)) + '<div class="dg">' +
+        bx('Waste', h(sv.waste || '') + '<br>EWC ' + h(sv.ewc || '') + '<br>Container: ' + h(CS.jobDesc(j))) + bx('Site', h(s.name) + '<br>' + h(s.pc)) +
+        bx('Transferor (producer)', h(c.name)) + bx('Transferee (carrier)', h(su.name || '') + '<br>' + h(su.cbdu || '')) +
+        (t ? bx('Weight', '<span class="big">' + (Math.round(t * 10) / 10) + ' tonnes</span><br>' + (j.t || past(j) ? 'Weighbridge ticket ' + tkNo(j.id) : 'Typical weight for the container')) : '') +
+        (su.name ? bx('Destination', h(su.name) + (su.base ? ', ' + h(su.base) : '') + '<br>' + (soil ? 'Soil recovery, ' + (su.recov || 90) + '% recovered' : 'Waste transfer station, ' + (su.recov || 90) + '% recycled')) : '') +
+        bx('Broker', 'Eco-Cycle Waste Management Ltd<br>CBDU555070') + bx('Signed', '<span class="sig">' + h(su.contact || '') + '</span><br>' + h(c.contact)) + '</div>';
+  }
+  function ticketsHtml(j) { var q = j.svc === 'skip' ? 1 : Math.max(1, j.qty || 1), out = ''; for (var i = 1; i <= q; i++) out += (i > 1 ? '<div class="cp-tk2"></div>' : '') + ticketHtml(j, q > 1 ? i : 0, q); return out; }
+  function ticketHtml(j, part, of) {
+    var su = CS.sup(j.sup) || {}, s = CS.jobSite(j), t = Math.round((CS.tonnes(j) || 0) / (of || 1) * 100) / 100, k = parseInt(tkNo(j.id + (part || '')).slice(1), 10), tare = Math.round(((j.svc === 'skip' ? 7.6 : j.svc === 'roro' ? 11.6 : 16.6) + (k % 9) / 10) * 100) / 100;
+    var reg = ['MV', 'YK', 'LN', 'BD', 'WA'][k % 5] + (20 + k % 6) + ' ' + String.fromCharCode(65 + k % 26) + String.fromCharCode(65 + (k >> 3) % 26) + String.fromCharCode(65 + (k >> 5) % 26), tin = 8 + k % 8, min = k % 45 + 5;
+    return docHead('Weighbridge ticket ' + tkNo(j.id) + (part ? '-' + part : ''), (su.name || 'Licensed site') + (su.base ? ', ' + h(su.base) : '') + ' · ' + dNum(j.day)) + '<div class="dg">' +
+      bx('Order', '<span class="big">' + h(j.id) + '</span><br>' + h(CS.jobDesc(j)) + (part ? ', load ' + part + ' of ' + of : '')) + bx('From site', h(s.name) + '<br>' + h(s.pc || '')) +
+      bx('Vehicle', h(reg) + '<br>' + h(su.name || '')) + bx('In and out', tin + ':' + String(min).padStart(2, '0') + ' in, ' + tin + ':' + String(min + 9).padStart(2, '0') + ' out') +
+      bx('Gross', (Math.round((tare + t) * 100) / 100).toFixed(2) + ' t') + bx('Tare', tare.toFixed(2) + ' t') +
+      bx('Net weight', '<span class="big">' + t.toFixed(2) + ' tonnes</span>') + bx('Waste', h(j.mat || (j.svc !== 'skip' ? 'Soil and stones' : 'Mixed construction waste')) + '<br>EWC ' + h((CS.svc(j.svc) || {}).ewc || '')) + '</div>' +
+      '<p class="dn">Weighed on arrival at ' + h(su.name || 'the receiving site') + '. The net weight is the one on the transfer note and your recycling figures.</p>';
   }
   /* the dates are typed a part at a time, so only the figures below them are redrawn */
   function gRedraw() {
@@ -425,16 +463,8 @@
   function docHead(title, sub) { return '<div class="dochd"><img src="brand/eco-logo.svg" alt="Eco-Cycle Waste Management"><div><h4>' + title + '</h4><span>' + sub + '</span></div></div>'; }
   function bx(k, v) { return '<div class="bx"><small>' + k + '</small>' + v + '</div>'; }
   var D = {
-    wtn: function (id, back) {
-      var j = (CS.job(id) || PASTJ[id]); if (!j) return;
-      var su = CS.sup(j.sup) || {}, sv = CS.svc(j.svc), c = CS.cust(cid), s = CS.jobSite(j), t = CS.tonnes(j), soil = j.svc !== 'skip';
-      docModal('Waste transfer note ' + j.id, docHead('Waste Transfer Note', 'Ref ' + j.id + ' · ' + dNum(j.day)) + '<div class="dg">' +
-        bx('Waste', h(sv.waste || '') + '<br>EWC ' + h(sv.ewc || '') + '<br>Container: ' + h(CS.jobDesc(j))) + bx('Site', h(s.name) + '<br>' + h(s.pc)) +
-        bx('Transferor (producer)', h(c.name)) + bx('Transferee (carrier)', h(su.name || '') + '<br>' + h(su.cbdu || '')) +
-        (t ? bx('Weight', '<span class="big">' + (Math.round(t * 10) / 10) + ' tonnes</span><br>' + (j.t ? 'Weighbridge ticket' : 'Typical weight for the container')) : '') +
-        (su.name ? bx('Destination', h(su.name) + (su.base ? ', ' + h(su.base) : '') + '<br>' + (soil ? 'Soil recovery, ' + (su.recov || 90) + '% recovered' : 'Waste transfer station, ' + (su.recov || 90) + '% recycled')) : '') +
-        bx('Broker', 'Eco-Cycle Waste Management Ltd<br>CBDU555070') + bx('Signed', '<span class="sig">' + h(su.contact || '') + '</span><br>' + h(c.contact)) + '</div>', back);
-    },
+    wtn: function (id, back) { var j = loadJob(id); if (!j) return; docModal('Waste transfer note ' + j.id, wtnHtml(j), back); },
+    ticket: function (id, back) { var j = loadJob(id); if (!j) return; var q = j.svc === 'skip' ? 1 : Math.max(1, j.qty || 1); docModal(q > 1 ? q + ' weighbridge tickets, ' + j.id : 'Weighbridge ticket ' + tkNo(j.id), ticketsHtml(j), back); },
     conf: function (id, back) {
       var j = CS.job(id) || PASTJ[id]; if (!j) return;
       var c = CS.cust(cid), s = CS.jobSite(j), wait = j.status === 'booked', st = ST[j.status] || [cap(j.status)];
@@ -614,12 +644,23 @@
       gP = p; gSave(); render(); gChartEnd();
     },
     greenCsv: function () {
-      var rg = gRange(), r = gSum(gL(), rg), c = CS.cust(cid), rows = [['Waste and carbon, ' + (gS === 'all' ? '' : gS + ', ') + gRangeTxt(rg)], [], ['Date', 'Order', 'Site', 'What', 'Material', 'Taken to', 'Tonnes', 'Recycled or recovered %']];
-      r.loads.forEach(function (l) { rows.push([dNum(l.day), l.id, l.siteLine, l.desc, l.mat, (l.sup.name || '') + (l.sup.base ? ', ' + l.sup.base : ''), r1(l.t), Math.round(l.rec * 100)]); });
-      rows.push([]); rows.push(['Total', '', '', r.n + (r.n === 1 ? ' load' : ' loads'), '', '', r.t, r.pct]);
+      var rg = gRange(), r = gSum(gL(), rg), c = CS.cust(cid), rows = [['Waste and carbon, ' + (gS === 'all' ? '' : gS + ', ') + gRangeTxt(rg)], [], ['Date', 'Order', 'Site', 'What', 'Material', 'Taken to', 'Weighbridge ticket', 'Transfer note', 'Tonnes', 'Recycled or recovered %']];
+      r.loads.forEach(function (l) { rows.push([dNum(l.day), l.id, l.siteLine, l.desc, l.mat, (l.sup.name || '') + (l.sup.base ? ', ' + l.sup.base : ''), tkNo(l.id), l.id, r1(l.t), Math.round(l.rec * 100)]); });
+      rows.push([]); rows.push(['Total', '', '', r.n + (r.n === 1 ? ' load' : ' loads'), '', '', '', '', r.t, r.pct]);
       var csv = rows.map(function (x) { return x.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
       try { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = c.name.replace(/[^A-Za-z0-9]+/g, '-') + '-recycling-report.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 500); } catch (e) {}
       toast('Your recycling report is downloading.', 'download');
+    },
+    ticket: function (el) { D.ticket(el.dataset.id); },
+    gAllLoads: function (el) { var more = el && el.dataset.v === 'more'; gShow = more ? gShow + 40 : 10; var b = $('#gBody'); if (b) b.innerHTML = gBody(); var c = $('#gLoads'); if (c && !more) c.scrollIntoView({ block: 'start' }); },
+    greenPdf: function () {
+      var rg = gRange(), r = gSum(gL(), rg), c = CS.cust(cid), L = r.loads.slice().sort(function (a, b) { return b.day - a.day; }), all = L.length; L = L.slice(0, PACK);
+      var out = '<div class="pp-cover">' + docHead('Tickets and transfer notes', h(c.name) + (gS === 'all' ? '' : ', ' + h(gS)) + ' · ' + h(gRangeTxt(rg))) + '<p>' + (all > L.length ? 'The latest ' + L.length + ' of ' + all + ' loads. ' : L.length + (L.length === 1 ? ' load. ' : ' loads. ') ) + 'In this period: ' + r.t + ' tonnes, ' + r.pct + '% kept out of landfill.</p></div>';
+      L.forEach(function (l) { var j = l.src || loadJob(l.id); if (!j) return; out += '<div class="pp-doc">' + ticketsHtml(j) + '</div><div class="pp-doc">' + wtnHtml(j) + '</div>'; });
+      var p = document.getElementById('cpPrint'); if (!p) { p = document.createElement('div'); p.id = 'cpPrint'; document.body.appendChild(p); }
+      p.innerHTML = out; document.body.classList.add('cp-printing');
+      toast('Your ' + L.length * 2 + ' documents are ready' + (all > L.length ? ', the latest ' + L.length + ' loads. Pick a shorter period for earlier ones' : '') + '. Choose Save as PDF to download them.', 'download');
+      setTimeout(function () { try { window.print(); } catch (e) {} setTimeout(function () { document.body.classList.remove('cp-printing'); }, 400); }, 300);
     },
     swap: function (el) { request('exchange', el.dataset.id); },
     collect: function (el) { request('collect', el.dataset.id); },

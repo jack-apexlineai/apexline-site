@@ -98,7 +98,7 @@
     /* ---------- the menu for each login ---------- */
     var MENU = {
       tyler: ['home', 'review', 'inbox', 'sales', 'board', 'orders', 'quotes', 'chasing', 'day', 'cover', 'suppliers', 'find', 'paperwork', 'reports', 'customers', 'portal'],
-      nicola: ['home', 'review', 'inbox', 'day', 'money', 'bills', 'purchasing', 'credit', 'customers']
+      nicola: ['home', 'review', 'inbox', 'day', 'money', 'bills', 'purchasing', 'supin', 'autobill', 'credit', 'customers']
     };
     var UNDER = { history: 'orders', plan: 'orders', jobs: 'board', compliance: 'suppliers', today: 'home', pricebook: 'suppliers' };
     var LOOSE = ['connections', 'import', 'pricebook', 'today', 'history', 'jobs', 'plan', 'compliance'];

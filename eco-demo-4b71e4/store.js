@@ -200,8 +200,9 @@
   CS.roroWords = function (ro, n) { if (!ro) return ''; return (n > 1 ? 'each includes ' : 'includes ') + ro.allow + ' tonnes, then £' + ro.sell + ' a tonne + VAT over ' + ro.allow + ' tonnes'; };
   CS.aggName = function (it) { if (it.prod === 'other' && String(it.pname || '').trim()) return String(it.pname).trim(); return (CS.AGG[it.prod] || CS.AGG.t1)[0]; };
   /* ---------- pricing ---------- */
-  CS.cost = function (sup, it) {
+  CS.cost = function (sup, it, out) {
     var r = sup.rates[it.svc]; if (r == null) return null;
+    if (it.svc === 'skip' && out && sup.zr) { var za = sup.zr[CS.area(out)]; if (za) { var r2 = {}; Object.keys(r).forEach(function (k) { r2[k] = za[k] != null && r[k] != null ? r[k] + za[k] : r[k]; }); r = r2; } }
     var q = it.qty || 1;
     switch (it.svc) {
       case 'skip': {
@@ -226,7 +227,7 @@
   CS.lookup = function (pc, it) {
     var out = CS.outward(pc);
     var list = CS.S.suppliers.filter(function (s) { return s.services.indexOf(it.svc) >= 0 && CS.covers(s, out); }).map(function (s) {
-      var c = CS.cost(s, it); var sl = CS.sell(it.svc, c);
+      var c = CS.cost(s, it, out); var sl = CS.sell(it.svc, c);
       return { sup: s, cost: c, sell: sl, margin: sl - c };
     }).filter(function (x) { return x.cost != null; });
     var good = list.filter(function (x) { return x.sup.onTime >= 92; }).sort(function (a, b) { return a.cost - b.cost || b.sup.onTime - a.sup.onTime; });

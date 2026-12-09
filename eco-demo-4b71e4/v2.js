@@ -283,6 +283,7 @@
   /* raise the invoice that was held back. Same shape as the one place() makes. */
   function raiseLater(j) {
     if (!j || !j.invLater) return null;
+    if (S().invoices.some(function (i) { return (i.jobs || []).indexOf(j.id) >= 0; })) { delete j.invLater; return null; }
     var inv = CS.nextId('inv', 'INV-');
     S().invoices.unshift({ id: inv, cust: j.cust, amount: j.sell, issued: 0, due: 30, status: 'unpaid', paidDay: undefined, jobs: [j.id], pay: 'account' });
     delete j.invLater; CS.jobLog(j, 'Invoiced on ' + inv + ', raised when the job was marked complete');

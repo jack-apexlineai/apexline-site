@@ -26,13 +26,14 @@
       { k: 'change', n: 'Change or cancel', ic: 'calendar', money: true, n0: [22, 1, 0], ex: 'Can you move Thursday\'s grab to Friday' },
       { k: 'chase', n: 'Where is it?', ic: 'clock', money: false, n0: [52, 0, 0], ex: 'Where\'s the grab? We\'re waiting' },
       { k: 'complaint', n: 'Complaint', ic: 'alert', money: false, lock: true, n0: [0, 0, 4], ex: 'Second time it\'s turned up late' },
-      { k: 'supplier', n: 'Partner message', ic: 'users', money: false, n0: [44, 0, 0], ex: 'Delivered ECO-29061, ticket attached' },
+      { k: 'supplier', n: 'Partner message', ic: 'users', money: false, n0: [26, 0, 0], ex: 'Delivered ECO-29061, ticket attached' },
+      { k: 'confirm', n: 'Booking confirmation', ic: 'check', money: false, n0: [18, 0, 0], ex: 'Booked: 8 yard skip, Thursday 7 to 8:30, ECO-29070' },
       { k: 'invoice', n: 'Invoice query', ic: 'receipt', money: false, n0: [20, 0, 0], ex: 'Can you resend INV-52203' }
     ];
     var MODES = [['off', 'Off'], ['draft', 'Draft only'], ['tap', 'One-tap approve'], ['auto', 'Auto-send']];
     var TREND = [48, 52, 55, 58, 61, 63, 65];
     function P() {
-      if (!CS.S.ap) CS.S.ap = { conf: 90, mode: { order: 'tap', quote: 'tap', change: 'auto', chase: 'auto', complaint: 'draft', supplier: 'auto', invoice: 'auto' }, under: { order: 600, quote: 1000, change: 1000 }, done: {}, by: {} };
+      if (!CS.S.ap) CS.S.ap = { conf: 90, mode: { order: 'tap', quote: 'tap', change: 'auto', chase: 'auto', complaint: 'draft', supplier: 'auto', confirm: 'auto', invoice: 'auto' }, under: { order: 600, quote: 1000, change: 1000 }, done: {}, by: {} };
       return CS.S.ap;
     }
     function today() {
@@ -138,10 +139,10 @@
     }
     function rulesCard() {
       var p = P();
-      return '<section class="card ap-c" id="apRules"><div class="hd"><h2>' + ic('settings') + 'What Autopilot may do</h2><span class="muted">Only Ben can change these</span></div><div class="ap-b">' +
+      return '<section class="card ap-c" id="apRules"><div class="hd"><h2>' + ic('settings') + 'What Autopilot may do</h2><span class="muted">Only Ben can change these</span></div><div class="ap-b"><p class="ap-onnote">' + ic('sparkles') + '<span><b>On:</b> Autopilot handles that type and the office only sees what it flags. <b>Off:</b> every message of that type goes to a person.</span></p>' +
         '<div class="ap-rt">' + TYPES.map(function (x) {
-          var md = p.mode[x.k], tot = x.n0[0] + x.n0[1] + x.n0[2];
-          return '<div class="ap-rr"><span class="ap-rn">' + ic(x.ic) + '<span><b>' + h(x.n) + '</b><small>' + tot + ' today · "' + h(x.ex) + '"</small></span></span><span class="ap-rm"><span class="seg">' + MODES.map(function (m) {
+          var md = p.mode[x.k] || 'auto', tot = x.n0[0] + x.n0[1] + x.n0[2], on = md !== 'off';
+          return '<div class="ap-rr' + (on ? '' : ' ap-off') + '"><label class="ap-on" title="' + (on ? 'On' : 'Off') + '"><input type="checkbox" data-apon="' + x.k + '"' + (on ? ' checked' : '') + ' aria-label="' + h(x.n) + ' on or off"><span class="rl-tg"></span><b>' + (on ? 'On' : 'Off') + '</b></label><span class="ap-rn">' + ic(x.ic) + '<span><b>' + h(x.n) + '</b><small>' + tot + ' today · "' + h(x.ex) + '"</small></span></span><span class="ap-rm"><span class="seg">' + MODES.map(function (m) {
             var off = x.lock && m[0] === 'auto';
             return '<button data-act="apMode" data-k="' + x.k + '" data-v="' + m[0] + '" class="' + (md === m[0] ? 'on' : '') + '"' + (off ? ' disabled title="Complaints never send themselves"' : '') + '>' + m[1] + (m[0] === 'auto' && x.money ? ' under' : '') + '</button>';
           }).join('') + '</span>' + (x.money && md === 'auto' ? '<span class="ap-under">£<input data-apu="' + x.k + '" inputmode="numeric" value="' + p.under[x.k] + '" aria-label="Auto-send under, pounds"></span>' : '') + (x.lock ? '<small class="muted">Never sends by itself</small>' : '') + '</span></div>';
@@ -200,6 +201,14 @@
     };
     A.apToPerson = function (el) { var it = items().filter(function (x) { return x.id === el.dataset.id; })[0]; P().done[el.dataset.id] = 'person'; CS.save(); UI.render(); if (document.getElementById('apPhone')) phone(); toast('Sent to ' + h(it.to) + ' with the reply written. ' + h(it.to) + ' approves it with one tap.', 'user'); };
     A.apMode = function (el) { var x = TYPES.filter(function (t) { return t.k === el.dataset.k; })[0]; if (x.lock && el.dataset.v === 'auto') return; P().mode[el.dataset.k] = el.dataset.v; CS.save(); UI.render(); toast(h(x.n) + ': ' + h(MODES.filter(function (m) { return m[0] === el.dataset.v; })[0][1]) + (x.money && el.dataset.v === 'auto' ? ' under ' + money(P().under[x.k]) : '') + '. Logged.', 'settings'); };
+    document.addEventListener('change', function (e) {
+      var t = e.target, k = t && t.getAttribute && t.getAttribute('data-apon'); if (!k) return;
+      var p = P(), x = TYPES.filter(function (y) { return y.k === k; })[0]; p.last = p.last || {};
+      if (t.checked) p.mode[k] = p.last[k] && p.last[k] !== 'off' ? p.last[k] : (x.lock ? 'draft' : x.money ? 'tap' : 'auto');
+      else { p.last[k] = p.mode[k] || 'auto'; p.mode[k] = 'off'; }
+      CS.save(); UI.render();
+      toast(h(x.n) + (t.checked ? ': on, ' + h(MODES.filter(function (m) { return m[0] === p.mode[k]; })[0][1]).toLowerCase() + '. The office only sees what it flags.' : ': off. Every one goes to a person.') + ' Logged.', 'settings');
+    });
     A.apConf = function (el) { P().conf = Number(el.dataset.v); CS.save(); UI.render(); };
     A.apMeterGo = function () { try { A.close(); } catch (e) {} A.go({ dataset: { v: 'autopilot' } }); setTimeout(function () { var m = document.getElementById('apMeter'); if (m) m.scrollIntoView({ block: 'center' }); }, 120); };
     document.addEventListener('change', function (e) { var t = e.target; if (t && t.dataset && t.dataset.apu) { var v = Math.max(0, parseInt(String(t.value).replace(/\D/g, ''), 10) || 0); P().under[t.dataset.apu] = v; CS.save(); } });
