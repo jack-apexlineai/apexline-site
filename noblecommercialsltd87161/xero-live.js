@@ -151,13 +151,78 @@
   if (v0) O.invoiceView = function (id) {
     var r = v0.apply(this, arguments), i = WS.invoice(id), mb = document.querySelector('.modal .mb');
     if (!i || !mb || !can()) return r;
-    var bit = i.xeroId ? '<div class="conn on" style="margin-bottom:12px"><span class="bl"></span>In Xero as ' + esc(i.xeroNo || i.no) + ' (' + esc(String(i.xeroStatus || '').toLowerCase()) + ')' + (i.paidBy === 'Xero' ? ', paid on ' + esc(WS.dateUK(i.paid)) : '') + '</div>' +
+    var bit = i.xeroId ? '<div class="conn on" style="margin-bottom:12px"><span class="bl"></span>In Xero as ' + esc(i.xeroNo || i.no) + ' (' + esc(String(i.xeroStatus || '').toLowerCase()) + ')' + (i.paidBy === 'Xero' ? ', paid on ' + esc(WS.dateUK(i.paid)) : '') +
+        (WS.xeroResendOk(i) ? ' <button class="btn sm" id="ivXeroResend">Send to Xero again</button>' : '') + '</div>' +
         (i.xeroWarn ? '<div class="flagbox" id="ivXeroWarn" style="margin-bottom:12px"><b>Check this one in Xero:</b> ' + esc(i.xeroWarn) + '</div>' : '')   // v10 reads Xero's total back (10 Dec)
       : i.xeroError ? '<div class="flagbox" style="margin-bottom:12px"><b>Xero did not take it:</b> ' + esc(i.xeroError) + ' <button class="btn sm" id="ivXeroAgain">Send again</button></div>'
         : X.st && X.st.connected ? '<div class="conn" style="margin-bottom:12px"><span class="bl"></span>Waiting to go to Xero (within ten minutes). <button class="btn sm" id="ivXeroAgain">Send now</button></div>' : '';
     if (bit) mb.insertAdjacentHTML('afterbegin', bit);
     var a = $('ivXeroAgain'); if (a) a.onclick = function () { a.disabled = true; WS.xeroPush([i]); };
+    var rs = $('ivXeroResend'); if (rs) rs.onclick = function () {
+      rs.disabled = true;
+      WS.xeroResend(i).then(function (ok) { if (ok) O.invoiceView(i.id); else rs.disabled = false; });
+    };
     return r;
+  };
+
+  /* Send to Xero again (10 Dec, Lily, INV-15622): the copy in Xero was deleted or voided, so it goes across again as
+     hours x the hourly rate, with VAT worked per line as Xero works it. The net never changes: if the lines do not add up
+     to the net on the invoice it is refused. It asks first, with the old and new total; Cancel changes nothing.
+     Never twice: the button is off while it works, the database's own copy is read first (another device that already sent
+     it again, or a copy in Xero that is no longer deleted, stops it with nothing changed), and xeroCheck makes the server
+     look the number up in Xero before it sends, so a copy already there is linked, never sent a second time. */
+  var resending = {};
+  var goneSt = function (s) { return /^(DELETED|VOIDED)$/.test(String(s || '')); };
+  WS.xeroResendOk = function (i) {
+    return !!(i && i.xeroId && goneSt(i.xeroStatus) && !i.paid && ((WS.state.settings.xero || {}).numbering !== 'xero') && can());
+  };
+  WS.xeroResend = function (i) {
+    var no = Promise.resolve(false);
+    if (!i || resending[i.id]) return no;
+    if (!WS.xeroResendOk(i)) { WS.toast('Only an invoice whose copy in Xero was deleted or voided can be sent to Xero again.', 'bad'); return no; }
+    var full = i.labourDesc ? i : Object.assign({}, i, { labourDesc: WS.labourDesc(WS.job(i.jobId), true) });
+    var t = WS.invTotals(WS.invLines(full), +WS.state.settings.vat || 0);
+    var pence = function (n) { return Math.round((+n || 0) * 100); };
+    if (pence(t.net) !== pence(i.net)) {
+      WS.toast('Not sent: the lines on ' + i.no + ' add up to ' + WS.money(t.net) + ' net but the invoice says ' + WS.money(i.net) + '. Nothing was changed.', 'bad');
+      return no;
+    }
+    var same = pence(t.total) === pence(i.total);
+    if (!confirm('This sends ' + i.no + ' to Xero again as hours x rate. ' + (same ? 'The total stays ' + WS.money(i.total) + '.'
+      : 'Total changes from ' + WS.money(i.total) + ' to ' + WS.money(t.total) + ' (VAT worked per line, as Xero does).'))) return no;
+    resending[i.id] = 1;
+    var oldId = i.xeroId, oldNo = i.xeroNo || i.no, oldSt = String(i.xeroStatus || '').toLowerCase();
+    var done = function (v) { delete resending[i.id]; return v; };
+    return Promise.resolve(NB.sb.from('records').select('coll,id,data').eq('coll', 'invoices').eq('id', i.id)).then(function (r) {
+      if (r.error) throw r.error;
+      var row = (r.data || []).filter(function (x) { return x.coll === 'invoices' && String(x.id) === String(i.id); })[0], d = (row && row.data) || {};
+      return { ok: d.xeroId === oldId && goneSt(d.xeroStatus) };
+    }).then(function (s) {
+      if (!s.ok) {
+        WS.toast(i.no + ' has already been sent to Xero again, or its copy in Xero has changed. Nothing was sent. Refresh to see it.', 'bad');
+        return done(false);
+      }
+      WS.audit(i, WS.stockWho ? WS.stockWho() : 'Office', 'Sent to Xero again (the copy in Xero, ' + oldNo + ' id ' + oldId + ', was ' + oldSt + '). VAT ' +
+        WS.money(i.vat) + ' to ' + WS.money(t.vat) + ', total ' + WS.money(i.total) + ' to ' + WS.money(t.total) + ' (hours x rate, VAT per line). Net ' + WS.money(i.net) + ' unchanged.');
+      i.vat = t.vat; i.total = t.total;
+      ['xeroId', 'xeroNo', 'xeroStatus', 'xeroWarn', 'xeroError', 'xeroErrorAt', 'xeroHold', 'xeroExported'].forEach(function (k) { if (i[k] !== undefined) i[k] = ''; });
+      ['xeroTotal', 'xeroDue'].forEach(function (k) { if (i[k] !== undefined) i[k] = null; });
+      i.xeroCheck = true;   // the server looks the number up in Xero first
+      try { WS.save(); } catch (e) { if (!(e && e.__nbQueued)) { WS.toast('That did not save. Nothing was sent. Try again.', 'bad'); return done(false); } }
+      // pushed only once the change has reached the database (a send already on its way is waited for, up to 8 seconds)
+      var landed = function (n) {
+        return Promise.resolve(NB.flush ? NB.flush() : null).then(function () {
+          var w = (NB.outbox || []).some(function (o) { return o.coll === 'invoices' && String(o.id) === String(i.id); });
+          return !w || n <= 0 ? !w : new Promise(function (res) { setTimeout(res, 500); }).then(function () { return landed(n - 1); });
+        });
+      };
+      return landed(16).then(function (ok) {
+        if (!ok) WS.toast('Saved on this device. It goes to Xero once it reaches the office: press Send now on ' + i.no + ' when there is signal.', 'bad');
+        else WS.xeroPush([i]);
+        return done(true);
+      });
+    }, function () { WS.toast('No signal: nothing was changed or sent. Try again in a minute.', 'bad'); return done(false); })
+      .catch(function (e) { console.error('send to Xero again', e); return done(false); });
   };
 
   /* a new invoice goes straight across (the server's ten minute timer catches anything missed) */
