@@ -110,6 +110,75 @@
   }
   function canon(x) { return JSON.stringify(x, canonRep); }
   NB.canon = canon;
+  /* merge3 start: two devices saving the same job at the same moment (10 Dec, two iPads on one job). The same rules run
+     in the database (app.merge3, Workshop/sql/noble_merge3.sql): b is what this device last had, m what it has now, t what
+     the other side has. A list of things with ids (write ups, tasks, clocks, the history) keeps the other side's new ones
+     and this device's new ones; the sheet merges item by item; the notes keep both sides' lines. Undefined = not there. */
+  var M3_KEYS = { work: 1, tasks: 1, clockOns: 1, audit: 1, fitterNotes: 1, inspection: 1, parts: 1, helpers: 1, defects: 1, motSteps: 1 };
+  /* 20 Dec: a field bigger than this goes as before, with no base (one job's write ups are 5.6 MB): the save never doubles in
+     size or runs long on the server. Same limit in the database (noble_merge3.sql) */
+  var M3_MAX = 300000;
+  function m3base(old, k) { var v = old[k] === undefined ? null : old[k]; return canon(v).length > M3_MAX ? undefined : v; }
+  NB.m3base = m3base;
+  function m3eq(a, b) { return a === undefined || b === undefined ? a === b : canon(a) === canon(b); }
+  function m3obj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
+  function m3mode(k, all) {
+    if (all.every(function (e) { return m3obj(e) && (typeof e.id === 'string' || typeof e.id === 'number'); })) return 'id';
+    if ((k === 'clockOns' || k === 'audit') && all.every(m3obj)) return k;
+    if (k === 'motSteps' && all.every(function (e) { return m3obj(e) && (typeof e.step === 'string' || typeof e.step === 'number'); })) return 'step';   // MOT step sheets: one per step (20 Dec)
+    if (k === 'helpers' && all.every(function (e) { return e === null || typeof e !== 'object'; })) return 'v';   // plain ids: a set
+    return null;
+  }
+  /* clocks and history lines have no id: matched on who and the minute, the 2nd one the same minute is a 2nd one (review 10 Dec) */
+  function m3keys(arr, mode) {
+    var n = {};
+    return arr.map(function (x) { var k = m3key(x, mode); if (mode !== 'clockOns' && mode !== 'audit') return k; n[k] = (n[k] || 0) + 1; return k + '#' + (n[k] - 1); });
+  }
+  function m3key(x, mode) {
+    if (mode === 'id') return 'i' + x.id;
+    if (mode === 'v') return 'v' + canon(x);
+    if (mode === 'step') return 's' + x.step;
+    var s = function (v) { return v == null ? '' : String(v); };
+    if (mode === 'clockOns') return s(x.fitterId) + '|' + s(x.start);
+    return s(x.at) + '|' + s(x.who) + '|' + s(x.what);
+  }
+  function m3lines(b, m, t) {
+    if (m === b || m === t) return t;
+    if (t === b) return m;
+    var bl = b.split('\n'), tl = t.split('\n');
+    var add = m.split('\n').filter(function (l) { var i = bl.indexOf(l); if (i >= 0) { bl.splice(i, 1); return false; } return /[^ \t\r\n]/.test(l) && tl.indexOf(l) < 0; });
+    if (!add.length) return t;
+    var e = t.length; while (e > 0 && ' \t\r\n'.indexOf(t.charAt(e - 1)) >= 0) e--;
+    return t.slice(0, e) + (e ? '\n' : '') + add.join('\n');
+  }
+  function merge3(b, m, t, k) {
+    if (m3eq(m, b)) return t;
+    if (m3eq(t, b) || m3eq(m, t)) return m;
+    if (m3obj(m) && m3obj(t)) {
+      var B = m3obj(b) ? b : {}, out = {}, ks = [];
+      [B, m, t].forEach(function (o) { Object.keys(o).forEach(function (x) { if (ks.indexOf(x) < 0) ks.push(x); }); });
+      ks.forEach(function (x) { var r = merge3(B[x], m[x], t[x], x); if (r !== undefined) out[x] = r; });
+      return out;
+    }
+    if (Array.isArray(m) && Array.isArray(t)) {
+      var A = Array.isArray(b) ? b : [], mode = m3mode(k, A.concat(m, t));
+      if (!mode) return A.length === m.length && m.length === t.length ? m.map(function (x, i) { return merge3(A[i], x, t[i], k); }) : m;
+      var bm = {}, mm = {}, seen = {}, res = [], ak = m3keys(A, mode), mk = m3keys(m, mode), tk = m3keys(t, mode);
+      A.forEach(function (x, i) { bm[ak[i]] = x; });
+      m.forEach(function (x, i) { mm[mk[i]] = x; });
+      t.forEach(function (x, i) {
+        var id = tk[i]; if (seen[id]) return; seen[id] = 1;
+        if (!(id in mm)) { if (id in bm && m3eq(bm[id], x)) return; res.push(x); return; }   // taken off here: gone, unless the other side changed it
+        res.push(merge3(bm[id], mm[id], x, ''));
+      });
+      m.forEach(function (y, i) { var id = mk[i]; if (seen[id]) return; seen[id] = 1; if (!(id in bm) || !m3eq(bm[id], y)) res.push(y); });
+      return res;
+    }
+    if (typeof m === 'string' && typeof t === 'string' && k === 'fitterNotes') return m3lines(typeof b === 'string' ? b : '', m, t);
+    return m;
+  }
+  NB.merge3 = merge3;
+  /* merge3 end */
   function omit(o, keys) { var r = {}; Object.keys(o || {}).forEach(function (k) { if (keys.indexOf(k) < 0) r[k] = o[k]; }); return r; }
   function pick(o, keys) { var r = {}; keys.forEach(function (k) { if (o && o[k] !== undefined) r[k] = o[k]; }); return r; }
 
@@ -283,6 +352,13 @@
   function enqueue(op) {
     var k = op.coll + '|' + op.id, cur = pending[k];
     if (cur && !cur.sent && cur.op !== 'delete' && op.op === 'merge') {
+      /* what this device had before the first waiting change is the base: a later one's base already holds the earlier change.
+         A field already waiting without a base stays without one (saved as before) */
+      if (cur.op === 'merge' && op.base) Object.keys(op.base).forEach(function (k) {
+        if (cur.base && k in cur.base) return;
+        if (cur.data && k in cur.data) return;
+        (cur.base = cur.base || {})[k] = op.base[k];
+      });
       cur.data = Object.assign(cur.data || {}, op.data); cur.at = op.at; return;
     }
     if (cur && !cur.sent) {
@@ -367,12 +443,14 @@
           var patch = null;
           try {
             var old = JSON.parse(b[id]); patch = {};
-            Object.keys(d).forEach(function (k) { if (canon(d[k]) !== canon(old[k])) patch[k] = d[k]; });
+            Object.keys(d).forEach(function (k) { if (canon(d[k]) !== canon(old[k])) patch[k] = clone(d[k]); });   // a copy: the queue never shares lists with the screens (review 10 Dec)
             Object.keys(old).forEach(function (k) { if (!(k in d)) patch[k] = null; });
           } catch (e) { patch = JSON.parse(j); errs.push({ c: c, id: id, e: e, whole: true }); }   // the difference cannot be worked out: the whole record goes
           // nothing in it has changed: nothing is sent (an empty change still rewrote the record on the server)
           if (!Object.keys(patch).length) { b[id] = j; return; }
-          enqueue({ coll: c, id: id, op: 'merge', data: patch, at: now });
+          var base = null;   // a job: what this device last had for the fields that merge field by field (merge3, 10 Dec)
+          if (c === 'jobs' && old) Object.keys(patch).forEach(function (k) { var v; if (M3_KEYS[k] && (v = m3base(old, k)) !== undefined) (base = base || {})[k] = v; });
+          enqueue(base ? { coll: c, id: id, op: 'merge', data: patch, at: now, base: base } : { coll: c, id: id, op: 'merge', data: patch, at: now });
         }
         b[id] = j; n++;
       });
@@ -506,7 +584,7 @@
     if (!NB.outbox.length) { flushing = false; saveQueue(); paintQueue(); return Promise.resolve(); }
     var batch = [], bytes = 0;
     for (var bi = 0; bi < NB.outbox.length && batch.length < (solo > 0 ? 1 : 40); bi++) {
-      var sz = NB.outbox[bi].op === 'delete' ? 0 : JSON.stringify(NB.outbox[bi].data || {}).length;
+      var sz = NB.outbox[bi].op === 'delete' ? 0 : JSON.stringify(NB.outbox[bi].data || {}).length + (NB.outbox[bi].base ? JSON.stringify(NB.outbox[bi].base).length : 0);   // the base goes too
       if (batch.length && (sz > NB.BIG || bytes + sz > NB.BIG)) break;   // a big change goes on its own
       batch.push(NB.outbox[bi]); bytes += sz;
     }
@@ -515,7 +593,7 @@
        their way in the new send as not sent, the next edit (Aiden's rectification) was added to one of them, and when the
        new send came back the change was taken off the queue with that edit never sent. */
     batch.forEach(function (o) { o.sent = true; o.fl = gen; });
-    var payload = batch.map(function (o) { return { coll: o.coll, id: o.id, op: o.op, data: o.data, at: o.at }; });
+    var payload = batch.map(function (o) { var x = { coll: o.coll, id: o.id, op: o.op, data: o.data, at: o.at }; if (o.base && o.op === 'merge') x.base = o.base; return x; });
     return flushP = NB.sb.rpc('apply_changes', { changes: payload }).then(function (r) {
       if (r.error) throw r.error;
       NB.online = true; NB.reachedAt = Date.now();
@@ -678,7 +756,26 @@
     else b[id] = j;
     var data = clone(row.data), p = pending[c + '|' + id];
     if (p && p.op === 'delete') return false;
-    if (p && p.data) data = Object.assign(p.op === 'put' ? {} : data, p.data);
+    if (p && p.data && p.op === 'merge' && p.base) {
+      /* someone else's change came in while this device's change waits or is on its way: both kept on the screen, so the
+         next save does not take theirs off (10 Dec, two iPads on one job) */
+      var srv = data, rebased = false;
+      data = Object.assign({}, srv, p.data);
+      Object.keys(p.base).forEach(function (k) {
+        if (!(k in p.data)) return;
+        try {
+          /* copies: the waiting change shares lists with the screens, and the screens are filled in place (review 10 Dec) */
+          var r = merge3(p.base[k] === null ? undefined : clone(p.base[k]), p.data[k] === null ? undefined : clone(p.data[k]), clone(srv[k]), k);
+          if (r === undefined) delete data[k]; else data[k] = r;
+          if (!p.sent) {   // not on its way yet: it now goes from the copy that came in, so what is taken off next is taken off
+            p.base[k] = srv[k] === undefined ? null : clone(srv[k]);
+            p.data[k] = r === undefined ? null : clone(r);
+            rebased = true;
+          }
+        } catch (e) { }
+      });
+      if (rebased) saveQueue();   // the rebased change is kept on the device now, not at the next save
+    } else if (p && p.data) data = Object.assign(p.op === 'put' ? {} : data, p.data);
     putInState(c, id, row.deleted ? null : data);
     return true;
   }
@@ -895,13 +992,17 @@
         if (!rec || rec.id == null) return;
         var id = String(rec.id), b = NB.base[c] && NB.base[c][id];
         if (typeof b !== 'string' || !NB.canWrite(c, id)) return;   // a record the database has never had goes whole with the compare
-        var old = JSON.parse(b), patch = {};
+        var old = JSON.parse(b), patch = {}, base = null;
         fields.forEach(function (k) {
-          var v = rec[k] === undefined ? null : JSON.parse(JSON.stringify(rec[k]));
-          if (canon(v) !== canon(old[k] === undefined ? null : old[k])) { patch[k] = v; old[k] = v; }
+          var v = rec[k] === undefined ? null : JSON.parse(JSON.stringify(rec[k])), bv;
+          if (canon(v) !== canon(old[k] === undefined ? null : old[k])) {
+            /* a job's clocks carry what this device last had, so two iPads clocking on one job both keep theirs (merge3, 20 Dec) */
+            if (c === 'jobs' && M3_KEYS[k] && (bv = m3base(old, k)) !== undefined) (base = base || {})[k] = bv;
+            patch[k] = v; old[k] = v;
+          }
         });
         if (!Object.keys(patch).length) return;
-        enqueue({ coll: c, id: id, op: 'merge', data: patch, at: now });
+        enqueue(base ? { coll: c, id: id, op: 'merge', data: patch, at: now, base: base } : { coll: c, id: id, op: 'merge', data: patch, at: now });
         NB.base[c][id] = canon(old);   // the database's copy on this device now counts those fields as sent
         n++;
       } catch (e) { console.warn('clock check', c, rec && rec.id, e); }
@@ -1435,6 +1536,14 @@
         if (p && p.data) {
           d = Object.assign(p.op === 'put' ? {} : clone(row.data), p.data);
           Object.keys(p.data).forEach(function (k) { if (p.data[k] === null) delete d[k]; });   // a field the change takes off
+          /* a waiting job change with a base: the database's copy may hold another iPad's work in the same field, so both show (20 Dec) */
+          if (p.op === 'merge' && p.base) Object.keys(p.base).forEach(function (k) {
+            if (!(k in p.data)) return;
+            try {
+              var r = merge3(p.base[k] === null ? undefined : clone(p.base[k]), p.data[k] === null ? undefined : clone(p.data[k]), clone(row.data[k]), k);
+              if (r === undefined) delete d[k]; else d[k] = r;
+            } catch (e) { }
+          });
         }
         (map[row.coll] = map[row.coll] || {})[row.id] = d;
       });
