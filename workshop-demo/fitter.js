@@ -1000,6 +1000,50 @@
     WS.audit(j, me.name, (t && !t.bd ? 'On: ' : 'On defect: ') + (t ? t.desc || t.text : tid));
     WS.save(); render();
   }
+  /* a defect done with what was done on it: the sheet says rectified, the job history says what, the time on it stops */
+  function defectDone(j, t, txt) {
+    var tid = t.id;
+    t.fix = txt.slice(0, 2000); t.done = true; t.doneBy = me.name; t.doneAt = clockStamp();
+    setFixDraft(j, tid, null);
+    if (t.sd && j.inspection && !j.inspection.lockedAt) { var si = sheetItem(j, t); if (si && (si.state === 'D' || t.dk)) { si.rectBy = me.name; si.rectAt = WS.day(0); si.fix = t.fix; } }   // the sheet says rectified, by whom and when
+    WS.audit(j, me.name, 'Defect done: ' + (t.desc || t.text) + '. ' + t.fix);
+    // the time on this one stops here; a last open defect picks the clock up, else it runs on the job
+    var c = (j.clockOns || []).filter(function (x) { return x.fitterId === me.id && !x.end && x.task === tid; })[0];
+    if (c) {
+      var at = clockStamp(), left = (j.tasks || []).filter(function (x) { return x.bd && !x.done; }), next = { fitterId: me.id, start: at, end: '' };
+      if (left.length === 1) next.task = left[0].id;
+      if (String(c.start) === at) { if (next.task) c.task = next.task; else delete c.task; } else { c.end = at; j.clockOns.push(next); }
+    }
+  }
+  /* booked defects not done and with nothing written on what was done (10 Dec: Job done ticked one with no write up) */
+  function needWriteUp(j) { return (j.tasks || []).filter(function (t) { return t && t.bd && !t.done && !String(t.fix || '').trim(); }); }
+  /* asks what was done on each, a box each with the mic, as the defect's own OK button does; nothing is ticked without it.
+     Saved: each one done (defectDone), then go() carries on (Job done, the sign off, the tick) */
+  function askWriteUps(j, list, go) {
+    if (document.getElementById('wuAsk')) return;   // asked already (a double tap)
+    sheet(list.length === 1 ? 'What did you do on this defect?' : 'What did you do on each defect?',
+      '<div class="hint" id="wuAsk" style="margin-bottom:12px;font-size:17px;font-weight:800;color:var(--ink)">' + (list.length === 1 ? 'This booked defect has' : 'These ' + list.length + ' booked defects have') +
+        ' nothing written on what was done. Write it (or tap the mic and say it): it goes on the invoice. Nothing is ticked without it.</div>' +
+      list.map(function (t) {
+        return '<label class="f"><span class="lb" style="font-size:16px;font-weight:800;color:var(--ink)">' + esc(t.desc || t.text) + '</span><span class="inline" style="gap:6px;align-items:flex-start;width:100%">' +
+          '<textarea class="in" rows="3" data-wuw="' + esc(t.id) + '" id="wuw_' + esc(t.id) + '" placeholder="Like: removed and replaced the valve, tested for leaks, all OK">' + esc(fixDraft(j, t)) + '</textarea>' +
+          (WS.speechOk() ? '<button type="button" class="mic" id="wum_' + esc(t.id) + '" title="Speak it" aria-label="Speak what you did">🎤</button>' : '') + '</span></label>';
+      }).join(''),
+      'Save', function () {
+        var cur = list.map(function (t) { return (j.tasks || []).filter(function (x) { return x.id === t.id; })[0]; }).filter(function (t) { return t && !t.done; });
+        var miss = cur.filter(function (t) { var b = $('wuw_' + t.id); return !(b && b.value.trim()); })[0];
+        if (miss) { WS.toast('Write what you did on ' + (miss.desc || miss.text) + ' first (or tap the mic and say it).', 'bad'); var mb = $('wuw_' + miss.id); if (mb) mb.focus(); return false; }
+        cur.forEach(function (t) { defectDone(j, t, $('wuw_' + t.id).value.trim()); });
+        WS.save();
+        setTimeout(go, 0);
+      });
+    list.forEach(function (t) {
+      var a = $('wuw_' + t.id); if (a) a.oninput = function () { setFixDraft(j, t.id, a.value); };
+      wireMic('wuw_' + t.id, 'wum_' + t.id);
+    });
+  }
+  /* the sheet locked now sends the job to QC (not an MOT step before the last) */
+  function lockSendsQc(j) { return !(WS.isMotJob && WS.isMotJob(j) && WS.motStepOf(j) < 3); }
   function wireDefects(j) {
     document.querySelectorAll('[data-dfstart]').forEach(function (b) { b.onclick = function () { startDefect(j, b.dataset.dfstart); }; });
     document.querySelectorAll('[data-dfexp]').forEach(function (b) { b.onclick = function () { dfOpen[j.id + '|' + b.dataset.dfexp] = 1; render(); var a = $('dfw_' + b.dataset.dfexp); if (a) a.focus(); }; });
@@ -1013,17 +1057,7 @@
         var txt = box ? box.value.trim() : '';
         if (!t) return;
         if (!txt) { WS.toast('Write what you did first (or tap the mic and say it).', 'bad'); if (box) box.focus(); return; }
-        t.fix = txt.slice(0, 2000); t.done = true; t.doneBy = me.name; t.doneAt = clockStamp();
-        setFixDraft(j, tid, null);
-        if (t.sd && j.inspection && !j.inspection.lockedAt) { var si = sheetItem(j, t); if (si && (si.state === 'D' || t.dk)) { si.rectBy = me.name; si.rectAt = WS.day(0); si.fix = t.fix; } }   // the sheet says rectified, by whom and when
-        WS.audit(j, me.name, 'Defect done: ' + (t.desc || t.text) + '. ' + t.fix);
-        // the time on this one stops here; a last open defect picks the clock up, else it runs on the job
-        var c = (j.clockOns || []).filter(function (x) { return x.fitterId === me.id && !x.end && x.task === tid; })[0];
-        if (c) {
-          var at = clockStamp(), left = (j.tasks || []).filter(function (x) { return x.bd && !x.done; }), next = { fitterId: me.id, start: at, end: '' };
-          if (left.length === 1) next.task = left[0].id;
-          if (String(c.start) === at) { if (next.task) c.task = next.task; else delete c.task; } else { c.end = at; j.clockOns.push(next); }
-        }
+        defectDone(j, t, txt);
         WS.save(); WS.toast((t.desc || 'Defect') + ' done.', 'ok'); render();
       };
     });
@@ -1385,6 +1419,7 @@
         var task = j.tasks.filter(function (x) { return x.id === t.dataset.task; })[0];
         if (!task) return;
         if (hasSheet(j) && sheetTask(task)) { ensureSheet(j); view = 'sheet'; render(); return; }   // the sheet step is the sheet
+        if (!task.done && task.bd && !String(task.fix || '').trim()) { askWriteUps(j, [task], function () { render(); }); return; }   // a booked defect: what was done first
         if (checkLocked(j, task)) { WS.toast('Do the sheet first: the checks unlock when every item on it is marked.', 'bad'); return; }
         task.done = !task.done;
         if (task.done) {   // ticked while the clock was on it: the time stops going on this step, the job clock runs on
@@ -1937,6 +1972,8 @@
       var mf = myFitter();
       if (j.inspection && !sheetGaps(j.inspection) && mf && mf.sig) {
         // the sheet is filled in: Job done signs it as them (inspected and roadworthy), locks it and sends it to QC
+        var nw0 = lockSendsQc(j) ? needWriteUp(j) : [];
+        if (nw0.length) { askWriteUps(j, nw0, function () { finish(j); }); return; }
         var nr0 = openDefects(j.inspection).length;
         if (!confirm(nr0 ? 'You are signing this sheet as the inspector. Defects are not rectified and the vehicle is off the road, so it locks as NOT roadworthy. Sign it off and lock it?'
           : 'You are signing this sheet as the inspector AND declaring the vehicle roadworthy. Sign it off and lock it?')) return;
@@ -1958,6 +1995,8 @@
     var waitingOk = WS.state.approvals.filter(function (a) { return a.jobId === j.id && (a.status === 'Sent' || a.status === 'Waiting'); });
     if (waitingOk.length && !confirm('Extra work on this job is still waiting for the customer\'s OK (' + waitingOk.map(function (a) { return a.title; }).join(', ') + '). Send it to QC anyway?')) return;
     var undone = (j.tasks || []).filter(function (t) { return !t.done; });
+    var nw = needWriteUp(j);
+    if (nw.length) { askWriteUps(j, nw, function () { finish(j); }); return; }   // never ticked without what was done
     if (undone.length && !confirm(undone.length + ' not ticked yet:\n' + undone.slice(0, 8).map(function (t) { return '- ' + t.text; }).join('\n') + (undone.length > 8 ? '\n...' : '') + '\n\nAll done? They get ticked and it goes to QC.')) return;
     if (j.status === 'qc' || j.status === 'done') { view = 'jobs'; render(); return; }   // a double tap
     /* finished early (4 Dec call: "Done in 15 minutes, book time is 1 hour. Complete the hour?"): yes makes the job and
@@ -1989,6 +2028,7 @@
     return (hh ? hh + (hh === 1 ? ' hour' : ' hours') : '') + (hh && r ? ' ' : '') + (r || !hh ? r + (r === 1 ? ' minute' : ' minutes') : ''); }
   function doneNow(j, undone, top, early) {
     if (j.status === 'qc' || j.status === 'done') { view = 'jobs'; render(); return; }   // a double tap
+    undone = undone.filter(function (t) { return !(t.bd && !String(t.fix || '').trim()); });   // a booked defect with no write up is never ticked here
     if (undone.length) { undone.forEach(function (t) { t.done = true; }); WS.audit(j, me.name, 'Ticked ' + undone.length + ' left at Job done'); }
     j.clockOns = j.clockOns || [];
     var at = WS.nowStamp(), mine = null;
@@ -2727,6 +2767,8 @@
       var gl = lockGaps(j);
       if ($('sGaps')) $('sGaps').innerHTML = gl.length > 1 ? '<div class="flagbox" style="margin-top:14px"><b>Still to do before it locks:</b><ul style="margin:6px 0 0 18px;padding:0">' +
         gl.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ul></div>' : '';
+      var nwL = lockSendsQc(j) && !lockGaps(j).length ? needWriteUp(j) : [];
+      if (nwL.length) { askWriteUps(j, nwL, function () { if ($('sLock')) $('sLock').click(); }); return; }
       var err = lockSheet(j);
       if (err) return WS.toast(err, 'bad');
       declOther = false;
@@ -2915,7 +2957,7 @@
       WS.toast('Step ' + mn + ' done. Step ' + (mn + 1) + ' is open: ' + nx.name + '.', 'ok');
       return '';
     }
-    (j.tasks || []).forEach(function (t) { t.done = true; });
+    (j.tasks || []).forEach(function (t) { if (!(t.bd && !String(t.fix || '').trim())) t.done = true; });   // a booked defect with no write up is never ticked here
     (j.clockOns || []).forEach(function (c) { if (c.fitterId === me.id && !c.end) c.end = WS.nowStamp(); });
     j.status = 'qc';
     WS.audit(j, me.name, 'Job marked done, sent to QC');

@@ -195,6 +195,13 @@
       m.querySelectorAll('[data-task]').forEach(function (t) {
         t.onclick = function () {
           var task = j.tasks.filter(function (x) { return x.id === t.dataset.task; })[0];
+          if (!task.done && task.bd && !String(task.fix || '').trim()) {   // a booked defect is never ticked without what was done (10 Dec)
+            var wu = window.prompt('What was done on this booked defect?\n' + (task.desc || task.text) + '\n\nIt goes on the invoice. Nothing is ticked without it.');
+            if (!wu || !wu.trim()) { WS.toast('Not ticked: say what was done on it first.', 'bad'); return; }
+            var ub = WS.me && WS.me() ? (WS.me().first || WS.me().username) : 'Office';
+            task.fix = wu.trim().slice(0, 2000); task.doneBy = ub; task.doneAt = WS.nowStamp();
+            WS.audit(j, ub, 'Defect done (in the office): ' + (task.desc || task.text) + '. ' + task.fix);
+          }
           task.done = !task.done;
           t.classList.toggle('on', task.done);
           WS.save();
