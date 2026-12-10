@@ -16,6 +16,13 @@
   function timeUK(t) { var m = /T(\d{2}):(\d{2})/.exec(String(t || '')); return m ? m[1] + ':' + m[2] : ''; }
   function whenUK(t) { return t ? (dateShort(t) + ' ' + timeUK(t)).trim() : ''; }
   function arr(x) { return Array.isArray(x) ? x : []; }
+  /* a finding the office marked sorted AFTER sign off (office3.js oRect, v165). The signed finding is shown exactly as it was;
+     the mark sits beside it, as on the office's printed report */
+  function oRect(x) {
+    var m = x && x.officeRect; if (!m || typeof m !== 'object') return '';
+    return '<div class="psorect"><b>Rectified by ' + esc(m.by || 'the workshop') + (m.at ? ', ' + esc(dateUK(String(m.at).slice(0, 10))) : '') + '</b>' +
+      ' <span class="muted sm">(marked in the office after sign off)</span>' + (m.note ? '<div class="psorn">' + esc(m.note) + '</div>' : '') + '</div>';
+  }
   function isImg(s) { return typeof s === 'string' && /^data:image\//.test(s); }
 
   var SYM_WORD = { ok: 'Serviceable', D: 'Defect', A: 'Advisory', 'N/A': 'Not applicable' };
@@ -169,11 +176,12 @@
           arr(sec.items).map(function (i) {
             return '<div class="iitem" data-sym="' + esc(i.state === 'D' || i.state === 'A' || i.state === 'N/A' ? i.state : 'ok') + '">' + sym(i.state) + '<div class="nm">' + esc(i.name) + '</div>' +
               (i.state === 'A' && (i.note || i.photo || arr(i.photos).length || arr(i.videos).length) ? '<div class="dnote psadv">' + esc(i.note || '') + photosOf(i, 'Advisory photo') + '</div>' : '') +
+              (i.state === 'A' ? oRect(i) : '') +
               (i.state === 'D' ? [i].concat(arr(i.more)).map(function (d, k) {
                 return '<div class="dnote"' + (k ? ' style="border-top:1px dashed var(--line);margin-top:8px;padding-top:8px"' : '') + '>' + (arr(i.more).length ? '<div class="muted sm">Defect ' + (k + 1) + '</div>' : '') +
                   '<b>' + esc(d.note || '') + '</b>' + photosOf(d, 'Defect photo') +
                   (d.rectBy && d.rectAt ? (d.fix ? '<div style="margin-top:4px">' + esc(d.fix) + '</div>' : '') + '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(d.rectBy) + ' on ' + esc(dateUK(d.rectAt)) + '</div>'
-                    : '<div style="margin-top:4px;color:var(--bad);font-weight:700">' + (nr ? 'Not rectified: the vehicle was reported off the road' : 'Not rectified yet') + '</div>') + '</div>';
+                    : '<div style="margin-top:4px;color:var(--bad);font-weight:700">' + (nr ? 'Not rectified: the vehicle was reported off the road' : 'Not rectified yet') + (d.officeRect ? ' when signed' : '') + '</div>' + oRect(d)) + '</div>';
               }).join('') : '') + '</div>';
           }).join('') + '</div>';
       }).join('') +

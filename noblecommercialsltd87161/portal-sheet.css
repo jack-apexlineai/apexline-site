@@ -71,3 +71,6 @@ body.psv-open{overflow:hidden}
   .psheet .psbrake{grid-template-columns:repeat(4,1fr)}
   .psheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+.psheet .psorect{margin-top:6px;padding:8px 10px;border-radius:9px;background:#e7f6ee;border:1px solid #1f8a4c;font-size:15px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.psheet .psorect b{color:#157f3b}
+.psheet .psorn{margin-top:3px}
