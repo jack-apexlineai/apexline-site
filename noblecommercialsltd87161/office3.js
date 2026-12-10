@@ -58,6 +58,17 @@
       return;
     }
     var defects = 0, advis = 0;
+    var step0 = O.sheetStep || null;
+    /* the office ticks a finding on a SIGNED sheet as sorted later, as on TruckFile (video 56601, 10 Dec). The signed finding
+       stays exactly as it was: the mark is kept beside it (officeRect: who, when, an optional note), in the history too */
+    var oRect = function (x, key) {
+      var m = x.officeRect;
+      if (m) return '<div class="orect-mark" style="margin-top:6px;padding:8px 10px;border-radius:9px;background:var(--soft);font-size:15px">' +
+        '<b style="color:var(--ok, #157f3b)">Rectified by ' + esc(m.by) + ', ' + esc(WS.dateUK(String(m.at).slice(0, 10))) + '</b>' +
+        ' <span class="muted sm">(marked in the office after sign off)</span>' + (m.note ? '<div style="margin-top:3px">' + esc(m.note) + '</div>' : '') +
+        (ins.lockedAt ? ' <button type="button" class="btn alt sm noprint" data-orectx="' + key + '" style="margin-top:6px">Remove this mark</button>' : '') + '</div>';
+      return ins.lockedAt ? '<div class="noprint" style="margin-top:8px" data-orectw="' + key + '"><button type="button" class="btn sm" data-orect="' + key + '" style="font-size:15px;font-weight:800">Mark as rectified</button></div>' : '';
+    };
     /* off the road only when it really was: a sheet locked as NOT roadworthy, or (not locked yet) the vehicle marked off the road now.
        Otherwise a defect not fixed has just not been done yet (8 Dec: every open defect said off the road) */
     var offRoad = ins.lockedAt ? !!ins.notRoadworthy : !!(v && v.vor);
@@ -96,12 +107,14 @@
           sec.items.map(function (i) {
             return '<div class="iitem" data-sym="' + esc(i.state === 'D' || i.state === 'A' || i.state === 'N/A' ? i.state : 'ok') + '">' + O.sheetSym(i.state) + '<div class="nm">' + esc(i.name) + '</div>' +
               (i.state === 'A' && (i.note || i.photo || (i.photos || []).length || (i.videos || []).length) ? '<div class="dnote">' + esc(i.note || '') + (i.photo || (i.photos || []).length || (i.videos || []).length ? '<div style="margin-top:6px">' + (i.photo ? '<img class="thumb" src="' + i.photo + '" alt="advisory photo">' : '') + WS.storePhotoHtml(i) + '</div>' : '') + '</div>' : '') +
+              (i.state === 'A' ? oRect(i, ins.sections.indexOf(sec) + '|' + sec.items.indexOf(i) + '|0') : '') +
               // every defect under the item, each with its own photo and who rectified it when (3 Dec: several defects per item)
               (i.state === 'D' ? [i].concat(i.more || []).map(function (d, k) {
                 return '<div class="dnote"' + (k ? ' style="border-top:1px dashed var(--line);margin-top:8px;padding-top:8px"' : '') + '>' + (i.more && i.more.length ? '<div class="muted sm">Defect ' + (k + 1) + '</div>' : '') +
                   '<b>' + esc(d.note) + '</b>' + (d.photo || (d.photos || []).length || (d.videos || []).length ? '<div style="margin-top:6px">' + (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') + (WS.storePhotoHtml ? WS.storePhotoHtml(d) : '') + '</div>' : '') +
                   (d.rectBy && d.rectAt ? (d.fix ? '<div style="margin-top:4px">' + esc(d.fix) + '</div>' : '') + '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(d.rectBy) + ' on ' + WS.dateUK(d.rectAt) + '</div>' + O.defectTimeHtml(j, sec, i, d, k)
-                    : '<div style="margin-top:4px;color:var(--bad);font-weight:700">' + (offRoad ? 'Not rectified: the vehicle was reported off the road' : 'Not rectified yet') + '</div>') + '</div>';
+                    : '<div style="margin-top:4px;color:var(--bad);font-weight:700">' + (offRoad ? 'Not rectified: the vehicle was reported off the road' : 'Not rectified yet') + (d.officeRect ? ' when signed' : '') + '</div>' +
+                      oRect(d, ins.sections.indexOf(sec) + '|' + sec.items.indexOf(i) + '|' + k)) + '</div>';
               }).join('') : '') +
               '</div>';
           }).join('') + '</div>';
@@ -113,6 +126,38 @@
       '<button class="btn alt" id="shPrint">Print</button>');
     $('shPrint').onclick = function () { O.printModal(); };
     if (WS.fillStorePhotos) WS.fillStorePhotos(document.querySelector('.modal'));
+    var at = function (key) { var q = key.split('|'), it = ins.sections[+q[0]].items[+q[1]]; return { it: it, d: +q[2] ? (it.more || [])[+q[2] - 1] : it, k: +q[2] }; };
+    var who = function () { var u = WS.me && WS.me(); return u ? ((u.first || '') + ' ' + (u.last || '')).trim() || u.username : 'Office'; };
+    var again = function () { O.sheetView(jobId, step0 || undefined); };
+    document.querySelectorAll('[data-orect]').forEach(function (b) {
+      b.onclick = function () {
+        var w = b.parentNode, key = b.dataset.orect;
+        w.innerHTML = '<label class="f" style="margin:0"><span class="lb" style="font-size:15px;font-weight:800">What was done? (you can leave it blank)</span>' +
+          '<input class="in" data-orectn="' + key + '" maxlength="2000" style="font-size:16px" placeholder="Like: plates fitted by Mark 12 Dec"></label>' +
+          '<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn" data-orectok="' + key + '">Save: rectified</button><button type="button" class="btn alt" data-orectno="1">Cancel</button></div>';
+        w.querySelector('[data-orectno]').onclick = again;
+        w.querySelector('[data-orectok]').onclick = function () {
+          var x = at(key);
+          if (!x.d || x.d.officeRect) { again(); return; }
+          if (!ins.lockedAt) { WS.toast('That sheet is not signed off.', 'bad'); again(); return; }
+          var note = (w.querySelector('[data-orectn]').value || '').trim().slice(0, 2000), by = who();
+          x.d.officeRect = { by: by, at: WS.nowStamp(), note: note };
+          WS.audit(j, by, 'Marked rectified on the signed ' + (ins.formName || 'inspection sheet') + (step0 ? ' (MOT step ' + step0 + ')' : '') + ': ' + x.it.name +
+            (x.d.note ? ', ' + x.d.note : '') + (note ? '. ' + note : '') + '. The signed finding is kept as it was');
+          WS.save(); WS.toast('Marked rectified. The signed sheet is unchanged.', 'ok'); again();
+        };
+        w.querySelector('input').focus();
+      };
+    });
+    document.querySelectorAll('[data-orectx]').forEach(function (b) {
+      b.onclick = function () {
+        var x = at(b.dataset.orectx), m = x.d && x.d.officeRect;
+        if (!m || !confirm('Remove the mark "Rectified by ' + m.by + '" from ' + x.it.name + '?')) return;
+        delete x.d.officeRect;
+        WS.audit(j, who(), 'Removed the mark "Rectified by ' + m.by + ', ' + WS.dateUK(String(m.at).slice(0, 10)) + '" from ' + x.it.name + ' on the signed sheet');
+        WS.save(); again();
+      };
+    });
   };
 
   /* ============================ invoices ============================ */
