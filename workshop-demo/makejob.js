@@ -151,7 +151,7 @@
 
   /* ---------------- one number, one job ----------------
      Review 5 Dec: numbers are made on the device ('JC' + the highest + 1). An iPad with no signal and the office can both make
-     JC16051. Records are kept by id, so nothing is lost, but the number goes on the invoice and to Xero. After a load and
+     JC1051. Records are kept by id, so nothing is lost, but the number goes on the invoice and to Xero. After a load and
      after every change (here or arriving), on every device by the same rule so they agree: in a group of live jobs with one
      number, the one made first (createdAt, then id) keeps it, or the invoiced one if one is; every other one that has no
      invoice gets the next free number, with a line in its history. An invoiced job is never touched: two invoiced ones are

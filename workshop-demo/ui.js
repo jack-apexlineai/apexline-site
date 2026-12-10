@@ -761,7 +761,7 @@
   /* print the box that is open (a report or an invoice) and nothing behind it */
   /* Save as PDF names the file after the page title, so every sheet saved the same name and the next one asked to replace
      it (4 Dec: three inspection sheets for one customer ended up as one file). The title is the job number, the reg, what
-     it is and the date while it prints: "JC16026 79278X Trailer safety inspection report 04-12-2026". */
+     it is and the date while it prints: "JC1026 AB12CDE Trailer safety inspection report 04-12-2026". */
   O.printName = function () {
     var m = document.querySelector('.mask .modal'); if (!m) return '';
     var head = (m.querySelector('.mh h2') || {}).textContent || '', txt = m.innerText || '';

@@ -372,6 +372,7 @@
       (WS.collegeCard ? WS.collegeCard(myFitter()) : '') +
       (WS.bdFitterTop ? WS.bdFitterTop() : '') +
       officeNudge() +
+      (WS.sbMyDay ? WS.sbMyDay(me.id) : '') +   // jobs the office sent back to him (sendback.js)
       dayCard(open) +
       statusNudge(open) +
       '<div class="muted sm fsync" id="fSync" aria-live="polite"></div>' +
@@ -824,7 +825,7 @@
       (j.photos || []).map(function (p, i) { return '<img class="thumb" src="' + p + '" data-ph="' + i + '" alt="job photo">'; }).join('') +
       '<label class="addph">Add<br>photo<input type="file" accept="image/*" capture="environment" id="jPhoto" hidden></label></div>';
 
-    return '<button class="btn alt sm" id="jBack" style="margin-bottom:14px">← My jobs</button>' + clockBanner(j, running) +
+    return '<button class="btn alt sm" id="jBack" style="margin-bottom:14px">← My jobs</button>' + clockBanner(j, running) + (WS.sbBox ? WS.sbBox(j) : '') +
       '<div class="card">' +
       '<div class="inline"><span class="rg" style="font-size:22px;font-weight:800">' + WS.fleetLead(v) + esc(v.reg) + WS.fleetTag(v) + '</span>' +
       '<span class="chip">' + esc(WS.jobChip ? WS.jobChip(j) : j.type) + '</span>' +
@@ -2084,6 +2085,7 @@
       WS.audit(j, me.name, 'Finished early: done in ' + mins(taken) + ', book time ' + mins(early.book) + (top ? '. Bill the book time (at least ' + mins(early.book) + ')' : '. Kept the time taken'));
     }
     if (WS.bdOnDone) WS.bdOnDone(j, at);   // a breakdown: Job done is the last step, and the location stops
+    if (WS.sbDone) WS.sbDone(j, me.name);   // a send back answered (sendback.js)
     j.status = 'qc';
     WS.audit(j, me.name, 'Job marked done, sent to QC');
     WS.save();
@@ -3001,6 +3003,7 @@
     }
     (j.tasks || []).forEach(function (t) { if (!(t.bd && !String(t.fix || '').trim())) t.done = true; });   // a booked defect with no write up is never ticked here
     (j.clockOns || []).forEach(function (c) { if (c.fitterId === me.id && !c.end) c.end = clockStamp(); });
+    if (WS.sbDone) WS.sbDone(j, me.name);   // a send back answered (sendback.js)
     j.status = 'qc';
     WS.audit(j, me.name, 'Job marked done, sent to QC');
     WS.save();
