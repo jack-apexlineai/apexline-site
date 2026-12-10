@@ -8,6 +8,22 @@
 (function () {
   var $ = WS.$, esc = WS.esc, O = WS.O;
   function me() { var u = WS.me && WS.me(); return u ? ((u.first || '') + ' ' + (u.last || '')).trim() || u.username : 'Office'; }
+  /* every signed sheet of a job, oldest step first: the MOT steps kept in j.motSteps and the sheet in hand (once signed).
+     { ins, step } (step: the MOT step, or null). Inspection reports, the vehicle record and the portal list them all. */
+  WS.signedSheets = function (j) {
+    if (!j) return [];
+    var cur = j.inspection, n = cur && WS.isMotJob && WS.isMotJob(j) && WS.motStepOf ? WS.motStepOf(j) : null, by = {}, out = [];
+    (j.motSteps || []).forEach(function (x) { if (x && x.inspection && x.inspection.lockedAt && x.inspection !== cur && !(cur && cur.lockedAt && x.step === n)) by[x.step] = x.inspection; });
+    Object.keys(by).sort(function (a, b) { return a - b; }).forEach(function (k) { out.push({ ins: by[k], step: +k }); });
+    if (cur && cur.lockedAt) out.push({ ins: cur, step: (j.motSteps || []).length ? n : null });
+    return out;
+  };
+  /* the control room's signature on one sheet (a step sheet, or the sheet in hand) */
+  WS.reportControlOf = function (j, ins) {
+    if (!ins) return null;
+    if (ins.control && ins.control.name) return ins.control;
+    return j && j.qc && j.qc.by ? { name: j.qc.by, at: j.qc.at, fromQc: true } : null;
+  };
   WS.reportControl = function (j) {
     var ins = j && j.inspection; if (!ins) return null;
     if (ins.control && ins.control.name) return ins.control;
@@ -90,8 +106,8 @@
         '<div class="b">' + esc(s.name) + '</div><div class="muted sm">' + esc(WS.whenUK(s.at)) + (extra || '') + '</div>'
         : '<div class="rs-sig rs-none">Not signed yet</div>') + '</div>';
   }
-  function sendIt(j) {
-    var v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId) || {}, ins = j.inspection;
+  function sendIt(j, ins0) {
+    var v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId) || {}, ins = ins0 || j.inspection;
     var first = String(o.contact || '').split(' ')[0] || 'there', name = (ins.formName || 'Safety inspection'), reg = v ? v.reg : '';
     var body = 'Hi ' + first + ',\n\nPlease find attached the ' + name.toLowerCase() + ' report for ' + reg + ', carried out on ' + WS.dateUK(ins.header.date || j.date) +
       ' and signed off by our technician and control room.\n\nThanks,\n' + (WS.shortName ? WS.shortName(WS.state.settings.name) : WS.state.settings.name);
@@ -105,7 +121,7 @@
       WS.save();
     }, 300);
   }
-  function controlSign(j) {
+  function controlSign(j, ins0, step) {
     var box = WS.el('div', 'paypin');
     box.innerHTML = '<div class="paypin-c" role="dialog" aria-modal="true" aria-label="Control room sign-off" style="max-width:400px">' +
       '<div class="b" style="font-size:16px;margin-bottom:6px">Control room sign-off</div>' +
@@ -117,11 +133,12 @@
     $('rsOk').onclick = function () {
       var n = $('rsName').value.trim();
       if (!n) { WS.toast('Type your name.', 'bad'); return; }
-      j.inspection.control = { name: n, at: WS.nowStamp(), by: WS.me && WS.me() ? WS.me().username : '' };
-      WS.audit(j, n, 'Inspection report signed off by the control room');
+      var ins = ins0 || j.inspection; if (!ins) { box.remove(); return; }   // the sheet that was on screen (an MOT step sheet too)
+      ins.control = { name: n, at: WS.nowStamp(), by: WS.me && WS.me() ? WS.me().username : '' };
+      WS.audit(j, n, 'Inspection report' + (step ? ' (MOT step ' + step + ')' : '') + ' signed off by the control room');
       WS.save(); box.remove();
       WS.toast('Signed off. You can send it to the customer now.', 'ok');
-      O.sheetView(j.id);
+      O.sheetView(j.id, step || undefined);
     };
   }
 
@@ -139,23 +156,26 @@
       if (!signed) return r;
       if (!c) mf.insertAdjacentHTML('afterbegin', '<button class="btn" id="rsSign">Control room sign-off</button>');
       else mf.insertAdjacentHTML('afterbegin', '<button class="btn" id="rsSend">Send to customer</button>');
-      if ($('rsSign')) $('rsSign').onclick = function () { controlSign(j); };
-      if ($('rsSend')) $('rsSend').onclick = function () { sendIt(j); };
+      var step = O.sheetStep || null;   // an MOT step sheet on screen (motsteps.js): sign and send that one
+      if ($('rsSign')) $('rsSign').onclick = function () { controlSign(j, ins, step); };
+      if ($('rsSend')) $('rsSend').onclick = function () { sendIt(j, ins); };
       return r;
     };
     var vf0 = O.vehicleFile;
     O.vehicleFile = function (id) {
       var r = vf0.apply(this, arguments), mb = document.querySelector('.modal .mb');
       if (!mb) return r;
-      var list = WS.state.jobs.filter(function (j) { return j.vehicleId === id && j.inspection && j.inspection.lockedAt; })
-        .sort(function (a, b) { return String(b.inspection.header.date || b.date).localeCompare(String(a.inspection.header.date || a.date)); });
-      mb.insertAdjacentHTML('beforeend', '<h3 style="margin:16px 0 8px">Inspection reports</h3>' + (list.length ? '<div class="tablewrap"><table class="tbl"><tbody>' + list.map(function (j) {
-        var c = WS.reportControl(j);
-        return '<tr><td class="b">' + esc(j.inspection.formName || 'Safety inspection') + '<div class="muted sm">' + esc(WS.dateUK(j.inspection.header.date || j.date)) + ' · ' + esc(j.no) + '</div></td>' +
+      /* every signed sheet, MOT step sheets kept on the job included (10 Dec) */
+      var hd = function (x) { return String((x.ins.header && x.ins.header.date) || x.j.date || ''); }, list = [];
+      WS.state.jobs.forEach(function (j) { if (j.vehicleId === id) WS.signedSheets(j).forEach(function (x) { list.push({ j: j, ins: x.ins, step: x.step }); }); });
+      list.sort(function (a, b) { return hd(b).localeCompare(hd(a)) || (b.step || 0) - (a.step || 0); });
+      mb.insertAdjacentHTML('beforeend', '<h3 style="margin:16px 0 8px">Inspection reports</h3>' + (list.length ? '<div class="tablewrap"><table class="tbl"><tbody>' + list.map(function (x) {
+        var j = x.j, c = WS.reportControlOf(j, x.ins);
+        return '<tr><td class="b">' + esc(x.ins.formName || 'Safety inspection') + (x.step ? ' <span class="muted">(MOT step ' + x.step + ')</span>' : '') + '<div class="muted sm">' + esc(WS.dateUK(hd(x))) + ' · ' + esc(j.no) + '</div></td>' +
           '<td>' + O.pill(c ? 'signed off twice' : 'waiting for the control room', c ? 'ok' : 'warn') + '</td>' +
-          '<td class="num"><button class="btn alt sm" data-rsopen="' + j.id + '">Open</button></td></tr>';
+          '<td class="num"><button class="btn alt sm" data-rsopen="' + j.id + '"' + (x.step ? ' data-rsstep="' + x.step + '"' : '') + '>Open</button></td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="hint">No signed inspection reports for this vehicle yet.</div>'));
-      mb.querySelectorAll('[data-rsopen]').forEach(function (b) { b.onclick = function () { O.closeModal(); O.sheetView(b.dataset.rsopen); }; });
+      mb.querySelectorAll('[data-rsopen]').forEach(function (b) { b.onclick = function () { O.closeModal(); O.sheetView(b.dataset.rsopen, b.dataset.rsstep ? +b.dataset.rsstep : undefined); }; });
       return r;
     };
   }

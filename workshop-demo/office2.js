@@ -163,7 +163,7 @@
       }).join('') + '</ul>';
 
     var actions = '';
-    if (j.inspection || j.type === 'PMI') actions += '<button class="btn alt" id="jSheet">Inspection sheet</button>';
+    if (j.inspection || j.type === 'PMI' || (j.motSteps || []).some(function (x) { return x && x.inspection; })) actions += '<button class="btn alt" id="jSheet">Inspection sheet</button>';   // an MOT step sheet too (10 Dec: step 2 signed, step 3 not started)
     if (open) actions += '<button class="btn alt" id="jPartFoot">Add a part' + ((j.parts || []).length ? ' (' + j.parts.length + ' on)' : '') + '</button>';
     if (open) actions += '<button class="btn alt" id="jExtra">Extra work found</button>';
     if (j.status === 'qc') actions += '<button class="btn alt" id="jQc">Pass QC</button>';

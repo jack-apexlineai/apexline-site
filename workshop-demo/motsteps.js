@@ -16,13 +16,16 @@
     var sv0 = O.sheetView, busy = false;
     if (sv0) O.sheetView = function (jobId, step) {
       var j = WS.job(jobId);
-      if (busy || !j || !WS.isMotJob || !WS.isMotJob(j) || !(j.motSteps || []).length) return sv0.apply(this, arguments);
+      if (busy || !j || !(j.motSteps || []).length) { O.sheetStep = null; return sv0.apply(this, arguments); }
       busy = true;
-      var list = stepSheets(j), pick = list.filter(function (x) { return x.n === +step; })[0] || list[list.length - 1];
+      /* no step asked for: the latest signed one (step 3 started but not signed shows step 2, 10 Dec), else the latest */
+      var list = stepSheets(j), signed = list.filter(function (x) { return x.i && x.i.lockedAt; });
+      var pick = list.filter(function (x) { return x.n === +step; })[0] || signed[signed.length - 1] || list[list.length - 1];
+      O.sheetStep = pick.n;   // the step on screen: the control room signs and sends that one (reportsign.js)
       var real = j.inspection, had = Object.prototype.hasOwnProperty.call(j, 'inspection');
       j.inspection = pick.i;   // shown for this one report only; put straight back, nothing saved
       var r;
-      try { r = sv0.call(this, jobId); } finally { busy = false; if (had) j.inspection = real; else delete j.inspection; }
+      try { r = sv0.call(this, jobId); } finally { busy = false; if (had) j.inspection = real; else delete j.inspection; O.sheetStep = null; }
       var mb = document.querySelector('.modal .mb');
       document.querySelectorAll('.modal .mot-tabs').forEach(function (x) { x.remove(); });
       if (mb) mb.insertAdjacentHTML('afterbegin', '<div class="mot-tabs">' + WS.MOT_STEPS.map(function (s) {
