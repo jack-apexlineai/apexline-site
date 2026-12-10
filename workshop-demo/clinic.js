@@ -245,7 +245,7 @@
           (Object.keys(techs).length ? '<div class="muted sm">' + esc(Object.keys(techs).join(', ')) + '</div>' : '') +
           (d.held.length ? '<div class="muted sm" data-ciheld="' + i + '">' + d.held.length + ' still open, not on it yet</div>' : '') + '</td>' +
           '<td class="num hide-sm">' + (d.hours ? WS.hrs(d.hours) : '-') + '</td>' +
-          '<td class="num hide-sm">' + (d.op && d.hours ? WS.money(r2(d.hours * d.rate)) : '-') + '</td>' +
+          '<td class="num hide-sm">' + (d.op && d.hours ? WS.money(WS.lineAmt(r2(d.hours), r2(d.rate))) : '-') + '</td>' +
           '<td class="num"><div class="inline" style="gap:6px;justify-content:flex-end;flex-wrap:wrap"><button class="btn sm" data-cirev="' + i + '"' + (d.lines.length ? '' : ' disabled') + '>Review</button>' +
           '<button class="btn alt sm" data-ciskip="' + i + '">Billed already</button></div></td></tr>';
       }).join('') + '</tbody></table></div></div>';
@@ -302,11 +302,15 @@
     return out;
   }
   function sums(lines, sund, pct) {
-    var S = WS.state.settings || {}, labour = 0;
-    lines.forEach(function (l) { if (l.on && l.hours > 0 && l.rate > 0) labour += r2(l.hours * l.rate); });
+    var S = WS.state.settings || {}, labour = 0, ls = [];
+    /* each line to the penny and the VAT line by line, as the invoice and Xero work it (WS.invLines, 10 Dec) */
+    lines.forEach(function (l) { if (l.on && l.hours > 0 && l.rate > 0) { var a = WS.lineAmt(r2(l.hours), r2(l.rate)); labour += a; ls.push({ amount: a }); } });
     labour = r2(labour);
-    var gross = r2(labour + sund), discount = Math.round(gross * (pct || 0)) / 100, net = r2(gross - discount), vat = Math.round(net * (+S.vat || 0)) / 100;
-    return { labour: labour, sund: sund, discount: discount, net: net, vat: vat, total: r2(net + vat) };
+    if (sund) ls.push({ amount: r2(sund) });
+    var gross = r2(labour + sund), discount = WS.lineAmt(gross, (+pct || 0) / 100), net = r2(gross - discount);
+    if (discount) ls.push({ amount: -discount });
+    var t = WS.invTotals(ls, +S.vat || 0);
+    return { labour: labour, sund: sund, discount: discount, net: net, vat: t.vat, total: r2(net + t.vat) };
   }
   O.clinicReview = function (id) {
     var d = WS.clinicDrafts().filter(function (x) { return x.id === id; })[0];
@@ -391,7 +395,7 @@
     }
     function redraw() {
       var ls = readLines(m), t = sums(ls, $('ciSund') && $('ciSund').checked ? sund : 0, rc.discount);
-      ls.forEach(function (l) { var a = l.tr.querySelector('.ciAmt'); a.textContent = l.on && l.hours > 0 && l.rate > 0 ? WS.money(r2(l.hours * l.rate)) : '-'; l.tr.style.opacity = l.on ? '' : '0.5'; });
+      ls.forEach(function (l) { var a = l.tr.querySelector('.ciAmt'); a.textContent = l.on && l.hours > 0 && l.rate > 0 ? WS.money(WS.lineAmt(r2(l.hours), r2(l.rate))) : '-'; l.tr.style.opacity = l.on ? '' : '0.5'; });
       $('ciTot').innerHTML = 'Labour <b>' + WS.money(t.labour) + '</b>' + (t.sund ? ' · Sundries ' + WS.money(t.sund) : '') + (t.discount ? ' · Discount -' + WS.money(t.discount) : '') +
         ' · Net <b>' + WS.money(t.net) + '</b> · VAT ' + WS.money(t.vat) + ' · <b id="ciTotal">Total ' + WS.money(t.total) + '</b>';
     }

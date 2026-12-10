@@ -151,7 +151,8 @@
   if (v0) O.invoiceView = function (id) {
     var r = v0.apply(this, arguments), i = WS.invoice(id), mb = document.querySelector('.modal .mb');
     if (!i || !mb || !can()) return r;
-    var bit = i.xeroId ? '<div class="conn on" style="margin-bottom:12px"><span class="bl"></span>In Xero as ' + esc(i.xeroNo || i.no) + ' (' + esc(String(i.xeroStatus || '').toLowerCase()) + ')' + (i.paidBy === 'Xero' ? ', paid on ' + esc(WS.dateUK(i.paid)) : '') + '</div>'
+    var bit = i.xeroId ? '<div class="conn on" style="margin-bottom:12px"><span class="bl"></span>In Xero as ' + esc(i.xeroNo || i.no) + ' (' + esc(String(i.xeroStatus || '').toLowerCase()) + ')' + (i.paidBy === 'Xero' ? ', paid on ' + esc(WS.dateUK(i.paid)) : '') + '</div>' +
+        (i.xeroWarn ? '<div class="flagbox" id="ivXeroWarn" style="margin-bottom:12px"><b>Check this one in Xero:</b> ' + esc(i.xeroWarn) + '</div>' : '')   // v10 reads Xero's total back (10 Dec)
       : i.xeroError ? '<div class="flagbox" style="margin-bottom:12px"><b>Xero did not take it:</b> ' + esc(i.xeroError) + ' <button class="btn sm" id="ivXeroAgain">Send again</button></div>'
         : X.st && X.st.connected ? '<div class="conn" style="margin-bottom:12px"><span class="bl"></span>Waiting to go to Xero (within ten minutes). <button class="btn sm" id="ivXeroAgain">Send now</button></div>' : '';
     if (bit) mb.insertAdjacentHTML('afterbegin', bit);

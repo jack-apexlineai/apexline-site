@@ -268,15 +268,10 @@
     pend.forEach(function (i) {
       var o = WS.operator(i.operatorId) || {}, v = WS.vehicle(i.vehicleId) || {};
       function row(desc, qty, unit, acc) { rows.push([o.name, o.email, i.no, v.reg, WS.dateUK(i.date), WS.dateUK(i.due), desc, qty, unit, acc, x.taxType, 'Vehicle', v.reg]); }
-      /* one line per thing on the invoice, so Xero's total matches ours to the penny */
-      if ((i.labourLines || []).length) i.labourLines.forEach(function (l) { row(l.desc + ', ' + WS.hrsDec(l.hours) + ' hours (decimal)', l.hours, l.rate, x.salesAccount); });
-      else if (i.labour) row((i.labourDesc || WS.labourDesc(WS.job(i.jobId), true)) + ', ' + WS.hrsDec(i.hours) + ' hours (decimal)' + (i.outHours ? ', includes ' + WS.hrsDec(i.outHours) + ' out of hours' : ''), 1, i.labour, x.salesAccount);
-      (i.priceLines || []).forEach(function (l) { row(l.name, l.qty, l.price, l.xeroCode || (WS.xeroCodeFor && WS.xeroCodeFor(l)) || x.salesAccount); });
-      if (i.discount) row('Contract discount', 1, -i.discount, x.salesAccount);
-      (i.parts || []).forEach(function (p) {
-        var rc = WS.rateFor(i.operatorId);
-        rows.push([o.name, o.email, i.no, v.reg, WS.dateUK(i.date), WS.dateUK(i.due),
-          'Parts: ' + p.name + (p.partNo ? ' ' + p.partNo : ''), p.qty, p.sell != null ? p.sell : Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100, x.partsAccount, x.taxType, 'Vehicle', v.reg]);
+      /* one line per thing on the invoice, the very lines the Xero link sends (WS.invLines, 10 Dec): labour as hours x the
+         hourly rate, never one line for the lot, so Xero's total matches ours to the penny */
+      WS.invLines(i.labourDesc ? i : Object.assign({}, i, { labourDesc: WS.labourDesc(WS.job(i.jobId), true) })).forEach(function (l) {
+        row(l.desc, l.qty, l.unit, l.kind === 'parts' ? x.partsAccount : l.kind === 'price' ? l.code || (WS.xeroCodeFor && WS.xeroCodeFor({ name: l.name, priceId: l.priceId })) || x.salesAccount : x.salesAccount);
       });
     });
     WS.download('xero-invoices-' + WS.day(0) + '.csv', WS.csv(rows));
@@ -317,22 +312,12 @@
       '<div style="font-weight:700;margin-top:4px">' + esc(j ? j.no : '') + '</div>' +
       '<div class="muted" style="font-size:12.5px">' + esc(j ? j.type : '') + '</div></div></div>' +
       '<table><thead><tr><th>Description</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit</th><th style="text-align:right">Amount</th></tr></thead><tbody>' +
-      ((i.labourLines || []).length ? i.labourLines.map(function (l) {
-        return '<tr><td>' + esc(l.desc) + '<div class="muted" style="font-size:11px">Labour, ' + WS.dur(l.hours) + '</div></td><td style="text-align:right">' + WS.hrsDec(l.hours) + '</td>' +
-          '<td style="text-align:right">' + WS.money(l.rate) + '</td><td style="text-align:right">' + WS.money(l.amount) + '</td></tr>';
-      }).join('') :
-      (i.hours && i.labour) || !(i.priceLines || []).length ? '<tr><td>' + esc(i.labourDesc || WS.labourDesc(j, true)) + '<div class="muted" style="font-size:11px">Labour, ' + WS.dur(i.hours) + '. Qty is in hours</div></td><td style="text-align:right">' + WS.hrsDec(i.hours) + '</td>' +
-      '<td style="text-align:right">' + WS.money(i.rate) + '</td><td style="text-align:right">' + WS.money(i.labour) + '</td></tr>' : '') +
-      (i.outHours ? '<tr><td colspan="4" class="muted" style="font-size:11px">Includes ' + WS.dur(i.outHours) + ' out of hours at ' + WS.money(i.outRate) + ' an hour</td></tr>' : '') +
-      (i.priceLines || []).map(function (l) {
-        return '<tr><td>' + esc(l.name) + '</td><td style="text-align:right">' + l.qty + '</td><td style="text-align:right">' + WS.money(l.price) + '</td>' +
-          '<td style="text-align:right">' + WS.money(l.price * l.qty) + '</td></tr>';
-      }).join('') +
-      (i.parts || []).map(function (p) {
-        var unit = p.sell != null ? p.sell : Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100;
-        return '<tr><td>' + esc(p.name) + (p.partNo ? ' <span class="muted">' + esc(p.partNo) + '</span>' : '') + '</td>' +
-          '<td style="text-align:right">' + p.qty + '</td><td style="text-align:right">' + WS.money(unit) + '</td>' +
-          '<td style="text-align:right">' + WS.money(unit * p.qty) + '</td></tr>';
+      /* the lines Xero gets, to the penny (WS.invLines, 10 Dec): labour as hours x the hourly rate; the discount is in the totals */
+      WS.invLines(i.labourDesc ? i : Object.assign({}, i, { labourDesc: WS.labourDesc(j, true) })).filter(function (l) { return l.kind !== 'discount'; }).map(function (l) {
+        var what = l.kind === 'labour' ? esc(l.name) + '<div class="muted" style="font-size:11px">Labour, ' + WS.dur(l.hours) + (l.main ? '. Qty is in hours' : '') + '</div>'
+          : esc(l.name) + (l.partNo ? ' <span class="muted">' + esc(l.partNo) + '</span>' : '');
+        return '<tr><td>' + what + '</td><td style="text-align:right">' + (l.kind === 'labour' ? WS.hrsDec(l.qty) : l.qty) + '</td>' +
+          '<td style="text-align:right">' + WS.money(l.unit) + '</td><td style="text-align:right">' + WS.money(l.amount) + '</td></tr>';
       }).join('') + '</tbody></table>' +
       '<div class="tot">' +
       (i.discount ? '<div><span>Subtotal</span><span>' + WS.money(Math.round((i.net + i.discount) * 100) / 100) + '</span></div><div><span>Contract discount</span><span>-' + WS.money(i.discount) + '</span></div>' : '') +

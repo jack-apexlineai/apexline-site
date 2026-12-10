@@ -165,6 +165,60 @@ WS.money = function (n) {
   var v = Math.round((n || 0) * 100) / 100;
   return (v < 0 ? '-£' : '£') + Math.abs(v).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
+/* ---------- money to the penny, the way Xero works it (10 Dec 2026, Lily INV-15622) ----------
+   Xero works each invoice line as Quantity x UnitAmount to 2 places, the VAT on each line to 2 places, then adds the lines
+   up ("Rounding in Xero", developer.xero.com). A half penny goes up, away from nought (Xero's own example: 2.165 is 2.17).
+   Worked in whole numbers, not floating point: 0.58 hours x 97.75 is 56.695, which floating point holds as 56.69499999 and
+   rounds to 56.69; Xero makes it 56.70. The xero function (logic.ts lineAmt, invLines) is the same rule, line for line,
+   and Workshop/tests/xero-lines checks the two agree. */
+WS.lineAmt = function (q, u) {
+  q = +q || 0; u = +u || 0;
+  var a = Math.round(Math.abs(q) * 1e4), b = Math.round(Math.abs(u) * 1e4), n = a * b;   // q x u x 10^8, a whole number
+  var f = Math.floor(n / 1e6), rem = n - f * 1e6, p = f + (rem * 2 >= 1e6 ? 1 : 0);   // whole pennies, a half penny up
+  return ((q < 0) !== (u < 0) && p ? -p : p) / 100;
+};
+WS.lineVat = function (amount, vatPct) { return WS.lineAmt(amount, (+vatPct || 0) / 100); };
+/* every line an invoice (or a job's figures) goes to Xero with, in Xero's order: labour as hours x the hourly rate (never one
+   line for the lot), price list, contract discount, parts. Each { desc (Xero's words), name, qty, unit, amount, kind,
+   code (price list), partNo, hours }. The screen, the printout, the CSV and Xero all come from this. */
+WS.invLines = function (inv) {
+  var out = [], h2 = function (n) { return WS.lineAmt(n, 1); }, q4 = function (n) { return Math.round((+n || 0) * 1e4) / 1e4; };
+  function push(l) { l.amount = WS.lineAmt(l.qty, l.unit); out.push(l); }
+  var rate = h2(inv.rate), LD = String(inv.labourDesc || '').replace(/\s+/g, ' ').trim().slice(0, 3000) || 'Workshop labour';
+  function lab(name, q, u, x) { if (q > 0 && u > 0 && WS.lineAmt(q, u)) push(Object.assign({ desc: name + ', ' + q + ' hours', name: name, qty: q, unit: u, hours: q, kind: 'labour' }, x || {})); }
+  function per(amt, q) { return q > 0 && +amt > 0 ? h2(+amt / q) : 0; }   // no rate kept on it (old records): the amount over the hours, as logic.ts
+  if ((inv.labourLines || []).length) inv.labourLines.forEach(function (l) { var q = h2(l.hours); lab(String(l.desc || 'Labour'), q, h2(+l.rate || rate) || per(l.amount, q), { ooh: !!l.ooh }); });
+  else if (+inv.labour) {
+    var H = h2(inv.hours), outH = h2(inv.outHours), up = h2(h2(inv.outRate) - rate);
+    lab(LD, H, rate || per(inv.labour, H), { main: true });
+    if (outH > 0 && up > 0) lab('Out of hours, ' + WS.money(inv.outRate) + ' an hour instead of ' + WS.money(rate) + ' (the difference)', outH, up, { ooh: true });
+  }
+  (inv.priceLines || []).forEach(function (l) { push({ desc: String(l.name), name: String(l.name), qty: q4(+l.qty || 1), unit: h2(+l.price || 0), kind: 'price', code: l.xeroCode || '', priceId: l.priceId || '' }); });
+  if (+inv.discount) push({ desc: 'Contract discount', name: 'Contract discount', qty: 1, unit: -h2(inv.discount), kind: 'discount' });
+  var mk = WS.rateFor ? +(WS.rateFor(inv.operatorId) || {}).markup || 0 : 0;
+  (inv.parts || []).forEach(function (p) {
+    push({ desc: 'Parts: ' + p.name + (p.partNo ? ' ' + p.partNo : ''), name: String(p.name), partNo: p.partNo || '', qty: q4(+p.qty || 1),
+      unit: h2(p.sell != null && p.sell !== '' ? +p.sell : (+p.cost || 0) * (1 + mk / 100)), kind: 'parts' });
+  });
+  return out;
+};
+/* net, VAT and total exactly as Xero makes them from those lines (VAT per line, then added up) */
+WS.invTotals = function (lines, vatPct) {
+  var v = vatPct != null ? vatPct : +((WS.state && WS.state.settings) || {}).vat || 0;
+  var pn = 0, pv = 0;
+  (lines || []).forEach(function (l) { pn += Math.round(l.amount * 100); pv += Math.round(WS.lineVat(l.amount, v) * 100); });
+  return { net: pn / 100, vat: pv / 100, total: (pn + pv) / 100 };
+};
+/* a job's figures with the VAT and total the Xero way, from the very lines its invoice will carry (O.createInvoice) */
+WS.quoteVat = function (job, q) {
+  if (!q) return q;
+  var shape = { operatorId: job && job.operatorId, rate: q.rate, hours: q.hours, labour: q.labour, outHours: q.outHours, outRate: q.outRate, discount: q.discount,
+    labourLines: q.billed ? q.labourLines : null, labourDesc: 'Workshop labour',
+    priceLines: q.billed ? q.priceLines : (job && job.priceLines) || [], parts: q.billed ? q.parts : ((job && job.parts) || []).concat(q.workParts || []) };
+  var t = WS.invTotals(WS.invLines(shape));
+  if (Math.round(t.net * 100) !== Math.round((+q.net || 0) * 100)) return q;   // never here (the lines are the figures); if so, as it was
+  return Object.assign({}, q, { vat: t.vat, total: t.total });
+};
 WS.money0 = function (n) {
   var v = Math.round(n || 0);
   return (v < 0 ? '-£' : '£') + Math.abs(v).toLocaleString('en-GB');
@@ -624,26 +678,26 @@ WS.quoteJob = function (job) {
   var hours = Math.round(WS.hoursBilled(job) * 100) / 100;   // with a finish early yes: at least the book time
   /* a fixed price from the price list covers the labour, unless the job card says to charge both */
   var fixedOnly = (job.priceLines || []).length && !job.chargeLabour;
-  var labour = fixedOnly ? 0 : Math.round(hours * rc.rate * 100) / 100;
+  var labour = fixedOnly ? 0 : WS.lineAmt(hours, WS.lineAmt(rc.rate, 1));   // hours x the rate to the penny, as Xero works the line (10 Dec)
   var partsNet = 0;
   // a part's own sell price when it has one (from stock, or changed on the job), otherwise cost plus the customer's markup
-  (job.parts || []).forEach(function (p) { var each = p.sell != null && p.sell !== '' && +p.sell > 0 ? +p.sell : Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100; partsNet += Math.round(each * p.qty * 100) / 100; });
+  (job.parts || []).forEach(function (p) { var each = p.sell != null && p.sell !== '' && +p.sell > 0 ? +p.sell : WS.lineAmt((+p.cost || 0) * (1 + rc.markup / 100), 1); partsNet += WS.lineAmt(+p.qty || 1, WS.lineAmt(each, 1)); });
   partsNet = Math.round(partsNet * 100) / 100;
   /* fixed price items from the price list (the customer's own price where they have one) */
   var fixedNet = 0;
-  (job.priceLines || []).forEach(function (l) { fixedNet += Math.round((+l.price || 0) * (+l.qty || 0) * 100) / 100; });
+  (job.priceLines || []).forEach(function (l) { fixedNet += WS.lineAmt(+l.qty || 1, WS.lineAmt(+l.price || 0, 1)); });
   fixedNet = Math.round(fixedNet * 100) / 100;
   var gross = Math.round((labour + partsNet + fixedNet) * 100) / 100;
-  var discount = Math.round(gross * rc.discount) / 100;
+  var discount = WS.lineAmt(gross, (+rc.discount || 0) / 100);
   var net = Math.round((gross - discount) * 100) / 100;
   var vat = Math.round(net * S.vat) / 100;
   var cost = Math.round(((job.parts || []).reduce(function (s, p) { return s + p.cost * p.qty; }, 0) + hours * 24) * 100) / 100;
-  return {
+  return WS.quoteVat(job, {
     hours: hours, rate: rc.rate, labour: labour, partsNet: partsNet, fixedNet: fixedNet, labourCovered: !!fixedOnly,
     discount: discount, discountPct: rc.discount, net: net, vat: vat,
     total: Math.round((net + vat) * 100) / 100, cost: cost,
     margin: net > 0 ? Math.round((net - cost) / net * 1000) / 10 : 0
-  };
+  });   // the VAT the Xero way, line by line (10 Dec)
 };
 WS.quoteTotals = function (q) {
   var S = WS.state.settings;

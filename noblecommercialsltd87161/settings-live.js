@@ -348,19 +348,20 @@
     if (q.billed) {
       var oh = Math.round(Math.min(h.out, q.hours || 0) * 100) / 100, up = Math.round((s.labourRateOut - q.rate) * 100) / 100;
       if (!(oh > 0) || !(up > 0)) return q;
-      var ex = Math.round(oh * up * 100) / 100, g2 = q.labour + ex + q.partsNet + (q.fixedNet || 0);
-      var d2 = Math.round(g2 * (q.discountPct || 0)) / 100, n2 = Math.round((g2 - d2) * 100) / 100, v2 = Math.round(n2 * s.vat) / 100;
+      var ex = WS.lineAmt(oh, up), g2 = Math.round((q.labour + ex + q.partsNet + (q.fixedNet || 0)) * 100) / 100;   // to the penny, as Xero works the line (10 Dec)
+      var d2 = WS.lineAmt(g2, (+q.discountPct || 0) / 100), n2 = Math.round((g2 - d2) * 100) / 100, v2 = Math.round(n2 * s.vat) / 100;
       return Object.assign({}, q, { oohDone: true, labour: Math.round((q.labour + ex) * 100) / 100, outHours: oh, outRate: s.labourRateOut,
         labourLines: (q.labourLines || []).concat([{ desc: 'Out of hours, ' + WS.money(s.labourRateOut) + ' an hour instead of ' + WS.money(q.rate) + ' (the difference)', hours: oh, rate: up, amount: ex, ooh: true }]),
         discount: d2, net: n2, vat: v2, total: Math.round((n2 + v2) * 100) / 100, margin: n2 > 0 ? Math.round((n2 - q.cost) / n2 * 1000) / 10 : 0 });
     }
-    var extra = Math.round(h.out * (s.labourRateOut - q.rate) * 100) / 100;
-    var gross = q.labour + extra + q.partsNet + (q.fixedNet || 0);
-    var discount = Math.round(gross * (q.discountPct || 0)) / 100, net = Math.round((gross - discount) * 100) / 100, vat = Math.round(net * s.vat) / 100;
-    return Object.assign({}, q, { labour: Math.round((q.labour + extra) * 100) / 100, outHours: Math.round(h.out * 100) / 100, outRate: s.labourRateOut,
+    /* 10 Dec: the out of hours on its own line in Xero and on the invoice, the hours (to 2 places) at the difference, to the penny */
+    var outH = Math.round(h.out * 100) / 100, extra = WS.lineAmt(outH, Math.round((s.labourRateOut - q.rate) * 100) / 100);
+    var gross = Math.round((q.labour + extra + q.partsNet + (q.fixedNet || 0)) * 100) / 100;
+    var discount = WS.lineAmt(gross, (+q.discountPct || 0) / 100), net = Math.round((gross - discount) * 100) / 100, vat = Math.round(net * s.vat) / 100;
+    return Object.assign({}, q, { labour: Math.round((q.labour + extra) * 100) / 100, outHours: outH, outRate: s.labourRateOut,
       oohDone: true, discount: discount, net: net, vat: vat, total: Math.round((net + vat) * 100) / 100, margin: net > 0 ? Math.round((net - q.cost) / net * 1000) / 10 : 0 });
   };
-  WS.quoteJob = function (job) { return WS.oohApply(job, quote0(job)); };
+  WS.quoteJob = function (job) { var q = WS.oohApply(job, quote0(job)); return WS.quoteVat ? WS.quoteVat(job, q) : q; };   // VAT line by line, as Xero (10 Dec)
 
   /* ---------------------------------------------------------------- pay rules */
   /* what the bank holiday rate is set to now, in words, under its box (5 Dec: George's says 1.5, the call said time and a

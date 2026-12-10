@@ -329,8 +329,8 @@
     if (!q || !job || !(job.work || []).length || !WS.partLines) return q;
     var wp = WS.partLines(job).filter(function (p) { return /^work:/.test(p.key); }).map(function (p) { var c = p.cost === '' ? 0 : +p.cost; return { name: p.name, partNo: p.partNo || '', qty: p.qty, cost: c, noCost: p.cost === '', sell: p.sell === '' ? 0 : +p.sell, unpriced: p.sell === '', fromWork: true }; });
     if (!wp.length) return q;
-    var add = r2(wp.reduce(function (s, p) { return s + r2(p.sell * p.qty); }, 0)), S = WS.state.settings;
-    var gross = r2((q.net || 0) + (q.discount || 0) + add), discount = Math.round(gross * (q.discountPct || 0)) / 100, net = r2(gross - discount), vat = Math.round(net * S.vat) / 100;
+    var add = r2(wp.reduce(function (s, p) { return s + WS.lineAmt(+p.qty || 1, r2(p.sell)); }, 0)), S = WS.state.settings;
+    var gross = r2((q.net || 0) + (q.discount || 0) + add), discount = WS.lineAmt(gross, (+q.discountPct || 0) / 100), net = r2(gross - discount), vat = Math.round(net * S.vat) / 100;
     var cost = r2((q.cost || 0) + wp.reduce(function (s, p) { return s + p.cost * p.qty; }, 0));
     return Object.assign({}, q, { workParts: wp, partsNet: r2((q.partsNet || 0) + add), discount: discount, net: net, vat: vat, total: r2(net + vat), cost: cost, margin: net > 0 ? Math.round((net - cost) / net * 1000) / 10 : 0 });
   }
@@ -338,20 +338,23 @@
     var b = job && job.billing;
     if (!b) return withWorkParts(job, q0.apply(this, arguments));
     var S = WS.state.settings, rc = WS.rateFor(job.operatorId);
-    var labourLines = (b.labour || []).map(function (l) { return { desc: l.desc, hours: r2(l.hours), rate: r2(l.rate), amount: r2(l.hours * l.rate) }; });
+    var labourLines = (b.labour || []).map(function (l) { return { desc: l.desc, hours: r2(l.hours), rate: r2(l.rate), amount: WS.lineAmt(r2(l.hours), r2(l.rate)) }; });   // to the penny, as Xero (10 Dec)
     var labour = r2(labourLines.reduce(function (s, l) { return s + l.amount; }, 0)), hours = r2(labourLines.reduce(function (s, l) { return s + l.hours; }, 0));
     var priceLines = (b.services || []).map(function (x) { var l = { priceId: x.priceId, name: x.name, qty: +x.qty || 1, price: r2(x.price) }; var c = WS.xeroCodeFor ? WS.xeroCodeFor(l) : ''; if (c) l.xeroCode = c; return l; });
     (b.notes || []).forEach(function (n) { if (n && oneLine(n.desc)) priceLines.push({ name: oneLine(n.desc), qty: 1, price: 0, note: true }); });   // sheet work with no time: at 0, under the inspection
     if (+b.sundries > 0) priceLines.push({ name: 'Sundries', qty: 1, price: r2(b.sundries), sundries: true });
-    var fixedNet = r2(priceLines.reduce(function (s, l) { return s + r2(l.price * l.qty); }, 0));
+    var fixedNet = r2(priceLines.reduce(function (s, l) { return s + WS.lineAmt(l.qty, l.price); }, 0));
     var parts = (b.parts || []).map(function (p) { return { name: p.name, partNo: p.partNo || '', qty: +p.qty || 1, cost: p.cost === '' || p.cost == null ? 0 : r2(p.cost), noCost: p.cost === '' || p.cost == null, sell: r2(p.sell) }; });
-    var partsNet = r2(parts.reduce(function (s, p) { return s + r2(p.sell * p.qty); }, 0));
-    var gross = r2(labour + fixedNet + partsNet), discount = Math.round(gross * (rc.discount || 0)) / 100, net = r2(gross - discount), vat = Math.round(net * S.vat) / 100;
+    var partsNet = r2(parts.reduce(function (s, p) { return s + WS.lineAmt(p.qty, p.sell); }, 0));
+    var gross = r2(labour + fixedNet + partsNet), discount = WS.lineAmt(gross, (+rc.discount || 0) / 100), net = r2(gross - discount), vat = Math.round(net * S.vat) / 100;
     var cost = r2(parts.reduce(function (s, p) { return s + p.cost * p.qty; }, 0));
     var bq = { billed: true, hours: hours, rate: rc.rate, labour: labour, labourLines: labourLines, partsNet: partsNet, parts: parts, fixedNet: fixedNet, priceLines: priceLines,
       labourCovered: false, discount: discount, discountPct: rc.discount || 0, net: net, vat: vat, total: r2(net + vat), cost: cost, margin: net > 0 ? Math.round((net - cost) / net * 1000) / 10 : 0 };
     return WS.oohApply ? WS.oohApply(job, bq) : bq;   // the out of hours rate, as on an invoice not passed at QC (audit C17)
   };
+  /* the VAT and total the Xero way, line by line, from the lines the invoice will carry (10 Dec) */
+  var qLines = WS.quoteJob;
+  WS.quoteJob = function (job) { var q = qLines.apply(this, arguments); return WS.quoteVat ? WS.quoteVat(job, q) : q; };
 
   /* how a price list unit is counted (audit C15, review 4 Dec): hours in quarters; litres, miles, metres and kilos in any
      amount above 0; each, per axle and anything else in whole numbers (0.25 of a per axle brake test is refused) */
@@ -431,7 +434,7 @@
     var rc = WS.rateFor(j.operatorId), out = { services: [], labour: [], parts: [], sundries: 0, bad: '', zero: [], notes: [] };
     document.querySelectorAll('#bqSvc tr[data-svc]').forEach(function (tr) {
       var on = tr.querySelector('.bqOn').checked, qty = parseFloat(tr.querySelector('.bqQty').value), price = parseFloat(tr.querySelector('.bqPrice').value), p = WS.priceItem(tr.dataset.svc);
-      var amt = on && qty > 0 && price >= 0 ? r2(qty * price) : 0; tr.querySelector('.bqAmt').textContent = on ? WS.money(amt) : '-';
+      var amt = on && qty > 0 && price >= 0 ? WS.lineAmt(qty, r2(price)) : 0; tr.querySelector('.bqAmt').textContent = on ? WS.money(amt) : '-';
       if (!on) return;
       if (!(qty > 0) || !(price >= 0) || isNaN(price)) { out.bad = out.bad || 'Check the quantity and price on ' + p.name + '.'; return; }
       if (WS.unitQty(p.unit).whole && Math.round(qty) !== qty) { out.bad = out.bad || p.name + ' is counted in whole ' + (/axle/i.test(p.unit || '') ? 'axles' : 'numbers') + ', not ' + qty + '.'; return; }   // audit C15: 0.25 of a per axle brake test
@@ -439,7 +442,7 @@
     });
     document.querySelectorAll('#bqLab tr[data-lab]').forEach(function (tr) {
       var on = tr.querySelector('.bqOn').checked, h = parseFloat(tr.querySelector('.bqHrs').value) || 0, d = tr.querySelector('.bqDesc').value.trim();
-      tr.querySelector('.bqAmt').textContent = on && h > 0 ? WS.money(r2(h * rc.rate)) : '-';
+      tr.querySelector('.bqAmt').textContent = on && h > 0 ? WS.money(WS.lineAmt(r2(h), r2(rc.rate))) : '-';
       if (on && !(h > 0) && tr.dataset.keep === '1') { tr.querySelector('.bqAmt').textContent = WS.money(0) + ', listed'; tr.querySelector('.bqHrs').classList.remove('brlow'); out.notes.push({ desc: d || 'Inspection sheet item' }); return; }
       tr.querySelector('.bqHrs').classList.toggle('brlow', on && !(h > 0));
       if (on && !(h > 0)) out.zero.push(d || 'Defect work');
@@ -450,7 +453,7 @@
     document.querySelectorAll('#bqParts tr[data-part]').forEach(function (tr) {
       var on = tr.querySelector('.bqOn').checked, nm = tr.querySelector('label').textContent.trim(), qty = parseFloat(tr.querySelector('.bqQty').value);
       var cRaw = tr.querySelector('.bqCost').value.trim(), sRaw = tr.querySelector('.bqSell').value.trim(), sell = parseFloat(sRaw), cost = cRaw === '' ? '' : parseFloat(cRaw);
-      tr.querySelector('.bqAmt').textContent = on && qty > 0 && sell >= 0 ? WS.money(r2(qty * sell)) : '-';
+      tr.querySelector('.bqAmt').textContent = on && qty > 0 && sell >= 0 ? WS.money(WS.lineAmt(qty, r2(sell))) : '-';
       tr.querySelector('.bqSell').classList.toggle('brlow', on && sRaw === '');
       if (!on) return;
       if (sRaw === '' || isNaN(sell) || sell < 0) { out.bad = out.bad || 'Put a sell price on ' + nm + ' (0 if there is no charge).'; return; }
