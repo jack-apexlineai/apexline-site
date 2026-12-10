@@ -1,0 +1,73 @@
+/* Customer portal: Inspection reports. The list, and one report full screen on a phone, printed or saved as a PDF.
+   The report itself is drawn by portal-sheet.js with the office report's own classes (rh, isec, iitem, rs). */
+.psfilt{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.psfilt .in{flex:1;min-width:0;text-transform:uppercase}
+.psfilt .in::placeholder{text-transform:none}
+.psrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto 14px;grid-template-areas:"reg m pills go";align-items:center;column-gap:10px;row-gap:6px;padding:11px 0;border:0;border-top:1px solid var(--line);cursor:pointer;width:100%;background:none;color:inherit;text-align:left;font:inherit}
+.psrow:first-of-type{border-top:0}
+.psrow .reg{grid-area:reg;justify-self:start}
+.psrow .m{grid-area:m;min-width:0}
+.psrow .m b{display:block;font-size:14.5px}
+.psrow .m div{font-size:12.5px;color:var(--muted)}
+.psrow .pills{grid-area:pills;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+.psrow .pill{white-space:nowrap}
+.psrow .go{grid-area:go;color:var(--muted);font-size:18px}
+@media(max-width:600px){.psrow{grid-template-columns:auto minmax(0,1fr) 14px;grid-template-areas:"reg pills go" "m m go"}}
+.psempty{padding:6px 0}
+
+/* one report, over the whole page */
+.psv{position:fixed;inset:0;z-index:80;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch}
+.psv-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+.psv-bar .t{flex:1;min-width:0;font-weight:700;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.psv-body{max-width:860px;margin:0 auto;padding:14px 14px 60px}
+body.psv-open{overflow:hidden}
+
+/* the report (office look) */
+.psheet{font-size:14px;overflow-wrap:anywhere}
+.psheet .rh{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px;background:var(--card)}
+.psheet .rh-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:10px}
+.psheet .rh-t{font-size:17px;font-weight:800}
+.psheet .rh-no{font-weight:800;font-size:15px;white-space:nowrap}
+.psheet .rh-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}
+@media(max-width:560px){.psheet .rh-g{grid-template-columns:repeat(2,minmax(0,1fr))}.psheet .rh-c.rh-w{grid-column:span 2}}
+.psheet .psbig{margin-bottom:14px;font-size:14px}
+.psheet .psbrake{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.psheet .psbrake > div{background:var(--soft,var(--th));border-radius:11px;padding:10px 12px}
+.psheet .psbn{font-size:18px}
+@media(max-width:520px){.psheet .psbrake{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.psheet .psbp{margin-bottom:14px}
+.psheet .psbpi{display:block;max-width:100%;max-height:420px;border:1px solid var(--line);border-radius:10px;margin-top:6px}
+.psheet .symkey{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px}
+.psheet .symkey span{display:inline-flex;align-items:center;gap:6px}
+.psheet .isec .sh{cursor:default}
+.psheet .psph{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;align-items:center}
+.psheet .psrp{width:200px;max-width:100%;height:150px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.psheet .psadv{background:var(--warn-l);border-color:var(--warn)}
+.psheet .psq{display:inline-block;padding:4px 0}
+.psheet .psh3{margin:16px 0 8px;font-size:15px}
+.psheet .tablewrap{overflow-x:auto}
+.psheet .tbl{font-size:13px}
+.psheet .tbl th,.psheet .tbl td{padding:8px 10px}
+.psheet .rs-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.psheet .rs-box{border:1px solid var(--line);border-radius:12px;padding:10px 12px;break-inside:avoid;background:var(--card)}
+.psheet .rs-sig{display:block;height:56px;max-width:100%;object-fit:contain;margin:6px 0;background:#fff;border-radius:6px}
+.psheet .rs-typed{font-family:'Brush Script MT','Segoe Script',cursive;font-size:26px;line-height:56px;color:#1a2b4c;padding:0 8px}
+.psheet .rs-none{line-height:56px;color:var(--muted);font-style:italic;background:none}
+.psheet .ax-v{display:inline-block;min-width:34px;text-align:center;border:1px solid var(--line);border-radius:6px;padding:2px 6px;font-variant-numeric:tabular-nums}
+.psheet .ax-v.bad{border-color:var(--bad);background:var(--bad-l);color:var(--bad);font-weight:700}
+.psheet .ax-v.warn{border-color:var(--warn);background:var(--warn-l);font-weight:700}
+.psheet .mot-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.psheet .mot-tabs .btn.on{outline:2px solid var(--brand);outline-offset:1px}
+.psheet .psfoot{text-align:center;margin-top:18px}
+
+@media print{
+  body.psv-open > :not(.psv){display:none !important}
+  body.psv-open{overflow:visible;background:#fff}
+  .psv{position:static !important;overflow:visible !important;background:#fff !important}
+  .psv-bar,.psheet .mot-tabs{display:none !important}
+  .psv-body{max-width:none;padding:0}
+  .psheet .rh-g{grid-template-columns:repeat(3,1fr)}
+  .psheet .isec,.psheet .rs-box,.psheet .iitem{break-inside:avoid}
+  .psheet .psbrake{grid-template-columns:repeat(4,1fr)}
+  .psheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

@@ -98,7 +98,7 @@
       });
     };
   }
-  function signOut() { sb.auth.signOut().then(function () { D = null; loginView(); }); }
+  function signOut() { sb.auth.signOut().then(function () { D = null; RS = { list: null, docs: [], at: 0, q: '', err: '', busy: false }; closeSheet(); loginView(); }); }
 
   /* ---------------- data ---------------- */
   function load(quiet) {
@@ -124,16 +124,16 @@
   function unpaid() { return (D.invoices || []).filter(function (i) { return !i.paid; }); }
   function render() {
     var w = D.workshop || {}, wa = waiting().length;
-    var T = [['lorries', 'My lorries', ''], ['jobs', 'Jobs', openJobs().length || ''], ['extra', 'Extra work', wa || ''], ['book', 'Book in', ''], ['report', 'Report a problem', ''], ['owe', 'What we owe', unpaid().length || '']];
+    var T = [['lorries', 'My lorries', ''], ['reports', 'Inspection reports', ''], ['jobs', 'Jobs', openJobs().length || ''], ['extra', 'Extra work', wa || ''], ['book', 'Book in', ''], ['report', 'Report a problem', ''], ['owe', 'What we owe', unpaid().length || '']];
     V.innerHTML = '<div class="ph">' + logo(w) + '<div class="t"><b>' + esc(D.firm.name) + '</b><span>' + esc(D.me.name || D.me.username) + ' · ' + esc(w.name || '') + '</span></div>' +
       '<button class="btn alt sm" id="so">Sign out</button></div>' +
       (wa ? '<div class="pnote"><b>' + wa + ' job' + (wa > 1 ? 's are' : ' is') + ' waiting on your OK.</b> Nothing extra is done until you answer. <button class="lnk" data-t="extra">See it</button></div>' : '') +
       '<div class="ptabs" role="tablist">' + T.map(function (t) { return '<button role="tab" data-t="' + t[0] + '"' + (tab === t[0] ? ' class="on" aria-selected="true"' : '') + '>' + t[1] + (t[2] !== '' ? '<span class="n">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div>' +
-      '<div id="pb">' + ({ lorries: lorriesHtml, jobs: jobsHtml, extra: extraHtml, book: bookHtml, report: reportHtml, owe: oweHtml })[tab]() + '</div>' +
+      '<div id="pb">' + ({ lorries: lorriesHtml, reports: reportsHtml, jobs: jobsHtml, extra: extraHtml, book: bookHtml, report: reportHtml, owe: oweHtml })[tab]() + '</div>' +
       '<div class="pfoot">' + esc(w.name || '') + (w.phone ? ' · ' + esc(w.phone) : '') + (w.email ? ' · ' + esc(w.email) : '') + '</div>';
     $('so').onclick = signOut;
     document.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { tab = b.dataset.t; render(); window.scrollTo(0, 0); }; });
-    ({ lorries: function () { }, jobs: function () { }, extra: wireExtra, book: wireBook, report: wireReport, owe: function () { } })[tab]();
+    ({ lorries: function () { }, reports: wireReports, jobs: function () { }, extra: wireExtra, book: wireBook, report: wireReport, owe: function () { } })[tab]();
     document.querySelectorAll('.pthumbs img').forEach(function (im) { im.onclick = function () { var z = document.createElement('div'); z.className = 'pzoom'; z.innerHTML = '<img src="' + im.src + '" alt="">'; z.onclick = function () { z.remove(); }; document.body.appendChild(z); }; });
   }
   function dueChip(v, k) {
@@ -162,6 +162,118 @@
       return '<div class="prow"><span class="reg">' + esc(v.reg || '') + '</span><div class="m"><b>' + esc(j.tfType || j.type) + '</b><div>' + esc(dateUK(j.date)) + ' · ' + esc(j.no || '') + (j.orderNo ? ' · order ' + esc(j.orderNo) : '') + '</div></div><span class="pill ' + s[1] + '">' + esc(s[0]) + '</span></div>';
     }).join('') + '</div>';
   }
+  /* ---------------- inspection reports (10 Dec: "Inspection reports is the main one customer will be after", George) ----------------
+     Every signed sheet on the firm's own lorries, MOT step sheets too, and the brake test printouts the office has scanned in,
+     newest first, found by registration. Each opens full screen and prints or saves as a PDF. Only ever this firm's: the server
+     (portal_sheets, portal_sheet and the file store rule) checks the job and the lorry are theirs. */
+  var RS = { list: null, docs: [], at: 0, q: '', err: '', busy: false };
+  function regKey(s) { return String(s || '').replace(/\s+/g, '').toUpperCase(); }
+  function loadReports(force) {
+    if (RS.busy || (!force && RS.list && Date.now() - RS.at < 60000)) return;
+    RS.busy = true;
+    sb.rpc('portal_sheets').then(function (r) {
+      RS.busy = false;
+      var d = r.data;
+      if (!d || !d.ok) { if (d && d.code === 'set_pin') { pinView(); return; } RS.err = (d && d.reason) || 'Could not load your reports. Try again in a minute.'; if (!RS.list) RS.list = []; }
+      else { RS.list = d.sheets || []; RS.docs = d.docs || []; RS.at = Date.now(); RS.err = ''; }
+      if (tab === 'reports' && $('psl')) { $('psl').innerHTML = reportRows(); wireRows(); }
+    }, function () { RS.busy = false; RS.err = 'No signal. Try again when you have signal.'; if (!RS.list) RS.list = []; if (tab === 'reports' && $('psl')) $('psl').innerHTML = reportRows(); });
+  }
+  function reportRows() {
+    if (!RS.list) return '<div class="muted psempty">Loading your reports...</div>';
+    var q = regKey(RS.q);
+    var rows = RS.list.map(function (s) { return { k: 's', d: s.date || '', at: s.lockedAt || '', s: s }; })
+      .concat(RS.docs.map(function (x) { return { k: 'd', d: x.date || '', at: '', s: x }; }))
+      .filter(function (r) { return !q || regKey(r.s.reg).indexOf(q) >= 0; })
+      .sort(function (a, b) { return b.d.localeCompare(a.d) || b.at.localeCompare(a.at) || ((b.s.step || 0) - (a.s.step || 0)); });
+    if (!rows.length) return (RS.err ? '<div class="pl-err">' + esc(RS.err) + '</div>' : '') + '<div class="muted psempty">' + (q ? 'No reports for a lorry with ' + esc(RS.q.trim().toUpperCase()) + ' in the registration.'
+      : 'No signed inspection reports yet. Reports signed off from 1 December 2026 show here. For anything older, ask the workshop.') + '</div>';
+    return (RS.err ? '<div class="pl-err">' + esc(RS.err) + '</div>' : '') + '<div class="muted sm" style="margin-bottom:4px">' + rows.length + ' report' + (rows.length > 1 ? 's' : '') + ', newest first</div>' + rows.map(function (r) {
+      var s = r.s;
+      if (r.k === 'd') return '<button type="button" class="psrow" data-psdoc="' + esc(s.path) + '"><span class="reg">' + esc(s.reg || '') + '</span><div class="m"><b>' + esc(s.kind) + '</b><div>' + esc(dateUK(s.date)) + ' · PDF from the workshop</div></div>' +
+        '<div class="pills"><span class="pill">PDF</span></div><span class="go" aria-hidden="true">›</span></button>';
+      var pills = (s.notRoadworthy ? '<span class="pill bad">Not roadworthy</span>' : s.defects ? '<span class="pill warn">' + s.defects + ' defect' + (s.defects > 1 ? 's' : '') + '</span>' : '<span class="pill ok">No defects</span>') +
+        (s.advisories ? '<span class="pill">' + s.advisories + ' advisor' + (s.advisories > 1 ? 'ies' : 'y') + '</span>' : '');
+      return '<button type="button" class="psrow" data-psjob="' + esc(s.jobId) + '" data-pskey="' + esc(s.key) + '"><span class="reg">' + esc(s.reg || '') + '</span><div class="m"><b>' + esc(s.form) + (s.step ? ', MOT step ' + esc(s.step) + ' of 3' : '') + '</b>' +
+        '<div>' + esc(dateUK(s.date)) + ' · ' + esc(s.no || '') + (s.inspector ? ' · ' + esc(s.inspector) : '') + '</div></div><div class="pills">' + pills + '</div><span class="go" aria-hidden="true">›</span></button>';
+    }).join('');
+  }
+  function reportsHtml() {
+    loadReports(false);
+    return '<div class="card"><div class="ch"><h2>Inspection reports</h2></div>' +
+      '<div class="hint" style="margin-bottom:10px">Every inspection the workshop has signed off on your lorries, with brake test printouts. Open one to read it, print it or save it as a PDF for the DVSA.</div>' +
+      '<div class="psfilt"><input class="in" id="psq" type="search" inputmode="search" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Type a registration" aria-label="Find a lorry by registration" list="psregs" value="' + esc(RS.q) + '">' +
+      (RS.q ? '<button type="button" class="btn alt sm" id="psqx">Clear</button>' : '') + '</div>' +
+      '<datalist id="psregs">' + (D.vehicles || []).map(function (v) { return '<option value="' + esc(v.reg || '') + '">'; }).join('') + '</datalist>' +
+      '<div id="psl">' + reportRows() + '</div></div>';
+  }
+  function wireRows() {
+    document.querySelectorAll('[data-psjob]').forEach(function (b) { b.onclick = function () { openSheet(b.dataset.psjob, +b.dataset.pskey || 0); }; });
+    document.querySelectorAll('[data-psdoc]').forEach(function (b) { b.onclick = function () { openDoc(b.dataset.psdoc, b); }; });
+  }
+  function wireReports() {
+    var q = $('psq');
+    q.oninput = function () { RS.q = q.value; $('psl').innerHTML = reportRows(); wireRows(); var x = $('psqx'); if (!!RS.q !== !!x) { render(); var n = $('psq'); n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch (e) { } } };
+    if ($('psqx')) $('psqx').onclick = function () { RS.q = ''; render(); };
+    wireRows();
+  }
+  function fileUrl(path) {
+    return sb.storage.from('job-docs').createSignedUrl(path, 300).then(function (r) { return (r && r.data && (r.data.signedUrl || r.data.signedURL)) || ''; }, function () { return ''; });
+  }
+  function openDoc(path, b) {
+    var w = null; try { w = window.open('', '_blank'); } catch (e) { }   // opened now, inside the tap, so a phone does not block it
+    b.disabled = true;
+    fileUrl(path).then(function (u) {
+      b.disabled = false;
+      if (!u) { if (w) w.close(); toast('That printout could not be opened. Ask the workshop for a copy.', 'bad'); return; }
+      if (w) w.location.href = u; else location.href = u;
+    });
+  }
+  var sv = null;   // the report open now
+  function closeSheet(fromBack) {
+    var m = $('psv'); if (m) m.remove();
+    document.body.classList.remove('psv-open');
+    if (sv && sv.pushed && !fromBack) { sv.pushed = false; try { history.back(); } catch (e) { } }
+    sv = null;
+  }
+  window.addEventListener('popstate', function () { if (sv) { sv.pushed = false; closeSheet(true); } });
+  function openSheet(jobId, key) {
+    var m = $('psv');
+    if (!m) {
+      m = document.createElement('div'); m.className = 'psv'; m.id = 'psv'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Inspection report');
+      document.body.appendChild(m); document.body.classList.add('psv-open');
+      sv = { pushed: false };
+      try { history.pushState({ psv: 1 }, ''); sv.pushed = true; } catch (e) { }
+    }
+    m.innerHTML = '<div class="psv-bar"><button type="button" class="btn alt sm" id="psvx">Back</button><div class="t">Inspection report</div></div><div class="psv-body"><div class="muted">Opening the report...</div></div>';
+    $('psvx').onclick = function () { closeSheet(); };
+    sb.rpc('portal_sheet', { p_job: jobId, p_key: key }).then(function (r) {
+      var d = r.data;
+      if (!$('psv')) return;
+      if (!d || !d.ok) { m.querySelector('.psv-body').innerHTML = '<div class="pl-err">' + esc((d && d.reason) || 'That report could not be opened. Try again in a minute.') + '</div>'; return; }
+      d.steps = (RS.list || []).filter(function (s) { return s.jobId === jobId && s.step; }).map(function (s) { return { key: +s.key, n: +s.step }; });
+      if (d.steps.length < 2) d.steps = [];
+      var title = PortalSheet.fileName(d);
+      m.innerHTML = '<div class="psv-bar"><button type="button" class="btn alt sm" id="psvx">Back</button><div class="t">' + esc((d.inspection.formName || 'Safety inspection') + ' · ' + (d.vehicle.reg || '')) + '</div>' +
+        '<button type="button" class="btn sm" id="psvp">Print or save PDF</button></div><div class="psv-body">' + PortalSheet.html(d) + '</div>';
+      $('psvx').onclick = function () { closeSheet(); };
+      PortalSheet.fill(m, fileUrl);
+      m.querySelector('.psheet').onclick = function (e) {   // tap a photo to see it big, as on the office
+        var im = e.target.closest && e.target.closest('img.thumb, img.psrp, img.psbpi');
+        if (!im || !im.getAttribute('src')) return;
+        var z = document.createElement('div'); z.className = 'pzoom'; z.setAttribute('role', 'button'); z.setAttribute('aria-label', 'Close the photo');
+        z.innerHTML = '<img src="' + esc(im.getAttribute('src')) + '" alt="' + esc(im.alt || '') + '">'; z.onclick = function () { z.remove(); }; document.body.appendChild(z);
+      };
+      m.querySelectorAll('[data-pskey]').forEach(function (b) { b.onclick = function () { openSheet(jobId, +b.dataset.pskey); }; });
+      m.scrollTop = 0;
+      $('psvp').onclick = function () {
+        var t0 = document.title, off = function () { document.title = t0; window.removeEventListener('afterprint', off); };
+        document.title = title; window.addEventListener('afterprint', off);
+        PortalSheet.whenLoaded(m, function () { window.print(); setTimeout(off, 1500); });
+      };
+    }, function () { if ($('psv')) m.querySelector('.psv-body').innerHTML = '<div class="pl-err">No signal. Try again when you have signal.</div>'; });
+  }
+
   /* ---------------- extra work ---------------- */
   function extraHtml() {
     var list = D.approvals || [];
