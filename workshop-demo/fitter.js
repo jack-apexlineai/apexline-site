@@ -1017,7 +1017,9 @@
     }
   }
   /* booked defects not done and with nothing written on what was done (10 Dec: Job done ticked one with no write up) */
-  function needWriteUp(j) { return (j.tasks || []).filter(function (t) { return t && t.bd && !t.done && !String(t.fix || '').trim(); }); }
+  function needWriteUp(j) { return (j.tasks || []).filter(function (t) { return t && t.bd && !t.done && !String(t.fix || '').trim() && !(t.sd && openOnSheet(j, t)); }); }
+  /* a defect found on the sheet and left not rectified (the vehicle off the road, the sheet locks NOT roadworthy): nothing was done, so nothing to write */
+  function openOnSheet(j, t) { var si = sheetItem(j, t); return !si || !(si.rectBy && si.rectAt); }
   /* asks what was done on each, a box each with the mic, as the defect's own OK button does; nothing is ticked without it.
      Saved: each one done (defectDone), then go() carries on (Job done, the sign off, the tick) */
   function askWriteUps(j, list, go) {
@@ -2769,9 +2771,9 @@
       var gl = lockGaps(j);
       if ($('sGaps')) $('sGaps').innerHTML = gl.length > 1 ? '<div class="flagbox" style="margin-top:14px"><b>Still to do before it locks:</b><ul style="margin:6px 0 0 18px;padding:0">' +
         gl.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ul></div>' : '';
-      var nwL = lockSendsQc(j) && !lockGaps(j).length ? needWriteUp(j) : [];
-      if (nwL.length) { askWriteUps(j, nwL, function () { if ($('sLock')) $('sLock').click(); }); return; }
-      var err = lockSheet(j);
+      var again = wuAgain; wuAgain = false;
+      var err = lockSheet(j, false, again);
+      if (err && err.ask) { askWriteUps(j, err.ask, function () { wuAgain = true; if ($('sLock')) $('sLock').click(); }); return; }   // the sheet's own questions first, then what was done on each booked defect
       if (err) return WS.toast(err, 'bad');
       declOther = false;
       view = WS.isMotJob && WS.isMotJob(j) && !j.inspection ? 'job' : 'jobs';
@@ -2898,7 +2900,8 @@
     if (open.length && !vv.vor) g.push('Not rectified: ' + open.join(', ') + '. Put who fixed it and when, or report the vehicle Off the road first (it cannot be declared roadworthy with a defect left).');
     return g;
   }
-  function lockSheet(j, asked) {
+  var wuAgain = false;   // the sign off clicked again after the write ups: the red readings were already answered
+  function lockSheet(j, asked, again) {
     var i = j.inspection;
     var gaps = lockGaps(j);
     if (gaps.length) return gaps.length === 1 ? gaps[0] : 'Still to do (' + gaps.length + '): ' + gaps.join(' ');
@@ -2920,8 +2923,10 @@
     }
     // readings below the legal limit, and booked defects not ticked, are asked about before it is signed roadworthy
     var reds = redReadings(i), ti = treadItem(i);
-    if (reds.length && !confirm((ti && ti.state === 'N/A' && reds.some(function (r) { return /tyre/.test(r); }) ? 'Tread depth is marked N/A, but a tyre reads below 1mm.\n' : '') +
+    if (reds.length && !again && !confirm((ti && ti.state === 'N/A' && reds.some(function (r) { return /tyre/.test(r); }) ? 'Tread depth is marked N/A, but a tyre reads below 1mm.\n' : '') +
       'Below the limit (red on the sheet):\n' + reds.map(function (r) { return '- ' + r; }).join('\n') + '\n\nSign it off anyway?')) return 'Not signed off: check the red readings first.';
+    var nwA = !asked && lockSendsQc(j) ? needWriteUp(j) : [];
+    if (nwA.length) return { ask: nwA };   // a booked defect is never ticked without what was done
     var openD = (j.tasks || []).filter(function (t) { return t.bd && !t.sd && !t.done; });
     if (openD.length && !confirm(openD.length + ' booked defect' + (openD.length > 1 ? 's are' : ' is') + ' not ticked:\n' + openD.map(function (t) { return '- ' + t.text; }).join('\n') + '\n\nAll fixed? They get ticked when it locks.')) return 'Not signed off: tick the defects you have fixed first.';
     // a defect left open on a vehicle reported off the road: signed and locked as NOT roadworthy, never declared roadworthy
