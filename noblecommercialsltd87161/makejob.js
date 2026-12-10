@@ -256,7 +256,7 @@
         '<label class="f"><span class="lb">Vehicle</span><select class="in" id="mjVeh"></select></label></div>' +
       '<div id="mjNear"></div>' +
       '<label class="f"><span class="lb">Job type</span><select class="in" id="mjType">' + T.map(function (t) { return '<option' + (t === defType ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
-      '<label class="f"><span class="lb">Write up (from ' + esc(f.name.split(' ')[0]) + '\'s note; goes on the invoice)</span><textarea class="in" id="mjNote" rows="3" maxlength="1500">' + esc(p.note || '') + '</textarea></label>',
+      '<label class="f"><span class="lb">Write up (from ' + esc(f.name.split(' ')[0]) + '\'s note; goes on the invoice)</span><textarea class="in" id="mjNote" rows="3" maxlength="4000">' + esc(p.note || '') + '</textarea></label>',
       'Make the job', function () { return save(); }, 'mj-modal',
       back ? '<button class="btn alt" id="mjBack" style="margin-right:auto">Back</button>' : '');
     var looked = null;   // the DVLA answer for a reg not on any fleet, so a new vehicle gets its make and model

@@ -382,14 +382,14 @@
       '<select class="in" id="xPart"><option value="">None</option>' +
       WS.state.stock.map(function (s) { return '<option value="' + s.id + '">' + esc(s.name + ' · ' + WS.money(s.cost)) + '</option>'; }).join('') +
       '</select></label>' +
-      '<label class="f"><span class="lb">How many</span><input class="in" id="xQty" type="number" min="1" value="1"></label>' +
+      '<label class="f"><span class="lb">How many</span><input class="in" id="xQty" type="number" step="any" min="0" value="1"></label>' +
       '<div id="xTot" class="money"></div>',
       'Send it for authorisation', function () {
         var title = $('xTitle').value.trim();
         if (!title) { WS.toast('Say what you have found.', 'bad'); return; }
         var parts = [];
         var sp = WS.stockItem($('xPart').value);
-        if (sp) parts.push({ name: sp.name, qty: parseInt($('xQty').value, 10) || 1, cost: sp.cost });
+        if (sp) parts.push({ name: sp.name, qty: (parseFloat($('xQty').value) > 0 ? parseFloat($('xQty').value) : 1), cost: sp.cost });
         var a = {
           id: WS.uid('a'), jobId: j.id, operatorId: j.operatorId, vehicleId: j.vehicleId,
           raisedBy: who, raisedAt: WS.nowStamp(),
@@ -418,7 +418,7 @@
     function recalc() {
       var sp = WS.stockItem($('xPart').value);
       var hours = parseFloat($('xHours').value) || 0;
-      var qty = parseInt($('xQty').value, 10) || 1;
+      var qty = (parseFloat($('xQty').value) > 0 ? parseFloat($('xQty').value) : 1);
       var labour = hours * rc.rate;
       var parts = sp ? sp.cost * qty * (1 + rc.markup / 100) : 0;
       var net = labour + parts, vat = net * WS.state.settings.vat / 100;

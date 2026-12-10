@@ -31,7 +31,7 @@
       $('xDirect').onclick = function () {
         var title = $('xTitle').value.trim();
         if (!title) { WS.toast('Say what the work is, like: change the nearside rear tyre.', 'bad'); $('xTitle').focus(); return; }
-        var sp = WS.stockItem && WS.stockItem($('xPart').value), qty = parseInt($('xQty').value, 10) || 1;
+        var sp = WS.stockItem && WS.stockItem($('xPart').value), qty = (parseFloat($('xQty').value) > 0 ? parseFloat($('xQty').value) : 1);
         WS.addWorkDirect(j, title, $('xDetail').value, $('xHours').value, sp, qty);
         WS.save();
         var f = WS.fitter(j.fitterId), v = WS.vehicle(j.vehicleId);

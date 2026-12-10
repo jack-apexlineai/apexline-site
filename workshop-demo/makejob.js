@@ -171,8 +171,14 @@
       g.forEach(function (j) {
         if (j === keep) return;
         if (invoiced(j)) {
-          var key = 'noble:dupNo:' + k;
-          try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { }
+          var key = 'ws:dupNo:' + k;
+          try {
+            if (localStorage.getItem(key)) return;
+            /* the key had another prefix before 10 Dec: read once, so a browser that already reported this number stays quiet */
+            var old = Object.keys(localStorage).filter(function (x) { return x !== key && x.slice(-(':dupNo:' + k).length) === ':dupNo:' + k; })[0];
+            localStorage.setItem(key, '1');
+            if (old) { localStorage.removeItem(old); return; }
+          } catch (e) { }
           if (WS.reportError) WS.reportError('Job numbers', k + ' is on two invoiced jobs (' + keep.id + ', ' + j.id + '): left as they are, needs a look');
           return;
         }
@@ -256,7 +262,7 @@
         '<label class="f"><span class="lb">Vehicle</span><select class="in" id="mjVeh"></select></label></div>' +
       '<div id="mjNear"></div>' +
       '<label class="f"><span class="lb">Job type</span><select class="in" id="mjType">' + T.map(function (t) { return '<option' + (t === defType ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
-      '<label class="f"><span class="lb">Write up (from ' + esc(f.name.split(' ')[0]) + '\'s note; goes on the invoice)</span><textarea class="in" id="mjNote" rows="3" maxlength="1500">' + esc(p.note || '') + '</textarea></label>',
+      '<label class="f"><span class="lb">Write up (from ' + esc(f.name.split(' ')[0]) + '\'s note; goes on the invoice)</span><textarea class="in" id="mjNote" rows="3" maxlength="4000">' + esc(p.note || '') + '</textarea></label>',
       'Make the job', function () { return save(); }, 'mj-modal',
       back ? '<button class="btn alt" id="mjBack" style="margin-right:auto">Back</button>' : '');
     var looked = null;   // the DVLA answer for a reg not on any fleet, so a new vehicle gets its make and model

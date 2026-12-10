@@ -158,7 +158,8 @@
   WS.approvePay = function (f, d, mode, h, basis) {
     if (!WS.canApprovePay()) { WS.toast('Approving paid hours needs the owner or Manage users. Ask George.', 'bad'); return false; }
     h = r2(+h);
-    if (!f || !d || !(h >= 0) || h > 24) { WS.toast('Put in the hours to pay, from 0 to 24.', 'bad'); return false; }
+    if (!f || !d || !(h >= 0) || h > 48) { WS.toast('Put in the hours to pay, like 8.5.', 'bad'); return false; }
+    if (h > 24 && !confirm('Pay ' + WS.dur(h) + ' for one day? That is more than 24 hours: check the clocks first.')) return false;   // asked, not refused (10 Dec)
     if (WS.dayIsOpen && WS.dayIsOpen(f, d)) { WS.toast(f.name + ' is not clocked off on ' + WS.dateShort(d) + '. Clock off or mend the day first, then approve.', 'bad'); return false; }   // review 8 Dec
     var u = WS.me && WS.me(), by = (u && (u.first || u.name)) || 'Office', all = f.payOk && typeof f.payOk === 'object' ? f.payOk : {}, keep = {};
     Object.keys(all).forEach(function (k) { if (k !== d) keep[k] = all[k]; });

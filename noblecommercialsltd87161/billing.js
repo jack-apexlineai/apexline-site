@@ -112,7 +112,8 @@
     (j.work || []).forEach(function (w) { var f = oneLine(w.fix); if (f) add([oneLine(w.concern), f].filter(Boolean).join(': ')); });
     add(j.fitterNotes);
     if (!out.length && !before) { var c = clockText(j).join('. '); if (c) out.push(c.length > 300 ? c.slice(0, 297).replace(/\s+\S*$/, '') + '...' : c); }   // nothing written up: the clock card notes, kept short
-    return out.join('. ').slice(0, 1500);
+    var all = out.join('. ');
+    return all.length > 4000 ? all.slice(0, 3990).replace(/\s+\S*$/, '') + ' (more on the job card)' : all;   // was cut at 1500 with no word (10 Dec)
   };
   /* the one labour line on an invoice not passed at QC: Workshop labour, then the write up */
   WS.labourDesc = function (j, before) { var w = j ? WS.jobWriteUp(j, before) : ''; return 'Workshop labour' + (w ? ': ' + w : ''); };
@@ -424,7 +425,7 @@
   }
   /* what the form says now */
   function readForm(j) {
-    var rc = WS.rateFor(j.operatorId), out = { services: [], labour: [], parts: [], sundries: 0, bad: '', zero: [], notes: [] };
+    var rc = WS.rateFor(j.operatorId), out = { services: [], labour: [], parts: [], sundries: 0, bad: '', zero: [], notes: [], big: [] };
     document.querySelectorAll('#bqSvc tr[data-svc]').forEach(function (tr) {
       var on = tr.querySelector('.bqOn').checked, qty = parseFloat(tr.querySelector('.bqQty').value), price = parseFloat(tr.querySelector('.bqPrice').value), p = WS.priceItem(tr.dataset.svc);
       var amt = on && qty > 0 && price >= 0 ? WS.lineAmt(qty, r2(price)) : 0; tr.querySelector('.bqAmt').textContent = on ? WS.money(amt) : '-';
@@ -440,7 +441,7 @@
       tr.querySelector('.bqHrs').classList.toggle('brlow', on && !(h > 0));
       if (on && !(h > 0)) out.zero.push(d || 'Defect work');
       if (!on || !(h > 0)) return;
-      if (h > 24) { out.bad = out.bad || 'Hours on a defect are 24 or less.'; return; }
+      if (h > 24) { var dn = String(d || 'Defect work').split(':')[0]; out.big.push((dn.length > 60 ? dn.slice(0, 57) + '...' : dn) + ', ' + r2(h) + ' hours'); }   // a big job: asked on Pass it, not refused (10 Dec)
       out.labour.push({ desc: d || 'Defect work', hours: r2(h), rate: r2(rc.rate) });
     });
     document.querySelectorAll('#bqParts tr[data-part]').forEach(function (tr) {
@@ -471,6 +472,7 @@
     O.modal('Pass QC on ' + j.no, qcBody(j), 'Pass it', function () {
       var f = paintTotal(j);
       if (f.bad) { WS.toast(f.bad, 'bad'); return false; }
+      if (f.big.length && !confirm('Over 24 hours on: ' + f.big.join('; ') + '. That is right?')) return false;
       if (f.zero.length && !confirm(f.zero.join(', ') + (f.zero.length > 1 ? ' have' : ' has') + ' 0 hours. Charge nothing for ' + (f.zero.length > 1 ? 'them' : 'it') + '?')) return false;
       // defect work charged and no part at all (audit C17: none of the first 20 invoices had a part line)
       var fixes = f.labour.filter(function (l) { return !/^Workshop labour/.test(l.desc); });

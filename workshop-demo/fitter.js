@@ -1004,7 +1004,7 @@
   /* a defect done with what was done on it: the sheet says rectified, the job history says what, the time on it stops */
   function defectDone(j, t, txt) {
     var tid = t.id;
-    t.fix = txt.slice(0, 2000); t.done = true; t.doneBy = me.name; t.doneAt = clockStamp();
+    t.fix = txt.slice(0, 20000); t.done = true; t.doneBy = me.name; t.doneAt = clockStamp();
     setFixDraft(j, tid, null);
     if (t.sd && j.inspection && !j.inspection.lockedAt) { var si = sheetItem(j, t); if (si && (si.state === 'D' || t.dk)) { si.rectBy = me.name; si.rectAt = WS.day(0); si.fix = t.fix; } }   // the sheet says rectified, by whom and when
     WS.audit(j, me.name, 'Defect done: ' + (t.desc || t.text) + '. ' + t.fix);
@@ -1185,7 +1185,7 @@
       '<label class="f' + miss('labour') + '"><span class="lb">Labour, hours</span><input class="in" id="' + px + 'labour" type="number" step="0.25" min="0" inputmode="decimal" value="' + esc(e.labour || '') + '" placeholder="' + (ph('labour') || 'Estimate') + '"></label>' +
       '<label class="f' + miss('odometer') + '"><span class="lb">Odometer</span><input class="in" id="' + px + 'odometer" type="number" inputmode="numeric" value="' + esc(e.odometer || '') + '" placeholder="' + (ph('odometer') || 'Off the dash') + '"></label></div>' +
       // 2 Dec: "it's taken longer than what the book time is, they could state in there the reasons why"
-      (px === 'x' ? '' : '<label class="f"><span class="lb">Took longer than the book time? Say why</span><input class="in" id="' + px + 'why" maxlength="200" autocomplete="off" value="' + esc(e.extraWhy || '') + '" placeholder="e.g. bumper had to come off to get to it"></label>') +
+      (px === 'x' ? '' : '<label class="f"><span class="lb">Took longer than the book time? Say why</span><input class="in" id="' + px + 'why" maxlength="2000" autocomplete="off" value="' + esc(e.extraWhy || '') + '" placeholder="e.g. bumper had to come off to get to it"></label>') +
       '<div class="f' + miss('urgency') + '"><span class="lb">Urgency</span><div class="seg wurg" id="' + px + 'urgency">' +
       WS.URGENCY.map(function (u) { return '<button type="button" data-u="' + u[0] + '" title="' + esc(u[1]) + '"' + (u[0] === e.urgency ? ' class="on"' : '') + '>' + esc(u[0]) + '</button>'; }).join('') + '</div></div>' +
       '<div class="f' + miss('photos') + '"><span class="lb">Photos</span><div class="thumbs" id="' + px + 'phs">' +
@@ -1223,7 +1223,6 @@
     }
     if (pm) pm.querySelectorAll('[data-wpx]').forEach(wireRow);
     if (pa) pa.onclick = function () {
-      if (pm.querySelectorAll('[data-wpx]').length >= 19) { WS.toast('That is 20 parts on one write up. Put the rest on another one.', 'bad'); return; }
       pm.insertAdjacentHTML('beforeend', partRow());
       var row = pm.lastElementChild; wireRow(row);
       row.querySelector('[data-k="pdesc"]').focus();
@@ -1817,8 +1816,10 @@
       'Send it to the office', function () {
         var e = readWorkForm('x');
         if (!e.concern) { WS.toast('Put in the concern first.', 'bad'); return false; }
-        if (e.labour !== '' && (!/^\d+(\.\d+)?$/.test(e.labour) || +e.labour > 24)) { WS.toast('Labour is hours, a number from 0 to 24.', 'bad'); return false; }
-        if (e.parts[0] && e.parts[0].qty !== '' && (!/^\d+(\.\d+)?$/.test(e.parts[0].qty) || !(+e.parts[0].qty > 0) || +e.parts[0].qty > 999)) { WS.toast('How many is a number more than 0 (2.5 is fine for litres).', 'bad'); return false; }
+        if (e.labour !== '' && !/^\d+(\.\d+)?$/.test(e.labour)) { WS.toast('Labour is hours, a number like 2 or 1.5.', 'bad'); return false; }
+        if (+e.labour > 24 && !confirm(e.labour + ' hours of labour on this one. That is right?')) return false;   // a big engine or chassis job: asked, never refused (10 Dec)
+        if (e.parts[0] && e.parts[0].qty !== '' && (!/^\d+(\.\d+)?$/.test(e.parts[0].qty) || !(+e.parts[0].qty > 0))) { WS.toast('How many is a number more than 0 (2.5 is fine for litres).', 'bad'); return false; }
+        if (e.parts[0] && +e.parts[0].qty > 999 && !confirm(e.parts[0].qty + ' of ' + (e.parts[0].desc || e.parts[0].partNo || 'that part') + '. That is right?')) return false;
         var title = e.concern + (e.location ? ', ' + e.location : '');
         var parts = [], sp = stockFor(e), p0 = e.parts[0];
         if (p0) parts.push({ name: sp ? sp.name : (p0.desc || p0.partNo), qty: parseFloat(p0.qty) || 1, cost: sp ? sp.cost : 0 });
@@ -1842,9 +1843,9 @@
       });
     function calc() {
       var e = readWorkForm('x'), sp = stockFor(e), p0 = e.parts[0];
-      var badL = e.labour !== '' && (!/^\d+(\.\d+)?$/.test(e.labour) || +e.labour > 24);
+      var badL = e.labour !== '' && !/^\d+(\.\d+)?$/.test(e.labour);
       var badQ = p0 && p0.qty !== '' && (!/^\d+(\.\d+)?$/.test(p0.qty) || !(+p0.qty > 0));
-      if (badL || badQ) { $('xT2').innerHTML = '<div class="flagbox">' + (badL ? 'Labour is hours, a number from 0 to 24.' : 'How many is a number more than 0.') + '</div>'; return; }
+      if (badL || badQ) { $('xT2').innerHTML = '<div class="flagbox">' + (badL ? 'Labour is hours, a number like 2 or 1.5.' : 'How many is a number more than 0.') + '</div>'; return; }
       var hrs = parseFloat(e.labour) || 0, qty = p0 ? parseFloat(p0.qty) || 1 : 0;
       var lab = hrs * rc.rate, pt = sp ? sp.cost * qty * (1 + rc.markup / 100) : 0;
       var net = lab + pt, vat = net * WS.state.settings.vat / 100;
@@ -2247,7 +2248,8 @@
           var a0 = i.axles[+el.dataset.ax], pu = el.dataset.pad ? WS.padUnit(a0) : 'mm';
           var raw = String(el.value).trim(), max = el.dataset.pad ? (pu === '%' ? 100 : 40) : 30, num = Number(raw);
           var was = el.dataset.pad ? a0[el.dataset.pad] : a0[el.dataset.side][+el.dataset.k];
-          if (raw !== '' && (isNaN(num) || num < 0 || num > max)) { WS.toast((el.dataset.pad ? 'Pads' : 'Tread') + ' readings are 0 to ' + max + pu + '.', 'bad'); el.value = was; return; }
+          if (raw !== '' && (isNaN(num) || num < 0 || (num > max && (el.dataset.pad || num > 100)))) { WS.toast((el.dataset.pad ? 'Pads' : 'Tread') + ' readings are 0 to ' + max + pu + '.', 'bad'); el.value = was; return; }
+          if (raw !== '' && !el.dataset.pad && num > max && !confirm('Tread ' + num + 'mm. That is right?')) { el.value = was; return; }   // deep or regrooved tread: asked (10 Dec)
           var a = a0, v = raw === '' ? '' : Math.round(num * 100) / 100;   // 2.25 stays 2.25
           var key = el.dataset.pad || (el.dataset.side + el.dataset.k), redWas = (el.dataset.pad ? WS.padCls(was, pu) : WS.treadCls(was)) === 'bad';
           a0.was = a0.was || {};
@@ -2687,7 +2689,8 @@
       if (!$(x[0])) return;
       $(x[0]).onchange = function () {
         var raw = String(this.value).trim(), n = Number(raw);
-        if (raw !== '' && (isNaN(n) || n < 0 || n > 100)) { WS.toast('Brake figures are 0 to 100%.', 'bad'); this.value = i.brake[x[1]]; return; }
+        if (raw !== '' && (isNaN(n) || n < 0 || n > 999)) { WS.toast('Brake figures are a percentage, like 52.', 'bad'); this.value = i.brake[x[1]]; return; }
+        if (raw !== '' && n > 100 && !confirm(n + '%? Over 100% can happen on a lightly laden test. Keep it?')) { this.value = i.brake[x[1]]; return; }   // asked, not refused (10 Dec)
         i.brake[x[1]] = raw === '' ? '' : Math.round(n);   // 0 is kept as 0
         delete i.brake.lowReason;   // new figures: any reason given for low ones is asked again
         delete whyDraft[j.id];
