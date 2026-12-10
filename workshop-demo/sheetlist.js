@@ -12,7 +12,7 @@
   function kindOf(i) { var n = String(i.formName || '').toLowerCase(); return /mot/.test(n) ? 'MOT' : /service/.test(n) ? 'Service' : 'Safety inspection'; }
   function rows() {
     var out = [];
-    WS.state.jobs.forEach(function (j) {   // every signed sheet: the MOT steps kept on the job too (Lily, 10 Dec)
+    WS.state.jobs.forEach(function (j) {   // every signed sheet: the MOT steps kept on the job too (10 Dec)
       (WS.signedSheets ? WS.signedSheets(j) : j.inspection && j.inspection.lockedAt ? [{ ins: j.inspection, step: null }] : []).forEach(function (x) {
         var i = x.ins;
         out.push({ kind: kindOf(i), name: (i.formName || 'Safety inspection') + (x.step ? ' (MOT step ' + x.step + ')' : ''), step: x.step, date: String(i.header && i.header.date || j.date || '').slice(0, 10), vehicleId: j.vehicleId, operatorId: j.operatorId, jobId: j.id, no: j.no, nr: !!i.notRoadworthy, two: !!(WS.reportControlOf ? WS.reportControlOf(j, i) : WS.reportControl && WS.reportControl(j)) });
