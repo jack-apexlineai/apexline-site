@@ -50,11 +50,30 @@
     var a = document.activeElement, v = $('fview');
     if (a && v && v.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
     var n = $('jNotes'), j = jobId && WS.job(jobId);
-    return !!(n && j && n.value !== (j.fitterNotes || ''));
+    return !!(n && j && n.value !== boxBase(n, j));
+  }
+  /* the notes as they were when this box was drawn: only what the technician changed since is his to save (10 Dec, two iPads:
+     a line the helper or the office added was put back to this box's older copy by the next redraw) */
+  function boxBase(n, j) { return n.dataset.base != null ? n.dataset.base : (j.fitterNotes || ''); }
+  /* the notes changed on another iPad or in the office while this box was open: theirs are kept and the lines typed here go after */
+  function mergeNotes(base, mine, theirs) {
+    base = base || ''; mine = mine || ''; theirs = theirs || '';
+    if (mine === base || mine === theirs) return theirs;
+    if (theirs === base) return mine;
+    var b = base.split('\n'), t = theirs.split('\n');
+    var add = mine.split('\n').filter(function (l) { var i = b.indexOf(l); if (i >= 0) { b.splice(i, 1); return false; } return l.trim() !== '' && t.indexOf(l) < 0; });
+    return add.length ? theirs.replace(/\s+$/, '') + (theirs.trim() ? '\n' : '') + add.join('\n') : theirs;
   }
   /* notes typed and not saved yet are kept on the device, so a reload or a flat battery does not lose them */
   function noteDraft(j) { try { var d = localStorage.getItem('noble:note:' + j.id); return d != null && d !== (j.fitterNotes || '') ? d : null; } catch (e) { return null; } }
-  function setDraft(id, v) { try { if (v == null) localStorage.removeItem('noble:note:' + id); else localStorage.setItem('noble:note:' + id, v); } catch (e) { } }
+  function setDraft(id, v, base) {
+    try {
+      if (v == null) { localStorage.removeItem('noble:note:' + id); localStorage.removeItem('noble:noteb:' + id); return; }
+      localStorage.setItem('noble:note:' + id, v);
+      if (base != null && localStorage.getItem('noble:noteb:' + id) == null) localStorage.setItem('noble:noteb:' + id, base);   // what the draft was typed over
+    } catch (e) { }
+  }
+  function noteBase(j) { try { var b = noteDraft(j) != null ? localStorage.getItem('noble:noteb:' + j.id) : null; return b != null ? b : (j.fitterNotes || ''); } catch (e) { return j.fitterNotes || ''; } }
   function signOut() {
     // a clock left running overnight puts hours on the job, the pay and the efficiency that nobody worked
     var o = me && openJob();
@@ -78,7 +97,11 @@
   function render() {
     // notes typed but not saved (the phone's swipe back, a tap elsewhere) are kept
     var nb = $('jNotes'), nj = nb && WS.job(nb.dataset.job);
-    if (nj && me && nb.value !== (nj.fitterNotes || '')) { nj.fitterNotes = nb.value; nj.fitterNotesBy = me.name; nj.fitterNotesAt = WS.nowStamp(); setDraft(nj.id, null); WS.audit(nj, me.name, 'Rectification updated'); WS.save(); }
+    if (nj && me && nb.value !== boxBase(nb, nj)) {
+      var nv0 = mergeNotes(boxBase(nb, nj), nb.value, nj.fitterNotes);
+      setDraft(nj.id, null);
+      if (nv0 !== (nj.fitterNotes || '')) { nj.fitterNotes = nv0; nj.fitterNotesBy = me.name; nj.fitterNotesAt = WS.nowStamp(); WS.audit(nj, me.name, 'Rectification updated'); WS.save(); }
+    }
     syncHistory();
     var v = $('fview');
     // signed out if the office suspends or removes them
@@ -378,7 +401,7 @@
       '<div class="muted sm fsync" id="fSync" aria-live="polite"></div>' +
       overnight(open) +
       mySoFar() +
-      (open ? '<div class="card tight" style="border-color:var(--brand);margin-bottom:14px">' +
+      (open ? '<div class="card tight wkon" data-job="' + esc(open.id) + '" role="button" style="border-color:var(--brand);margin-bottom:14px;cursor:pointer">' +
         '<div class="muted sm">Working on</div>' +
         '<div class="inline" style="margin-top:4px"><span class="rg" style="font-size:18px;font-weight:800">' + WS.fleetLead(WS.vehicle(open.vehicleId)) + esc((WS.vehicle(open.vehicleId) || {}).reg) + '</span>' + WS.fleetTag(WS.vehicle(open.vehicleId)) +
         '<span class="bigtimer right" id="hdrTimer" data-tjob="' + open.id + '">' + WS.hms(WS.hoursOn(open) * 3600000) + '</span></div></div>' : '') +
@@ -489,10 +512,13 @@
     if (lead && lead.task) s.task = lead.task;   // on a defect: the help goes on that defect
     j.clockOns = j.clockOns || []; j.clockOns.push(s);
     if (j.status === 'booked' || j.status === 'in_bay') j.status = 'in_progress';
+    /* helping on it: the job shows on his iPad marked whose it is, and he opens it to add defects, fill in the sheet and log
+       his time, as when the office adds him under Also on it (10 Dec, video: "he can't get into the job he is helping on") */
+    if (j.fitterId !== me.id && (j.helpers || []).indexOf(me.id) < 0) j.helpers = (j.helpers || []).concat([me.id]);
     if (e) e.st.push({ k: 'assist', start: at, end: '', note: reg, job: mine ? mine.id : keep || e.resume || '', aj: j.id });
     WS.audit(j, me.name, 'Assisting on this job');
     if (f) saveDay(f); else WS.save();
-    WS.toast('Assisting on ' + reg + '. Your time goes on that job card.' + (mine ? ' ' + ((WS.vehicle(mine.vehicleId) || {}).reg || 'Your job') + ' is paused.' : ''), 'ok');
+    WS.toast('Assisting on ' + reg + '. Your time goes on that job card. Tap it to open it.' + (mine ? ' ' + ((WS.vehicle(mine.vehicleId) || {}).reg || 'Your job') + ' is paused.' : ''), 'ok');
     render();
   }
   function stopAssistClock(a, at) {
@@ -871,7 +897,7 @@
       '<div class="card" hidden><h2>Photos</h2><div class="sep" style="margin:10px 0"></div>' + photos + '</div>' +
 
       '<div class="card"><h2>Rectification</h2><div class="muted sm" style="margin-top:3px">What you found and what you did to fix it.</div><div class="sep" style="margin:10px 0"></div>' +
-      '<div class="inline" style="align-items:flex-start"><textarea class="in" id="jNotes" data-job="' + j.id + '" placeholder="What you found, what you did to fix it">' + esc(noteDraft(j) != null ? noteDraft(j) : (j.fitterNotes || '')) + '</textarea>' +
+      '<div class="inline" style="align-items:flex-start"><textarea class="in" id="jNotes" data-job="' + j.id + '" data-base="' + esc(noteBase(j)) + '" placeholder="What you found, what you did to fix it">' + esc(noteDraft(j) != null ? noteDraft(j) : (j.fitterNotes || '')) + '</textarea>' +
       (WS.speechOk() ? '<button class="mic" id="jMic" title="Speak the note" aria-label="Speak the note">🎤</button>' : '') + '</div>' +
       '<button class="btn alt block" id="jSaveNotes" style="margin-top:10px">Save</button>' +
       (WS.rectPhotosHtml ? '<div id="jRectPh">' + WS.rectPhotosHtml(j, { add: true, capture: true }) + '</div>' : '') + '</div>' +
@@ -1493,8 +1519,9 @@
     if (WS.wireRectPhotos) { WS.wireRectPhotos($('jRectPh'), function () { return me.name; }, function () { render(); }); if (WS.fillStorePhotos) WS.fillStorePhotos($('jRectPh')); }   // photos of what was done (Danielle 56368, 8 Dec)
     wireMic('jNotes', 'jMic');
     var saveNotes = function (quiet) {
-      var nv = $('jNotes') ? $('jNotes').value : '';
-      if (nv === (j.fitterNotes || '')) { if (!quiet) WS.toast('Notes saved.', 'ok'); return; }   // already saved as you left the box
+      var box = $('jNotes'), nv = box ? mergeNotes(boxBase(box, j), box.value, j.fitterNotes) : '';
+      if (box) { box.dataset.base = nv; if (box.value !== nv) box.value = nv; }   // the box now shows what is saved, with anything added on another iPad
+      if (nv === (j.fitterNotes || '')) { setDraft(j.id, null); if (!quiet) WS.toast('Notes saved.', 'ok'); return; }   // already saved as you left the box
       j.fitterNotes = nv; j.fitterNotesBy = me.name; j.fitterNotesAt = WS.nowStamp(); setDraft(j.id, null);   // who wrote it and when, for the office (8 Dec)
       WS.audit(j, me.name, 'Rectification updated');
       if (quiet) quietAt = Date.now();
@@ -1503,7 +1530,7 @@
     };
     $('jSaveNotes').onclick = function () { saveNotes(false); };
     $('jNotes').onchange = function () { saveNotes(true); };   // saved when you leave the box, so nothing typed is lost
-    $('jNotes').oninput = function () { setDraft(j.id, this.value); };
+    $('jNotes').oninput = function () { setDraft(j.id, this.value, this.dataset.base); };
     if (noteDraft(j) != null) saveNotes(true);   // a draft from before a reload: save it now
     var ph = $('jPhoto');
     if (ph) ph.onchange = function () {
