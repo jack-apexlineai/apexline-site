@@ -651,9 +651,10 @@
     if ($('fDayOffGo')) $('fDayOffGo').onclick = function () {
       var d = this.dataset.date, f = myFitter(), e = WS.dayEntry(f, d), t = $('fDayOffT').value || '17:00', at = d + 'T' + t + ':00';
       if (!e) { render(); return; }
-      if (at <= e.on) {   // 8 Dec: nights (on at 20:21, finished 03:41): a time before the clock on is the next morning, up to 16 hours on
+      if (at <= e.on) {   // 8 Dec: nights (on at 20:21, finished 03:41): a time before the clock on is the next morning, asked with the hours (10 Dec: however long)
         var nx = WS.iso(new Date(WS.parse(d).getTime() + 864e5)) + 'T' + t + ':00', hn = (new Date(nx).getTime() - new Date(e.on).getTime()) / 3600000;
-        if (hn > 16 || new Date(nx).getTime() > Date.now()) { WS.toast('That is before you clocked on (' + String(e.on).slice(11, 16) + ').', 'bad'); return; }
+        if (new Date(nx).getTime() > Date.now()) { WS.toast('That is before you clocked on (' + String(e.on).slice(11, 16) + ').', 'bad'); return; }
+        if (!confirm('Clocked off at ' + t + ' the next morning, ' + WS.dateShort(nx.slice(0, 10)) + '?\n\nThat makes ' + WS.dur(hn) + ' from clocking on at ' + String(e.on).slice(11, 16) + '.' + (hn > 16 ? ' That is a long day: if you finished at ' + t + ' in the afternoon, press Cancel and put the time in 24 hour, like ' + ((+t.slice(0, 2) + 12) % 24 < 10 ? '0' : '') + ((+t.slice(0, 2) + 12) % 24) + t.slice(2) + '.' : ''))) return;
         at = nx;
       }
       /* never two days over the same minutes (review 8 Dec): a job started after midnight opened the next day, so this day

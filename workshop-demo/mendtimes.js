@@ -40,17 +40,21 @@
     return m;
   }
   /* a clock off typed earlier than the clock on, on the same date, that makes sense as the small hours of the next day (4 Dec
-     call: a technician on 1 Dec, 18:00 to 00:00, was refused as "before clocked on"): asks once, "Clocked off midnight on
-     2 December, the next day?". Over 16 hours it is not asked (07:30 on, 04:30 off is a 12 hour Mac, see offBefore). */
-  function nextDayOff(on, off) {
+     call: a technician on 1 Dec, 18:00 to 00:00, was refused as "before clocked on"): asks, "Clocked off midnight on 2 December,
+     the next day?", with the hours that makes. Always asked, however long (10 Dec: 04:30 to 01:30 the next day,
+     21 hours, was refused). Over 16 hours it says it is a long day: Cancel and pick PM if it was the afternoon (07:30 on,
+     04:30 off is a 12 hour Mac, see offBefore). quiet: no question (the paid hours shown while typing), the next day. */
+  function nextDayOff(on, off, quiet) {
     if (!on || !off || ms(off) > ms(on) || String(on).slice(0, 10) !== String(off).slice(0, 10)) return off;
     var d = WS.parse(String(off).slice(0, 10)); d.setDate(d.getDate() + 1);
     var n = WS.iso(d) + String(off).slice(10), h = (ms(n) - ms(on)) / 3600000;
-    if (!(h > 0) || h > 16) return off;
-    var t = String(off).slice(11, 16);
+    if (!(h > 0)) return off;
+    if (quiet) return n;
+    var t = String(off).slice(11, 16), hh = +t.slice(0, 2), pm = (hh + 12) + ':' + t.slice(3);
     var long = function (x) { return x.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); };
     return confirm('Clocked off ' + (t === '00:00' ? 'midnight' : t) + ' on ' + long(d) + ', the next day?\n\n' +
-      'That is ' + WS.dur(h) + ' from clocking on at ' + String(on).slice(11, 16) + ' on ' + long(WS.parse(String(on).slice(0, 10))) + '.') ? n : off;
+      'That makes a ' + WS.dur(h) + ' day, from clocking on at ' + String(on).slice(11, 16) + ' on ' + long(WS.parse(String(on).slice(0, 10))) + '.' +
+      (h > 16 ? '\n\nThat is a long day. If it was ' + t + ' in the afternoon on the same day, press Cancel' + (hh >= 1 && hh < 12 ? ' and pick PM, or type ' + pm : '') + '.' : '')) ? n : off;
   }
   function stamp(d, t) { return d && /^\d{4}-\d\d-\d\d$/.test(d) && /^\d\d:\d\d$/.test(t || '') ? d + 'T' + t + ':00' : ''; }
   function span(c) { return fname(c.fitterId) + (c.assist ? ' (assisting)' : '') + ' ' + dmy(c.start) + ' ' + hm(c.start) + ' to ' + (c.end ? (String(c.end).slice(0, 10) !== String(c.start).slice(0, 10) ? dmy(c.end) + ' ' : '') + hm(c.end) : 'still on it'); }
@@ -391,7 +395,7 @@
     if (WS.payApproved && WS.payApproved(f, date)) return;
     readRows(st);
     var on = stamp(date, $('mdOn').value); if (!on) return;
-    var off = nextDayOff(on, $('mdOff').value ? stamp(date, $('mdOff').value) : '');
+    var off = nextDayOff(on, $('mdOff').value ? stamp(date, $('mdOff').value) : '', true);   // asked on Save, not on every key
     var nd = off && off.slice(0, 10) !== date ? off.slice(0, 10) : '';
     var at = function (t) { var x = stamp(date, t); if (x && nd && ms(x) < ms(on)) x = stamp(nd, t); return x; };
     var keep = { on: e.on, off: e.off, st: e.st }, hadNL = Object.prototype.hasOwnProperty.call(e, 'noLunch'), nl0 = e.noLunch;
