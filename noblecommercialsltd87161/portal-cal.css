@@ -1,0 +1,54 @@
+/* The portal's inspection calendar (portal-cal.js): one lorry or the whole fleet, month view and list. Phone first. */
+.pcview{margin-top:4px}
+.pcview .pc-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.pcview .pc-v{display:inline-flex;border:1px solid var(--line,#d9dee5);border-radius:10px;overflow:hidden}
+.pcview .pc-v button{border:0;background:var(--card,#fff);color:var(--ink,#111);font:inherit;font-weight:700;font-size:14px;padding:8px 16px;min-height:40px;cursor:pointer}
+.pcview .pc-v button.on{background:var(--brand-fill,var(--brand,#B3262B));color:var(--brand-on,#fff)}
+.pcview .pc-key{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted,#5f6b7a)}
+.pcview .pc-key .k::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.pcview .pc-key .pmi::before{background:#1d4ed8}
+.pcview .pc-key .overdue::before{background:#c62828}
+.pcview .pc-key .booked::before{background:#1f8a4c}
+.pcview .pc-key .done::before{background:#9aa5b1}
+.pcview .pc-nav{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.pcview .pc-nav b{font-size:17px;min-width:9em;text-align:center}
+.pcview .pc-nav .btn{min-width:44px;min-height:40px;font-size:20px;line-height:1}
+.pcview .pc-nav .lnk{margin-left:auto;font-size:14px}
+.pcview .pc-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.pcview .pc-w{font-size:11.5px;font-weight:700;color:var(--muted,#5f6b7a);text-align:center;padding:2px 0}
+.pcview .pc-c{min-height:58px;border:1px solid var(--line,#d9dee5);border-radius:8px;background:var(--card,#fff);color:var(--ink,#111);padding:3px;display:flex;flex-direction:column;align-items:stretch;gap:2px;
+  font:inherit;text-align:left;cursor:pointer;min-width:0;overflow:hidden}
+.pcview .pc-c.pc-x{border:0;background:transparent;cursor:default}
+.pcview .pc-c .pc-n{font-size:12.5px;font-weight:700;color:var(--muted,#5f6b7a)}
+.pcview .pc-c.pc-today{border:2px solid var(--brand,#B3262B)}
+.pcview .pc-c.pc-today .pc-n{color:var(--brand,#B3262B)}
+.pcview .pc-c.pc-sel{outline:3px solid var(--brand,#B3262B);outline-offset:1px}
+.pcview .pc-m{display:block;font-size:10.5px;font-weight:800;line-height:1.25;border-radius:4px;padding:1px 3px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcview .pc-pmi{background:#1d4ed8}
+.pcview .pc-oth{background:#5b6b7f}
+.pcview .pc-overdue{background:#c62828}
+.pcview .pc-booked{background:#1f8a4c}
+.pcview .pc-done{background:#9aa5b1}
+.pcview .pc-more{font-size:10.5px;font-weight:700;color:var(--muted,#5f6b7a)}
+.pcview .pc-t{font-size:15px;margin:16px 0 4px}
+.pcview .pc-none{padding:8px 0}
+.pcview .pcrow{display:flex;align-items:center;gap:10px;width:100%;padding:10px 0;border:0;border-top:1px solid var(--line,#d9dee5);background:none;color:inherit;font:inherit;text-align:left}
+.pcview button.pcrow{cursor:pointer}
+.pcview .pcrow .pcd{flex:0 0 auto;width:8.6em;font-size:13px;font-weight:700;color:var(--muted,#5f6b7a)}
+.pcview .pcrow .m{flex:1;min-width:0;font-size:14.5px}
+.pcview .pcrow .reg{font-size:12.5px}
+.pcview .pcrow .pill{flex:0 0 auto}
+.pcview .pcrow .go{flex:0 0 auto;font-size:22px;color:var(--muted,#5f6b7a)}
+.pcview .pc-overdue.pcrow, .pcview .pc-due.pcrow, .pcview .pc-booked.pcrow, .pcview .pc-done.pcrow{background:none;color:inherit}
+.pcview .pc-overdue.pcrow .pcd{color:#c62828}
+@media (max-width:420px){
+  .pcview .pc-c{min-height:50px;padding:2px}
+  .pcview .pc-m{font-size:9.5px;padding:1px 2px}
+  .pcview .pcrow .pcd{width:6.8em;font-size:12px}
+}
+.pcview .pc-late{background:#fdecec;border:1.5px solid #c62828;color:#8e1c1c;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:14.5px}
+/* the lorry page in the portal */
+.plv-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.plv-h .reg{font-size:18px}
+.plorry.tap{cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit;display:block}
+.plorry.tap .cal{float:right;font-size:13px;font-weight:700;color:var(--brand,#B3262B)}

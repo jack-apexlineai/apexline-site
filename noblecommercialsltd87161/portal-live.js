@@ -31,6 +31,7 @@
 
   var sb = window.supabase.createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'noble:portal', detectSessionInUrl: false } });
   var D = null, tab = 'lorries', startPin = '', busy = false;
+  var LV = { vid: '', fleet: false, cal: { month: '', view: 'month', day: '' } };   // the lorry page or the fleet calendar, on My lorries
   var bk = { sel: {}, date: '', time: '08:00', note: '', done: '' };
   var rp = { vid: '', newReg: '', chips: [], desc: '', photos: [], drive: true, date: '', time: '08:00', addr: '', who: '', urg: 'soon', done: '' };
   var TIMES = ['07:30', '08:00', '08:30', '09:00', '09:30', '10:00'];
@@ -98,7 +99,7 @@
       });
     };
   }
-  function signOut() { sb.auth.signOut().then(function () { D = null; RS = { list: null, docs: [], at: 0, q: '', err: '', busy: false }; closeSheet(); loginView(); }); }
+  function signOut() { sb.auth.signOut().then(function () { D = null; RS = { list: null, docs: [], at: 0, q: '', err: '', busy: false }; LV = { vid: '', fleet: false, cal: { month: '', view: 'month', day: '' } }; closeSheet(); loginView(); }); }
 
   /* ---------------- data ---------------- */
   function load(quiet) {
@@ -132,8 +133,8 @@
       '<div id="pb">' + ({ lorries: lorriesHtml, reports: reportsHtml, jobs: jobsHtml, extra: extraHtml, book: bookHtml, report: reportHtml, owe: oweHtml })[tab]() + '</div>' +
       '<div class="pfoot">' + esc(w.name || '') + (w.phone ? ' · ' + esc(w.phone) : '') + (w.email ? ' · ' + esc(w.email) : '') + '</div>';
     $('so').onclick = signOut;
-    document.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { tab = b.dataset.t; render(); window.scrollTo(0, 0); }; });
-    ({ lorries: function () { }, reports: wireReports, jobs: function () { }, extra: wireExtra, book: wireBook, report: wireReport, owe: function () { } })[tab]();
+    document.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { if (b.dataset.t === 'lorries') LV = { vid: '', fleet: false, cal: { month: '', view: 'month', day: '' } }; tab = b.dataset.t; render(); window.scrollTo(0, 0); }; });
+    ({ lorries: wireLorries, reports: wireReports, jobs: function () { }, extra: wireExtra, book: wireBook, report: wireReport, owe: function () { } })[tab]();
     document.querySelectorAll('.pthumbs img').forEach(function (im) { im.onclick = function () { var z = document.createElement('div'); z.className = 'pzoom'; z.innerHTML = '<img src="' + im.src + '" alt="">'; z.onclick = function () { z.remove(); }; document.body.appendChild(z); }; });
   }
   function dueChip(v, k) {
@@ -142,17 +143,55 @@
     return '<span class="pill ' + cls + '">' + esc(k[1]) + ' ' + esc(parse(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + (n < 0 ? ', overdue' : '') + '</span>';
   }
   function lorriesHtml() {
+    if (LV.vid && !veh(LV.vid).id) LV.vid = '';
+    if (LV.vid || LV.fleet) return lorryPageHtml();
     var open = openJobs().slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
     return '<div class="card"><div class="ch"><h2>In the workshop now</h2></div>' + (open.length ? open.map(function (j) {
         var v = veh(j.vehicleId), s = status(j);
         return '<div class="prow"><span class="reg">' + esc(v.reg || '') + '</span><div class="m"><b>' + esc(j.tfType || j.type) + '</b><div>' + esc(dayLabel(j.date)) + (j.dropOff ? ', drop off ' + esc(j.dropOff) : '') + '</div></div><span class="pill ' + s[1] + '">' + esc(s[0]) + '</span></div>';
       }).join('') : '<div class="muted">Nothing of yours is in the workshop.</div>') + '</div>' +
       '<div class="card"><div class="ch"><h2>Your lorries</h2><div class="sp"><span class="muted sm">' + D.vehicles.length + '</span></div></div>' +
+      (D.vehicles.length ? '<button type="button" class="btn" id="plfleet" style="margin-bottom:12px">Calendar for all lorries</button>' +
+        '<div class="hint" style="margin-bottom:8px">Tap a lorry to see its own calendar: when each safety inspection is due, its MOT, and the reports already signed off.</div>' : '') +
       (D.vehicles.length ? D.vehicles.map(function (v) {
-        return '<div class="plorry"><div class="r1"><span class="reg">' + esc(v.reg || v.fleetNo || '') + '</span><b style="font-size:13.5px">' + esc(((v.make || '') + ' ' + (v.model || '')).trim() || 'Details to follow') + '</b>' +
+        return '<button type="button" class="plorry tap" data-plv="' + esc(v.id) + '"><span class="cal">Calendar ›</span><div class="r1"><span class="reg">' + esc(v.reg || v.fleetNo || '') + '</span><b style="font-size:13.5px">' + esc(((v.make || '') + ' ' + (v.model || '')).trim() || 'Details to follow') + '</b>' +
           (v.vor ? '<span class="pill bad">off the road</span>' : '') + (v.needsCheck ? '<span class="pill">being checked</span>' : '') + '</div>' +
-          '<div class="dues">' + (DUE.map(function (k) { return dueChip(v, k); }).join('') || '<span class="muted sm">No dates on file yet</span>') + '</div></div>';
+          '<div class="dues">' + (DUE.map(function (k) { return dueChip(v, k); }).join('') || '<span class="muted sm">No dates on file yet</span>') + '</div></button>';
       }).join('') : '<div class="muted">No lorries on your account yet. Ring the workshop to add them.</div>') + '</div>';
+  }
+  /* ---------------- a lorry's own calendar, or all of them (11 Dec, George: "go on to each individual lorry and get like a
+     calendar view of when they're due their safety inspections"). Drawn by portal-cal.js from this firm's own data only. */
+  function lorryPageHtml() {
+    var v = LV.vid ? veh(LV.vid) : null;
+    var head = v ? '<div class="plv-h"><span class="reg">' + esc(v.reg || v.fleetNo || '') + '</span><b>' + esc(((v.make || '') + ' ' + (v.model || '')).trim()) + '</b>' +
+        (v.vor ? '<span class="pill bad">off the road</span>' : '') + '</div><div class="dues" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">' + DUE.map(function (k) { return dueChip(v, k); }).join('') + '</div>' +
+        (v.noPmi ? '<div class="hint">No regular safety inspections are set for this one. Ring the workshop if it needs them.</div>' : +v.pmiWeeks ? '<div class="hint">Safety inspection every ' + (+v.pmiWeeks) + ' weeks.</div>' : '')
+      : '<div class="hint">Every lorry on your account. Tap a day to see what is due, or a lorry in the list to open its own calendar.</div>';
+    return '<div class="card"><div class="ch"><h2>' + (v ? 'Calendar' : 'All lorries calendar') + '</h2><div class="sp"><button type="button" class="btn alt sm" id="plback">' + (v && LV.fleet ? 'All lorries calendar' : 'Back to my lorries') + '</button></div></div>' +
+      head + '<div id="pcbox">' + lvCalHtml() + '</div></div>';
+  }
+  function lvCalData() {
+    var vs = LV.vid ? [veh(LV.vid)] : (D.vehicles || []);
+    return { today: today(), fleet: !LV.vid, vehicles: vs, jobs: D.jobs || [], sheets: RS.list || [], docs: RS.docs || [] };
+  }
+  function lvCalHtml() {
+    if (!window.PortalCal) return '<div class="muted">The calendar could not load. Pull down to refresh.</div>';
+    return PortalCal.html(LV.cal, lvCalData()) + (RS.list ? '' : '<div class="muted sm" style="margin-top:8px">Loading the signed reports...</div>');
+  }
+  function lvDrawCal() { var b = $('pcbox'); if (!b) return; b.innerHTML = lvCalHtml(); lvWireCal(); }
+  function lvWireCal() {
+    if (!window.PortalCal) return;
+    PortalCal.wire($('pcbox'), LV.cal, { redraw: lvDrawCal, sheet: function (j, k) { openSheet(j, k); }, doc: function (p, b) { openDoc(p, b); },
+      veh: function (id) { LV.vid = id; LV.cal = { month: LV.cal.month, view: 'month', day: '' }; render(); window.scrollTo(0, 0); } });
+  }
+  function wireLorries() {
+    document.querySelectorAll('[data-plv]').forEach(function (b) { b.onclick = function () { LV = { vid: b.dataset.plv, fleet: false, cal: { month: '', view: 'month', day: '' } }; render(); window.scrollTo(0, 0); }; });
+    if ($('plfleet')) $('plfleet').onclick = function () { LV = { vid: '', fleet: true, cal: { month: '', view: 'month', day: '' } }; render(); window.scrollTo(0, 0); };
+    if ($('plback')) $('plback').onclick = function () {
+      if (LV.vid && LV.fleet) { LV.vid = ''; LV.cal.day = ''; } else LV = { vid: '', fleet: false, cal: { month: '', view: 'month', day: '' } };
+      render(); window.scrollTo(0, 0);
+    };
+    if ($('pcbox')) { lvWireCal(); loadReports(); }
   }
   function jobsHtml() {
     var list = (D.jobs || []);
@@ -177,6 +216,7 @@
       if (!d || !d.ok) { if (d && d.code === 'set_pin') { pinView(); return; } RS.err = (d && d.reason) || 'Could not load your reports. Try again in a minute.'; if (!RS.list) RS.list = []; }
       else { RS.list = d.sheets || []; RS.docs = d.docs || []; RS.at = Date.now(); RS.err = ''; }
       if (tab === 'reports' && $('psl')) { $('psl').innerHTML = reportRows(); wireRows(); }
+      if (tab === 'lorries' && (LV.vid || LV.fleet) && $('pcbox')) lvDrawCal();
     }, function () { RS.busy = false; RS.err = 'No signal. Try again when you have signal.'; if (!RS.list) RS.list = []; if (tab === 'reports' && $('psl')) $('psl').innerHTML = reportRows(); });
   }
   function reportRows() {
