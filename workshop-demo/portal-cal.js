@@ -106,7 +106,6 @@
       var v = byId[d.vehicleId]; if (!v || !ok(d.date) || !d.path) return;
       out.push({ date: String(d.date).slice(0, 10), vid: v.id, reg: v.reg, kind: 'doc', cat: cat(d.kind), short: 'Done', label: (d.kind || 'Printout') + ' (PDF)', state: 'done', path: d.path });
     });
-    /* (a stale next PMI with an inspection done since is handled above: it rolls on from the last one done) */
     var rank = { overdue: 0, booked: 1, due: 2, done: 3 };
     return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (rank[a.state] - rank[b.state]) || String(a.reg).localeCompare(String(b.reg)); });
   }
@@ -173,10 +172,11 @@
     for (var i = 0; i < lead; i++) cells += '<div class="pc-c pc-x"></div>';
     for (var d = 1; d <= n; d++) {
       var ds = m + '-' + String(d).padStart(2, '0'), L = by[ds] || [];
-      var marks = L.slice(0, 3).map(function (x) { return '<span class="pc-m pc-' + (x.state === 'due' ? (x.kind === 'pmi' ? 'pmi' : 'oth') : x.state) + '">' + esc(fleet ? x.reg : x.short) + '</span>'; }).join('') +
+      var marks = L.slice(0, 3).map(function (x) { return '<span class="pc-m pc-' + (x.state === 'due' ? (x.kind === 'pmi' ? 'pmi' : 'oth') : x.state) + '" data-pcdv="' + esc(x.vid) + '">' + esc(fleet ? x.reg : x.short) + '</span>'; }).join('') +
         (L.length > 3 ? '<span class="pc-more">+' + (L.length - 3) + '</span>' : '');
-      cells += '<button type="button" class="pc-c' + (ds === T ? ' pc-today' : '') + (ds === st.day ? ' pc-sel' : '') + (L.length ? ' pc-has' : '') + '" data-pcd="' + ds + '"' +
-        ' aria-label="' + esc(nice(ds) + (L.length ? ', ' + L.length + ' on this day' : '')) + '"><span class="pc-n">' + d + '</span>' + marks + '</button>';
+      var dv = vidsOf(L);
+      cells += '<button type="button" class="pc-c' + (ds === T ? ' pc-today' : '') + (ds === st.day ? ' pc-sel' : '') + (L.length ? ' pc-has' : '') + '" data-pcd="' + ds + '"' + (dv.length ? ' data-pcdvs="' + esc(dv.join(',')) + '"' : '') +
+        ' aria-label="' + esc(nice(ds) + (L.length ? ', ' + L.length + ' on this day' + (dv.length === 1 ? ', tap for ' + (fleet ? L[0].reg + "'s" : 'its') + ' documents' : dv.length > 1 ? ', tap to pick a lorry for its documents' : '') : '')) + '"><span class="pc-n">' + d + '</span>' + marks + '</button>';
     }
     var pick = st.day && st.day.slice(0, 7) === m ? st.day : '', show = pick ? (by[pick] || []) : inM;
     return '<div class="pcview">' + head +
@@ -184,8 +184,22 @@
       '<button type="button" class="btn alt sm" data-pcm="1"' + (m >= hi ? ' disabled' : '') + ' aria-label="Month after">›</button>' +
       (m !== T.slice(0, 7) ? '<button type="button" class="lnk" data-pcm="0">This month</button>' : '') + '</div>' +
       '<div class="pc-g">' + DOW.map(function (w) { return '<div class="pc-w">' + w + '</div>'; }).join('') + cells + '</div>' +
-      '<h3 class="pc-t">' + (pick ? esc(nice(pick)) : 'In ' + esc(monthName(m))) + '</h3>' +
+      '<h3 class="pc-t" id="pcDayT">' + (pick ? esc(nice(pick)) : 'In ' + esc(monthName(m))) + '</h3>' +
+      (pick && fleet && vidsOf(show).length > 1 ? docPick(show) : '') +
       (show.length ? show.map(function (x) { return row(x, fleet); }).join('') : '<div class="muted pc-none">' + (pick ? 'Nothing on this day.' : 'Nothing due this month.') + '</div>') + '</div>';
+  }
+
+  /* 11 Dec, the workshop office: "with this calendar we want to be able to click into the box and it will pull up the documents
+     for those vehicles". A lorry's mark in a day, or a day with one lorry in it, opens that lorry's Documents and timeline;
+     a day with several lists them, each one opening its documents. Only lorries already on this page, so only the firm's own. */
+  function vidsOf(L) { var seen = {}, out = []; L.forEach(function (x) { if (x.vid && !seen[x.vid]) { seen[x.vid] = 1; out.push(x.vid); } }); return out; }
+  function docPick(L) {
+    var by = {}, order = [];
+    L.forEach(function (x) { if (!by[x.vid]) { by[x.vid] = []; order.push(x.vid); } by[x.vid].push(x.short); });
+    var reg = function (vid) { return L.filter(function (x) { return x.vid === vid; })[0].reg; };
+    return '<div class="pc-dp"><div class="muted sm">Tap a lorry for its documents and reports.</div>' + order.map(function (vid) {
+      return '<button type="button" class="pc-dpb" data-pcdocs="' + esc(vid) + '"><span class="reg">' + esc(reg(vid)) + '</span><span class="m">' + esc(by[vid].join(', ')) + '</span><span class="go">Documents ›</span></button>';
+    }).join('') + '</div>';
   }
 
   /* a year of months, one box each, like a wall planner: what is due or was done, bank holidays in red */
@@ -241,7 +255,7 @@
   function timelineHtml(st, o) {
     var all = timeline(o), f = st.filter || 'all';
     var rows = all.filter(function (r) { return inFilter(f, r); });
-    return '<div class="pct">' +
+    return '<div class="pct">' + (st.back ? '<button type="button" class="btn alt sm pc-back" data-pcback>‹ Back to the calendar, ' + esc(monthName(st.back)) + '</button>' : '') +
       '<label class="pct-f"><span>Show</span><select data-pcf>' + FILTERS.map(function (x) {
         return '<option value="' + x[0] + '"' + (f === x[0] ? ' selected' : '') + '>' + x[1] + ' (' + all.filter(function (r) { return inFilter(x[0], r); }).length + ')</option>'; }).join('') + '</select></label>' +
       (o.sheetsLoading ? '<div class="muted sm">Loading the signed reports...</div>' : '') + (o.historyLoading ? '<div class="muted sm">Loading the earlier work...</div>' : '') +
@@ -277,16 +291,33 @@
       (t === 'docs' ? timelineHtml(st, o) : t === 'details' ? detailsHtml(o) : html(st, o) + (o.sheetsLoading ? '<div class="muted sm" style="margin-top:8px">Loading the signed reports...</div>' : ''));
   }
 
-  /* cb: { redraw(), sheet(jobId, key), doc(path, button), veh(vid) } */
+  /* cb: { redraw(), sheet(jobId, key), doc(path, button), veh(vid), docs(vid, month) for the fleet calendar, back() } */
   function wire(box, st, cb) {
     if (!box) return;
     box.querySelectorAll('[data-pcv]').forEach(function (b) { b.onclick = function () { st.view = b.dataset.pcv; st.day = ''; cb.redraw(); }; });
     box.querySelectorAll('[data-pcm]').forEach(function (b) { b.onclick = function () { var n = +b.dataset.pcm; st.month = n ? addMonths(st.month, n) : ''; st.day = ''; cb.redraw(); }; });
-    box.querySelectorAll('[data-pct]').forEach(function (b) { b.onclick = function () { st.tab = b.dataset.pct; st.day = ''; cb.redraw(); }; });
+    box.querySelectorAll('[data-pct]').forEach(function (b) { b.onclick = function () { st.tab = b.dataset.pct; st.day = ''; st.back = ''; st.backSelf = false; cb.redraw(); }; });
     box.querySelectorAll('[data-pcy]').forEach(function (b) { b.onclick = function () { var n = +b.dataset.pcy; st.year = n ? (+st.year + n) : 0; cb.redraw(); }; });
     box.querySelectorAll('[data-pcym]').forEach(function (b) { b.onclick = function () { st.view = 'month'; st.month = b.dataset.pcym; st.day = ''; cb.redraw(); }; });
     box.querySelectorAll('[data-pcf]').forEach(function (b) { b.onchange = function () { st.filter = b.value; cb.redraw(); }; });
-    box.querySelectorAll('[data-pcd]').forEach(function (b) { b.onclick = function () { st.day = st.day === b.dataset.pcd ? '' : b.dataset.pcd; cb.redraw(); }; });
+    var docs = function (vid) {
+      if (cb.docs) return cb.docs(vid, st.month);
+      st.tab = 'docs'; st.back = st.month; st.filter = 'all'; cb.redraw();   // a lorry's own page: its own Documents tab
+    };
+    box.querySelectorAll('[data-pcd]').forEach(function (b) {
+      b.onclick = function (e) {
+        var chip = e && e.target && e.target.closest ? e.target.closest('[data-pcdv]') : null;
+        if (chip && chip.dataset.pcdv) return docs(chip.dataset.pcdv);
+        var vids = (b.dataset.pcdvs || '').split(',').filter(Boolean);
+        if (vids.length === 1) return docs(vids[0]);
+        st.day = st.day === b.dataset.pcd ? '' : b.dataset.pcd; cb.redraw();
+        if (vids.length > 1 && st.day) { var t = box.querySelector('#pcDayT'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+      };
+    });
+    box.querySelectorAll('[data-pcdocs]').forEach(function (b) { b.onclick = function () { docs(b.dataset.pcdocs); }; });
+    box.querySelectorAll('[data-pcback]').forEach(function (b) {
+      b.onclick = function () { if (cb.back && cb.back()) return; st.tab = 'sched'; st.view = 'month'; st.month = st.back || st.month; st.back = ''; st.backSelf = false; st.day = ''; cb.redraw(); };
+    });
     box.querySelectorAll('[data-pcs]').forEach(function (b) { b.onclick = function () { if (cb.sheet) cb.sheet(b.dataset.pcs, +b.dataset.pckey || 0); }; });
     box.querySelectorAll('[data-pcdoc]').forEach(function (b) { b.onclick = function () { if (cb.doc) cb.doc(b.dataset.pcdoc, b); }; });
     box.querySelectorAll('[data-pcveh]').forEach(function (b) { b.onclick = function () { if (cb.veh) cb.veh(b.dataset.pcveh); }; });

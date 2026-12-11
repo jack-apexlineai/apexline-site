@@ -248,7 +248,15 @@
   function lvWireCal() {
     if (!window.PortalCal) return;
     PortalCal.wire($('pcbox'), LV.cal, { redraw: lvDrawCal, sheet: function (j, k) { sheetView(j, k); },
-      veh: function (id) { LV = newLV(id, true); render(); },
+      veh: function (id) { var keep = LV.vid ? LV.fleetCal : LV.cal; LV = newLV(id, true); LV.fleetCal = keep; render(); },
+      docs: function (id, month) {
+        if (LV.vid) { LV.cal.tab = 'docs'; LV.cal.back = month; LV.cal.backSelf = true; LV.cal.filter = 'all'; render(); window.scrollTo(0, 0); return; }
+        var keep = LV.cal; LV = newLV(id, true); LV.fleetCal = keep; LV.cal.tab = 'docs'; LV.cal.back = month; render(); window.scrollTo(0, 0);
+      },
+      back: function () {
+        if (!LV.vid || LV.cal.backSelf || !LV.fleetCal || !LV.fleet) return false;
+        LV = { vid: '', fleet: true, cal: LV.fleetCal }; LV.cal.day = ''; render(); window.scrollTo(0, 0); return true;
+      },
       book: function (list) {
         bk.sel = {}; bk.date = ''; bk.done = null;
         list.forEach(function (x) { var v = WS.vehicle(x.vid); if (!v) return; var d = dueOf(v, 60)[0]; bk.sel[v.id] = d ? WS.DUE_JOB[d.key] : 'Service'; });
@@ -262,7 +270,9 @@
     });
     if ($('plfleet')) $('plfleet').onclick = function () { LV = newLV('', true); render(); };
     if ($('plback')) $('plback').onclick = function () {
+      var keep = LV.vid && LV.fleet ? LV.fleetCal : null;
       LV = newLV('', !!(LV.vid && LV.fleet));
+      if (keep) { LV.cal = keep; LV.cal.day = ''; }   // back to the fleet calendar on the month it was on
       render();
     };
     if ($('pcbox')) lvWireCal();

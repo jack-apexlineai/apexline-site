@@ -211,7 +211,7 @@
     var head = v ? '<div class="plv-h"><span class="reg">' + esc(v.reg || v.fleetNo || '') + '</span><b>' + esc(((v.make || '') + ' ' + (v.model || '')).trim()) + '</b>' +
         (v.vor ? '<span class="pill bad">off the road</span>' : '') + '</div><div class="dues" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">' + DUE.map(function (k) { return dueChip(v, k); }).join('') + '</div>' +
         (v.noPmi ? '<div class="hint">No regular safety inspections are set for this one. Ring the workshop if it needs them.</div>' : +v.pmiWeeks ? '<div class="hint">Safety inspection every ' + (+v.pmiWeeks) + ' weeks.</div>' : '')
-      : '<div class="hint">Every lorry on your account. Tap a day to see what is due, or a lorry in the list to open its own calendar.</div>';
+      : '<div class="hint">Every lorry on your account. Tap a lorry in a day to open its documents and reports, or a lorry in the list to open its own calendar.</div>';
     return '<div class="card"><div class="ch"><h2>' + (v ? 'Your lorry' : 'All lorries calendar') + '</h2><div class="sp"><button type="button" class="btn alt sm" id="plback">' + (v && LV.fleet ? 'All lorries calendar' : 'Back to my lorries') + '</button></div></div>' +
       head + '<div id="pcbox">' + lvCalHtml() + '</div></div>';
   }
@@ -241,7 +241,15 @@
   function lvWireCal() {
     if (!window.PortalCal) return;
     PortalCal.wire($('pcbox'), LV.cal, { redraw: lvDrawCal, sheet: function (j, k) { openSheet(j, k); }, doc: function (p, b) { openDoc(p, b); },
-      veh: function (id) { LV = newLV(id, true); render(); window.scrollTo(0, 0); },
+      veh: function (id) { var keep = LV.vid ? LV.fleetCal : LV.cal; LV = newLV(id, true); LV.fleetCal = keep; render(); window.scrollTo(0, 0); },
+      docs: function (id, month) {
+        if (LV.vid) { LV.cal.tab = 'docs'; LV.cal.back = month; LV.cal.backSelf = true; LV.cal.filter = 'all'; lvDrawCal(); window.scrollTo(0, 0); return; }
+        var keep = LV.cal; LV = newLV(id, true); LV.fleetCal = keep; LV.cal.tab = 'docs'; LV.cal.back = month; render(); window.scrollTo(0, 0);
+      },
+      back: function () {
+        if (!LV.vid || LV.cal.backSelf || !LV.fleetCal || !LV.fleet) return false;
+        LV = { vid: '', fleet: true, cal: LV.fleetCal }; LV.cal.day = ''; render(); window.scrollTo(0, 0); return true;
+      },
       book: function (list) { bookFrom(list); } });
   }
   /* "Book it in" on the calendar: open Book in with those lorries ticked and the right job picked */
@@ -255,7 +263,9 @@
     document.querySelectorAll('[data-plv]').forEach(function (b) { b.onclick = function () { LV = newLV(b.dataset.plv, false); render(); window.scrollTo(0, 0); }; });
     if ($('plfleet')) $('plfleet').onclick = function () { LV = newLV('', true); render(); window.scrollTo(0, 0); };
     if ($('plback')) $('plback').onclick = function () {
+      var keep = LV.vid && LV.fleet ? LV.fleetCal : null;
       LV = newLV('', !!(LV.vid && LV.fleet));
+      if (keep) { LV.cal = keep; LV.cal.day = ''; }   // back to the all lorries calendar on the month it was on
       render(); window.scrollTo(0, 0);
     };
     if ($('pcbox')) { lvWireCal(); loadReports(); if (LV.vid) loadHistory(); }
