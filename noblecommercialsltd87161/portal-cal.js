@@ -46,6 +46,19 @@
   function histCat(h) { var L = histLines(h); return L.length ? cat(L[0]) : 'work'; }
   function histTitle(h) { var L = histLines(h); return L.length ? L.join(', ') : (h.fixed ? 'Defects fixed' : 'Work done'); }
 
+  /* the last safety inspection done on a lorry, from anything we hold: the lorry record, a signed PMI sheet (not an MOT step),
+     a finished PMI job, or an inspection in the old system's history */
+  var SI_RE = /inspection|\bS[MI]?I\b|\bPMI\b/i;
+  function lastDone(v, o) {
+    var T = o.today, best = ok(v.lastPmi) ? String(v.lastPmi).slice(0, 10) : '';
+    var take = function (d) { d = String(d || '').slice(0, 10); if (ok(d) && d <= T && d > best) best = d; };
+    arr(o.sheets).forEach(function (x) { if (x.vehicleId === v.id && !x.step && SI_RE.test(x.form || 'inspection')) take(x.date); });
+    arr(o.jobs).forEach(function (j) { if (j.vehicleId === v.id && OPEN.indexOf(j.status) < 0 && j.status !== 'cancelled' && /PMI|inspection/i.test((j.tfType || '') + ' ' + (j.type || ''))) take(j.date); });
+    arr(o.history).forEach(function (h) { if (h.vehicleId === v.id && arr(h.items).some(function (x) { return SI_RE.test(x); })) take(h.date); });
+    return best;
+  }
+  function gap(a, b) { return Math.round((parse(a) - parse(b)) / 864e5); }
+
   /* every date for the lorries given, from (a year back) to (a year ahead):
      { date, vid, reg, kind, short, label, state: overdue | due | booked | done, jobId, key, path } */
   function items(o) {
@@ -54,12 +67,25 @@
       byId[v.id] = v;
       if (!v.noPmi && ok(v.nextPmi)) {
         var w = Math.max(1, +v.pmiWeeks || 6), mv = v.pmiMoves && typeof v.pmiMoves === 'object' ? v.pmiMoves : {};
+        /* 11 Dec, Jack: "If they're not overdue in our system, it shouldn't show on the portal. If they're actually overdue, they
+           should be overdue." The office's next PMI date is used as it is, unless it has gone past: then the next one is the last
+           inspection actually done (from anything we hold) plus the lorry's interval, if that is later. A PMI the office moved is
+           kept when it falls within half an interval of a rolled date. A next PMI still in the future is never touched. */
+        var base = String(v.nextPmi).slice(0, 10), rolled = false;
+        if (base < T) { var ld = lastDone(v, o); if (ld && addDays(ld, w * 7) > base) { base = addDays(ld, w * 7); rolled = true; } }
+        var moved = Object.keys(mv).map(function (k) { return String(mv[k]).slice(0, 10); }).filter(ok);
         for (var k = 0; k < 60; k++) {
-          var d = k === 0 ? v.nextPmi : (ok(mv[k]) ? String(mv[k]).slice(0, 10) : addDays(v.nextPmi, k * w * 7));
+          var d;
+          if (!rolled) d = k === 0 ? base : (ok(mv[k]) ? String(mv[k]).slice(0, 10) : addDays(base, k * w * 7));
+          else {
+            d = addDays(base, k * w * 7);
+            var near = moved.filter(function (m) { return Math.abs(gap(m, d)) * 2 <= w * 7; })[0];
+            if (near) d = near;
+          }
           if (d > until) break;
           if (k > 0 && d < T) continue;   // a date rolled forward that is already behind us is not a real one
           out.push({ date: String(d).slice(0, 10), vid: v.id, reg: v.reg, kind: 'pmi', short: 'PMI', label: 'Safety inspection (PMI)' + (k === 0 ? '' : ', every ' + w + ' weeks'),
-            state: d < T ? 'overdue' : 'due' });
+            state: d < T ? 'overdue' : 'due', k: k });
         }
       }
       ONE.forEach(function (x) {
@@ -85,12 +111,7 @@
       var v = byId[d.vehicleId]; if (!v || !ok(d.date) || !d.path) return;
       out.push({ date: String(d.date).slice(0, 10), vid: v.id, reg: v.reg, kind: 'doc', cat: cat(d.kind), short: 'Done', label: (d.kind || 'Printout') + ' (PDF)', state: 'done', path: d.path });
     });
-    /* an inspection still dated in the past on the lorry record, with a signed report (or an inspection in the old system's
-       history) on or after that date, has been done: the record just has not moved on yet. Show what was done, not "overdue" */
-    out = out.filter(function (x) {
-      return !(x.state === 'overdue' && x.kind === 'pmi' && out.some(function (y) {
-        return y.vid === x.vid && y.date >= x.date && (y.kind === 'sheet' || (y.kind === 'hist' && /inspection|\bS[MI]?I\b/i.test(y.label))); }));
-    });
+    /* (a stale next PMI with an inspection done since is handled above: it rolls on from the last one done) */
     var rank = { overdue: 0, booked: 1, due: 2, done: 3 };
     return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (rank[a.state] - rank[b.state]) || String(a.reg).localeCompare(String(b.reg)); });
   }
@@ -115,9 +136,12 @@
       '<div class="pc-key"><span class="k pmi">Inspection due</span><span class="k overdue">Overdue</span><span class="k booked">Booked in</span><span class="k done">Done</span></div></div>';
     /* anything overdue is said at the top, whatever month is showing */
     var late = all.filter(function (x) { return x.state === 'overdue'; });
+    var bookedFor = function (x) { return all.filter(function (y) { return y.vid === x.vid && y.state === 'booked' && y.date >= T; })[0]; };
+    var unbooked = late.filter(function (x) { return !bookedFor(x); }).length;
     if (late.length) head += '<div class="pc-late" role="alert"><b>' + (late.length === 1 ? 'Overdue: ' : late.length + ' overdue: ') + '</b>' + late.slice(0, 4).map(function (x) {
-      return esc((fleet ? x.reg + ' ' : '') + x.short + ' was due ' + nice(x.date)); }).join('; ') + (late.length > 4 ? '; and ' + (late.length - 4) + ' more in the list' : '') +
-      '. Ring the workshop to book it in.</div>';
+      var bk = bookedFor(x);
+      return esc((fleet ? x.reg + ' ' : '') + x.short + ' was due ' + nice(x.date) + (bk ? ', booked in for ' + nice(bk.date) : '')); }).join('; ') + (late.length > 4 ? '; and ' + (late.length - 4) + ' more in the list' : '') +
+      (unbooked ? '. Ring the workshop to book ' + (unbooked === 1 ? 'it' : 'them') + ' in.' : '.') + '</div>';
     if (st.view === 'year') return '<div class="pcview">' + head + yearHtml(st, o, all) + '</div>';
     if (st.view === 'list') {
       var due = all.filter(function (x) { return x.state === 'overdue'; }).concat(all.filter(function (x) { return x.state !== 'overdue' && x.state !== 'done' && x.date >= T; }));
