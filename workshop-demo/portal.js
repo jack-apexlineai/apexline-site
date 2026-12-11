@@ -4,7 +4,8 @@
 (function () {
   var $ = WS.$, esc = WS.esc;
   var me = null, tab = 'fleet', pick = null, pinBuf = '', demoFor = '';
-  var LV = { vid: '', fleet: false, cal: { month: '', view: 'month', day: '' } };   // a vehicle's calendar or the fleet calendar (mirrors the live portal, 11 Dec)
+  function newLV(vid, fleet) { return { vid: vid, fleet: fleet, cal: { tab: 'sched', view: vid ? 'year' : 'month', year: 0, month: '', day: '', filter: 'all' } }; }
+  var LV = newLV('', false);   // a vehicle's page (Schedule, Documents and timeline, Vehicle details) or the fleet calendar, mirrors the live portal
 
   WS.initTheme();
   (function () {
@@ -39,7 +40,7 @@
   }
 
   function signOut() {
-    me = null; pick = null; pinBuf = ''; tab = 'fleet'; LV = { vid: '', fleet: false, cal: { month: '', view: 'month', day: '' } };
+    me = null; pick = null; pinBuf = ''; tab = 'fleet'; LV = newLV('', false);
     try { localStorage.removeItem('wsDemo:op'); } catch (e) { }
     render();
   }
@@ -209,10 +210,12 @@
       }).join('') + '</div>' : empty('Nothing of yours is in the workshop.')) + '</div>' +
       '<div class="card"><div class="ch"><h2>Your fleet</h2><div class="sp"><span class="muted sm">' + vs.length + ' vehicles</span></div></div>' +
       (vs.length ? '<button type="button" class="btn" id="plfleet" style="margin-bottom:12px">Calendar for all vehicles</button>' +
-        '<div class="muted sm" style="margin-bottom:8px">Tap a vehicle to see its own calendar: when each safety inspection is due, its MOT, and the reports already signed off.</div>' : '') +
+        '<input class="plq" id="plq" type="search" placeholder="Search by registration" aria-label="Search by registration" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
+        '<div class="muted" id="plqn" hidden></div>' +
+        '<div class="muted sm" style="margin-bottom:8px">Tap a vehicle to see its schedule, its documents and its details.</div>' : '') +
       '<div class="pfleet">' + vs.map(function (v) {
-        return '<div class="pfv" data-pfv="' + v.id + '" role="button" tabindex="0" style="cursor:pointer"><div class="pfv-h"><span class="rg">' + esc(v.reg) + '</span>' + (v.vor ? '<span class="pill bad">off the road</span>' : '') +
-          '<span style="margin-left:auto;font-size:13px;font-weight:700;color:var(--brand)">Calendar ›</span>' +
+        return '<div class="pfv" data-pfv="' + v.id + '" data-rk="' + esc(String(v.reg || '').replace(/\s+/g, '').toUpperCase()) + '" role="button" tabindex="0" style="cursor:pointer"><div class="pfv-h"><span class="rg">' + esc(v.reg) + '</span>' + (v.vor ? '<span class="pill bad">off the road</span>' : '') +
+          '<span style="margin-left:auto;font-size:13px;font-weight:700;color:var(--brand)">Open ›</span>' +
           (v.needsCheck ? '<span class="pill">being checked</span>' : '') + '</div>' +
           '<div class="muted sm">' + esc((v.make + ' ' + v.model).trim() || 'Details to follow') + (v.type ? ' · ' + esc(v.type) : '') + '</div>' +
           '<div class="pfv-d">' + WS.DUE_KINDS.map(function (k) { return chip(v, k); }).join('') + '</div></div>';
@@ -225,31 +228,42 @@
     var head = v ? '<div class="plv-h"><span class="reg">' + esc(v.reg) + '</span><b>' + esc((v.make + ' ' + v.model).trim()) + '</b>' + (v.vor ? '<span class="pill bad">off the road</span>' : '') + '</div>' +
         (v.noPmi ? '<div class="muted sm">No regular safety inspections are set for this one.</div>' : '<div class="muted sm">Safety inspection every ' + (+v.pmiWeeks || 6) + ' weeks.</div>')
       : '<div class="muted sm">Every vehicle on your account. Tap a day to see what is due, or a vehicle in the list to open its own calendar.</div>';
-    return '<div class="card"><div class="ch"><h2>' + (v ? 'Calendar' : 'Fleet calendar') + '</h2><div class="sp"><button type="button" class="btn alt sm" id="plback">' + (v && LV.fleet ? 'Fleet calendar' : 'Back to my fleet') + '</button></div></div>' +
+    return '<div class="card"><div class="ch"><h2>' + (v ? 'Your vehicle' : 'Fleet calendar') + '</h2><div class="sp"><button type="button" class="btn alt sm" id="plback">' + (v && LV.fleet ? 'Fleet calendar' : 'Back to my fleet') + '</button></div></div>' +
       head + '<div id="pcbox" style="margin-top:8px">' + lvCalHtml() + '</div></div>';
   }
   function lvCalHtml() {
     if (!window.PortalCal) return empty('The calendar could not load.');
     var vs = LV.vid ? [WS.vehicle(LV.vid)] : myVehicles();
-    return PortalCal.html(LV.cal, { today: WS.day(0), fleet: !LV.vid, vehicles: vs, jobs: myJobs(), sheets: mySheets(), docs: [] });
+    return PortalCal.page(LV.cal, { today: WS.day(0), fleet: !LV.vid, vehicles: vs, jobs: myJobs(), sheets: mySheets(), docs: [], history: [] });
   }
   function lvDrawCal() { var b = $('pcbox'); if (!b) return; b.innerHTML = lvCalHtml(); lvWireCal(); }
   function lvWireCal() {
     if (!window.PortalCal) return;
     PortalCal.wire($('pcbox'), LV.cal, { redraw: lvDrawCal, sheet: function (j, k) { sheetView(j, k); },
-      veh: function (id) { LV.vid = id; LV.cal = { month: LV.cal.month, view: 'month', day: '' }; render(); } });
+      veh: function (id) { LV = newLV(id, true); render(); } });
   }
   function wireLorries() {
     document.querySelectorAll('[data-pfv]').forEach(function (r) {
-      var go = function () { LV = { vid: r.dataset.pfv, fleet: false, cal: { month: '', view: 'month', day: '' } }; render(); };
+      var go = function () { LV = newLV(r.dataset.pfv, false); render(); };
       r.onclick = go; r.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
     });
-    if ($('plfleet')) $('plfleet').onclick = function () { LV = { vid: '', fleet: true, cal: { month: '', view: 'month', day: '' } }; render(); };
+    if ($('plfleet')) $('plfleet').onclick = function () { LV = newLV('', true); render(); };
     if ($('plback')) $('plback').onclick = function () {
-      if (LV.vid && LV.fleet) { LV.vid = ''; LV.cal.day = ''; } else LV = { vid: '', fleet: false, cal: { month: '', view: 'month', day: '' } };
+      LV = newLV('', !!(LV.vid && LV.fleet));
       render();
     };
     if ($('pcbox')) lvWireCal();
+    var q = $('plq');
+    if (q) {
+      var filter = function () {
+        var k = q.value.replace(/\s+/g, '').toUpperCase(), shown = [];
+        document.querySelectorAll('[data-pfv][data-rk]').forEach(function (b) { var on = !k || b.dataset.rk.indexOf(k) >= 0; b.style.display = on ? '' : 'none'; if (on) shown.push(b); });
+        $('plqn').hidden = !k || shown.length > 0; $('plqn').textContent = k ? 'No vehicle on your account with ' + q.value.trim().toUpperCase() + ' in the registration.' : '';
+        return shown;
+      };
+      q.oninput = filter;
+      q.onkeydown = function (e) { if (e.key === 'Enter') { var sh = filter(); if (sh.length === 1) sh[0].click(); } };
+    }
   }
 
   /* ---------------- Book vehicles in ---------------- */
@@ -638,7 +652,7 @@
   function wireShell() {
     $('pOut').onclick = signOut;
     document.querySelectorAll('[data-pt]').forEach(function (b) {
-      b.onclick = function () { if (b.dataset.pt === 'fleet') LV = { vid: '', fleet: false, cal: { month: '', view: 'month', day: '' } }; tab = b.dataset.pt; render(); };
+      b.onclick = function () { if (b.dataset.pt === 'fleet') LV = newLV('', false); tab = b.dataset.pt; render(); };
     });
     document.querySelectorAll('[data-yes]').forEach(function (b) {
       b.onclick = function () { decide(b.dataset.yes, true); };

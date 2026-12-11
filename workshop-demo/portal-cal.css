@@ -45,10 +45,53 @@
   .pcview .pc-c{min-height:50px;padding:2px}
   .pcview .pc-m{font-size:9.5px;padding:1px 2px}
   .pcview .pcrow .pcd{width:6.8em;font-size:12px}
+  .pc-tabs button{flex:1 1 auto;padding:9px 8px;font-size:14px}
 }
+.plq{width:100%;font:inherit;font-size:16px;padding:11px 12px;min-height:46px;border-radius:10px;border:1.5px solid var(--line,#d9dee5);background:var(--card,#fff);color:var(--ink,#111);margin-bottom:10px;text-transform:uppercase}
+.plq::placeholder{text-transform:none}
 .pcview .pc-late{background:#fdecec;border:1.5px solid #c62828;color:#8e1c1c;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:14.5px}
+/* the lorry page: tabs */
+.pc-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}
+.pc-tabs button{border:1.5px solid var(--line,#d9dee5);background:var(--card,#fff);color:var(--ink,#111);font:inherit;font-weight:750;font-size:14.5px;padding:9px 14px;min-height:44px;border-radius:10px;cursor:pointer}
+.pc-tabs button.on{background:var(--brand-fill,var(--brand,#B3262B));border-color:var(--brand-fill,var(--brand,#B3262B));color:var(--brand-on,#fff)}
+/* the year: one box per month */
+.pcview .pcy{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.pcview .pcy-b{border:1px solid var(--line,#d9dee5);border-radius:10px;overflow:hidden;background:var(--card,#fff);min-width:0}
+.pcview .pcy-h{display:block;width:100%;text-align:left;border:0;background:#e7eef6;color:var(--ink,#111);font:inherit;font-weight:800;font-size:14.5px;padding:8px 10px;cursor:pointer}
+.pcview .pcy-now{border:2px solid #e8772e}
+.pcview .pcy-now .pcy-h{background:#e8772e;color:#fff}
+.pcview .pcy-e{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line,#d9dee5);border-left:4px solid #1d4ed8;background:none;color:inherit;font:inherit;font-size:14px;padding:7px 10px;line-height:1.35}
+.pcview button.pcy-e{cursor:pointer}
+.pcview .pcy-e.pc-overdue{border-left-color:#c62828}
+.pcview .pcy-e.pc-booked{border-left-color:#1f8a4c}
+.pcview .pcy-e.pc-done{border-left-color:#9aa5b1}
+.pcview .pcy-d{font-weight:800}
+.pcview .pcy-l{font-weight:600}
+.pcview .pcy-v{display:block;font-size:12.5px;font-weight:700;color:var(--brand,#B3262B)}
+.pcview .pcy-v.bad{color:#c62828}
+.pcview .pcy-none{padding:8px 10px;font-size:13px;color:var(--muted,#5f6b7a)}
+.pcview .pcy-bh{padding:4px 10px 7px;font-size:12.5px;font-weight:700;color:#c62828}
+/* documents and timeline */
+.pct-f{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:700}
+.pct-f select{font:inherit;font-size:15px;padding:8px 10px;min-height:44px;border-radius:10px;border:1.5px solid var(--line,#d9dee5);background:var(--card,#fff);color:var(--ink,#111);max-width:100%;flex:1}
+.pct-r{display:flex;align-items:center;gap:10px;width:100%;padding:11px 0;border:0;border-top:1px solid var(--line,#d9dee5);background:none;color:inherit;font:inherit;text-align:left}
+button.pct-r{cursor:pointer}
+.pct-r .m{flex:1;min-width:0}
+.pct-r .go{flex:0 0 auto;font-size:22px;color:var(--muted,#5f6b7a)}
+.pct-d{font-size:13px;font-weight:700;color:var(--muted,#5f6b7a)}
+.pct-t{font-size:15px;margin:2px 0;overflow-wrap:anywhere}
+.pct-k{display:inline-block;font-size:11.5px;font-weight:800;border-radius:5px;padding:1px 6px;color:#fff;background:#5b6b7f;vertical-align:1px}
+.pct-k.pct-si{background:#1d4ed8}
+.pct-k.pct-mot{background:#6d28d9}
+.pct-k.pct-brake{background:#0f766e}
+/* vehicle details */
+.pcd-l{margin:0}
+.pcd-l div{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line,#d9dee5)}
+.pcd-l dt{flex:0 0 42%;font-weight:700;color:var(--muted,#5f6b7a);font-size:14px}
+.pcd-l dd{margin:0;flex:1;min-width:0;font-size:15px;font-weight:650;overflow-wrap:anywhere}
 /* the lorry page in the portal */
 .plv-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .plv-h .reg{font-size:18px}
 .plorry.tap{cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit;display:block}
 .plorry.tap .cal{float:right;font-size:13px;font-weight:700;color:var(--brand,#B3262B)}
+.plorry.tap[hidden]{display:none}
