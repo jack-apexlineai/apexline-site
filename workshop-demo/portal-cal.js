@@ -45,8 +45,8 @@
   function histCat(h) { var L = histLines(h); return L.length ? cat(L[0]) : 'work'; }
   function histTitle(h) { var L = histLines(h); return L.length ? L.join(', ') : (h.fixed ? 'Defects fixed' : 'Work done'); }
 
-  /* 11 Dec, Jack: "Update the portal so it reflects George's calendar, the one true source of information. They shouldn't be
-     different." So what is due is worked out exactly as the office's Vehicle calendar does it, nothing of the portal's own:
+  /* 11 Dec: the portal shows exactly what the workshop's own calendar shows, the one true source; the two are never
+     different. So what is due is worked out exactly as the office's Vehicle calendar does it, nothing of the portal's own:
      - booking.js WS.dueBetween: each lorry's next PMI, MOT, brake test, tacho and LOLER date as the office holds it; a lorry
        off the road shows none; a date the office marked "Not doing this one" (compSkip, that date only) is left off;
      - schedule.js: the next 8 inspections after the next PMI, every pmiWeeks (WS.pmiWeeksOf), or on the date the office moved
