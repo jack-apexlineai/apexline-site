@@ -43,7 +43,7 @@
    the database library too when its tag did not load (8 Dec) */
 (function () {
   var SRC = 'live.js?v=37', WAITS = [400, 1000, 2000, 4000], KEY = 'noble:autoRetry', tries = 0;
-  function start() { NB.start('fitter', ['forms.js?v=22', 'daystatus.js?v=20', 'makejob.js?v=5', 'regnear.js?v=1', 'holidays.js?v=3', 'breakdown.js?v=4', 'clockwatch.js?v=4', 'sendback.js?v=1', 'fitter.js?v=86', 'devices.js?v=4']); }
+  function start() { NB.start('fitter', ['forms.js?v=22', 'daystatus.js?v=20', 'makejob.js?v=5', 'regnear.js?v=1', 'holidays.js?v=3', 'breakdown.js?v=4', 'clockwatch.js?v=4', 'sendback.js?v=1', 'fitter.js?v=87', 'devices.js?v=4']); }
   function used() { try { return +sessionStorage.getItem(KEY) || 0; } catch (e) { return 0; } }
   function fail(f) {
     try { localStorage.setItem('noble:loadFail', JSON.stringify({ file: f || SRC, tries: tries + 1, at: new Date().toISOString(), online: navigator.onLine })); } catch (e) { }

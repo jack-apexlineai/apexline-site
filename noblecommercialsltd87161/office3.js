@@ -2,6 +2,8 @@
    purchase orders, compliance, Earned Recognition, timesheets,
    reports and settings. Boots the app at the bottom. */
 (function () {
+  /* a brake figure on the sheet: 52%, N/A (no secondary on a trailer's printout, 11 Dec) or - when none was put in */
+  function brakeFig(v) { return v === '' || v == null ? '-' : String(v).toUpperCase() === 'N/A' ? 'N/A' : String(v).replace(/[&<>"]/g, '') + '%'; }
   var $ = WS.$, esc = WS.esc, O = WS.O;
   var S = O.SCREENS, W = O.WIRE;
   var pill = O.pill, chip = O.chip, stat = O.stat, kpi = O.kpi, head = O.head, empty = O.empty;
@@ -85,9 +87,9 @@
           'This record cannot be altered and is kept for 15 months.</div>') +
       (ins.brake && ins.brake.na ? '<div class="flagbox" style="margin-bottom:14px"><b>No brake test on this inspection.</b> ' + esc(ins.brake.na.reason) + '<div class="muted sm">' + esc(ins.brake.na.by) + ', ' + esc(WS.whenUK(ins.brake.na.at)) + '</div></div>' : '') +
       (ins.brake && !ins.brake.na ? '<div class="grid g4" style="margin-bottom:14px">' +
-      '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Service brake</div><div class="b" style="font-size:18px">' + ins.brake.service + '%</div></div>' +
-      '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Secondary</div><div class="b" style="font-size:18px">' + ins.brake.secondary + '%</div></div>' +
-      '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Parking</div><div class="b" style="font-size:18px">' + ins.brake.parking + '%</div></div>' +
+      '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Service brake</div><div class="b" style="font-size:18px">' + brakeFig(ins.brake.service) + '</div></div>' +
+      '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Secondary</div><div class="b" style="font-size:18px">' + brakeFig(ins.brake.secondary) + '</div></div>' +
+      '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Parking</div><div class="b" style="font-size:18px">' + brakeFig(ins.brake.parking) + '</div></div>' +
       '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Method</div><div class="b sm">' + esc(ins.brake.method) + ', ' + esc(ins.brake.laden) + '</div></div>' +
       '</div>' : '') +
       (ins.retorque && ins.retorque.done ? '<div class="hint" style="margin-bottom:12px">Wheel re torque recorded at ' +

@@ -2479,9 +2479,15 @@
       '</div><div class="row">' +
       ['service', 'secondary', 'parking'].map(function (k) {
         var m = brakeMins(i)[k], v = i.brake[k], low = v !== '' && v != null && m && +v < m;
+        if (k === 'secondary' && secNA(i)) return '<label class="f"><span class="lb">Secondary %</span><input class="in" type="text" id="bSec" value="N/A" disabled style="font-weight:800"></label>';
         return '<label class="f"><span class="lb">' + { service: 'Service %', secondary: 'Secondary %', parking: 'Parking %' }[k] + '</span><input class="in' + (low ? ' brlow' : '') + '" type="number" inputmode="numeric" min="0" max="100" step="1" id="' + { service: 'bServ', secondary: 'bSec', parking: 'bPark' }[k] + '" value="' + esc(v) + '"' + (locked ? ' disabled' : '') + '></label>';
       }).join('') +
       '</div>' +
+      /* 11 Dec, a technician's video: "There isn't a way to put NA for the secondary on the brake tester... because it's trailer".
+         A trailer's printout has service and parking only. Ticked, Secondary saves as N/A (never 0, never blank), the box is
+         cleared and locked, and it never stops a sign off or a pass. Unticked, the box is back to fill in. */
+      (locked ? '' : '<label class="brsecna" style="display:flex;align-items:center;gap:12px;min-height:52px;margin:4px 0 10px;padding:8px 12px;border:2px solid var(--line, #d0d5dd);border-radius:12px;font-size:17px;font-weight:800;cursor:pointer">' +
+        '<input type="checkbox" id="bSecNA" style="width:26px;height:26px;flex:none"' + (secNA(i) ? ' checked' : '') + '> N/A, no secondary' + (trailerSheet(i) ? ' (trailer)' : ' on the printout') + '</label>') +
       '<div class="hint">Minimums: ' + ['service', 'secondary', 'parking'].filter(function (k) { return brakeMins(i)[k]; }).map(function (k) { return k + ' ' + brakeMins(i)[k] + '%'; }).join(', ') + '.</div>' +
       '<div id="bLowBox">' + brakeLowHtml(i) + '</div>' +
       '<div class="inline" style="margin-top:10px">' +
@@ -2799,6 +2805,13 @@
       };
     });
     }
+    if ($('bSecNA')) $('bSecNA').onchange = function () {
+      i.brake.secondary = this.checked ? 'N/A' : '';
+      delete i.brake.lowReason;   // new figures: any reason given for low ones is asked again (as a typed figure does)
+      delete whyDraft[j.id];
+      save(this.checked ? 'Secondary brake: N/A, no secondary' : 'Secondary brake: put the figure in');
+      render();
+    };
     if ($('bPhoto')) $('bPhoto').onchange = function () {
       var inp = this;
       readPhoto(inp.files[0], function (url) { i.brake.photo = url; save('Brake printout attached'); render(); });
@@ -2885,6 +2898,8 @@
   function sheetVeh(i) { var jj = WS.state.jobs.find(function (x) { return x.inspection === i; }) || WS.job(jobId); return jj ? WS.vehicle(jj.vehicleId) : null; }
   function trailerSheet(i) { return WS.isTrailer(sheetVeh(i)) || /trailer/i.test((i.formId || '') + ' ' + (i.formName || '')); }
   function brakeMins(i) { return trailerSheet(i) ? { service: 45, secondary: 0, parking: 18 } : { service: 50, secondary: 25, parking: 16 }; }
+  /* the secondary brake marked N/A (a trailer: no secondary on the printout) */
+  function secNA(i) { return !!(i && i.brake) && String(i.brake.secondary == null ? '' : i.brake.secondary).toUpperCase() === 'N/A'; }
   function brakeLowHtml(i) {
     var low = brakeLow(i); if (!low.length) return '';
     return '<div class="flagbox" style="margin-top:8px"><b>Below the legal minimum:</b> ' + esc(low.join(', ')) + '. Signing it off needs a reason.' +
@@ -2905,7 +2920,7 @@
   function brakeLow(i) {
     if (!i.brake || i.brake.na) return [];
     var m = brakeMins(i), out = [];
-    ['service', 'secondary', 'parking'].forEach(function (k) { var v = i.brake[k]; if (v !== '' && v != null && m[k] && +v < m[k]) out.push(k + ' ' + v + '% (minimum ' + m[k] + '%)'); });
+    ['service', 'secondary', 'parking'].forEach(function (k) { var v = i.brake[k]; if (k === 'secondary' && secNA(i)) return; if (v !== '' && v != null && m[k] && +v < m[k]) out.push(k + ' ' + v + '% (minimum ' + m[k] + '%)'); });
     return out;
   }
   function validDate(d) { return /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(WS.parse(d).getTime()); }

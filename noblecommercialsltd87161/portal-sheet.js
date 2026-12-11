@@ -162,7 +162,7 @@
       (brake && brake.na ? '<div class="flagbox"><b>No brake test on this inspection.</b> ' + esc(brake.na.reason || '') + '<div class="muted sm">' + esc(brake.na.by || '') + (brake.na.at ? ', ' + esc(whenUK(brake.na.at)) : '') + '</div></div>' : '') +
       (brake && !brake.na && (brake.service != null || brake.secondary != null || brake.parking != null) ? '<div class="psbrake">' +
         [['Service brake', brake.service, '%'], ['Secondary', brake.secondary, '%'], ['Parking', brake.parking, '%']].map(function (b) {
-          return '<div><div class="muted sm">' + b[0] + '</div><div class="b psbn">' + (b[1] === '' || b[1] == null ? '-' : esc(b[1]) + b[2]) + '</div></div>';
+          return '<div><div class="muted sm">' + b[0] + '</div><div class="b psbn">' + (b[1] === '' || b[1] == null ? '-' : String(b[1]).toUpperCase() === 'N/A' ? 'N/A' : esc(b[1]) + b[2]) + '</div></div>';
         }).join('') + '<div><div class="muted sm">Method</div><div class="b sm">' + esc([brake.method, brake.laden].filter(Boolean).join(', ') || 'Not recorded') + '</div></div></div>' : '') +
       (brake && isImg(brake.photo) ? '<div class="psbp"><div class="muted sm">Brake test printout</div>' + photo(brake.photo, 'Brake test printout', 'psbpi') + '</div>' : '') +
       (brake && brake.lowReason ? '<div class="flagbox"><b>Brakes below the legal minimum, signed off with a reason:</b> ' + esc(brake.lowReason) + ' (' + esc(brake.lowBy || '') + (brake.lowAt ? ', ' + esc(whenUK(brake.lowAt)) : '') + ')</div>' : '') +
