@@ -10,7 +10,7 @@
 
   var VIEWS = [
     ['overview', 'Overview'],
-    ['unbilled', 'Work not billed yet'],
+    ['unbilled', 'Money not invoiced'],
     ['invoices', 'Invoices out (receivables)'],
     ['credit', 'Credit control'],
     ['efficiency', 'Efficiency per fitter'],

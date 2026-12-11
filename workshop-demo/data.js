@@ -1033,6 +1033,27 @@ window.WS = WS;
         var op = s.operators.filter(function (x) { return x.id === inv.operatorId; })[0] || {}, gross = r2(inv.labour + (+inv.partsNet || 0)), disc = Math.round(gross * (+op.discount || 0)) / 100;
         inv.discount = disc; inv.net = r2(gross - disc); inv.vat = r2(inv.net * (+s.settings.vat || 20) / 100); inv.total = r2(inv.net + inv.vat);
       }
+      /* Money not invoiced (11 Dec): a write-up over the time clocked on its line, extra work sent for approval and never
+         answered on a finished job, and work held on a job with no fitter */
+      var recent = WS.day(-10), f0 = F[0];
+      var qcj = s.jobs.filter(function (j) { return j.status === 'qc' && !j.invoiceId && j.vehicleId && j.operatorId && (j.date || '') >= recent; })[0];
+      if (qcj && f0) {
+        var ins = qcj.inspection && qcj.inspection.sections ? JSON.parse(JSON.stringify(qcj.inspection)) : { sections: [] };
+        if (!ins.sections.length) ins.sections.push({ name: 'Lamps', items: [] });
+        ins.sections[0].items = (ins.sections[0].items || []).concat([{ name: 'Marker lamps', state: 'D', note: 'Offside lens cracked', fix: 'Replaced marker lamp and lens 1.5h', rectBy: f0.name, rectAt: at(qcj.date, '15:00') }]);
+        qcj.inspection = ins;
+      }
+      var dj = s.jobs.filter(function (j) { return j.status === 'done' && !j.invoiceId && j.vehicleId && j.operatorId && (j.date || '') >= recent; })[0];
+      if (dj) s.approvals.push({ id: 'a_nisample', jobId: dj.id, operatorId: dj.operatorId, vehicleId: dj.vehicleId, raisedBy: 'Office', raisedAt: at(dj.date, '11:00'),
+        title: 'Nearside rear spring bush worn, replace', detail: '', estHours: 6, parts: [], photos: [], status: 'Sent', sentAt: at(dj.date, '11:05'), decidedAt: '', decidedBy: '', channel: 'email' });
+      var bj = s.jobs.filter(function (j) { return j.status === 'booked' && !j.invoiceId && j.vehicleId && j.operatorId && (j.date || '') >= recent && (j.date || '') <= WS.day(0); })[0];
+      var hd = slot(3, 120);
+      if (bj && hd) {
+        bj.fitterId = '';
+        bj.tasks = (bj.tasks || []).concat([{ id: 'ni_t1', text: 'Brakes binding', done: true, fix: 'Freed off and adjusted the brakes', by: hd.f.name }]);
+        bj.clockOns = (bj.clockOns || []).concat([{ id: 'ni_c1', fitterId: hd.f.id, start: at(hd.d, hd.s), end: at(hd.d, hd.e) }]);
+        put(hd, []);
+      }
     } catch (e) { console.warn('unbilled sample', e); }
     return s;
   };
