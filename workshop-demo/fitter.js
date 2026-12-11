@@ -2180,6 +2180,8 @@
   function tyreAgeTxt(raw, at) { var t = WS.tyreDate(raw, at); return !t ? '' : t.age < 1 ? 'under a year old' : t.age + (t.age === 1 ? ' year' : ' years') + ' old'; }
   /* 11 Dec (a technician asked): the tyre date on the drive axle tyres, so the DOT date row shows on every full sheet, every
      axle; the size row still only when the sheet has Tyre size and date boxes on (Settings) or a size typed */
+  function tyreAny(i, k) { return (i.axles || []).some(function (a) { return a[k] && ['ns', 'os'].some(function (s) { return (a[k][s] || []).some(function (x) { return x !== '' && x != null; }); }); }); }
+  function tyreSizeOn(i) { var f = WS.form && WS.form(i.formId); return !!(f && f.tyreInfo === true) || tyreAny(i, 'tsize'); }
   function tyreRows(i, dis, withSize) {
     var at = i.header && i.header.date;
     function box(ai, s, n, kind) {
@@ -2230,7 +2232,7 @@
       i.axles.map(function (a, ai) {
         return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b>' + padUnitSel(ai) + '</div><div class="ax-s">' + pad(ai, 'pns', a.pns) + '</div><div class="ax-s">' + pad(ai, 'pos', a.pos) + '</div></div>';
       }).join('') + '</div>' +
-      psiRows(i, dis) + tyreRows(i, dis, !!(WS.tyreInfoOn && WS.tyreInfoOn(i))) +
+      psiRows(i, dis) + (!locked || tyreAny(i, 'tdate') || tyreAny(i, 'tsize') ? tyreRows(i, dis, tyreSizeOn(i)) : '') +
       (locked ? '' : '<div class="inline" style="gap:8px;margin-top:10px"><button type="button" class="btn alt sm" id="axAdd">+ Add axle</button>' +
         (i.axles.length > 1 ? '<button type="button" class="btn alt sm" id="axDel">Remove last axle</button>' : '') + '</div>') +
       '<div class="hint" style="margin-top:8px">Tread under 1mm is red (below the legal minimum), under 3mm amber. Pads under 2mm red, under 3mm amber; in % (from a scanner) under 10% red, under 20% amber. Replaced a red one? Type the new depth over it; the report shows old to new.</div>' +
@@ -2427,7 +2429,7 @@
 
       '<div class="card"><div class="inline"><h2>Checks</h2>' +
       (!locked && done < total ? '<button type="button" class="btn right tk-btn" id="sAllS" style="font-size:17px;font-weight:800;min-height:48px">Tick all as S (' + (total - done) + ' left)</button>' : '') + '</div>' +
-      (!locked && i.tickUndo && (i.tickUndo.keys || []).length ? '<div class="flagbox" id="tkUndoBox" style="margin:10px 0 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span><b>Tick all</b> by ' + esc(i.tickUndo.by) + ', ' + esc(WS.whenUK(i.tickUndo.at)) + ': ' + i.tickUndo.keys.length + ' item' + (i.tickUndo.keys.length === 1 ? '' : 's') + ' marked S.</span>' +
+      (!locked && i.tickUndo && (i.tickUndo.keys || []).length && !(i.sign && ((i.sign.inspector || {}).sig || (i.sign.declare || {}).sig)) ? '<div class="flagbox" id="tkUndoBox" style="margin:10px 0 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span><b>Tick all</b> by ' + esc(i.tickUndo.by) + ', ' + esc(WS.whenUK(i.tickUndo.at)) + ': ' + i.tickUndo.keys.length + ' item' + (i.tickUndo.keys.length === 1 ? '' : 's') + ' marked S.</span>' +
         '<button type="button" class="btn alt" id="tkUndo" style="font-weight:800">Undo tick all</button></div>' : '') +
       '<div class="hint" style="margin:6px 0 12px">Serviceable, Defect or N/A on every item. Tap a section to open it.</div>' +
       secs +
@@ -2552,7 +2554,7 @@
       b.onclick = function () { var s = i.sections[+b.dataset.tickall]; if (s) tickAll([s], s.name); };
     });
     if ($('tkUndo')) $('tkUndo').onclick = function () {
-      var u = i.tickUndo; if (!u) return;
+      var u = i.tickUndo; if (!u || i.lockedAt || (i.sign && ((i.sign.inspector || {}).sig || (i.sign.declare || {}).sig))) return;
       var n = 0;
       i.sections.forEach(function (s) { s.items.forEach(function (it) { if (it.state === 'S' && (u.keys || []).indexOf(tkKey(s, it)) >= 0) { it.state = ''; n++; } }); });
       delete i.tickUndo;
@@ -2580,6 +2582,7 @@
         var p = b.dataset.orm.split('|'), s = i.sections[+p[0]], it = s && s.items[+p[1]]; if (!it) return;
         if ((it.state || it.note) && !confirm('Remove ' + it.name + ' from the sheet?')) return;
         s.items.splice(+p[1], 1);
+        if (i.tickUndo && i.tickUndo.keys) { i.tickUndo.keys = i.tickUndo.keys.filter(function (k) { return k !== s.id + '|' + it.name; }); if (!i.tickUndo.keys.length) delete i.tickUndo; }
         save('Removed from Other: ' + it.name);
         render();
       };
@@ -2990,7 +2993,7 @@
       i.notRoadworthy = { defects: open, by: me.name, at: WS.nowStamp() };
       WS.audit(j, me.name, 'Signed off as NOT roadworthy: defects outstanding (' + open.join(', ') + '), vehicle off the road');
     } else delete i.notRoadworthy;
-    i.lockedAt = WS.nowStamp();
+    i.lockedAt = WS.nowStamp(); delete i.tickUndo;   // signed: a tick all can no longer be undone, also after a send back
     j.defects = [];
     ((j.motSteps || []).map(function (x) { return x.inspection; }).concat([i])).forEach(function (sh) {   // an MOT job: every step's defects
       (sh.sections || []).forEach(function (s) {
