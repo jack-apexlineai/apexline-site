@@ -242,7 +242,7 @@
   function lvCalHtml() {
     if (!window.PortalCal) return empty('The calendar could not load.');
     var vs = LV.vid ? [WS.vehicle(LV.vid)] : myVehicles();
-    return PortalCal.page(LV.cal, { today: WS.day(0), fleet: !LV.vid, vehicles: vs, jobs: myJobs(), sheets: mySheets(), docs: [], history: [] });
+    return PortalCal.page(LV.cal, { today: WS.day(0), fleet: !LV.vid, phone: (WS.state.settings || {}).phone || '', vehicles: vs, jobs: myJobs(), sheets: mySheets(), docs: [], history: [] });
   }
   function lvDrawCal() { var b = $('pcbox'); if (!b) return; b.innerHTML = lvCalHtml(); lvWireCal(); }
   function lvWireCal() {
@@ -293,12 +293,18 @@
     var ids = Object.keys(bk.sel);
     return ids.reduce(function (s2, id) { return s2 + WS.stdTime(bk.sel[id]); }, 0);
   }
+  /* the portal may fill only part of a day (default half; the office sets it): the rest is kept for the office */
+  function portalDay(d) {
+    var c = WS.dayCapacity(d), st = WS.state.settings || {}, p = st.portalCapPct === undefined || st.portalCapPct === '' || isNaN(+st.portalCapPct) ? 50 : Math.max(0, Math.min(100, +st.portalCapPct));
+    var cap = c.cap * p / 100;
+    return { closed: c.closed, cap: cap, used: c.used, free: Math.max(0, Math.round((cap - c.used) * 100) / 100) };
+  }
   /* the next five weeks, Monday first: closed, past and full days greyed from the fitters' free hours */
   function dayCells(sel, hrs, attr) {
     var T = WS.day(0), g0 = WS.weekStartOf(T), cells = '', lastMonth = '';
     ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function (d) { cells += '<div class="dw">' + d + '</div>'; });
     for (var i = 0; i < 35; i++) {
-      var d = WS.isoAdd(g0, i), cap = WS.dayCapacity(d), dt = WS.parse(d);
+      var d = WS.isoAdd(g0, i), cap = portalDay(d), dt = WS.parse(d);
       var past = d <= T, full = !cap.closed && cap.free < Math.max(hrs, 1);
       var off = past || cap.closed || full;
       var lab = past ? '' : cap.closed ? 'Closed' : full ? 'Full' : cap.free >= cap.cap * 0.4 ? 'Room' : 'Filling up';
@@ -313,7 +319,7 @@
   function firstOpenDay(hrs) {
     var T = WS.day(0);
     for (var i = 1; i < 40; i++) {
-      var d = WS.isoAdd(T, i), c = WS.dayCapacity(d);
+      var d = WS.isoAdd(T, i), c = portalDay(d);
       if (!c.closed && c.free >= Math.max(hrs, 1)) return d;
     }
     return '';
@@ -372,7 +378,7 @@
         else delete bk.sel[v.id];
         bk.done = null;
         // a day picked earlier may not have room any more
-        if (bk.date) { var cap = WS.dayCapacity(bk.date); if (cap.free < need()) bk.date = ''; }
+        if (bk.date) { var cap = portalDay(bk.date); if (cap.free < need()) bk.date = ''; }
         render();
       };
     });
@@ -419,7 +425,7 @@
   function repairHtml() {
     var vs = myVehicles().slice().sort(function (a, b) { return a.reg.localeCompare(b.reg); });
     var hrs = WS.stdTime('Repair');
-    if (rp.drive === 'yes' && (!rp.date || WS.dayCapacity(rp.date).free < hrs)) rp.date = firstOpenDay(hrs);
+    if (rp.drive === 'yes' && (!rp.date || portalDay(rp.date).free < hrs)) rp.date = firstOpenDay(hrs);
     if (!rp.who) rp.who = me.contact + (me.phone ? ', ' + me.phone : '');
     var html = '';
     if (rp.done) html += '<div class="note" style="margin-bottom:14px" id="rpDone"><b>Reported.</b> ' + esc(rp.done) + '. The workshop can see it now.</div>';

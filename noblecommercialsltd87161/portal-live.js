@@ -217,7 +217,7 @@
   }
   function lvCalData() {
     var vs = LV.vid ? [veh(LV.vid)] : (D.vehicles || []);
-    return { today: today(), fleet: !LV.vid, vehicles: vs, jobs: D.jobs || [], sheets: RS.list || [], docs: RS.docs || [], history: HS.list || [],
+    return { today: today(), fleet: !LV.vid, phone: (D.workshop || {}).phone || '', vehicles: vs, jobs: D.jobs || [], sheets: RS.list || [], docs: RS.docs || [], history: HS.list || [],
       sheetsLoading: !RS.list, historyLoading: !HS.list };
   }
   function lvCalHtml() {
@@ -434,8 +434,8 @@
     for (var i = 0; i < lead; i++) h += '<button class="gap" disabled></button>';
     list.forEach(function (d) {
       var full = !d.closed && d.free < Math.max(need, 0.5), off = d.closed || full, dt = parse(d.date);
-      var lab = d.closed ? 'Closed' : full ? 'Full' : d.free >= 16 ? 'Room' : 'Filling';
-      h += '<button data-' + attr + '="' + d.date + '"' + (sel === d.date ? ' class="on"' : '') + (off ? ' disabled' : '') + ' aria-label="' + esc(dayLabel(d.date) + ', ' + lab) + '"><b>' + dt.getDate() + '</b><i>' +
+      var lab = d.closed ? 'Closed' : full ? 'Full' : d.free >= 16 ? 'Room' : 'Filling';   // never hours: the portal's share of a day is the office's business
+      h += '<button data-' + attr + '="' + d.date + '"' + (sel === d.date ? ' class="on"' : '') + (off ? ' disabled' : '') + ' aria-label="' + esc(dayLabel(d.date) + ', ' + (full ? 'Full, pick another day' : lab)) + '"><b>' + dt.getDate() + '</b><i>' +
         (dt.getDate() === 1 ? dt.toLocaleDateString('en-GB', { month: 'short' }) : lab) + '</i></button>';
     });
     return h + '</div>';
@@ -455,11 +455,11 @@
           '<div class="dues" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">' + DUE.slice(0, 2).map(function (k) { return dueChip(v, k); }).join('') + '</div>' +
           (on ? '<select class="in" data-bt="' + esc(v.id) + '">' + (D.types || []).map(function (t) { return '<option value="' + esc(t.type) + '"' + (bk.sel[v.id] === t.type ? ' selected' : '') + '>' + esc(t.label) + '</option>'; }).join('') + '</select>' : '') + '</div></label>';
       }).join('') : '<div class="muted">No lorries on your account yet.</div>') + '</div>' +
-      '<div class="card"><div class="ch"><h2>2. Pick a day</h2></div><div class="hint" style="margin-bottom:10px">' + (ids.length ? 'Tomorrow up to 8 weeks ahead. Greyed days are closed or full.' : 'Pick lorries first.') + '</div>' + calHtml(bk.date, need, 'bd') + '</div>' +
+      '<div class="card"><div class="ch"><h2>2. Pick a day</h2></div><div class="hint" style="margin-bottom:10px">' + (ids.length ? 'Tomorrow up to 8 weeks ahead. A day marked Full or Closed cannot be picked: pick another day.' : 'Pick lorries first.') + '</div>' + calHtml(bk.date, need, 'bd') + '</div>' +
       '<div class="card"><div class="ch"><h2>3. Drop off time</h2></div><div class="seg">' + TIMES.map(function (t) { return '<button data-btm="' + t + '"' + (bk.time === t ? ' class="on"' : '') + '>' + t + '</button>'; }).join('') + '</div>' +
       '<label class="f" style="margin-top:12px"><span class="lb">Anything the workshop should know (optional)</span><textarea class="in" id="bn" rows="2">' + esc(bk.note) + '</textarea></label>' +
       '<button class="btn pbig" id="bgo"' + (ids.length && bk.date ? '' : ' disabled') + '>Request ' + (ids.length ? ids.length + ' lorr' + (ids.length === 1 ? 'y' : 'ies') + (bk.date ? ' for ' + esc(dayLabel(bk.date)) : '') : 'the booking') + '</button>' +
-      '<div class="hint" style="margin-top:8px">The workshop confirms every booking. You will hear back from them.</div></div>';
+      '<div class="hint" style="margin-top:8px">The workshop confirms every booking. You will hear back from them.' + ((D.workshop || {}).phone ? ' Or ring the workshop on ' + esc(D.workshop.phone) + '.' : '') + '</div></div>';
   }
   function wireBook() {
     document.querySelectorAll('[data-bv]').forEach(function (c) { c.onchange = function () { var v = veh(c.dataset.bv); if (c.checked) bk.sel[v.id] = suggest(v); else delete bk.sel[v.id]; bk.done = ''; render(); }; });

@@ -17,7 +17,8 @@
       function () { return { ok: false, reason: 'No signal. Try again in a minute.' }; });
   }
   function pinMessage(o, username, pin) {
-    return 'Hi ' + first(o) + ',\n\nYou can now see your lorries, book them in and approve extra work on our customer portal:\n' + O.portalUrl() +
+    /* the firm's own link (?f=username): their phone opens straight to the PIN, no username to type */
+    return 'Hi ' + first(o) + ',\n\nYou can now see your lorries, book them in and approve extra work on our customer portal:\n' + O.portalUrl() + '?f=' + encodeURIComponent(username) +
       '\n\nUsername: ' + username + '\nStarting PIN: ' + pin + '\n\nIt asks you to choose your own PIN the first time.\n\nThanks,\n' + WS.shortName(WS.state.settings.name);
   }
 
@@ -28,11 +29,16 @@
     if (!O.customerId || !canUsers()) return h;
     return h + '<div class="card" id="cpCard"><div class="ch"><h2>Customer portal</h2></div>' +
       '<div class="hint" style="margin-bottom:10px">One login for this firm. It sees only this firm\'s lorries, jobs, extra work and invoices, and can book in and report problems. Portal address: <b>' + esc(O.portalUrl()) + '</b></div>' +
+      '<div class="row" style="margin-bottom:10px;align-items:flex-end"><label class="f" style="max-width:240px"><span class="lb">Portal bookings can fill up to (% of each day, all customers)</span>' +
+        '<input class="in" id="cpCap" type="number" inputmode="numeric" min="0" max="100" step="5" value="' + esc(String(capPct())) + '"></label>' +
+        '<div class="hint" style="flex:1">Of the technicians\' hours that day, less holidays and time off, counting every job already booked. Past that, customers see the day as full. You can still book any day yourselves.</div></div>' +
       '<div id="cpList"><div class="muted sm">Loading...</div></div>' +
       '<div id="cpNew" hidden><div class="row" style="margin-top:10px"><label class="f"><span class="lb">Who looks after it at their end (optional)</span><input class="in" id="cpName" placeholder="like Tess Ray"></label>' +
       '<label class="f"><span class="lb">Username</span><input class="in" id="cpUser" autocapitalize="none" spellcheck="false" placeholder="like acme.haulage"></label></div>' +
       '<button class="btn" id="cpAdd">Make their portal login</button></div></div>';
   };
+  /* George, 11 Dec: the portal may fill half of a day; the rest is kept for the office. The server (app.portal_free) applies it */
+  function capPct() { var n = +(WS.state.settings || {}).portalCapPct; return (WS.state.settings || {}).portalCapPct === undefined || (WS.state.settings || {}).portalCapPct === '' || isNaN(n) ? 50 : Math.max(0, Math.min(100, n)); }
   function paintLogins(o) {
     var box = $('cpList'); if (!box) return;
     rpc('portal_logins', { p_op: o.id }).then(function (r) {
@@ -75,6 +81,12 @@
     var o = O.customerId && WS.operator(O.customerId);
     if (!o || !$('cpCard')) return;
     paintLogins(o);
+    $('cpCap').onchange = function () {
+      var n = Math.round(+this.value);
+      if (this.value === '' || isNaN(n) || n < 0 || n > 100) { WS.toast('Type a number from 0 to 100.', 'bad'); this.value = capPct(); return; }
+      WS.state.settings.portalCapPct = n; WS.save(); this.value = n;
+      WS.toast(n === 0 ? 'Customers cannot book any day on the portal now.' : 'The portal can now fill up to ' + n + '% of a day.', 'ok');
+    };
     $('cpUser').value = String(o.name || '').toLowerCase().replace(/\b(ltd|limited|plc|llp|uk|the)\b/g, '').replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 40);
     $('cpName').oninput = function () {
       var u = $('cpUser');

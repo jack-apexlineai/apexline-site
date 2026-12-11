@@ -139,11 +139,15 @@
     list.forEach(function (x) { if (x.book && !seen[x.vid]) { seen[x.vid] = 1; out.push(x.vid + ':' + BOOK_TYPE[x.kind]); } });
     return esc(out.join(','));
   }
-  function bookBtn(x) { return '<button type="button" class="btn sm pc-bk" data-pcbook="' + bookAttr([x]) + '">Book it in</button>'; }
+  /* and the workshop's number as plain text, only when the office has put one in Settings (Jack: no tap-to-call) */
+  var PHONE = '';
+  function ringLine(cls) { return PHONE ? '<div class="' + cls + '">or ring the workshop on ' + esc(PHONE) + '</div>' : ''; }
+  function bookBtn(x) { return '<span class="pc-bkw"><button type="button" class="btn sm pc-bk" data-pcbook="' + bookAttr([x]) + '">Book it in</button>' + ringLine('pc-ring sm') + '</span>'; }
 
   /* st: { view: 'year' | 'month' | 'list', year, month: 'YYYY-MM', day }; o: { today, fleet, vehicles, sheets, docs, jobs, history } */
   function html(st, o) {
     var T = o.today, all = markBookable(items(o), o.today), fleet = !!o.fleet;
+    PHONE = String(o.phone || '').trim();
     var views = fleet ? [['month', 'Month'], ['list', 'List']] : [['year', 'Year'], ['month', 'Month'], ['list', 'List']];
     if (!views.some(function (v) { return v[0] === st.view; })) st.view = views[0][0];
     var m = st.month || T.slice(0, 7), lo = addMonths(T.slice(0, 7), -12), hi = addMonths(T.slice(0, 7), 12);
@@ -159,7 +163,7 @@
     if (late.length) head += '<div class="pc-late" role="alert"><b>' + (late.length === 1 ? 'Overdue: ' : late.length + ' overdue: ') + '</b>' + late.slice(0, 4).map(function (x) {
       var bk = bookedFor(x);
       return esc((fleet ? x.reg + ' ' : '') + x.short + ' was due ' + nice(x.date) + (bk ? ', booked in for ' + nice(bk.date) : '')); }).join('; ') + (late.length > 4 ? '; and ' + (late.length - 4) + ' more in the list' : '') +
-      '.' + (nb ? '<button type="button" class="btn pc-bkall" data-pcbook="' + bookAttr(toBook) + '">' + (nb === 1 ? 'Book it in' : 'Book ' + (fleet ? 'these ' + nb + ' lorries' : 'them') + ' in') + '</button>' : '') + '</div>';
+      '.' + (nb ? '<button type="button" class="btn pc-bkall" data-pcbook="' + bookAttr(toBook) + '">' + (nb === 1 ? 'Book it in' : 'Book ' + (fleet ? 'these ' + nb + ' lorries' : 'them') + ' in') + '</button>' + ringLine('pc-ring') : '') + '</div>';
     if (st.view === 'year') return '<div class="pcview">' + head + yearHtml(st, o, all) + '</div>';
     if (st.view === 'list') {
       var due = all.filter(function (x) { return x.state === 'overdue'; }).concat(all.filter(function (x) { return x.state !== 'overdue' && x.state !== 'done' && x.date >= T; }));
