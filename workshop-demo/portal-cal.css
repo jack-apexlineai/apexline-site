@@ -96,3 +96,9 @@ button.pct-r{cursor:pointer}
 .plorry.tap .cal{float:right;font-size:13px;font-weight:700;color:var(--brand,#B3262B)}
 .plorry.tap[hidden]{display:none}
 .pl-pin{font-size:30px;letter-spacing:14px;text-align:center;font-weight:800}
+/* Book it in (11 Dec): beside an overdue or due-soon row, in the year box, and big in the overdue line */
+.pcview .pcrow-w{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line,#d9dee5)}
+.pcview .pcrow-w .pcrow{border-top:0;flex:1;min-width:0}
+.pcview .pc-bk{flex:0 0 auto;min-height:44px;padding:8px 14px;font-size:14.5px}
+.pcview .pcy-e .pc-bk{display:block;width:100%;margin-top:6px;min-height:40px}
+.pcview .pc-bkall{display:block;width:100%;margin-top:10px;min-height:52px;font-size:18px;font-weight:800}

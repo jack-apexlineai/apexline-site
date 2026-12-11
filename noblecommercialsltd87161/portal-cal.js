@@ -119,14 +119,31 @@
   function row(x, fleet) {
     var tap = x.kind === 'sheet' ? ' data-pcs="' + esc(x.jobId) + '" data-pckey="' + esc(x.key) + '"' : x.kind === 'doc' ? ' data-pcdoc="' + esc(x.path) + '"' : fleet ? ' data-pcveh="' + esc(x.vid) + '"' : '';
     var tag = x.state === 'overdue' ? '<span class="pill bad">overdue</span>' : x.state === 'booked' ? '<span class="pill ok">booked</span>' : x.state === 'done' ? '<span class="pill ok">done</span>' : '';
+    if (x.book) return '<div class="pcrow-w">' + row(Object.assign({}, x, { book: false }), fleet) + bookBtn(x) + '</div>';
     return '<' + (tap ? 'button type="button"' : 'div') + ' class="pcrow pc-' + x.state + '"' + tap + '><span class="pcd">' + esc(nice(x.date)) + '</span>' +
       '<div class="m">' + (fleet ? '<span class="reg">' + esc(x.reg) + '</span> ' : '') + '<b>' + esc(x.label) + '</b>' + (x.kind === 'sheet' || x.kind === 'doc' ? '<div class="muted sm">Tap to open the report</div>' : x.kind === 'hist' ? '<div class="muted sm">Earlier record. Ask the workshop for a copy.</div>' : '') + '</div>' + tag +
       (tap ? '<span class="go" aria-hidden="true">›</span></button>' : '</div>');
   }
 
+  /* 11 Dec, Jack: they book their lorries in here, they do not ring. Anything overdue, or due in the next 14 days, on a lorry
+     with nothing booked from today on, gets a "Book it in" button that opens Book in with that lorry ticked. */
+  var BOOK_TYPE = { pmi: 'PMI', annualTest: 'MOT prep', brakeTest: 'PMI', tacho: 'Repair', loler: 'Repair' };
+  function markBookable(all, T) {
+    var soon = addDays(T, 14), booked = {};
+    all.forEach(function (x) { if (x.state === 'booked' && x.date >= T) booked[x.vid] = 1; });
+    all.forEach(function (x) { x.book = !!(BOOK_TYPE[x.kind] && !booked[x.vid] && (x.state === 'overdue' || (x.state === 'due' && x.date <= soon))); });
+    return all;
+  }
+  function bookAttr(list) {
+    var seen = {}, out = [];
+    list.forEach(function (x) { if (x.book && !seen[x.vid]) { seen[x.vid] = 1; out.push(x.vid + ':' + BOOK_TYPE[x.kind]); } });
+    return esc(out.join(','));
+  }
+  function bookBtn(x) { return '<button type="button" class="btn sm pc-bk" data-pcbook="' + bookAttr([x]) + '">Book it in</button>'; }
+
   /* st: { view: 'year' | 'month' | 'list', year, month: 'YYYY-MM', day }; o: { today, fleet, vehicles, sheets, docs, jobs, history } */
   function html(st, o) {
-    var T = o.today, all = items(o), fleet = !!o.fleet;
+    var T = o.today, all = markBookable(items(o), o.today), fleet = !!o.fleet;
     var views = fleet ? [['month', 'Month'], ['list', 'List']] : [['year', 'Year'], ['month', 'Month'], ['list', 'List']];
     if (!views.some(function (v) { return v[0] === st.view; })) st.view = views[0][0];
     var m = st.month || T.slice(0, 7), lo = addMonths(T.slice(0, 7), -12), hi = addMonths(T.slice(0, 7), 12);
@@ -137,11 +154,12 @@
     /* anything overdue is said at the top, whatever month is showing */
     var late = all.filter(function (x) { return x.state === 'overdue'; });
     var bookedFor = function (x) { return all.filter(function (y) { return y.vid === x.vid && y.state === 'booked' && y.date >= T; })[0]; };
-    var unbooked = late.filter(function (x) { return !bookedFor(x); }).length;
+    var toBook = late.filter(function (x) { return x.book; }), nb = {};
+    toBook.forEach(function (x) { nb[x.vid] = 1; }); nb = Object.keys(nb).length;
     if (late.length) head += '<div class="pc-late" role="alert"><b>' + (late.length === 1 ? 'Overdue: ' : late.length + ' overdue: ') + '</b>' + late.slice(0, 4).map(function (x) {
       var bk = bookedFor(x);
       return esc((fleet ? x.reg + ' ' : '') + x.short + ' was due ' + nice(x.date) + (bk ? ', booked in for ' + nice(bk.date) : '')); }).join('; ') + (late.length > 4 ? '; and ' + (late.length - 4) + ' more in the list' : '') +
-      (unbooked ? '. Ring the workshop to book ' + (unbooked === 1 ? 'it' : 'them') + ' in.' : '.') + '</div>';
+      '.' + (nb ? '<button type="button" class="btn pc-bkall" data-pcbook="' + bookAttr(toBook) + '">' + (nb === 1 ? 'Book it in' : 'Book ' + (fleet ? 'these ' + nb + ' lorries' : 'them') + ' in') + '</button>' : '') + '</div>';
     if (st.view === 'year') return '<div class="pcview">' + head + yearHtml(st, o, all) + '</div>';
     if (st.view === 'list') {
       var due = all.filter(function (x) { return x.state === 'overdue'; }).concat(all.filter(function (x) { return x.state !== 'overdue' && x.state !== 'done' && x.date >= T; }));
@@ -189,7 +207,7 @@
           var tap = tapOf(x);
           return '<' + (tap ? 'button type="button"' : 'div') + ' class="pcy-e pc-' + x.state + '"' + tap + '><span class="pcy-d">' + esc(dayShort(x.date)) + '</span> <span class="pcy-l">' + esc(x.label) + '</span>' +
             (tap ? '<span class="pcy-v">Tap to view the report</span>' : x.state === 'overdue' ? '<span class="pcy-v bad">Overdue</span>' : x.state === 'booked' ? '<span class="pcy-v">Booked in</span>' : '') +
-            (tap ? '</button>' : '</div>');
+            (tap ? '</button>' : (x.book ? bookBtn(x) : '') + '</div>');
         }).join('') : '<div class="pcy-none">Nothing</div>') +
         bh.map(function (d) { return '<div class="pcy-bh">' + esc(dayShort(d)) + ' ' + esc(BH[d]) + '</div>'; }).join('') + '</div>';
     }).join('');
@@ -274,6 +292,10 @@
     box.querySelectorAll('[data-pcs]').forEach(function (b) { b.onclick = function () { if (cb.sheet) cb.sheet(b.dataset.pcs, +b.dataset.pckey || 0); }; });
     box.querySelectorAll('[data-pcdoc]').forEach(function (b) { b.onclick = function () { if (cb.doc) cb.doc(b.dataset.pcdoc, b); }; });
     box.querySelectorAll('[data-pcveh]').forEach(function (b) { b.onclick = function () { if (cb.veh) cb.veh(b.dataset.pcveh); }; });
+    box.querySelectorAll('[data-pcbook]').forEach(function (b) { b.onclick = function (e) {
+      e.stopPropagation(); if (!cb.book) return;
+      cb.book(b.dataset.pcbook.split(',').filter(Boolean).map(function (p) { var i = p.indexOf(':'); return { vid: p.slice(0, i), type: p.slice(i + 1) }; }));
+    }; });
   }
 
   root.PortalCal = { items: items, html: html, page: page, timeline: timeline, wire: wire, cat: cat };

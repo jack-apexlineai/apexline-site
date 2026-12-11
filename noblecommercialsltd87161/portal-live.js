@@ -241,7 +241,15 @@
   function lvWireCal() {
     if (!window.PortalCal) return;
     PortalCal.wire($('pcbox'), LV.cal, { redraw: lvDrawCal, sheet: function (j, k) { openSheet(j, k); }, doc: function (p, b) { openDoc(p, b); },
-      veh: function (id) { LV = newLV(id, true); render(); window.scrollTo(0, 0); } });
+      veh: function (id) { LV = newLV(id, true); render(); window.scrollTo(0, 0); },
+      book: function (list) { bookFrom(list); } });
+  }
+  /* "Book it in" on the calendar: open Book in with those lorries ticked and the right job picked */
+  function bookFrom(list) {
+    var ok = (D.types || []).map(function (t) { return t.type; });
+    bk.sel = {}; bk.date = ''; bk.done = '';
+    list.forEach(function (x) { if (veh(x.vid).id) bk.sel[x.vid] = ok.indexOf(x.type) >= 0 ? x.type : suggest(veh(x.vid)); });
+    tab = 'book'; render(); window.scrollTo(0, 0);
   }
   function wireLorries() {
     document.querySelectorAll('[data-plv]').forEach(function (b) { b.onclick = function () { LV = newLV(b.dataset.plv, false); render(); window.scrollTo(0, 0); }; });

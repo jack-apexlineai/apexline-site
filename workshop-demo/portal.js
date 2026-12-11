@@ -248,7 +248,12 @@
   function lvWireCal() {
     if (!window.PortalCal) return;
     PortalCal.wire($('pcbox'), LV.cal, { redraw: lvDrawCal, sheet: function (j, k) { sheetView(j, k); },
-      veh: function (id) { LV = newLV(id, true); render(); } });
+      veh: function (id) { LV = newLV(id, true); render(); },
+      book: function (list) {
+        bk.sel = {}; bk.date = ''; bk.done = null;
+        list.forEach(function (x) { var v = WS.vehicle(x.vid); if (!v) return; var d = dueOf(v, 60)[0]; bk.sel[v.id] = d ? WS.DUE_JOB[d.key] : 'Service'; });
+        tab = 'book'; render(); window.scrollTo(0, 0);
+      } });
   }
   function wireLorries() {
     document.querySelectorAll('[data-pfv]').forEach(function (r) {
