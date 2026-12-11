@@ -1857,6 +1857,10 @@
           status: 'Sent', sentAt: WS.nowStamp(), decidedAt: '', decidedBy: '', channel: WS.channels()
         };
         WS.state.approvals.push(a);
+        /* the write up is tied to its authorisation: the part sent for the customer's OK (the first, when there is one) is billed
+           once. A yes adds it to the job's parts (the portal, the office "They said yes"), so it is not billed again off this write
+           up (11 Dec: an approved "Air bag x1" was on the invoice twice) */
+        e.aprId = a.id; e.aprParts = parts.length;
         saveWork(j, e, 'typed', 'sent for authorisation');
         j.status = 'waiting_auth';
         WS.audit(j, me.name, 'Found extra work and sent it for authorisation: ' + title);

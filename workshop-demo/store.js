@@ -86,6 +86,9 @@ WS.job = function (id) { return find(WS.state.jobs, id); };
 WS.invoice = function (id) { return find(WS.state.invoices, id); };
 WS.quote = function (id) { return find(WS.state.quotes, id); };
 WS.approval = function (id) { return find(WS.state.approvals, id); };
+/* extra work raised on the iPad is tied to its authorisation (w.aprId, 11 Dec): the customer's answer, from the approval itself */
+WS.workApr = function (w) { return w && w.aprId && WS.state && WS.state.approvals ? WS.approval(w.aprId) || null : null; };
+WS.workDeclined = function (w) { var a = WS.workApr(w); return !!a && a.status === 'Declined'; };
 WS.check = function (id) { return find(WS.state.checks, id); };
 WS.stockItem = function (id) { return find(WS.state.stock, id); };
 WS.stockByName = function (nm) { return WS.state.stock.filter(function (s) { return s.name === nm; })[0] || null; };
@@ -574,7 +577,11 @@ WS.workText = function (e, k) {
 WS.workHtml = function (e) {
   var esc = WS.esc;
   var cls = e.urgency === 'VOR' ? 'bad' : e.urgency === 'Urgent' ? 'warn' : e.urgency === 'Advisory' ? '' : 'go';
-  return '<div class="wentry">' +
+  var ap = WS.workApr ? WS.workApr(e) : null, ans = !ap ? '' : ap.status === 'Declined'
+    ? '<div class="flagbox" style="margin:0 0 8px;font-size:17px;font-weight:800;background:#fde8e7;border:2px solid #d92d20;color:#b42318">DECLINED by the customer' + (ap.decidedBy ? ' (' + esc(ap.decidedBy) + ')' : '') + ': not to be done, never charged.</div>'
+    : ap.status === 'Approved' ? '<div class="note" style="margin:0 0 8px;font-size:16px;font-weight:800">Approved by the customer' + (ap.decidedBy ? ' (' + esc(ap.decidedBy) + ')' : '') + '. Charged once.</div>'
+    : '<div class="note" style="margin:0 0 8px;font-size:16px;font-weight:800">Waiting for the customer\'s OK.</div>';
+  return '<div class="wentry' + (ap && ap.status === 'Declined' ? ' wdeclined' : '') + '">' + ans +
     '<div class="wtop"><b>' + esc(e.concern || 'Work') + '</b>' + (e.urgency ? '<span class="pill ' + cls + '">' + esc(e.urgency) + '</span>' : '') + '</div>' +
     '<div class="wgrid">' + WS.WORK_FIELDS.map(function (f) {
       var t = WS.workText(e, f[0]);

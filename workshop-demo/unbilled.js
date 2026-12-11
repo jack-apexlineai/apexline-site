@@ -66,7 +66,7 @@
   function hoursOf(sp) { return r2(sp.reduce(function (s, x) { return x[1] > x[0] ? s + (x[1] - x[0]) / 3600000 : s; }, 0)); }
   function clockHrs(j) { return hoursOf(clockSpans(j)); }
   function lastClock(j) { var d = ''; (j.clockOns || []).forEach(function (c) { if (!c) return; var x = day(c.end || c.start); if (x > d) d = x; }); return d; }
-  function typedHrs(j) { return r2((j.work || []).reduce(function (s, w) { return s + (parseFloat(w.labour) || 0); }, 0)); }
+  function typedHrs(j) { return r2((j.work || []).reduce(function (s, w) { return s + (WS.workDeclined && WS.workDeclined(w) ? 0 : parseFloat(w.labour) || 0); }, 0)); }   // declined extra work is never charged
   function regOf(j) { var v = j && WS.vehicle(j.vehicleId); return v ? v.reg : ''; }
   function opName(id) { var o = id && WS.operator(id); return o ? o.name : ''; }
   function fname(fid) { var f = fid && WS.fitter(fid); return f ? f.name : ''; }

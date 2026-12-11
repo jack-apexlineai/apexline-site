@@ -109,7 +109,7 @@
     var out = [], seen = {};
     function add(s) { s = oneLine(s).replace(/[.\s]+$/, ''); var k = s.toLowerCase(); if (s && !seen[k]) { seen[k] = 1; out.push(s); } }
     (j.tasks || []).forEach(function (t) { if (t.bd && realFix(t.fix)) add((t.desc || String(t.text || '').replace(/\s*\(\d+m\)\s*$/, '')) + ': ' + realFix(t.fix)); });
-    (j.work || []).forEach(function (w) { var f = oneLine(w.fix); if (f) add([oneLine(w.concern), f].filter(Boolean).join(': ')); });
+    (j.work || []).forEach(function (w) { var f = oneLine(w.fix); if (f && !WS.workDeclined(w)) add([oneLine(w.concern), f].filter(Boolean).join(': ')); });
     add(j.fitterNotes);
     if (!out.length && !before) { var c = clockText(j).join('. '); if (c) out.push(c.length > 300 ? c.slice(0, 297).replace(/\s+\S*$/, '') + '...' : c); }   // nothing written up: the clock card notes, kept short
     var all = out.join('. ');
@@ -128,7 +128,7 @@
     if (!j) return null;
     var d = [], who = [], at = '';
     (j.tasks || []).forEach(function (t) { if (t.bd && realFix(t.fix)) { d.push((t.desc || String(t.text || '').replace(/\s*\(\d+m\)\s*$/, '')) + ': ' + realFix(t.fix)); if (t.doneBy && who.indexOf(t.doneBy) < 0) who.push(t.doneBy); if (t.doneAt > at) at = t.doneAt; } });
-    (j.work || []).forEach(function (w) { var f = oneLine(w.fix); if (f) d.push([oneLine(w.concern), f].filter(Boolean).join(': ')); });
+    (j.work || []).forEach(function (w) { var f = oneLine(w.fix); if (f && !WS.workDeclined(w)) d.push([oneLine(w.concern), f].filter(Boolean).join(': ')); });
     var sdOn = {}; (j.tasks || []).forEach(function (t) { if (t.sd) sdOn[String(t.item).toLowerCase()] = 1; });   // a sheet defect already on the tasks: once
     (j.defects || []).forEach(function (x) { var f = realFix(x.fix); if (f && !sdOn[String(x.item).toLowerCase()]) { d.push((x.item || 'Defect') + ': ' + f); if (x.rectBy && who.indexOf(x.rectBy) < 0) who.push(x.rectBy); } });
     d = d.filter(function (x, i) { return d.indexOf(x) === i; });
@@ -285,7 +285,8 @@
       out.push({ key: 'task:' + t.id, desc: base + (t.fix ? ': ' + t.fix : ''), hours: clocked > 0 ? clocked : +t.hours || 0, on: true, base: base, wu: !!realFix(t.fix),
         note: 'booked ' + (+t.hours > 0 ? WS.dur(+t.hours) : 'no time') + ', clocked ' + (clocked > 0 ? WS.dur(clocked) : 'nothing') + ' on it' });
     });
-    (j.work || []).forEach(function (w) { out.push({ key: 'work:' + w.id, desc: [w.concern, w.fix].filter(Boolean).join(': ') || 'Work on the job card', hours: parseFloat(w.labour) || 0, on: true, wu: !!oneLine(w.fix), note: w.extraWhy ? 'took longer: ' + w.extraWhy : '' }); });
+    (j.work || []).forEach(function (w) { if (WS.workDeclined(w)) return;   // the customer said no: never charged
+      out.push({ key: 'work:' + w.id, desc: [w.concern, w.fix].filter(Boolean).join(': ') || 'Work on the job card', hours: parseFloat(w.labour) || 0, on: true, wu: !!oneLine(w.fix), note: w.extraWhy ? 'took longer: ' + w.extraWhy : '' }); });
     /* off the inspection sheet (8 Dec): every defect and every advisory with a note, on by default. With no time it still goes
        on the invoice, at 0 (keep), so it shows there and in Xero */
     sl.forEach(function (x) {
@@ -305,9 +306,14 @@
     var out = (j.parts || []).map(function (p, k) { var c = p.noCost || p.cost === '' || p.cost == null || !(+p.cost > 0) ? '' : +p.cost;
       return { key: 'part:' + k, name: p.name, partNo: p.partNo || '', qty: +p.qty || 1, cost: c, sell: p.sell != null && p.sell !== '' ? +p.sell : c === '' ? '' : r2(c * (1 + mk / 100)), on: true }; });
     (j.work || []).forEach(function (w) {
+      // extra work the customer said yes to: its part is already in the job's parts (added by the yes), so it is counted once
+      var ap = WS.workApr(w), onJob = ap && ap.status === 'Approved' ? +w.aprParts || 0 : 0;
+      if (ap && ap.status === 'Declined') return;   // the customer said no: none of it is charged
       (w.parts || []).forEach(function (p, k) {
         if (!p || !(p.desc || p.partNo)) return;
-        var s = stockMatch(p);
+        var s = stockMatch(p), ak = k < onJob && ap.parts ? ap.parts[k] : null;
+        // still the part they approved (a write up changed after the yes to another part is billed off the write up)
+        if (ak && [p.desc, p.partNo, s && s.name].some(function (x) { return x && String(x).trim().toLowerCase() === String(ak.name || '').trim().toLowerCase(); })) return;
         out.push({ key: 'work:' + w.id + ':' + k, name: (p.desc || p.partNo) + (WS.partUnitName(p.unit) ? ' (' + WS.partUnitName(p.unit) + ')' : ''), partNo: p.partNo || '', qty: parseFloat(p.qty) || 1, cost: s ? +s.cost : '', sell: s ? (+s.sell > 0 ? r2(+s.sell) : r2(s.cost * (1 + mk / 100))) : '', on: true });
       });
     });
