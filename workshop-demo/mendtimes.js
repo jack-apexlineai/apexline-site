@@ -95,7 +95,8 @@
     if ($('mtDel')) $('mtDel').onclick = function () {
       var cur = (j.clockOns || [])[idx];
       if (!cur || cur !== c) { WS.toast('That clock on has changed. Open the job again.', 'bad'); return; }
-      if (!confirm('Remove this clock on?\n' + span(cur) + '\n\nIt comes off the job, the timesheet and pay.')) return;
+      if (!this.__yes) { var self = this; mtAsk({ title: 'Remove this clock on?', html: '<b>' + esc(span(cur)) + '</b><div class="muted" style="margin-top:6px">It comes off the job, the timesheet and pay.</div>',
+        choices: [{ label: 'Keep the clock on', run: function () { } }, { label: 'Remove this clock on', bad: true, run: function () { self.__yes = 1; try { self.onclick(); } finally { self.__yes = 0; } } }] }); return; }
       var why = $('mtWhy').value.trim();
       j.clockOns.splice(idx, 1);
       forgetOff(cur.fitterId, String(cur.start).slice(0, 10));
@@ -105,14 +106,22 @@
       if (back) back(); else O.jobCard(j.id);
     };
   };
-  function saveClock(j, idx, back) {
+  function saveClock(j, idx, back, ans) {
+    ans = ans || {};
     var fid = $('mtFit').value, open = $('mtOpen').checked, why = $('mtWhy').value.trim();
     var st = stamp($('mtOnD').value, $('mtOnT').value), en = open ? '' : stamp($('mtOffD').value, $('mtOffT').value);
+    var c0 = idx >= 0 ? (j.clockOns || [])[idx] : null, sm = function (x, y) { return x && y && String(x).slice(0, 16) === String(y).slice(0, 16); };
+    if (c0 && sm(st, c0.start)) st = c0.start;   // not changed: keeps its seconds
+    if (c0 && sm(en, c0.end)) en = c0.end;
     var now = Date.now() + 5 * 60000;
     if (!fid) { WS.toast('Pick the technician.', 'bad'); return false; }
     if (!st) { WS.toast('Put in the date and time they clocked on.', 'bad'); return false; }
     if (!open && !en) { WS.toast('Put in the date and time they clocked off, or tick Still on it now.', 'bad'); return false; }
-    en = nextDayOff(st, en);
+    var nEn = nextDayOff(st, en, true);
+    if (nEn !== en) {
+      if (!ans.nextDay) { var q = nextDayAsk(st, en, nEn); mtAsk({ title: q.title, html: q.html, choices: [{ label: q.yes, run: function () { ans.nextDay = 1; saveClock(j, idx, back, ans); } }, { label: q.no, run: function () { ans.nextDay = -1; saveClock(j, idx, back, ans); } }] }); return false; }
+      if (ans.nextDay === 1) en = nEn;   // No: the time as typed, which is then refused with what to type instead
+    }
     if (ms(st) > now || (en && ms(en) > now)) { WS.toast('That time is in the future. Put a time up to now (' + WS.nowStamp().slice(11, 16) + ').', 'bad'); return false; }
     if (en && ms(en) <= ms(st)) { WS.toast(offBefore(st, en), 'bad'); return false; }
     var c = idx >= 0 ? j.clockOns[idx] : null;
@@ -123,9 +132,9 @@
       if (run) { WS.toast(fname(fid) + ' is on ' + regOf(run.j) + ' now. Stop that one first, or give this one a clock off time.', 'bad'); return false; }
     }
     var a = ms(st), b = en ? ms(en) : Date.now();
-    var clash = others.filter(function (x) { var s = ms(x.c.start), e = x.c.end ? ms(x.c.end) : Date.now(); return s < b && e > a; })[0];
-    if (clash && !confirm('That overlaps ' + fname(fid) + ' on ' + regOf(clash.j) + ' (' + hm(clash.c.start) + ' to ' + (clash.c.end ? hm(clash.c.end) : 'now') + ').\nThe time would count twice. Save it anyway?')) return false;
-    if ((b - a) / 3600000 > 14 && !confirm('That is ' + WS.dur((b - a) / 3600000) + ' on one clock on. Is that right?')) return false;
+    /* the office has the final say (11 Dec): an overlap of a minute or more is said after the save, not asked; a long clock is not asked */
+    var clash = others.filter(function (x) { var s = ms(x.c.start), e = x.c.end ? ms(x.c.end) : Date.now(); return Math.min(e, b) - Math.max(s, a) >= 60000; })[0];
+    var clashT = clash ? ' It overlaps ' + fname(fid) + ' on ' + regOf(clash.j) + ' (' + hm(clash.c.start) + ' to ' + (clash.c.end ? hm(clash.c.end) : 'now') + '), so that time counts twice. Mend one of them if that is wrong.' : '';
     var was = c ? span(c) : '';
     if (c) {
       if (!(c.fitterId === fid && ms(c.start) === ms(st) && (c.end ? ms(c.end) : 0) === (en ? ms(en) : 0))) forgetOff(c.fitterId, String(c.start).slice(0, 10));
@@ -143,7 +152,7 @@
     forgetOff(fid, String(st).slice(0, 10));
     WS.audit(j, who(), (was ? 'Clock on mended in the office: ' + was + ' changed to ' + span(c) : 'Missed clock on added in the office: ' + span(c)) + (why ? '. Why: ' + why : ''));
     WS.save();
-    WS.toast(was ? 'Clock on mended.' : 'Clock on added.', 'ok');
+    WS.toast((was ? 'Clock on mended.' : 'Clock on added.') + clashT, clashT ? 'warn' : 'ok');
     setTimeout(function () { if (back) back(); else O.jobCard(j.id); }, 0);
     return false;   // the job card (or the day) opens again in its place
   }
@@ -222,7 +231,8 @@
       b.onclick = function () {
         var x = find(b.dataset.mdoffrm); if (!x || x.removed) return;
         var when = x.to && x.to !== x.from ? WS.dateShort(x.from) + ' to ' + WS.dateShort(x.to) : WS.dateShort(x.from);
-        if (!window.confirm('Take ' + f.name.split(' ')[0] + '\'s ' + String(x.kind).toLowerCase() + ' (' + when + ') off?')) return;
+        if (!b.__yes) { mtAsk({ title: 'Take ' + f.name.split(' ')[0] + '\'s ' + String(x.kind).toLowerCase() + ' (' + when + ') off?', html: '',
+          choices: [{ label: 'Keep it booked', run: function () { } }, { label: 'Take it off', bad: true, run: function () { b.__yes = 1; try { b.onclick(); } finally { b.__yes = 0; } } }] }); return; }
         if (x.self) (f.collegeLog || []).forEach(function (c) { if (c && c.date === date && !c.removed) c.removed = WS.nowStamp ? WS.nowStamp() : new Date().toISOString(); });
         else x.removed = { at: WS.nowStamp(), by: who() };
         logDay(f, date, 'Time off taken off in Mend a day: ' + (WS.offLabel ? WS.offLabel(x) : x.kind) + ', ' + when);
@@ -360,7 +370,11 @@
     if ($('mdNew')) $('mdNew').onclick = function () {
       var on = stamp(date, $('mdNewOn').value), off = $('mdNewOff').value ? stamp(date, $('mdNewOff').value) : '';
       if (!on) { WS.toast('Put in the time they clocked on.', 'bad'); return; }
-      off = nextDayOff(on, off);
+      var nOffA = nextDayOff(on, off, true), self = this;
+      if (nOffA !== off) {
+        if (!self.__nd) { var q = nextDayAsk(on, off, nOffA); mtAsk({ title: q.title, html: q.html, choices: [{ label: q.yes, run: function () { self.__nd = 1; try { self.onclick(); } finally { self.__nd = 0; } } }, { label: q.no, run: function () { self.__nd = -1; try { self.onclick(); } finally { self.__nd = 0; } } }] }); return; }
+        if (self.__nd === 1) off = nOffA;
+      }
       if (ms(on) > Date.now() + 5 * 60000) { WS.toast('That time is in the future. Put a time up to now (' + WS.nowStamp().slice(11, 16) + ').', 'bad'); return; }
       if (off && ms(off) <= ms(on)) { WS.toast(offBefore(on, off), 'bad'); return; }
       var lch = $('mdNewLunch').value;
@@ -376,7 +390,8 @@
     };
     if ($('mdDelDay')) $('mdDelDay').onclick = function () {
       var cur = WS.dayEntry(f, date); if (!cur) return;
-      if (!confirm('Remove ' + f.name + '\'s day on ' + WS.dateShort(date) + '?\n' + dayText(cur) + '\n\nJob clock ons are not touched.')) return;
+      if (!this.__yes) { var self = this; mtAsk({ title: 'Remove ' + f.name + '\'s day on ' + WS.dateShort(date) + '?', html: esc(dayText(cur)) + '<div class="muted" style="margin-top:6px">Job clock ons are not touched.</div>',
+        choices: [{ label: 'Keep the day', run: function () { } }, { label: 'Remove the day', bad: true, run: function () { self.__yes = 1; try { self.onclick(); } finally { self.__yes = 0; } } }] }); return; }
       var was0 = JSON.parse(JSON.stringify(cur));
       f.dayLog = (f.dayLog || []).filter(function (x) { return x !== cur; });
       forgetOff(f.id, date); forgetGaps(f, date);
@@ -397,7 +412,8 @@
     var on = stamp(date, $('mdOn').value); if (!on) return;
     var off = nextDayOff(on, $('mdOff').value ? stamp(date, $('mdOff').value) : '', true);   // asked on Save, not on every key
     var nd = off && off.slice(0, 10) !== date ? off.slice(0, 10) : '';
-    var at = function (t) { var x = stamp(date, t); if (x && nd && ms(x) < ms(on)) x = stamp(nd, t); return x; };
+    var nd1 = !off && date < WS.day(0) ? (function () { var d = WS.parse(date); d.setDate(d.getDate() + 1); return WS.iso(d); })() : '';   // a day still running from an earlier date
+    var at = function (t) { var x = stamp(date, t); if (x && (nd || nd1) && ms(x) < Math.floor(ms(on) / 60000) * 60000) { var y = stamp(nd || nd1, t); if (nd || ms(y) <= Date.now() + 300000) x = y; } return x; };   // to the minute: seconds on the clock on never move a time a day
     var keep = { on: e.on, off: e.off, st: e.st }, hadNL = Object.prototype.hasOwnProperty.call(e, 'noLunch'), nl0 = e.noLunch;
     try {
       e.on = on; e.off = off; e.noLunch = !!($('mdNoLunch') && $('mdNoLunch').checked);
@@ -433,24 +449,78 @@
     document.querySelectorAll('#mdSt [data-mtk]').forEach(function (s) { s.addEventListener('change', function () { readRows(st); redo(); }); });
     document.querySelectorAll('#mdSt input').forEach(function (x) { x.addEventListener('input', livePaid); x.addEventListener('change', livePaid); });
   }
-  function saveDay(f, date, st, gp) {
+  /* A choice inside Mend a day, on top of it (11 Dec: OK and Cancel on the browser's own box read backwards, so a clock off
+     typed on purpose looked refused). Big buttons that say what each one does; the first is the default. Back, Escape or a
+     tap outside the box: nothing saved, the day as typed is still there to change. */
+  function mtAsk(o) {
+    var old = document.getElementById('mtAsk'); if (old) { if (old.__done) old.__done(); else old.remove(); }
+    var w = document.createElement('div'); w.id = 'mtAsk'; w.className = 'mt-ask';
+    w.setAttribute('style', 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:100000;background:rgba(10,14,22,.55);display:flex;align-items:center;justify-content:center;padding:16px');
+    w.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="mtAskH" style="background:var(--card,#fff);color:var(--ink,#111);border-radius:16px;max-width:560px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.35)">' +
+      '<h2 id="mtAskH" style="margin:0 0 10px;font-size:22px;font-weight:800">' + esc(o.title) + '</h2>' +
+      (o.html ? '<div style="font-size:16px;line-height:1.45;margin-bottom:14px">' + o.html + '</div>' : '') +
+      o.choices.map(function (c, n) {
+        return '<button type="button" class="btn block' + (n && !c.bad ? ' alt' : '') + '" data-mtask="' + n + '" style="font-size:' + (n ? 17 : 19) + 'px;font-weight:800;min-height:' + (n ? 50 : 58) + 'px;margin-top:10px;width:100%' + (c.bad ? ';background:var(--bad);border-color:var(--bad);color:#fff' : '') + '">' + esc(c.label) + '</button>';
+      }).join('') +
+      (o.note ? '<div class="muted" style="font-size:15px;margin-top:12px">' + o.note + '</div>' : '') +
+      '<div style="margin-top:12px;text-align:center"><button type="button" class="lnk" data-mtask="back">Back to the day, change nothing</button></div></div>';
+    var t0 = Date.now(), downOn = null, host = document.querySelector('.mask .modal');
+    var done = function () { w.remove(); document.removeEventListener('keydown', key, true); };
+    w.__done = done;
+    var key = function (e) {
+      if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); done(); return; }
+      if (e.key === 'Tab') {   // Tab stays in the box: the day underneath can not be changed while it asks
+        var bs = [].slice.call(w.querySelectorAll('button')), i = bs.indexOf(document.activeElement); if (!bs.length) return;
+        e.preventDefault(); e.stopPropagation(); bs[i < 0 ? 0 : (i + (e.shiftKey ? bs.length - 1 : 1)) % bs.length].focus();
+      }
+    };
+    w.onmousedown = function (e) { downOn = e.target; };
+    w.onclick = function (e) {
+      if (e.target === w) { if (downOn === w && Date.now() - t0 > 400) done(); return; }   // a double click on Save does not close it at once
+      var b = e.target.closest && e.target.closest('[data-mtask]'); if (!b) return;
+      done(); if (host && !document.body.contains(host)) return;   // the window it asked about has closed: nothing is run
+      if (b.dataset.mtask !== 'back') o.choices[+b.dataset.mtask].run();
+    };
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(w);
+    var f0 = w.querySelector('[data-mtask="0"]'); if (f0) f0.focus();
+  }
+  /* clocked off the next day: the question as words for mtAsk (the old browser box, same facts) */
+  function nextDayAsk(on, off, n) {
+    var t = String(off).slice(11, 16), hh = +t.slice(0, 2), pm = (hh + 12) + ':' + t.slice(3), h = (ms(n) - ms(on)) / 3600000;
+    var long = function (x) { return x.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); };
+    return { title: 'Clocked off ' + (t === '00:00' ? 'midnight' : t) + ' the next day?',
+      html: 'That makes a <b>' + esc(WS.dur(h)) + '</b> day, from clocking on at ' + esc(String(on).slice(11, 16)) + ' on ' + esc(long(WS.parse(String(on).slice(0, 10)))) + ' to ' + esc(t) + ' on ' + esc(long(WS.parse(String(n).slice(0, 10)))) + '.' +
+        (h > 16 ? '<div style="margin-top:8px"><b>That is a long day.</b> If it was ' + esc(t) + ' in the afternoon on the same day, go back' + (hh >= 1 && hh < 12 ? ' and type ' + esc(pm) : '') + '.</div>' : ''),
+      yes: 'Yes, clock off ' + (t === '00:00' ? 'midnight' : t) + ' the next day', no: 'No, go back and change the time' };
+  }
+  function saveDay(f, date, st, gp, ans) {
+    ans = ans || {};
     var e = WS.dayEntry(f, date); if (!e) return false;
     readRows(st); gp = gp || []; readGaps(gp);
     var K = KINDS(), why = $('mdWhy').value.trim();
     var on = stamp(date, $('mdOn').value), off = $('mdOff').value ? stamp(date, $('mdOff').value) : '';
     var now = Date.now() + 5 * 60000;
     if (!on) { WS.toast('Put in the time they clocked on.', 'bad'); return false; }
-    off = nextDayOff(on, off);
+    var nOff0 = nextDayOff(on, off, true);
+    if (nOff0 !== off) {
+      if (!ans.nextDay) { var q = nextDayAsk(on, off, nOff0); mtAsk({ title: q.title, html: q.html, choices: [{ label: q.yes, run: function () { ans.nextDay = 1; saveDay(f, date, st, gp, ans); } }, { label: q.no, run: function () { ans.nextDay = -1; saveDay(f, date, st, gp, ans); } }] }); return false; }
+      if (ans.nextDay === 1) off = nOff0;   // No: the time as typed, which is then refused with what to type instead
+    }
+    // the clock on and off not changed keep their seconds (a part in the same minute is then not outside)
+    if (e.on && String(on).slice(0, 16) === String(e.on).slice(0, 16)) on = e.on;
+    if (off && e.off && String(off).slice(0, 16) === String(e.off).slice(0, 16)) off = e.off;
     // a day that runs past midnight: anything typed earlier than the clock on is the next morning
     var nd = off && off.slice(0, 10) !== date ? off.slice(0, 10) : '';
-    var at = function (t) { var x = stamp(date, t); if (x && nd && ms(x) < ms(on)) x = stamp(nd, t); return x; };
+    var nd1 = !off && date < WS.day(0) ? (function () { var d = WS.parse(date); d.setDate(d.getDate() + 1); return WS.iso(d); })() : '';   // a day still running from an earlier date
+    var at = function (t) { var x = stamp(date, t); if (x && (nd || nd1) && ms(x) < Math.floor(ms(on) / 60000) * 60000) { var y = stamp(nd || nd1, t); if (nd || ms(y) <= Date.now() + 300000) x = y; } return x; };   // to the minute: seconds on the clock on never move a time a day
     if (ms(on) > now || (off && ms(off) > now)) { WS.toast('That time is in the future. Put a time up to now (' + WS.nowStamp().slice(11, 16) + ').', 'bad'); return false; }
     if (off && ms(off) <= ms(on)) { WS.toast(offBefore(on, off), 'bad'); return false; }
     /* clocked off (not working): inside the day, from before to, not in the future, never overlapping. A time not changed
        keeps its seconds; a gap from the iPad that is not changed stays the iPad's (paid) */
     var keepS = function (x, w) { return x && w && String(x).slice(0, 16) === String(w).slice(0, 16) ? w : x; };
     // a day still running from an earlier date: a gap typed earlier than the clock on is the next morning
-    var atG = function (t) { var x = at(t); if (x && !off && date < WS.day(0) && ms(x) <= ms(on)) { var d = WS.parse(date); d.setDate(d.getDate() + 1); x = stamp(WS.iso(d), t); } return x; };
+    var atG = function (t) { var x = at(t); if (x && !off && date < WS.day(0) && ms(x) < Math.floor(ms(on) / 60000) * 60000) { var d = WS.parse(date); d.setDate(d.getDate() + 1); x = stamp(WS.iso(d), t); } return x; };
     var away = [], dayTo = off || '', adj = [];   // adj: what Save sorted out by itself (the office has the final say, 8 Dec: only impossible times are refused)
     var dayKept = String(on).slice(0, 16) === String(e.on || '').slice(0, 16) && String(off || '').slice(0, 16) === String(e.off || '').slice(0, 16);
     for (var gi0 = 0; gi0 < gp.length; gi0++) {
@@ -479,7 +549,7 @@
       if (ms(g2.to) > ms(g1.to)) g1.to = g2.to;
       g1.office = true; delete g1._same; away.splice(gk, 1); gk--;
     }
-    var list = [], openN = 0;
+    var list = [], openN = 0, keptOut = [];
     for (var i = 0; i < st.length; i++) {
       var p = st[i], s = p._typed ? at(p.start) : p.start, en = p._typed ? (p.end ? at(p.end) : '') : p.end;
       /* a time not changed keeps its seconds (5 Dec: Save turned 13:28:07 into 13:28:00 on every entry of the day) */
@@ -499,6 +569,14 @@
     /* a part outside the day clock: offer to move the day clock to take it in, never refuse without a way through (4 Dec
        call: a technician's day was 14:31 to 14:32, the buttons pressed in a minute; the owner put his clinic at 05:00 to 07:00 and
        Save only said it had to be between clocking on and off). A day of a few minutes is replaced, a real one is widened. */
+    /* a few minutes either side is inside the day clock (11 Dec: a clinic ended 19:38:39, the clock off was typed 19:38, and the
+       question came up over 39 seconds; the owner: "it shouldn't be as strict, maybe have a few minutes"): a part up to 5
+       minutes before the clock on or after the clock off starts or ends there, nothing asked. Only past 5 minutes is it asked. */
+    var GRACE = 5 * 60000;
+    list.forEach(function (q) {
+      if (ms(q.start) < ms(on) && ms(on) - ms(q.start) <= GRACE && (!q.end || ms(q.end) > ms(on))) q.start = on;
+      if (off && q.end && ms(q.end) > ms(off) && ms(q.end) - ms(off) <= GRACE && ms(q.start) < ms(off)) q.end = off;
+    });
     var outs = list.filter(function (q) { return ms(q.start) < ms(on) || (off && ms(q.end || q.start) > ms(off)); });
     if (outs.length) {
       var first = list.reduce(function (a, q) { return ms(q.start) < ms(a) ? q.start : a; }, list[0].start);
@@ -506,10 +584,25 @@
       var tiny = off && ms(off) - ms(on) < 15 * 60000;
       var nOn = tiny || ms(first) < ms(on) ? first : on;
       var nOff = !off ? off : tiny || ms(last) > ms(off) ? last : off;
-      var o0 = outs[0], o0n = (K[o0.k] || o0.k) + ' ' + hm(o0.start) + ' to ' + (o0.end ? hm(o0.end) : 'now');
-      if (!confirm(o0n + ' is outside the day clock (on ' + hm(on) + ', off ' + (off ? hm(off) : 'not yet') + ').\n\n' +
-        'Make the day clock on ' + hm(nOn) + ', off ' + (nOff ? hm(nOff) : 'not yet') + '?\n\n(Cancel keeps the day clock as you typed it.)')) adj.push(o0n + ' is outside the day clock, kept as typed (time outside the day clock is not paid)');
-      else { on = nOn; off = nOff; }
+      var outN = outs.map(function (q) { return (K[q.k] || q.k) + ' ' + hm(q.start) + ' to ' + (q.end ? hm(q.end) : 'now'); });
+      var outT = outs.map(function (q) { return hm(q.start) + ' to ' + (q.end ? hm(q.end) : 'now'); });
+      /* asked once: a part the office chose to keep outside (keptOut on the day), with the day clock as it was, is not asked
+         again; nor when the stretch would land on the same minutes */
+      var oKey = function (q) { return q.k + '|' + q.start + '|' + (q.end || ''); }, kept0 = Array.isArray(e.keptOut) ? e.keptOut : [];
+      var fresh = outs.filter(function (q) { return !dayKept || kept0.indexOf(oKey(q)) < 0; });
+      if (ans.outs == null && (!fresh.length || (hm(nOn) === hm(on) && hm(nOff || '') === hm(off || '')))) ans.outs = 'keep';
+      if (ans.outs == null) {
+        var onCh = nOn !== on, offCh = nOff !== off, nm1 = String(f.name || '').split(' ')[0] || 'they';
+        var keepL = onCh && offCh ? 'Keep clock on ' + hm(on) + ' and off ' + (off ? hm(off) : 'not yet') : onCh ? 'Keep clock on at ' + hm(on) : 'Keep clock off at ' + (off ? hm(off) : 'not yet');
+        var strL = onCh && offCh ? 'Stretch the day to ' + hm(nOn) + ' to ' + (nOff ? hm(nOff) : 'not yet') : onCh ? 'Stretch the day to start at ' + hm(nOn) : 'Stretch the day to ' + (nOff ? hm(nOff) : 'not yet');
+        mtAsk({ title: (outs.length === 1 ? 'This is' : 'These are') + ' outside the day clock',
+          html: 'Clocked on ' + hm(on) + ', off ' + (off ? hm(off) : 'not yet') + '.<ul style="margin:8px 0 0 18px;padding:0">' + outN.map(function (x) { return '<li><b>' + esc(x) + '</b></li>'; }).join('') + '</ul>',
+          choices: [{ label: keepL, run: function () { ans.outs = 'keep'; saveDay(f, date, st, gp, ans); } }, { label: strL, run: function () { ans.outs = 'stretch'; saveDay(f, date, st, gp, ans); } }],
+          note: 'If you keep it, the ' + esc(outT.join(', ')) + ' time stays on the day as not paid. Delete ' + (outs.length === 1 ? 'that line' : 'those lines') + ' if ' + esc(nm1) + ' was not working.' });
+        return false;
+      }
+      if (ans.outs === 'stretch') { on = nOn; off = nOff; }
+      else { outN.forEach(function (x) { adj.push(x + ' is outside the day clock, kept as typed (time outside the day clock is not paid)'); }); keptOut = outs.map(oKey); }
     }
     list.sort(function (a, b) { return String(a.start).localeCompare(String(b.start)); });
     for (var k = 1; k < list.length; k++) {   // one still going or overlapping the next: it ends where the next starts
@@ -525,9 +618,13 @@
     away.forEach(function (g) { delete g._same; });
     var was = dayText(e), nl = !!($('mdNoLunch') && $('mdNoLunch').checked);
     var after = { date: e.date, on: on, off: off, st: list, noLunch: nl, away: away };
-    if (dayText(after) === was) { WS.toast('Nothing changed.', ''); return false; }
+    if (dayText(after) === was) {   // Keep on a day not otherwise changed: only the choice is kept, so it is not asked again
+      if (keptOut.length && JSON.stringify(keptOut) !== JSON.stringify(e.keptOut || [])) { e.keptOut = keptOut; WS.save(); WS.toast('Kept as it is. Not asked again for that line.', 'ok'); return false; }
+      WS.toast('Nothing changed.', ''); return false;
+    }
     var wasOff = e.off || '', wasDay = JSON.parse(JSON.stringify(e));
     e.on = on; e.off = off; e.st = list;
+    if (keptOut.length || e.keptOut) e.keptOut = keptOut;   // what the office chose to keep outside: not asked again
     if (away.length || e.away) e.away = away;   // set, never removed (a removed field can come back through a merge)
     var og = away.filter(function (g) { return g.office; });
     if (og.length) noteGaps(f, date, { on: on, gaps: JSON.parse(JSON.stringify(og)), off: off, wasOff: wasOff, st: JSON.parse(JSON.stringify(list)) });
@@ -551,7 +648,7 @@
     setTimeout(function () { WS.mendDay(f.id, date); }, 0);
     return false;
   }
-  function moveDay(f, date, toId, jobsToo) {
+  function moveDay(f, date, toId, jobsToo, ans) {
     var t = WS.fitter(toId);
     if (!t) { WS.toast('Pick who to move it to.', 'bad'); return; }
     var e = WS.dayEntry(f, date), te = WS.dayEntry(t, date);
@@ -560,7 +657,10 @@
     (WS.state.jobs || []).forEach(function (j) { (j.clockOns || []).forEach(function (c) { if (c.fitterId === f.id && String(c.start).slice(0, 10) === date) clocks.push({ j: j, c: c }); }); });
     var run = clocks.filter(function (x) { return !x.c.end; })[0], tRun = WS.runningJobOf && WS.runningJobOf(t.id);
     if (run && tRun) { WS.toast(t.name + ' is on ' + regOf(tRun) + ' now, and ' + f.name + ' is on ' + regOf(run.j) + '. Stop one first.', 'bad'); return; }
-    if (!confirm('Move ' + f.name + '\'s ' + WS.dateShort(date) + ' to ' + t.name + '?\n' + (e ? 'The day clock (' + dayText(e) + ')\n' : '') + clocks.length + ' job clock on' + (clocks.length === 1 ? '' : 's') + (jobsToo ? ', and the jobs planned for ' + f.name + ' that day' : ''))) return;
+    if (!ans) { var mq = 'Move ' + f.name + '\'s ' + WS.dateShort(date) + ' to ' + t.name + '?\n' + (e ? 'The day clock (' + dayText(e) + ')\n' : '') + clocks.length + ' job clock on' + (clocks.length === 1 ? '' : 's') + (jobsToo ? ', and the jobs planned for ' + f.name + ' that day' : '');
+      mtAsk({ title: 'Move ' + f.name + '\'s ' + WS.dateShort(date) + ' to ' + t.name + '?', html: esc(mq).replace(/\n/g, '<br>'),
+        choices: [{ label: 'Keep it with ' + f.name, run: function () { } }, { label: 'Move the day to ' + t.name, run: function () { moveDay(f, date, toId, jobsToo, 1); } }] });
+      return; }
     var eWas = e ? JSON.parse(JSON.stringify(e)) : null;
     if (e) {
       f.dayLog = (f.dayLog || []).filter(function (x) { return x !== e; });
@@ -669,7 +769,7 @@
     var old = document.getElementById('ocBig'); if (old) old.remove();
     var d = document.createElement('div');
     d.id = 'ocBig'; d.setAttribute('data-ocbig', good ? 'ok' : 'bad'); d.setAttribute('role', good ? 'status' : 'alert');
-    d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px';
+    d.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:100000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px';
     d.innerHTML = '<div style="background:' + (good ? '#0f7b3a' : '#c0262d') + ';color:#fff;max-width:600px;width:100%;padding:28px 26px;border-radius:16px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4)">' +
       '<div style="font-size:30px;font-weight:900;line-height:1.2;margin-bottom:12px" data-ocbigt>' + esc(title) + '</div>' +
       '<div style="font-size:21px;font-weight:700;line-height:1.4" data-ocbigb>' + esc(body) + '</div>' +
@@ -736,7 +836,8 @@
     var pickOk = onAt ? 'Pick ' + upHM(onAt) + ' to ' + WS.nowStamp().slice(11, 16) + '.' : '';
     if (!at) return refuse('Put in the time ' + first + ' clocked off.', pickOk);
     if (ms(at) > Date.now()) return refuse('That is after now (' + WS.nowStamp().slice(11, 16) + '). Put the time ' + first + ' went home.', pickOk);
-    if (onAt && ms(at) < ms(onAt)) return refuse('That is before ' + first + ' clocked on at ' + hm(onAt) + '.', pickOk);
+    if (onAt && ms(at) < Math.floor(ms(onAt) / 60000) * 60000) return refuse('That is before ' + first + ' clocked on at ' + hm(onAt) + '.', pickOk);
+    if (onAt && ms(at) < ms(onAt)) at = onAt;   // the same minute he clocked on (he clocked on at 07:30:45, 07:30 picked): seconds never refuse
     var dayOff = !!(e && e.on && e.off && ms(at) >= ms(e.off));   // he clocked off the day himself, then went back on a job: only the job clock stops
     var hadLunch = dayOff || !!(e && (e.st || []).some(function (p) { return p.k === 'lunch'; }));
     var lch = $('ocLunch') ? $('ocLunch').value : '';
