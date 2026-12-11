@@ -54,7 +54,22 @@
   function logo(w) { return '<img src="' + esc(/^brand\/[a-z0-9._-]+$/i.test(w.logo || '') ? w.logo : 'brand/noble-badge.png') + '" alt="">'; }
 
   /* ---------------- sign in ---------------- */
+  /* 11 Dec, George: "select their company like Quick Skips and then just type in their PIN". No list of firms anywhere (anyone
+     with the link would see every customer): each firm gets its own link, portal.html?f=<username>, and the phone remembers the
+     firm after the first sign in. Either way they only type the PIN. The username form is still there for anyone else.
+     Same portal-login function, same PIN lockout and rate limits. */
+  var FORCE_FORM = false;
+  function presetUser() {
+    var f = ''; try { f = (new URLSearchParams(location.search).get('f') || '').trim().toLowerCase(); } catch (e) { }
+    if (/^[a-z0-9.]{3,40}$/.test(f)) return f;
+    try { var u = (localStorage.getItem('noble:portal:user') || '').trim().toLowerCase(); return /^[a-z0-9.]{3,40}$/.test(u) ? u : ''; } catch (e) { return ''; }
+  }
+  function rememberedFirm(u) {
+    try { var x = JSON.parse(localStorage.getItem('noble:portal:firm') || 'null'); return x && x.u === u && x.n ? String(x.n) : ''; } catch (e) { return ''; }
+  }
   function loginView(err) {
+    var pre = FORCE_FORM ? '' : presetUser();
+    if (pre) return pinOnlyView(pre, err);
     V.innerHTML = '<div class="pl-login"><div class="card"><div class="pl-brand"><img src="brand/noble-badge.png" alt=""><h1>Customer portal</h1>' +
       '<div class="hint">Sign in with the username and PIN the workshop gave you.</div></div>' +
       '<label class="f"><span class="lb">Username</span><input class="in" id="lu" autocomplete="username" autocapitalize="none" spellcheck="false"></label>' +
@@ -67,6 +82,34 @@
       if (busy) return;
       var u = $('lu').value.trim(), p = $('lp').value.trim();
       if (!u || !/^\d{4}$/.test(p)) { $('le').textContent = 'Put in your username and your 4 digit PIN.'; return; }
+      FORCE_FORM = false; signIn(u, p);
+    };
+    $('lg').onclick = go;
+    $('lp').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+  }
+  /* the firm is already known (its own link, or this phone signed in before): just the PIN */
+  function pinOnlyView(u, err) {
+    var firm = rememberedFirm(u);
+    V.innerHTML = '<div class="pl-login"><div class="card"><div class="pl-brand"><img src="brand/noble-badge.png" alt="">' +
+      '<h1 id="lfirm">' + esc(firm || 'Customer portal') + '</h1><div class="hint">' + (firm ? '' : 'Account <b>' + esc(u) + '</b>. ') + 'Type your 4 digit PIN.</div></div>' +
+      '<label class="f"><span class="lb">PIN</span><input class="in pl-pin" id="lp" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password" aria-label="Your 4 digit PIN"></label>' +
+      '<input type="hidden" id="lu" value="' + esc(u) + '">' +
+      '<div class="pl-err" id="le">' + esc(err || '') + '</div><button class="btn pbig" id="lg">Sign in</button>' +
+      '<p class="hint" style="margin-top:14px;text-align:center"><button type="button" class="lnk" id="lother">Not ' + esc(firm || u) + '? Sign in with a username</button></p>' +
+      '<p class="hint" style="margin-top:6px;text-align:center">Forgotten your PIN? Ring the workshop and they will give you a new one.</p></div></div>';
+    $('lp').focus();
+    var go = function () {
+      if (busy) return;
+      var p = $('lp').value.trim();
+      if (!/^\d{4}$/.test(p)) { $('le').textContent = 'Your PIN is 4 numbers.'; return; }
+      signIn(u, p);
+    };
+    $('lg').onclick = go;
+    $('lp').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+    $('lp').oninput = function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); if (this.value.length === 4) go(); };   // the 4th number signs in
+    $('lother').onclick = function () { FORCE_FORM = true; try { localStorage.removeItem('noble:portal:user'); localStorage.removeItem('noble:portal:firm'); } catch (e) { } loginView(); };
+  }
+  function signIn(u, p) {
       busy = true; $('lg').disabled = true; $('lg').textContent = 'Signing in...';
       sb.functions.invoke('portal-login', { body: { username: u, pin: p } }).then(function (r) {
         var d = r && r.data;
@@ -77,10 +120,7 @@
           busy = false;
           if (d.must_change) { startPin = p; pinView(); } else load();
         });
-      }).catch(function (e) { busy = false; if ($('lg')) { $('lg').disabled = false; $('lg').textContent = 'Sign in'; } if ($('le')) $('le').textContent = e.message; if ($('lp')) $('lp').value = ''; });
-    };
-    $('lg').onclick = go;
-    $('lp').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+      }).catch(function (e) { busy = false; if ($('lg')) { $('lg').disabled = false; $('lg').textContent = 'Sign in'; } if ($('le')) $('le').textContent = e.message; if ($('lp')) { $('lp').value = ''; $('lp').focus(); } });
   }
   function pinView(err) {
     V.innerHTML = '<div class="pl-login"><div class="card"><div class="pl-brand"><img src="brand/noble-badge.png" alt=""><h1>Choose your own PIN</h1>' +
@@ -113,6 +153,7 @@
         return;
       }
       D = d; brand(d.workshop || {});
+      try { if (d.me && d.me.username && d.firm && d.firm.name) localStorage.setItem('noble:portal:firm', JSON.stringify({ u: String(d.me.username).toLowerCase(), n: d.firm.name })); } catch (e) { }
       var a = document.activeElement;
       if (quiet && a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;   // never under someone typing
       render();

@@ -46,8 +46,16 @@
   }
 
   /* ---------------- sign in ---------------- */
+  var fLink = false;
   function loginHtml() {
     var st = WS.state.settings;
+    /* a customer's own link, portal.html?f=<username>, goes straight to their PIN (mirrors the live portal, 11 Dec) */
+    if (!pick && !fLink) {
+      fLink = true;
+      var f = ''; try { f = (new URLSearchParams(location.search).get('f') || '').trim().toLowerCase(); } catch (e) { }
+      var fo = f && WS.state.operators.filter(function (x) { return portalUser(x) === f; })[0];
+      if (fo) { pick = fo.id; pinBuf = ''; }
+    }
     if (!pick) {
       return '<div style="padding:30px 2px 14px;text-align:center">' +
         WS.logoHtml('applogo') +
