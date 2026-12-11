@@ -4,7 +4,7 @@
    workshop's own server (portal_* functions), which only ever touches that customer's firm.
    PORTAL_ON stays false until it has been tested and George says go: until then the page says it is coming. */
 (function () {
-  var PORTAL_ON = false;
+  var PORTAL_ON = true;
   var URL = 'https://gqndktkpasendasoeiqc.supabase.co', KEY = 'sb_publishable_ELTVLRtrOaDfnoNx0QTbMQ_3-Rnh9mB';
   var $ = function (id) { return document.getElementById(id); };
   var V = $('pv');
