@@ -1,9 +1,8 @@
 /* The customer portal's lorry page (11 Dec 2026, the workshop asked for each lorry to have a calendar of when its safety
    inspections are due, laid out like the customer side of the system they used before): Schedule (a year of months, a month,
    or a list), Documents and timeline, and Vehicle details. Or one calendar for the whole fleet (month and list).
-   What is due comes from the lorry record the workshop keeps: the next PMI rolled forward at the lorry's own interval,
-   any PMI the office has moved (the same rule as the office's schedule.js WS.pmiSchedule), and the MOT, brake test,
-   tacho and LOLER dates. Inspections already done are the signed reports, each one tap away.
+   What is due is exactly what the office's Vehicle calendar shows (see items below): the next PMI and the ones after it at
+   the lorry's own interval or where the office moved them, and the MOT, brake test, tacho and LOLER dates. Inspections already done are the signed reports, each one tap away.
    Shared by the live portal and the workshop demo. No customer names in here. */
 (function (root) {
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -46,51 +45,47 @@
   function histCat(h) { var L = histLines(h); return L.length ? cat(L[0]) : 'work'; }
   function histTitle(h) { var L = histLines(h); return L.length ? L.join(', ') : (h.fixed ? 'Defects fixed' : 'Work done'); }
 
-  /* the last safety inspection done on a lorry, from anything we hold: the lorry record, a signed PMI sheet (not an MOT step),
-     a finished PMI job, or an inspection in the old system's history */
-  var SI_RE = /inspection|\bS[MI]?I\b|\bPMI\b/i;
-  function lastDone(v, o) {
-    var T = o.today, best = ok(v.lastPmi) ? String(v.lastPmi).slice(0, 10) : '';
-    var take = function (d) { d = String(d || '').slice(0, 10); if (ok(d) && d <= T && d > best) best = d; };
-    arr(o.sheets).forEach(function (x) { if (x.vehicleId === v.id && !x.step && SI_RE.test(x.form || 'inspection')) take(x.date); });
-    arr(o.jobs).forEach(function (j) { if (j.vehicleId === v.id && OPEN.indexOf(j.status) < 0 && j.status !== 'cancelled' && /PMI|inspection/i.test((j.tfType || '') + ' ' + (j.type || ''))) take(j.date); });
-    arr(o.history).forEach(function (h) { if (h.vehicleId === v.id && arr(h.items).some(function (x) { return SI_RE.test(x); })) take(h.date); });
-    return best;
+  /* 11 Dec, Jack: "Update the portal so it reflects George's calendar, the one true source of information. They shouldn't be
+     different." So what is due is worked out exactly as the office's Vehicle calendar does it, nothing of the portal's own:
+     - booking.js WS.dueBetween: each lorry's next PMI, MOT, brake test, tacho and LOLER date as the office holds it; a lorry
+       off the road shows none; a date the office marked "Not doing this one" (compSkip, that date only) is left off;
+     - schedule.js: the next 8 inspections after the next PMI, every pmiWeeks (WS.pmiWeeksOf), or on the date the office moved
+       one to (pmiMoves), past ones included, as the office counts them;
+     - cleanslate.js: when the office has set "Start from" (compFrom), nothing due before that day;
+     - vcal.js bookedFor / calOk: an open job of the matching type (not done, on hold or cancelled) means it is booked in: the
+       due card is not shown twice, and the booking date is given. Overdue = before today, as WS.urgency. */
+  var DUE_JOB = { nextPmi: 'PMI', annualTest: 'MOT', brakeTest: 'PMI', tacho: 'Service', loler: 'LOLER' };
+  function skipDate(v, key) { var x = v.compSkip && v.compSkip[key]; return x && typeof x === 'object' ? x.date : x || ''; }
+  function bookedJob(v, key, jobs) {
+    var ty = DUE_JOB[key];
+    return jobs.filter(function (j) { return j.vehicleId === v.id && j.status !== 'done' && j.status !== 'hold' && j.status !== 'cancelled' &&
+      (j.type === ty || (key === 'annualTest' && /MOT/.test(j.type || ''))); })[0] || null;
   }
-  function gap(a, b) { return Math.round((parse(a) - parse(b)) / 864e5); }
 
   /* every date for the lorries given, from (a year back) to (a year ahead):
      { date, vid, reg, kind, short, label, state: overdue | due | booked | done, jobId, key, path } */
   function items(o) {
     var T = o.today, until = addDays(T, 366), out = [], byId = {};
+    var cf = ok(o.compFrom) ? String(o.compFrom).slice(0, 10) : '', jobs = arr(o.jobs);
+    var due = function (v, key, d, extra) {
+      d = String(d).slice(0, 10); if (cf && d < cf) return;
+      var bj = bookedJob(v, key, jobs);
+      out.push(Object.assign({ date: d, vid: v.id, reg: v.reg, key: key, state: d < T ? 'overdue' : 'due', job: bj ? { date: String(bj.date || '').slice(0, 10), no: bj.no || '' } : null }, extra));
+    };
     arr(o.vehicles).forEach(function (v) {
       byId[v.id] = v;
-      if (!v.noPmi && ok(v.nextPmi)) {
-        var w = Math.max(1, +v.pmiWeeks || 6), mv = v.pmiMoves && typeof v.pmiMoves === 'object' ? v.pmiMoves : {};
-        /* 11 Dec, Jack: "If they're not overdue in our system, it shouldn't show on the portal. If they're actually overdue, they
-           should be overdue." The office's next PMI date is used as it is, unless it has gone past: then the next one is the last
-           inspection actually done (from anything we hold) plus the lorry's interval, if that is later. A PMI the office moved is
-           kept when it falls within half an interval of a rolled date. A next PMI still in the future is never touched. */
-        var base = String(v.nextPmi).slice(0, 10), rolled = false;
-        if (base < T) { var ld = lastDone(v, o); if (ld && addDays(ld, w * 7) > base) { base = addDays(ld, w * 7); rolled = true; } }
-        var moved = Object.keys(mv).map(function (k) { return String(mv[k]).slice(0, 10); }).filter(ok);
-        for (var k = 0; k < 60; k++) {
-          var d;
-          if (!rolled) d = k === 0 ? base : (ok(mv[k]) ? String(mv[k]).slice(0, 10) : addDays(base, k * w * 7));
-          else {
-            d = addDays(base, k * w * 7);
-            var near = moved.filter(function (m) { return Math.abs(gap(m, d)) * 2 <= w * 7; })[0];
-            if (near) d = near;
-          }
-          if (d > until) break;
-          if (k > 0 && d < T) continue;   // a date rolled forward that is already behind us is not a real one
-          out.push({ date: String(d).slice(0, 10), vid: v.id, reg: v.reg, kind: 'pmi', short: 'PMI', label: 'Safety inspection (PMI)' + (k === 0 ? '' : ', every ' + w + ' weeks'),
-            state: d < T ? 'overdue' : 'due', k: k });
+      if (v.vor) return;   // off the road: nothing due shows, as the office calendar
+      if (ok(v.nextPmi) && skipDate(v, 'nextPmi') !== v.nextPmi) due(v, 'nextPmi', v.nextPmi, { kind: 'pmi', short: 'PMI', label: 'Safety inspection (PMI)', k: 0 });
+      if (ok(v.nextPmi)) {
+        var w = +v.pmiWeeks || 6, mv = v.pmiMoves && typeof v.pmiMoves === 'object' ? v.pmiMoves : {};
+        for (var k = 1; k < 9; k++) {
+          var d = mv[k] || addDays(v.nextPmi, k * w * 7);
+          if (ok(d)) due(v, 'nextPmi', d, { kind: 'pmi', short: 'PMI', label: 'Safety inspection (PMI), every ' + w + ' weeks', k: k, sched: true });
         }
       }
       ONE.forEach(function (x) {
-        var d = v[x[0]]; if (!ok(d) || d > until) return;
-        out.push({ date: String(d).slice(0, 10), vid: v.id, reg: v.reg, kind: x[0], short: x[1], label: x[2], state: d < T ? 'overdue' : 'due' });
+        var d = v[x[0]]; if (!ok(d) || skipDate(v, x[0]) === d) return;
+        due(v, x[0], d, { kind: x[0], short: x[1], label: x[2] });
       });
     });
     var from = addDays(T, -366);
@@ -129,9 +124,8 @@
      with nothing booked from today on, gets a "Book it in" button that opens Book in with that lorry ticked. */
   var BOOK_TYPE = { pmi: 'PMI', annualTest: 'MOT prep', brakeTest: 'PMI', tacho: 'Repair', loler: 'Repair' };
   function markBookable(all, T) {
-    var soon = addDays(T, 14), booked = {};
-    all.forEach(function (x) { if (x.state === 'booked' && x.date >= T) booked[x.vid] = 1; });
-    all.forEach(function (x) { x.book = !!(BOOK_TYPE[x.kind] && !booked[x.vid] && (x.state === 'overdue' || (x.state === 'due' && x.date <= soon))); });
+    var soon = addDays(T, 14);
+    all.forEach(function (x) { x.book = !!(BOOK_TYPE[x.kind] && !x.job && (x.state === 'overdue' || (x.state === 'due' && x.date <= soon))); });
     return all;
   }
   function bookAttr(list) {
@@ -146,7 +140,9 @@
 
   /* st: { view: 'year' | 'month' | 'list', year, month: 'YYYY-MM', day }; o: { today, fleet, vehicles, sheets, docs, jobs, history } */
   function html(st, o) {
-    var T = o.today, all = markBookable(items(o), o.today), fleet = !!o.fleet;
+    var T = o.today, every = markBookable(items(o), o.today), fleet = !!o.fleet;
+    /* as the office calendar (vcal.js calOk): once booked in, the booking stands for the due card; later inspections still show */
+    var all = every.filter(function (x) { return !(x.job && !x.sched); });
     PHONE = String(o.phone || '').trim();
     var views = fleet ? [['month', 'Month'], ['list', 'List']] : [['year', 'Year'], ['month', 'Month'], ['list', 'List']];
     if (!views.some(function (v) { return v[0] === st.view; })) st.view = views[0][0];
@@ -156,13 +152,11 @@
       return '<button type="button" data-pcv="' + v[0] + '"' + (st.view === v[0] ? ' class="on" aria-selected="true"' : '') + '>' + v[1] + '</button>'; }).join('') + '</div>' +
       '<div class="pc-key"><span class="k pmi">Inspection due</span><span class="k overdue">Overdue</span><span class="k booked">Booked in</span><span class="k done">Done</span></div></div>';
     /* anything overdue is said at the top, whatever month is showing */
-    var late = all.filter(function (x) { return x.state === 'overdue'; });
-    var bookedFor = function (x) { return all.filter(function (y) { return y.vid === x.vid && y.state === 'booked' && y.date >= T; })[0]; };
+    var late = every.filter(function (x) { return x.state === 'overdue'; });   // the office's Overdue count: booked ones too
     var toBook = late.filter(function (x) { return x.book; }), nb = {};
     toBook.forEach(function (x) { nb[x.vid] = 1; }); nb = Object.keys(nb).length;
     if (late.length) head += '<div class="pc-late" role="alert"><b>' + (late.length === 1 ? 'Overdue: ' : late.length + ' overdue: ') + '</b>' + late.slice(0, 4).map(function (x) {
-      var bk = bookedFor(x);
-      return esc((fleet ? x.reg + ' ' : '') + x.short + ' was due ' + nice(x.date) + (bk ? ', booked in for ' + nice(bk.date) : '')); }).join('; ') + (late.length > 4 ? '; and ' + (late.length - 4) + ' more in the list' : '') +
+      return esc((fleet ? x.reg + ' ' : '') + x.short + ' was due ' + nice(x.date) + (x.job && ok(x.job.date) ? ', booked in for ' + nice(x.job.date) : x.job ? ', booked in' : '')); }).join('; ') + (late.length > 4 ? '; and ' + (late.length - 4) + ' more in the list' : '') +
       '.' + (nb ? '<button type="button" class="btn pc-bkall" data-pcbook="' + bookAttr(toBook) + '">' + (nb === 1 ? 'Book it in' : 'Book ' + (fleet ? 'these ' + nb + ' lorries' : 'them') + ' in') + '</button>' + ringLine('pc-ring') : '') + '</div>';
     if (st.view === 'year') return '<div class="pcview">' + head + yearHtml(st, o, all) + '</div>';
     if (st.view === 'list') {

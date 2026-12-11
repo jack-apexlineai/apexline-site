@@ -242,7 +242,7 @@
   function lvCalHtml() {
     if (!window.PortalCal) return empty('The calendar could not load.');
     var vs = LV.vid ? [WS.vehicle(LV.vid)] : myVehicles();
-    return PortalCal.page(LV.cal, { today: WS.day(0), fleet: !LV.vid, phone: (WS.state.settings || {}).phone || '', vehicles: vs, jobs: myJobs(), sheets: mySheets(), docs: [], history: [] });
+    return PortalCal.page(LV.cal, { today: WS.day(0), fleet: !LV.vid, phone: (WS.state.settings || {}).phone || '', compFrom: (WS.state.settings || {}).compFrom || '', vehicles: vs, jobs: myJobs(), sheets: mySheets(), docs: [], history: [] });
   }
   function lvDrawCal() { var b = $('pcbox'); if (!b) return; b.innerHTML = lvCalHtml(); lvWireCal(); }
   function lvWireCal() {

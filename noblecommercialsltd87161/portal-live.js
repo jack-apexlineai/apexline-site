@@ -217,7 +217,7 @@
   }
   function lvCalData() {
     var vs = LV.vid ? [veh(LV.vid)] : (D.vehicles || []);
-    return { today: today(), fleet: !LV.vid, phone: (D.workshop || {}).phone || '', vehicles: vs, jobs: D.jobs || [], sheets: RS.list || [], docs: RS.docs || [], history: HS.list || [],
+    return { today: today(), fleet: !LV.vid, phone: (D.workshop || {}).phone || '', compFrom: (D.workshop || {}).compFrom || '', vehicles: vs, jobs: D.jobs || [], sheets: RS.list || [], docs: RS.docs || [], history: HS.list || [],
       sheetsLoading: !RS.list, historyLoading: !HS.list };
   }
   function lvCalHtml() {
