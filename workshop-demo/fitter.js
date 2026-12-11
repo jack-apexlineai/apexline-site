@@ -2178,7 +2178,9 @@
   /* tyre size and DOT date per tyre, when the sheet has them switched on (Settings, the sheet, Tyre size and date boxes) */
   function tiVal(a, k, s, n) { return a[k] && Array.isArray(a[k][s]) && a[k][s][n] != null ? a[k][s][n] : ''; }
   function tyreAgeTxt(raw, at) { var t = WS.tyreDate(raw, at); return !t ? '' : t.age < 1 ? 'under a year old' : t.age + (t.age === 1 ? ' year' : ' years') + ' old'; }
-  function tyreRows(i, dis) {
+  /* 11 Dec (a technician asked): the tyre date on the drive axle tyres, so the DOT date row shows on every full sheet, every
+     axle; the size row still only when the sheet has Tyre size and date boxes on (Settings) or a size typed */
+  function tyreRows(i, dis, withSize) {
     var at = i.header && i.header.date;
     function box(ai, s, n, kind) {
       var d = dis || (i.axles[ai].na ? ' disabled' : ''), val = tiVal(i.axles[ai], kind, s, n), t = kind === 'tdate' ? WS.tyreDate(val, at) : '';
@@ -2190,8 +2192,8 @@
       if (a.t !== 'twin') return box(ai, s, 0, kind);
       return s === 'ns' ? box(ai, s, 0, kind) + '<span class="ax-sl">/</span>' + box(ai, s, 1, kind) : box(ai, s, 0, kind) + '<span class="ax-sl">/</span>' + box(ai, s, 1, kind);
     }
-    return '<h3 style="margin:14px 0 6px">Tyre size</h3><div class="ax-grid" id="axSize"><div class="ax-h"><span></span><span>Nearside</span><span>Offside</span></div>' +
-      i.axles.map(function (a, ai) { return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b></div><div class="ax-s">' + side(a, ai, 'ns', 'tsize') + '</div><div class="ax-s">' + side(a, ai, 'os', 'tsize') + '</div></div>'; }).join('') + '</div>' +
+    return (withSize ? '<h3 style="margin:14px 0 6px">Tyre size</h3><div class="ax-grid" id="axSize"><div class="ax-h"><span></span><span>Nearside</span><span>Offside</span></div>' +
+      i.axles.map(function (a, ai) { return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b></div><div class="ax-s">' + side(a, ai, 'ns', 'tsize') + '</div><div class="ax-s">' + side(a, ai, 'os', 'tsize') + '</div></div>'; }).join('') + '</div>' : '') +
       '<h3 style="margin:14px 0 6px">Tyre date (DOT code)</h3><div class="ax-grid" id="axDate"><div class="ax-h"><span></span><span>Nearside</span><span>Offside</span></div>' +
       i.axles.map(function (a, ai) { return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b></div><div class="ax-s">' + side(a, ai, 'ns', 'tdate') + '</div><div class="ax-s">' + side(a, ai, 'os', 'tdate') + '</div></div>'; }).join('') + '</div>' +
       '<div class="hint" style="margin-top:6px">The 4 figures at the end of the DOT code on the sidewall: week then year (2419 is week 24 of 2019). 10 years or older is red, 6 or older amber.</div>';
@@ -2228,7 +2230,7 @@
       i.axles.map(function (a, ai) {
         return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b>' + padUnitSel(ai) + '</div><div class="ax-s">' + pad(ai, 'pns', a.pns) + '</div><div class="ax-s">' + pad(ai, 'pos', a.pos) + '</div></div>';
       }).join('') + '</div>' +
-      psiRows(i, dis) + (WS.tyreInfoOn && WS.tyreInfoOn(i) ? tyreRows(i, dis) : '') +
+      psiRows(i, dis) + tyreRows(i, dis, !!(WS.tyreInfoOn && WS.tyreInfoOn(i))) +
       (locked ? '' : '<div class="inline" style="gap:8px;margin-top:10px"><button type="button" class="btn alt sm" id="axAdd">+ Add axle</button>' +
         (i.axles.length > 1 ? '<button type="button" class="btn alt sm" id="axDel">Remove last axle</button>' : '') + '</div>') +
       '<div class="hint" style="margin-top:8px">Tread under 1mm is red (below the legal minimum), under 3mm amber. Pads under 2mm red, under 3mm amber; in % (from a scanner) under 10% red, under 20% amber. Replaced a red one? Type the new depth over it; the report shows old to new.</div>' +
@@ -2357,6 +2359,7 @@
       if (s.id === 'other' && locked && !s.items.length) return '';
       return '<div class="isec' + (s.id === 'other' ? ' iother' : '') + '"><div class="sh" data-sec="' + s.id + '">' + esc(s.name) +
         '<span class="cnt">' + (sBad ? '<span class="chip bad">' + sBad + ' defect</span> ' : '') + sDone + '/' + s.items.length + '</span></div>' +
+        (open && !locked && sDone < s.items.length ? '<div class="tk-row" style="padding:10px 12px 2px"><button type="button" class="btn block tk-btn" data-tickall="' + si + '" style="font-size:17px;font-weight:800;min-height:52px">Tick all in ' + esc(s.name) + ' as S (' + (s.items.length - sDone) + ' left)</button></div>' : '') +
         (open ? s.items.map(function (it, ii) {
           return '<div class="iitem">' +
             '<div class="nm">' + esc(it.name) + (s.id === 'other' && !locked ? ' <button type="button" class="lnk" data-orm="' + si + '|' + ii + '">Remove</button>' : '') + '</div>' +
@@ -2423,7 +2426,9 @@
       '</div>' + (WS.leanSheet(i) ? '' : tachoHtml(i, v, locked)) + '</div>' +
 
       '<div class="card"><div class="inline"><h2>Checks</h2>' +
-      (!locked && done < total ? '<button type="button" class="btn alt sm right" id="sAllS">Mark the rest serviceable</button>' : '') + '</div>' +
+      (!locked && done < total ? '<button type="button" class="btn right tk-btn" id="sAllS" style="font-size:17px;font-weight:800;min-height:48px">Tick all as S (' + (total - done) + ' left)</button>' : '') + '</div>' +
+      (!locked && i.tickUndo && (i.tickUndo.keys || []).length ? '<div class="flagbox" id="tkUndoBox" style="margin:10px 0 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span><b>Tick all</b> by ' + esc(i.tickUndo.by) + ', ' + esc(WS.whenUK(i.tickUndo.at)) + ': ' + i.tickUndo.keys.length + ' item' + (i.tickUndo.keys.length === 1 ? '' : 's') + ' marked S.</span>' +
+        '<button type="button" class="btn alt" id="tkUndo" style="font-weight:800">Undo tick all</button></div>' : '') +
       '<div class="hint" style="margin:6px 0 12px">Serviceable, Defect or N/A on every item. Tap a section to open it.</div>' +
       secs +
       (defects ? '<div class="inline" style="margin-top:10px"><span class="pill bad">' + defects + ' defect' + (defects > 1 ? 's' : '') + ' raised</span></div>' : '') +
@@ -2524,16 +2529,35 @@
     };
 
 
-    if ($('sAllS')) $('sAllS').onclick = function () {
-      var n = 0;
-      var skipped = [];
-      i.sections.forEach(function (s) { s.items.forEach(function (it) {
+    /* Tick all (11 Dec, a technician asked: one tap for every box). Every item still blank in the sheet, or in
+       one section, becomes S; an item already marked Defect, Advisory or N/A is never touched, and one the readings say otherwise
+       is left for him. The last tick all is kept on the sheet (who, when, which items) so Undo puts those items back to blank,
+       on any iPad, until the sheet is signed. */
+    var tkKey = function (s, it) { return s.id + '|' + it.name; };
+    var tickAll = function (secs, label) {
+      var n = 0, skipped = [], keys = [];
+      secs.forEach(function (s) { s.items.forEach(function (it) {
         if (it.state) return;
         var why = conflict(i, it, 'S'); if (why) { skipped.push(it.name); return; }
-        it.state = 'S'; n++;
+        it.state = 'S'; n++; keys.push(tkKey(s, it));
       }); });
-      save(n + ' item' + (n === 1 ? '' : 's') + ' marked serviceable');
-      WS.toast(n + ' item' + (n === 1 ? '' : 's') + ' marked serviceable.' + (skipped.length ? ' Left for you: ' + skipped.join(', ') + ' (the readings say otherwise, or it is not recorded yet).' : ' Change any that are not.'), skipped.length ? 'bad' : 'ok');
+      if (!n) { WS.toast(skipped.length ? 'Nothing ticked. Left for you: ' + skipped.join(', ') + ' (the readings say otherwise, or it is not recorded yet).' : 'Nothing left to tick.', 'bad'); return; }
+      i.tickUndo = { by: me.name, at: WS.nowStamp(), what: label, keys: keys };
+      save('Tick all by ' + me.name + (label ? ' (' + label + ')' : '') + ': ' + n + ' item' + (n === 1 ? '' : 's') + ' marked serviceable');
+      WS.toast(n + ' item' + (n === 1 ? '' : 's') + ' marked S.' + (skipped.length ? ' Left for you: ' + skipped.join(', ') + ' (the readings say otherwise, or it is not recorded yet).' : ' Change any that are not, or Undo.'), skipped.length ? 'bad' : 'ok');
+      render();
+    };
+    if ($('sAllS')) $('sAllS').onclick = function () { tickAll(i.sections, 'whole sheet'); };
+    document.querySelectorAll('[data-tickall]').forEach(function (b) {
+      b.onclick = function () { var s = i.sections[+b.dataset.tickall]; if (s) tickAll([s], s.name); };
+    });
+    if ($('tkUndo')) $('tkUndo').onclick = function () {
+      var u = i.tickUndo; if (!u) return;
+      var n = 0;
+      i.sections.forEach(function (s) { s.items.forEach(function (it) { if (it.state === 'S' && (u.keys || []).indexOf(tkKey(s, it)) >= 0) { it.state = ''; n++; } }); });
+      delete i.tickUndo;
+      save('Undo tick all by ' + me.name + ': ' + n + ' item' + (n === 1 ? '' : 's') + ' back to blank');
+      WS.toast(n + ' item' + (n === 1 ? '' : 's') + ' back to blank.', 'ok');
       render();
     };
     if ($('oAdd')) {
@@ -2575,6 +2599,7 @@
         it.state = p[2];
         if (p[2] !== 'D') { if (p[2] !== 'A') { it.note = ''; it.photo = ''; delete it.photos; delete it.videos; } it.rectBy = ''; it.rectAt = ''; delete it.more; }   // an Advisory keeps its note and photo
         // a defect starts NOT rectified: the fitter says who fixed it and when (Rectified now, or type it)
+        if (i.tickUndo && i.tickUndo.keys) { var sk = i.sections[+p[0]].id + '|' + it.name; i.tickUndo.keys = i.tickUndo.keys.filter(function (k) { return k !== sk; }); if (!i.tickUndo.keys.length) delete i.tickUndo; }
         WS.audit(j, me.name, it.name + ' marked ' + (p[2] === 'S' ? 'serviceable' : p[2] === 'D' ? 'a defect' : 'not applicable'));
         syncSheetJob(j);
         WS.save();
