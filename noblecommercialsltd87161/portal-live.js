@@ -455,6 +455,21 @@
     DUE.forEach(function (k) { if (v[k[0]] && (k[0] === 'nextPmi' || k[0] === 'annualTest') && (!best || v[k[0]] < best.d)) best = { d: v[k[0]], t: k[0] === 'annualTest' ? 'MOT prep' : 'PMI' }; });
     return best ? best.t : 'PMI';
   }
+  /* 11 Dec, the workshop office: "this used to give an estimate when booking a lorry in". It is what the office's own Book in
+     shows: How long should it take, the workshop's standard time for the job (Settings, the same figures the office uses), as
+     the office writes it ("1h 30m"). Time only: the office shows no price when it books in. */
+  function dur(hours) { var m = Math.max(0, Math.round((+hours || 0) * 60)), h = Math.floor(m / 60), r = m % 60; return !h ? r + 'm' : r ? h + 'h ' + r + 'm' : h + 'h'; }
+  function typeLabel(t) { var x = (D.types || []).filter(function (y) { return y.type === t; })[0]; return x ? x.label : t; }
+  function estHtml(ids) {
+    if (!ids.length) return '';
+    var tot = ids.reduce(function (s, id) { return s + typeHours(bk.sel[id]); }, 0);
+    return '<div class="pest" id="bkEst"><div class="pest-h">How long it should take</div>' + ids.map(function (id) {
+        var v = veh(id);
+        return '<div class="pest-r"><span class="reg">' + esc(v.reg || v.fleetNo || '') + '</span><span class="m">' + esc(typeLabel(bk.sel[id])) + '</span><b>' + esc(dur(typeHours(bk.sel[id]))) + '</b></div>';
+      }).join('') +
+      (ids.length > 1 ? '<div class="pest-r pest-t"><span class="m">Total</span><b>' + esc(dur(tot)) + '</b></div>' : '') +
+      '<div class="muted sm">An estimate, from the workshop\'s standard time for the job. Any defects found are on top.</div></div>';
+  }
   function bookHtml() {
     var ids = Object.keys(bk.sel), need = ids.reduce(function (s, id) { return s + typeHours(bk.sel[id]); }, 0);
     if (bk.date) { var dd = (D.days || []).filter(function (x) { return x.date === bk.date; })[0]; if (!dd || dd.closed || dd.free < need) bk.date = ''; }
@@ -468,6 +483,7 @@
       '<div class="card"><div class="ch"><h2>2. Pick a day</h2></div><div class="hint" style="margin-bottom:10px">' + (ids.length ? 'Tomorrow up to 8 weeks ahead. A day marked Full or Closed cannot be picked: pick another day.' : 'Pick lorries first.') + '</div>' + calHtml(bk.date, need, 'bd') + '</div>' +
       '<div class="card"><div class="ch"><h2>3. Drop off time</h2></div><div class="seg">' + TIMES.map(function (t) { return '<button data-btm="' + t + '"' + (bk.time === t ? ' class="on"' : '') + '>' + t + '</button>'; }).join('') + '</div>' +
       '<label class="f" style="margin-top:12px"><span class="lb">Anything the workshop should know (optional)</span><textarea class="in" id="bn" rows="2">' + esc(bk.note) + '</textarea></label>' +
+      estHtml(ids) +
       '<button class="btn pbig" id="bgo"' + (ids.length && bk.date ? '' : ' disabled') + '>Request ' + (ids.length ? ids.length + ' lorr' + (ids.length === 1 ? 'y' : 'ies') + (bk.date ? ' for ' + esc(dayLabel(bk.date)) : '') : 'the booking') + '</button>' +
       '<div class="hint" style="margin-top:8px">The workshop confirms every booking. You will hear back from them.' + ((D.workshop || {}).phone ? ' Or ring the workshop on ' + esc(D.workshop.phone) + '.' : '') + '</div></div>';
   }

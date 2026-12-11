@@ -341,6 +341,17 @@
     }).join('') + '</div>';
   }
 
+  /* How long it should take, as the office's Book in fills it in (standard time for the job), per vehicle and in total */
+  function bookEstHtml() {
+    var ids = Object.keys(bk.sel); if (!ids.length) return '';
+    var lab = function (t) { var x = BK_TYPES.filter(function (y) { return y[0] === t; })[0]; return x ? x[1] : t; };
+    return '<div class="pest" id="bkEst"><div class="pest-h">How long it should take</div>' + ids.map(function (id) {
+        var v = WS.vehicle(id) || {};
+        return '<div class="pest-r"><span class="reg">' + esc(v.reg || '') + '</span><span class="m">' + esc(lab(bk.sel[id])) + '</span><b>' + esc(WS.dur(WS.stdTime(bk.sel[id]))) + '</b></div>';
+      }).join('') +
+      (ids.length > 1 ? '<div class="pest-r pest-t"><span class="m">Total</span><b>' + esc(WS.dur(need())) + '</b></div>' : '') +
+      '<div class="muted sm">An estimate, from the workshop\'s standard time for the job. Any defects found are on top.</div></div>';
+  }
   function bookHtml() {
     var T = WS.day(0), vs = myVehicles().slice().sort(function (a, b) {
       var da = dueOf(a, 60)[0], db = dueOf(b, 60)[0];
@@ -377,6 +388,7 @@
       '<div class="bk-sum">' + (picked && bk.date
         ? '<div class="hint" style="margin-bottom:10px" id="bkSum">' + picked + ' vehicle' + (picked === 1 ? '' : 's') + ' on ' + esc(WS.dayLabel(bk.date)) + ', drop off ' + bk.time + '.</div>'
         : '<div class="hint" style="margin-bottom:10px" id="bkSum">Pick at least one vehicle and a day.</div>') +
+      bookEstHtml() +
       '<button class="btn block lg" id="bkGo"' + (picked && bk.date ? '' : ' disabled') + '>Confirm booking</button></div></div></div></div>';
     return html;
   }
