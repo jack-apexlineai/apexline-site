@@ -52,7 +52,7 @@
 /* live.js is fetched here, not with a plain tag, so a dropped request is tried again (4 more tries) and never leaves a blank page (5 Dec);
    the database library too when its tag did not load (8 Dec) */
 (function () {
-  var SRC = 'live.js?v=37', WAITS = [400, 1000, 2000, 4000], KEY = 'noble:autoRetry', tries = 0;
+  var SRC = 'live.js?v=38', WAITS = [400, 1000, 2000, 4000], KEY = 'noble:autoRetry', tries = 0;
   function start() { NB.start('office', ['forms.js?v=22', 'ui.js?v=34', 'personalise.js?v=5', 'team.js?v=9', 'apx-import.js?v=1', 'import.js?v=7',
   'startup.js?v=15', 'live-office.js?v=37', 'paylock.js?v=3', 'wheel.js?v=9', 'office.js?v=52', 'office2.js?v=38', 'motsteps.js?v=5', 'jobhelpers.js?v=2', 'addwork.js?v=2', 'mendtimes.js?v=18', 'signinlink.js?v=1', 'defects.js?v=4', 'fitterpay.js?v=24', 'efficiency.js?v=5', 'xero-owed.js?v=1', 'xero-bills.js?v=1',
   'money.js?v=12', 'overheads.js?v=2', 'business.js?v=12', 'cashflow.js?v=5', 'booking.js?v=10', 'reglookup.js?v=6', 'vcal.js?v=24', 'schedule.js?v=7', 'vcaldrag.js?v=7', 'customers.js?v=11', 'tfhistory.js?v=2',

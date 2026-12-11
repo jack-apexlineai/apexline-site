@@ -1017,7 +1017,16 @@
   /* '' all well, 'save' a save failed on this device, 'send' changes are held while the database answers */
   /* the 3 minutes only count while there is signal and the database answers: a device back from an hour with no signal is
      not "stuck" while its queue goes */
-  function upNow() { if (NB.online && navigator.onLine) { if (!H.upSince) H.upSince = Date.now(); } else H.upSince = 0; return H.upSince; }
+  /* time asleep is not time waiting (11 Dec, reports 139 and 140: a technician's iPhone said "1 changes waiting 12 minutes" and
+     "9 minutes while the database answers" the second it woke; the change reached the database 13 seconds and 1 second
+     later). A locked iPhone or an app put away is frozen by iOS, timers and all, so the minutes count only while the page is
+     awake and showing: woken, or back on screen, the 3 minutes start again and the queue gets its chance to send first. */
+  H.awakeAt = Date.now();
+  function awake() { var t = Date.now(); if (t - H.awakeAt > 45000 && H.upSince) H.upSince = t; H.awakeAt = t; }   // a gap in the 10 second tick: the page was frozen
+  setInterval(awake, 10000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { H.awakeAt = Date.now(); if (H.upSince) H.upSince = Date.now(); } });
+  window.addEventListener('pageshow', function () { H.awakeAt = Date.now(); if (H.upSince) H.upSince = Date.now(); });
+  function upNow() { awake(); if (NB.online && navigator.onLine && !document.hidden) { if (!H.upSince) H.upSince = Date.now(); } else H.upSince = 0; return H.upSince; }
   NB.stuck = function () {
     if (H.failAt) return 'save';
     var o = NB.oldestWait(), up = upNow();
