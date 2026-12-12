@@ -801,7 +801,7 @@
     nudge: function (el) { var l = CS.lead(el.dataset.id); l.nudged = true; CS.commit(); toast(h(CS.bde()) + ' gets a nudge on his phone about ' + l.company, 'bell'); },
     menu: function () { var s = $('#side'); s.classList.add('open'); var sc = document.createElement('div'); sc.className = 'scrim'; sc.id = 'sideScrim'; sc.style.zIndex = 25; sc.setAttribute('data-act', 'closeSide'); document.body.appendChild(sc); },
     closeSide: function () { closeSide(); },
-    srch: function (el) { var k = el.dataset.k, id = el.dataset.id; $('#sres').hidden = true; $('#q').value = ''; if (k === 'job') openJob(id); else if (k === 'sup') openSup(id); else if (k === 'quote') openQuote(id); else if (k === 'cust') openCust(id); else if (k === 'lead') openLead(id); }
+    srch: function (el) { var k = el.dataset.k, id = el.dataset.id; $('#sres').hidden = true; $('#q').value = ''; if (k === 'job') openJob(id); else if (k === 'sup') openSup(id); else if (k === 'quote') openQuote(id); else if (k === 'cust') openCust(id); else if (k === 'lead') openLead(id); else if (k === 'ord' && window.ECOUI.A.ordOpen) window.ECOUI.A.ordOpen({ dataset: { id: id } }); }
   };
   function openCust(id) { return X.openCust(id); }
   document.addEventListener('click', function (e) {
@@ -840,6 +840,17 @@
     S.jobs.forEach(function (j) { var c = CS.cust(j.cust), s = CS.jobSite(j); if ((j.id + ' ' + c.name + ' ' + s.pc + ' ' + s.name).toLowerCase().indexOf(q) >= 0) r.push(['job', j.id, j.id + ', ' + CS.jobDesc(j), c.name + ' · ' + s.pc, 'truck']); });
     S.quotes.forEach(function (x) { if ((x.id + ' ' + x.desc).toLowerCase().indexOf(q) >= 0) r.push(['quote', x.id, x.id, x.desc, 'file-text']); });
     S.leads.forEach(function (l) { if ((l.company + ' ' + l.contact).toLowerCase().indexOf(q) >= 0) r.push(['lead', l.id, l.company, 'Lead · ' + l.contact, 'user-plus']); });
+    /* Ben, 8 Dec: find an order by anything on it. Our invoice number, the partner's invoice number, the weighbridge ticket */
+    if (q.length >= 3) {
+      var V3 = window.ECOV3, seen = {};
+      var ord = function (id) { return CS.job(id) ? 'job' : V3 && V3.find && V3.find(id) ? 'ord' : null; };
+      var add = function (id, t, s) { var k = ord(id); if (k && !seen[id + t]) { seen[id + t] = 1; r.push([k, id, t, s, 'receipt']); } };
+      var ALL = V3 && V3.all ? V3.all() : S.jobs;
+      S.invoices.forEach(function (v) { if (v.id.toLowerCase().indexOf(q) < 0) return; var c = CS.cust(v.cust) || {}, sub = 'Invoice · ' + (c.name || '') + ' · ' + CS.money(v.amount) + ' + VAT'; if ((v.jobs || []).length) v.jobs.slice(0, 3).forEach(function (j0) { add(j0, v.id + ', ' + j0, sub); }); else if (c.id) r.push(['cust', c.id, v.id + ', ' + c.name, sub, 'receipt']); });
+      if (/^inv/.test(q)) ALL.forEach(function (o) { if (o.inv && String(o.inv).toLowerCase().indexOf(q) >= 0) add(o.id, o.inv + ', ' + o.id, 'Invoice · ' + ((CS.cust(o.cust) || {}).name || '')); });
+      ((S.supin && S.supin.mails) || []).forEach(function (m) { if (m.kind === 'inv' && String(m.inv.ref).toLowerCase().indexOf(q) >= 0) m.inv.lines.forEach(function (l) { add(l.po, l.po + ', on ' + m.inv.ref, 'Partner invoice · ' + ((CS.sup(m.from) || {}).name || '')); }); });
+      if (/^t?\d{4,}$/.test(q)) ALL.forEach(function (o) { var tk = CS.tkNo(o.id); if (tk.toLowerCase().indexOf(q) >= 0 || tk.slice(1).indexOf(q) >= 0) add(o.id, 'Ticket ' + tk + ', ' + o.id, 'Weighbridge ticket · ' + ((CS.sup(o.sup) || {}).name || '') + ' · ' + ((CS.cust(o.cust) || {}).name || '')); });
+    }
     box.innerHTML = r.slice(0, 9).map(function (x) { return '<button data-act="srch" data-k="' + x[0] + '" data-id="' + x[1] + '">' + ic(x[4]) + '<span><b>' + h(x[2]) + '</b><small>' + h(x[3]) + '</small></span></button>'; }).join('') || '<div class="empty" style="padding:12px">Nothing found</div>';
     box.hidden = false;
   }

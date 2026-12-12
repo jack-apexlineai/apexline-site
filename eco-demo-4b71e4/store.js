@@ -930,6 +930,7 @@
     CS.feed(su.name + ' rates updated from ' + CS.fmtDay(rc.fromDay) + (reprice ? ', open quotes repriced' : ''), 'warehouse'); CS.saved(10);
   };
   /* Tonnes: the weighbridge figure when the supplier sent one, otherwise a typical weight for the container. */
+  CS.tkNo = function (id) { var n = 0; String(id).split('').forEach(function (ch) { n = (n * 31 + ch.charCodeAt(0)) % 89999; }); return 'T' + (10000 + n); };
   CS.tonnes = function (j) {
     if (j.t) return j.t;
     if (j.svc === 'skip') return Math.round((j.size || 8) * 0.27 * 10) / 10 * (j.qty || 1);

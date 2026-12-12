@@ -331,3 +331,11 @@ button.cp-oact:hover{border-color:var(--brand)}
 }
 .cp-lmore{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
 .cp-tk2{border-top:2px dashed var(--line2,#ccc);margin:18px 0 16px}
+/* mixed loads split by material (Ben, 8 Dec) */
+.cp-split{display:grid;grid-template-columns:minmax(150px,240px) minmax(0,1fr) 64px;gap:12px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.cp-split:first-child{border-top:0}
+.cp-split .n b{display:block;font-size:14px}.cp-split .n small{color:var(--muted);font-size:12px}
+.cp-split .tr{height:12px;border-radius:6px;background:var(--sunk);overflow:hidden}.cp-split .tr i{display:block;height:100%;border-radius:6px;background:var(--ok)}
+.cp-split.lf .tr i{background:var(--muted)}
+.cp-split .v{text-align:right;font-weight:800;font-size:14px}
+@media (max-width:600px){.cp-split{grid-template-columns:minmax(0,1fr) 56px}.cp-split .tr{grid-column:1 / -1;order:3}}

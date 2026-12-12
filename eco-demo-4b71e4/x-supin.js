@@ -67,7 +67,7 @@
 
     /* ---------- the inbox ---------- */
     var QUEUE = [
-      function () { return { from: 's11', kind: 'price', subj: 'New price list', file: 'Dockrell-Skips-prices-Dec-2026.pdf', ft: 'PDF', body: 'Hi, our new prices attached, in from today. Any questions give me a ring. Thanks, Carl', pl: priceList('s11', { 'L:8': 10, 'L:12': 15, 'CH:6': -5, 'WA:16': 10 }, [4, 6, 8, 10, 12, 14, 16]) }; },
+      function () { return { from: 's11', kind: 'price', subj: 'New price list', file: 'Dockrell-Skips-prices-Dec-2026.pdf', ft: 'PDF', body: 'Hi, our new prices attached, in from today. Any questions give me a ring. Thanks, Carl', pl: priceList('s11', { 'L:8': 10, 'L:12': 30, 'CH:6': -5, 'WA:16': 10 }, [4, 6, 8, 10, 12, 14, 16]) }; },
       function () { return { from: 's9', kind: 'inv', subj: 'Invoice TB-8841', file: 'Tamebridge-TB-8841.pdf', ft: 'PDF', body: 'Please find our invoice attached for last week. Regards, Accounts', inv: invoice('s9', 'TB-8841', -12, -6, 5, {}) }; },
       function () { return { from: 's10', kind: 'inv', subj: 'Invoice EC-30217', file: 'Edgecroft-EC-30217.csv', ft: 'CSV', body: 'Invoice attached as usual. Cheers, Shaun', inv: invoice('s10', 'EC-30217', -13, -6, 4, { 1: { t: 0.8 } }) }; }
     ];
@@ -95,15 +95,28 @@
       return s;
     }
     var cleaned = false;
+    function RU() { var s = SI(); if (!s.rules) { s.rules = { xero: true, price: true, pct: 5 }; CS.save(); } return s.rules; }
+    function pctOf(r) { return Math.abs(r.nw - r.old) / r.old * 100; }
+    /* a price list or invoice sent from the partner portal, or a photo of one that came in the post */
+    function fromPartner(supId, kind, name, q, dl) {
+      var su = CS.sup(supId), S0 = SI(), n = S0.mails.length + 1, T = (su.name.match(/\b[A-Z]/g) || ['X', 'X']).slice(0, 2).join('');
+      if (kind === 'price') {
+        var A0 = su.areas.slice(0, 4), ch = {}, D = dl || [10, 5, -5, 20];
+        A0.forEach(function (a, i) { ch[a + ':' + [8, 6, 12, 8][i]] = D[i]; });
+        return { from: supId, kind: 'price', subj: 'New price list', file: name || su.name.replace(/[^A-Za-z]+/g, '-') + '-prices.pdf', ft: 'PDF', body: 'New prices attached, in from today. ' + su.contact, pl: priceList(supId, ch, [4, 6, 8, 10, 12, 14, 16]) };
+      }
+      var ref = T + '-' + (40210 + n);
+      return { from: supId, kind: 'inv', subj: 'Invoice ' + ref, file: name || ref + '.pdf', ft: 'PDF', body: 'Invoice attached. ' + su.contact, inv: invoice(supId, ref, -12, 0, 4, q || {}) };
+    }
     function mail(id) { return SI().mails.filter(function (m) { return m.id === id; })[0]; }
     function status(m) {
       if (m.reading) return '<span class="tag si-rd">' + ic('sparkles') + 'Reading it</span>';
       if (m.kind === 'price') {
-        if (m.st === 'done') return m.pl.rows.some(function (r) { return r.ok; }) ? '<span class="tag ok">' + ic('check') + 'Prices updated</span>' : '<span class="tag">' + ic('check') + 'Kept the old prices</span>';
+        if (m.st === 'done') return m.pl.rows.some(function (r) { return r.ok; }) ? '<span class="tag ok">' + ic('check') + (m.by === 'Autopilot' ? 'Prices filed by themselves' : 'Prices updated') + '</span>' : '<span class="tag">' + ic('check') + 'Kept the old prices</span>';
         var n = m.pl.rows.filter(function (r) { return r.ok == null; }).length;
         return '<span class="tag si-act">' + n + ' price' + (n === 1 ? '' : 's') + ' changed, check them</span>';
       }
-      if (m.st === 'xero') return '<span class="tag ok">' + ic('check') + 'In Xero</span>';
+      if (m.st === 'xero') return '<span class="tag ok">' + ic('check') + (m.by === 'Autopilot' ? 'In Xero, by itself' : 'In Xero') + '</span>';
       if (m.st === 'queried') return '<span class="tag amber">' + ic('send') + 'Queried with them</span>';
       var f = invFlags(m.inv);
       return f ? '<span class="tag bad">' + ic('alert') + f + ' to look at</span>' : '<span class="tag ok si-clean">' + ic('circle-check') + 'Matched, ready for Xero</span>';
@@ -120,11 +133,18 @@
       { k: 'autobill', g: 'Money', n: 'Invoices and statements', ic: 'receipt', sub: 'Invoices raise themselves when a job is done, statements go out on the 1st' });
     window.ECONAV.arrange();
 
+    function rulesBar() {
+      var R = RU();
+      function sw(k, on, b, s) { return '<button class="si-rule' + (on ? ' on' : '') + '" data-act="siRule" data-k="' + k + '" aria-pressed="' + on + '"><span class="rl-tg"></span><span><b>' + b + '</b><small>' + s + '</small></span></button>'; }
+      return '<section class="si-rules"><span class="si-rh">' + ic('sparkles') + '<b>With nobody touching it</b></span>' +
+        sw('xero', R.xero, 'Clean invoices go to Xero by themselves', 'Only invoices with a line to look at wait for you') +
+        sw('price', R.price, 'Small price changes go in by themselves', 'Within <span class="seg si-pct">' + [3, 5, 10].map(function (v) { return '<span role="button" tabindex="0" data-act="siRule" data-k="pct" data-v="' + v + '" class="' + (R.pct === v ? 'on' : '') + '">' + v + '%</span>'; }).join('') + '</span>, bigger ones wait for you') + '</section>';
+    }
     function hero() {
       var w = waiting(), S0 = SI(), cl = S0.mails.filter(function (m) { return m.kind === 'inv' && m.st === 'new' && !m.reading && !invFlags(m.inv); }).length;
       return '<section class="si-hero"><div class="si-hl"><small>' + ic('mail') + 'One address for every partner</small><b class="si-addr">' + ADDR + '</b><span>Price lists and invoices land here. Each one is read the moment it arrives: prices by postcode and skip size, invoices line by line against the orders.</span></div>' +
         '<div class="si-hk"><div><b>' + w.length + '</b><span>waiting for you</span></div><div><b>' + cl + '</b><span>clean invoice' + (cl === 1 ? '' : 's') + ', one tap to Xero</span></div><div><b>' + S0.mails.filter(function (m) { return m.st === 'xero' || m.st === 'done'; }).length + '</b><span>done this week</span></div></div>' +
-        '<div class="si-drop" id="siDrop"><button class="btn pri si-recv" data-act="siRecv">' + ic('mail') + 'Receive an email</button><small>or drop a price list or invoice here (PDF, CSV or Excel)</small></div></section>';
+        '<div class="si-drop" id="siDrop"><button class="btn pri si-recv" data-act="siRecv">' + ic('mail') + 'Receive an email</button><button class="btn si-post" data-act="siPost">' + ic('eye') + 'Photo of a posted invoice</button><small>or drop a price list or invoice here (PDF, CSV, Excel or a photo)</small></div></section>' + rulesBar();
     }
     UI.V.supin = function () {
       var tab = ui.siTab || 'in', S0 = SI();
@@ -150,24 +170,43 @@
     A.siTab = function (el) { ui.siTab = el.dataset.v; UI.render(); };
 
     /* a new email lands: it shows as being read, then what was found */
-    function receive(name) {
-      var S0 = SI(), mk = QUEUE[S0.q % QUEUE.length], m = mk(); S0.q++;
-      if (S0.q > QUEUE.length) { m = QUEUE[1 + (S0.q % 2)](); m.inv.ref = m.inv.ref.replace(/\d+$/, function (d) { return String(+d + S0.q); }); m.subj = 'Invoice ' + m.inv.ref; m.file = m.file.replace(/[A-Z]{2}-\d+/, m.inv.ref); }
-      if (name) { m.file = name; m.ft = /\.csv$/i.test(name) ? 'CSV' : /\.xlsx?$/i.test(name) ? 'Excel' : 'PDF'; }
+    function receive(name, o) {
+      o = o || {};
+      var S0 = SI(), m;
+      if (o.mail) m = o.mail; else { m = QUEUE[S0.q % QUEUE.length](); S0.q++; }
+      if (!o.mail && S0.q > QUEUE.length) { m = QUEUE[1 + (S0.q % 2)](); m.inv.ref = m.inv.ref.replace(/\d+$/, function (d) { return String(+d + S0.q); }); m.subj = 'Invoice ' + m.inv.ref; m.file = m.file.replace(/[A-Z]{2}-\d+/, m.inv.ref); }
+      if (name) { m.file = name; m.ft = /\.csv$/i.test(name) ? 'CSV' : /\.xlsx?$/i.test(name) ? 'Excel' : /\.(jpe?g|png|heic)$/i.test(name) ? 'photo' : 'PDF'; }
+      if (o.via) m.via = o.via;
       m.id = 'm' + Date.now().toString(36); m.day = 0; m.at = hm(); m.st = 'new'; m.reading = true;
       if (m.kind === 'inv') m.inv.lines.forEach(function (l) { S0.mails.some(function (o) { var hit = o.kind === 'inv' && o.from === m.from && o.inv.lines.some(function (x) { return x.po === l.po; }); if (hit) l.dup = o.inv.ref; return hit; }); if (l.dup) l.billed = l.agreed; });
       S0.mails.unshift(m); CS.save(); ui.siTab = 'in';
-      if (UI.ui.view !== 'supin') A.go({ dataset: { v: 'supin' } }); else UI.render();
-      toast('New email to ' + ADDR + ' from ' + h(CS.sup(m.from).name) + '. Reading the ' + m.ft + '.', 'mail');
+      if (o.quiet) UI.render(); else if (UI.ui.view !== 'supin') A.go({ dataset: { v: 'supin' } }); else UI.render();
+      if (!o.quiet) toast((m.via === 'portal' ? 'Uploaded on the partner portal by ' : m.via === 'post' ? 'Photo of a posted letter from ' : 'New email to ' + ADDR + ' from ') + h(CS.sup(m.from).name) + '. Reading the ' + m.ft + '.', m.via === 'post' ? 'eye' : 'mail');
       var mid = m.id;
       setTimeout(function () {
-        m = mail(mid) || m; m.reading = false; CS.save(); UI.render();
-        var su = CS.sup(m.from).name;
-        if (m.kind === 'price') toast('<b>' + h(su) + '\'s price list read.</b> ' + m.pl.rows.length + ' prices changed, ' + m.pl.same + ' the same. Check them and accept.', 'sparkles');
-        else { var f = invFlags(m.inv); toast('<b>' + h(su) + ' ' + h(m.inv.ref) + ' matched to ' + m.inv.lines.length + ' orders.</b> ' + (f ? f + ' line' + (f === 1 ? '' : 's') + ' to look at.' : 'All clean, ready for Xero.'), f ? 'alert' : 'circle-check'); }
-      }, 2600);
+        m = mail(mid) || m; m.reading = false;
+        var su = CS.sup(m.from).name, R = RU(), msg;
+        if (m.kind === 'price') {
+          var auto = 0, wait = 0;
+          if (R.price) m.pl.rows.forEach(function (r) { if (r.ok == null && pctOf(r) <= R.pct) { r.ok = true; r.auto = true; auto++; } });
+          wait = m.pl.rows.filter(function (r) { return r.ok == null; }).length;
+          if (auto && !wait) { applyPrices(m, 'Autopilot'); msg = '<b>' + h(su) + '\'s price list read and filed.</b> ' + auto + ' new price' + (auto === 1 ? '' : 's') + ' in the postcode prices by themselves, all within ' + R.pct + '%.'; }
+          else if (auto) { CS.save(); msg = '<b>' + h(su) + '\'s price list read.</b> ' + auto + ' change' + (auto === 1 ? '' : 's') + ' within ' + R.pct + '% went in by themselves. ' + wait + ' bigger one' + (wait === 1 ? ' waits' : 's wait') + ' for you.'; }
+          else { CS.save(); msg = '<b>' + h(su) + '\'s price list read.</b> ' + m.pl.rows.length + ' prices changed, ' + m.pl.same + ' the same. Check them and accept.'; }
+          toast(msg, 'sparkles');
+        } else {
+          var f = invFlags(m.inv);
+          if (!f && R.xero) { var t = toXero(m, 'Autopilot'); CS.commit(); msg = '<b>' + h(su) + ' ' + h(m.inv.ref) + ' matched to ' + m.inv.lines.length + ' orders and sent to Xero by itself</b>, ' + money(t.net + t.vat, true) + '. Tickets and transfer notes filed to the customers\' portals.'; }
+          else { CS.save(); msg = '<b>' + h(su) + ' ' + h(m.inv.ref) + ' matched to ' + m.inv.lines.length + ' orders.</b> ' + (f ? f + ' line' + (f === 1 ? '' : 's') + ' to look at.' : 'All clean, ready for Xero.'); }
+          toast(msg, f ? 'alert' : 'circle-check');
+        }
+        UI.render(); if (o.done) try { o.done(m); } catch (e) {}
+      }, o.fast ? 1600 : 2600);
+      return m;
     }
     A.siRecv = function () { receive(null); };
+    A.siPost = function () { var L = QUEUE.length; receive('Photo of posted invoice.jpg', { mail: QUEUE[1 + (SI().q++ % 2)](), via: 'post' }); };
+    A.siRule = function (el) { var R = RU(), k = el.dataset.k; if (k === 'pct') R.pct = +el.dataset.v; else R[k] = !R[k]; CS.save(); UI.render(); toast(k === 'xero' ? (R.xero ? 'Clean invoices go to Xero by themselves.' : 'Clean invoices wait for one tap.') : k === 'price' ? (R.price ? 'Price changes within ' + R.pct + '% go in by themselves.' : 'Every price change waits for you.') : 'Changes within ' + R.pct + '% go in by themselves.', 'settings'); };
     document.addEventListener('dragover', function (e) { var d = e.target && e.target.closest && e.target.closest('#siDrop'); if (d || UI.ui.view === 'supin') e.preventDefault(); if (d) d.classList.add('on'); });
     document.addEventListener('dragleave', function (e) { var d = e.target && e.target.closest && e.target.closest('#siDrop'); if (d) d.classList.remove('on'); });
     document.addEventListener('drop', function (e) { var d = e.target && e.target.closest && e.target.closest('#siDrop'); if (!d && UI.ui.view !== 'supin') return; e.preventDefault(); if (d) d.classList.remove('on'); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; receive(f ? f.name : null); });
@@ -180,15 +219,22 @@
       var body = head(m) + '<div class="si-sum"><b>' + (P.rows.length + P.same) + ' prices read</b> for ' + h(su.areas.join(', ')) + ' by skip size. <b class="si-up">' + P.rows.length + ' changed</b>, ' + P.same + ' the same. New prices ' + (P.eff === 'today' ? 'in from today' : 'from ' + h(P.eff)) + '.</div>' +
         '<div class="tw"><table class="t si-pt"><thead><tr><th>Postcode area</th><th>Skip</th><th class="r">Now</th><th class="r">New</th><th class="r">Change</th><th></th></tr></thead><tbody>' +
         P.rows.map(function (r, i) { var d = r.nw - r.old; return '<tr class="' + (r.ok === true ? 'si-ok' : r.ok === false ? 'si-no' : '') + '"><td><b>' + h(r.area) + '</b></td><td>' + r.size + ' yard</td><td class="r num">' + money(r.old) + '</td><td class="r num"><b>' + money(r.nw) + '</b></td><td class="r"><span class="si-d ' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '+' : '') + money(d) + '</span></td><td class="r">' +
-          (done || r.ok != null ? '<span class="tag ' + (r.ok === false ? '' : 'ok') + '">' + (r.ok === false ? 'Kept old price' : 'Accepted') + '</span>' : '<button class="btn sm" data-act="siPrRow" data-id="' + m.id + '" data-i="' + i + '" data-v="0">Keep old</button><button class="btn sm pri" data-act="siPrRow" data-id="' + m.id + '" data-i="' + i + '" data-v="1">' + ic('check') + 'Accept</button>') + '</td></tr>'; }).join('') +
-        '</tbody></table></div>' + (done ? '<div class="note nk-ok">' + ic('circle-check') + '<span><b>Prices updated' + (m.by ? ' by ' + h(m.by) : '') + (m.doneAt ? ', ' + h(m.doneAt) : '') + '.</b> Every new quote and order with ' + h(su.name) + ' uses them.</span></div>' : '');
+          (done || r.ok != null ? '<span class="tag ' + (r.ok === false ? '' : 'ok') + '">' + (r.ok === false ? 'Kept old price' : r.auto ? 'In by itself, ' + (Math.round(pctOf(r) * 10) / 10) + '%' : 'Accepted') + '</span>' : '<button class="btn sm" data-act="siPrRow" data-id="' + m.id + '" data-i="' + i + '" data-v="0">Keep old</button><button class="btn sm pri" data-act="siPrRow" data-id="' + m.id + '" data-i="' + i + '" data-v="1">' + ic('check') + 'Accept</button>') + '</td></tr>'; }).join('') +
+        '</tbody></table></div>' + (done ? '<div class="note nk-ok">' + ic('circle-check') + '<span><b>Prices updated' + (m.by ? ' by ' + h(m.by) : '') + (m.doneAt ? ', ' + h(m.doneAt) : '') + '.</b> Every new quote and order with ' + h(su.name) + ' uses them.</span></div>' + cheapest(m) : '');
       layer(su.name + ', price list', body, '<button class="btn" data-act="close">Close</button><span class="sp"></span>' + (done ? '' : '<button class="btn pri si-big" data-act="siPrAll" data-id="' + m.id + '">' + ic('check') + (open === P.rows.length ? 'Accept all ' + open + ' changes' : 'Accept the other ' + open) + '</button>'), 'list');
     }
-    function applyPrices(m) {
+    /* the postcode prices after the change: who is cheapest now for the first price that moved */
+    function cheapest(m) {
+      var r = (m.pl.rows.filter(function (x) { return x.ok; })[0]); if (!r) return '';
+      var L = CS.lookup(r.area + '1 1AA', { svc: 'skip', size: r.size, qty: 1 }).filter(function (x) { return x.sup.rates && x.sup.rates.skip; }).sort(function (a, b) { return a.cost - b.cost; }).slice(0, 4);
+      if (L.length < 2) return '';
+      return '<div class="si-cheap"><b>' + ic('map-pin') + r.size + ' yard skips in ' + h(r.area) + ' now, cheapest first</b>' + L.map(function (x, i) { return '<span class="' + (x.sup.id === m.from ? 'me' : '') + '">' + (i === 0 ? '<em>Best price</em>' : '') + h(x.sup.name) + '<b>' + money(x.cost) + '</b></span>'; }).join('') + '<small>The quote screen picks from this list for every ' + h(r.area) + ' postcode.</small></div>';
+    }
+    function applyPrices(m, by) {
       var su = CS.sup(m.from); su.zr = su.zr || {};
       m.pl.rows.forEach(function (r) { if (r.ok) setArea(su, r); });
       var n = m.pl.rows.filter(function (r) { return r.ok; }).length;
-      m.st = 'done'; m.by = { ben: 'Ben', nicola: 'Nicola', tyler: 'Tyler' }[me()] || 'Ben'; m.doneAt = 'today ' + hm();
+      m.st = 'done'; m.by = by || { ben: 'Ben', nicola: 'Nicola', tyler: 'Tyler' }[me()] || 'Ben'; m.doneAt = 'today ' + hm();
       SI().wk.pl++;
       CS.feed(su.name + ' price list: ' + n + ' new price' + (n === 1 ? '' : 's') + ' in the price list', 'list'); CS.commit();
       return n;
@@ -215,16 +261,17 @@
             (fl.length ? fl.map(function (x) { return '<span class="si-flag">' + ic('alert') + x[1] + '</span>'; }).join('') : '<span class="si-okc">' + ic('circle-check') + 'Matches</span>') + '</td></tr>';
         }).join('') +
         '<tr class="si-tot"><td colspan="3">Net ' + money(t.net, true) + ' + VAT ' + money(t.vat, true) + '</td><td class="r num"><b>' + money(t.net + t.vat, true) + '</b></td><td class="hide-sm"></td><td></td></tr></tbody></table></div>' +
-        (done ? '<div class="note nk-ok">' + ic('circle-check') + '<span><b>In Xero as a bill' + (m.by ? ', sent by ' + h(m.by) : '') + (m.doneAt ? ' ' + h(m.doneAt) : '') + '.</b> Due ' + dShort(X.due) + '.</span></div>' : '') +
+        (done ? '<div class="note nk-ok">' + ic('circle-check') + '<span><b>In Xero as a bill' + (m.by ? ', sent by ' + h(m.by) : '') + (m.doneAt ? ' ' + h(m.doneAt) : '') + '.</b> Due ' + dShort(X.due) + '.' + (m.split && m.split.length ? ' Tickets and transfer notes filed to ' + h(m.split.slice(0, 3).join(', ')) + (m.split.length > 3 ? ' and ' + (m.split.length - 3) + ' more' : '') + '\'s portal' + (m.split.length > 1 ? 's' : '') + '.' : '') + '</span></div>' : '') +
         (q ? '<div class="note">' + ic('send') + '<span><b>Queried with ' + h(su.name) + '.</b> ' + h(m.qtext || '') + '</span></div>' : '');
       var foot = '<button class="btn" data-act="close">Close</button><span class="sp"></span>';
       if (!done) foot += (f && !q ? '<button class="btn" data-act="siQuery" data-id="' + m.id + '">' + ic('send') + 'Query the ' + (f === 1 ? 'line' : f + ' lines') + ' with ' + h(su.name.split(' ')[0]) + '</button>' : '') +
         '<button class="btn pri si-big" data-act="siXero" data-id="' + m.id + '">' + ic('send') + (f && !q ? 'Approve anyway' : f ? 'Approve, query sorted' : 'Approve to Xero') + '</button>';
       layer(su.name + ', invoice ' + X.ref, body, foot, 'receipt');
     }
-    function toXero(m) {
+    function toXero(m, by) {
       var su = CS.sup(m.from), t = invTotals(m.inv), S0 = SI();
-      m.st = 'xero'; m.by = { ben: 'Ben', nicola: 'Nicola', tyler: 'Tyler' }[me()] || 'Ben'; m.doneAt = 'today ' + hm();
+      m.st = 'xero'; m.by = by || { ben: 'Ben', nicola: 'Nicola', tyler: 'Tyler' }[me()] || 'Ben'; m.doneAt = 'today ' + hm();
+      m.split = []; m.inv.lines.forEach(function (l) { var o = window.ECOV3.find ? window.ECOV3.find(l.po) : null, j = o || CS.job(l.po), c = j && CS.cust(j.cust); if (c && m.split.indexOf(c.name) < 0) m.split.push(c.name); });
       S0.xero.forEach(function (x) { x.now = false; });
       S0.xero.unshift({ sup: su.name, ref: m.inv.ref, day: 0, due: m.inv.due, amt: Math.round((t.net + t.vat) * 100) / 100, now: true });
       S0.wk.lines += m.inv.lines.length;
@@ -339,7 +386,7 @@
     var home0 = UI.V.home;
     UI.V.home = function () { var out = home0.apply(this, arguments); if (me() !== 'ben') return out; var k = out.indexOf('<section class="card ap-today'); return k > 0 ? out.slice(0, k) + hoursCard() + out.slice(k) : hoursCard() + out; };
 
-    window.ECOSUPIN = { si: SI, hours: hours, receive: receive, ab: AB };
+    window.ECOSUPIN = { si: SI, hours: hours, receive: receive, ab: AB, rules: RU, rebase: rebase, fromPartner: fromPartner, toXero: toXero, flags: invFlags };
     try { UI.render(); } catch (e) {}
   }
   start(0);

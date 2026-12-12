@@ -162,7 +162,7 @@
   function descOf(it) { return cap(CS.itemText(it).replace(/^(an|a) /i, '')); }
   function freshOrder(pre) {
     /* a new order opens blank: no customer picked, Take card now picked, until someone is chosen */
-    O = { cust: '', site: 'other', house: '', addr: '', town: '', pc: '', cname: '', cphone: '', email: '', newName: '', svc: 'skip', size: 8, qty: '', day: null, time: TIMES[0], sup: null, sell: null, pay: 'card', send: 'email', note: '', po: '' };
+    O = { cust: '', site: 'other', house: '', addr: '', town: '', pc: '', cname: '', cphone: '', email: '', newName: '', svc: 'skip', size: 8, qty: '', day: null, time: TIMES[0], sup: null, sell: null, pay: 'card', send: 'email', note: '', cnote: '', po: '' };
     if (pre) for (var k in pre) O[k] = pre[k];
     /* paperwork always goes by email; a day only counts once one is picked */
     O.send = 'email'; O.day = (O.day == null || O.day === '' || isNaN(Number(O.day))) ? null : Number(O.day);
@@ -258,7 +258,8 @@
       '<div class="field"><label>Time on site</label><div class="chips">' + TIMES.map(function (t) { return pk('ordTime', t, O.time === t, t); }).join('') + pk('ordTime', '__custom', O.timeC, 'Custom time') + '</div>' +
         (O.timeC ? '<input id="ordTimeC" value="' + h(O.timeC === true ? '' : O.timeC) + '" placeholder="For example 10:30 to 11:30, or before 7am" style="margin-top:8px;max-width:320px" autocomplete="off">' : '') + '</div>' +
       '<div class="field"><label for="ordPo">PO number (optional)</label><input id="ordPo" value="' + h(O.po || '') + '" placeholder="The customer\'s purchase order number" autocomplete="off" maxlength="40"></div>' +
-      '<div class="field"><label for="ordNote">Notes for the driver (optional)</label><input id="ordNote" value="' + h(O.note) + '" placeholder="Gate code, where to put it, who to ring"></div>';
+      '<div class="field"><label for="ordNote">Note for the partner and driver (optional)</label><input id="ordNote" value="' + h(O.note) + '" placeholder="Gate code, where to put it, who to ring"></div>' +
+      '<div class="field"><label for="ordCnote">Note for the customer (optional)</label><input id="ordCnote" value="' + h(O.cnote || '') + '" placeholder="Shows on their confirmation and invoice"></div>';
   }
   function ordRight() {
     var r = ordCalc(), c = ordCust(), later = invLaterOn();
@@ -278,6 +279,16 @@
       (later ? '<div class="note" id="ordInvNote">' + ic('sparkles') + '<span>One tap books it with ' + h(r.pick.sup.name) + ' and sends ' + h(first(O.cname || (c ? c.first : 'the customer'))) + ' the order confirmation. No invoice yet. It is raised when the job is marked complete.</span></div>' : '') +
       (later ? '' : '<div class="note">' + ic('sparkles') + '<span>One tap books it with ' + h(r.pick.sup.name) + ', raises the invoice, and sends ' + h(first(O.cname || (c ? c.first : 'the customer'))) + ' the order confirmation' + (O.pay === 'account' ? ' and the invoice.' : O.pay === 'link' ? ' and the invoice with a pay by card link.' : '. The card is taken first.') + '</span></div>');
   }
+  /* Ben, 8 Dec: the one screen makes the purchase order too. Show the partner's copy, word for word, before it goes */
+  document.addEventListener('toggle', function (e) { if (e.target && e.target.id === 'ordPoPrev' && O) O.poOpen = e.target.open; }, true);
+  var ordRight0 = ordRight;
+  ordRight = function () {
+    var out = ordRight0(), r = ordCalc(), c = ordCust(); if (!r.pick || (c && c.stop)) return out;
+    var su = r.pick.sup, pc = String(r.pc || O.pc || '').toUpperCase(), when = O.day != null ? CS.fmtDayLong(O.day) + (O.time && O.time !== 'Any time' ? ', ' + O.time : '') : 'the day you pick';
+    var cn = O.cname || (c ? c.contact : ''), cp = O.cphone || (c ? c.phone : '');
+    var txt = 'Hi ' + su.contact + ', can you do ' + CS.itemText(r.it) + ' at ' + (O.addr ? O.addr + ', ' : '') + pc + ', ' + when + ' please.' + (cn ? ' Site contact ' + cn + ' ' + (cp || '') + '.' : '') + (O.note ? ' ' + O.note + '.' : '') + ' Ref: the order number. Thanks, ' + CS.sig() + ' (Eco-Cycle)';
+    return out + '<details class="ordpo" id="ordPoPrev"' + (O.poOpen ? ' open' : '') + '><summary>' + ic('send') + 'Purchase order to ' + h(su.name) + ', ' + money(r.cost) + ' + VAT</summary><p>' + h(txt) + '</p><small>' + (su.pref === 'wa' ? 'Sent on WhatsApp' : 'Sent by email') + ' and on their partner portal, where they confirm it with one tap.</small></details>';
+  };
   /* on account only: hold the invoice back until the job is marked complete */
   function invLaterOn() { return O.pay === 'account' && O.inv !== 'now'; }   /* on account the invoice goes after the job (run-through 7 Dec, item 3) */
   /* raise the invoice that was held back. Same shape as the one place() makes. */
@@ -296,7 +307,7 @@
     var c = CS.cust(j.cust), s = CS.jobSite(j), ct = contact(j), inv = S().invoices.filter(function (i) { return i.jobs.indexOf(j.id) >= 0; })[0];
     return '<div class="doc v2doc"><div class="dh2"><img src="brand/eco-logo.svg" alt="Eco-Cycle Waste Management"><div><b>Order confirmation</b><small>' + j.id + ' · ' + dateOf(0) + '</small></div></div>' +
       '<dl class="kv"><dt>Customer</dt><dd>' + h(c.name) + '</dd><dt>Site address</dt><dd>' + h(j.addr ? j.addr + ', ' : (s.name && s.name !== s.pc ? s.name + ', ' : '')) + h(s.pc) + '</dd><dt>Site contact</dt><dd>' + h(ct.name) + ' · ' + h(ct.phone || '') + '</dd>' +
-      (j.po ? '<dt>PO number</dt><dd>' + h(j.po) + '</dd>' : '') + '<dt>What</dt><dd>' + h(CS.jobDesc(j)) + '</dd>' + (j.mat ? '<dt>Waste stream</dt><dd>' + h(j.mat) + ', EWC ' + h(CS.ewcOf(j.mat)) + '</dd>' : '') + '<dt>When</dt><dd>' + CS.fmtDayLong(j.day) + (eta(j) !== 'Any time' ? ', ' + h(eta(j)) : '') + '</dd>' + (j.note ? '<dt>Notes</dt><dd>' + h(j.note) + '</dd>' : '') +
+      (j.po ? '<dt>PO number</dt><dd>' + h(j.po) + '</dd>' : '') + (j.custNote ? '<dt>Note for the customer</dt><dd>' + h(j.custNote) + '</dd>' : '') + '<dt>What</dt><dd>' + h(CS.jobDesc(j)) + '</dd>' + (j.mat ? '<dt>Waste stream</dt><dd>' + h(j.mat) + ', EWC ' + h(CS.ewcOf(j.mat)) + '</dd>' : '') + '<dt>When</dt><dd>' + CS.fmtDayLong(j.day) + (eta(j) !== 'Any time' ? ', ' + h(eta(j)) : '') + '</dd>' + (j.note ? '<dt>Notes</dt><dd>' + h(j.note) + '</dd>' : '') +
       '<dt>Price</dt><dd>' + money(j.sell, true) + ' + VAT (' + money(j.sell * 1.2, true) + ' with VAT)' + (j.roro ? ', ' + h(CS.roroWords(j.roro, j.qty || 1)) : '') + '</dd><dt>Invoice</dt><dd>' + (inv ? inv.id + (inv.status === 'paid' ? ', paid by card' : inv.pay === 'link' ? ', pay by card link on the invoice' : ', on your ' + h(c.terms.toLowerCase())) : j.invLater ? 'Raised when the job is complete' : 'To follow') + '</dd></dl>' +
       '<p style="color:#666;font-size:12.5px;margin:12px 0 0">We will confirm the delivery window once the driver is planned. Your waste transfer note follows after delivery. Any changes, reply to this message or call 03300 248 680.</p></div>';
   }
@@ -314,7 +325,7 @@
     var other = O.site === 'other', id = CS.nextId('job', 'ECO-'), su = r.pick.sup, it = r.it;
     var j = { id: id, cust: c.id, site: other ? null : Number(O.site), siteName: other ? (fullAddr() || r.pc.toUpperCase()) : null, pc: other ? r.pc.toUpperCase() : null, addr: other ? fullAddr() : '', svc: it.svc, size: it.size, qty: it.qty || 1, weeks: it.weeks, panels: it.panels, ft: it.ft, m3: it.m3, mix: it.mix, ctype: it.ctype, pump: it.pump, prod: it.prod, aform: it.aform, hours: it.hours, half: it.half || undefined, pname: it.pname || undefined,
       sup: su.id, cost: r.cost, sell: r.sell, status: 'booked', day: O.day, bookedAt: Date.now(), wtn: /skip|grab|muck/.test(it.svc) ? 'pending' : null, owner: CS.meId(), log: [],
-      contact: { name: O.cname || c.contact, phone: O.cphone || c.phone }, note: [O.mat && wasteSvc(it.svc) ? O.mat + ' (EWC ' + CS.ewcOf(O.mat) + ')' : '', O.note].filter(Boolean).join('. '), eta: O.time === 'Any time' ? null : O.time };
+      contact: { name: O.cname || c.contact, phone: O.cphone || c.phone }, note: [O.mat && wasteSvc(it.svc) ? O.mat + ' (EWC ' + CS.ewcOf(O.mat) + ')' : '', O.note].filter(Boolean).join('. '), eta: O.time === 'Any time' ? null : O.time, custNote: (O.cnote || '').trim() || undefined };
     if (O.mat && wasteSvc(it.svc)) j.mat = O.mat;
     var ro = CS.roro && CS.roro(su, it), rt = window.ECOQRO; if (ro && rt) { ro = Object.assign({}, ro, rt); ro.made = ro.sell - ro.cost; } if (ro) j.roro = ro;   /* the RoRo terms as typed on New order */   /* a RoRo: the flat rate includes the tonnes, then a rate per tonne over */
     var po = String(O.po || '').trim(); if (po) j.po = po;
@@ -332,7 +343,7 @@
     /* the partner answers when chased: the job sits under Supplier not confirmed until then (run-through 7 Dec, item 10) */
     /* the confirmation is always its own email, the standard template, never a reply in the customer's conversation */
     var ch = c.pref === 'wa' || !c.email ? 'wa' : 'email', tc = CS.newThread({ type: 'customer', id: c.id }, ch, 'Order confirmation ' + id);   /* no email taken: it goes to their mobile on WhatsApp (Master Chat 7 Dec) */
-    var body = 'Hi ' + c.first + ',\n\nYour order is booked.\n\nOrder: ' + id + '\nWhat: ' + CS.cap1(CS.itemText(it)) + '\nSite: ' + (j.addr ? j.addr + ', ' : (site.name && site.name !== site.pc ? site.name + ', ' : '')) + site.pc + '\nDate: ' + CS.cap1(when) + (j.eta ? ', ' + j.eta : '') + '\nPrice: ' + money(r.sell) + ' + VAT (' + money(r.sell * 1.2) + ' with VAT)' + (j.roro ? ', ' + CS.roroWords(j.roro, it.qty || 1) : '') + (j.po ? '\nYour PO: ' + j.po : '') + '\n\n';
+    var body = 'Hi ' + c.first + ',\n\nYour order is booked.\n\nOrder: ' + id + '\nWhat: ' + CS.cap1(CS.itemText(it)) + '\nSite: ' + (j.addr ? j.addr + ', ' : (site.name && site.name !== site.pc ? site.name + ', ' : '')) + site.pc + '\nDate: ' + CS.cap1(when) + (j.eta ? ', ' + j.eta : '') + '\nPrice: ' + money(r.sell) + ' + VAT (' + money(r.sell * 1.2) + ' with VAT)' + (j.roro ? ', ' + CS.roroWords(j.roro, it.qty || 1) : '') + (j.po ? '\nYour PO: ' + j.po : '') + (j.custNote ? '\nNote: ' + j.custNote : '') + '\n\n';
     if (ch === 'wa') CS.addMsg(tc, 'out', 'Hi ' + c.first + ', yes all booked: ' + CS.itemText(it) + ', ' + when + '. Ref ' + id + '. Cheers, ' + CS.sig(), { by: CS.sig() });
     else if (later) CS.addMsg(tc, 'out', body + 'Your order confirmation is attached. The invoice follows once the job is complete.\n\nThanks,\n' + CS.sig() + '\nEco-Cycle Waste Management',
       { by: 'Ben', conf: id, att: [{ n: 'Order-confirmation-' + id + '.pdf', t: 'order', job: id }] });
@@ -766,7 +777,8 @@
         if (el.id === 'ordPc') { O.pc = el.value; O.sup = null; O.sell = null; O.cost = null; ordRes(); pcLook(); }
         if (el.id === 'ordCn') O.cname = el.value;
         if (el.id === 'ordCp') O.cphone = el.value;
-        if (el.id === 'ordNote') O.note = el.value;
+        if (el.id === 'ordNote') { O.note = el.value; var pv = q('#ordPoPrev p'); if (pv) { var keep = O.poOpen; ordRes(); O.poOpen = keep; } }
+        if (el.id === 'ordCnote') O.cnote = el.value;
         if (el.id === 'ordPo') O.po = el.value;
         if (el.id === 'ordMatO') { O.mat = el.value; }
         if (el.id === 'ordTimeC') { O.timeC = el.value || true; O.time = el.value.trim() || 'Any time'; }

@@ -248,6 +248,18 @@
       (gP === 'pick' ? '<div class="cp-dates"><label><span>From</span><input type="date" id="gFrom" data-bind="gFrom" value="' + h(fromIso(gFrom) != null ? gFrom : iso(rg.a)) + '" max="' + iso(0) + '" aria-label="From date"></label><label><span>To</span><input type="date" id="gTo" data-bind="gTo" value="' + h(fromIso(gTo) != null ? gTo : iso(rg.b)) + '" max="' + iso(0) + '" aria-label="To date"></label></div>' : '') +
       '<p class="cp-per-sub" id="gRangeTxt">' + ic('calendar') + '<span>' + gRangeTxt(rg) + '</span></p></div>';
   }
+  /* Ben, 8 Dec: "the rubble went here, the timber went there, the plastic went there, the glass went there".
+     The mixed loads, split the way the transfer stations sort them, from each station's monthly sorting figures */
+  var SPLIT = [['Rubble and hardcore', .40, 'Crushed into recycled aggregate'], ['Timber', .19, 'Chipped for board and biomass'], ['Card and paper', .09, 'Baled for the paper mill'], ['Plastics', .07, 'Sent to a plastics reprocessor'], ['Metal', .06, 'Sent to a metal recycler'], ['Plasterboard', .05, 'Gypsum recycled into new board'], ['Glass', .04, 'Crushed into cullet'], ['Soil and fines', .10, 'Screened and used as cover']];
+  function gSplit(r) {
+    var mix = r.mats.filter(function (x) { return !x.soil; }); if (!mix.length) return '';
+    var tr = mix.reduce(function (a, x) { return a + x.tr; }, 0), dr = mix.reduce(function (a, x) { return a + x.dr; }, 0), lr = Math.round((tr - dr) * 10) / 10;
+    var rows = SPLIT.map(function (s) { return [s[0], Math.round(dr * s[1] * 10) / 10, s[2]]; }).concat([['Left over', lr, 'To landfill']]);
+    var mx = Math.max.apply(null, rows.map(function (x) { return x[1]; }).concat([0.1]));
+    return '<div class="card cp-gk" id="gSplit"><div class="hd"><h2>' + ic('filter') + 'What was in your mixed loads, and where each part went</h2><span class="muted cp-gsub">' + r1(tr) + ' tonnes of mixed waste, sorted at the transfer station</span></div><div class="bd">' +
+      rows.map(function (x, i) { var last = i === rows.length - 1; return '<div class="cp-split' + (last ? ' lf' : '') + '"><span class="n"><b>' + h(x[0]) + '</b><small>' + h(x[2]) + '</small></span><span class="tr"><i style="width:' + Math.max(2, Math.round(x[1] / mx * 100)) + '%"></i></span><span class="v">' + x[1] + ' t</span></div>'; }).join('') +
+      '<p class="muted" style="font-size:12.5px;margin:10px 0 0">From each transfer station\'s monthly sorting figures, updated when they come in.</p></div></div>';
+  }
   function gBody() {
     var c = CS.cust(cid), r = gSum(gL(), gRange()), bk = r.bk.list, many = bk.length > 7;
     var mx = Math.max.apply(null, bk.map(function (x) { return x.tr; }).concat([0.1]));
@@ -267,6 +279,7 @@
           '<span class="t"><b>' + x.tr + ' t</b></span></div>';
       }).join('') +
         '<div class="cp-mat cp-mat-tot"><span class="m"><b>Total</b><small>' + r.n + (r.n === 1 ? ' load' : ' loads') + '</small></span><span class="w"></span><span class="f"><small>What happened</small><b>' + r.pct + '% kept out of landfill</b><small>' + r.d + ' t recycled or recovered, ' + r.l + ' t to landfill</small></span><span class="t"><b>' + r.t + ' t</b></span></div></div>' : none) + '</div>' +
+      gSplit(r) +
       '<div class="grid g2 cp-gk" style="align-items:start">' +
       '<div class="card"><div class="hd"><h2>' + ic('trending-up') + (r.bk.unit === 'week' ? 'Week by week' : 'Month by month') + '</h2><span class="muted cp-gsub">tonnes moved, and % kept out of landfill</span></div><div class="bd"><div class="cp-chartx" id="gChart"><div class="pchart' + (many ? ' many' : '') + '" style="grid-template-columns:repeat(' + bk.length + ',minmax(' + (many ? 34 : 0) + 'px,1fr))">' +
       bk.map(function (x) { return '<div class="pcol' + (x.now ? ' now' : '') + '"><span class="pv">' + (x.p == null ? '&nbsp;' : x.p + '%') + '</span><span class="pbar"><i style="height:' + (x.tr ? Math.max(6, Math.round(x.tr / mx * 100)) : 0) + '%"></i></span><b>' + (x.tr ? x.tr + ' t' : 'None') + '</b><small>' + h(x.l) + '</small></div>'; }).join('') +
