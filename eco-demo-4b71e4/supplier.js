@@ -141,7 +141,8 @@
     if (t.id === 'spTk') { var x = $('#spTkTxt'), inp = $('#spT'); if (x) x.textContent = 'Reading ' + t.files[0].name + '...'; setTimeout(function () { var j = form && job(form.id), v = j ? Math.round((CS.tonnes(j) + 0.3) * 10) / 10 : 2.4; if (inp) inp.value = v; if (x) x.innerHTML = '<b>Read ' + v + ' t</b> off ' + h(t.files[0].name) + '. Check it and send.'; }, 1200); }
   });
   ['dragover', 'drop'].forEach(function (ev) { document.addEventListener(ev, function (e) { var d = e.target.closest && e.target.closest('.sp-drop'); e.preventDefault(); if (ev === 'drop' && d && e.dataTransfer.files[0]) { var inp = d.querySelector('input'); if (inp.id === 'spFile') upload(inp.dataset.kind, e.dataTransfer.files[0].name); } }); });
-  try { CS.on(function () { render(); }); } catch (e) {}
+  var alive = true; window.addEventListener('pagehide', function () { alive = false; });
+  try { CS.on(function () { if (alive && document.body) render(); }); } catch (e) {}
   window.ECOPARTNER = { render: render, sid: sid };
   render();
 })();

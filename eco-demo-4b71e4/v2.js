@@ -259,7 +259,7 @@
         (O.timeC ? '<input id="ordTimeC" value="' + h(O.timeC === true ? '' : O.timeC) + '" placeholder="For example 10:30 to 11:30, or before 7am" style="margin-top:8px;max-width:320px" autocomplete="off">' : '') + '</div>' +
       '<div class="field"><label for="ordPo">PO number (optional)</label><input id="ordPo" value="' + h(O.po || '') + '" placeholder="The customer\'s purchase order number" autocomplete="off" maxlength="40"></div>' +
       '<div class="field"><label for="ordNote">Note for the partner and driver (optional)</label><input id="ordNote" value="' + h(O.note) + '" placeholder="Gate code, where to put it, who to ring"></div>' +
-      '<div class="field"><label for="ordCnote">Note for the customer (optional)</label><input id="ordCnote" value="' + h(O.cnote || '') + '" placeholder="Shows on their confirmation and invoice"></div>';
+      '<div class="field"><label for="ordCnote">Note for the customer (optional)</label><input id="ordCnote" value="' + h(O.cnote || '') + '" placeholder="Shows on their order confirmation"></div>';
   }
   function ordRight() {
     var r = ordCalc(), c = ordCust(), later = invLaterOn();
@@ -286,7 +286,7 @@
     var out = ordRight0(), r = ordCalc(), c = ordCust(); if (!r.pick || (c && c.stop)) return out;
     var su = r.pick.sup, pc = String(r.pc || O.pc || '').toUpperCase(), when = O.day != null ? CS.fmtDayLong(O.day) + (O.time && O.time !== 'Any time' ? ', ' + O.time : '') : 'the day you pick';
     var cn = O.cname || (c ? c.contact : ''), cp = O.cphone || (c ? c.phone : '');
-    var txt = 'Hi ' + su.contact + ', can you do ' + CS.itemText(r.it) + ' at ' + (O.addr ? O.addr + ', ' : '') + pc + ', ' + when + ' please.' + (cn ? ' Site contact ' + cn + ' ' + (cp || '') + '.' : '') + (O.note ? ' ' + O.note + '.' : '') + ' Ref: the order number. Thanks, ' + CS.sig() + ' (Eco-Cycle)';
+    var txt = 'Hi ' + su.contact + ', can you do ' + CS.itemText(r.it) + ' at ' + (O.addr ? O.addr + ', ' : '') + pc + ', ' + when + ' please.' + (cn ? ' Site contact ' + cn + ' ' + (cp || '') + '.' : '') + (O.note ? ' ' + O.note + '.' : '') + ' Ref ' + (CS.S.counters && CS.S.counters.job ? 'ECO-' + CS.S.counters.job : 'the order number') + '. Thanks, ' + CS.sig() + ' (Eco-Cycle)';
     return out + '<details class="ordpo" id="ordPoPrev"' + (O.poOpen ? ' open' : '') + '><summary>' + ic('send') + 'Purchase order to ' + h(su.name) + ', ' + money(r.cost) + ' + VAT</summary><p>' + h(txt) + '</p><small>' + (su.pref === 'wa' ? 'Sent on WhatsApp' : 'Sent by email') + ' and on their partner portal, where they confirm it with one tap.</small></details>';
   };
   /* on account only: hold the invoice back until the job is marked complete */

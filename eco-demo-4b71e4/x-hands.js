@@ -16,6 +16,7 @@
     function toast(t, i) { var b = document.getElementById('toasts'); if (!b) return; var el = document.createElement('div'); el.className = 'toast'; el.innerHTML = ic(i || 'circle-check') + '<span>' + t + '</span>'; b.appendChild(el); setTimeout(function () { el.remove(); }, 5200); }
     function hm() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
     function me() { return window.ECOSTAFF.as(); }
+    function can(v) { return !!document.querySelector('.side [data-v="' + v + '"], nav [data-v="' + v + '"], #nav [data-v="' + v + '"]'); }
     function poss(n) { return /s$/i.test(n) ? n + '\'' : n + '\'s'; }
 
     var at = UI.VIEWS.map(function (v) { return v.k; }).indexOf('autopilot');
@@ -49,7 +50,7 @@
         run: 'Scheduled job, your email, and WhatsApp Business through a provider. Access: a WhatsApp Business number. Cost: about 4p a WhatsApp, emails included.' },
       { k: 'reply', g: 'Customers', ic: 'message', n: 'Autopilot replies and bookings', when: 'An email or WhatsApp comes in to anyone', does: 'Sorted and answered in that person\'s words. Routine orders are priced, booked with the partner and confirmed, under your limits.', you: 'Complaints, anything it is less sure about, and orders over your limit.',
         on: function () { return ap('order') || ap('change') || ap('chase'); }, go: 'autopilot', wk: function () { return 138; }, unit: 'handled today',
-        run: 'Everyone\'s mailbox and the WhatsApp Business number. Access: mailbox connection per person. Cost: on the AI meter, about £175 to £275 a month at 12,000 messages.' },
+        run: 'Everyone\'s mailbox and the WhatsApp Business number. Access: mailbox connection per person. Cost: on the AI meter, about £180 to £230 a month at your volume, shown live on the Autopilot page.' },
       { k: 'confirm', g: 'Customers', ic: 'check', n: 'Booking confirmations and on the way texts', when: 'An order is booked, and when the lorry is on its way', does: 'The customer gets the confirmation and a text when it is 30 minutes out.', you: 'Nothing.',
         on: function () { return ap('confirm'); }, go: 'autopilot', wk: function () { return 18 * 5; }, unit: 'sent',
         run: 'Email, and texts through Twilio. Cost: about 4p a text.' },
@@ -86,7 +87,7 @@
         if (i === 1) {
           var x = window.ECOAUTO.approve('ap1');
           var jid1 = x && x.jid ? x.jid : window.ECOAUTO.state().by.ap1, j = jid1 && CS.job(jid1);
-          RUN.jid = j && j.id; if (j && x) { j.status = 'booked'; CS.jobLog(j, 'Booked by Autopilot from Craig\'s WhatsApp'); CS.commit(); }
+          RUN.jid = j && j.id; if (j && x) { j.status = 'booked'; (j.log || []).forEach(function (l) { if (/^Order placed by /.test(l.t)) l.t = 'Order placed by Autopilot from Craig\'s WhatsApp'; }); CS.commit(); }
           r = (j ? j.id + ' booked by Autopilot with ' + ((CS.sup(j.sup) || {}).name || 'the partner') + ', purchase order sent, Craig confirmed on WhatsApp.' : 'Booked by Autopilot, purchase order sent, Craig confirmed.') + ' On account, so the invoice goes when the job is done.';
         }
         if (i === 2) {
@@ -107,7 +108,8 @@
         if (i === 4) {
           SP.receive(null, { mail: SP.fromPartner('s1', 'inv'), quiet: true, fast: true, done: function (m) {
             var f = SP.flags(m.inv);
-            done(m.inv.ref + ': ' + m.inv.lines.length + ' lines matched to their purchase orders. ' + (f ? f + ' to look at.' : 'All clean, so it went into Xero as a bill by itself, ' + money(m.inv.lines.reduce(function (a, l) { return a + l.billed; }, 0) * 1.2, true) + '.'), !!f);
+            var inX = m.st === 'xero';
+            done(m.inv.ref + ': ' + m.inv.lines.length + ' lines matched to their purchase orders. ' + (f ? f + ' to look at.' : inX ? 'All clean, so it went into Xero as a bill by itself, ' + money(m.inv.lines.reduce(function (a, l) { return a + l.billed; }, 0) * 1.2, true) + '.' : 'All clean. Your rule says a person sends it to Xero, one tap.'), !!f || !inX);
           } });
           return;
         }
@@ -115,18 +117,18 @@
           var m5 = SP.fromPartner('s10', 'inv', null, { 1: { t: 0.7 } });
           SP.receive(null, { mail: m5, quiet: true, fast: true, done: function (m) {
             var l = m.inv.lines.filter(function (x) { return x.overT || x.p || x.ex || x.dup; })[0];
-            done(m.inv.ref + ' matched. ' + (l ? l.po + ': ticket ' + l.t + ' t against ' + l.al + ' t included. Held back, the query to Edgecroft is written and the recharge to the customer is ready. This is the one thing for a person.' : 'All clean.'), true);
+            done(m.inv.ref + ' matched. ' + (l ? l.po + ': ticket ' + l.t + ' t against ' + l.al + ' t included. Held back, with the query to Edgecroft written and ready to send.' : 'All clean.'), true);
             RUN.flagId = m.id;
           } });
           return;
         }
         if (i === 6) {
-          var ov = CS.S.invoices.filter(function (v) { return v.status !== 'paid' && v.due < 0; }).sort(function (a, b) { return a.due - b.due; })[0];
+          var ov = CS.S.invoices.filter(function (v) { return v.status !== 'paid' && v.due < 0 && v.due >= -14; }).sort(function (a, b) { return Math.abs(a.due + 7) - Math.abs(b.due + 7); })[0];
           if (ov && CS.S.handsChase !== false) {
             var c6 = CS.cust(ov.cust), t6 = CS.newThread({ type: 'customer', id: c6.id }, 'email', 'Reminder: ' + ov.id);
             CS.addMsg(t6, 'out', 'Hi ' + (c6.first || c6.contact) + ',\n\nA quick reminder that ' + ov.id + ' for ' + money(ov.amount * 1.2, true) + ' was due ' + (-ov.due) + ' days ago. It is attached, with a link to pay by card or bank.\n\nThanks,\nNicola', { by: 'Autopilot' });
             CS.S.handsN = (CS.S.handsN || 0) + 1; CS.feed('Reminder for ' + ov.id + ' sent to ' + c6.name + ' by itself', 'clock'); CS.commit();
-            r = 'Reminder for ' + ov.id + ' (' + (-ov.due) + ' days over) emailed to ' + c6.contact + ' at ' + c6.name + ', in Nicola\'s words. It stops the moment Xero shows it paid.';
+            r = (-ov.due >= 7 ? 'Second reminder' : 'Reminder') + ' for ' + ov.id + ' (' + (-ov.due) + ' days over) emailed to ' + c6.contact + ' at ' + c6.name + ', in Nicola\'s words. It stops the moment Xero shows it paid.';
           } else r = CS.S.handsChase === false ? 'Chasers are off, so it waits for Nicola.' : 'Nothing overdue today.';
         }
         if (i === 7) {
@@ -136,7 +138,8 @@
         }
         if (i === 8) {
           var n8 = CS.S.customers.filter(function (c) { return !/card/i.test(c.terms || '') && CS.aged && CS.aged(c.id).total > 0; }).length, b = AB();
-          r = b.on && b.stmt ? n8 + ' statements ready for 07:00 on Fri 1 Jan. They go by themselves, with today\'s invoice already on.' : 'Statements are paused, so they wait for Nicola on the 1st.';
+          var d8 = CS.dayDate(0), nx = new Date(d8.getFullYear(), d8.getMonth() + 1, 1), DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          r = b.on && b.stmt ? n8 + ' statements ready for 07:00 on ' + DN[nx.getDay()] + ' 1 ' + MN[nx.getMonth()] + '. They go by themselves, with today\'s invoice already on.' : 'Statements are paused, so they wait for Nicola on the 1st.';
         }
       } catch (e) { r = 'Done.'; }
       done(r, flag);
@@ -147,15 +150,17 @@
       if (snap && (RUN || CS.S.hfRan)) { try { var s0 = JSON.parse(snap); if (s0 && s0.clk === CS.S.clk) { CS.S = s0; SP.rebase(); CS.save(); } } catch (e) {} }
       else { try { localStorage.setItem(K, JSON.stringify(CS.S)); } catch (e) {} }
       CS.S.hfRan = true; CS.save();
-      RUN = { on: true, i: 0, res: [], flagId: null, t0: Date.now() };
+      RUN = { on: true, i: 0, res: [], flagId: null, t0: Date.now(), tok: Math.random() };
+      var tok = RUN.tok;
       ui.view = 'handsfree'; UI.render();
       var go = function () {
-        if (!RUN.on) return;
-        if (RUN.i >= steps().length) { RUN.on = false; RUN.end = true; UI.render(); toast('<b>The morning ran itself.</b> ' + RUN.res.filter(function (x) { return !x.f; }).length + ' things done, 1 waiting for a person. Nobody typed a thing.', 'sparkles'); return; }
+        if (!RUN || RUN.tok !== tok || !RUN.on) return;
+        if (RUN.i >= steps().length) { RUN.on = false; RUN.end = true; UI.render(); var nf = RUN.res.filter(function (x) { return x.f; }).length; toast('<b>The morning ran itself.</b> ' + (RUN.res.length - nf) + ' things done, ' + nf + ' waiting for a person. Nobody typed a thing.', 'sparkles'); return; }
         RUN.cur = RUN.i; UI.render();
         setTimeout(function () {
+          if (!RUN || RUN.tok !== tok) return;
           doStep(RUN.i, function (txt, f) {
-            if (RUN.res[RUN.i]) return;
+            if (!RUN || RUN.tok !== tok || RUN.res[RUN.i]) return;
             RUN.res[RUN.i] = { r: txt, f: f, at: hm() }; RUN.i++; RUN.cur = null; UI.render(); setTimeout(go, 1100);
           });
         }, 1300);
@@ -163,26 +168,25 @@
       go();
     }
     A.hfPlay = function () { play(); };
-    A.hfStop = function () { if (RUN) RUN.on = false; UI.render(); };
     A.hfFlag = function () { if (RUN && RUN.flagId) { A.go({ dataset: { v: 'supin' } }); setTimeout(function () { A.siOpen({ dataset: { id: RUN.flagId } }); }, 200); } };
     A.hfGo = function (el) { A.go({ dataset: { v: el.dataset.v } }); };
-    A.hfFlip = function (el) { var a = AUTOS.filter(function (x) { return x.k === el.dataset.k; })[0]; if (!a) return; if (a.go) { A.go({ dataset: { v: a.go } }); return; } a.flip(); CS.save(); UI.render(); toast(h(a.n) + (a.on() ? ': on. The office only sees what it flags.' : ': off. It waits for a person.'), 'settings'); };
+    A.hfFlip = function (el) { var a = AUTOS.filter(function (x) { return x.k === el.dataset.k; })[0]; if (!a) return; if (a.go) { if (can(a.go)) A.go({ dataset: { v: a.go } }); else toast('Ben sets this on the Autopilot page.', 'settings'); return; } a.flip(); CS.save(); UI.render(); toast(h(a.n) + (a.on() ? ': on. The office only sees what it flags.' : ': off. It waits for a person.'), 'settings'); };
 
     function runPanel() {
       var S = steps(), sum = RUN && RUN.end;
       return '<section class="hf-run"><div class="hf-rh"><div><small>' + ic('sparkles') + 'Watch it, nobody touches a thing</small><b>A morning in the office, running itself</b><span>Each step is real: the price list, the order, the partner on their portal, the ticket, the invoices, Xero, the chasers. You only see what needs a person.</span></div>' +
-        (RUN && RUN.on ? '<button class="btn" data-act="hfStop">' + ic('pause') + 'Pause</button>' : '<button class="btn pri hf-play" data-act="hfPlay">' + ic('play') + (RUN ? 'Run it again' : 'Watch the morning run itself') + '</button>') + '</div>' +
+        (RUN && RUN.on ? '<button class="btn" disabled>' + ic('sparkles') + 'Running...</button>' : '<button class="btn pri hf-play" data-act="hfPlay">' + ic('play') + (RUN ? 'Run it again' : 'Watch the morning run itself') + '</button>') + '</div>' +
         '<ol class="hf-steps">' + S.map(function (s, i) {
           var r = RUN && RUN.res[i], cur = RUN && RUN.cur === i, cls = r ? (r.f ? 'flag' : 'done') : cur ? 'now' : '';
-          return '<li class="' + cls + '"><span class="hf-t">' + s.t + '</span><span class="hf-i">' + ic(r ? (r.f ? 'alert' : 'check') : s.ic) + '</span><span class="hf-b"><b>' + h(s.who) + '</b><span>' + h(s.n) + '</span>' + (cur ? '<em class="hf-wk">' + ic('sparkles') + 'Working on it...</em>' : '') + (r ? '<p>' + h(r.r) + '</p>' : '') + '</span>' + (r ? (r.f && i === 5 ? '<button class="btn sm pri" data-act="hfFlag">Open it</button>' : '<button class="btn sm" data-act="hfGo" data-v="' + s.go + '">See it</button>') : '') + '</li>';
+          return '<li class="' + cls + '"><span class="hf-t">' + s.t + '</span><span class="hf-i">' + ic(r ? (r.f ? 'alert' : 'check') : s.ic) + '</span><span class="hf-b"><b>' + h(s.who) + '</b><span>' + h(s.n) + '</span>' + (cur ? '<em class="hf-wk">' + ic('sparkles') + 'Working on it...</em>' : '') + (r ? '<p>' + h(r.r) + '</p>' : '') + '</span>' + (r ? (r.f && i === 5 ? '<button class="btn sm pri" data-act="hfFlag">Open it</button>' : can(s.go) ? '<button class="btn sm" data-act="hfGo" data-v="' + s.go + '">See it</button>' : '') : '') + '</li>';
         }).join('') + '</ol>' +
-        (sum ? '<div class="hf-sum"><b>' + RUN.res.filter(function (x) { return !x.f; }).length + ' done by themselves</b><b class="f">1 for a person</b><b>0 minutes of typing</b><span>The one held back is a real difference on a partner invoice, with the query already written.</span></div>' : '') + '</section>';
+        (sum ? (function () { var nf = RUN.res.filter(function (x) { return x.f; }).length; return '<div class="hf-sum"><b>' + (RUN.res.length - nf) + ' done by themselves</b><b class="f">' + nf + ' for a person</b><b>0 minutes of typing</b><span>' + (nf === 1 ? 'The one held back is a real difference on a partner invoice, with the query already written.' : 'What is held back is what your rules say a person should see.') + '</span></div>'; })() : '') + '</section>';
     }
     UI.V.handsfree = function () {
       var G = ['Partners', 'Customers'];
       return '<section class="hf-hero"><div><small>' + ic('sparkles') + 'Hands-free office</small><h1>Every flow, with nobody touching it</h1><p>Suppliers send price lists and invoices to one address or their portal. Orders turn into purchase orders, tickets, transfer notes, customer invoices and statements by themselves. Your team only sees what does not match.</p></div>' +
         '<div class="hf-hk"><div><b>' + SP.hours().hrs + ' hrs</b><span>back office work done for you this week</span></div><div><b>' + AUTOS.filter(function (a) { return a.on(); }).length + ' of ' + AUTOS.length + '</b><span>automations on</span></div></div></section>' +
-        runPanel() +
+        (can('orders') ? runPanel() : '') +
         G.map(function (g) {
           return '<h2 class="hf-g">' + (g === 'Partners' ? 'Partners and suppliers' : 'Customers') + '</h2><div class="hf-grid">' + AUTOS.filter(function (a) { return a.g === g; }).map(function (a) {
             var on = a.on();

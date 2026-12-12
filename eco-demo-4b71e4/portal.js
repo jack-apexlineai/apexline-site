@@ -258,7 +258,7 @@
     var mx = Math.max.apply(null, rows.map(function (x) { return x[1]; }).concat([0.1]));
     return '<div class="card cp-gk" id="gSplit"><div class="hd"><h2>' + ic('filter') + 'What was in your mixed loads, and where each part went</h2><span class="muted cp-gsub">' + r1(tr) + ' tonnes of mixed waste, sorted at the transfer station</span></div><div class="bd">' +
       rows.map(function (x, i) { var last = i === rows.length - 1; return '<div class="cp-split' + (last ? ' lf' : '') + '"><span class="n"><b>' + h(x[0]) + '</b><small>' + h(x[2]) + '</small></span><span class="tr"><i style="width:' + Math.max(2, Math.round(x[1] / mx * 100)) + '%"></i></span><span class="v">' + x[1] + ' t</span></div>'; }).join('') +
-      '<p class="muted" style="font-size:12.5px;margin:10px 0 0">From each transfer station\'s monthly sorting figures, updated when they come in.</p></div></div>';
+      '<p class="muted" style="font-size:12.5px;margin:10px 0 0">Worked out from the sorting rates for mixed construction waste at the transfer stations used. Each station\'s own monthly figures replace these as they come in.</p></div></div>';
   }
   function gBody() {
     var c = CS.cust(cid), r = gSum(gL(), gRange()), bk = r.bk.list, many = bk.length > 7;
