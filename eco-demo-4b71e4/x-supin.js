@@ -205,7 +205,7 @@
       return m;
     }
     A.siRecv = function () { receive(null); };
-    A.siPost = function () { var P0 = ['s3', 's12', 's4'], s0 = P0[(SI().posted = (SI().posted || 0) + 1) % P0.length]; receive('Photo of posted invoice.jpg', { mail: fromPartner(CS.sup(s0) ? s0 : 's3', 'inv'), via: 'post' }); };
+    A.siPost = function () { var P0 = ['s3', 's9', 's14'], s0 = P0[(SI().posted = (SI().posted || 0) + 1) % P0.length]; receive('Photo of posted invoice.jpg', { mail: fromPartner(CS.sup(s0) ? s0 : 's3', 'inv'), via: 'post' }); };
     A.siRule = function (el) { var R = RU(), k = el.dataset.k; if (k === 'pct') R.pct = +el.dataset.v; else R[k] = !R[k]; CS.save(); UI.render(); toast(k === 'xero' ? (R.xero ? 'Clean invoices go to Xero by themselves.' : 'Clean invoices wait for one tap.') : k === 'price' ? (R.price ? 'Price changes within ' + R.pct + '% go in by themselves.' : 'Every price change waits for you.') : 'Changes within ' + R.pct + '% go in by themselves.', 'settings'); };
     document.addEventListener('dragover', function (e) { var d = e.target && e.target.closest && e.target.closest('#siDrop'); if (d || UI.ui.view === 'supin') e.preventDefault(); if (d) d.classList.add('on'); });
     document.addEventListener('dragleave', function (e) { var d = e.target && e.target.closest && e.target.closest('#siDrop'); if (d) d.classList.remove('on'); });
