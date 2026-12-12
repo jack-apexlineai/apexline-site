@@ -1,0 +1,30 @@
+/* Kestrel Skips (made-up sample yard): green. Primary buttons green with white text; dark surfaces use mint for the accent. */
+:root{--ks-g:#0B5D44;--ks-gh:#0E7357;--ks-m:#34D399}
+.btn.pri{background:var(--ks-g)!important;border-color:#0A5540!important;color:#fff!important}
+.btn.pri:hover{background:var(--ks-gh)!important}
+.btn.pri .ic{color:#fff!important}
+.xs-go{background:var(--ks-m)!important;color:#06281E!important}
+.xs-go:hover{background:#6EE7B7!important}
+.xb-bar i{background:var(--ks-m)!important}
+.nav button.on::before{background:var(--ks-m)!important}
+.nav button.on .ic{color:var(--ks-m)!important}
+[data-theme="dark"] .btn.pri{background:#34D399!important;border-color:#34D399!important;color:#06281E!important}
+[data-theme="dark"] .btn.pri .ic{color:#06281E!important}
+:root:root:root[data-theme="dark"]{--brand:#34D399;--brand-hi:#A7F3D0;--brand-ink:#34D399;--blue:#34D399;--ai:#A7F3D0;--amber:#34D399}
+.side .me .av{background:#34D399!important;color:#06281E!important}
+#yRoroList .tw{display:none}
+/* ten lorries: skip lorries on one row, grab lorries under them */
+.ygrps{flex-direction:column;align-items:stretch}
+.ygrp-c{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}
+@media (max-width:700px){.ygrp-c{grid-template-columns:1fr}}
+.ygrp-c .ypc-t{white-space:nowrap}
+.ygrp-c .ypc-x{flex-wrap:wrap}
+.sk-fab{color:#34D399!important}
+.ygrp-c .ycash{white-space:normal;line-height:1.25;height:auto;padding-top:2px;padding-bottom:2px}
+/* driver app: phone or cab tablet */
+.ydrv.tab{grid-template-columns:1fr}
+.ydrv-dev{margin:0 0 14px}
+.yphone.tab{width:840px;border-radius:30px;padding:14px}
+.yphone.tab .yphone-in{border-radius:18px;height:min(640px,calc(100vh - 170px));min-height:480px}
+@media (min-width:740px){.dv{max-width:680px;zoom:1.22}.dv-sheet{max-width:680px;zoom:1.22}}
+@media (min-width:740px) and (orientation:landscape){.dv{zoom:1.12;max-width:820px}.dv-sheet{zoom:1.12}}
