@@ -104,3 +104,4 @@
   .rn-items li{grid-template-columns:36px minmax(0,1fr)}.rn-items li>.btn{grid-column:2;justify-self:start}
   .rn-hd .btn.pri{width:100%}.rn-pack{grid-template-columns:1fr}.rn-cash small{font-size:9px}
 }
+.rn-cash button,.rn-wk button{flex:1 1 0;min-width:0}.rn-cash small{width:0;display:flex;justify-content:center;overflow:visible}
