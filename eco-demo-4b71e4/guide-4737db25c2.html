@@ -112,7 +112,7 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
 <body>
 <div class="bar">Presenter only. Never share this window</div>
 <div class="top">
-  <h1>Ben Lukey, Eco-Cycle Waste Management<small>Tue 8 Dec, 10:00 UK (17:00 Thai), Google Meet, 30 min</small></h1>
+  <h1>Ben Lukey, Eco-Cycle Waste Management<small>Wed 16 Dec, 14:00 UK (21:00 Thai), Google Meet, 30 min</small></h1>
   <span class="conn"><span class="dot" id="dot"></span><span id="connTx">Demo window not open</span></span>
   <button class="btn" id="openDemo">Open the demo window</button>
   <button class="btn" id="glossBtn">Words</button>
@@ -396,18 +396,20 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
       do: ["Say the build line. Then do his sum out loud from the facts he gave you (boxes below).", "Say the full price, one number, then stop talking. Whoever talks first loses.", "Only if he pushes: the options below. Never a discount. Lower price means less in it.", "On a yes: agreement and deposit link inside ten minutes of the call."],
       say: ["And the Salesforce system: keep what's worth keeping. We plug into it through its API, bring your data across, or run alongside it while you decide. Nothing gets thrown away.", "The hard part is wiring up the back end, that's what I handle. The look is the easy part, any change is five minutes. It's a custom build, so you tell me what goes in each section.",
             "On your own numbers that's [his total] a year walking out the door.",
-            "To build all of it round Eco-Cycle, your partners, your prices, your customers, Autopilot included, it's [the build price], and [the monthly] for the hosting, WhatsApp and support.",
-            "The AI is on top, at cost. This part depends on your usage, you see it live.",
+            "To build all of it round Eco-Cycle, your partners, your prices, your customers, it's £18,950.",
+            "Then Autopilot, everything you saw today running by itself, is £1,500 a month. That includes the AI up to a fair-use limit. Above it, it's at cost, and you see it live on the meter.",
+            { stage: "Jack to confirm the Autopilot price before the call: £1,500 a month flat. Alternatives: £1,200 a month plus AI at cost, or £199 a month per team member including AI." },
             "Half to start, half when you've signed it off. Or three payments if that suits you better.",
             { stage: "Silence." },
             "Want to get it started?"],
       say2H: "Only if he pushes on price: options, never a discount",
-      say2: ["Everything, plus AI usage at cost. Every screen you saw today, Autopilot included: messages read, sorted and answered, routine work done end to end, one tap from his phone, his rules for what it may do. Plus the 5 second order, the control room, Tyler's and Nicola's logins, Team cover and the pings, the partner network, the live board, bill check, invoicing, chasing and credit control, the customer portal, Xero or Sage, and his data brought in.",
-             "Without Autopilot: less in it, plus AI usage at cost (lower, as nothing runs by itself). The AI still reads every message and writes the reply, the team sends it. No end to end, no auto-send rules, no Thailand summary.",
-             "Core, no AI: less again, and no AI usage bill. Orders (the 5 second order), quotes, partners, the live board, invoicing, chasing, the portal and the logins. Messages are typed in and replies come from templates.",
+      say2: ["What the build covers: every screen you saw today, with Autopilot on top: messages read, sorted and answered, routine work done end to end, one tap from his phone, his rules for what it may do. Plus the 5 second order, the control room, Tyler's and Nicola's logins, Team cover and the pings, the partner network, the live board, bill check, invoicing, chasing and credit control, the customer portal, Xero or Sage, and his data brought in.",
+             "Two plans after the £18,950 build. Autopilot, £1,500 a month flat (Jack to confirm), AI usage included up to a fair-use limit, at cost above it on the live meter. Autopilot is the hands-free runs for every person, the writing style bank, auto replies, auto booking and the supplier inbox.",
+             "Core, £349 a month: the team works the system and the AI drafts. The AI still reads every message and writes the reply, the team sends it. No hands-free runs, no auto-send or auto booking, no Thailand summary.",
+             "If he weighs it up: his Salesforce licensing alone is about £30k to £40k a year. Autopilot is about £18k a year, roughly half. The other quotes he had for the build were £28k to £40k, against £18,950.",
                           { stage: "Payment: half to start, half on sign-off. Or three payments." },
              { stage: "Then: which one fits how you work? Then quiet." }],
-      watch: ["AI usage: never give a fixed number. \"This part depends on your usage, you see it live.\" The range is only if he pushes.", "Never ask his budget. Never say what Salesforce cost unless he said it himself.", "No lock-in, one month's notice on the monthly. Deposit is non-refundable once the build starts, except if we can't build what was scoped.", "Don't promise a go-live date you haven't checked. Don't start any work before the deposit lands.", "Keep it about his business."] }
+      watch: ["Prices are said, never shown: no screen in the system has a price on it. The AI plan shows as its own plan with no price.", "Above the fair-use limit: never give a fixed number. \"That part depends on your usage, you see it live.\"", "Never ask his budget. The Salesforce figure is his own (about £30k to £40k a year): use it only as he gave it.", "No lock-in, one month's notice on the monthly. Deposit is non-refundable once the build starts, except if we can't build what was scoped.", "Don't promise a go-live date you haven't checked. Don't start any work before the deposit lands.", "Keep it about his business."] }
   ];
 
   /* If he asks: every other screen. Not part of the run and not counted. Same shape as a step, plus b for the button name. */
