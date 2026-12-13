@@ -1,7 +1,7 @@
 /* Kestrel Skips demo store: state in this browser only, the message reader, supplier lookup, pricing, drafts and approvals.
    Nothing is ever sent anywhere. "Send" in this demo only adds the message to the screen. */
 (function () {
-  var KEY = 'ks3-v1' + (window.DSGBRAND && DSGBRAND.geo ? '-' + DSGBRAND.geo : ''), LKEY = 'ks3-leader';
+  var KEY = 'ks3-v2' + (window.DSGBRAND && DSGBRAND.geo ? '-' + DSGBRAND.geo : ''), LKEY = 'ks3-leader';
   var CS = window.CS = {};
   CS.KEY = KEY;
   var listeners = [];

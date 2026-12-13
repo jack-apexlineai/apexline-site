@@ -244,6 +244,15 @@
       YC.complete(S(), y, j, { net: 4.0 }, b0.getTime() + d * 60000); j.price = Math.round(4.0 * 185 * 100) / 100;
       var t = y.tickets.filter(function (x) { return x.id === j.ticket; })[0]; if (t) { t.est = false; t.read = 'Weighbridge, number plate read'; }
       y.wc = { 'DSG-3135': { status: 'new' } };
+      /* an earlier mixed waste grab, already weighed and on its invoice by itself */
+      var c1 = CS.cust('c1'), d1 = Math.max(440, now - 190);
+      var j1 = { id: 'DSG-3137', day: 0, lorry: 'G1', win: [d1 - 50, d1 + 10], type: 'grab', cust: 'c1', site: { name: c1.sites[0].name, pc: c1.sites[0].pc }, size: null, loads: 1, stream: 'mixed', place: 'drive', permit: null, status: 'planned', at: {}, photos: [], sig: null, ticket: null, wtn: null, eta: null, notes: 'Charged by the tonne: mixed waste at £185/t', log: [{ at: b0.getTime() + (d1 - 1500) * 60000, t: 'Booked by Ellie, mixed waste grab by the tonne' }], perT: 185, manual: true };
+      var p1 = YC.pos(j1.site.pc); j1.lat = p1.lat; j1.lng = p1.lng; j1.price = 0; j1.incl = null;
+      y.jobs.push(j1); j1.at.onway = b0.getTime() + (d1 - 35) * 60000; j1.at.arrived = b0.getTime() + (d1 - 15) * 60000;
+      YC.complete(S(), y, j1, { net: 3.62 }, b0.getTime() + d1 * 60000); j1.price = Math.round(3.62 * 185 * 100) / 100;
+      var t1 = y.tickets.filter(function (x) { return x.id === j1.ticket; })[0]; if (t1) { t1.est = false; t1.read = 'Weighbridge, number plate read'; }
+      y.wc['DSG-3137'] = { status: 'new' };
+      var x1 = wBy('DSG-3137'); if (x1) raise(x1);
       save();
     }
     function wItems() {
@@ -259,7 +268,7 @@
       var L = wItems(); if (!L.length) return '';
       L.sort(function (a, b) { return ((b.t.over && b.t.over.at) || b.t.onBridge || 0) - ((a.t.over && a.t.over.at) || a.t.onBridge || 0); });   /* the latest load weighed comes first */
       var open = L.filter(function (x) { return x.st.status !== 'sent'; }), sent = L.filter(function (x) { return x.st.status === 'sent'; });
-      return '<section class="card ywb yover" id="yBridge"><div class="yh-rh"><h3>' + ic('stack') + 'Charges by weight</h3><small class="muted">Loads over the tonnes on the quote, and grabs charged by the tonne</small></div>' + (open.map(function (x) {
+      return '<section class="card ywb yover" id="yBridge"><div class="yh-rh"><h3>' + ic('stack') + 'Charges by weight</h3><small class="muted">Skips are all-in, the weight is in the price. Grabs of mixed waste go by the tonne off the weighbridge</small></div>' + (open.map(function (x) {
         var c = YC.custName(S(), x.j.cust);
         return '<div class="ywc"><div class="bd"><b>' + h(x.j.id) + ' · ' + h(c) + ' · ' + h(x.label) + ' · ' + x.chg.toFixed(2) + ' t chargeable</b><small>' + h(x.line) + '</small>' + (x.st.status === 'raised' ? '<span class="tag ok">' + ic('receipt') + 'On invoice ' + h(x.st.inv) + ', ' + money(x.amt, true) + ' + VAT</span>' : '<span class="tag amber">Not invoiced yet</span>') + '</div><div class="ywc-b">' +
           (x.st.status === 'raised' ? '<button class="btn sm" data-act="y4Doc" data-k="inv" data-id="' + h(x.j.id) + '">' + ic('receipt') + 'Invoice</button><button class="btn sm" data-act="y4Doc" data-k="tk" data-id="' + h(x.j.id) + '">' + ic('stack') + 'Ticket</button><button class="btn sm pri" data-act="ywcSend" data-id="' + h(x.j.id) + '">' + ic('send') + (x.kind === 'roro' ? 'Send invoice and ticket to customer' : 'Send invoice and ticket') + '</button>'

@@ -53,7 +53,7 @@
   function pin() {
     var dots = ''; for (var i = 0; i < 4; i++) dots += '<i class="' + (i < st.pin.length ? 'on' : '') + '"></i>';
     $('#main').innerHTML = '<section class="dv-hi dv-pinb"><span class="dv-plate">' + h(lo().reg) + '</span><h1>Hi ' + h(lo().first) + '</h1><p class="dv-sub">Put your PIN in</p><div class="dv-dots' + (st.bad ? ' bad' : '') + '" id="pinDots">' + dots + '</div>' +
-      (st.bad ? '<p class="dv-err">That PIN is not right. Try again.</p>' : '<p class="dv-sub">Demo PIN 1234</p>') + '</section>' +
+      (st.bad ? '<p class="dv-err">That PIN is not right. Try again.</p>' : '<p class="dv-sub">Your own 4 digit PIN</p>') + '</section>' +
       '<div class="dv-pad">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'del'].map(function (k) {
         if (k === 'back') return '<button class="dv-k sm" data-a="unpick">Back</button>';
         if (k === 'del') return '<button class="dv-k sm" data-a="pdel" aria-label="Delete">' + ic('chevron-left') + '</button>';

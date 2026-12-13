@@ -997,17 +997,35 @@
        PRICE LIST: skips, RoRos with tonnage included and the over rate, grabs, muckaway
        ====================================================================== */
     V.prices = function () {
-      var P = YC.prices(Y());
+      var P = YC.prices(Y()); YC.syncSizes(Y()); var ex = P.extra || [];
       function inp(k, v, lbl, w) { return '<label class="ypl-in"><span>£</span><input class="yplin" data-k="' + k + '" inputmode="decimal" value="' + v + '" aria-label="' + h(lbl) + '"' + (w ? ' style="width:' + w + 'px"' : '') + '></label>'; }
+      var added = P.addSizes || [];
       return '<div class="ypl">' +
-        '<section class="card"><div class="yh-rh"><h3>' + ic('skip') + 'Skips</h3><small class="muted">' + P.hireDays + ' days hire included</small></div><div class="ypl-grid">' +
-        YC.SIZES.map(function (z) { return '<div class="ypl-c"><b>' + z + ' yard</b>' + inp('skip.' + z, P.skip[z], z + ' yard skip price') + '</div>'; }).join('') + '</div></section>' +
-        '<section class="card" id="yRoroList"><div class="yh-rh"><h3>' + ic('stack') + 'Weight allowance</h3><small class="muted">For jobs quoted with tonnes included, like soil or hardcore in a skip</small></div>' +
-        '<div class="tw"><table class="t ytab"><thead><tr><th>Size</th><th>Tonnage included</th><th>Price</th></tr></thead><tbody>' +
-        YC.RORO_SIZES.map(function (z) { var r = P.roro[z]; return '<tr><td><b>' + z + ' yard RoRo</b></td><td><label class="ypl-in"><input class="yplin" data-k="roro.' + z + '.incl" inputmode="decimal" value="' + r.incl + '" aria-label="' + z + ' yard tonnes included" style="width:56px"><span>t included</span></label></td><td>' + inp('roro.' + z + '.price', r.price, z + ' yard RoRo price') + '</td></tr>'; }).join('') +
-        '</tbody></table></div><div class="ypl-over"><span><b>Over the allowance</b><small>Charged per tonne from the weighbridge ticket, and invoiced in one tap</small></span>' + inp('overRate', P.overRate, 'Over rate per tonne', 70) + '<span class="muted">a tonne</span></div></section>' +
-        '<section class="card"><div class="yh-rh"><h3>' + ic('backhoe') + 'Grab and muckaway</h3><small class="muted">8-wheeler, about ' + YC.LOAD_T + ' tonnes a load</small></div><div class="ypl-grid two"><div class="ypl-c"><b>Grab, per load</b>' + inp('grab', P.grab, 'Grab price per load') + '</div><div class="ypl-c"><b>Muckaway, per load</b>' + inp('muck', P.muck, 'Muckaway price per load') + '</div></div></section>' +
-        '</div><p class="muted yfoot">All prices are ex VAT and sample figures. Change one and every new booking uses it straight away. Jobs already booked keep their price.</p>';
+        '<section class="card"><div class="yh-rh"><h3>' + ic('skip') + 'Skips</h3><small class="muted">' + P.hireDays + ' days hire included. All-in: the weight is in the price</small></div><div class="ypl-grid">' +
+        YC.SIZES.map(function (z) { return '<div class="ypl-c' + (added.indexOf(z) >= 0 ? ' new' : '') + '"><b>' + z + ' yard' + (added.indexOf(z) >= 0 ? ' <span class="tag ok">New</span>' : '') + '</b>' + inp('skip.' + z, P.skip[z], z + ' yard skip price') + '</div>'; }).join('') +
+        '<div class="ypl-c ypl-add"><b>' + ic('plus') + 'Add a size</b><span class="ypl-addr"><label class="ypl-in"><input id="yplNewSize" inputmode="numeric" placeholder="10" aria-label="New skip size in yards" style="width:52px"><span>yard</span></label>' +
+        '<label class="ypl-in"><span>£</span><input id="yplNewSizeP" inputmode="decimal" placeholder="350" aria-label="New skip size price"></label></span><button class="btn sm pri" data-act="yplAddSize" id="yplAddSize">' + ic('plus') + 'Add size</button></div></div></section>' +
+        '<section class="card" id="yplWeight"><div class="yh-rh"><h3>' + ic('stack') + 'Charged by weight</h3><small class="muted">Skips never are: the weight is in the skip price</small></div>' +
+        '<div class="ypl-over"><span><b>Mixed waste grab, per tonne</b><small>Off the weighbridge ticket, invoiced in one tap</small></span>' + inp('grabMixedT', P.grabMixedT != null ? P.grabMixedT : 185, 'Mixed waste grab price per tonne', 70) + '<span class="muted">a tonne</span></div></section>' +
+        '<section class="card"><div class="yh-rh"><h3>' + ic('backhoe') + 'Grab and muckaway</h3><small class="muted">8-wheeler, about ' + YC.LOAD_T + ' tonnes a load</small></div><div class="ypl-grid two"><div class="ypl-c"><b>Grab, per load</b>' + inp('grab', P.grab, 'Grab price per load') + '</div><div class="ypl-c"><b>Muckaway, per load</b>' + inp('muck', P.muck, 'Muckaway price per load') + '</div>' +
+        ex.map(function (x, i) { return '<div class="ypl-c new"><b>' + h(x.n) + ', per ' + h(x.per) + ' <span class="tag ok">New</span></b>' + inp('extra.' + i + '.price', x.price, x.n + ' price') + '</div>'; }).join('') + '</div>' +
+        '<div class="ypl-add2"><b>' + ic('plus') + 'Add a service</b><input id="yplNewSvc" placeholder="Grab, 6-wheeler" aria-label="New service name"><div class="seg" role="group" aria-label="Priced per"><button type="button" class="' + (ui.yplPer === 'tonne' ? '' : 'on') + '" data-act="yplPer" data-v="load">Per load</button><button type="button" class="' + (ui.yplPer === 'tonne' ? 'on' : '') + '" data-act="yplPer" data-v="tonne">Per tonne</button></div>' +
+        '<label class="ypl-in"><span>£</span><input id="yplNewSvcP" inputmode="decimal" placeholder="320" aria-label="New service price"></label><button class="btn sm pri" data-act="yplAddSvc" id="yplAddSvc">' + ic('plus') + 'Add service</button></div></section>' +
+        '</div><p class="muted yfoot">All prices are ex VAT and sample figures. Change one, or add one, and every new booking uses it straight away. Jobs already booked keep their price.</p>';
+    };
+    A.yplPer = function (el) { ui.yplPer = el.dataset.v; UI.render(); };
+    A.yplAddSize = function () {
+      var z = parseInt(String((q('#yplNewSize') || {}).value || '').replace(/\D/g, ''), 10), p = parseFloat(String((q('#yplNewSizeP') || {}).value || '').replace(/[^\d.]/g, ''));
+      if (!(z >= 2 && z <= 40)) { toast('Put the size in yards, for example 10', 'alert'); return; }
+      if (!(p > 0)) { toast('Put a price in for the ' + z + ' yard', 'alert'); return; }
+      var P = YC.prices(Y()); if (YC.SIZES.indexOf(z) >= 0) { P.skip[z] = p; save(); UI.render(); toast(z + ' yard already on the list. Price set to ' + money(p) + ' + VAT', 'pound'); return; }
+      P.skip[z] = p; P.addSizes = (P.addSizes || []).concat([z]); YC.syncSizes(Y()); save(); UI.render(); toast(z + ' yard skips added at ' + money(p) + ' + VAT. They are in the booking form now', 'circle-check');
+    };
+    A.yplAddSvc = function () {
+      var n = String((q('#yplNewSvc') || {}).value || '').trim(), p = parseFloat(String((q('#yplNewSvcP') || {}).value || '').replace(/[^\d.]/g, ''));
+      if (!n) { toast('Give the service a name, for example Grab, 6-wheeler', 'alert'); return; }
+      if (!(p > 0)) { toast('Put a price in for ' + h(n), 'alert'); return; }
+      var P = YC.prices(Y()); P.extra = (P.extra || []).concat([{ n: n, price: p, per: ui.yplPer === 'tonne' ? 'tonne' : 'load' }]); save(); UI.render(); toast(h(n) + ' added at ' + money(p) + ' + VAT a ' + (ui.yplPer === 'tonne' ? 'tonne' : 'load'), 'circle-check');
     };
     document.addEventListener('change', function (e) {
       var el = e.target; if (!el.classList || !el.classList.contains('yplin')) return;
@@ -1280,10 +1298,23 @@
     function skGroup(o) { var days = -o.since, left = o.hire - days; return days > o.hire ? 'over' : left <= 3 ? 'soon' : 'rest'; }
     function skipsSorted() { var r = { over: 0, soon: 1, rest: 2 }; return Y().onsite.slice().sort(function (a, b) { return r[skGroup(a)] - r[skGroup(b)] || a.since - b.since; }); }
     function mailWhen(o) { return o.mail ? (o.mail.k === 'over' ? 'Collection notice' : 'Reminder') + ' emailed ' + (Date.now() - o.mail.at < 120000 ? 'just now' : CS.ago(o.mail.at)) : ''; }
+    /* stock per size: what is in the yard, out of what the yard owns */
+    function stockCard() {
+      var y = Y(), st = YC.stock(y), low = YC.SIZES.filter(function (z) { return st[z] && st[z].yard <= YC.LOW; });
+      return '<section class="card ykst" id="ykStock"><div class="yh-rh"><h3>' + ic('skip') + 'Skips in the yard</h3><small class="muted">Out of every skip you own. Each delivery booked takes one off</small></div><div class="ykst-g">' +
+        YC.SIZES.map(function (z) { var x = st[z] || { tot: 0, yard: 0 }, pct = x.tot ? Math.round(x.yard / x.tot * 100) : 0, lo = x.yard <= YC.LOW;
+          return '<div class="ykst-c' + (lo ? ' low' : '') + '"><small>' + z + ' yard</small><b>' + x.yard + '<span> of ' + x.tot + '</span></b><span class="yh-bar"><i style="width:' + Math.max(pct, x.yard ? 4 : 0) + '%"></i></span><small>' + (lo ? (x.yard ? 'Low' : 'None in') : 'in the yard') + '</small></div>'; }).join('') + '</div>' +
+        low.map(function (z) { var nb = YC.nextBack(y, z), ov = Y().onsite.filter(function (o) { return +o.size === +z && skGroup(o) === 'over'; }).length;
+          return '<div class="ycr amber ykst-tip">' + ic('alert') + '<span><b>Start getting some ' + z + ' yards in.</b> ' + (st[z].yard ? 'Only ' + st[z].yard + ' left in the yard. ' : 'None in the yard. ') + (nb ? 'Next one due back ' + h(dayLabel(nb.day)) + ' (' + h(nb.id) + '). ' : '') + (ov ? plural(ov, 'overdue ' + z + ' yard') + ' out below: chase them or book them in.' : 'Book in the ones coming up for collection.') + '</span></div>'; }).join('') + '</section>';
+    }
+    function skById(id) { return Y().onsite.filter(function (o) { return o.id === id; })[0]; }
+    A.ykChase = function (el) { var o = skById(el.dataset.id); if (!o) return; o.chased = (o.chased || 0) + 1; Y().v++; save(); UI.render(); toast('Chased ' + h(YC.custName(S(), o.cust)) + ' by text and email: swap, keep on hire or collect? Demo, nothing is sent', 'message'); };
+    A.ykRent = function (el) { var o = skById(el.dataset.id); if (!o) return; o.rental = { rate: 20, from: dayLabel(0).toLowerCase() }; Y().v++; save(); UI.render(); toast('Rental started on ' + h(o.id) + ': ' + money(20) + ' a week until it comes back, added to ' + h(YC.custName(S(), o.cust)) + '\'s next invoice', 'pound'); };
     V.skips = function () {
       var y = Y(), L = skipsSorted(), over = L.filter(function (o) { return skGroup(o) === 'over' && !o.booked; }), soon = L.filter(function (o) { return skGroup(o) === 'soon' && !o.booked; }), m = mode('skips', 'card');
       var head = '<div class="ybar">' + modeSeg('skips', CT) + '<span class="sp"></span><button class="btn" data-act="ySkMail" data-k="soon" id="ySkMailSoon">' + ic('mail') + 'Email everyone due soon (' + soon.length + ')</button><button class="btn pri" data-act="ySkMail" data-k="over" id="ySkMailOver">' + ic('mail') + 'Email everyone overdue (' + over.length + ')</button></div>' +
         (y.skMailLog ? '<div class="ycr ok" id="ySkMailLog">' + ic('circle-check') + '<span><b>Sent to ' + y.skMailLog.n + ' customers ' + (Date.now() - y.skMailLog.at < 120000 ? 'just now' : CS.ago(y.skMailLog.at)) + '.</b> ' + (y.skMailLog.k === 'over' ? 'Overdue notice' : 'Due soon reminder') + '. Demo, nothing is sent.</span></div>' : '');
+      head += stockCard();
       if (m === 'table') return head + oldSkips();
       function sec(k, title, sub) {
         var l = L.filter(function (o) { return skGroup(o) === k; }); if (!l.length) return '';
@@ -1292,7 +1323,9 @@
           return '<div class="card ysc ' + k + (o.booked ? ' bk' : '') + '" data-skip="' + o.id + '"><span class="yjc-t"><b>' + h(o.id) + ' · ' + o.size + (o.size >= 20 ? ' yd RoRo' : ' yard') + '</b>' + (k === 'over' ? '<span class="tag bad">' + plural(days - o.hire, 'day') + ' over</span>' : k === 'soon' ? '<span class="tag">' + (o.hire - days <= 0 ? 'Due back today' : plural(o.hire - days, 'day') + ' left') + '</span>' : '') + '</span>' +
             '<b class="yjc-w">' + h(YC.custName(S(), o.cust)) + '</b><small>' + h(o.site.name + ', ' + o.site.pc) + '</small><span class="yh-bar"><i style="width:' + pct + '%"></i></span><small>' + days + ' of ' + o.hire + ' days' + (o.permit ? ' · permit until ' + h(dayLabel(o.permit.to)) : '') + '</small>' +
             (o.mail ? '<small class="ysc-mail">' + ic('mail') + h(mailWhen(o)) + '</small>' : '') +
-            '<span class="ysk-a">' + (o.booked ? '<span class="tag ok">' + ic('check') + h(o.booked) + '</span>' : '<button class="btn sm" data-act="ySkip" data-k="exchange" data-id="' + o.id + '">' + ic('exchange') + 'Exchange</button><button class="btn sm" data-act="ySkip" data-k="collect" data-id="' + o.id + '">' + ic('truck') + 'Collection</button>') + '</span></div>';
+            (k === 'over' && (o.chased || o.rental) ? '<small class="ysc-mail">' + (o.chased ? ic('message') + 'Chased ' + plural(o.chased, 'time') + (o.rental ? ' · ' : '') : '') + (o.rental ? ic('pound') + 'Rental on, ' + money(o.rental.rate) + ' a week from ' + h(o.rental.from) : '') + '</small>' : '') +
+            '<span class="ysk-a">' + (o.booked ? '<span class="tag ok">' + ic('check') + h(o.booked) + '</span>' : '<button class="btn sm" data-act="ySkip" data-k="exchange" data-id="' + o.id + '">' + ic('exchange') + 'Exchange</button><button class="btn sm" data-act="ySkip" data-k="collect" data-id="' + o.id + '">' + ic('truck') + 'Collection</button>' +
+              (k === 'over' ? '<button class="btn sm" data-act="ykChase" data-id="' + o.id + '">' + ic('message') + 'Chase</button>' + (o.rental ? '' : '<button class="btn sm pri" data-act="ykRent" data-id="' + o.id + '">' + ic('pound') + 'Start charging rental</button>') : '')) + '</span></div>';
         }).join('') + '</div>';
       }
       return head + sec('over', 'Overdue', 'Past the ' + YC.prices(y).hireDays + ' day hire') + sec('soon', 'Coming up for collection', 'Within 3 days of the end of hire') + sec('rest', 'On hire', 'Plenty of time left' + (y.r4sk ? '. The newest shown here, plus ' + y.r4sk + ' more out on hire, all inside their ' + YC.prices(y).hireDays + ' days' : ''));

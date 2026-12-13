@@ -51,7 +51,12 @@
       t(-1, '09:20', 'PY68 TIP', 4860, 'tonne', 'On account', 'On account');
       t(-1, '11:45', 'KX19 VAN', 640, 'load', 'Cash', 'Paid');
       t(-1, '14:10', 'BL20 LND', 3120, 'tonne', 'On account', 'On account');
+      t(0, '06:48', 'PY68 TIP', 4380, 'tonne', 'On account', 'On account');
+      t(0, '07:05', 'BL20 LND', 3260, 'tonne', 'On account', 'On account');
+      t(0, '07:22', 'TL70 BLD', 1840, 'tonne', 'Cash', 'Paid');
       t(0, '07:38', 'RM68 SKP', 2980, 'tonne', 'On account', 'On account');
+      t(0, '07:56', 'KX19 VAN', 760, 'load', 'Cash', 'Paid');
+      t(0, '08:24', 'RM68 SKP', 3110, 'tonne', 'On account', 'On account');
       t(0, '08:12', 'KX19 VAN', 820, 'load', 'Card', 'Paid');
       t(0, '08:55', 'PY68 TIP', 5120, 'tonne', 'On account', 'On account');
       t(0, '09:31', 'TL70 BLD', 1260, 'tonne', 'Cash', 'Paid');
@@ -59,6 +64,10 @@
       t(0, '10:48', 'WR19 VAN', 860, 'tonne', 'Cash', 'Unpaid', { notes: 'Said he would pay on the way out' });
       t(0, '11:22', 'KX19 VAN', 0, 'load', 'Card', 'Paid', { customer: 'Mrs Kate Brennan', biz: false, driver: 'Kate', origin: '4 Pond Road, Knaphill GU21', waste: 'house', ewc: YC.STREAMS.house.ewc, net: 540, gross: 2680, tare: 2140, charge: PER_LOAD, vat: 17, total: 102, reg: 'LV66 KTB' });
       t(0, '12:04', 'RM68 SKP', 2410, 'tonne', 'On account', 'On account');
+      t(0, '12:48', 'PY68 TIP', 4970, 'tonne', 'On account', 'On account');
+      t(0, '13:30', 'BL20 LND', 3540, 'tonne', 'On account', 'On account');
+      t(0, '14:15', 'TL70 BLD', 1420, 'tonne', 'Cash', 'Paid');
+      t(0, '15:02', 'RM68 SKP', 2760, 'tonne', 'On account', 'On account');
       /* parked: a lorry weighed full, waiting to come back over empty */
       W.list.push({ no: 'TI-' + (W.n++), day: 0, time: YC.hhmm(Math.max(460, Math.min(761, YC.nowMin() - 8))), reg: 'RE17 HDT', customer: 'Hook Heath Driveways', biz: true, email: '', driver: 'Lee', origin: 'Hook Heath Road, Woking', load: 'Tipper', waste: 'hardcore', ewc: YC.STREAMS.hardcore.ewc, lic: 'CBDU388210', gross: 18640, tare: null, net: null, basis: 'tonne', rate: RATE.hardcore, charge: null, vat: null, total: null, pay: 'On account', status: 'Open', notes: '' });
       W.invoices.push({ no: 'WI-399', day: -32, customer: 'Pyrford Plastering Ltd', email: 'accounts@pyrfordplastering.co.uk', tickets: 9, tonnes: 41.6, net: 7280, total: 8736, status: 'Paid', paidDay: -6, due: -2 });
@@ -112,7 +121,40 @@
         '<div class="wiacts"><button class="btn" data-act="wiPark" id="wiPark">' + ic('clock') + 'Create open ticket</button><button class="btn pri lg" data-act="wiSave" id="wiSave"' + (c.ok ? '' : ' disabled') + '>' + ic('check') + (f.job ? 'Mark as done' : 'Save ticket') + '</button></div></section>';
     }
     function refreshCalc() { var c = calcHTML(), n = q('#wiNet'), k = q('#wiCalc'), b = q('#wiSave'); if (n) n.innerHTML = c.net; if (k) k.innerHTML = c.calc; if (b) b.disabled = !c.ok; }
-    function redrawForm() { var el = q('#wiForm'); if (!el) return; var ae = document.activeElement && document.activeElement.id, ss = document.activeElement && document.activeElement.selectionStart; el.outerHTML = formHTML(); if (ae && q('#' + ae)) { var x = q('#' + ae); x.focus(); try { x.setSelectionRange(ss, ss); } catch (e) {} } }
+    /* ---------- BACK TO TIP: the headline. The driver finished the job on his app; the office types his reg and the whole order comes through ---------- */
+    function tipList() { var y = Y(); return YC.LORRIES.filter(function (l) { return y.tip && y.tip[l.id]; }).map(function (l) { var tp = y.tip[l.id], j = y.jobs.filter(function (x) { return x.id === tp.job; })[0]; return { l: l, j: j, at: tp.at }; }).filter(function (x) { return x.j; }); }
+    function clk(t) { var d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+    function tipBody() {
+      var f = F(), y = Y(), L = tipList(), j = f.job && f.own ? y.jobs.filter(function (x) { return x.id === f.job; })[0] : null;
+      if (ui.wiDone && ui.wiDone.job && ui.wiTipDone) { var o = ui.wiDone, jd = y.jobs.filter(function (x) { return x.id === o.job; })[0];
+        return '<div class="wtip-ok" id="wiTipOk">' + ic('circle-check') + '<div><b>Weighed in and filed: ticket ' + h(o.no) + ', ' + ((o.net || 0) / 1000).toFixed(2) + ' t.</b><small>The real weight is on the order, the transfer note' + (jd && jd.wtn ? ' ' + h(jd.wtn) : '') + ' and the Defra record. Nobody typed the customer, the site or the waste.</small></div>' +
+          (jd ? '<span class="wiacts left"><button class="btn sm" data-act="y4Doc" data-k="tk" data-id="' + h(jd.id) + '">' + ic('stack') + 'Ticket</button>' + (jd.wtn ? '<button class="btn sm" data-act="y4Doc" data-k="wtn" data-id="' + h(jd.id) + '">' + ic('certificate') + 'WTN</button>' : '') + '<button class="btn sm" data-act="wiTipNext">Next lorry</button></span>' : '') + '</div>'; }
+      if (j) {
+        var lo = YC.lorry(j.lorry), st = YC.STREAMS[j.stream], ph = j.photos && j.photos.length ? j.photos[j.photos.length - 1] : null, n = nums();
+        return '<div class="wtip-job" id="wiTipJob"><div class="wtip-hd"><span class="yplate">' + h(lo.reg) + '</span><b>' + h(lo.driver) + '</b><span class="tag ok">' + ic('circle-check') + 'Matched to ' + h(j.id) + ' from the driver app</span></div>' +
+          '<div class="wtip-g"><div><small>Customer</small><b>' + h(YC.custName(S(), j.cust)) + '</b></div><div><small>Site</small><b>' + h(j.site.name) + '</b><span>' + h(j.site.pc) + '</span></div><div><small>Skip and job</small><b>' + h(YC.whatShort(j)) + '</b><span>' + h(j.id) + '</span></div><div><small>Waste</small><b>' + h(st.n) + '</b><span>EWC ' + h(st.ewc) + '</span></div>' +
+          '<div><small>Done on the driver app</small><b>' + (j.at && j.at.done ? clk(j.at.done) : '') + '</b><span>' + (j.sig && j.sig.name ? 'Signed by ' + h(j.sig.name) : 'Photo on the order') + '</span></div><div><small>Weighbridge</small><b>' + (n.net > 0 ? (n.net / 1000).toFixed(2) + ' t net' : 'Waiting') + '</b><span>' + (n.g ? n.g.toLocaleString('en-GB') + ' kg less ' + n.t.toLocaleString('en-GB') + ' kg tare' : '') + '</span></div></div>' +
+          (ph ? '<img class="wtip-ph" src="' + h(ph.src || YC.samplePhoto(ph.k, j.size)) + '" alt="Photo from the driver">' : '') +
+          '<div class="wiacts left"><button class="btn pri lg" data-act="wiTipFile" id="wiTipFile">' + ic('check') + 'Weigh in and file</button>' + (ui.wiOthers && ui.wiOthers.length > 1 ? '<button class="btn" data-act="wiTipOther">Not this job</button>' : '') + '<small class="muted">Ticket, transfer note and Defra record, in one tap</small></div></div>';
+      }
+      if (f.customer && !f.own && regKey(f.reg).length >= 5) return '<div class="ycr ok">' + ic('truck') + '<span><b>Not one of your lorries: ' + h(f.customer) + '.</b> Filled in from its last visit in the new ticket below.</span></div>';
+      return '<div class="wtip-l">' + (L.length ? L.map(function (x) { return '<button class="wtip-lo" data-act="wiTipPick" data-reg="' + h(x.l.reg) + '"><span class="yplate">' + h(x.l.reg) + '</span><span class="bd"><b>' + h(x.l.driver) + '</b><small>Back from ' + h(YC.custName(S(), x.j.cust)) + ', ' + h(YC.whatShort(x.j)) + (x.j.at && x.j.at.done ? ' · done ' + clk(x.j.at.done) : '') + '</small></span></button>'; }).join('') : '<p class="muted" style="margin:0">No lorries waiting to tip right now. When a driver finishes a collection or an exchange on the app, he shows here.</p>') + '</div>';
+    }
+    function tipHTML() {
+      return '<section class="card wtip" id="wiTip"><div class="yh-rh"><h3>' + ic('truck') + 'Back to tip</h3><small class="muted">Type the reg. Everything the driver did comes through</small></div>' +
+        '<div class="wtip-in"><input id="wiTipReg" placeholder="Type the reg, e.g. KS70 SKP" autocomplete="off" spellcheck="false" aria-label="Lorry registration" value="' + h(ui.wiTipReg || '') + '"></div><div id="wiTipBody">' + tipBody() + '</div></section>';
+    }
+    function redrawTip() { var b = q('#wiTipBody'); if (b) b.innerHTML = tipBody(); }
+    document.addEventListener('input', function (e) {
+      if (e.target.id !== 'wiTipReg') return;
+      var v = e.target.value; ui.wiTipReg = v; ui.wiTipDone = false; ui.wiDone = null; var f = F(); f.reg = v;
+      clearTimeout(ui.wiTT); ui.wiTT = setTimeout(function () { var f2 = F(); if (regKey(f2.reg).length >= 5) { if (!own(f2.reg)) { fresh(); F().reg = v; } lookup(); } redrawTip(); }, 300);
+    });
+    A.wiTipPick = function (el) { var i = q('#wiTipReg'); fresh(); ui.wiDone = null; ui.wiTipDone = false; ui.wiTipReg = el.dataset.reg; F().reg = el.dataset.reg; if (i) i.value = el.dataset.reg; lookup(); redrawTip(); };
+    A.wiTipFile = function () { ui.wiTipDone = true; A.wiSave(); ui.wiTipReg = ''; var i = q('#wiTipReg'); if (i) i.value = ''; var t = q('#wiTip'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+    A.wiTipNext = function () { ui.wiTipDone = false; ui.wiDone = null; fresh(); ui.wiTipReg = ''; UI.render(); var i = q('#wiTipReg'); if (i) i.focus(); };
+    A.wiTipOther = function () { var f = F(), L = ui.wiOthers || [], k = L.indexOf(f.job), nx = L[(k + 1) % L.length]; if (nx) A.wiJob({ dataset: { id: nx } }); redrawTip(); };
+    function redrawForm() { var el = q('#wiForm'); if (!el) return; var ae = document.activeElement && document.activeElement.id, ss = document.activeElement && document.activeElement.selectionStart; el.outerHTML = formHTML(); redrawTip(); if (ae && q('#' + ae)) { var x = q('#' + ae); x.focus(); try { x.setSelectionRange(ss, ss); } catch (e) {} } }
 
     A.wiSet = function (el) {
       var f = F(), k = el.dataset.k, v = el.dataset.v; f[k] = v;
@@ -233,7 +275,8 @@
       var done = ui.wiDone ? '<div class="card widone" id="wiDone"><div class="yh-rh"><h3>' + ic('circle-check') + h(ui.wiDone.no) + ' saved</h3><small class="muted">' + h(ui.wiDone.customer) + ' · ' + h(ui.wiDone.reg) + ' · ' + ((ui.wiDone.net || 0) / 1000).toFixed(2) + ' t' + (ui.wiDone.own ? '' : ' · ' + gbp(ui.wiDone.total)) + '</small></div><div class="wiacts left"><button class="btn sm pri" data-act="wiTicket" data-no="' + ui.wiDone.no + '">' + ic('printer') + 'Print ticket</button><button class="btn sm" data-act="wiNew">Next lorry</button></div><small class="muted">' + (ui.wiDone.email && !ui.wiDone.own ? 'Ticket emailed to ' + h(ui.wiDone.email) + '. ' : '') + 'Added to waste tracking, ready to submit. Filed under ' + h(ui.wiDone.own ? 'Waste in / Own loads' : ui.wiDone.biz ? 'Waste in / Business Customers / ' + ui.wiDone.customer : 'Waste in / Residential & One-Off Tips') + '.</small></div>' : '';
       var bridge = window.DSGBRIDGE ? window.DSGBRIDGE() : '';
       var tabs = '<div class="ufil"><div class="ychips" style="margin:0">' + [['today', 'Today'], ['owed', 'Unpaid'], ['acct', 'On account'], ['inv', 'Waste in invoices'], ['biz', 'Business customers'], ['res', 'Residential & one-off'], ['all', 'All tickets']].map(function (x) { return '<button class="ychip' + (f === x[0] ? ' on' : '') + '" data-act="wiF" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div><input class="wiq" id="wiQ" placeholder="Search customer, vehicle or ticket" value="' + h(ui.wiQ || '') + '" autocomplete="off"></div>';
-      return head + openL + bridge + stats + estBar + done + formHTML() + tabs + listHTML(f, qq);
+      if (ui.wiTipDone) done = '';
+      return head + tipHTML() + openL + stats + bridge + estBar + done + formHTML() + tabs + listHTML(f, qq);
     };
     function ownLoadsAll() { var o = []; YC.LORRIES.forEach(function (l) { ownLoads(l.id).forEach(function (x) { if (x.t && x.t.est) o.push(x); }); }); return o; }
     function listHTML(f, qq) {

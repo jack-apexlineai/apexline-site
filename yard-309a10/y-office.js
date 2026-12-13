@@ -78,6 +78,13 @@
           bx('C. Carrier', '<b>' + h(YC.CARRIER.name) + '</b><br>Waste carrier ' + YC.CARRIER.reg + (lo ? '<br>Vehicle ' + h(lo.reg) + ', driver ' + h(lo.driver) : '')) + bx('D. Where it went', '<b>' + h(tip.n) + '</b><br>Permit ' + h(tip.permit)) + '</div>' +
           '<div class="yw-sig"><div><small>Customer</small><img src="' + YC.sampleSig() + '" alt="Customer signature"><span>' + h(who) + '</span></div><div><small>Driver</small><img src="' + YC.sampleSig('d') + '" alt="Driver signature"><span>' + h(lo ? lo.driver : '') + '</span></div></div><p class="yw-dec">I confirm I have fulfilled my duty to apply the waste hierarchy as required by Regulation 12 of the Waste (England and Wales) Regulations 2011.</p>';
       }
+      if (kind === 'dn') {
+        var dt = o.at && o.at.done ? new Date(o.at.done) : null, dWhen = dt ? String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0') : '';
+        return docHead('Delivery note', dnNo(o), dLong(o.day) + (dWhen ? ' ' + dWhen : '')) + '<div class="yw-g">' + bx('Delivered to', '<b>' + h(who) + '</b><br>' + h(site)) + bx('What', '<b>' + h(YC.what(o)) + '</b><br>For ' + h(st.n) + ', EWC ' + st.ewc) +
+          bx('Placed', o.permit ? 'On the road, council permit ' + h(o.permit.ref) : 'On the drive or site, off the road') + bx('Delivered by', '<b>' + h(YC.CARRIER.name) + '</b>' + (lo ? '<br>Vehicle ' + h(lo.reg) + ', driver ' + h(lo.driver) : '') + (dWhen ? '<br>Signed for at ' + dWhen : '')) + '</div>' +
+          '<div class="yw-sig"><div><small>Received and accepted by</small><img src="' + YC.sampleSig() + '" alt="Customer signature"><span>' + h(who) + '</span></div><div><small>Driver</small><img src="' + YC.sampleSig('d') + '" alt="Driver signature"><span>' + h(lo ? lo.driver : '') + '</span></div></div>' +
+          '<p class="yw-dec">Delivered and accepted in good order. Made by itself the moment the customer signed on the driver\'s screen, with the site photo kept on the order. ' + YC.prices(Y()).hireDays + ' days hire starts today.</p>';
+      }
       if (kind === 'tk' && t) {
         var tare = t.tare != null ? t.tare : Math.round((t.gross - t.net) * 100) / 100;
         return docHead('Weighbridge ticket', t.id, dLong(t.day) + ' ' + YC.hhmm(t.time)) + '<div class="yw-g">' + bx('Vehicle', '<span class="yplate sm">' + h(lo ? lo.reg : '') + '</span><br>Our lorry, driver ' + h(lo ? lo.driver : '')) + bx('Weights', 'Gross ' + t.gross.toFixed(2) + ' t<br>Tare ' + tare.toFixed(2) + ' t<br><b>Net ' + t.net.toFixed(2) + ' t</b>') +
@@ -86,15 +93,16 @@
       }
       return '';
     }
-    var DOCN = { inv: 'Invoice', conf: 'Booking confirmation', wtn: 'Waste transfer note', tk: 'Tip ticket' };
+    var DOCN = { inv: 'Invoice', conf: 'Booking confirmation', wtn: 'Waste transfer note', tk: 'Tip ticket', dn: 'Delivery note' };
+    function dnNo(o) { return 'DN-' + String(o.id).replace(/^\D+/, ''); }
     function docBtns(o) {
-      var b = [['inv', 'Invoice'], ['conf', 'Confirmation']]; if (o.wtn && (o.past || o.status === 'done')) b.push(['wtn', 'WTN']); if (ticketOf(o)) b.push(['tk', 'Ticket']);
-      return '<span class="ydocb">' + b.map(function (x) { return '<button class="btn sm" data-act="y4Doc" data-k="' + x[0] + '" data-id="' + h(o.id) + '">' + ic(x[0] === 'inv' ? 'receipt' : x[0] === 'wtn' ? 'certificate' : x[0] === 'tk' ? 'stack' : 'file-text') + x[1] + '</button>'; }).join('') + '</span>';
+      var b = [['inv', 'Invoice'], ['conf', 'Confirmation']]; if (o.wtn && (o.past || o.status === 'done')) b.push(['wtn', 'WTN']); if (o.type === 'deliver' && (o.past || o.status === 'done')) b.push(['dn', 'Delivery note']); if (ticketOf(o)) b.push(['tk', 'Ticket']);
+      return '<span class="ydocb">' + b.map(function (x) { return '<button class="btn sm" data-act="y4Doc" data-k="' + x[0] + '" data-id="' + h(o.id) + '">' + ic(x[0] === 'inv' ? 'receipt' : x[0] === 'wtn' || x[0] === 'dn' ? 'certificate' : x[0] === 'tk' ? 'stack' : 'file-text') + x[1] + '</button>'; }).join('') + '</span>';
     }
     function findOrder(id) { return Y().jobs.filter(function (j) { return j.id === id; })[0] || past().filter(function (j) { return j.id === id; })[0]; }
     A.y4Doc = function (el) {
       var o = findOrder(el.dataset.id), k = el.dataset.k; if (!o) return;
-      var body = docHTML(k, o), no = k === 'inv' ? invNo(o) : k === 'wtn' ? o.wtn : k === 'tk' ? (ticketOf(o) || {}).id : o.id;
+      var body = docHTML(k, o), no = k === 'inv' ? invNo(o) : k === 'wtn' ? o.wtn : k === 'dn' ? dnNo(o) : k === 'tk' ? (ticketOf(o) || {}).id : o.id;
       ui.y4DocNow = { k: k, id: o.id, no: no };
       modal(ic('file-text') + ' ' + h(DOCN[k]) + ' ' + h(no), '<div class="yw ydoc" id="y4DocBody">' + body + '</div><div class="ydoc-other">' + docBtns(o) + '</div>',
         '<button class="btn" data-act="close">Close</button><span class="sp"></span><button class="btn" data-act="yPrint">' + ic('printer') + 'Print</button><button class="btn pri" data-act="y4DocDl" id="y4DocDl">' + ic('download') + 'Download</button>', 'wide ywm');

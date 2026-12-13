@@ -31,6 +31,30 @@
     roro: { 20: { price: 450, incl: 2 }, 40: { price: 595, incl: 3 } },
     overRate: 75, grab: 380, muck: 360, hireDays: 14, permit: 65, waitIncl: 30, waitPer15: 25
   };
+  /* skip stock: how many of each size the yard owns and how many are in the yard now */
+  YC.STOCK0 = { 4: [30, 8], 6: [40, 12], 8: [90, 4], 12: [50, 2], 14: [30, 6], 16: [25, 1] };
+  YC.stock = function (Y) {
+    if (!Y.stock) { Y.stock = {}; Object.keys(YC.STOCK0).forEach(function (z) { Y.stock[z] = { tot: YC.STOCK0[z][0], yard: YC.STOCK0[z][1] }; }); }
+    YC.SIZES.forEach(function (z) { if (!Y.stock[z]) Y.stock[z] = { tot: 0, yard: 0 }; });
+    return Y.stock;
+  };
+  YC.LOW = 4;
+  function dLbl(off) { if (off === 0) return 'today'; if (off === 1) return 'tomorrow'; return YC.dayDate(off).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); }
+  /* the stock line in the booking form: fine, low, or none in with when the next one is due back */
+  YC.stockNote = function (Y, z, esc, notSite) {
+    var st = YC.stock(Y)[z]; if (!st) return null;
+    var nb = YC.nextBack(Y, z, notSite), back = nb ? 'Next ' + z + ' yard due back ' + dLbl(nb.day) + ', collection from ' + esc(nb.site.name.split(',')[0]) + ' (' + nb.id + ').' : 'None booked to come back yet: chase the overdue ' + z + ' yards on Skips on site.';
+    if (st.yard <= 0) return { k: 'bad', t: '<b>Stock low: no ' + z + ' yards in the yard.</b> ' + back };
+    if (st.yard <= YC.LOW) return { k: 'amber', t: '<b>Stock low: ' + st.yard + ' of ' + st.tot + ' ' + z + ' yards left in the yard.</b> ' + back };
+    return { k: 'ok', t: st.yard + ' of ' + st.tot + ' ' + z + ' yards in the yard.' };
+  };
+
+  /* the next skip of a size due back: a booked collection that has not happened yet */
+  YC.nextBack = function (Y, z, notSite) {
+    return (Y.jobs || []).filter(function (j) { return j.type === 'collect' && +j.size === +z && j.status !== 'done' && j.day >= 0 && !(notSite && j.site && j.site.name === notSite); }).sort(function (a, b) { return a.day - b.day || a.win[0] - b.win[0]; })[0] || null;
+  };
+  /* sizes the owner has added on the price list join the booking form */
+  YC.syncSizes = function (Y) { var P = YC.prices(Y); (P.addSizes || []).forEach(function (z) { if (YC.SIZES.indexOf(z) < 0) YC.SIZES.push(z); }); YC.SIZES.sort(function (a, b) { return a - b; }); return YC.SIZES; };
   YC.prices = function (Y) { if (Y && !Y.prices) Y.prices = JSON.parse(JSON.stringify(YC.PRICES)); return (Y && Y.prices) || YC.PRICES; };
   YC.isRoro = function (j) { return (j.size || 0) >= 20 && j.type !== 'grab' && j.type !== 'muck'; };
   YC.priceFor = function (Y, j) {
@@ -306,7 +330,7 @@
     Y.inbox = [
       { id: 'm1', kind: 'quote', ch: 'wa', cust: 'c5', site: 0, size: 8, at: now0 - 14 * 60000, unread: true,
         text: 'Hi Dave, how much for an 8 yard skip at Westgate Road in Weybridge? It can go on the drive. Thanks' },
-      { id: 'm2', kind: 'book', ch: 'wa', cust: 'c4', site: 1, size: 6, voice: 11, at: now0 - 6 * 60000, unread: true,
+      { id: 'm2', kind: 'book', ch: 'wa', cust: 'c4', site: 1, size: 8, voice: 11, at: now0 - 6 * 60000, unread: true,
         type: 'exchange', time: 'early',
         text: 'Can you do an exchange at the Horsell job first, soonest availability?' }
     ];
@@ -319,11 +343,11 @@
       { id: 'IN-772', time: 610, carrier: 'Westmarsh Roofing (own waste)', reg: '', veh: 'WR19 VAN', stream: 'wood', net: 0.86, est: false, why: 'No carrier registration number, and no reason given' },
       { id: 'IN-773', time: 655, carrier: 'Hollin Vale Skips', reg: 'CBDU418027', veh: 'SS70 HKL', stream: 'mixed', net: null, est: true, why: 'No weight: the weighbridge was down, so an estimate has to be entered' }
     ];
-    /* the first skip of the day, hardcore quoted with 4 tonnes included, came back heavy: it waits on the weighbridge screen for one tap */
+    /* the first skip of the day: skips are all-in, the weight is in the price, so it is just weighed and filed */
     var b0 = new Date(); b0.setHours(0, 0, 0, 0);
     var heavy = Y.jobs.filter(function (j) { return j.id === 'DSG-3120'; })[0];
     if (heavy) {
-      heavy.incl = 4; heavy.at.onway = b0.getTime() + 415 * 60000; heavy.at.arrived = b0.getTime() + 430 * 60000; heavy.eta = { at: heavy.at.onway, text: '' };
+      heavy.incl = null; heavy.at.onway = b0.getTime() + 415 * 60000; heavy.at.arrived = b0.getTime() + 430 * 60000; heavy.eta = { at: heavy.at.onway, text: '' };
       YC.complete(S, Y, heavy, { net: 4.86, plate: true }, b0.getTime() + 455 * 60000);
     }
     YC.settle(S, Y, true);

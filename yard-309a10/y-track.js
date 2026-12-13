@@ -258,6 +258,11 @@
       if ((b.svc === 'skip' || b.svc === 'roro') && b.type === 'wait') t += '. ' + YC.waitLine({ wait: waitOf(b) }) + '.';
       return t;
     }
+    function stockBox(b) {
+      if (!(b.type === 'deliver' || b.type === 'exchange') || !b.size) return '';
+      var so = null; try { so = siteObj(b); } catch (e) {} var n = YC.stockNote(Y(), b.size, h, so && so.name); if (!n) return '';
+      return '<div class="ycr ' + n.k + ' ykstock" id="y3Stock" role="status">' + ic(n.k === 'ok' ? 'skip' : 'alert') + '<span>' + n.t + '</span></div>';
+    }
     function html3() {
       var b = st3(), s = S(), y = Y(), skipish = b.svc === 'skip' || b.svc === 'roro', P = YC.prices(y), M = b.looked ? knownSites(b.pc) : [];
       var o = '<div class="y3">' +
@@ -277,7 +282,7 @@
       } else if (b.pick) o += '<div class="y3-s"><span class="y3-n">2</span><div class="field">' + (b.oneoff ? '<div class="ycr ok">' + ic('user') + '<span><b>' + h(YC.oneoff(b.oneoff).name) + '</b>, ' + h(YC.oneoff(b.oneoff).phone) + '. Filled in from their last job.</span></div>' : K.creditBox(b.cust)) + '</div></div>';
       if (siteObj(b)) {
         o += '<div class="y3-s"><span class="y3-n">3</span><div class="field"><label>Service</label>' + chips('svc', b.svc, [['skip', 'Skip'], ['grab', 'Grab'], ['muck', 'Muckaway']]) +
-          (skipish ? chips('type', b.type, TYPE_CH) + '<label>Size</label>' + (b.svc === 'skip' ? chips('size', b.size, YC.SIZES.map(function (z) { return [z, z + ' yd']; })) : chips('rsize', b.rsize, YC.RORO_SIZES.map(function (z) { return [z, z + ' yd, ' + P.roro[z].incl + ' t incl']; })))
+          (skipish ? chips('type', b.type, TYPE_CH) + '<label>Size</label>' + (b.svc === 'skip' ? chips('size', b.size, YC.SIZES.map(function (z) { return [z, z + ' yd']; })) + stockBox(b) : chips('rsize', b.rsize, YC.RORO_SIZES.map(function (z) { return [z, z + ' yd, ' + P.roro[z].incl + ' t incl']; })))
             : chips('loads', b.loads, [[1, '1 load'], [2, '2 loads'], [3, '3 loads'], [4, '4 loads']])) + '</div></div>';
         if (skipish && b.type === 'wait') o += waitFields(b);
         if (skipish && b.type === 'deliver') o += '<div class="y3-s"><span class="y3-n">' + ic('certificate') + '</span><div class="field"><label>Where does it go?</label>' + chips('place', b.place, [['site', 'On the drive or site'], ['road', 'On the road']]) +
@@ -372,13 +377,14 @@
       if (ow && b.owAck === 'add') { j.owed = ow.amt; j.notes = ('Collect ' + money(ow.amt, ow.amt % 1 !== 0) + ' cash owed from the last job. ' + j.notes).trim(); j.log.push({ at: Date.now(), t: 'Driver told to collect ' + money(ow.amt) + ' cash owed from the last job' }); }
       if (c && b.pick === 'new' && !c.sites.some(function (s) { return s.pc === site.pc && s.name === site.name; })) c.sites.push({ name: site.name, pc: site.pc });
       y.jobs.push(j);
+      var stN = null; if ((j.type === 'deliver' || j.type === 'exchange') && j.size) { stN = YC.stockNote(y, j.size, h, site.name); if (j.type === 'deliver') { var stk = YC.stock(y)[j.size]; if (stk && stk.yard > 0) stk.yard--; } }
       if (perm) { y.permits = y.permits || []; y.permits.unshift({ id: 'PM-' + (600 + y.permits.length), job: id, cust: j.cust, addr: site.name, pc: site.pc, council: YC.councilFor(site.pc), status: 'apply', paidBy: null, price: YC.prices(y).permit, ref: j.permit.ref, from: off, to: off + 14, createdAt: Date.now(), log: [] }); }
       if (b.fromMsg) { var m = (y.inbox || []).filter(function (x) { return x.id === b.fromMsg; })[0]; if (m) { m.booked = true; m.job = id; m.draft = 'Hi ' + K.msgFirst(m) + ', booked in for ' + K.dayName(off) + ', ' + bwinLbl(b.time) + ', ' + YC.whatShort(j) + (j.type === 'wait' ? ' (' + YC.waitLine(j, y) + ')' : '') + ' at ' + site.name.split(',')[0] + '. Cheers, Dave'; } }
       y.v++; K.save();
       var s2 = j.bookedIn, tm = Math.floor(s2 / 60) + ':' + String(s2 % 60).padStart(2, '0');
       var m2 = q('#layer .y3m');
       if (m2) {
-        m2.querySelector('.mbd').innerHTML = '<div class="y3done" id="y3Done"><span class="y3tick">' + ic('circle-check') + '</span><h3>Booked in ' + tm + '</h3><p><b>' + h(id) + '</b> · ' + h(YC.what(j)) + '<br>' + h(YC.custName(S(), j.cust)) + ', ' + h(site.name + ', ' + site.pc) + '<br>' + h(K.dayLong(off)) + ', ' + h(bwinLbl(b.time)) + (j.type === 'wait' ? '<br>' + h(YC.waitLine(j, y)) : '') + '<br>' + h(money(j.price)) + ' + VAT' + (b.pmode === 'custom' ? ', custom price' : '') + (j.pay === 'cash' ? '<br><span class="tag ycashjob">Cash job</span> ' + h(YC.cashLine(j)) : j.pay === 'card' ? '<br><span class="tag ok">Paid by card</span> ' + h(YC.cashLine(j).replace(/ cash$/, '')) : '') + (j.owed ? '<br><span class="tag bad">Collect ' + h(money(j.owed)) + ' owed</span>' : '') + '</p>' +
+        m2.querySelector('.mbd').innerHTML = '<div class="y3done" id="y3Done"><span class="y3tick">' + ic('circle-check') + '</span><h3>Booked in ' + tm + '</h3><p><b>' + h(id) + '</b> · ' + h(YC.what(j)) + '<br>' + h(YC.custName(S(), j.cust)) + ', ' + h(site.name + ', ' + site.pc) + '<br>' + h(K.dayLong(off)) + ', ' + h(bwinLbl(b.time)) + (j.type === 'wait' ? '<br>' + h(YC.waitLine(j, y)) : '') + '<br>' + h(money(j.price)) + ' + VAT' + (b.pmode === 'custom' ? ', custom price' : '') + (j.pay === 'cash' ? '<br><span class="tag ycashjob">Cash job</span> ' + h(YC.cashLine(j)) : j.pay === 'card' ? '<br><span class="tag ok">Paid by card</span> ' + h(YC.cashLine(j).replace(/ cash$/, '')) : '') + (j.owed ? '<br><span class="tag bad">Collect ' + h(money(j.owed)) + ' owed</span>' : '') + '</p>' + (stN && stN.k !== 'ok' ? '<div class="ycr ' + stN.k + ' ykstock" id="y3StockDone">' + ic('alert') + '<span>' + stN.t + '</span></div>' : '') +
           '<small class="muted">Confirmation sent to the customer. Give it a lorry on the day plan' + (perm ? '. Permit card made: apply within 30 minutes' : '') + '.</small></div>';
         m2.querySelector('.mft').innerHTML = '<span class="sp"></span><button class="btn" data-act="yBook">' + ic('plus') + 'Book another</button><button class="btn pri" data-act="y3Done">Done</button>';
       }
