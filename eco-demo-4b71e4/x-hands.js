@@ -200,7 +200,7 @@
 
     /* ---------- the partner portal inside the office ---------- */
     function partners() { return CS.S.suppliers.filter(function (s) { return s.rates && (s.rates.skip || s.rates.grab) && CS.S.jobs.some(function (j) { return j.sup === s.id; }); }); }
-    function pid() { var p = ui.spPick; if (!p || !CS.sup(p)) p = 's1'; return p; }
+    function pid() { var p = ui.spPick; if (!p || !CS.sup(p)) { var b = partners().filter(function (s) { return CS.S.jobs.some(function (j) { return j.sup === s.id && j.status === 'booked'; }); })[0]; p = ui.spPick = b ? b.id : 's1'; } return p; }
     UI.V.supportal = function () {
       var s = CS.sup(pid());
       return '<div class="xp-ptl-hd"><div class="xp-ptl-tt"><h2>' + ic('warehouse') + 'Partner portal</h2><p>What each partner sees when they log in. They confirm your purchase orders, add the ticket when they collect, and send price lists and invoices. It all lands here straight away.</p></div>' +

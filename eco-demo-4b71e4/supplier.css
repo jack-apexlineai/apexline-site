@@ -28,3 +28,6 @@
   .pbody.sp .sp-hero{padding:26px 28px;border-radius:18px}.pbody.sp .sp-row{padding:16px 20px}
 }
 .sp-hero{padding:18px;border-radius:16px}
+.sp-up.three{grid-template-columns:repeat(3,1fr)}
+.sp-need{display:flex;gap:10px;align-items:center;background:var(--amber-l,#fff4e0);border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:14px}.sp-need svg{width:20px;height:20px;color:var(--amber,#d98200);flex:none}
+@media (max-width:900px){.sp-up.three{grid-template-columns:1fr}}

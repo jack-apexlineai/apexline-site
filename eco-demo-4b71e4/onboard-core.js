@@ -73,7 +73,7 @@
     if (sup.s17 && (d = doc('s17', 'wcl'))) {     /* carrier licence due: the reminder has already gone */
       d.exp = 18; d.reg.exp = 18;
       var s17 = CS.sup('s17'); if (s17) s17.licExp = 18;
-      L(at(-12, 9, 0), 'System', 's17', 'Reminder emailed to Mick: carrier licence ' + d.no + ' runs out on ' + C.dateOf(18) + ', please send the new one', 'remind');
+      L(at(-12, 9, 0), 'System', 's17', 'Reminder emailed to Steve: carrier licence ' + d.no + ' runs out on ' + C.dateOf(18) + ', please send the new one', 'remind');
       sup.s17.sent = [{ k: 'wcl', at: at(-12, 9, 0), how: 'auto' }];
     }
     if (sup.s3 && (d = doc('s3', 'el'))) {

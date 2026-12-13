@@ -71,7 +71,7 @@
     { id: 's16', pref: 'email', recov: 70, hireDays: 14, weekRate: 35, name: 'Redgate Skip and Grab', contact: 'Terry', phone: '07700 900196', base: 'St Helens', services: ['skip', 'grab'],
       areas: ['WA', 'L', 'WN', 'PR'], rates: { skip: { 2: 147, 4: 185, 6: 220, 8: 250, 10: 290, 12: 320, 14: 350, 16: 380, 20: 262, 30: 292, 35: 305, 40: 320 }, roroT: 85, grab: 340 },
       resp: 240, onTime: 32, wtn: 41, jobs: 6, cbdu: 'CBDU412688', licExp: 120 },
-    { id: 's17', pref: 'email', recov: 84, hireDays: 14, weekRate: 30, name: 'Marshside Waste Services', contact: 'Mick', phone: '07700 900203', base: 'Runcorn', services: ['skip', 'grab'],
+    { id: 's17', pref: 'email', recov: 84, hireDays: 14, weekRate: 30, name: 'Marshside Waste Services', contact: 'Steve', phone: '07700 900203', base: 'Runcorn', services: ['skip', 'grab'],
       areas: ['WA', 'L', 'CH'], rates: { skip: { 2: 162, 4: 200, 6: 235, 8: 265, 10: 300, 12: 330, 14: 360, 16: 390, 20: 272, 30: 302, 35: 316, 40: 330 }, roroT: 88, grab: 395 },
       resp: 95, onTime: 78, wtn: 76, jobs: 14, cbdu: 'CBDU397215', licExp: 260 }
   ];
