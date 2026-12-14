@@ -432,7 +432,7 @@
   window.addEventListener('pagehide', keepNow);
   document.addEventListener('visibilitychange', function () { if (document.hidden) keepNow(); });
 
-  var flushing = false, flushAgain = false, flushAt = 0, flushGen = 0, heldShown = 0, solo = 0, soloFails = 0;
+  var flushing = false, flushAgain = false, flushAt = 0, flushGen = 0, heldShown = 0, solo = 0, soloFails = 0, flushP = null;
   /* the database said no because this sign in may not change it (row level security), or a job with work is never deleted */
   NB.isRefusal = function (err) { return /row-level security|\brls\b|never deleted|not allowed|permission denied|cannot give|only the owner can|has been deleted/i.test(String(err || '')); };
   /* a fault that clears by itself (the database full or read only, a timeout, a restart): the change waits on this device for
@@ -483,6 +483,7 @@
   NB.serverHas = function (c, id, text) { return !pending[c + '|' + id] && !!NB.base[c] && typeof NB.base[c][id] === 'string' && NB.base[c][id].indexOf(text) >= 0; };
   NB.LABEL = { jobs: 'a job', fitters: 'a technician', users: 'a user', operators: 'a customer', vehicles: 'a vehicle', settings: 'the settings', stock: 'a part', invoices: 'an invoice', prices: 'a price', tasks: 'a team task', taskBoards: 'a team tasks board' };
   NB.flush = function () {
+    if (NB.signingOut) return Promise.resolve();   // signed out: without the sign in the database refuses it (sign out waits for the queue first)
     if (!NB.me || !NB.outbox.length) { paintQueue(); return Promise.resolve(); }
     if (flushing) {
       /* a send that never came back (an iPad's Wi-Fi dropped mid-send, or it slept: 4 Dec, Ryan's clock on sat on his iPad for
@@ -512,7 +513,7 @@
        new send came back the change was taken off the queue with that edit never sent. */
     batch.forEach(function (o) { o.sent = true; o.fl = gen; });
     var payload = batch.map(function (o) { return { coll: o.coll, id: o.id, op: o.op, data: o.data, at: o.at }; });
-    return NB.sb.rpc('apply_changes', { changes: payload }).then(function (r) {
+    return flushP = NB.sb.rpc('apply_changes', { changes: payload }).then(function (r) {
       if (r.error) throw r.error;
       NB.online = true; NB.reachedAt = Date.now();
       var changed = false;
@@ -547,7 +548,7 @@
       batch.forEach(function (o) { if (o.fl === gen) { delete o.sent; delete o.fl; } });
       if (gen !== flushGen) return;
       var msg = String((e && e.message) || e || '');
-      if (e && /JWT|token|auth/i.test(msg)) NB.sb.auth.refreshSession().catch(function () { });
+      if (e && /JWT|token|auth|permission denied for function/i.test(msg)) NB.sb.auth.refreshSession().catch(function () { });   // a send with no sign in on it is refused that way
       /* the database answered with an error for the whole send (audit B6, B7): that is not "No signal". The changes wait on
          this device and go one at a time next, so one that cannot be saved never holds up the rest */
       if (e && e.message && !/fetch|network|load failed|abort|offline|JWT|token/i.test(msg)) {
@@ -1251,21 +1252,46 @@
     });
   }
 
+  /* Sign out sends everything first (14 Dec, reports 137, 141, 142, 143: Clock off for the day, then Sign out. The clock off
+     was still on its way, so the queue looked "not reached the office (no signal)"; OK signed out, the send already going
+     finished and the next part (the job's history line, or more) went with no sign in, was refused, and the sign out then
+     deleted the queue). Now a send on its way is waited for and the queue sent again until it is empty, or there is no
+     signal; only what really could not go is asked about. Once signed out nothing more is sent. */
+  NB.sendAll = function (rounds) {
+    rounds = rounds == null ? 6 : rounds;
+    var idle = function () {
+      return flushing && flushP ? Promise.race([Promise.resolve(flushP).catch(function () { }), new Promise(function (r) { setTimeout(r, NB.SENDALL_WAIT || 12000); })]) : Promise.resolve();
+    };
+    return idle().then(function () {
+      if (!NB.outbox.length || rounds <= 0 || NB.signingOut) return NB.outbox.length;
+      return Promise.resolve(NB.flush()).then(idle).then(function () {
+        if (!NB.outbox.length || !NB.online) return NB.outbox.length;
+        return new Promise(function (r) { setTimeout(r, 300); }).then(function () { return NB.sendAll(rounds - 1); });
+      });
+    });
+  };
   NB.signOut = function () {
+    if (NB.signingOut || signOutBusy) return;
     var go = function () {
+      NB.signingOut = true;   // from here nothing is sent: the sign in is about to go
       NB.sb.auth.signOut({ scope: 'local' }).catch(function () { }).then(function () {
         return Promise.all([kdel('state'), kdel('base'), kdel('outbox'), kdel('since'), kdel('me'), kdel('ver'), kdel('gen'), kdel('stateGen')]);
       }).then(function () { try { sessionStorage.clear(); } catch (e) { } location.reload(); });
     };
-    if (NB.outbox.length) {
-      NB.flush().then(function () {
-        if (NB.outbox.length && !confirm(NB.outbox.length + ' changes have not reached the office yet (no signal). If you sign out now they are lost. Sign out anyway?')) return;
+    try { if (NB.rescue) NB.rescue(); } catch (e) { }   // anything still only on the screen goes in the queue first
+    if (NB.outbox.length || flushing) {
+      signOutBusy = true;
+      try { WS.toast('Sending your changes to the office before signing out...', ''); } catch (e) { }
+      NB.sendAll().then(function (left) {
+        signOutBusy = false;
+        if (left && !confirm(left + ' change' + (left === 1 ? ' has' : 's have') + ' not reached the office yet (no signal). If you sign out now ' + (left === 1 ? 'it is' : 'they are') + ' lost. Sign out anyway?')) return;
         go();
-      });
+      }, function () { signOutBusy = false; });
       return;
     }
     go();
   };
+  var signOutBusy = false;
 
   /* ---------------------------------------------------------------- start */
   /* the app's files, one after another. A file that does not come is tried again at the same address (4 more tries);
