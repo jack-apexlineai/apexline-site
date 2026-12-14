@@ -22,7 +22,7 @@
         S('t2', 'Customer', 'A new builder, first time asking, by email', 'What size skip do I need for a kitchen strip out?'),
         S('t3', 'Customer', 'Lisa, on WhatsApp, 10:25', 'Where\'s the skip? It was meant to be here by 10'),
         S('t4', 'Supplier', 'Sarah at Mersey Valley Skips, on WhatsApp', 'Can\'t do Thursday for Birkdale, driver off. Friday AM ok?'),
-        S('t5', 'Customer', 'Gemma, the QS on the Callands job, by email', 'Can you send all the transfer notes for November for Callands please?'),
+        S('t5', 'Customer', 'Rosie, the QS on the Callands job, by email', 'Can you send all the transfer notes for November for Callands please?'),
         S('t6', 'Customer', 'Mark, on WhatsApp, not happy', 'Second time your driver has blocked the neighbour\'s drive'),
         S('t7', 'You need to', 'Dean at Calderway still has not sent the transfer note for ECO-28807. It is 8 days late', 'Message Dean'),
         S('t8', 'You need to', 'You sent Hannah a price for a 12 yarder 4 days ago. No reply', 'Follow Hannah up'),
@@ -96,7 +96,7 @@
       t2: 'Hiya Dan, for a kitchen strip out an 8 yarder is usually bang on. If there\'s a lot of plasterboard let me know, it has to go separate. Want me to book one in?\nCheers, Tyler',
       t3: 'Hiya Lisa, sorry about that. Just spoke to the driver, he\'s 20 mins out. I\'ll keep an eye on it for you.\nCheers, Tyler',
       t4: 'Morning Sarah, no worries. Let me check with the customer and I\'ll come back to you within the hour.\nCheers, Tyler',
-      t5: 'Hiya Gemma, no problem, all 14 WTNs for Callands are attached. They\'re on your portal too if you need them again.\nCheers, Tyler',
+      t5: 'Hiya Rosie, no problem, all 14 WTNs for Callands are attached. They\'re on your portal too if you need them again.\nCheers, Tyler',
       t6: 'Hi Mark, I\'m really sorry, that\'s not good enough. I\'ve spoken to the haulier and it won\'t happen again. I\'ll ring you in 10 to sort it properly.\nTyler',
       t7: 'Morning Dean, still need the WTN for ECO-28807 please, the customer\'s chasing me for it. Can you get it over today?\nCheers, Tyler',
       t8: 'Hiya Hannah, just checking you got the price for the 12 yarder? Happy to get it booked in for you.\nCheers, Tyler',
@@ -234,7 +234,7 @@
       ben: [['quiet', 'A big account has gone quiet', { first: 'Paul' }], ['complaint', 'A complaint reached you directly', { first: 'Mark' }], ['thanks', 'A partner sorted something for you', { first: 'Sarah' }], ['quoteChase', 'A big quote has had no reply', { first: 'Hannah', desc: 'North West sites package' }]]
     };
     var TPL = {
-      tyler: [['booked', 'Booking confirmation', { first: 'Craig', desc: '8 yard skip', day: 'Friday', id: 'ECO-29074' }], ['etaTell', 'On the way, with the time', { first: 'Neil', desc: '12 yard skip', eta: '2 and 3' }], ['wtnChase', 'Transfer note chaser', { first: 'Dean', ids: 'ECO-28807', n: 1 }], ['poChase', 'Purchase order chaser', { first: 'Martin', ids: 'ECO-29063', when: 'tomorrow 12 to 2' }], ['quoteChase', 'Quote follow-up', { first: 'Hannah', desc: '12 yard skip' }], ['wtnSend', 'Transfer notes to a customer', { first: 'Gemma', site: 'Callands', n: 3 }]],
+      tyler: [['booked', 'Booking confirmation', { first: 'Craig', desc: '8 yard skip', day: 'Friday', id: 'ECO-29074' }], ['etaTell', 'On the way, with the time', { first: 'Neil', desc: '12 yard skip', eta: '2 and 3' }], ['wtnChase', 'Transfer note chaser', { first: 'Dean', ids: 'ECO-28807', n: 1 }], ['poChase', 'Purchase order chaser', { first: 'Martin', ids: 'ECO-29063', when: 'tomorrow 12 to 2' }], ['quoteChase', 'Quote follow-up', { first: 'Hannah', desc: '12 yard skip' }], ['wtnSend', 'Transfer notes to a customer', { first: 'Rosie', site: 'Callands', n: 3 }]],
       nicola: [['remind1', 'First reminder', { first: 'Liam', inv: 'INV-52208', amt: '£11,520.00', due: '11 Dec' }], ['remind2', 'Second reminder', { first: 'Liam', inv: 'INV-52208', amt: '£11,520.00', late: 9 }], ['final', 'Final reminder', { first: 'Liam', inv: 'INV-52208', amt: '£11,520.00', late: 16, stop: 'Friday' }], ['stmtSend', 'Statement email', { first: 'Rachel', n: 3, amt: '£23,560.00' }], ['stmtReq', 'Partner statement request', { first: 'Paula' }], ['creditChase', 'Credit note chaser', { first: 'Ray', ref: 'RL-88412' }]],
       ben: [['quiet', 'Checking in with an account', { first: 'Paul' }], ['thanks', 'Thanks to a partner', { first: 'Sarah' }]]
     };

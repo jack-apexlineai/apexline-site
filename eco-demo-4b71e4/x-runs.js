@@ -573,6 +573,23 @@
     };
 
     window.ECORUNS = { play: play, run: function () { return RUN; }, items: { tyler: itemsTyler, nicola: itemsNicola }, msgOrder: msgOrder, tiles: tiles, mode: bookMode };
+    /* presenter guide steps for the 45 minute run */
+    (function guideActs(tries) {
+      var G = window.ECOG; if (!(G && G.RUN)) { if ((tries || 0) < 80) setTimeout(function () { guideActs((tries || 0) + 1); }, 100); return; }
+      function shut() { var b = document.getElementById('boot'); if (b) b.remove(); try { A.close(); A.closePhone(); A.closeSide(); } catch (e) {} try { if (A.ecoSwClose) A.ecoSwClose(); } catch (e) {} DR = []; }
+      function as(p, v) { shut(); window.ECOSTAFF.set(p, true); A.go({ dataset: { v: v } }); window.scrollTo(0, 0); }
+      /* first time it runs by itself (A.go above); going back to the step only shows the results, so nothing later is undone */
+      function runFor(p) { as(p, 'handsfree'); }
+      G.RUN.rnBen = function () { runFor('ben'); };
+      G.RUN.rnBenMorning = function () { as('ben', 'handsfree'); setTimeout(function () { var x = document.querySelector('.hf-run'); if (x) x.scrollIntoView({ block: 'start' }); if (window.ECOHANDS && !(window.ECOHANDS.run() && window.ECOHANDS.run().on)) window.ECOHANDS.play(); }, 350); };
+      G.RUN.rnTyler = function () { runFor('tyler'); };
+      G.RUN.rnOrders = function () { as('tyler', 'handsfree'); setTimeout(function () { var x = document.querySelector('.rn-mo'); if (x) x.scrollIntoView({ block: 'center' }); }, 350); };
+      G.RUN.rnStyle = function () { as('tyler', 'style'); };
+      G.RUN.rnNicola = function () { runFor('nicola'); };
+      G.RUN.rnSupIn = function () { as('ben', 'supin'); };
+      G.RUN.rnPartner = function () { as('ben', 'supportal'); };
+      G.RUN.rnPartnerDocs = function () { ui.spPick = CS.sup('s15') ? 's15' : ui.spPick; as('ben', 'supportal'); };
+    })(0);
     try { UI.render(); } catch (e) {}
   }
   start(0);
