@@ -235,6 +235,7 @@
     if (!cur.length) return clash ? '<div class="card" id="ciCard"><div class="ch"><h2>Clinic invoices</h2></div>' + clash + '</div>' : '';
     return '<div class="card" id="ciCard"><div class="ch"><h2>Clinic invoices to review</h2></div>' + clash +
       '<div class="hint" style="margin-bottom:10px">Clinic time from the fitter app, one invoice a week for each site. Review it, change any line, then raise it like any other invoice. Nothing is raised or sent until you press Raise invoice.</div>' +
+      '<div class="hint" style="margin-bottom:10px;font-weight:700">A clinic invoice already raised: open it in the invoice list below and press Change this invoice.</div>' +
       '<div class="tablewrap"><table class="tbl fitsm"><thead><tr><th class="hide-sm">Week</th><th>Site</th><th class="num hide-sm">Hours</th><th class="num hide-sm">Value</th><th></th></tr></thead><tbody>' +
       cur.map(function (d, i) {
         var techs = {}; d.lines.forEach(function (l) { techs[l.name] = 1; });
@@ -288,11 +289,11 @@
   /* ---------------- review and raise ---------------- */
   function lineRow(l, i, rate) {
     return '<tr data-cil="' + i + '"' + (l.fid ? ' data-cif="' + esc(l.fid) + '" data-cid="' + esc(l.date) + '"' : '') + '>' +
-      '<td><input type="checkbox" class="ciOn" checked aria-label="Bill this line"></td>' +
+      '<td><input type="checkbox" class="ciOn"' + (l.off ? '' : ' checked') + ' aria-label="Bill this line"></td>' +
       '<td>' + (l.date ? esc(dshort(l.date)) + '<div class="muted sm">' + esc(l.name) + '</div>' : '<span class="muted">Added</span>') + '</td>' +
       '<td><input class="in ciDesc" maxlength="200" value="' + esc(l.desc) + '" aria-label="Line">' + (l.spans ? '<div class="muted sm">' + esc(l.spans.join('; ')) + '</div>' : '') + '</td>' +
       '<td class="num"><input class="in ciH" type="number" min="0" step="0.01" inputmode="decimal" value="' + (l.hours === '' ? '' : r2(l.hours)) + '" style="width:80px" aria-label="Hours"></td>' +
-      '<td class="num"><input class="in ciR" type="number" min="0" step="0.01" inputmode="decimal" value="' + r2(rate) + '" style="width:90px" aria-label="Rate an hour"></td>' +
+      '<td class="num"><input class="in ciR" type="number" min="0" step="0.01" inputmode="decimal" value="' + r2(l.rate != null && l.rate !== '' ? l.rate : rate) + '" style="width:90px" aria-label="Rate an hour"></td>' +
       '<td class="num ciAmt"></td></tr>';
   }
   function readLines(m) {
@@ -411,6 +412,132 @@
     redraw();
   };
 
+  /* Change a clinic invoice already raised (14 Dec, Danielle, INV-15641: "I need to be able to change this bill ... I think it's
+     because I've QC'd it off, it won't let me change it ... the figures on here are going to be showing as incorrect").
+     Change this invoice on the invoice opens its lines again: hours, rate, wording, a line taken off or added, a day left off
+     at the review put back, sundries, order number. Save changes puts the new figures on the same invoice (same number) and
+     its job, with what it was and who changed it in the history. Only while it is not paid, and only while Xero has no live
+     copy of it: one in Xero is deleted (a draft) or voided there first, so there are never two different copies, and the
+     corrected one then goes with Send to Xero again. The clinic time it took (j.clinic.hours, covers) stays with it, so a
+     change here never puts time back on a new draft or bills it twice. */
+  function xGone(i) { return /^(DELETED|VOIDED)$/i.test(String(i && i.xeroStatus || '')); }
+  WS.clinicEditBlock = function (i) {
+    var j = i && WS.job(i.jobId);
+    if (!i || !j || !j.clinic) return 'That is not a clinic invoice.';
+    if (i.paid) return i.no + ' is paid, so it is not changed here.';
+    if (i.void || i.cancelled || i.deleted) return i.no + ' has been cancelled.';
+    if (i.xeroId && !xGone(i)) return 'xero';
+    return '';
+  };
+  function xeroFirst(i) {
+    var st = String(i.xeroStatus || 'draft').toLowerCase(), draft = /draft/.test(st);
+    O.modal('Change ' + i.no,
+      '<div class="flagbox" style="font-size:17px;font-weight:800;margin-bottom:10px">' + esc(i.no) + ' is in Xero as ' + (draft ? 'a draft' : esc(st)) + '. ' +
+        (draft ? 'Delete that draft in Xero first' : 'Void it in Xero first') + ', so there are never two different copies.</div>' +
+      '<div class="hint">Then press Check Xero now. Once it shows as ' + (draft ? 'deleted' : 'voided') + ' here, change the lines and press Send to Xero again on the invoice: the corrected one goes across with the same number.</div>',
+      'Check Xero now', function (mask) {
+        var b = mask.querySelector('[data-ok]'); if (b) { b.disabled = true; b.textContent = 'Checking Xero...'; }
+        var back = function () { if (b) { b.disabled = false; b.textContent = 'Check Xero now'; } };
+        Promise.resolve(WS.xeroSyncNow ? WS.xeroSyncNow() : null).then(function () { return window.NB && NB.pull ? NB.pull() : null; }).then(function () {
+          var n = WS.invoice(i.id);
+          if (n && xGone(n)) { O.closeModal(); O.clinicEdit(n.id); return; }
+          back(); WS.toast('Xero still has ' + i.no + ' as ' + String((n || i).xeroStatus || 'a draft').toLowerCase() + '. ' + (draft ? 'Delete' : 'Void') + ' it in Xero, then press Check Xero now.', 'bad');
+        }, function () { back(); WS.toast('Could not reach Xero just now. Try again in a minute.', 'bad'); });
+        return false;
+      });
+  }
+  O.clinicEdit = function (invId) {
+    var i = WS.invoice(invId), j = i && WS.job(i.jobId);
+    if (!canBill()) { WS.toast('Only someone with See money can change an invoice.', 'bad'); return; }
+    var why = WS.clinicEditBlock(i);
+    if (why === 'xero') { xeroFirst(i); return; }
+    if (why) { WS.toast(why, 'bad'); return; }
+    var op = WS.operator(i.operatorId), rc = WS.rateFor(i.operatorId), sund = WS.sundries ? WS.sundries() : 0, k = 0;
+    var b0 = j.billing || {}, had = {};
+    var lines = (b0.labour || []).map(function (l) {
+      if (l.fitterId) had[l.fitterId + '|' + l.date] = 1;
+      var f = l.fitterId ? WS.fitter(l.fitterId) : null;
+      return { fid: l.fitterId || '', date: l.date || '', name: f ? f.name : '', hours: l.hours, rate: l.rate, desc: l.desc };
+    });
+    // a day left off at the review: shown unticked, so it can go back on
+    (j.clinic.hours || []).forEach(function (h) {
+      if (!h.fitterId || had[h.fitterId + '|' + h.date]) return;
+      var f = WS.fitter(h.fitterId);
+      lines.push({ fid: h.fitterId, date: h.date, name: f ? f.name : '', hours: h.hours, rate: rc.rate, off: true, desc: 'Clinic at ' + j.clinic.site + ', ' + (f ? f.name : '') + ', ' + dshort(h.date) });
+    });
+    var csv = i.xeroExported && !i.xeroId;
+    var body = '<div class="note" style="margin-bottom:10px;font-size:16px"><b>' + esc(i.no) + '</b>, billed to <b>' + esc(op ? op.name : '') + '</b>. ' + esc(j.clinic.site) + ', ' + esc(dshort(j.clinic.week) + ' to ' + dshort(j.clinic.to)) + '. Now ' + WS.money(i.net) + ' net, ' + WS.money(i.total) + ' with VAT.</div>' +
+      (xGone(i) ? '<div class="flagbox" style="margin-bottom:10px">The copy in Xero was ' + esc(String(i.xeroStatus).toLowerCase()) + '. After Save changes, press Send to Xero again on the invoice and the corrected one goes across.</div>' : '') +
+      (csv ? '<div class="flagbox" style="margin-bottom:10px">This went to Xero in a CSV export. Change it in Xero too.</div>' : '') +
+      '<div class="tablewrap"><table class="tbl fitsm" id="ciLines"><thead><tr><th></th><th>Day</th><th>Line on the invoice</th><th class="num">Hours</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>' +
+      lines.map(function (l) { return lineRow(l, k++, rc.rate); }).join('') + '</tbody></table></div>' +
+      '<button class="btn alt sm" id="ciAdd" style="margin:8px 0">Add a line</button>' +
+      (sund > 0 || b0.sundries ? '<label class="inline" style="gap:8px;margin:6px 0"><input type="checkbox" id="ciSund"' + (b0.sundries ? ' checked' : '') + '> Sundries, ' + WS.money(b0.sundries || sund) + '</label>' : '') +
+      '<label class="f" style="max-width:260px"><span class="lb">Their order number (if they gave one)</span><input class="in" id="ciOrd" maxlength="60" value="' + esc(j.orderNo || '') + '"></label>' +
+      '<div id="ciTot" class="note" style="margin-top:10px"></div>';
+    var sAmt = b0.sundries || sund, busy = false;
+    var m = O.modal('Change ' + i.no + ': clinic at ' + j.clinic.site, body, 'Save changes', function (mask) {
+      if (busy) return false;
+      var ls = readLines(mask), on = ls.filter(function (l) { return l.on; });
+      if (!on.length) { WS.toast('Tick at least one line to bill.', 'bad'); return false; }
+      var bad = on.filter(function (l) { return !(l.hours > 0) || !(l.rate > 0); })[0];
+      if (bad) { WS.toast('Every ticked line needs hours and a rate above 0. Untick a line to leave it off.', 'bad'); return false; }
+      // the server first: paid, or sent to Xero, on another device since this opened
+      var okB = mask.querySelector('[data-ok]'); busy = true; if (okB) { okB.disabled = true; okB.textContent = 'Checking...'; }
+      var live = !!(window.NB && NB.pull), done = false;
+      var pulled = live ? Promise.resolve().then(function () { return NB.pull(); }).then(function () { return NB.online !== false; }, function () { return false; }) : Promise.resolve(true);
+      var timer = setTimeout(function () { fin(false); }, WS.clinicPullMs || 15000);
+      pulled.then(function (ok) { fin(ok); });
+      function fin(ok) {
+        if (done) return; done = true; clearTimeout(timer);
+        busy = false; if (okB) { okB.disabled = false; okB.textContent = 'Save changes'; }
+        if (!document.body.contains(mask)) return;
+        if (!ok) { WS.toast('Could not reach the office, try again. Nothing was changed.', 'bad'); return; }
+        save(on);
+      }
+      return false;
+    }, 'wide');
+    function save(on) {
+      var n = WS.invoice(i.id), jj = n && WS.job(n.jobId), why2 = WS.clinicEditBlock(n);
+      if (why2) { WS.toast(why2 === 'xero' ? n.no + ' has just gone to Xero on another device. Nothing was changed.' : why2 + ' Nothing was changed.', 'bad'); O.closeModal(); O.invoiceView(i.id); return; }
+      var me = who(), was = { net: n.net, total: n.total, lines: (jj.billing.labour || []).length, hours: r2((jj.billing.labour || []).reduce(function (s, l) { return s + (+l.hours || 0); }, 0)) };
+      var labour = on.map(function (l) { var x = { desc: l.desc || ('Clinic at ' + jj.clinic.site), hours: r2(l.hours), rate: r2(l.rate) }; if (l.fitterId) { x.fitterId = l.fitterId; x.date = l.date; } return x; });
+      var sOn = !!($('ciSund') && $('ciSund').checked) && sAmt > 0;
+      jj.billing = Object.assign({}, jj.billing, { labour: labour, sundries: sOn ? sAmt : 0 });
+      jj.orderNo = ($('ciOrd').value || '').trim();
+      jj.estHours = r2(labour.reduce(function (s, l) { return s + l.hours; }, 0));
+      var q = WS.quoteJob(jj);
+      if (!(q.net > 0)) { WS.toast('Nothing to bill on those lines. Nothing was changed.', 'bad'); return; }
+      Object.assign(n, {
+        hours: q.hours, rate: q.rate, labour: q.labour, partsNet: q.partsNet, discount: q.discount, net: q.net, vat: q.vat, total: q.total, cost: q.cost,
+        outHours: q.outHours || 0, outRate: q.outRate || null, parts: q.parts, labourLines: WS.writeUpLabour(jj, q.labourLines), labourDesc: '',
+        priceLines: q.priceLines.concat(WS.qcMissed ? WS.qcMissed(jj, q) : []).map(function (l) { var c = WS.xeroCodeFor ? WS.xeroCodeFor(l) : ''; return c ? Object.assign({}, l, { xeroCode: c }) : Object.assign({}, l); }),
+        fixedNet: q.fixedNet || 0, orderNo: jj.orderNo, changedAt: WS.nowStamp(), changedBy: me
+      });
+      var line = n.no + ' changed by ' + me + ' after it was raised: ' + was.lines + ' line' + (was.lines === 1 ? '' : 's') + ', ' + WS.hrs(was.hours) + ', ' + WS.money(was.net) + ' net (' + WS.money(was.total) + ') to ' +
+        labour.length + ' line' + (labour.length === 1 ? '' : 's') + ', ' + WS.hrs(jj.estHours) + ', ' + WS.money(n.net) + ' net (' + WS.money(n.total) + ')';
+      WS.audit(jj, me, line);
+      if (WS.audit && n) WS.audit(n, me, line);
+      WS.save();
+      O.closeModal(); O.render(); O.invoiceView(n.id);
+      WS.toast(n.no + ' saved: ' + WS.money(n.total) + (xGone(n) ? '. Now press Send to Xero again.' : '.'), 'ok');
+    }
+    function redraw() {
+      var ls = readLines(m), t = sums(ls, $('ciSund') && $('ciSund').checked ? sAmt : 0, rc.discount);
+      ls.forEach(function (l) { var a = l.tr.querySelector('.ciAmt'); a.textContent = l.on && l.hours > 0 && l.rate > 0 ? WS.money(WS.lineAmt(r2(l.hours), r2(l.rate))) : '-'; l.tr.style.opacity = l.on ? '' : '0.5'; });
+      $('ciTot').innerHTML = 'Labour <b>' + WS.money(t.labour) + '</b>' + (t.sund ? ' · Sundries ' + WS.money(t.sund) : '') + (t.discount ? ' · Discount -' + WS.money(t.discount) : '') +
+        ' · Net <b>' + WS.money(t.net) + '</b> · VAT ' + WS.money(t.vat) + ' · <b id="ciTotal">Total ' + WS.money(t.total) + '</b>';
+    }
+    m.addEventListener('input', redraw); m.addEventListener('change', redraw);
+    $('ciAdd').onclick = function () {
+      var tb = m.querySelector('#ciLines tbody');
+      tb.insertAdjacentHTML('beforeend', lineRow({ desc: '', hours: '', name: '' }, tb.children.length, rc.rate));
+      var last = tb.lastElementChild.querySelector('.ciDesc'); if (last) last.focus();
+      redraw();
+    };
+    redraw();
+  };
+
   /* Settings, Clinic sites: the day clinic billing starts (8 Dec, George: bill 30 Nov to 6 Dec clinic himself). Owner or
      money only. Moving it earlier brings clinic time from that day not on an invoice yet onto the drafts; nothing is sent. */
   function canBill() { var u = WS.me && WS.me(); return !!(u && (u.owner || (u.perms || {}).money)); }
@@ -507,6 +634,20 @@
        Workshop labour line and lose each technician's day. Its lines are set on the clinic review. */
     var qc0 = O.qcPass;
     if (qc0 && !qc0._clinic) { O.qcPass = function (j) { if (j && j.clinic) { WS.toast(j.no + ' is a clinic invoice: its lines come from the clinic review. To change it, tell Jack and we will put it right.', 'bad'); return; } return qc0.apply(this, arguments); }; O.qcPass._clinic = true; }
+    var iv0 = O.invoiceView;
+    if (iv0 && !iv0._clinic) {
+      O.invoiceView = function (id) {
+        var r = iv0.apply(this, arguments), i = WS.invoice(id), j = i && WS.job(i.jobId), mb = document.querySelector('.modal .mb');
+        if (!mb || !j || !j.clinic || !canBill() || $('ivClinicEdit')) return r;
+        var why = WS.clinicEditBlock(i);
+        if (why && why !== 'xero') return r;
+        mb.insertAdjacentHTML('afterbegin', '<div class="inline" style="gap:10px;margin-bottom:12px;flex-wrap:wrap"><button class="btn" id="ivClinicEdit" style="font-size:16px">Change this invoice</button>' +
+          '<span class="muted sm">' + (why === 'xero' ? 'Its copy in Xero is deleted there first, then the lines can be changed here.' : 'Change the hours, rates or lines. It keeps its number.') + '</span></div>');
+        $('ivClinicEdit').onclick = function () { O.closeModal(); O.clinicEdit(i.id); };
+        return r;
+      };
+      O.invoiceView._clinic = true;
+    }
     var s0 = S.invoices, w0 = W.invoices;
     if (s0) S.invoices = function () {
       var h = s0.apply(this, arguments), c = listCard();

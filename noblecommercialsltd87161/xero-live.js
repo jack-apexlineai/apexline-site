@@ -22,6 +22,7 @@
     return call('status').then(function (s) { X.st = s; X.at = Date.now(); return s; });
   }
   WS.xeroOk = function () { return !!(X.st && X.st.connected); };
+  WS.xeroSyncNow = function () { return can() ? call('sync') : Promise.resolve({ ok: false }); };   // a draft deleted in Xero shows here at once (14 Dec, Change this invoice)
   WS.xeroPush = function (list) {   // send now: the server sends, and writes the answer back on each invoice
     var ids = (list || []).map(function (i) { return i.id; }).filter(Boolean);
     call('push', ids.length ? { ids: ids } : {}).then(function (r) {
