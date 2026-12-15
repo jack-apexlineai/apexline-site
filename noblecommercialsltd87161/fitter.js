@@ -2147,6 +2147,10 @@
       sign: { inspector: { name: '', at: '', sig: '' }, declare: { name: '', at: '', sig: '' } },
       lockedAt: ''
     };
+    /* 15 Dec (report 145, a technician's iPhone: "undefined is not an object (evaluating 'i.axles[...]')"): the tyre grid was
+       only made when the sheet was drawn, after the first save, so the database's answer to that save came back without it
+       and took it off the open sheet; the next reading typed had nowhere to go. Now the sheet is made with its axles. */
+    if (!(WS.leanSheet && WS.leanSheet(j.inspection)) && !j.inspection.axles) j.inspection.axles = WS.axleDefault(WS.vehicle(j.vehicleId)).map(WS.axleBlank);
     WS.audit(j, me.name, 'Started the ' + form.name + ' sheet');
     WS.save();
   }
@@ -2299,7 +2303,7 @@
     return w.length ? '<div class="note" id="axWas" style="margin-top:8px"><b>Replaced:</b> ' + esc(w.join(', ')) + '</div>' : '';
   }
   function axleCard(i, v, locked) {
-    if (!i.axles) i.axles = WS.axleDefault(v).map(WS.axleBlank);
+    if (!i.axles) { i.axles = WS.axleDefault(v).map(WS.axleBlank); if (!locked) i.__axNew = 1; }
     var f = WS.axleFlags(i.axles);
     return '<div class="card"><div class="inline"><h2>Tyre depths, pressures and brake pads</h2>' +
       (f.red ? '<span class="pill bad right">' + f.red + ' below the limit</span>' : f.amber ? '<span class="pill warn right">' + f.amber + ' getting low</span>' : '') + '</div>' +
@@ -2307,6 +2311,11 @@
   }
   function wireAxles(i, veh, save) {
     var box = $('axBox'); if (!box) return;
+    /* the grid made on screen for a sheet that had none (axleCard) is saved straight away, so nothing can take it off again */
+    if (i.__axNew) { delete i.__axNew; try { WS.save(); } catch (e) { } }
+    /* and should it ever have gone, it is put back from the vehicle before a reading or a button uses it: what was typed lands */
+    var ensure = function () { if (!Array.isArray(i.axles) || !i.axles.length) { i.axles = WS.axleDefault(veh).map(WS.axleBlank); if (veh && !veh.axleLayout) veh.axleLayout = i.axles.map(function (a) { return a.t; }); } };
+    box.addEventListener('change', ensure, true); box.addEventListener('click', ensure, true); box.addEventListener('input', ensure, true);
     function layout() { if (veh) veh.axleLayout = i.axles.map(function (a) { return a.t; }); }
     function redraw() { box.innerHTML = axleRows(i, false); wire(); }
     function wire() {
