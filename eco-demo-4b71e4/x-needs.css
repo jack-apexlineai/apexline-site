@@ -1,0 +1,65 @@
+/* Needs you today */
+.nd-hero{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin:0 0 14px}
+.nd-hero small{display:flex;gap:6px;align-items:center;color:var(--muted,#667);font-size:13px}
+.nd-hero h1{margin:4px 0 6px;font-size:28px;line-height:1.15}
+.nd-hero p{margin:0;max-width:640px;color:var(--muted,#556);font-size:15px}
+.nd-cta .btn{font-size:15px;padding:11px 18px}
+.nd-ok{display:flex;gap:6px;align-items:center;font-weight:600;color:#2b8a3e}
+.nd-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.nd-kc{display:flex;gap:10px;align-items:center;background:var(--card,#fff);border:1px solid var(--line,#e3e6ee);border-radius:12px;padding:12px 14px}
+.nd-kc b{font-size:24px;line-height:1}
+.nd-kc span{font-size:13px;color:var(--muted,#667)}
+.nd-kc.none{opacity:.55}
+.nd-g{margin:0 0 12px}
+.nd-list{list-style:none;margin:0;padding:0}
+.nd-i{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:12px;align-items:center;padding:10px 4px;border-top:1px solid var(--line,#eceef4)}
+.nd-i:first-child{border-top:0}
+.nd-open{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0;border-radius:8px;padding:4px 6px}
+.nd-open:hover{background:rgba(0,0,0,.04)}
+.nd-open b{font-size:15px}
+.nd-open b small{font-weight:400;color:var(--muted,#667);margin-left:4px}
+.nd-open span{font-size:14px}
+.nd-open em{font-style:normal;font-size:12px;color:var(--muted,#778)}
+.nd-time{display:flex;flex-direction:column;font-size:11px;color:var(--muted,#778);gap:2px}
+.nd-time input{font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line,#d6dae4);border-radius:8px;background:var(--card,#fff);color:inherit}
+.nd-time.big{flex-direction:row;align-items:center;gap:10px;font-size:14px;margin:12px 0 6px}
+.nd-st{display:inline-flex;gap:5px;align-items:center;font-size:13px;color:var(--muted,#667);white-space:nowrap}
+.nd-st.plan{color:#1c64c8;font-weight:600}
+.nd-st.sent{color:#2b8a3e;font-weight:600}
+.nd-i.sent .nd-open>b,.nd-i.sent .nd-open>span:not(.nd-did),.nd-i.sent .nd-open>em{opacity:.6}
+.nd-m .nd-mw{margin:0 0 8px;font-weight:600}
+.nd-m .nd-mw em{font-style:normal;font-weight:400;color:var(--muted,#778);margin-left:6px}
+.nd-tx{width:100%;box-sizing:border-box;font:inherit;font-size:15px;line-height:1.45;padding:10px 12px;border:1px solid var(--line,#d6dae4);border-radius:10px;resize:vertical;field-sizing:content;min-height:140px}
+.nd-m .mft{display:flex;gap:8px;justify-content:flex-end}
+@media (max-width:760px){.nd-k{grid-template-columns:repeat(2,minmax(0,1fr))}.nd-i{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}.nd-i .nd-st{grid-column:1}.nd-hero h1{font-size:23px}}
+/* most important first, carried over, Do it all now (15 Dec, second pass) */
+.nd-cta{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.nd-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.nd-tags{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 2px}
+.nd-tags i{font-style:normal;font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;line-height:1.5}
+.nd-tags .nd-n{background:var(--line,#eceef4);color:inherit;min-width:12px;text-align:center}
+.nd-pr.p1{background:#fde2e1;color:#b42318}.nd-pr.p2{background:#fff1cc;color:#8a5a00}.nd-pr.p3{background:#eef1f6;color:#5b6475}
+.nd-co{background:#e7efff;color:#1c4fb8}
+.nd-did{display:flex;gap:5px;align-items:center;font-size:13px;color:#2b8a3e;font-weight:600}
+.nd-st.work{color:#1c64c8;font-weight:600}
+.nd-run{display:flex;flex-direction:column;align-items:flex-end;gap:3px;text-align:right;background:var(--card,#fff);border:1px solid var(--line,#e3e6ee);border-radius:12px;padding:10px 14px;max-width:360px}
+.nd-run b{display:flex;gap:8px;align-items:center;font-size:15px}
+.nd-run small{color:var(--muted,#667);font-size:12.5px}
+.nd-run .nd-spin{display:none}
+.nd-spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ndspin .8s linear infinite;flex:none}
+.nd-run b::before{content:"";width:12px;height:12px;border:2px solid #1c64c8;border-right-color:transparent;border-radius:50%;animation:ndspin .8s linear infinite;flex:none}
+@keyframes ndspin{to{transform:rotate(360deg)}}
+#ndPill{position:fixed;top:64px;right:16px;z-index:60;display:flex;gap:8px;align-items:center;font:600 13px/1.2 inherit;font-family:inherit;color:#1c64c8;background:var(--card,#fff);border:1px solid var(--line,#d6dae4);border-radius:999px;padding:8px 14px;box-shadow:0 6px 20px rgba(0,0,0,.12);cursor:pointer}
+@media (max-width:760px){.nd-cta{align-items:stretch;width:100%}.nd-btns{justify-content:stretch}.nd-btns .btn{flex:1}.nd-run{align-items:flex-start;text-align:left;max-width:none}#ndPill{top:auto;bottom:76px;right:10px;left:10px;justify-content:center}}
+/* Tyler's morning: last night's messages at the top, each a plain line that opens its item (15 Dec, third pass) */
+.nd-sum{margin:0 0 14px}
+.nd-sum ul{list-style:none;margin:0;padding:4px 0 2px}
+.nd-sum li button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;padding:8px 6px;border-radius:8px;font-size:15px}
+.nd-sum li button:hover{background:rgba(0,0,0,.04)}
+.nd-sum li button span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin:0 10px 2px 2px;opacity:.5}
+.nd-sum li em{display:inline-flex;gap:4px;align-items:center;font-style:normal;font-size:12.5px;font-weight:600;color:#1c64c8;white-space:nowrap}
+.nd-sum li em.ok{color:#2b8a3e}
+.nd-sum li.sent span{opacity:.6}
+.nd-tags .nd-lab{background:#f3e8ff;color:#6b21a8}
+.nd-note{display:block;font-size:12.5px;color:var(--muted,#6b6488)}
+.nd-m .nd-mn{margin:-4px 0 8px;font-size:13px;color:var(--muted,#6b6488)}

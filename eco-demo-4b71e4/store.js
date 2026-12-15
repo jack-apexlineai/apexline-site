@@ -89,17 +89,29 @@
   function supName(s, id) { var x = (s.suppliers || []).filter(function (q) { return q.id === id; })[0]; return x ? x.name : 'supplier'; }
 
   var CLK = (window.ECOCLOCK && window.ECOCLOCK.shift) || 0;
+  var DV = '20261219';
   CS.load = function () {
     var s = null;
     try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
     /* the sample data is rebuilt if the demo clock has changed (see clock.js), so no message is stamped in the future */
-    if (!s || s.seededDay !== dayKey(today0()) || !s.threads || (s.clk || 0) !== CLK) { s = seed(); s.clk = CLK; CS.S = s; CS.save(); }
+    /* and when the sample data itself changes (DV), so a browser left open picks up new prices */
+    if (!s || s.seededDay !== dayKey(today0()) || !s.threads || (s.clk || 0) !== CLK || s.dv !== DV) { s = seed(); s.clk = CLK; s.dv = DV; CS.S = s; CS.save(); }
     CS.S = s;
     return s;
   };
   CS.save = function () { try { localStorage.setItem(KEY, JSON.stringify(CS.S)); } catch (e) {} };
-  CS.reset = function () { CS.S = seed(); CS.S.clk = CLK; CS.save(); CS.emit(); };
+  CS.reset = function () { CS.S = seed(); CS.S.clk = CLK; CS.S.dv = DV; CS.save(); CS.emit(); };
   CS.bde = function () { return (CS.S && CS.S.settings && CS.S.settings.bde) || 'Sam'; };
+  /* quotes won and sent this month, per person: the one source for Team, Quotes, the control room and the reports (Master Chat 7 Dec) */
+  CS.QM = { tyler: [14, 24], sam: [11, 21], ellie: [6, 13], ben: [9, 14] };
+  CS.quoteMonth = function (who) {
+    var ids = who ? [who] : Object.keys(CS.QM), won = 0, sent = 0;
+    ids.forEach(function (i) { var q = CS.QM[i]; if (q) { won += q[0]; sent += q[1]; } });
+    var open = (CS.S.quotes || []).filter(function (q) { return q.status === 'sent' && (!who || q.owner === who); }).length;
+    return { won: won, sent: sent, open: open, lost: Math.max(0, sent - won - open), rate: sent ? Math.round(won / sent * 100) : 0 };
+  };
+  CS.meId = function () { var s = window.ECOSTAFF && window.ECOSTAFF.as && window.ECOSTAFF.as(); return s || 'ben'; };
+  CS.ownName = function (o) { return o === 'sam' ? CS.bde() : { tyler: 'Tyler', nicola: 'Nicola', ellie: 'Ellie' }[o] || 'Ben'; };
   CS.renameBde = function (name) {
     name = String(name || '').trim().split(/\s+/)[0]; if (!name) return;
     var old = CS.bde(); if (old === name) return;
@@ -128,14 +140,17 @@
   CS.quote = function (id) { return CS.S.quotes.filter(function (c) { return c.id === id; })[0]; };
   CS.thread = function (id) { return CS.S.threads.filter(function (c) { return c.id === id; })[0]; };
   CS.svc = function (k) { return CS.S.services[k] || { name: k, short: k, icon: 'truck' }; };
+  /* a first name to greet them by; a new number has none yet, so it is Hi there (Jack, 8 Dec: not Hi New) */
+  function firstOf(n) { n = String(n || '').trim(); return !n || /^new (contact|number)$/i.test(n) ? 'there' : n.split(' ')[0]; }
   CS.party = function (p) {
     if (!p) return { name: 'Unknown', sub: '', first: 'there' };
     if (p.type === 'customer') { var c = CS.cust(p.id); return { name: c.contact, sub: c.name, first: c.first, kind: 'Customer', obj: c, phone: c.phone, email: c.email }; }
     if (p.type === 'supplier') { var s = CS.sup(p.id); return { name: s.name, sub: s.contact + ', ' + s.base, first: s.contact, kind: 'Supplier', obj: s, phone: s.phone }; }
-    if (p.type === 'lead') { var l = CS.lead(p.id); return { name: l.contact, sub: l.company, first: l.contact.split(' ')[0], kind: 'New lead', obj: l }; }
-    return { name: p.contact || 'New number', sub: p.company || '', first: (p.contact || 'there').split(' ')[0], kind: 'New contact' };
+    if (p.type === 'lead') { var l = CS.lead(p.id); return { name: l.contact, sub: l.company, first: firstOf(l.contact), kind: 'New lead', obj: l }; }
+    return { name: p.contact || 'New number', sub: p.company || '', first: firstOf(p.contact), kind: 'New contact' };
   };
   CS.jobSite = function (j) { var c = CS.cust(j.cust); var s = c && j.site != null && c.sites[j.site]; return s || { name: j.siteName || j.pc || 'Site', pc: j.pc || '' }; };
+  CS.lcDesc = function (s) { s = String(s == null ? '' : s); return /^Type \d/.test(s) ? s : s.replace(/^([A-Z])(?=[a-z]+\b(?!\s+\d))/, function (m) { return m.toLowerCase(); }); };
   CS.jobDesc = function (j) {
     var sv = CS.svc(j.svc);
     if (j.svc === 'skip') return (j.qty > 1 ? j.qty + ' x ' : '') + (j.size >= 20 ? j.size + ' yard RoRo' : j.size + ' yard skip');
@@ -145,6 +160,8 @@
     if (j.svc === 'fencing') return (j.panels || '') + ' Heras panels' + (j.weeks ? ', ' + j.weeks + ' weeks' : '');
     if (j.svc === 'sweeper') return 'Road sweeper' + (j.hours ? ', ' + j.hours + ' hours' : '');
     if (j.svc === 'concrete') return (j.m3 || '') + 'm3 ' + String(j.mix || 'C25').replace(/ concrete$/i, '') + ' ' + (j.ctype === 'volumetric' ? 'volumetric' : 'readymix') + (j.pump ? ', pump' : '');
+    if (j.svc === 'aggregates' && j.aform === 'tonnes') return CS.aggName(j) + ', ' + (j.qty || 1) + ' tonne' + ((j.qty || 1) > 1 ? 's' : '');
+    if (j.svc === 'grab' && j.half) return sv.name + ', ' + (j.qty > 1 ? j.qty + ' half loads' : 'half load');
     if (j.svc === 'aggregates') return CS.aggName(j) + (j.aform === 'bags' ? ', ' + (j.qty || 1) + ' bulk bag' + ((j.qty || 1) > 1 ? 's' : '') : ', ' + ((j.qty || 1) > 1 ? j.qty + ' x 20t loads' : '20t load'));
     if (j.svc === 'grab' || j.svc === 'muck') return sv.name + (j.qty > 1 ? ', ' + j.qty + ' loads' : '');
     return sv.name;
@@ -163,22 +180,40 @@
 
   /* ---------- aggregates and concrete: what Eco-Cycle sells by the tonne, the bag and the cube ---------- */
   /* product -> name, price against the partner's Type 1 load rate. Loose loads are 20 tonnes on an 8-wheeler; a bulk bag is about 850kg, crane offloaded. */
-  CS.AGG = { t1: ['Type 1 MOT', 1], rt1: ['Recycled Type 1', 0.78], sh20: ['20mm shingle', 1.12], sh10: ['10mm shingle', 1.16], sharp: ['Sharp sand', 1.06], build: ['Building sand', 1.02], ballast: ['All-in ballast', 1.03], top: ['Screened topsoil', 1.22], scal: ['Scalpings', 0.86] };
+  CS.AGG = { t1: ['Type 1 MOT', 1], rt1: ['Recycled Type 1', 0.78], sh20: ['20mm shingle', 1.12], sh10: ['10mm shingle', 1.16], sharp: ['Sharp sand', 1.06], build: ['Building sand', 1.02], ballast: ['All-in ballast', 1.03], top: ['Screened topsoil', 1.22], scal: ['Scalpings', 0.86],
+    s40: ['40mm clean stone', 1.08], pea: ['Pea gravel', 1.18], c6f2: ['6F2 crushed concrete', 0.8], grit: ['Grit sand', 1.1] };
+  /* grab loads: inert (soil, concrete) is the partner's base rate, mixed and green cost more to tip; a half load is about two thirds of a full one */
+  CS.GRABMAT = { 'Soil and stones': 1, 'Concrete and rubble': 1, 'Mixed general': 1.3, 'Green waste': 1.15 };
+  CS.HALF = 0.65;
   CS.MIX = { C20: 0.96, C25: 1, C30: 1.05, C35: 1.1, GEN1: 0.94, ST2: 0.97, RC32: 1.07 };
   CS.PUMP = { cost: 320, sell: 395 };
-  CS.aggName = function (it) { return (CS.AGG[it.prod] || CS.AGG.t1)[0]; };
+  /* RoRos: a flat rate that includes a tonnage allowance, then a rate per tonne over it. The partner charges the same way,
+     so the office sees the profit on both parts. Sample figures: 2 tonnes in, then £150 a tonne + VAT over. */
+  CS.RORO = { allow: 2, perT: 150 };
+  CS.roro = function (sup, it) {
+    if (!it || it.svc !== 'skip' || (Number(it.size) || 0) < 20) return null;
+    var st = (CS.S && CS.S.settings && CS.S.settings.roro) || {}, allow = Number(st.allow) || CS.RORO.allow, perT = Number(st.perT) || CS.RORO.perT;
+    var cost = (sup && sup.rates && Number(sup.rates.roroT)) || 85;
+    return { allow: allow, sell: perT, cost: cost, made: perT - cost };
+  };
+  /* the customer's wording: what the flat rate includes and the rate over it */
+  CS.roroWords = function (ro, n) { if (!ro) return ''; return (n > 1 ? 'each includes ' : 'includes ') + ro.allow + ' tonnes, then £' + ro.sell + ' a tonne + VAT over ' + ro.allow + ' tonnes'; };
+  CS.aggName = function (it) { if (it.prod === 'other' && String(it.pname || '').trim()) return String(it.pname).trim(); return (CS.AGG[it.prod] || CS.AGG.t1)[0]; };
   /* ---------- pricing ---------- */
-  CS.cost = function (sup, it) {
+  CS.cost = function (sup, it, out) {
     var r = sup.rates[it.svc]; if (r == null) return null;
+    if (it.svc === 'skip' && out && sup.zr) { var za = sup.zr[CS.area(out)]; if (za) { var r2 = {}; Object.keys(r).forEach(function (k) { r2[k] = za[k] != null && r[k] != null ? r[k] + za[k] : r[k]; }); r = r2; } }
     var q = it.qty || 1;
     switch (it.svc) {
       case 'skip': {
         var size = it.size || 8, sizes = Object.keys(r).map(Number).sort(function (a, b) { return a - b; });
-        var pick = sizes.filter(function (x) { return x >= size; })[0] || sizes[sizes.length - 1];
-        return r[pick] * q;
+        /* the size asked for, or the next one up. A firm without RoRos is never priced up as one. */
+        var pick = sizes.filter(function (x) { return x >= size && (size < 20) === (x < 20); })[0];
+        return pick == null ? null : r[pick] * q;
       }
-      case 'aggregates': { var am = (CS.AGG[it.prod] || CS.AGG.t1)[1]; return it.aform === 'bags' ? Math.round(r * 0.15 * am) * q : Math.round(r * am) * q; }
-      case 'grab': case 'muck': return r * q;
+      case 'aggregates': { var am = (CS.AGG[it.prod] || CS.AGG.t1)[1]; return it.aform === 'bags' ? Math.round(r * 0.15 * am) * q : it.aform === 'tonnes' ? Math.round(r * am / 20 * q) : Math.round(r * am) * q; }
+      case 'grab': return Math.round(r * (it.half ? CS.HALF : 1) * (CS.GRABMAT[it.mat] || 1)) * q;
+      case 'muck': return r * q;
       case 'welfare': case 'toilet': case 'plant': case 'container': return (r.week * (it.weeks || 1) + r.del) * q;
       case 'fencing': return Math.round(r.week * (it.panels || 20) * (it.weeks || 1) + r.del);
       case 'sweeper': return r.hour * Math.max(it.hours || r.min, r.min);
@@ -192,7 +227,7 @@
   CS.lookup = function (pc, it) {
     var out = CS.outward(pc);
     var list = CS.S.suppliers.filter(function (s) { return s.services.indexOf(it.svc) >= 0 && CS.covers(s, out); }).map(function (s) {
-      var c = CS.cost(s, it); var sl = CS.sell(it.svc, c);
+      var c = CS.cost(s, it, out); var sl = CS.sell(it.svc, c);
       return { sup: s, cost: c, sell: sl, margin: sl - c };
     }).filter(function (x) { return x.cost != null; });
     var good = list.filter(function (x) { return x.sup.onTime >= 92; }).sort(function (a, b) { return a.cost - b.cost || b.sup.onTime - a.sup.onTime; });
@@ -245,7 +280,7 @@
     if (!CS.svc('sweeper').hide && has(/sweep/)) r.items.push({ svc: 'sweeper', hours: hours || null });
     if (!CS.svc('plant').hide && has(/digger|excavator|dumper|telehandler|roller|plant hire/)) r.items.push({ svc: 'plant', qty: 1, weeks: weeks || 1 });
     if (has(/\bgrab/)) r.items.push({ svc: 'grab', qty: loads || 1 });
-    if (has(/muck|tipper|spoil/) && !has(/\bgrab/)) r.items.push({ svc: 'muck', qty: loads || 1 });
+    if (has(/muck|tipper|spoil/) && !has(/\bgrab/)) r.items.push({ svc: 'grab', qty: loads || 1 });   /* muck away is a grab job (Jack, 6 Dec) */
     if (has(/skip|yarder|\d\s*yds?\b|\d\s*-?\s*yard|roro|ro-ro|roll on/) || (size && !r.items.length)) r.items.unshift({ svc: 'skip', size: size, qty: skipQty || 1 });
     // postcode
     var full = /\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})\b/gi, pc = null, out = null;
@@ -318,13 +353,16 @@
   };
 
   /* ---------- drafts ---------- */
-  function sig(owner) { return owner === 'sam' ? CS.bde() : 'Ben'; }
+  /* drafts are signed by whoever is signed in (Tyler signs as Tyler, Master Chat 7 Dec) */
+  function me() { var st = window.ECOSTAFF; return st && st.as && st.as() !== 'ben' ? st : null; }
+  function sig(owner) { var m = me(); return m ? m.first() : owner === 'sam' ? CS.bde() : 'Ben'; }
+  CS.sig = sig; CS.signame = function () { var m = me(); return m ? m.name() : 'Ben Lukey'; };
   function greet(first) { return CS.S.settings.tone === 'formal' ? 'Hello ' + first + ',' : 'Hi ' + first + ','; }
-  function signoff(owner) { return CS.S.settings.tone === 'formal' ? 'Kind regards, ' + (owner === 'sam' ? CS.bde() : 'Ben Lukey') + ', Eco-Cycle Waste Management' : 'Cheers, ' + sig(owner); }
+  function signoff(owner) { var m = me(); return CS.S.settings.tone === 'formal' ? 'Kind regards, ' + (m ? m.name() : owner === 'sam' ? CS.bde() : 'Ben Lukey') + ', Eco-Cycle Waste Management' : 'Cheers, ' + sig(owner); }
   CS.itemText = function (it) {
     switch (it.svc) {
       case 'skip': return (it.qty > 1 ? it.qty + ' x ' : ([8, 11, 18].indexOf(it.size) >= 0 ? 'an ' : 'a ')) + (it.size >= 20 ? it.size + ' yard RoRo' : it.size + ' yard skip') + (it.qty > 1 ? 's' : '') + (it.waitLoad ? ' (wait and load)' : '');
-      case 'grab': return (it.qty > 1 ? it.qty + ' grab loads' : 'a grab lorry');
+      case 'grab': return it.half ? (it.qty > 1 ? it.qty + ' half grab loads' : 'a half grab load') : (it.qty > 1 ? it.qty + ' grab loads' : 'a grab lorry');
       case 'muck': return (it.qty > 1 ? it.qty + ' loads of muck away' : 'a load of muck away');
       case 'welfare': return (it.qty > 1 ? it.qty + ' welfare units' : 'a welfare unit') + ' for ' + it.weeks + ' weeks';
       case 'toilet': return (it.qty > 1 ? it.qty + ' site toilets' : 'a site toilet') + ' for ' + it.weeks + ' weeks';
@@ -332,7 +370,8 @@
       case 'fencing': return it.panels + ' Heras panels for ' + it.weeks + ' weeks';
       case 'sweeper': return 'a road sweeper for ' + it.hours + ' hours';
       case 'concrete': return it.m3 + 'm3 of ' + String(it.mix || 'C25').replace(/ concrete$/i, '') + ' ' + (it.ctype === 'volumetric' ? 'volumetric' : 'readymix') + (it.pump ? ' with a pump' : '');
-      case 'aggregates': return (it.aform === 'bags' ? (it.qty > 1 ? it.qty + ' bulk bags' : 'a bulk bag') : (it.qty > 1 ? it.qty + ' x 20t loads' : 'a 20t load')) + ' of ' + CS.aggName(it);
+      case 'aggregates': if (it.aform === 'tonnes') return (it.qty || 1) + ' tonne' + ((it.qty || 1) > 1 ? 's' : '') + ' of ' + CS.aggName(it);
+        return (it.aform === 'bags' ? (it.qty > 1 ? it.qty + ' bulk bags' : 'a bulk bag') : (it.qty > 1 ? it.qty + ' x 20t loads' : 'a 20t load')) + ' of ' + CS.aggName(it);
       case 'plant': return 'a 1.5t mini digger for ' + it.weeks + ' week' + (it.weeks > 1 ? 's' : '');
     }
     return CS.svc(it.svc).name;
@@ -393,6 +432,7 @@
         S.notes.push('Going on the road, so the council permit is added. Councils want 3 to 7 working days notice, the supplier applies.');
       }
       if (t.priceOverride) S.lines.forEach(function (l, i) { if (t.priceOverride[i] != null) l.sell = t.priceOverride[i]; });
+      if (t.costOverride) S.lines.forEach(function (l, i) { if (t.costOverride[i] != null) l.cost = t.costOverride[i]; });   /* partner cost typed over (run-through 7 Dec, items 1 and 15) */
       S.sell = S.lines.reduce(function (a, l) { return a + l.sell; }, 0);
       S.cost = S.lines.reduce(function (a, l) { return a + l.cost; }, 0);
       S.margin = S.sell - S.cost;
@@ -458,15 +498,15 @@
     if (scn.kind === 'exchange' || scn.kind === 'collect') {
       j = CS.job(scn.job); c = CS.cust(j.cust); sup = CS.sup(j.sup); s = CS.jobSite(j);
       var dd = scn.day != null ? scn.day : 1, ex = scn.kind === 'exchange';
-      S.title = (ex ? 'Exchange ' : 'Collect ') + CS.jobDesc(j).toLowerCase() + ', ' + CS.fmtDay(dd);
+      S.title = (ex ? 'Exchange ' : 'Collect ') + CS.lcDesc(CS.jobDesc(j)) + ', ' + CS.fmtDay(dd);
       S.summary = 'Matched to ' + j.id + ' at ' + s.name + ', on hire with ' + sup.name + ' since ' + CS.fmtDay(j.day) + '.';
       S.chips = [{ k: 'Job', v: j.id }, { k: 'Site', v: s.name + ', ' + s.pc }, { k: 'When', v: CS.fmtDay(dd) }, { k: 'Supplier', v: sup.name }];
       var exCost = ex ? j.cost : Math.round(j.cost * 0.15), exSell = ex ? j.sell : 0;
-      S.lines = [{ desc: ex ? 'Exchange, ' + CS.jobDesc(j).toLowerCase() : 'Collection (included in hire)', sup: j.sup, cost: ex ? exCost : 0, sell: exSell }];
+      S.lines = [{ desc: ex ? 'Exchange, ' + CS.lcDesc(CS.jobDesc(j)) : 'Collection (included in hire)', sup: j.sup, cost: ex ? exCost : 0, sell: exSell }];
       S.sell = exSell; S.cost = ex ? exCost : 0; S.margin = S.sell - S.cost;
       S.job = j.id; S.day = dd;
       S.drafts.push({ to: 'customer', party: t.party, ch: replyCh(t.ch), text: greet(c.first) + ' no problem, ' + (ex ? 'swap' : 'collection') + ' booked ' + CS.dayPhrase(dd).replace(/^on /, 'for ') + ' at ' + s.name + '.' + (ex ? ' Same price as before, ' + CS.money(exSell) + ' + VAT.' : '') + ' ' + signoff(owner) });
-      S.drafts.push({ to: 'supplier', party: { type: 'supplier', id: sup.id }, ch: 'wa', text: 'Hi ' + sup.contact + ', can you ' + (ex ? 'exchange the ' + j.size + 'yd' : 'collect the ' + CS.jobDesc(j).toLowerCase()) + ' at ' + s.name + ', ' + s.pc + ' ' + CS.fmtDayLong(dd) + ' please. Ref ' + j.id + '. WTN to this number as usual. Thanks, ' + sig(owner) + ' (Eco-Cycle)' });
+      S.drafts.push({ to: 'supplier', party: { type: 'supplier', id: sup.id }, ch: 'wa', text: 'Hi ' + sup.contact + ', can you ' + (ex ? 'exchange the ' + j.size + 'yd' : 'collect the ' + CS.lcDesc(CS.jobDesc(j))) + ' at ' + s.name + ', ' + s.pc + ' ' + CS.fmtDayLong(dd) + ' please. Ref ' + j.id + '. WTN to this number as usual. Thanks, ' + sig(owner) + ' (Eco-Cycle)' });
       S.approve = ex ? 'Approve: book the exchange' : 'Approve: book the collection'; S.mins = 6;
       return S;
     }
@@ -477,7 +517,7 @@
       S.summary = 'Read the email, found the note and the photo, and matched them to ' + j.id + ' for ' + c.name + '.';
       S.chips = [{ k: 'Job', v: j.id + ', ' + CS.jobDesc(j) }, { k: 'Delivered', v: 'Today 08:40' }, { k: 'WTN', v: 'Attached, signed' }, { k: 'Waste', v: CS.svc(j.svc).waste + ', EWC ' + CS.svc(j.svc).ewc }];
       S.notes = ['The WTN gets filed against the job and the customer, kept for 2 years as the duty of care code asks.'];
-      S.drafts.push({ to: 'customer', party: { type: 'customer', id: c.id }, ch: 'wa', text: greet(c.first) + ' your ' + CS.jobDesc(j).toLowerCase() + ' is down at ' + s.name + ', dropped at 08:40 on the drive. ' + signoff(owner) });
+      S.drafts.push({ to: 'customer', party: { type: 'customer', id: c.id }, ch: 'wa', text: greet(c.first) + ' your ' + CS.lcDesc(CS.jobDesc(j)) + ' is down at ' + s.name + ', dropped at 08:40 on the drive. ' + signoff(owner) });
       S.approve = 'Approve: file the WTN and tell ' + c.first; S.job = j.id; S.mins = 4;
       return S;
     }
@@ -487,7 +527,7 @@
       S.title = sup.name + ' confirmed ' + j.id;
       S.summary = 'Supplier confirmed. The job is marked confirmed and ' + c.first + '\'s confirmation is ready.';
       S.chips = [{ k: 'Job', v: j.id + ', ' + CS.jobDesc(j) }, { k: 'When', v: CS.fmtDay(j.day) + (/8am/.test(lastIn.text) ? ' 8am' : ' AM') }, { k: 'Site', v: s.name }];
-      S.drafts.push({ to: 'customer', party: { type: 'customer', id: c.id }, ch: 'wa', text: greet(c.first) + ' all confirmed, ' + CS.jobDesc(j).toLowerCase() + ' at ' + s.name + ' ' + CS.dayPhrase(j.day) + (/8am/.test(lastIn.text) ? ' at 8am, the driver will ring you 30 minutes before.' : ' in the morning.') + ' ' + signoff(j.owner) });
+      S.drafts.push({ to: 'customer', party: { type: 'customer', id: c.id }, ch: 'wa', text: greet(c.first) + ' all confirmed, ' + CS.lcDesc(CS.jobDesc(j)) + ' at ' + s.name + ' ' + CS.dayPhrase(j.day) + (/8am/.test(lastIn.text) ? ' at 8am, the driver will ring you 30 minutes before.' : ' in the morning.') + ' ' + signoff(j.owner) });
       S.approve = 'Approve: confirm to ' + c.first; S.job = j.id; S.mins = 4;
       return S;
     }
@@ -656,7 +696,7 @@
       CS.feed('Moved ' + j5.id + ' to ' + CS.fmtDay(S.day), 'calendar');
     } else if (k === 'paid') {
       var inv = CS.inv(S.inv); inv.status = 'paid'; inv.paidDay = 0;
-      steps.push(inv.id + ' marked paid'); steps.push('Ready to go to Sage'); steps.push('Removed from the chase list');
+      steps.push(inv.id + ' marked paid'); steps.push('Ready to go to Xero'); steps.push('Removed from the chase list');
       CS.feed(inv.id + ' paid, ' + CS.money(inv.amount, true), 'pound');
     } else if (k === 'pack') {
       drafts[0].att = S.att; sendDraft(drafts[0]);
@@ -700,7 +740,7 @@
       if (!t.done && lm && lm.dir === 'in' && t.scn && t.scn.kind !== 'parse') { t = { id: 't' + (CS.S.counters.thread++), party: party, ch: o.ch, msgs: [], last: Date.now() }; CS.S.threads.push(t); }
     }
     t.done = false; t.unread = true; t.fresh = true; t.scn = o.scn || { kind: 'parse' };
-    delete t.supOverride; delete t.siteOverride; delete t.priceOverride; delete t.edits; delete t.dayOverride; delete t.g;
+    delete t.supOverride; delete t.siteOverride; delete t.priceOverride; delete t.costOverride; delete t.edits; delete t.dayOverride; delete t.g;
     if (o.subject) t.subject = o.subject; if (o.form) t.form = o.form;
     CS.addMsg(t, 'in', o.text, { att: o.att, voice: o.voice });
     return t;
@@ -716,14 +756,14 @@
   CS.tick = function (opts) {
     opts = opts || {};
     if (!CS.isLeader(opts.prefer)) return [];
-    var S = CS.S, now = Date.now(), arrived = [];
+    var S = CS.S, now = Date.now(), arrived = [], quiet = false;
     if (opts.runLive && S.settings.live) {
       if (!S.liveT0) { S.liveT0 = now; CS.save(); }
       while (S.liveIdx < S.live.length && now >= S.liveT0 + S.live[S.liveIdx].at * 1000) {
         var L = S.live[S.liveIdx++];
         var t = CS.incoming(L);
         if (L.scn && L.scn.kind === 'confirm') { var jj = CS.job(L.scn.job); if (jj && jj.status === 'booked') { jj.status = 'confirmed'; CS.jobLog(jj, 'Supplier confirmed (read automatically)'); } }
-        arrived.push(t);
+        if (S.settings.liveToast) arrived.push(t); else quiet = true;   /* no pop-up for the morning's messages: they land in the inbox and the bell counts them (Jack, 7 Dec) */
       }
     }
     var due = S.events.filter(function (e) { return e.due <= now; });
@@ -735,7 +775,7 @@
         }
         if (e.type === 'supReply') {
           var j = CS.job(e.job);
-          var t2 = CS.incoming({ party: { type: 'supplier', id: e.sup }, ch: 'wa', text: e.text, scn: { kind: e.noStatus ? 'none' : 'confirm', job: e.job } });
+          var t2 = CS.incoming({ party: { type: 'supplier', id: e.sup }, ch: (CS.sup(e.sup) || {}).pref === 'wa' ? 'wa' : 'email', subject: e.subject, text: e.text, scn: { kind: e.noStatus ? 'none' : 'confirm', job: e.job } });
           if (j && !e.noStatus && j.status === 'booked') { j.status = 'confirmed'; CS.jobLog(j, 'Supplier confirmed (read automatically)'); }
           if (j && e.noStatus) { t2.unread = false; t2.done = true; CS.jobLog(j, CS.sup(e.sup).name + ' confirmed'); }
           CS.feed(CS.sup(e.sup).name + ' confirmed ' + e.job, 'circle-check');
@@ -743,23 +783,23 @@
         }
       });
     }
-    if (arrived.length) CS.commit('incoming');
+    if (arrived.length || quiet) CS.commit('incoming');
     return arrived;
   };
 
   /* ---------- simple actions used across the screens ---------- */
   CS.chaseSupplier = function (jid) {
     var j = CS.job(jid), su = CS.sup(j.sup), s = CS.jobSite(j);
-    var t = CS.threadFor({ type: 'supplier', id: su.id }, 'wa');
-    CS.addMsg(t, 'out', 'Hi ' + su.contact + ', can you confirm ' + j.id + ', ' + CS.jobDesc(j).toLowerCase() + ' at ' + s.pc + ' ' + CS.dayPhrase(j.day) + ' please? Thanks, Ben (Eco-Cycle)', { by: 'Chase' });
-    j.chased = (j.chased || 0) + 1; CS.jobLog(j, 'Supplier chased on WhatsApp');
-    CS.schedule(4, { type: 'supReply', sup: su.id, job: j.id, text: 'Sorry Ben, yes ' + j.id + ' is on ' + CS.dayPhrase(j.day).replace(/^on /, 'for ') });
+    var ch = su.pref === 'wa' ? 'wa' : 'email', t = CS.threadFor({ type: 'supplier', id: su.id }, ch);
+    CS.addMsg(t, 'out', 'Hi ' + su.contact + ', can you confirm ' + j.id + ', ' + CS.lcDesc(CS.jobDesc(j)) + ' at ' + s.pc + ' ' + CS.dayPhrase(j.day) + ' please? Thanks, ' + sig() + ' (Eco-Cycle)', { by: 'Chase' });
+    j.chased = (j.chased || 0) + 1; CS.jobLog(j, 'Supplier chased ' + (ch === 'wa' ? 'on WhatsApp' : 'by email'));
+    CS.schedule(5, { type: 'supReply', sup: su.id, job: j.id, subject: ch === 'email' ? 'Re: ' + j.id + ' confirmed' : null, text: 'Hi ' + sig() + ', can do ' + CS.dayPhrase(j.day).replace(/^on /, '') + ', confirmed for ' + j.id + '. Thanks, ' + su.contact });
     CS.saved(3); CS.feed('Chased ' + su.name + ' for ' + j.id, 'bell');
   };
   CS.chaseWtn = function (jid) {
     var j = CS.job(jid), su = CS.sup(j.sup);
     var t = CS.threadFor({ type: 'supplier', id: su.id }, 'wa');
-    CS.addMsg(t, 'out', 'Hi ' + su.contact + ', still need the WTN for ' + j.id + ' (' + CS.jobSite(j).pc + ') please. Cheers, Ben (Eco-Cycle)', { by: 'Chase' });
+    CS.addMsg(t, 'out', 'Hi ' + su.contact + ', still need the WTN for ' + j.id + ' (' + CS.jobSite(j).pc + ') please. Cheers, ' + sig() + ' (Eco-Cycle)', { by: 'Chase' });
     j.wtn = 'chased'; CS.jobLog(j, 'WTN chased'); CS.saved(2); CS.feed('Chased the WTN for ' + j.id, 'certificate');
   };
   CS.remind = function (iid) {
@@ -774,7 +814,7 @@
     var q = CS.quote(qid); var p = q.cust ? { type: 'customer', id: q.cust } : { type: 'lead', id: q.lead };
     var who = CS.party(p);
     var t = CS.threadFor(p, 'wa');
-    CS.addMsg(t, 'out', greet(who.first) + ' just checking you got the price for ' + q.desc.toLowerCase() + ', ' + CS.money(q.sell) + ' + VAT? Happy to get it booked in. ' + signoff(q.owner), { by: 'Chase' });
+    CS.addMsg(t, 'out', greet(who.first) + ' just checking you got the price for ' + CS.lcDesc(q.desc) + ', ' + CS.money(q.sell) + ' + VAT? Happy to get it booked in. ' + signoff(q.owner), { by: 'Chase' });
     q.chased = (q.chased || 0) + 1; CS.saved(2); CS.feed('Followed up ' + q.id, 'file-text');
   };
   CS.chaseLists = function () {
@@ -890,6 +930,7 @@
     CS.feed(su.name + ' rates updated from ' + CS.fmtDay(rc.fromDay) + (reprice ? ', open quotes repriced' : ''), 'warehouse'); CS.saved(10);
   };
   /* Tonnes: the weighbridge figure when the supplier sent one, otherwise a typical weight for the container. */
+  CS.tkNo = function (id) { var n = 0; String(id).split('').forEach(function (ch) { n = (n * 31 + ch.charCodeAt(0)) % 89999; }); return 'T' + (10000 + n); };
   CS.tonnes = function (j) {
     if (j.t) return j.t;
     if (j.svc === 'skip') return Math.round((j.size || 8) * 0.27 * 10) / 10 * (j.qty || 1);
@@ -899,6 +940,11 @@
   };
   CS.report = function (custId) {
     var js = CS.S.jobs.filter(function (j) { return j.cust === custId && j.wtn === 'received' && CS.tonnes(j) > 0; });
+    /* plus every finished load in the last 30 days of order history, so the figures match the volume (Master Chat 7 Dec) */
+    var hx = window.ECOV3 && window.ECOV3.all ? window.ECOV3.all().filter(function (o) { return o.src === 'h' && o.cust === custId && o.off <= 0 && o.off > -30 && (o.svc === 'skip' || o.svc === 'grab') && CS.tonnes(o) > 0; }) : [];
+    var MS = {}; try { (window.ECOTEAM && window.ECOTEAM.missingAll ? window.ECOTEAM.missingAll() : []).forEach(function (m) { MS[m[0]] = 1; }); } catch (e) {}
+    var hxAll = hx.length; hx = hx.filter(function (o) { return !MS[o.id]; });
+    js = js.concat(hx);
     var c = CS.cust(custId), r = { jobs: js, moves: js.length, tonnes: 0, diverted: 0, co2: 0, sites: {}, streams: {} };
     js.forEach(function (j) {
       var t = CS.tonnes(j), rec = (CS.sup(j.sup).recov || 90) / 100, soil = j.svc !== 'skip';
@@ -909,7 +955,7 @@
       r.streams[st] = (r.streams[st] || 0) + t;
     });
     r.pct = r.tonnes ? Math.round(r.diverted / r.tonnes * 100) : 0; r.tonnes = Math.round(r.tonnes * 10) / 10; r.co2 = Math.round(r.co2);
-    r.wtnAll = CS.S.jobs.filter(function (j) { return j.cust === custId && j.wtn && j.status !== 'booked' && j.status !== 'confirmed'; }).length;
+    r.wtnAll = CS.S.jobs.filter(function (j) { return j.cust === custId && CS.tonnes(j) > 0 && (j.wtn === 'received' || ((j.wtn === 'missing' || j.wtn === 'chased') && j.day <= -7)); }).length + hxAll;
     r.cust = c; return r;
   };
   /* The last six months, built from the loads themselves: tonnes and % kept out of landfill per month.
@@ -936,7 +982,7 @@
     var S = CS.S, st = CS.stats(), ch = CS.chaseLists(), lk = CS.leakTotals();
     var today = S.jobs.filter(function (j) { return j.day === 0 || j.exDay === 0 || j.colDay === 0; });
     var L = ['Morning Ben. Here\'s ' + CS.dayDate(0).toLocaleDateString('en-GB', { weekday: 'long' }) + '.'];
-    L.push('On today: ' + (today.length ? today.map(function (j) { return CS.jobDesc(j).toLowerCase() + ' for ' + CS.cust(j.cust).name; }).join(', ') : 'nothing booked yet') + '.');
+    L.push('On today: ' + (today.length ? today.map(function (j) { return CS.lcDesc(CS.jobDesc(j)) + ' for ' + CS.cust(j.cust).name; }).join(', ') : 'nothing booked yet') + '.');
     L.push(st.needs + ' messages came in and are drafted, ready for a tap.');
     if (ch.sup.length) L.push('Not confirmed yet: ' + ch.sup.map(function (x) { return CS.sup(x.j.sup).name + ' (' + x.j.id + ')'; }).join(', ') + '. Chased.');
     if (ch.pay.length) L.push(CS.money(st.overdue) + ' overdue across ' + ch.pay.length + ' invoices. Reminders ready.');

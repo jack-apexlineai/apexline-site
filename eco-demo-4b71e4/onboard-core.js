@@ -73,7 +73,7 @@
     if (sup.s17 && (d = doc('s17', 'wcl'))) {     /* carrier licence due: the reminder has already gone */
       d.exp = 18; d.reg.exp = 18;
       var s17 = CS.sup('s17'); if (s17) s17.licExp = 18;
-      L(at(-12, 9, 0), 'System', 's17', 'Reminder emailed to Mick: carrier licence ' + d.no + ' runs out on ' + C.dateOf(18) + ', please send the new one', 'remind');
+      L(at(-12, 9, 0), 'System', 's17', 'Reminder emailed to Steve: carrier licence ' + d.no + ' runs out on ' + C.dateOf(18) + ', please send the new one', 'remind');
       sup.s17.sent = [{ k: 'wcl', at: at(-12, 9, 0), how: 'auto' }];
     }
     if (sup.s3 && (d = doc('s3', 'el'))) {
@@ -129,8 +129,8 @@
           company: { name: 'Holmfen Grab and Muckaway', chno: '', addr: 'Holmfen Drove, Southery', pc: 'WA4 0NL', phone: '07700 900427', email: 'dale@holmfengrab.co.uk' },
           book: { name: 'Dale Pryor', phone: '07700 900427', wa: true, email: 'dale@holmfengrab.co.uk' }, acc: { name: 'Dale Pryor', phone: '07700 900427', email: 'dale@holmfengrab.co.uk' }, ooh: '',
           depots: [{ name: 'Southery', pc: 'WA4 0NL' }], tips: [{ name: 'Fen Lane inert recycling, Hilgay', pc: 'WA4 0JR', kind: 'Exemption', no: 'WEX318842 (U1)', exp: C.iso(402) }],
-          areas: ['WA4', 'WA6', 'CW8', 'CW9', 'CH2', 'CH3', 'CH4'], svcs: ['grab', 'muck'], sizes: [],
-          prices: { file: 'price list photo.jpg', rates: { grab: 285, muck: 360 } },
+          areas: ['WA4', 'WA6', 'CW8', 'CW9', 'CH2', 'CH3', 'CH4'], svcs: ['grab'], sizes: [],
+          prices: { file: 'price list photo.jpg', rates: { grab: 285 } },
           terms: '14 days',
           docs: {
             wcl: { no: 'CBDU527318', tier: 'Upper', exp: C.iso(488), file: 'licence.jpg' },

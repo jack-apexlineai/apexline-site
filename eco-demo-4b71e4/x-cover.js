@@ -102,7 +102,7 @@
         var ben = who('ben'), imp = ben && ben.st === 'out' ? important(t, text) : null;
         if (imp) { var said = String(t.subject || text).replace(/\s+/g, ' ').trim(); ping(imp.why + ': ' + imp.name + (imp.sub ? ', ' + imp.sub : '') + '. "' + said.slice(0, 80) + (said.length > 80 ? '...' : '') + '" Tap to open it in Eco-Cycle.'); }
         save();
-        if ((ui.view === 'cover' || ui.view === 'home') && !document.getElementById('layer').innerHTML) setTimeout(UI.render, 0);
+        if ((ui.view === 'cover' || ui.view === 'home' || (ui.view === 'team' && document.getElementById('rlCover'))) && !document.getElementById('layer').innerHTML) setTimeout(UI.render, 0);
       } catch (e) { if (window.console) console.error(e); }
       return t;
     };
@@ -253,7 +253,12 @@
       ui.cvUntil = isBen ? '15:00' : '14:00';
     };
     A.cvUntil = function (el) { ui.cvUntil = el.dataset.v; [].forEach.call(document.querySelectorAll('[data-act="cvUntil"]'), function (b) { b.classList.toggle('on', b.dataset.v === ui.cvUntil); }); };
-    A.cvOutGo = function (el) { var w = document.getElementById('cvWhy'); A.close(); setOut(el.dataset.id, ui.cvUntil, w ? w.value.trim() : ''); };
+    A.cvOutGo = function (el) {
+      var w = document.getElementById('cvWhy'), id = el.dataset.id; A.close(); setOut(id, ui.cvUntil, w ? w.value.trim() : '');
+      /* no guide needed: while Tyler is out a customer of his messages him, and while Ben is out a tender comes in (once each, about 12 seconds later) */
+      var k = id === 'tyler' ? 0 : id === 'ben' ? 1 : -1, c = C(); c.came = c.came || {};
+      if (k >= 0 && !c.came[k]) { c.came[k] = true; save(); setTimeout(function () { if (who(id).st !== 'out') return; CS.incoming(SCRIPT[k]); CS.save(); UI.render(); }, 12000); }
+    };
     A.cvBack = function (el) { setBack(el.dataset.id); };
     A.cvTake = function (el) {
       var c = C(), ok = take(el.dataset.id, c.me);
@@ -322,7 +327,7 @@
     }
     addRuns(0);
     window.ECOCOVER = { strip: strip, state: C, fresh: fresh, take: take, setOut: setOut, setBack: setBack, escalate: escalate, important: important, script: SCRIPT };
-    if (ui.view === 'home' || ui.view === 'cover') UI.render();
+    if (ui.view === 'home' || ui.view === 'cover' || (ui.view === 'team' && document.getElementById('rlCover'))) UI.render();
   }
   start(0);
 })();

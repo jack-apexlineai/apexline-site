@@ -83,7 +83,7 @@
   /* the text the customer would get. A draft only: the text message service is an optional add-on and nothing is sent here. */
   function moveOf(j) { return j.exDay === 0 ? 'Exchange' : j.colDay === 0 ? 'Collection' : 'Delivery'; }
   function textFor(j) {
-    var ct = X.contact(j), s = CS.jobSite(j), what = moveOf(j), desc = CS.jobDesc(j).toLowerCase(), win = X.eta(j), place = (s.name && s.name !== s.pc ? s.name + ', ' : '') + s.pc;
+    var ct = X.contact(j), s = CS.jobSite(j), what = moveOf(j), desc = CS.lcDesc(CS.jobDesc(j)), win = X.eta(j), place = (s.name && s.name !== s.pc ? s.name + ', ' : '') + s.pc;
     var doing = what === 'Collection' ? 'on the way to collect the ' + desc + ' from ' + place : what === 'Exchange' ? 'on the way to swap the ' + desc + ' at ' + place : 'on the way to ' + place + ' with your ' + desc;
     return 'Hi ' + X.first(ct.name || 'there') + ', your driver is ' + doing + '.' + (/\d\s*to\s*\d/.test(win) ? ' They should be with you between ' + win.replace(/\s*to\s*/, ' and ') + '.' : '') + ' Any problems, call us on ' + PHONE + '. Ref ' + j.id + '. Eco-Cycle Waste Management';
   }
@@ -93,7 +93,7 @@
     modal('Text the customer', ic('message') + ' On the way' + ADDON,
       '<p class="xwq" id="xwAsk">Text the customer that the driver is on the way?</p>' +
       '<dl class="kv"><dt>Job</dt><dd>' + j.id + ' · ' + h(CS.jobDesc(j)) + '</dd><dt>To</dt><dd>' + h(ct.name) + (ct.phone ? ' · ' + h(ct.phone) : '') + '</dd></dl>' +
-      '<p class="muted" style="font-size:12.5px;margin:12px 0 0">The text message service is an optional add-on. This is a demo with sample data, so nothing is sent.</p>',
+      '<p class="muted" style="font-size:12.5px;margin:12px 0 0">The text message service is an optional add-on.</p>',
       '<button class="btn" data-act="xwTextNo" id="xwNo">No</button><button class="btn pri" data-act="xwTextYes" data-id="' + j.id + '" id="xwYes">' + ic('check') + 'Yes</button>');
   }
   A.xwTextNo = function () { closeLayer(); };
@@ -103,9 +103,9 @@
     CS.jobLog(j, 'On the way text drafted for ' + X.first(ct.name || 'the customer')); CS.save();
     modal('Text drafted', ic('message') + ' Text drafted' + ADDON,
       '<p class="muted" style="font-size:13px;margin:0 0 10px">To ' + h(ct.name) + (ct.phone ? ' · ' + h(ct.phone) : '') + '</p><div class="xwsms" id="xwSms">' + h(text) + '</div>' +
-      '<p class="muted" style="font-size:12.5px;margin:12px 0 0">Drafted and ready. Nothing is sent in this demo. With the text message add-on switched on, this goes to the customer when the job is set to On the way.</p>',
+      '<p class="muted" style="font-size:12.5px;margin:12px 0 0">Drafted and ready. With the text message add-on switched on, this goes to the customer when the job is set to On the way.</p>',
       '<span class="sp"></span><button class="btn pri" data-act="close">Done</button>');
-    toast('Text to ' + h(X.first(ct.name || 'the customer')) + ' drafted and ready. Nothing is sent in this demo.', 'message');
+    toast('Text to ' + h(X.first(ct.name || 'the customer')) + ' drafted and ready.', 'message');
   };
   document.addEventListener('change', function (e) {
     var el = e.target, id = el && el.getAttribute && el.getAttribute('data-xwst'); if (!id) return;
@@ -137,7 +137,7 @@
       '<span class="sp"></span><button class="btn pri" data-act="newOrder">' + ic('plus') + 'New order</button></div>' +
       (BACKL[d.from] ? '<button class="btn xwback" id="diaBack" data-act="diaBack">' + ic('chevron-left') + BACKL[d.from] + '</button>' : '') +
       '<div class="card xwday"><div class="xwdnav"><button class="iconbtn" data-act="diaNav" data-v="-1" aria-label="Previous day" title="Previous day">' + ic('chevron-left') + '</button>' +
-      '<div class="xwdate"><b id="diaLabel">' + dLong(d.off) + '</b><small>' + relName(d.off) + ' · ' + (l.length ? plural(l.length, 'order') + ' · ' + money(rev) + ' sales · ' + money(gp) + ' gross profit' : 'no orders') + '</small></div>' +
+      '<div class="xwdate"><b id="diaLabel">' + dLong(d.off) + '</b><small>' + relName(d.off) + ' · ' + (l.length ? plural(l.length, 'order') + ' for the day · ' + money(rev) + ' sales · ' + money(gp) + ' gross profit' : 'no orders') + '</small></div>' +
       '<button class="iconbtn" data-act="diaNav" data-v="1" aria-label="Next day" title="Next day">' + ic('chevron-right') + '</button></div>' +
       '<div class="xwquick">' + quick(-1, 'diaRel', 'Yesterday') + quick(0, 'diaToday', 'Today') + quick(1, 'diaRel', 'Tomorrow') + '</div></div>' +
       (l.length ? '<div class="card"><div class="tw"><table class="t xwsheet" id="diaDayList"><thead><tr><th>Time</th><th>Order</th><th>Customer</th><th class="hide-sm">Site</th><th class="hide-md">Service</th><th class="hide-md">Supplier</th><th class="hide-sm">Status</th><th class="r">Price</th></tr></thead><tbody>' +

@@ -53,6 +53,10 @@ button{font:inherit;cursor:pointer}
 .skipbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;border:1px dashed #52525B;border-radius:10px;font-size:14px;color:#D4D4D8}
 .skipbar .btn{margin-left:auto}
 .list button.opt{font-style:italic;opacity:.8}
+.list .c30{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;background:#3a2a10;color:var(--or);font-size:10.5px;font-weight:700;vertical-align:1px}
+body.cut .list button.no30{opacity:.35;text-decoration:line-through}
+#cutBtn.on{background:var(--or);color:#111;border-color:var(--or)}
+.qa{display:grid;gap:10px}.qa .q{font-weight:700;color:var(--tx)}.qa .a{margin-top:3px}.qa .n{margin-top:3px;font-size:12px;color:var(--mu);font-style:italic}
 .nav{position:fixed;left:0;right:0;bottom:0;background:rgba(17,17,19,.96);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;z-index:6}
 .nav #next{margin-left:auto}
 .nav .grow{flex:1;font-size:12.5px;color:var(--mu);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -112,15 +116,16 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
 <body>
 <div class="bar">Presenter only. Never share this window</div>
 <div class="top">
-  <h1>Ben Lukey, Eco-Cycle Waste Management<small>Tue 8 Dec, 10:00 UK (17:00 Thai), Google Meet, 30 min</small></h1>
+  <h1>Ben Lukey, Eco-Cycle Waste Management<small>Wed 16 Dec, 14:00 UK (21:00 Thai), Google Meet, 45 min</small></h1>
   <span class="conn"><span class="dot" id="dot"></span><span id="connTx">Demo window not open</span></span>
   <button class="btn" id="openDemo">Open the demo window</button>
+  <button class="btn" id="cutBtn" title="Skip the steps not in the 30 minute core">Cut to 30 min</button>
   <button class="btn" id="glossBtn">Words</button>
 </div>
 <div class="wrap">
   <nav class="list" id="list" aria-label="Steps"></nav>
   <main class="main">
-    <div class="clock"><span>Call clock</span><b id="clk">0:00</b><span class="of">of 30:00</span><span id="clkNote"></span><button class="btn sm" id="clkBtn">Start</button></div>
+    <div class="clock"><span>Call clock</span><b id="clk">0:00</b><span class="of">of 45:00</span><span id="clkNote"></span><button class="btn sm" id="clkBtn">Start</button></div>
     <div class="status" id="status" aria-live="polite"></div>
     <div id="step" class="step"></div>
   </main>
@@ -150,11 +155,11 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
   function put(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function h(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function $(s) { return document.querySelector(s); }
-  var TOTAL = 30, DAY = (function () { try { return new URLSearchParams(location.search).get('day') || ''; } catch (e) { return ''; } })();
+  var CUT_KEY = 'eco-4b-guide-cut', CUT = !!get(CUT_KEY, false), TOTAL = CUT ? 30 : 45, DAY = (function () { try { return new URLSearchParams(location.search).get('day') || ''; } catch (e) { return ''; } })();
   var AT = (function () { try { return new URLSearchParams(location.search).get('at') || ''; } catch (e) { return ''; } })();
 
-  /* Minutes: questions 7, demo 15, the question 1, options and the ask 7. Thirty in all. */
-  var SECS = { prep: { n: "Before the call", end: 0 }, q: { n: "Questions", end: 7 }, demo: { n: "The demo", end: 22 }, ask: { n: "The question", end: 23 }, close: { n: "Options and the ask", end: 30 } };
+  /* Minutes: open 2, the demo 29.5 (wow only), his questions 10, the price 3.5. 45 in all. The 30 minute cut keeps the core steps only. */
+  var SECS = { prep: { n: "Before the call", end: 0 }, q: { n: "Open", end: 2 }, demo: { n: "The demo", end: 32 }, his: { n: "His questions", end: 42 }, ask: { n: "The question", end: 42 }, close: { n: "The price", end: 45 } };
 
   /* STEPS[0] is the prep screen and is not counted. The rest is the run. */
   var STEPS = [
@@ -170,40 +175,26 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
               "No price on the demo screen. Prices are only on the last step of this guide."],
       notes: true },
 
-    { id: "open", sec: "q", t: "Open, then let him talk about Salesforce", act: "home", mins: 4,
-      do: ["Camera on, no screen share yet.", "Say the opener, ask the first question, then stop talking.", "Dig one question at a time. Only the ones you need. His exact words go in the box below."],
-      say: ["Ben, thanks for this. You said you wanted to see what I've built for brokers, so I'll show you. Before I do, can I ask a few things, so I show you the right bits and not the lot?",
-            "You mentioned the order system you had built. Walk me through an order on it today, from the phone ringing to the money in.",
-            { stage: "Then silence. Let him go. Write down every pain in his words." }],
-      say2H: "Then dig (only what you need, open questions, never suggest the answer)",
-      say2: ["What does it do well?",
-             "What did you want it to do that it doesn't?",
-             "Where does the team still go outside it? What for?",
-             "How long does one order take to put through, start to finish? Who touches it?",
-             "When a partner lets you down, or a price changes, how do you find out?",
-             "How do invoicing and chasing work today?",
-             "Who uses it every day? Who would need to love the next one?",
-             "If you could have it your way, what would it do on a Monday morning?",
-             { stage: "If he names a figure he paid, write it down. Never ask it. Never knock Salesforce or the partner who built it." }],
-      watch: ["Don't hand him answers. Let him say it in his words.", "Don't name Salesforce partners, other systems or any firm he's worked for.", "He built a business to millions. He knows the trade better than you. Ask, listen, write."],
+    { id: "open", sec: "q", t: "Open: what he asked for last time", act: "home", mins: 2, core: true, m30: 2,
+      do: ["Camera on, no screen share yet.", "Say the opener. Read his three asks back in his words. Then one question and stop talking.", "His exact words go in the box below."],
+      say: ["Ben, thanks for giving me 45 minutes. Last time you told me where you want to get to, so today I'm only showing you that.",
+            "You said three things. Suppliers send price lists and invoices to one email address and it does it all. The invoice gets matched to the PO and processed. And efficiency and removing roles, so the office isn't doing it by hand.",
+            "Is that still the list? Anything you'd add since we spoke?",
+            "And roughly how many messages a day does the team handle? Emails, WhatsApps, portal.",
+            { stage: "Silence. Let him add to it. Anything new he says, show that first if it's built. His messages a day sets the AI estimate on the price step: at 11 staff about £500 to £650 a month." },
+            "I'll show you it all running, then I've left you ten minutes for your questions. Mind if I share?"],
+      say2H: "Only if he opens up (one question at a time)",
+      say2: ["Since we spoke, where has the team lost the most time?",
+             "What's the one job in the office you'd most like to never see a person do again?",
+             "How is the Salesforce side going?",
+             { stage: "Never knock Salesforce or the partner who built it. If he names a contract term or exit cost, write it down." }],
+      watch: ["Don't recap the whole first call. His three asks, his words, then let him talk.", "Never name other clients or firms. Never mention money owed between the businesses."],
       notes: true },
 
-    { id: "label", sec: "q", t: "His numbers, label it, ask to share", act: "home", mins: 3,
-      do: ["Ask only for facts. Type his answers into the boxes on the Options step later, or in the notes now.", "Read his own words back.", "Ask permission. On his yes: Present now, A window, the demo window. Then press Next."],
-      say: ["How many people put orders through? Roughly how many orders a day?",
-            "How long does one order take them, from the call to the partner confirmed and the invoice out?",
-            "In a normal week, how many things slip? A missed collection, a partner who doesn't turn up, an invoice that goes out late or not at all.",
-            "When a partner bills you extra, how much of it gets passed on to the customer?",
-            { stage: "Never ask what it's worth to him, his budget or what he'd pay. Facts only." },
-            "So if I've got it right: [his words]. Is that about right?",
-            { stage: "Let him correct you. That correction is gold." },
-            "Mind if I show you what I've built round Eco-Cycle? Your name on it, sample data. Shout the second anything isn't how you'd do it."],
-      notes: true },
-
-    { id: "home", sec: "demo", t: "This is your control room, Ben", act: "startup", resume: "mdHome", mins: 2.5,
+    { id: "home", sec: "demo", t: "This is your control room, Ben", act: "mdHome", mins: 1.5, core: true, m30: 1.5,
       land: "The whole business on one screen, the way an MD looks at it. Only what needs him is in red.",
-      extra: [{ l: "Skip the start-up, show the control room", act: "mdHome" }, { l: "Open For your review", act: "mdReview" }, { l: "The Monday brief", act: "mdBrief" }],
-      do: ["The sign-in shows b.lukey. Type <b>1234</b>. The start-up plays his month: revenue against November, the forecast against target, what's overdue, what's waiting for him.",
+      extra: [{ l: "Open For your review", act: "mdReview" }, { l: "The Monday brief", act: "mdBrief" }],
+      do: ["The control room is open, signed in as Ben.",
            "The control room opens. Top band: the last 30 days against the 30 before, December so far and month end at the current pace against target. Then gross profit, money in, overdue, for your review.",
            "Point at <b>Exceptions only</b>: a partner failing, a customer gone quiet, a customer over their limit, a postcode with no partner. Tap one <b>See why</b>.",
            "Point at <b>Autopilot today</b> under the money: messages today, how many it handled, one tap, a person. Then <b>For your review</b>: a £40k tender to sign off, a discount request, a new partner, a credit limit. Press <b>Open For your review</b> above and tap <b>Approve</b> on one: the person who sent it is told.",
@@ -211,34 +202,169 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
       say: ["This is what you'd see, not what your office sees. The whole business, one screen.",
             "Where the month is against last month and your target, and where it's heading at this pace.",
             "And only the exceptions. A partner letting you down, a big customer going quiet, someone over their limit. Everything else is on track, so it doesn't bother you.",
-            "Anything the team needs a yes on comes to you here, and on your phone. Approve, decline, or comment. They get the answer straight back."],
+            "Anything the team needs a yes on comes to you here. Approve, decline, or comment. They get the answer straight back."],
       shows: "The MD control room: money against last month and target with the forecast, cash and the biggest debtors, customers with concentration and who's slipping, partner network health and gaps, growth by service and region, team profit, sales, exceptions only with See why, and the review queue.",
       watch: ["Every figure is sample data, sized like a broker doing about £400k a month. Never say these are his numbers.", "The target is a sample (last month plus 2%). Live, he sets it.", "Never mention his old company."] },
 
-    { id: "teamsees", sec: "demo", t: "This is what Tyler sees", act: "mdTeamSees", mins: 1,
-      land: "Same system, signed in as Tyler: his work, no MD money.",
-      extra: [{ l: "Tyler sends something up to Ben", act: "mdTylerSends" }, { l: "Back to Ben", act: "mdHome" }],
-      do: ["The demo is now Tyler, account manager. Point at Good morning, Tyler and the work Home: revenue, jobs done, messages, Needs a look.",
-           "Press <b>Tyler sends something up to Ben</b>: an order, Send to Ben for review, the reason filled in. Press <b>Send to Ben</b>.",
-           "Press <b>Back to Ben</b>. Point at For your review: Tyler's item is at the top."],
-      say: ["Here's what Tyler sees when he signs in. His work, the team's, not your money.",
-            "Anything he needs a yes on, one button sends it up to you. No chasing you round the yard for an answer."],
-      watch: ["Leave it signed in as Tyler. The next step marks him out."] },
+    { id: "benpack", sec: "demo", t: "Your morning, Ben, built while you slept", act: "rnBen", mins: 2, core: true, m30: 2,
+      land: "Wow first: he signs in and his whole business is already read, added up and laid out. Every number opens to the orders underneath.",
+      do: ["The demo signs in as Ben and opens <b>Hands-free</b>. It runs by itself: it reads the business, then builds his pack. About 13 seconds. Let it finish.",
+           "Read the top tiles: yesterday's sales and gross profit against the same day last week, then cash for the next 13 weeks and the lowest point.",
+           "Tap a week on the cash chart: every line in that week. Tap <b>Back</b>.",
+           "Tap a customer under gross profit by customer, then a partner inside them, then an order. It opens the order itself. Close it.",
+           "Point at <b>Exceptions overnight</b>: orders under 12%, a price rise not passed on, a customer over their limit."],
+      say: ["You're the owner, so you don't chase anything. You get this. It reads every order, invoice and partner bill overnight and builds what an owner needs.",
+            "Yesterday, cash for the next 13 weeks, gross profit by customer, partner and region, and the exceptions.",
+            { stage: "Tap the cash week." },
+            "Every number opens. Nothing is a number you have to trust. Customer, the partner on it, the orders, the order."],
+      shows: "Ben's overnight pack: yesterday, a 13 week cash forecast, gross profit by customer, partner and area, sales by week, exceptions, who owes him, and what the office did by itself. Every number drills down to the order.",
+      watch: ["The cash forecast is built from sample figures. Live, it comes from his Xero, his bank and his payroll.", "Never say AI vendor or model names."] },
 
-    { id: "nicola", sec: "demo", t: "And this is Nicola's", act: "mdNicola", mins: 0.75,
-      land: "Finance signs in to the money: what's in, what's owed, and today's chases already written.",
-      extra: [{ l: "Send the top chase for me", act: "finChaseTop" }],
-      do: ["Signed in as Nicola. Point at the top: money in over the last 7 days and this month, owed, overdue.",
-           "Point at <b>Chase today</b>: each overdue customer with the chase already written by Autopilot, in her words, firmer the later it is.",
-           "Tap <b>Send</b> on the top one. It goes by email with the invoice attached, and Autopilot chases again in 3 days.",
-           "One sweep down: overdue by age, the cash for the next 4 weeks, partner bills to check, credit limits, the month end and VAT, Xero."],
-      say: ["And this is Nicola's. Same system, the money side.",
-            "Every overdue customer, with the chase already written. She reads it, one tap, gone. The invoice goes with it.",
-            "Anything bigger, a credit limit, a write-off, a refund, comes to you for a yes."],
-      shows: "Nicola's finance Home: money in over the last 7 days and this month, owed, overdue by age (30, 60, 90 days), today's chase list written by Autopilot with one-tap send, partner bills and the bill check, credit limits and on hold, the VAT and month-end checklist, the Xero sync and a 4 week cash forecast. Credit limit rises, write-offs and refunds go to Ben's For your review. She never sees the sales pipeline or commission.",
-      watch: ["Nicola is real at Eco-Cycle. Everything on her screen is sample data. Never suggest these are their numbers.", "Xero is shown connected. Live, it needs their Xero sign-in. Sage works the same way.", "Nothing is really sent in the demo."] },
+    { id: "benmorning", sec: "demo", t: "Now watch the office run itself", act: "rnBenMorning", mins: 2, core: true, m30: 2,
+      land: "The big one. Every flow runs with nobody touching it: price lists, POs, tickets, invoices, statements, chases.",
+      do: ["It scrolls to <b>And the office this morning, running itself</b> and starts. Let the timeline run, about a minute.",
+           "Read three lines as they land: a price list read into postcode prices, a partner invoice matched to the PO and posted to Xero, a chase sent.",
+           "At the end, point at the hours saved, then the automations below, each with its own on and off switch."],
+      say: ["You said efficiency and removing roles. So watch the morning with nobody in the office.",
+            { stage: "Let it run. Read lines as they land." },
+            "Price list in, prices updated by postcode. Partner invoice in, matched to the purchase order, into Xero. Statement checked. Customer chased. Nobody typed a thing.",
+            "And your team only sees what doesn't match."],
+      shows: "The office morning played out: partner price lists, purchase orders, tickets, partner invoices, customer invoices, statements and chases, each done by itself, with the hours saved.",
+      watch: ["Say 'efficiency' and 'the team only sees what doesn't match'. Never say it replaces staff."] },
 
-    { id: "tylerout", sec: "demo", t: "Tyler's out. Watch his work get picked up", act: "coverTylerStep", mins: 1.25,
+    { id: "supin", sec: "demo", t: "Price lists and invoices to one email address", act: "rnSupIn", mins: 2.5, core: true, m30: 2.5,
+      land: "His first ask from last time: suppliers send it to one address, and it does it all.",
+      do: ["The supplier inbox is open. Every email to the one address, already read.",
+           "Open a price list: the prices it found, by postcode and skip size, with what changed. Press to apply them.",
+           "Open a partner invoice: each line matched to the purchase order, any extra flagged. Send it to Xero.",
+           "Tap <b>Xero, bills to pay</b>: the bill is there, coded, the PDF attached, the order numbers in the reference."],
+      say: ["Your suppliers keep doing what they do now. They email it. Price lists, invoices, statements.",
+            "It reads the price list and puts every price against the postcodes they cover. So when Guildford rings, it already knows who covers GU and who's cheapest.",
+            "And the invoice. Matched to the purchase order line by line. If it matches, it goes into Xero. If it doesn't, Nicola sees only that line."],
+      shows: "The supplier inbox: price lists read into postcode prices, partner invoices matched to purchase orders, posted to Xero as bills to pay with the PDF attached, and only the mismatches left for a person.",
+      watch: ["The emails are sample emails. Live, it is one address his suppliers already email."] },
+
+    { id: "partnerportal", sec: "demo", t: "Your partners' own portal", act: "rnPartner", mins: 2.5, core: true, m30: 2.5,
+      land: "Partners confirm jobs, upload tickets and transfer notes, and send prices and invoices themselves. One file is split, matched and filed.",
+      extra: [{ l: "Calderway, with transfer notes waiting", act: "rnPartnerDocs" }],
+      do: ["The partner portal is open inside the office, as Yarebank sees it. Point at the orders to confirm and tap <b>Confirm</b> on one.",
+           "Point at <b>What you have sent lately</b>: price lists, invoices and tickets over the last weeks. It doesn't start empty.",
+           "Press <b>Calderway, with transfer notes waiting</b> above. In its portal tap <b>Send tickets and transfer notes</b>. Point at <b>Eco-Cycle is waiting for 3 transfer notes</b>.",
+           "Press <b>Send this week's tickets and transfer notes</b> (or drop a file in the box). It reads the pack, splits it, matches each ticket and transfer note to its order and files it."],
+      say: ["Every partner gets their own login. No app, a link.",
+            "They confirm your orders here. And they drop their tickets and transfer notes in here, one file, all of them.",
+            "It splits the file, matches each one to the purchase order, puts the weights on the job and files the transfer note.",
+            "And that transfer note goes straight into your customer's portal. Nobody uploads it twice."],
+      shows: "The partner portal: orders to confirm, a waiting list of the tickets and transfer notes Eco-Cycle needs, one upload that is read, split, matched and filed, and history of price lists, invoices and tickets.",
+      watch: ["Live, each partner gets a secure link. In the demo it opens inside the office."] },
+
+    { id: "custportal", sec: "demo", t: "What your customer sees", act: "portal", mins: 1, core: true, m30: 1,
+      land: "His portal ask: weights, where each material went, landfill diversion, and their tickets and transfer notes to download.",
+      do: ["The customer's own page is open. Point at <b>Kept out of landfill</b> and the split by material.",
+           "Point at <b>Waste transfer notes</b> on file: every note a partner uploads lands here by itself.",
+           "Tap <b>Ticket</b> on a load, then the transfer note."],
+      say: ["This is what your customer logs into. Under your logo.",
+            "How much they moved, where the rubble, timber and plastic went, and how much stayed out of landfill. The graphs they put in their tenders.",
+            "And every ticket and transfer note, already there. Nobody uploaded them."],
+      shows: "The customer portal: sites, orders, invoices, transfer notes and tickets to download, and the waste and carbon report with the landfill diversion.",
+      watch: ["Diversion figures come from the partners' tickets. Live, it uses their real weights."] },
+
+    { id: "tylerrun", sec: "demo", t: "Tyler's day, worked through by itself", act: "rnTyler", mins: 2.5, core: true, m30: 2.5,
+      land: "Same button, a different person: Tyler's open items and last week's messages, worked through in his own words.",
+      do: ["The demo switches to Tyler and opens <b>Hands-free</b>. It runs by itself, about 30 seconds: open items, then the last 7 days read, then each item done on screen.",
+           "Read three as they land: transfer notes sent to a customer, a partner's new time accepted and the customer told, a quote followed up. Then the quiet customers: found from their history, a check-in sent to each.",
+           "Open one: <b>What it sent, in Tyler's words</b>.",
+           "Point at the two left for Tyler: the WhatsApp order waiting for one tap, and the complaint drafted and held."],
+      say: ["Tyler's an account manager, so his run looks nothing like yours.",
+            "It lists everything open in his inbox and the team's, then reads every message from the last week, opened or not, and finds what nobody has done yet.",
+            "Transfer notes, partner confirmations, arrival times, quotes not booked. Done.",
+            "And customers gone quiet. It spots them from their order history and sends a check-in in Tyler's words. That's your win-back, running every week by itself.",
+            "And it writes like Tyler, not like a robot. Two things it left for him: an order to approve, and a complaint. Complaints always go to a person."],
+      shows: "Tyler's run: transfer notes, purchase order chases, partner arrival times, quote follow-ups, quiet customers, a collection, a web enquiry quoted, an order by WhatsApp waiting for one tap, and a complaint drafted and held.",
+      watch: ["Tyler's screens never show money."] },
+
+    { id: "ordersmsg", sec: "demo", t: "Orders taken by message, then booked by themselves", act: "rnOrders", mins: 2, core: true, m30: 2,
+      land: "A customer orders by WhatsApp, it replies after a human gap, gets their yes, and books it. One tap at first, fully automatic once trusted.",
+      do: ["Point at <b>Orders by message</b>. Tap <b>Book it</b> on the waiting order: booked, partner told, invoice raised.",
+           "Switch to <b>Fully automatic</b>. Press <b>Watch an order come in</b>.",
+           "Read the chat as it lands: the order, the reply after a few minutes, the yes, booked. Point at <b>Waited N minutes</b>."],
+      say: ["To start with, Tyler approves each booking with one tap.",
+            "When you trust it, you flip this. Now watch.",
+            { stage: "Let the chat play." },
+            "It waited a few minutes before answering, so it reads like a person. Got the yes. Booked, partner told, invoice raised."],
+      shows: "Orders by message: one tap approve, then fully automatic, with a random 1 to 12 minute reply gap and the customer's confirmation before it books.",
+      watch: ["Never say it replaces staff. 'Efficiency', 'the team only sees what needs them'."] },
+
+    { id: "holly", sec: "demo", t: "An email in, priced and booked", act: "holly", mins: 1.5,
+      land: "Read, priced and written before anyone touches it. Then one tap books it.",
+      extra: [{ l: "Make Holly answer now", act: "hollyBook" }],
+      do: ["Holly Barker's email is open: a grab for the Formby site on Monday. Point at the <b>Suggested reply</b> card.",
+           "Read the three lines: the site is already on her account, the partner who covers L37, the day. Then her price, the partner cost and the profit.",
+           "Tap <b>Send reply</b>. Talk for half a minute (say lines 2 and 3 below).",
+           "A bubble pops up with a ping: <b>It looks like Holly wants to book</b>. Tap <b>Open and book</b>. If it hasn't come, press <b>Make Holly answer now</b> above.",
+           "The order is filled in from her email. Tap <b>Place order</b>. Point at the ticks and the stopwatch bottom right."],
+      say: ["An order comes in by email. It has already read it, found the partner who covers Formby, priced it and written the reply in your words.",
+            "Nobody typed that. Your team checks it and sends it. Change anything first if you want.",
+            "And when she says yes, there she is.",
+            "One tap. Partner booked, Holly told, invoice raised. That clock is how long it took. Count the clicks against what you do now."],
+      shows: "An order email read and answered with the price, partner cost and profit. When she says yes, the order opens filled in from her email, and one tap books the partner, raises the invoice and sends the confirmation.",
+      watch: ["The invoice is made in this system. Pushing it to his accounts is a link we set up (Xero or Sage). Ask what he uses, don't name others.", "Nothing is really sent in the demo.", "To run it from the top again use the button above. It resets the whole demo, so do that in rehearsal, not mid-call."] },
+
+    { id: "bundle", sec: "demo", t: "A whole site in one WhatsApp, three answers", act: "ecoBundle", mins: 1,
+      land: "One message, three services, two partners. Date, price, send.",
+      do: ["Send a test WhatsApp is open, sent as Chris Hughes at Marsh Lane Builders, with the message typed in. Read it out. Press send.",
+           "Chris's message opens. On the right: 12 yard skip, 2 x 20t loads of Type 1 and 3 loads of muck away, Monday 7am, his price, the cost, the profit.",
+           "Step 1, the date. Tap <b>Yes</b>.",
+           "Step 2, the price. Point at each line: the partner, their cost, his price. Tap <b>Price is right</b>.",
+           "Step 3. Tap <b>Book with supplier and send</b>. Point at the ticks: both partners booked, Chris told, invoice raised.",
+           "Then ask Ben for a message his customers really send. Type HIS words in and send that too."],
+      say: ["Your customers don't send one tidy order. They send this.",
+            "Muck away, Type 1 back in, and a skip. It has split it into three lines, found the best partner for each, priced it and written the reply.",
+            "All your team does is answer three things. Can we do the date. Is the price right. Send it.",
+            "Give me a message one of your customers would actually send. Let's see it."],
+      shows: "One WhatsApp becomes three priced lines with a partner on each, the profit, the customer reply and the partner bookings. Three answers and it is booked.",
+      watch: ["The demo reads messages with simple rules. Live, an AI model reads each message against Eco-Cycle's own partners and rates. If his message trips it up, say so: live it's trained on his real messages.", "Nothing sends without a person tapping it."] },
+
+    { id: "style", sec: "demo", t: "It writes like each person", act: "rnStyle", mins: 1,
+      land: "Each person answers 20 to 30 real situations once. Every message after that is in their words.",
+      do: ["Templates and writing style is open for Tyler: 24 of 24 answered.",
+           "Point at <b>What it has learned</b>: his greeting, his sign-off, short, no exclamation marks.",
+           "Point at <b>Try it on something new</b>: a plain system message next to the same message in Tyler's words."],
+      say: ["Every person does this once on their first login. Customer said this, what would you say back.",
+            "From then on everything it writes for Tyler sounds like Tyler. Your customers won't know the difference."],
+      shows: "The writing style bank: scenarios written like real chats, what it learned, and the same message in plain words and in Tyler's words.",
+      watch: [] },
+
+    { id: "nicolahf", sec: "demo", t: "Nicola's finance, running itself", act: "rnNicola", mins: 2, core: true, m30: 2,
+      land: "Same button, finance: payments matched, chases sent, statements, supplier invoices to POs, credit notes, accounts going on stop.",
+      do: ["The demo switches to Nicola and opens <b>Hands-free</b>. It runs by itself, about 30 seconds.",
+           "Read as they land: a bank payment matched and marked paid, a promise to pay logged, a lost invoice resent, reminders sent firmer the later they are.",
+           "Point at the partner statement checked against Xero and the missing invoice asked for, then the credit note chased.",
+           "Point at the two left for people: an account going on stop for Nicola, and the payment run for Ben's one tap."],
+      say: ["Nicola's run is all finance.",
+            "Payments matched, reminders sent, statements out, partner statements checked against Xero, the missing invoice asked for, the credit note chased.",
+            "It flags the account that's about to go on stop, and builds the payment run. Only bills matched to a purchase order. You tap once."],
+      shows: "Nicola's run: bank feed matching, promises to pay, resent invoices, the reminder ladder, accounts going on stop, heads-ups before due dates, partner statements reconciled, statement requests, credit notes, supplier invoices matched to POs, customer statements and the month-end payment run.",
+      watch: ["Never mention cash flow, invoice finance or anything you know about his accounts."] },
+
+    { id: "money", sec: "demo", t: "Invoiced, chased, paid", act: "creditctl", mins: 1, core: true, m30: 1,
+      land: "Invoiced the same day. Chased without anyone remembering to.",
+      extra: [{ l: "Show the chasing list", act: "chasing" }, { l: "Partner bill check", act: "bills" }, { l: "A booking held on credit", act: "credit" }, { l: "Profit per person", act: "ecoProfit" }],
+      do: ["Credit control is open. Point at limit, owed, not due, 1 to 30 days late, over 30.",
+           "Tap <b>Put on stop</b> on one account.", "Press <b>A booking held on credit</b> above: Steve wants a RoRo, his firm owes money, it held the booking and wrote the reply."],
+      say: ["Who owes what, how late, and the chase already written.",
+            "Put someone on stop and nobody books for them by accident. Your call every time, it just won't let it slip through."],
+      shows: "Every account with its limit and aged debt, statements, one tap chases, on stop, and new orders held when an account is over its limit.",
+      watch: ["It warns and holds. It never refuses a customer by itself.", "Never mention cash flow, invoice finance or anything you know about his accounts."] },
+
+    { id: "profitrun", sec: "demo", t: 'Profit per person, like profit per lorry', act: 'ecoProfit', mins: 1,
+      extra: [{ l: 'Show the Team page', act: 'ecoTeam' }],
+      do: ['Profit per person is open on This month. Read the leaderboard: revenue, gross profit, wage, share of costs, profit.', 'Tap <b>Add a cost</b>: a van, rent, software, one-off or monthly, spread or on one person. Watch the profits move.', 'Switch Today, This week, Last month.'],
+      say: ['Who actually makes you money, after what they cost and their share of the overheads. Same as profit per lorry, for people.'],
+      shows: 'Each order taker ranked by profit: gross profit on what they booked, minus their wage for those days, minus their share of the business costs. Accounts is a shared cost. Costs one-off or monthly, spread or on one person.',
+      watch: ['Wages and costs are sample figures. Live, he puts his own in, and only he sees this page.'] },
+
+    { id: "tylerout", sec: "demo", t: "Tyler's out. Watch his work get picked up", act: "coverTylerStep", mins: 1,
       land: "Tyler's customers don't wait for Tyler. First to take it owns it, nobody answers it twice.",
       extra: [{ l: "A customer messages Tyler", act: "coverCraig" }, { l: "What if nobody picks up", act: "coverEscalate" }, { l: "Who covered what", act: "coverLog" }],
       do: ["Still signed in as Tyler. Team cover is open: Who's in, and a card per person.",
@@ -252,7 +378,7 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
       watch: ["It routes messages that come in on Eco-Cycle's own WhatsApp number, shared inboxes and the website. It does not log into anyone's personal mailbox.",
               "Ellie and Sam are sample staff, and every figure is sample data. Holly Barker is a customer in this demo, not staff."] },
 
-    { id: "benout", sec: "demo", t: "You're out, Ben. Your phone pings, your way", act: "coverBenStep", mins: 1.25,
+    { id: "benout", sec: "demo", t: "You're out, Ben. Your phone pings, your way", act: "coverBenStep", mins: 1,
       land: "His email never moves. His phone only goes off for what he said matters, in the app he picked.",
       extra: [{ l: "A £40k tender comes in", act: "coverTender" }, { l: "Tyler's back", act: "coverBack" }, { l: "Show Ben's phone again", act: "coverPhone" }],
       do: ["Signed in as Ben again, on Team cover. Point at <b>Ben's phone, when he's out</b>: what counts, the job value, the minutes before it comes to him, quiet hours.",
@@ -269,83 +395,23 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
       watch: ["Nothing is sent in the demo. Live: texts go through a text provider at pennies each, WhatsApp needs a WhatsApp Business number and Meta charges pennies per message, Telegram goes through a bot and is free. Quote that before promising it."] },
 
     { id: "thailand", sec: "demo", t: "You're on a beach in Thailand, Ben. Here's what happened today", act: "apPhone", mins: 1.5,
-      land: "Every message read, sorted and answered in his team's words. The routine is done, the rest is one tap. The business runs whether he's in Liverpool or not.",
-      extra: [{ l: "Approve the top one for me", act: "apApproveTop" }, { l: "What Autopilot may do (the rules)", act: "apSettings" }, { l: "AI usage, billed at cost", act: "apMeter" }, { l: "The Autopilot page", act: "apPage" }],
+      land: "Every message read, sorted and answered in his team's words. The routine is done, the rest goes to the right person. He reads it, he does not have to do anything. The business runs whether he's in Liverpool or not.",
+      extra: [{ l: "What Autopilot may do (the rules)", act: "apSettings" }, { l: "AI usage, billed at cost", act: "apMeter" }, { l: "The Autopilot page", act: "apPage" }],
       do: ["Ben's phone is on screen: Hua Hin and Liverpool times at the top. Read the summary: messages today, handled by Autopilot, approved with one tap, needed a person, hours saved.",
-           "Point at <b>Waiting for you</b>: Craig's order, written up with the partner and the price. Tap <b>Approve</b>. It books the partner and Craig gets his confirmation.",
+           "Tap <b>Weekly report</b>: sales, profit and jobs for the week. Then tap <b>Team</b>: who did what today and profit per person. Nothing to approve here: Ben's phone is reporting only, the team does the work.",
            "Press <b>What Autopilot may do</b> above. Each type of message: Off, Draft only, One-tap approve, Auto-send under an amount. Complaints never send themselves. Under 90% sure, it goes to a person.",
-           "If he asks what it costs to run: press <b>AI usage, billed at cost</b>. The live meter, about £180 to £230 a month at their size."],
+           "If he asks what it costs to run: press <b>AI usage, billed at cost</b>."],
       say: ["Say you're on a beach in Thailand. Five o'clock there, ten in Liverpool. This is your phone.",
             "Two hundred messages came in to the team today. It read every one, worked out what it was, and wrote the reply in that person's words.",
-            "The routine stuff, where's my lorry, the partner confirmations, it just did. The rest is one tap. Like this.",
-            { stage: "Tap Approve." },
+            "The routine stuff, where's my lorry, the partner confirmations, it just did. The rest goes to the right person in the team.",
+            { stage: "Tap Weekly report, then Team." },
+            "Your week, and your team, on your phone. You don't have to do anything on it.",
             "And you decide what it's allowed to do. Per type of message. Complaints never go by themselves. If it isn't sure, a person gets it.",
             "The business runs whether you're in Liverpool or not."],
       shows: "Autopilot: every incoming email and WhatsApp to any of the team is read and sorted (new order, quote request, change or cancel, where is it, complaint, partner message, invoice query) and answered in that person's words. Routine work goes end to end: priced, partner booked, customer confirmed. Per type Ben chooses Off, Draft only, One-tap approve or Auto-send under an amount, with a confidence threshold. Autopilot today on the control room, the queue on his phone, and the AI usage meter billed at cost.",
-      watch: ["Never say it replaces staff. It takes the routine off them so they do the work that needs a person.", "The counts are sample figures. Never say these are his numbers.", "AI usage is billed at cost from the meter. Say: this part depends on your usage, you see it live. Only if he pushes: about £175 to £275 a month at his volume.", "No model or supplier names for the AI. If he asks which AI it runs on, say you'll send the details after the call."] },
+      watch: ["Hard rule: Ben's phone is reporting only. Never tap Approve or send anything from it.", "Never say it replaces staff. It takes the routine off them so they do the work that needs a person.", "The counts are sample figures. Never say these are his numbers.", "AI usage is billed at cost from the meter. Say: this part depends on your usage, you see it live.", "No model or supplier names for the AI. If he asks which AI it runs on, say you'll send the details after the call."] },
 
-    { id: "order", sec: "demo", t: "The bit you paid six figures for: an order in 5 seconds", act: "ecoQuick", mins: 1.5,
-      land: "Three letters, Enter, Enter. Partner booked, customer told, invoice out. The number on screen is real.",
-      extra: [{ l: "Type it for me (Ledsham, repeat order)", act: "ecoQuickGo" }, { l: "Full order form: aggregates and concrete", act: "ecoOrderFill" }],
-      do: ["New order is open, the cursor is already in the search box. Point at the line top right: <b>Type, Enter, Enter</b>.",
-           "Type <b>led</b>. Ledsham Developments is top. Press <b>Enter</b>.",
-           "Point at <b>Repeat last order</b>: same site, the best partner on price, on-time and cover, tomorrow, the time, his price, the partner cost and the margin. Their usual services sit underneath as one-tap chips.",
-           "Press <b>Enter</b>. Point at the big number: <b>Order placed in</b> about 3 seconds. Then the ticks: partner booked, confirmation sent, invoice raised.",
-           "If he asks about a new customer: New order, type a name that isn't there, Enter, postcode, phone, tap a service, Enter. Under 20 seconds.",
-           "If he asks about aggregates or concrete: press <b>Full order form</b> above. If typing goes wrong, press <b>Type it for me</b>."],
-      say: ["This is the bit that matters most. An order going through.",
-            "Customer rings. Three letters of their name, their postcode or their number. Enter.",
-            "It knows what they normally have. Their last order, same site, the best partner on price, on-time and cover, tomorrow. Enter.",
-            "That's it. Partner booked, customer's got the confirmation, invoice is out. [Read the number] seconds.",
-            "New customer? Name, postcode, phone, what they want. Under twenty seconds.",
-            { stage: "Then stop. Let him compare it with his own. Don't say it." }],
-      shows: "Quick order: one screen, type-ahead customer search by name, contact, phone or postcode, sites as chips, Repeat last order, usual services as chips, the best partner picked by price, on-time and cover, next working day, live price and margin, Enter places it. Confirmation and invoice to the customer and the booking to the partner go automatically. The full order form is one click away.",
-      watch: ["Never say what he paid or name the system he has now. Never knock it. Let him compare.", "The time on screen is real. Partners and prices are sample figures.", "Nothing is really sent in the demo."] },
-
-    { id: "holly", sec: "demo", t: "An email in, priced and booked", act: "holly", mins: 1.5,
-      land: "Read, priced and written before anyone touches it. Then one tap books it.",
-      extra: [{ l: "Make Holly answer now", act: "hollyBook" }, { l: "Start Holly's order again (resets the demo)", act: "hollyFresh" }],
-      do: ["Holly Barker's email is open: a grab for the Formby site on Monday. Point at the <b>Suggested reply</b> card.",
-           "Read the three lines: the site is already on her account, the partner who covers L37, the day. Then her price, the partner cost and the profit.",
-           "Tap <b>Send reply</b>. Talk for half a minute (say lines 2 and 3 below).",
-           "A bubble pops up with a ping: <b>It looks like Holly wants to book</b>. Tap <b>Open and book</b>. If it hasn't come, press <b>Make Holly answer now</b> above.",
-           "The order is filled in from her email. Tap <b>Place order</b>. Point at the ticks and the stopwatch bottom right."],
-      say: ["An order comes in by email. It has already read it, found the partner who covers Formby, priced it and written the reply in your words.",
-            "Nobody typed that. Your team checks it and sends it. Change anything first if you want.",
-            "And when she says yes, there she is.",
-            "One tap. Partner booked, Holly told, invoice raised. That clock is how long it took. Count the clicks against what you do now."],
-      shows: "An order email read and answered with the price, partner cost and profit. When she says yes, the order opens filled in from her email, and one tap books the partner, raises the invoice and sends the confirmation.",
-      watch: ["The invoice is made in this system. Pushing it to his accounts is a link we set up (Xero or Sage). Ask what he uses, don't name others.", "Nothing is really sent in the demo.", "To run it from the top again use the button above. It resets the whole demo, so do that in rehearsal, not mid-call."] },
-
-    { id: "bundle", sec: "demo", t: "A whole site in one WhatsApp, three answers", act: "ecoBundle", mins: 0.75,
-      land: "One message, three services, two partners. Date, price, send.",
-      do: ["Send a test WhatsApp is open, sent as Chris Hughes at Marsh Lane Builders, with the message typed in. Read it out. Press send.",
-           "Chris's message opens. On the right: 12 yard skip, 2 x 20t loads of Type 1 and 3 loads of muck away, Monday 7am, his price, the cost, the profit.",
-           "Step 1, the date. Tap <b>Yes</b>.",
-           "Step 2, the price. Point at each line: the partner, their cost, his price. Tap <b>Price is right</b>.",
-           "Step 3. Tap <b>Book with supplier and send</b>. Point at the ticks: both partners booked, Chris told, invoice raised.",
-           "Then ask Ben for a message his customers really send. Type HIS words in and send that too."],
-      say: ["Your customers don't send one tidy order. They send this.",
-            "Muck away, Type 1 back in, and a skip. It has split it into three lines, found the best partner for each, priced it and written the reply.",
-            "All your team does is answer three things. Can we do the date. Is the price right. Send it.",
-            "Give me a message one of your customers would actually send. Let's see it."],
-      shows: "One WhatsApp becomes three priced lines with a partner on each, the profit, the customer reply and the partner bookings. Three answers and it is booked.",
-      watch: ["The demo reads messages with simple rules. Live, an AI model reads each message against Eco-Cycle's own partners and rates. If his message trips it up, say so: live it's trained on his real messages.", "Nothing sends without a person tapping it."] },
-
-    { id: "board", sec: "demo", t: "Every job, every skip, on one map", act: "ecoBoard", mins: 0.75,
-      land: "Nothing falls through the cracks. Every job, every skip out, the margin on each, and what needs a look.",
-      do: ["The Live board is open on the order flow: New in, Quoted, Sent to partner, Confirmed, On site, Invoiced, Paid this month. Tap any number. Then the row below: jobs today, waiting on a partner, skips out, partners working, gross profit on today's deliveries.",
-           "Point at the map: every job today by status, every skip out as a square, red if it's past its hire. Hover a pin, click one to open the job.",
-           "Point at <b>Needs a look</b>: a skip on day 25 of 14, transfer notes not back, an invoice 19 days late. Each with the button to fix it.",
-           "Scroll <b>Every job today</b>: the window, the partner, the status and the margin on every job."],
-      say: ["Every order you've got going, from the first message to the money in. Tap any number and you're in it.", "And every job you've got today, across the country, on one screen.",
-            "Every skip that's out. That red one's been on site 25 days on a 14 day hire, nobody's booked it back. That's money and a complaint waiting to happen.",
-            "Everything that's about to fall through the cracks is listed here, with the button to sort it. Your team works down this list, not their memory.",
-            "And the margin on every single job, before it's even done."],
-      shows: "A live board: today's jobs on a UK map by status, skips and units out with days on hire, partner depots, the jobs list with window, partner, status and margin, and a Needs a look list of everything slipping: unconfirmed partners, skips past their hire, missing transfer notes, late invoices.",
-      watch: ["Pins are the sites, not lorries. Status comes from what the partner sends (WhatsApp, email, or their driver tapping a link). Live lorry dots need the partner's tracker feed. Never say it tracks their lorries.", "Statuses move with the clock in the demo. Sample data."] },
-
-    { id: "partners", sec: "demo", t: "Nobody covers it? It finds the best local firm", act: "ecoNoCover", mins: 0.75,
+    { id: "partners", sec: "demo", t: "Nobody covers it? It finds the best local firm", act: "ecoNoCover", mins: 1,
       land: "A postcode with no partner. One press: the best local firms, ranked from their reviews.",
       extra: [{ l: "Search now", act: "ecoWebFind" }, { l: "Open a partner's scorecard", act: "scorecard" }, { l: "Show documents in date and expired", act: "obDocs" }],
       do: ["Find a supplier is open on <b>GU22</b>, an 8 yard skip. It says nobody in the network covers it.",
@@ -360,52 +426,61 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
       shows: "Find a supplier with no cover: a web search that reads reviews and ranks local firms by rating, number of reviews, how recent, services and distance, with the common themes good and bad, a few reviews flag, a drafted quote email, call, and add to network.",
       watch: ["The firms and reviews in the demo are made up. Live it searches public listings and reviews; which source we use and its cost is confirmed in the build. Don't say it reads Google reviews today.", "Adding them sends the onboarding link. They are not bookable until approved."] },
 
-    { id: "money", sec: "demo", t: "Invoiced, chased, paid", act: "creditctl", mins: 0.5,
-      land: "Invoiced the same day. Chased without anyone remembering to.",
-      extra: [{ l: "Show the chasing list", act: "chasing" }, { l: "A booking held on credit", act: "credit" }, { l: "Profit per person", act: "ecoProfit" }],
-      do: ["Credit control is open. Point at limit, owed, not due, 1 to 30 days late, over 30.",
-           "Tap <b>Put on stop</b> on one account.", "Press <b>A booking held on credit</b> above: Steve wants a RoRo, his firm owes money, it held the booking and wrote the reply."],
-      say: ["Who owes what, how late, and the chase already written.",
-            "Put someone on stop and nobody books for them by accident. Your call every time, it just won't let it slip through."],
-      shows: "Every account with its limit and aged debt, statements, one tap chases, on stop, and new orders held when an account is over its limit.",
-      watch: ["It warns and holds. It never refuses a customer by itself.", "Never mention cash flow, invoice finance or anything you know about his accounts."] },
+    { id: "notraining", sec: "demo", t: "No training: How to on every screen", act: "htDemo", mins: 1.5,
+      land: "Every screen has its own How to. A new starter presses it and it walks them through the real buttons.",
+      extra: [{ l: "How to on the supplier inbox", act: "htSupin" }],
+      do: ["Tyler's Quotes is open with <b>How to</b> showing on the right.",
+           "Tap <b>Turn a quote into an order</b>, then <b>Show me</b>. It points at the real Place order button. Press <b>Got it</b>.",
+           "Press <b>How to on the supplier inbox</b> above: Nicola's How to on the same idea, three steps."],
+      say: ["The bit nobody thinks about when they buy a system. Who's going to train the team?",
+            "Every screen has this. How to. It doesn't tell them, it shows them, on the real button.",
+            "And each one gets a one minute screen recording of it being done. No training days."],
+      shows: "How to on every main screen, per person: short guides that point at the real buttons one at a time, with a slot for a one minute screen recording on each.",
+      watch: ["The screen recordings are made at install. In the demo the guides show the steps only. Say each one gets a recording, not that it has one now.", "Never say it replaces staff. It means new people are useful on day one."] },
 
-    { id: "notraining", sec: "demo", t: "Built so your team needs no training", act: "easyFirst", mins: 1,
-      land: "A new starter signs in, gets four tips pointing at the right things, and puts an order through in seconds.",
-      extra: [{ l: "New starter places an order", act: "ezStarterOrder" }, { l: "How do I...? and the keys", act: "ezHelp" }],
-      do: ["Signed in as Tyler for the first time. <b>Your first 2 minutes</b> shows at the bottom: four tips, each pointing at the thing on screen. Press <b>Next</b> through two of them.",
-           "Press <b>New starter places an order</b> above: three letters, Enter, Enter. Read out the seconds.",
-           "If he asks how people learn the rest: press <b>How do I...?</b> above. The twenty things staff ask, each with the steps and a Show me. The keys are underneath for power users like him."],
-      say: ["The bit nobody thinks about when they buy a system. Who's going to learn it?",
-            "First time anyone signs in, it shows them four things. That's the training.",
-            "A new starter, day one. Three letters, Enter, Enter. Done.",
-            "Stuck? They ask it. How do I chase a payment? It tells them, then shows them.",
-            "No training days. Your team just uses it."],
-      shows: "First login per person (Ben, Tyler, Nicola): four tips pointing at the screen, skippable, never shown again. Every empty screen says what to do next. How do I...? answers twenty staff questions with a Show me. Undo on anything that sends or changes something. Keys for power users. A half-done order survives a reload.",
-      watch: ["Don't call it training material. It's built in, there's nothing to read.", "Never say it replaces staff. It means new people are useful on day one."] },
-
-    { id: "reinforce", sec: "ask", t: "Stop. The question", act: "ecoFlow", mins: 1,
-      do: ["Keep sharing. The demo goes back to Home.", "Ask, then silence. Write his answer word for word."],
-      say: ["If this was running in your office tomorrow, what changes for you?"],
+    { id: "his", sec: "his", t: "His questions", act: "ecoFlow", mins: 10, core: true, m30: 4,
+      do: ["Stop sharing, or leave it on Home. Ask the question below, then silence. Write his answer word for word.",
+           "Then: what questions have you got? Answer from the card below. Short, then stop.",
+           "Anything he asks to see: <b>Pause</b> and show it, or <b>If he asks</b>."],
+      say: ["If this was running in your office tomorrow, what changes for you?",
+            { stage: "Silence. His answer goes in the notes. Then:" },
+            "What questions have you got for me?"],
+      qa: [["What if you're ill, or you stop? (one-man band)", "It runs in Eco-Cycle's own accounts, so the system and your data are yours whatever happens to me. Anything that breaks is fixed the same working day, that's in the monthly. And you get a handover pack, how it's built and how it runs, so any developer could pick it up. I'll put that in writing.", "Jack to confirm each line before the call."],
+           ["Is it reliable? Can it crash?", "It runs on Cloudflare with a Supabase database, the same stack big firms use. If the connection drops, the screen keeps going and catches up when it's back.", "Never promise an uptime percentage."],
+           ["Can our Salesforce data come across?", "Yes. Through Salesforce's API or an export: customers, sites, prices and order history. Or it runs alongside while you decide. Nothing gets thrown away.", "Show How his data gets in under If he asks if he wants to see it."],
+           ["Does it work with Xero?", "Yes, two way. One connection, you choose what it can see. Invoices go in, paid comes back, partner bills go in coded with the PDF attached.", ""],
+           ["What about changes once it's live?", "Anything genuinely broken is fixed the same day. Small layout changes are batched and pushed on Friday, ready for the next week. Anything new is quoted on its own. If you want new screens any time, that's the higher plan. I'll cover the plans in a second.", "Keep prices for the price step."],
+           ["How long until it's live?", "Live early to mid January. Every alteration your team asks for done and working how you want it by the end of January.", "Jack's dates. Don't add any other promise."],
+           ["How would I pay?", "Half to start, half when you've signed it off. Or three payments if that suits you better.", "Only if he raises the account between the businesses: that's Jack's call to make, never open with it."],
+           ["Am I locked in?", "No. The standard monthly is rolling, one month's notice. The higher plans have a three month minimum.", ""],
+           ["Do my team need training?", "No. Every screen has How to, and each one gets a one minute recording.", "Show the No training step if you skipped it."]],
       notes: true },
 
-    { id: "start", sec: "close", t: "Options and the ask", act: "ecoFlow", mins: 7, calc: true, verdict: true, links: true,
+    { id: "start", sec: "close", t: "Options and the ask", act: "ecoFlow", mins: 3.5, core: true, m30: 3.5, calc: true, verdict: true, links: true,
       do: ["Say the build line. Then do his sum out loud from the facts he gave you (boxes below).", "Say the full price, one number, then stop talking. Whoever talks first loses.", "Only if he pushes: the options below. Never a discount. Lower price means less in it.", "On a yes: agreement and deposit link inside ten minutes of the call."],
       say: ["And the Salesforce system: keep what's worth keeping. We plug into it through its API, bring your data across, or run alongside it while you decide. Nothing gets thrown away.", "The hard part is wiring up the back end, that's what I handle. The look is the easy part, any change is five minutes. It's a custom build, so you tell me what goes in each section.",
             "On your own numbers that's [his total] a year walking out the door.",
-            "To build all of it round Eco-Cycle, your partners, your prices, your customers, Autopilot included, it's seventeen thousand nine hundred and fifty, and three hundred and forty-nine a month for the hosting, WhatsApp and support for up to 25 of you.",
-            "The AI is on top, at cost. This part depends on your usage, you see it live. At your volume it's been about one seventy-five to two seventy-five a month.",
+            "To build all of it round Eco-Cycle, your partners, your prices, your customers, it's £18,950.",
+            "Then it's £349 a month, and that only starts once it's signed off: working how you want it, fitted round your systems and your team, the layout done.",
+            "For that, anything genuinely broken is fixed the same day. Small layout changes are batched and pushed on Friday, ready for the next week. Anything new is quoted on its own. The AI is at cost, on the meter.",
+            "Your Salesforce licensing alone is about £30k to £40k a year.",
+            { stage: "Silence. Then, only if asked about the AI: at 11 staff and [his messages a day], expect about £500 to £650 a month, live on the meter." },
             "Half to start, half when you've signed it off. Or three payments if that suits you better.",
             { stage: "Silence." },
             "Want to get it started?"],
       say2H: "Only if he pushes on price: options, never a discount",
-      say2: ["Everything: £17,950 + £349 a month, plus AI usage at cost (the live meter, about £175 to £275 a month at his volume). Every screen you saw today, Autopilot included: messages read, sorted and answered, routine work done end to end, one tap from his phone, his rules for what it may do. Plus the 5 second order, the control room, Tyler's and Nicola's logins, Team cover and the pings, the partner network, the live board, bill check, invoicing, chasing and credit control, the customer portal, Xero or Sage, and his data brought in.",
-             "Without Autopilot: £14,950 + £349 a month, plus AI usage at cost (lower, as nothing runs by itself). The AI still reads every message and writes the reply, the team sends it. No end to end, no auto-send rules, no Thailand summary.",
-             "Core, no AI: £11,950 + £349 a month, and no AI usage bill. Orders (the 5 second order), quotes, partners, the live board, invoicing, chasing, the portal and the logins. Messages are typed in and replies come from templates.",
-             { stage: "Monthly, if he asks: £249 up to 10 users, £349 for 11 to 25. He's 11, so £349." },
-             { stage: "Payment: half to start, half on sign-off. Or three payments." },
+      say2: ["What the build covers: every screen you saw today, with Autopilot on top: messages read, sorted and answered, routine work done end to end, one tap from his phone, his rules for what it may do. Plus the 5 second order, the control room, Tyler's and Nicola's logins, Team cover and the pings, the partner network, the live board, bill check, invoicing, chasing and credit control, the customer portal, Xero or Sage, and his data brought in.",
+             { stage: "Every plan starts once the system is signed off: working how they want, fitted to their existing systems and staff, layout complete." },
+             "Standard, £349 a month: anything genuinely broken fixed the same day, small layout changes batched and pushed on Friday ready for the next week, anything new quoted on its own, AI at cost.",
+             "Premium, £1,200 a month: everything in Standard, plus new screens and functions built any time, and layout changes pushed the same day. AI at cost on top. Three-month minimum.",
+             "Ultra, £2,449 a month: everything in Premium, plus the AI included, and every fortnight a dream operating system session where we ask what would help you next and build it, included. Three-month minimum.",
+             { stage: "Ultra's extras (AI included, the fortnightly session): Jack to confirm before the call. New screens any time means one request in progress at a time." },
+             "Yearly, pay 10 months and get 12: Standard £3,490, Premium £12,000 + AI, Ultra £24,490.",
+             { stage: "Yearly figures are 10 x the monthly: Jack to confirm." },
+             "If he weighs it up: his Salesforce licensing alone is about £30k to £40k a year. AI at 11 staff is about £500 to £650 a month expected.",
+                          { stage: "Payment: half to start, half on sign-off. Or three payments." },
              { stage: "Then: which one fits how you work? Then quiet." }],
-      watch: ["AI usage: never give a fixed number. \"This part depends on your usage, you see it live.\" The range is only if he pushes.", "Never ask his budget. Never say what Salesforce cost unless he said it himself.", "No lock-in, one month's notice on the monthly. Deposit is non-refundable once the build starts, except if we can't build what was scoped.", "Don't promise a go-live date you haven't checked. Don't start any work before the deposit lands.", "Never mention money WasteHub owes. Keep it about his business."] }
+      watch: ["Prices are said, never shown: no screen in the system has a price on it. The AI plan shows as its own plan with no price.", "AI at cost: give the £500 to £650 a month estimate only as an estimate, from his own message count. \"You see it live on the meter.\"", "Never ask his budget. The Salesforce figure is his own (about £30k to £40k a year): use it only as he gave it.", "Standard: no lock-in, one month's notice. Premium and Ultra: 3-month minimum, then one month's notice. Deposit is non-refundable once the build starts, except if we can't build what was scoped.", "Don't promise a go-live date you haven't checked. Don't start any work before the deposit lands.", "Keep it about his business."] }
   ];
 
   /* If he asks: every other screen. Not part of the run and not counted. Same shape as a step, plus b for the button name. */
@@ -429,141 +504,117 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
       say: ['Who actually makes you money, after what they cost and their share of the overheads. Same as profit per lorry, for people.'],
       shows: 'Each order taker ranked by profit: gross profit on what they booked, minus their wage for those days, minus their share of the business costs. Accounts is a shared cost. Costs one-off or monthly, spread or on one person.',
       watch: ['Wages and costs are sample figures. Live, he puts his own in, and only he sees this page.'] },
-
     { id: 'portal', b: 'Customer portal', t: 'His customers book for themselves', act: 'portal', mins: 0.5,
       do: ['The customer\'s own page is open (Ledsham Developments). Point at their sites, Swap it and Collect it, orders, invoices and transfer notes.'],
       say: ['Your trade accounts get their own page under your logo. Book, swap, collect, download their paperwork, without ringing the office.', 'Every request comes to your inbox to approve, priced. Nothing books itself.'],
       watch: ['In the demo it only works in this browser. Live, each customer gets a secure login.'] },
-
     { id: 'bills', b: 'Partner bill check', t: 'Partner bills checked', act: 'bills', mins: 1,
       extra: [{ l: 'Read the sample statement', act: 'billSample' }],
       do: ['Bill check is open. Press <b>Read the sample statement</b> above. Twelve lines, seven match, five red.', 'Read two red ones out, point at the total, tap <b>Draft the query</b>.'],
       say: ['With partners all over the country, who checks every line against what you booked? This does, before you pay it.'],
       watch: ['The statement is a sample. Live, an AI model reads the real file and a person checks it. Amounts are not a promise of savings.'] },
-
     { id: 'review', b: 'For your review', t: 'For your review: the team sends it up', act: 'mdReview', mins: 1,
       do: ['For your review is open: four cards, each with who sent it, why and the numbers.', 'Tap <b>Comment</b> on the discount request, type a line, then <b>Approve with comment</b>. The person who sent it gets the answer.'],
       say: ['Big quotes, discounts, new partners, credit limits, refunds, complaints. One card each, on your phone too. Yes, no, or a comment, and it\'s logged.'],
       watch: ['In the demo nothing is sent. Live, Ben gets a push or a text for new items, if he wants it.'] },
-
     { id: 'systems', b: 'Connected systems (Salesforce)', t: 'Your systems: keep, plug into, or take over', act: 'mdSystems', mins: 1,
       do: ['Connections is open on Your systems: Salesforce, Xero or Sage, Microsoft 365 or Google, WhatsApp Business.', 'Tap <b>Bring the data across</b> on Salesforce, then <b>Run alongside</b>: the steps for each.'],
       say: ['Keep what\'s worth keeping. We plug into it, or take over from it. Your history comes with you.'],
       watch: ['Never knock Salesforce or the partner who built it.', 'Salesforce access depends on his edition and his partner\'s settings. Say we check that first. Don\'t promise a date.'] },
-
     { id: 'brief', b: 'The Monday brief', t: 'Last week in five lines, every Monday', act: 'mdBrief', mins: 0.5,
       do: ['The Monday brief is open: last week in five lines, the way it lands in his inbox at 7am.'],
       say: ['Every Monday, last week in five lines. If you read nothing else, read this.'] },
-
     { id: 'inbox', b: 'His inbox', t: 'His inbox, his message', act: 'inbox', mins: 2,
       extra: [{ l: 'Turn live messages on', act: 'liveOn' }],
       do: ['Hannah\'s web enquiry is open. Point at the fields on the left of the message.', 'Press <b>Turn live messages on</b> above and let two messages land (a few seconds each).'],
       shows: 'Every WhatsApp, email and Request Quote form, from customers and suppliers, in one list. Each one is already read and has a reply drafted. Hannah\'s card shows the exact fields from his own Request Quote form, plus the page she came from.',
       say: ['WhatsApp, email and your Request Quote form. Customers and suppliers. One screen, every one already read.', 'See this? It even tells you which page she came from.'],
       watch: ['The demo "AI" is a rules-based stand-in that shows the flow. Live, an AI model reads each message against Eco-Cycle\'s own rates. Nothing sends without a person tapping it.'] },
-
     { id: 'testwa', b: 'His own message, priced', t: 'His own message, priced', act: 'testwa', mins: 2,
       do: ['Ask him for a message. Type HIS words in. If he won\'t, use "need an 8 yarder in WA5 Tuesday".', '"Send as": leave it on Craig Whitlow. Press send.', 'Point at each thing below, in order.', 'Wait about 6 seconds: the supplier replies by itself.'],
       say: ['Give me a message a builder would actually send you.'],
       shows: '<ol><li>It pulled out the size, postcode and day, and spotted Craig has two sites in WA5.</li><li>It picked Mersey Valley over Brookvale and says why: £10 dearer but 97% on time against 91%.</li><li>Customer price, supplier cost and the <b>margin</b>, before anything goes out.</li><li>The reply to the builder and the booking to the supplier, written in his tone. Change the price and both update.</li><li>One tap sends both. Then the supplier confirms, the job flips to confirmed and Craig\'s confirmation is drafted.</li></ol>',
       say2: ['Nothing goes out until you tap that.', 'You didn\'t chase anyone.'] },
-
     { id: 'desk', b: 'Phone call quote', t: 'The phone rings. A quote on the call', act: 'desk', mins: 2.5,
       do: ['The New quote screen is open. Type <b>07700 900211</b> in the phone box. Craig comes up.', 'Type <b>WA5</b> for the postcode. 8 yard skip. Point at each part on the right.', 'Tap <b>On the road</b>: the permit goes on the price.', 'Tap <b>WhatsApp it</b>, then Send. On the little pop-up at the bottom, tap <b>See their view</b>: Craig\'s phone.', 'Tap <b>Accept and book it</b> on Craig\'s phone. Close it. The inbox shows "Quote accepted" with the booking drafted.'],
       say: ['Someone rings for a price. Wherever you are, you hit Q, or Quote at the top left.', 'On the road? The permit goes on by itself.', 'That\'s what Craig sees. One button.'],
       shows: '<ul><li><b>Buy price</b>: what the supplier charges Eco-Cycle, and the next supplier along.</li><li><b>Floor, Ideal, Stretch</b>: floor is the lowest he\'d go, ideal is his normal markup, stretch is a bit over. All from his own rules.</li><li>Craig\'s <b>agreed rate</b> is used automatically, and it shows <b>what he paid last time</b>.</li><li><b>Say it like this</b>: the exact line to read out, so a new new starter quotes like Ben on day one.</li><li>The quote goes out with a tap-to-accept link. When the customer taps it, the booking is drafted back in the office.</li></ul>',
       say2: ['Anything over ideal is bonus. Under the floor, if one of the team tries it, it comes to you first.'],
       watch: ['It does not connect to his phone system. He types the number. Don\'t imply it pops up on its own.', 'In the demo the accept link only works inside this browser. Live, it\'s hosted on his own domain.'] },
-
     { id: 'ask', b: 'Ask Eco-Cycle', t: 'Ask Eco-Cycle', act: 'ask', mins: 0.5,
       extra: [{ l: 'Ask: who owes me money?', act: 'ask2' }],
       do: ['The question is typed in. Press Enter or Ask.', 'Then press <b>Ask: who owes me money?</b> above and press Enter in the demo.'],
       shows: 'Ask it anything in plain English. It answers from his own records: prices, who covers a postcode, who owes money, longest on hire.',
       say: ['Ask it like you\'d ask your office.'],
       watch: ['The demo answers a handful of questions with simple rules. Live, an AI model reads his records. It reads and suggests, it never sends on its own.'] },
-
     { id: 'pricebook', b: 'Price book', t: 'Price book', act: 'pricebook', mins: 0.5,
       do: ['Scroll the grid of areas and sizes.', 'Change his markup in the rules box and watch every price move.', 'Point at <b>Upload a price list</b>.'],
       shows: 'Every area, every size, his prices. His rules (markup and floor) drive the lot. A supplier sends a new price list? Upload it or forward the email, and the prices are read in for him to check.',
       say: ['Supplier sends a new price list? Upload it, or forward the email. Every price read in.'],
       watch: ['Live, an AI reads the PDF, Excel, photo or email and he checks the prices before they\'re saved. Messy scans need testing on his real lists.'] },
-
     { id: 'bundle', b: 'Site set-up in one message', t: 'A new site set up in one message', act: 'bundle', mins: 1.5,
       do: ['The new site message is typed in. Press send.', 'Point at the four lines, the partners and the margin. Then the three answers book all four.'],
       say: ['A new site wants a welfare cabin, storage, a toilet and a first skip in one delivery window. Watch.'],
       shows: 'One message becomes four priced lines (welfare unit, storage container, a toilet, an 8 yard skip) across partners, with every cost, sell price and the margin. The partner bookings and the customer reply are written.' },
-
     { id: 'slip', b: 'A supplier lets him down', t: 'You hear it from us first', act: 'slip', mins: 0.5,
       do: ['Yarebank\'s message is open: the supplier can\'t make Monday.', 'Point at Kate\'s message, already written.'],
       shows: 'A supplier lets him down. The system moves the job and writes the customer message before the customer finds out.',
       say: ['A partner lets you down. Kate hears it from you before she finds out, and her message is already written. One tap moves the job and tells both.'] },
-
     { id: 'find', b: 'Find a supplier', t: 'Find a supplier by postcode', act: 'find', mins: 0.75,
       extra: [{ l: 'Open a scorecard', act: 'scorecard' }],
       do: ['Find a supplier is open on WA5, 8 yard skip. Type a postcode he knows.', 'Tap <b>Cheapest</b>, then <b>Most reliable</b>.', 'Press <b>Open a scorecard</b> above.', 'Scroll down to the issues log. Tap <b>Log an issue</b> if he wants to see it.'],
       say: ['A job comes in somewhere you do not normally cover. Who do you ring?', 'Everyone who covers it, cheapest first or most reliable first. And a score for each one, from your own jobs.'],
       shows: 'Type a postcode and a service and see who covers it, with their price, his price and the margin. Each supplier has a scorecard: on time, failed deliveries, notes sent back, complaints and average margin. An issues log feeds the score.',
       watch: ['Scores and percentages are sample figures. Live, they build from his own jobs, so they mean little in week one.'] },
-
     { id: 'creditctl', b: 'Credit control', t: 'Credit control and on stop', act: 'creditctl', mins: 0.75,
       do: ['Credit control is open. Point at the columns: limit, owed, not due yet, 1 to 30 days late, over 30 days.', 'Tap <b>Put on stop</b> on one customer.', 'Press O for New order and pick that customer. The red warning shows before anything is booked.'],
       say: ['Who owes you what, and how late. And if you put someone on stop, nobody books for them by accident.'],
       shows: 'Every account with its limit, what is owed and how late it is. On hold is automatic. On stop is his decision, and New order warns before a booking goes through.',
       watch: ['It warns and asks. It never refuses a customer by itself.'] },
-
     { id: 'credit', b: 'A booking held on credit', t: 'Credit hold', act: 'credit', mins: 0.75,
       do: ['Steve Hale\'s message is open. Point at the hold and the reply it wrote instead.'],
       shows: 'Steve wants another 20 yard RoRo, but his firm owes £12,340 against a £10,000 limit and one invoice is 12 days late. So it held the booking and drafted a polite "settle up first" reply. Ben can override it.',
       say: ['He wants another RoRo. But Brennan and Hale owe you £12,340 on a £10,000 limit, and one invoice is 12 days late, so it held the booking and wrote this instead. Your call every time.'],
       watch: ['It holds and asks. It never refuses a customer by itself. Limits are whatever Ben sets.'] },
-
     { id: 'custlink', b: 'Customer link', t: 'The customer\'s own link', act: 'custlink', mins: 0.5,
       do: ['A phone opens showing what Craig Whitlow sees. Tap <b>Swap it</b> on a skip.', 'Scroll down the phone: his waste transfer notes and invoices.', 'Close the phone with the X.'],
       say: ['Your account customers get their own page. Order again, swap, collect, get their notes and invoices, without ringing you.'],
       shows: 'A private page per customer: what is on each site, swap or collect in one tap, order again, waste transfer notes and invoices. Every request comes to the office to approve first.',
       watch: ['In the demo it only works inside this browser. The real build needs proper access control on those links.'] },
-
     { id: 'dutycare', b: 'Duty of care', t: 'Waste transfer notes that file themselves', act: 'wtnauto', mins: 0.75,
       do: ['Duty of care is open. Point at the top card: each supplier\'s own transfer note template. Tap <b>See the template</b>: every box on their paper and what it reads into. Yarebank\'s changed layout is flagged to check.', 'Below it: notes picked up from his inbox and filed against the job.', 'Point at a row that says <b>Want to chase?</b>.'],
       say: ['Your supplier emails the waste transfer note. It is picked up, read and filed against the job.', 'Anything not back after a week or two, it asks if you want to chase.'],
       shows: 'Waste transfer notes read from his inbox and filed against the right job, with the missing ones listed and a chase offered.',
       watch: ['That needs his own sign in to link the mailbox, Outlook or Gmail. In the demo the inbox link is a sample.', 'It never chases on its own. It asks.', 'Waste transfer note: the legal slip that says what waste left the site and where it went.'] },
-
     { id: 'carbon', b: 'Waste and carbon', t: 'Waste and carbon. Let him look', act: 'carbon', mins: 2,
       do: ['Slowly. Big contractors ask for this.', 'Open Ledsham\'s report in the table.', 'Tap <b>Send all now</b>.', 'Tap <b>Build an audit pack</b>.', 'Then say little. Let him look.'],
       shows: 'Tonnes moved, the share kept out of landfill, transfer notes on file and carbon, for every account and site, with six months of trend. Built off the WTNs suppliers send back. Monthly reports go to each customer under the Eco-Cycle logo.',
       say: ['Every tonne, every site, every account. Off the WTNs your suppliers send back.', 'On the 1st, every account gets its report under the Eco-Cycle logo, not a supplier\'s.', 'What a QS asks for, one click.'],
       watch: ['The trend is sample history. Live, it fills up from his own WTNs from day one. Tonnes are only as good as the weights suppliers send. Carbon is an estimate.', 'Only sample data. Never quote a real customer\'s figures.'] },
-
     { id: 'account', b: 'Open a trade account', t: 'Open a trade account', act: 'account', mins: 0.75,
       do: ['The form is open. Press the Companies House check.', 'Point at the suggested limit, then <b>Open the account</b>.'],
       shows: 'A new customer checked on Companies House, a suggested credit limit (Ben sets it), the account opened and their own link sent on WhatsApp. About two minutes.',
       say: ['Construction had the most insolvencies of any sector this year. This is how you don\'t end up holding the bill.'],
       watch: ['The Companies House result is a sample. Live, it reads the real register, which is free.'] },
-
     { id: 'money', b: 'Money found', t: 'Money found', act: 'money', mins: 1,
       do: ['Point at the supplier bills checked against the agreed rate, and the extras that never reached the customer\'s invoice.', 'Tap <b>Recharge all</b>.'],
       shows: 'Every supplier bill is checked against the rate agreed on the job. Extras the supplier charged (overweight, extra days) that were never passed on to the customer are found and recharged.',
       watch: ['The amounts are sample data, not a promise of what Eco-Cycle will recover. It only finds extras the supplier itemises. A person confirms each recharge.'] },
-
     { id: 'team', b: 'Sales pipeline and his team', t: 'His team', act: 'sales', mins: 1,
       extra: [{ l: 'Show the Team screen', act: 'team' }],
       do: ['Sales screen first: the pipeline. Drag a deal to the next stage. Tap <b>WhatsApp</b> or <b>Email</b> on a card to message them from there.', 'Under it: the team\'s calls, quotes and follow ups.', 'Then press <b>Show the Team screen</b> above. Add a name if he wants to.'],
       say: ['Every call, quote and follow up from the team, without asking them.', 'Someone new starts? Add them, they get a login, day one opens on a five minute walkthrough. No training day.'] },
-
     { id: 'import', b: 'How his data gets in', t: 'How his data gets in', act: 'importData', mins: 1,
       extra: [{ l: 'Show a sample file being checked', act: 'importSample' }],
       do: ['Import is open on Customers. Point at the two boxes: get the template, then upload it.', 'Press <b>Show a sample file being checked</b> above. Read down the list: what gets added, what is already there, and which rows have a problem and why.', 'Do not press the Add button unless he asks to see it finish.'],
       say: ['You never send me your customer list. You download a spreadsheet, fill it in, upload it, and you check every row before anything is added.', 'Same for your team, your sites and your suppliers. If you only have one or two to add, you just type them in.'],
       shows: 'Team, customers, sites and suppliers come in from a spreadsheet he fills in himself. The system matches his headings, says what is wrong with a row in plain words, and leaves alone anything already there.',
       watch: ['In the demo the upload reads a sample file in the browser. Nothing is sent anywhere.', 'Say the template opens in Excel or Google Sheets. There is no one-click Google Sheets copy yet, so do not offer one.', 'Team starting PINs: this demo has no sign in. On his system each person signs in once with a starting PIN and then has to choose their own.', 'Supplier prices do not come in this way. They come from each supplier\'s own price sheet, in the handbook.'] },
-
     { id: 'connections', b: 'Connections', t: 'What it plugs into', act: 'connections', mins: 0.5,
       do: ['Connections is open. Read down the cards: WhatsApp, email, website enquiries, Xero or Sage, card payments, Companies House.'],
       say: ['This is what it plugs into, and what each one needs from you. Mostly a sign in.'],
       shows: 'Each connection, what it does and exactly what he has to provide. Every card says Not connected, because the demo is not connected to anything.',
       watch: ['WhatsApp needs his business number approved by Meta. The running cost depends on message volume and we quote it before we start.', 'The accounts link is Xero or Sage. We connect it as part of the build. Do not say it is already connected.', 'Card payments need his own Stripe account. Email needs his own sign in to Outlook or Gmail.', 'Do not name any WhatsApp inbox product as the one we will use.'] },
-
     { id: 'phoneview', b: 'Phone view', t: 'The same system on his phone', act: 'phoneView', mins: 0.5,
       do: ['A phone opens on the demo. Tap the tabs along the bottom: Home, Inbox, Jobs, Money.', 'Close it with the X.'],
       say: ['Same system on your phone. Nothing to install.'],
@@ -577,11 +628,87 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
       watch: ['The call recording and transcript are samples. Live, call recording needs his phone system (or ours) to record and link calls; check his setup before promising it.', 'Nobody is really told in the demo.'] }
     ,{ id: 'tyler', b: 'Tyler\'s login (staff view)', t: 'What Tyler sees when he signs in', act: 'ecoAsTyler', mins: 1,
       extra: [{ l: 'Back to Ben', act: 'ecoAsBen' }],
-      do: ['The demo is now signed in as Tyler, account manager. Point at Good morning, Tyler and the blue chip at the top.', 'Point at the menu: no Money, Bill check, Trends, Team or Profit per person, and no margin totals.', 'Press <b>Back to Ben</b> above when done. (Tapping the name at the bottom of the menu switches too.)'],
-      say: ['Every one of your team signs in as themselves. Tyler sees his work and the team\'s. He doesn\'t see what you make.', 'And everything he does is in the history with his name on it.'],
-      watch: ['Leave it on Ben before going back to the run.', 'Tyler signs in as t.sampson, PIN 2468, in the demo. Live, every person has their own login.'] }
+      do: ['a. Home: Good morning, Tyler. 2 messages need him, his jobs today, his customers gone quiet. No money.',
+           'b. Quote (top left): type MDA, Enter. Click <b>Aggregates</b>, then <b>Grab lorry</b>, then back to <b>Skip</b>, 8 yard. <b>Save quote</b>.',
+           'c. Quotes: point at <b>Chase quote</b> and <b>Place order</b>. Place order on Q-2231 (2 x 12 yard skips), On account, Place order: Order placed in x seconds.',
+           'd. Chasing: the new order is under Supplier not confirmed. <b>Chase</b>: a few seconds later it is confirmed.',
+           'e. Inbox, Holly\'s email: customer price and partner cost both change if you type over them. <b>Send</b>, she replies, <b>Book it</b>, one click.',
+           'f. No chase needed: about 8 seconds after Book, the partner\'s email lands and Holly\'s booking turns confirmed. Live board, Booked by you today.',
+           'g. Sales: drag a lead from Contacted to First job, then on to Customer. It shows in his Customers.',
+           'h. Live board: change a job\'s status by hand. On the way asks to text the customer: Yes, the text is drafted.',
+           'i. Inbox, <b>Team</b>: message Nicola to raise the sofas.',
+           'j. Customers: his own only. Press <b>Back to Ben</b> above when done.'],
+      say: ['Every one of your team signs in as themselves. Tyler sees his work. He doesn\'t see what you make.', 'And everything he does is in the history with his name on it.'],
+      watch: ['Hard rule: no money on any Tyler screen. Only the prices on his own order or quote.', 'Hard rule: Ben\'s phone is reporting only. Nothing to approve on it.', 'Leave it on Ben before going back to the run.', 'Tyler signs in as t.sampson, PIN 2468. Live, every person has their own login.'] }
+    ,{ id: 'nicolarun', b: 'Nicola, after Tyler (the run order)', t: 'Nicola: what Tyler started, she finishes', act: 'mdNicola', mins: 3,
+      extra: [{ l: 'Back to Ben', act: 'ecoAsBen' }],
+      do: ['1. Home, Additional charges: Tyler\'s 2 sofas are already there. <b>Open</b> the line, change the charge-out price (say £85 each), <b>Recharge the customer</b>. The invoice goes with one line per item.',
+           '2. Money, <b>Connect to Xero</b>: payables and receivables. Everything updates by itself.',
+           '3. Bill check: read the supplier statement against what was invoiced. Two errors only: charged twice, above the price sheet.',
+           '4. Purchasing: everything bought, in from Xero, and the invoices received.',
+           '5. Credit control: put Marsh Lane Builders <b>On stop</b> (one of Tyler\'s). Nobody can place an order for them now: switch to Tyler, New order, Marsh Lane, he sees On stop.'],
+      say: ['Tyler told the partner yes. Nicola has it to raise, already filled in.', 'On stop means on stop, for everyone.'],
+      watch: ['Hard rule: no money on any Tyler screen.', 'Nicola signs in as n.dexter, PIN 1357.'] }
+    ,{ id: 'benrun', b: 'Ben, last (the run order)', t: 'Ben: the whole business, then his phone', act: 'ecoAsBen', mins: 10,
+      do: ['1. Home: the whole business on one screen.',
+           '2. For review: Nicola\'s credit limit rise. <b>Approve</b>, done.',
+           '3. Sales: his pipeline, then Switch view to each person or the whole team.',
+           '4. Live board: everything on today across all staff and partners, and every skip out on site.',
+           '5. Orders: the master order book. Open an order, back. Tyler\'s 2 x 12 yard order and Holly\'s grab are in it.',
+           '6. Quotes: analysis only. Sent this month, lost, top reason lost, who owns what.',
+           '7. My day: drag a task. Links to Google Calendar, Microsoft Outlook and Apple iCloud.',
+           '8. Autopilot: what the AI is handling, and send one to a team member to improve.',
+           '9. Supplier handbook: Mersey Valley Skips, preferred, 97% on time, confirms in about 14 minutes. Then Dockrell Skips: carrier licence runs out in 3 weeks, compliance record, <b>Chase for the new one</b>.',
+           '10. Money, then Trends: by customer, by partner (who makes the most), by service, by skip size.',
+           '11. Team: profit per person after wages and an equal share of the overheads. Add a cost. Holiday requests.',
+           '12. Duty of care: running out soon, transfer notes not back after 7 days (one count), each supplier\'s note template.',
+           '13. Waste and carbon: Report builder for any dates, Download digital waste report, Send to Defra.',
+           '14. Customers: every account, biggest spend first.',
+           '15. Customer portal: sites, paperwork, latest orders, waste moved. Book an 8 yard skip for tomorrow; it lands as wants to book, <b>Book it</b>. Open an order: invoice, transfer note, booking confirmation. Their report by site.',
+           '16. Phone: overview, light and dark, Numbers, Team. Reporting only.',
+           '17. Ask on the phone: How much has Whitlow Groundworks spent with us this year? What do we need to chase today?'],
+      say: ['That\'s your business in your pocket. Answers, not reports.'],
+      watch: ['Hard rule: Ben\'s phone is reporting only. Nothing to book or approve on it.', 'Ben signs in as b.lukey, PIN 1234.'] },
+    { id: "xboard", b: "The live board and map", t: "Every job, every skip, on one map", act: "ecoBoard", mins: 0.75,
+      land: "Nothing falls through the cracks. Every job, every skip out, the margin on each, and what needs a look.",
+      do: ["The Live board is open on the order flow: New in, Quoted, Sent to partner, Confirmed, On site, Invoiced, Paid this month. Tap any number. Then the row below: jobs today, waiting on a partner, skips out, partners working, gross profit on today's deliveries.",
+           "Point at the map: every job today by status, every skip out as a square, red if it's past its hire. Hover a pin, click one to open the job.",
+           "Point at <b>Needs a look</b>: a skip on day 25 of 14, transfer notes not back, an invoice 19 days late. Each with the button to fix it.",
+           "Scroll <b>Every job today</b>: the window, the partner, the status and the margin on every job."],
+      say: ["Every order you've got going, from the first message to the money in. Tap any number and you're in it.", "And every job you've got today, across the country, on one screen.",
+            "Every skip that's out. That red one's been on site 25 days on a 14 day hire, nobody's booked it back. That's money and a complaint waiting to happen.",
+            "Everything that's about to fall through the cracks is listed here, with the button to sort it. Your team works down this list, not their memory.",
+            "And the margin on every single job, before it's even done."],
+      shows: "A live board: today's jobs on a UK map by status, skips and units out with days on hire, partner depots, the jobs list with window, partner, status and margin, and a Needs a look list of everything slipping: unconfirmed partners, skips past their hire, missing transfer notes, late invoices.",
+      watch: ["Pins are the sites, not lorries. Status comes from what the partner sends (WhatsApp, email, or their driver tapping a link). Live lorry dots need the partner's tracker feed. Never say it tracks their lorries.", "Statuses move with the clock in the demo. Sample data."] },
+    { id: "xorder", b: "The one order screen (5 seconds)", t: "The one order screen you asked for", act: "ecoQuick", mins: 2,
+      land: "Postcode, address, what they want, the price. Quote it or book it. A customer you know: three letters, Enter, Enter.",
+      extra: [{ l: "Type it for me (Ledsham, repeat order)", act: "ecoQuickGo" }, { l: "Full order form: aggregates and concrete", act: "ecoOrderFill" }],
+      do: ["New order is open, the cursor is already in <b>1 Postcode of the job</b>. Point down the numbered steps: postcode, full address, what they want, the quote, customer and site contact, day, payment. The same order as the phone call.",
+           "New caller. Type <b>L37 4AA</b>, Enter. The street fills itself: <b>Formby Street, Formby</b>. Type a house number, Enter.",
+           "Tap <b>Skip</b>, <b>6 yard</b>, <b>Green waste</b>. Point at <b>4 The quote</b>: the best partner, his price, the partner cost and the profit.",
+           "\u201cCan we think about it?\u201d Press <b>Save as a quote</b>, type their name, Enter. <b>Quote added</b>: nothing booked, nothing sent to a partner. Press <b>Open Quotes</b>: it is there, given on the phone.",
+           "\u201cThey ring back.\u201d On that quote press <b>Place order</b>. Everything is filled in at the quoted price. Type their number, press <b>Place order</b>. Booked, and the quote is marked won.",
+           "Now a customer he knows. Press O, type <b>led</b>, Enter, Enter. Point at the big number: <b>Order placed in</b> about 3 seconds. Then the ticks: partner booked, confirmation sent, invoice raised.",
+           "If he asks about grab or aggregates: <b>Grab lorry</b>, Concrete and rubble, type 10 in loads: all 10 priced and booked on one order, full or half loads. <b>Aggregates</b>: pick from the list or type it in, then tonnes, loads or bulk bags.",
+           "If he asks about a postcode nobody covers: type <b>GU22 8BA</b>. It says so and offers <b>Find a partner for GU22</b>. Concrete: press <b>Full order form</b>. If typing goes wrong, press <b>Type it for me</b>."],
+      say: ["This is the bit that matters most. An order going through, the way the call goes.",
+            "Customer rings. What's the postcode of the job? Full address. What do they need? There's the price.",
+            "They want to think about it? Quote added. Nothing booked, nothing gone to a partner. It reminds you to follow up.",
+            "They ring back: open the quote, Place order. Nothing typed twice.",
+            "Someone you know? Three letters, Enter, Enter. Partner booked, confirmation out, invoice out. [Read the number] seconds.",
+            { stage: "Then stop. Let him compare it with his own. Don't say it." }],
+      shows: "New order in call order: 1 postcode of the job (it also finds a customer you know by name, contact, phone or site postcode), 2 full address found from the postcode, 3 what they want by service (skip size, waste type and how many, grab material, loads and full or half, aggregates from the list or typed in tonnes, loads or bags, RoRo size and material), 4 the quote: best partner by price, on-time and cover, live price and margin, with Save as a quote or carry on to book, 5 customer and the best number for the job, 6 day and time, 7 payment: on account, payment link or card now. Save as a quote logs it in Quotes and nothing is booked. A saved quote opens with Place order and carries everything over at the quoted price. Repeat last order for a known customer: three letters, Enter, Enter. Confirmation and invoice to the customer and the booking to the partner go automatically. The full order form is one click away.",
+      watch: ["Never say what he paid or name the system he has now. Never knock it. Let him compare.", "The time on screen is real. Partners and prices are sample figures.", "Nothing is really sent in the demo.", "The street lookup needs the internet. If it says Address not found, type the street in and carry on."] }
   ];
   var RUN = STEPS.length - 1;
+  /* the 30 minute cut: only core steps, at their m30 minutes */
+  function inPlay(i) { return i === 0 || !CUT || !!STEPS[i].core; }
+  function minsOf(st) { return CUT && st.core ? (st.m30 != null ? st.m30 : st.mins) : st.mins; }
+  function ends() { var e = {}, t = 0; STEPS.forEach(function (st, i) { if (!i || !inPlay(i)) return; t += minsOf(st) || 0; e[st.sec] = Math.round(t * 2) / 2; }); return e; }
+  function number(i) { var n = 0; for (var k = 1; k <= i; k++) if (inPlay(k)) n++; return n; }
+  function countRun() { var n = 0; for (var k = 1; k < STEPS.length; k++) if (inPlay(k)) n++; return n; }
+  function nextIn(i, d) { var k = i + d; while (k > 0 && k < STEPS.length && !inPlay(k)) k += d; return k; }
 
   var GLOSS = [
     ['Broker', 'Takes the order and sells the job, then books it with a partner who does the work. Eco-Cycle works through a vetted national network of partners. The screens say supplier. If he prefers partner, that is a five minute change: say so, it shows it is built for him.'],
@@ -635,7 +762,7 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
     setTimeout(function () { var a = showing().act; if (a && mode !== 'paused') run(a); }, 1500);
   };
 
-  /* ---------- clock: the 30 minutes is real, so it never stops for a pause ---------- */
+  /* ---------- clock: the 45 minutes is real, so it never stops for a pause ---------- */
   var t0 = get(CLOCK_KEY, null);
   function mmss(secs) { return Math.floor(secs / 60) + ':' + ('0' + Math.floor(secs % 60)).slice(-2); }
   function tick() {
@@ -643,7 +770,7 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
     if (!t0) { $('#clk').textContent = '0:00'; note.textContent = 'Starts on your first Next'; note.className = ''; return; }
     var secs = Math.floor((Date.now() - t0) / 1000);
     $('#clk').textContent = mmss(secs);
-    var sec = SECS[STEPS[cur].sec], over = sec.end ? secs / 60 - sec.end : -1;
+    var sec = { n: SECS[STEPS[cur].sec].n, end: STEPS[cur].sec === 'prep' ? 0 : ends()[STEPS[cur].sec] || 0 }, over = sec.end ? secs / 60 - sec.end : -1;
     if (secs >= TOTAL * 60) { note.textContent = 'Past ' + TOTAL + ' minutes'; note.className = 'over'; }
     else if (!sec.end) { note.textContent = ''; note.className = ''; }
     else if (over > 0) { note.textContent = sec.n + ': ' + Math.max(1, Math.round(over)) + ' min over. Wrap it up'; note.className = 'over'; }
@@ -662,7 +789,7 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
     ['sub', 'D. Tools it replaces'], ['tools', 'Paying for software now, £ a month']
   ];
   var calc = get(CALC_KEY, {});
-  var YEAR1 = 17950 + 12 * 349, AFTER = 12 * 349;
+  var YEAR1 = 18950 + 12 * 349, AFTER = 12 * 349;
   function n(k) { var v = parseFloat(calc[k]); return isFinite(v) ? v : 0; }
   function gbp(v) { return '£' + Math.round(v).toLocaleString('en-GB'); }
   function sums() {
@@ -694,7 +821,7 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
   var askId = null;
   function askItem(id) { for (var i = 0; i < ASK.length; i++) if (ASK[i].id === id) return ASK[i]; return null; }
   function showing() { return mode === 'ask' ? askItem(askId) : STEPS[cur]; }
-  function stepName(i) { return i === 0 ? 'before the call' : 'step ' + i + ' of ' + RUN + ': ' + STEPS[i].t; }
+  function stepName(i) { return i === 0 ? 'before the call' : 'step ' + number(i) + ' of ' + countRun() + ': ' + STEPS[i].t; }
 
   /* ---------- render ---------- */
   function sayHtml(arr) { return arr.map(function (x) { return typeof x === 'string' ? '<p>' + h(x) + '</p>' : '<p class="stage">' + h(x.stage) + '</p>'; }).join(''); }
@@ -711,6 +838,7 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
     if (s.say2) html += '<div class="blk say"><h3>' + h(s.say2H || 'Then say') + '</h3>' + sayHtml(s.say2) + '</div>';
     if (s.obj) html += '<div class="blk ask"><h3>If he pushes on price</h3><ul>' + liHtml(s.obj.do) + '</ul><div class="say inner">' + sayHtml(s.obj.say) + '</div><ul>' + liHtml(s.obj.ask) + '</ul></div>';
     if (s.after) html += '<div class="blk"><h3>After his answer</h3><ul>' + liHtml(s.after.do) + '</ul><div class="say inner">' + sayHtml(s.after.say) + '</div></div>';
+    if (s.qa) html += '<div class="blk"><h3>Likely questions, and the answer</h3><div class="qa">' + s.qa.map(function (x) { return '<div><div class="q">' + h(x[0]) + '</div><div class="a">\u201c' + h(x[1]) + '\u201d</div>' + (x[2] ? '<div class="n">' + h(x[2]) + '</div>' : '') + '</div>'; }).join('') + '</div></div>';
     if (s.links) html += linksHtml();
     if (s.watch) html += '<div class="blk watch"><h3>Only say what\'s true</h3><ul>' + s.watch.map(function (x) { return '<li>' + h(x) + '</li>'; }).join('') + '</ul></div>';
     if (s.notes) html += '<div class="blk"><h3>His words and numbers</h3><textarea id="notes" placeholder="Write what he says, word for word">' + h(get(NOTES_KEY, '')) + '</textarea></div>';
@@ -729,14 +857,14 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
       html = '<div class="meta">If he asks · not part of the run' + (a.mins ? ' · about ' + a.mins + ' min' : '') + '</div><h2>' + h(a.t) + '</h2>' +
         '<div class="skipbar" id="offRun"><span>You left <b>' + h(stepName(cur)) + '</b>.</span><button class="btn pri" id="backRun">Back to the run</button></div>' + bodyHtml(a);
     } else {
-      html = '<div class="meta">' + h(SECS[s.sec].n) + (cur ? ' · <span id="count">Step ' + cur + ' of ' + RUN + '</span>' : ' · not counted') + (s.mins ? ' · about ' + s.mins + ' min' : '') + '</div><h2>' + h(s.t) + '</h2>' + bodyHtml(s);
+      html = '<div class="meta">' + h(SECS[s.sec].n) + (cur ? ' · <span id="count">Step ' + number(cur) + ' of ' + countRun() + '</span>' : ' · not counted') + (s.mins ? ' · about ' + minsOf(s) + ' min' : '') + (cur && s.core ? ' · in the 30 min core' : cur ? ' · 45 min only' : '') + '</div><h2>' + h(s.t) + '</h2>' + bodyHtml(s);
     }
     $('#step').innerHTML = html;
-    var last = cur === STEPS.length - 1;
+    var last = nextIn(cur, 1) >= STEPS.length;
     $('#back').disabled = mode === 'ask' || cur === 0;
     $('#next').textContent = mode === 'ask' ? 'Back to the run' : last ? 'Done' : cur === 0 ? 'Ben has joined. Start' : 'Next';
     $('#next').disabled = mode !== 'ask' && last;
-    $('#nextName').textContent = mode === 'ask' ? 'Back to ' + stepName(cur) : mode === 'paused' ? 'Paused on ' + stepName(cur) : !last ? 'Next: ' + STEPS[cur + 1].t : 'Last step';
+    $('#nextName').textContent = mode === 'ask' ? 'Back to ' + stepName(cur) : mode === 'paused' ? 'Paused on ' + stepName(cur) : !last ? 'Next: ' + STEPS[nextIn(cur, 1)].t : 'Last step';
     $('#pause').textContent = mode === 'paused' ? 'Continue' : 'Pause';
     $('#pause').classList.toggle('pri', mode === 'paused');
     $('#pause').disabled = mode === 'ask';
@@ -752,7 +880,7 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
     var out = '', last = '';
     STEPS.forEach(function (s, i) {
       if (s.sec !== last) { out += '<div class="sec">' + h(SECS[s.sec].n) + '</div>'; last = s.sec; }
-      out += '<button data-i="' + i + '" class="' + (i === cur && mode !== 'ask' ? 'cur' : seen[i] ? 'seen' : '') + '">' + (i ? i + '. ' : '') + h(s.t) + '</button>';
+      out += '<button data-i="' + i + '" class="' + (i === cur && mode !== 'ask' ? 'cur' : seen[i] ? 'seen' : '') + (i && !s.core ? ' no30' : '') + '">' + (i ? (inPlay(i) ? number(i) + '. ' : '') : '') + h(s.t) + (i && s.core ? '<span class="c30">30</span>' : '') + '</button>';
     });
     out += '<div class="sec">If he asks</div>' + ASK.map(function (a) { return '<button data-ask="' + a.id + '" class="opt' + (mode === 'ask' && askId === a.id ? ' cur' : '') + '">' + h(a.b) + '</button>'; }).join('');
     $('#list').innerHTML = out;
@@ -769,9 +897,11 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
   $('#next').onclick = function () {
     if (mode === 'ask') return backToRun();
     if (cur === 0) clockStart();
-    if (cur < STEPS.length - 1) goTo(cur + 1);
+    var nx = nextIn(cur, 1); if (nx < STEPS.length) goTo(nx);
   };
-  $('#back').onclick = function () { if (mode !== 'ask') goTo(cur - 1); };
+  $('#back').onclick = function () { if (mode !== 'ask') goTo(Math.max(0, nextIn(cur, -1))); };
+  function cutPaint() { document.body.classList.toggle('cut', CUT); $('#cutBtn').classList.toggle('on', CUT); $('#cutBtn').textContent = CUT ? '30 min cut: on' : 'Cut to 30 min'; $('.clock .of').textContent = 'of ' + TOTAL + ':00'; }
+  $('#cutBtn').onclick = function () { CUT = !CUT; put(CUT_KEY, CUT); TOTAL = CUT ? 30 : 45; if (cur && !inPlay(cur)) cur = Math.min(STEPS.length - 1, nextIn(cur, 1)); cutPaint(); render(); };
   $('#pause').onclick = function () { if (mode === 'paused') resume(); else pause(); };
   $('#redo').onclick = function () { run(showing().act); };
   $('#askBtn').onclick = function () { $('#askPanel').classList.add('open'); };
@@ -802,10 +932,10 @@ kbd{background:#27272A;border:1px solid var(--line);border-radius:4px;padding:0 
   $('#glossBtn').onclick = function () { $('#glo').classList.add('open'); };
   $('#glossClose').onclick = function () { $('#glo').classList.remove('open'); };
   $('#glo').onclick = function (e) { if (e.target.id === 'glo') $('#glo').classList.remove('open'); };
-  render();
+  cutPaint(); render();
   window.ECOGUIDE = { steps: RUN, total: STEPS.length, ids: STEPS.map(function (s) { return s.id; }), askIds: ASK.map(function (a) { return a.id; }),
     goTo: goTo, cur: function () { return cur; }, mode: function () { return mode; }, askId: function () { return askId; },
-    pause: pause, resume: resume, ask: ask, backToRun: backToRun, minutes: STEPS.reduce(function (t, s) { return t + (s.mins || 0); }, 0) };
+    pause: pause, resume: resume, ask: ask, backToRun: backToRun, minutes: STEPS.reduce(function (t, s) { return t + (s.mins || 0); }, 0), minutes30: STEPS.reduce(function (t, s) { return t + (s.core ? (s.m30 != null ? s.m30 : s.mins) : 0); }, 0), cut: function () { return CUT; }, core: STEPS.map(function (s) { return !!s.core; }) };
 })();
 </script>
 </body>

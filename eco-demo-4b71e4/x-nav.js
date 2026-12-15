@@ -14,9 +14,9 @@
     /* ---------- the menu order ---------- */
     var ORDER = [
       ['home'],
-      ['review', 'Work'], ['inbox', 'Work'], ['sales', 'Work'], ['board', 'Work', 'Live board'], ['orders', 'Work'], ['quotes', 'Work'], ['chasing', 'Work'], ['day', 'Work'], ['cover', 'Work'],
-      ['suppliers', 'Suppliers'], ['find', 'Suppliers'],
-      ['money', 'Money'], ['bills', 'Money'], ['credit', 'Money'], ['trends', 'Money'], ['team', 'Money'], ['profit', 'Money'], ['paperwork', 'Money'], ['reports', 'Money'],
+      ['review', 'Work'], ['inbox', 'Work'], ['sales', 'Work'], ['board', 'Work', 'Live board'], ['orders', 'Work'], ['quotes', 'Work'], ['chasing', 'Work'], ['day', 'Work'], ['cover', 'Work'], ['autopilot', 'Work'], ['handsfree', 'Work'],
+      ['suppliers', 'Suppliers'], ['find', 'Suppliers'], ['supportal', 'Suppliers'],
+      ['money', 'Money'], ['bills', 'Money'], ['purchasing', 'Money'], ['supin', 'Money'], ['autobill', 'Money'], ['credit', 'Money'], ['trends', 'Money'], ['team', 'Money'], ['profit', 'Money'], ['paperwork', 'Money'], ['reports', 'Money'],
       ['customers', 'Customers'], ['portal', 'Customers']
     ];
     var HIDE = { history: 'orders', jobs: 'board', compliance: 'suppliers', today: 'home', pricebook: 'suppliers' };

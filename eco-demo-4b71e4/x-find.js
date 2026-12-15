@@ -15,7 +15,7 @@
     /* sample firms. Names are invented for the demo */
     var FIRMS = [
       { n: 'Heathmoor Skips', r: 4.8, c: 38, rec: 3, d: 2.4, sv: ['Skips', 'Grab hire'], good: ['turn up on time', 'good communication'], bad: [] },
-      { n: 'Bramblegate Waste', r: 4.6, c: 112, rec: 6, d: 5.1, sv: ['Skips', 'RoRo', 'Grab hire', 'Muck away'], good: ['fair prices', 'same-day swaps'], bad: ['busy on Mondays'] },
+      { n: 'Bramblegate Waste', r: 4.6, c: 112, rec: 6, d: 5.1, sv: ['Skips', 'RoRo', 'Grab hire'], good: ['fair prices', 'same-day swaps'], bad: ['busy on Mondays'] },
       { n: 'Copperfield Skip Hire', r: 4.9, c: 7, rec: 58, d: 3.0, sv: ['Skips'], good: ['helpful on the phone'], bad: [] },
       { n: 'Redmere Skip Hire', r: 3.2, c: 12, rec: 21, d: 1.8, sv: ['Skips', 'Grab hire'], good: ['cheap'], bad: ['poor at sticking to time slots', 'poor communication'] },
       { n: 'Larchmont Waste Services', r: 4.1, c: 54, rec: 4, d: 8.7, sv: ['Skips', 'RoRo'], good: ['careful drivers', 'paperwork sent quickly'], bad: ['extra charges on the invoice'] }
@@ -41,7 +41,7 @@
       var st = ui.wf; if (!st || st.pc !== CS.outward(pc)) return '';
       if (st.busy) return '<div class="wf-busy"><div class="wf-spin"></div><ul>' + st.lines.map(function (l, i) { return '<li class="' + (i < st.step ? 'done' : i === st.step ? 'now' : '') + '">' + ic(i < st.step ? 'check' : 'search') + h(l) + '</li>'; }).join('') + '</ul></div>';
       var R = ranked();
-      return '<div class="wf-res"><div class="wf-h"><b>' + R.length + ' firms near ' + h(town(pc)) + ' for ' + h(jobText()) + '</b><span class="tag">Sample results in the demo</span><small>Ranked by best fit: rating, how many reviews, how recent, services and distance.</small></div>' +
+      return '<div class="wf-res"><div class="wf-h"><b>' + R.length + ' firms near ' + h(town(pc)) + ' for ' + h(jobText()) + '</b><small>Ranked by best fit: rating, how many reviews, how recent, services and distance.</small></div>' +
         R.map(function (o, k) {
           var x = o.x, few = x.c < 15, added = (ui.wfAdded || {})[x.n];
           return '<div class="wf-c' + (k === 0 ? ' wf-top' : '') + '"><div class="wf-n"><span class="wf-rk">' + (k + 1) + '</span><div><b>' + h(x.n) + '</b>' + (k === 0 ? '<span class="tag ok">Best fit</span>' : '') + (few ? '<span class="tag amber">Few reviews</span>' : '') +
@@ -63,7 +63,7 @@
       var body = 'Hi,\n\nI\'m Ben at Eco-Cycle Waste Management. We look after building firms all over the country and we have a customer needing ' + jobText() + ' in ' + pc + ' this week.\n\nCould you send your rates for skips, RoRos and grab in ' + pc + ' and the postcodes around it, and how soon you could do the first one? We book by WhatsApp or email and pay on account.\n\nThanks,\nBen Lukey\nEco-Cycle Waste Management\n03300 248 680';
       document.getElementById('layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-label="Email for a quote"><div class="mhd"><h2>' + ic('mail') + 'Email ' + h(x.n) + ' for a quote</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div><div class="mbd">' +
         '<div class="field"><label>To</label><input value="info@' + slug(x.n) + '.example" aria-label="To"></div><div class="field"><label>Subject</label><input value="' + h(sub) + '" aria-label="Subject"></div><div class="field"><label>Message</label><textarea rows="11" aria-label="Message">' + h(body) + '</textarea></div>' +
-        '<small class="muted">Written for this job. Change anything first. In the demo nothing is sent.</small></div><div class="mft"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="wfSend" data-n="' + h(x.n) + '">' + ic('send') + 'Send</button></div></div>';
+        '<small class="muted">Written for this job. Change anything first.</small></div><div class="mft"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="wfSend" data-n="' + h(x.n) + '">' + ic('send') + 'Send</button></div></div>';
     };
     A.wfSend = function (el) { A.close(); CS.feed('Quote request emailed to ' + el.dataset.n, 'mail'); CS.save(); toast('Sent to ' + h(el.dataset.n) + '. Their reply lands in the inbox, already read.', 'mail'); };
     A.wfCall = function (el) { var x = FIRMS[+el.dataset.i]; toast('Calling ' + h(x.n) + ' on 07700 9006' + (10 + +el.dataset.i) + '. The call is logged against them.', 'phone'); };
