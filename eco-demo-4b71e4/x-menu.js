@@ -3,25 +3,27 @@
    ] = next step, [ = step back (not while typing in a box). Each step sends the same action the guide sends,
    so it behaves exactly as the guide's Next button. Start fresh needs two taps so a slip can't wipe the run. */
 (function () {
-  /* the run (Jack, 15 Dec, second pass): a rollercoaster, wow then calm then wow, ending on the biggest wow (Ben's phone
-     on a beach). Each step is labelled by what is on screen, with one short line of what to say under it.
-     Step shape: [id, label, action, extra buttons, block, tag, cue, number shown]. ] walks the run in this order. */
+  /* the run (Jack, 15 Dec, final): only what Ben asked for on 8 Dec, in his words, grouped by login (Ben, then Tyler,
+     then Nicola) so nobody is switched back and forth. Each step is labelled with the menu path on screen and one cue line.
+     Step shape: [id, label, action, extra buttons, block, login tag, cue, number shown]. ] walks the run in this order. */
   var STEPS = [
-    ['open', 'Open: his three asks (no share)', 'home', null, 'The run', '', 'Camera on, no share. Read his three asks back, then: still the list?', '1'],
-    ['benpack', 'Overnight report: what happened while you slept', 'rnBen', [['What needs Ben today', 'ndBen']], 'The run', 'WOW', 'Built overnight while you slept. Tap a cash week: every number opens.', '2'],
-    ['home', 'Home screen: today at a glance', 'mdHome', [['For your review', 'mdReview'], ['Monday brief', 'mdBrief']], 'The run', 'Calm', 'Where you land each morning. Only what needs you is in red.', '3'],
-    ['ordersmsg', 'Orders by message, fully automatic', 'rnOrders', null, 'The run', 'WOW', 'Tap Fully automatic, then Watch an order come in. Nobody typed a thing.', '4'],
-    ['rules', 'Your rules: what it may do', 'apSettings', [['How each person writes', 'rnStyle']], 'The run', 'Calm', 'You decide, per type of message. Complaints always go to a person.', '5'],
-    ['style', 'How each person writes', 'rnStyle', null, 'The run', 'Calm', 'It learns how Tyler and Nicola write, so replies sound like them.', '5b'],
-    ['supin', 'Supplier inbox: price lists and invoices matched to the PO', 'rnSupIn', null, 'The run', 'WOW', 'One email address. Prices read by postcode, invoice matched to the PO, into Xero.', '6'],
-    ['tylerneeds', 'Tyler: Needs you today', 'ndTyler', null, 'The run', 'Calm', 'The human check on the automation. Change a time, Send all as planned.', '7'],
-    ['partnerportal', 'Partner portal', 'rnPartner', [['Calderway, transfer notes', 'rnPartnerDocs'], ['Customer portal', 'portal']], 'The run', 'WOW', 'Every partner gets a link. They confirm your orders here.', '8'],
-    ['partnerdocs', 'Calderway: transfer notes, one file', 'rnPartnerDocs', null, 'The run', 'WOW', 'One file of tickets and transfer notes: split, matched to the order, filed.', '8b'],
-    ['custportal', 'Customer portal', 'portal', null, 'The run', 'WOW', 'Under your logo. Weights, landfill kept out, every transfer note already there.', '8c'],
-    ['nicolaneeds', 'Nicola: Needs you today', 'ndNicola', null, 'The run', 'Calm', 'Statements and chases ready. She checks, picks a time, sends the lot.', '9'],
-    ['thailand', 'Beach in Thailand: Ben\'s phone', 'apPhone', [['What it may do', 'apSettings']], 'The run', 'BIGGEST WOW', 'Read the two clocks. Every message read and handled. It runs without you.', '10'],
-    ['his', 'His questions (stop sharing)', 'home', null, 'The run', '', 'Stop sharing. If this ran tomorrow, what changes for you? Then silence.', '11'],
-    ['start', 'The price (stop sharing)', 'home', null, 'The run', '', 'Say the number, then stop talking.', '12'],
+    ['open', 'Open: his asks A to G (no share)', 'home', null, 'Open', '', 'Read his asks back in his words. Still the list? Then share.', '1'],
+    ['neworder', 'New order (pink button): one screen', 'ecoQuick', null, 'Ben', 'BEN', 'You said one screen: order to the supplier, invoice to the customer, the margin.', '2'],
+    ['supin', 'Money > Supplier inbox: price list, then partner invoice', 'rnSupIn', null, 'Ben', 'BEN', 'You said one email address and it does it all. Price lists and invoices land here.', '3'],
+    ['partnerportal', 'Suppliers > Partner portal: Confirm', 'rnPartner', [['Calderway, transfer notes', 'rnPartnerDocs']], 'Ben', 'BEN', 'You said tickets in, matched to the PO. Partners send them here.', '4'],
+    ['partnerdocs', 'Calderway: transfer notes, one file', 'rnPartnerDocs', null, 'Ben', 'BEN', 'You said matched and processed. One file: split, matched to the PO, filed.', '4b'],
+    ['custportal', 'Customers > Customer portal', 'portal', null, 'Ben', 'BEN', 'You said weights, where it went, diversion, tickets to download, no manual upload.', '5'],
+    ['benpack', 'Work > Hands-free: overnight report', 'rnBen', null, 'Ben', 'BEN', 'You said efficiency. This is built overnight while you slept.', '6'],
+    ['rules', 'Work > Autopilot: what it may do', 'apSettings', null, 'Ben', 'BEN', 'You said automate it. You decide what it may do, per type of message.', '7'],
+    ['thailand', 'Ben\'s phone', 'apPhone', null, 'Ben', 'BEN', 'You said efficiency. Say you\'re on a beach in Thailand: this is your phone.', '8'],
+    ['ordersmsg', 'Work > Hands-free: Orders by message', 'rnOrders', null, 'Tyler', 'TYLER', 'You said direct orders, no quote. Fully automatic, then Watch an order come in.', '9'],
+    ['tylerneeds', 'Work > Needs you today', 'ndTyler', null, 'Tyler', 'TYLER', 'You said efficiency. Today\'s list, most important first. Do it all now.', '10'],
+    ['nicolaneeds', 'Work > Needs you today', 'ndNicola', null, 'Nicola', 'NICOLA', 'You said automate away from finance. Overdue first. Do it all now.', '11'],
+    ['purch', 'Money > Purchasing: Partner invoices', 'xmPurch', null, 'Nicola', 'NICOLA', 'You said push it to Xero. Each invoice checked against the job, then into Xero.', '12'],
+    ['his', 'His questions (stop sharing)', 'home', null, 'Close', '', 'Stop sharing. If this ran tomorrow, what changes for you? Then silence.', '13'],
+    ['start', 'The price (stop sharing)', 'home', null, 'Close', '', 'Say the number, then stop talking.', '14'],
+    ['style', 'How each person writes', 'rnStyle', null, 'If he asks'],
+    ['home', 'Home screen: today at a glance', 'mdHome', [['For your review', 'mdReview'], ['Monday brief', 'mdBrief']], 'If he asks'],
     ['benneeds', 'Ben: Needs you today', 'ndBen', null, 'If he asks'],
     ['benmorning', 'The office runs itself', 'rnBenMorning', null, 'If he asks'],
     ['tylerrun', 'Tyler\'s day, worked through', 'rnTyler', null, 'If he asks'],
@@ -37,11 +39,20 @@
     ['notraining', 'How to, no training', 'htDemo', [['How to, supplier inbox', 'htSupin']], 'If he asks']
   ];
   var RUNLEN = 15;   /* ] stops at the price; the rest are picked from the menu */
+  /* steps with no guide action of their own: done here, the same way the guide actions do it */
+  var LOCAL = {
+    xmPurch: function () {
+      var U = window.ECOUI; if (!U || !window.ECOSTAFF) return;
+      try { U.A.close(); } catch (e) {}
+      window.ECOSTAFF.set('nicola', true); U.ui.puTab = 'partners'; U.A.go({ dataset: { v: 'purchasing' } }); window.scrollTo(0, 0);
+    }
+  };
   var KEY = 'eco-4b-menu-i', bc = null;
   try { bc = new BroadcastChannel('eco-4b-guide'); } catch (e) {}
   function cur() { var n = parseInt(localStorage.getItem(KEY), 10); return isNaN(n) ? -1 : n; }
   function setCur(n) { try { localStorage.setItem(KEY, String(n)); } catch (e) {} }
   function send(act) {
+    if (LOCAL[act]) { LOCAL[act](); return; }
     /* the same message the guide sends: presenter.js and every listener on the channel pick it up */
     if (bc) { try { bc.postMessage({ type: 'run', act: act }); return; } catch (e) {} }
     if (window.ECOG) window.ECOG.run(act);
@@ -67,7 +78,7 @@
     var c = cur();
     box.innerHTML = '<div class="xm-h"><b>Jump to</b><button class="xm-b" data-xm="prev">[ Back</button><button class="xm-b" data-xm="next">Next ]</button><button class="xm-b' + (armed ? ' arm' : '') + '" data-xm="fresh">' + (armed ? 'Tap again' : 'Start fresh') + '</button><button class="xm-b" data-xm="shut">×</button></div>' +
       STEPS.map(function (s, i) {
-        return (i && s[4] !== STEPS[i - 1][4] ? '<div class="xm-d">' + esc(s[4]) + '</div>' : '') + '<button class="xm-s' + (i === c ? ' cur' : '') + '" data-xi="' + i + '"><i>' + esc(s[7] || (i - RUNLEN + 1)) + '</i><span>' + (s[5] ? '<b class="xm-t ' + (s[5] === 'WOW' ? 'w' : s[5] === 'Calm' ? 'c' : 'bw') + '">' + esc(s[5]) + '</b>' : '') + esc(s[1]) + (s[6] ? '<em>' + esc(s[6]) + '</em>' : '') + '</span></button>' +
+        return (i && s[4] !== STEPS[i - 1][4] ? '<div class="xm-d">' + esc(s[4]) + '</div>' : '') + '<button class="xm-s' + (i === c ? ' cur' : '') + '" data-xi="' + i + '"><i>' + esc(s[7] || (i - RUNLEN + 1)) + '</i><span>' + (s[5] ? '<b class="xm-t ' + (s[5] === 'BEN' ? 'w' : s[5] === 'TYLER' ? 'c' : 'bw') + '">' + esc(s[5]) + '</b>' : '') + esc(s[1]) + (s[6] ? '<em>' + esc(s[6]) + '</em>' : '') + '</span></button>' +
           (i === c && s[3] ? '<div class="xm-x">' + s[3].map(function (x) { return '<button data-xa="' + x[1] + '">' + esc(x[0]) + '</button>'; }).join('') + '</div>' : '');
       }).join('');
   }
