@@ -97,14 +97,14 @@
 
     /* ---------- the menu for each login ---------- */
     var MENU = {
-      tyler: ['home', 'review', 'inbox', 'sales', 'board', 'orders', 'quotes', 'chasing', 'day', 'handsfree', 'cover', 'suppliers', 'find', 'paperwork', 'reports', 'customers', 'portal'],
-      nicola: ['home', 'review', 'inbox', 'day', 'money', 'bills', 'purchasing', 'supin', 'autobill', 'handsfree', 'credit', 'customers']
+      tyler: ['home', 'needs', 'review', 'inbox', 'sales', 'board', 'orders', 'quotes', 'chasing', 'day', 'handsfree', 'cover', 'suppliers', 'find', 'paperwork', 'reports', 'customers', 'portal'],
+      nicola: ['home', 'needs', 'review', 'inbox', 'day', 'money', 'bills', 'purchasing', 'supin', 'autobill', 'handsfree', 'credit', 'customers']
     };
     var UNDER = { style: 'home', history: 'orders', plan: 'orders', jobs: 'board', compliance: 'suppliers', today: 'home', pricebook: 'suppliers' };
     var LOOSE = ['style', 'connections', 'import', 'pricebook', 'today', 'history', 'jobs', 'plan', 'compliance'];
     function allowed(k, r) { var m = MENU[r || me()]; if ((r || me()) === 'ben' && k === 'chasing') return false; if (!m) return true; if (m.indexOf(k) >= 0) return true; return !!UNDER[k] && m.indexOf(UNDER[k]) >= 0; }
     /* Tyler's day starts with orders, quotes and chasing; inbox, sales, live board and review sit lower (run-through 7 Dec, item 9) */
-    var TYW = ['orders', 'quotes', 'chasing', 'day', 'handsfree', 'inbox', 'sales', 'board', 'review', 'cover'];
+    var TYW = ['needs', 'orders', 'quotes', 'chasing', 'day', 'handsfree', 'inbox', 'sales', 'board', 'review', 'cover'];
     function menu() {
       var r = me(), m = MENU[r];
       ar();

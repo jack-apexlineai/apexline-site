@@ -29,7 +29,7 @@
         { k: 'book', t: 'Turn a quote into an order', s: [[V('qoFromQuote') + ' || ' + V('openQuote'), 'Place order fills everything in at the quoted price.']] }]],
       handsfree: ['Hands-free', [
         { k: 'run', t: 'Let it work through your day', s: [[V('rnPlay') + ' || #view .rn .btn', 'Press Run. It lists what is open, reads the last 7 days of messages and does everything nobody has done yet.'], ['#view .rn-items || #view .rn-st || #view .rn', 'Each line says what it did. Open one to see what it sent, in your words.']], who: 'notben' },
-        { k: 'pack', t: 'Read your overnight pack', s: [['#view .rn-pack || #view .rn', 'Built overnight. Tap any number to see the orders under it.']], who: 'ben' },
+        { k: 'pack', t: 'Read your overnight report', s: [['#view .rn-pack || #view .rn', 'Built overnight. Tap any number to see the orders under it.']], who: 'ben' },
         { k: 'auto', t: 'Switch booking to fully automatic', s: [[V('rnMode', 'tap'), 'To start with, each order by message waits for one tap.'], [V('rnMode', 'auto'), 'Once you trust it, Fully automatic books it as soon as the customer says yes.']], who: 'tyler' }]],
       supin: ['Supplier inbox', [
         { k: 'xero', t: 'Send clean supplier invoices to Xero', s: [[V('siOpen'), 'Each email is already read. Open one to see every line matched to its purchase order.'], [V('siCleanAll'), 'Send every clean invoice to Xero in one go. Anything that does not match stays here.'], [V('siTab', 'xero'), 'Xero, bills to pay: coded, with the PDF attached.']] },
