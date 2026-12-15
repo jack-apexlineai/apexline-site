@@ -498,6 +498,7 @@
     var vorVeh = WS.state.vehicles.filter(function (v) { return v.vor; });
     var over = items.filter(function (i) { return i.st.days < 0; });
     var soon = items.filter(function (i) { return i.st.days >= 0 && i.st.days <= 14; });
+    var toSun = (7 - WS.parse(WS.day(0)).getDay()) % 7, week = items.filter(function (i) { return i.st.days >= 0 && i.st.days <= toSun; });   // today to Sunday (15 Dec: "what we've actually got due this week")
     var months = [];
     for (var m = 0; m < 6; m++) {
       var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + m);
@@ -512,8 +513,9 @@
     return head('Compliance planner', 'Six months ahead for every vehicle, as the DVSA asks for',
       '<button class="btn alt sm" id="cExp">Export CSV</button>' +
       (soon.length ? '<button class="btn" id="cRemind">Remind every operator</button>' : '')) +
-      '<div class="grid g4" style="margin-bottom:16px">' +
+      '<div class="grid g4" id="compStats" style="margin-bottom:16px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">' +
       stat('Overdue now', over.length, over.length ? 'deal with these today' : 'nothing overdue', over.length ? 'bad' : 'ok') +
+      stat('Due this week', week.length, 'today to Sunday', week.length ? 'warn' : 'ok') +
       stat('Due in 14 days', soon.length, 'book them in', soon.length ? 'warn' : 'ok') +
       stat('Due in 6 months', items.length, 'across ' + (WS.state.vehicles.length - vorVeh.length) + ' vehicles on the road') +
       stat('Vehicles off the road', vorVeh.length, vorVeh.length ? 'left off this list' : 'all running', vorVeh.length ? 'bad' : 'ok') +
@@ -533,11 +535,23 @@
           '<div class="vc-top"><span class="rl-plate">' + esc(i.vehicle.reg) + '</span>' + pill(i.st.label, i.st.cls) + '</div>' +
           '<div class="vc-mk">' + esc(i.kind) + ' <span class="muted">due ' + WS.dateShort(i.date) + '</span></div>' +
           '<div class="muted sm">' + esc((i.vehicle.make + ' ' + i.vehicle.model).trim()) + (o ? ' · ' + esc(o.name) : '') + '</div>' +
-          '<div class="vc-act" style="display:flex;flex-wrap:wrap;gap:6px"><button class="btn sm" data-book="' + i.vehicle.id + '" data-kind="' + esc(i.kind) + '">Book in</button>' +
+          '<div class="vc-act" style="display:flex;flex-wrap:wrap;gap:6px"><button class="btn sm" data-cdone="' + i.vehicle.id + '" data-key="' + esc(i.key) + '" style="background:#1f8a4c;border-color:#1f8a4c;font-weight:800">Done</button>' +
+          '<button class="btn sm" data-book="' + i.vehicle.id + '" data-kind="' + esc(i.kind) + '">Book in</button>' +
           (O.vcalAct ? '<button class="btn alt sm" data-cmail="' + i.vehicle.id + '">Email or call</button>' : '') +
           '<button class="btn alt sm" data-cskip="' + i.vehicle.id + '" data-key="' + esc(i.key) + '">Not doing this one</button></div></div>';
       }).join('') + '</div>' +
       (items.length > 60 ? '<div class="hint" style="margin-top:10px">Showing the first 60. Export the CSV for the lot.</div>' : '') +
+      (function () {
+        var recent = [];
+        WS.state.vehicles.forEach(function (v) { (v.compDone || []).forEach(function (e, k) { if (e && WS.daysBetween(String(e.at).slice(0, 10), WS.day(0)) <= 14) recent.push({ v: v, e: e, k: k }); }); });
+        recent.sort(function (a, b) { return String(b.e.at).localeCompare(String(a.e.at)); });
+        return recent.length ? '<details class="card" id="cDone" style="margin-top:16px"' + (O.compOpen === 'done' ? ' open' : '') + '><summary ' + sum + '>Marked done in the last 14 days (' + recent.length + ')</summary>' +
+          '<ul class="feed">' + recent.slice(0, 100).map(function (x) {
+            return '<li><div><div class="t"><span class="rl-plate">' + esc(x.v.reg) + '</span> ' + esc(x.e.kind) + ' <span class="muted">was due ' + esc(WS.dateUK(x.e.was)) + '</span></div>' +
+              '<div class="s">Done ' + esc(WS.dateShort(x.e.doneOn)) + ', next due ' + esc(WS.dateShort(x.e.next)) + '. ' + esc(x.e.by) + ', ' + esc(WS.whenUK ? WS.whenUK(x.e.at) : x.e.at) + (x.e.note ? '. ' + esc(x.e.note) : '') + '</div></div>' +
+              '<button class="btn alt sm" style="margin-left:auto" data-cdundo="' + x.v.id + '" data-idx="' + x.k + '">Undo</button></li>';
+          }).join('') + '</ul></details>' : '';
+      })() +
       (hidden.length ? '<details class="card" id="cHidden" style="margin-top:16px"' + (O.compOpen === 'hidden' ? ' open' : '') + '><summary ' + sum + '>Hidden (' + hidden.length + ')</summary>' +
         '<div class="hint" style="margin:6px 0 10px">Marked as not doing. Each one comes back when that vehicle\'s next date is due.</div>' +
         '<ul class="feed">' + hidden.map(function (i) {
@@ -554,6 +568,72 @@
             '<div class="s">' + (due.length ? due.map(function (i) { return esc(i.kind) + ' ' + esc(i.st.short); }).join(' · ') : 'nothing due in six months') + '</div></div>' +
             '<button class="btn alt sm" style="margin-left:auto" data-cveh="' + v.id + '">Open</button></li>';
         }).join('') + '</ul></details>' : '');
+  };
+
+
+  /* Done (15 Dec: "can we add a button that says done ... it's pulling stuff that we know that we've done that's on Truckfile
+     ... the customer can now see on the portal ... we're really keen to get this figure down"). For an item already done
+     (on Truckfile, or anywhere): the date it was done and the next due date. The next due is worked out the way the system
+     does it and can be changed before saving:
+       PMI: the vehicle's own PMI interval (pmiWeeks, 6 weeks if none) after the day it was done, as a signed off sheet does
+       Annual test (MOT): 12 months after. Tacho calibration: 2 years after. LOLER: 6 months after (lifting gear on a
+       vehicle). Laden brake test: 12 months after (check: some customers want one at every PMI).
+     Saving moves the vehicle's due date on, so the office, Home, the calendar, the counts and the customer portal all show the
+     new date at once. Kept on the vehicle (compDone, the newest 50) with who, when, the date it was done and the date it
+     replaced; Undo puts the old due date back if nothing has moved it since. */
+  WS.COMP_NEXT = { nextPmi: { months: 0, why: 'the PMI interval' }, annualTest: { months: 12, why: '12 months' }, tacho: { months: 24, why: '2 years' }, loler: { months: 6, why: '6 months' }, brakeTest: { months: 12, why: '12 months' } };
+  WS.compNextDue = function (v, key, doneOn) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(doneOn || '')) return '';
+    if (key === 'nextPmi') return WS.isoAdd(doneOn, (+v.pmiWeeks || 6) * 7);
+    var r = WS.COMP_NEXT[key]; if (!r) return '';
+    var d = WS.parse(doneOn), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + r.months);
+    var last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); d.setDate(Math.min(day, last));
+    return WS.iso(d);
+  };
+  function compWho() { var u = WS.me && WS.me(); return (u && (((u.first || '') + ' ' + (u.last || '')).trim() || u.name)) || 'Office'; }
+  O.compDone = function (vid, key) {
+    var v = WS.vehicle(vid);
+    var it = v && WS.dueItemsAll(183).filter(function (i) { return i.vehicle === v && i.key === key; })[0];
+    if (!it) return;
+    var T = WS.day(0), d0 = it.date <= T ? it.date : T, rule = key === 'nextPmi' ? (+v.pmiWeeks || 6) + ' weeks (this vehicle\'s PMI interval)' : (WS.COMP_NEXT[key] || {}).why || '';
+    O.modal('Done: ' + v.reg + ' ' + it.kind,
+      '<div class="hint" style="margin-bottom:10px;font-size:15px">' + esc(it.kind) + ' was due ' + esc(WS.dateUK(it.date)) + '. Say when it was done and the next one moves on, here and on the customer\'s portal.</div>' +
+      '<label class="f"><span class="lb">Done on</span><input class="in" type="date" id="cdOn" max="' + T + '" value="' + d0 + '" style="max-width:220px;font-size:16px;font-weight:700"></label>' +
+      '<label class="f"><span class="lb">Next ' + esc(it.kind) + ' due</span><input class="in" type="date" id="cdNext" value="' + esc(WS.compNextDue(v, key, d0)) + '" style="max-width:220px;font-size:16px;font-weight:700"></label>' +
+      '<div class="muted sm" id="cdRule">Worked out as ' + esc(rule) + ' after the day it was done. Change it if it is different.</div>' +
+      '<div class="flagbox" id="cdWarn" style="display:none;margin-top:8px;font-weight:700"></div>' +
+      '<label class="f" style="margin-top:8px"><span class="lb">Note (optional)</span><input class="in" id="cdNote" maxlength="120" placeholder="Like: done on Truckfile, sheet on file"></label>',
+      'Mark as done', function () {
+        var on = $('cdOn').value, nx = $('cdNext').value, note = $('cdNote').value.trim();
+        if (!/^\d{4}-\d\d-\d\d$/.test(on) || on > T) { WS.toast('Put in the day it was done (today or before).', 'bad'); return; }
+        if (!/^\d{4}-\d\d-\d\d$/.test(nx) || nx <= on) { WS.toast('Put in the next due date, after the day it was done.', 'bad'); return; }
+        var was = v[key];
+        if (was !== it.date) { WS.toast(v.reg + ' ' + it.kind + ' has just been changed on another device. Nothing was changed.', 'bad'); O.closeModal(); O.render(); return; }
+        v[key] = nx;
+        if (key === 'nextPmi') { v.lastPmi = on; v.pmiMoves = {}; }
+        if (v.compSkip && v.compSkip[key]) delete v.compSkip[key];
+        v.compDone = (v.compDone || []).concat([{ key: key, kind: it.kind, was: was, doneOn: on, next: nx, note: note, by: compWho(), at: WS.nowStamp() }]).slice(-50);
+        WS.audit(v, compWho(), it.kind + ' due ' + WS.dateUK(was) + ' marked done on ' + WS.dateUK(on) + ', next due ' + WS.dateUK(nx) + (note ? ' (' + note + ')' : ''));
+        WS.save(); O.closeModal(); O.render();
+        WS.toast(v.reg + ' ' + it.kind + ' done. Next due ' + WS.dateShort(nx) + '.', 'ok');
+      });
+    /* a next due already past still counts as overdue: said in the box, so the latest date it was done goes in */
+    var warn = function () { var n = $('cdNext') && $('cdNext').value, w = $('cdWarn'); if (!w) return; var past = /^\d{4}-\d\d-\d\d$/.test(n) && n < T;
+      w.style.display = past ? '' : 'none'; w.textContent = past ? 'That next due date (' + WS.dateUK(n) + ') has already passed, so it will still show as overdue. If it has been done since, put the latest date it was done.' : ''; };
+    var on = $('cdOn'); if (on) on.onchange = function () { var n = WS.compNextDue(v, key, this.value); if (n) $('cdNext').value = n; warn(); };
+    if ($('cdNext')) $('cdNext').onchange = warn;
+    warn();
+  };
+  /* undo the newest Done on that vehicle and item, while its due date is still the one Done set */
+  O.compUndoDone = function (vid, idx) {
+    var v = WS.vehicle(vid), e = v && (v.compDone || [])[+idx];
+    if (!e) return;
+    if (v[e.key] !== e.next) { WS.toast(v.reg + ' ' + e.kind + ' due date has moved on since (now ' + (v[e.key] ? WS.dateShort(v[e.key]) : 'none') + '), so it is left as it is.', 'bad'); return; }
+    v[e.key] = e.was;
+    v.compDone = v.compDone.filter(function (x, k) { return k !== +idx; });
+    WS.audit(v, compWho(), e.kind + ' Done undone: due ' + WS.dateShort(e.was) + ' again');
+    WS.save(); O.render();
+    WS.toast(v.reg + ' ' + e.kind + ' back to due ' + WS.dateShort(e.was) + '.', 'ok');
   };
 
   O.compSkip = function (vid, key) {
@@ -580,10 +660,12 @@
   W.compliance = function () {
     var ca = $('cAll');
     if (ca) ca.onclick = function () { O.compFilter = ''; O.render(); };
-    ['cHidden', 'cVor'].forEach(function (id) {
+    ['cHidden', 'cVor', 'cDone'].forEach(function (id) {
       var el = $(id);
-      if (el) el.ontoggle = function () { O.compOpen = el.open ? (id === 'cHidden' ? 'hidden' : 'vor') : ''; };
+      if (el) el.ontoggle = function () { O.compOpen = el.open ? ({ cHidden: 'hidden', cVor: 'vor', cDone: 'done' })[id] : ''; };
     });
+    document.querySelectorAll('[data-cdone]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); O.compDone(b.dataset.cdone, b.dataset.key); }; });
+    document.querySelectorAll('[data-cdundo]').forEach(function (b) { b.onclick = function () { O.compUndoDone(b.dataset.cdundo, b.dataset.idx); }; });
     document.querySelectorAll('[data-cskip]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); O.compSkip(b.dataset.cskip, b.dataset.key); }; });
     document.querySelectorAll('[data-cundo]').forEach(function (b) {
       b.onclick = function () {
