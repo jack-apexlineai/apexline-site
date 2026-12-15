@@ -2181,6 +2181,21 @@
   }
   /* tyre size and DOT date per tyre, when the sheet has them switched on (Settings, the sheet, Tyre size and date boxes) */
   function tiVal(a, k, s, n) { return a[k] && Array.isArray(a[k][s]) && a[k][s][n] != null ? a[k][s][n] : ''; }
+  function tdSlots(a) { var n = a.t === 'twin' ? 2 : 1, out = []; ['ns', 'os'].forEach(function (s) { for (var k = 0; k < n; k++) out.push([s, k]); }); return out; }
+  function tdAxleNa(a) { return tdSlots(a).every(function (x) { return tiVal(a, 'tdate', x[0], x[1]) === 'N/A'; }); }
+  function tdAllNa(i) { var live = (i.axles || []).filter(function (a) { return !a.na; }); return live.length > 0 && live.every(tdAxleNa); }
+  /* N/A on every date box of an axle that has no date in it yet (on = false: those N/A back to blank). A date typed is kept. */
+  function tdSetNa(a, on) {
+    var n = 0;
+    tdSlots(a).forEach(function (x) {
+      var v = tiVal(a, 'tdate', x[0], x[1]);
+      if (on ? v !== '' : v !== 'N/A') return;
+      a.tdate = a.tdate || {}; a.tdate[x[0]] = Array.isArray(a.tdate[x[0]]) ? a.tdate[x[0]] : [];
+      while (a.tdate[x[0]].length <= x[1]) a.tdate[x[0]].push('');
+      a.tdate[x[0]][x[1]] = on ? 'N/A' : ''; n++;
+    });
+    return n;
+  }
   function tyreAgeTxt(raw, at) { var t = WS.tyreDate(raw, at); return !t ? '' : t.age < 1 ? 'under a year old' : t.age + (t.age === 1 ? ' year' : ' years') + ' old'; }
   /* 11 Dec (a technician asked): the tyre date on the drive axle tyres, so the DOT date row shows on every full sheet, every
      axle; the size row still only when the sheet has Tyre size and date boxes on (Settings) or a size typed */
@@ -2192,7 +2207,7 @@
       var d = dis || (i.axles[ai].na ? ' disabled' : ''), val = tiVal(i.axles[ai], kind, s, n), t = kind === 'tdate' ? WS.tyreDate(val, at) : '';
       return kind === 'tsize'
         ? '<input class="in ax-in" style="min-width:110px" maxlength="24" data-tsz="' + ai + '" data-side="' + s + '" data-k="' + n + '" value="' + esc(val) + '" placeholder="315/80R22.5" aria-label="Axle ' + (ai + 1) + ' ' + s.toUpperCase() + ' tyre size"' + d + '>'
-        : '<input class="in ax-in ' + (t && t.bad ? 'bad' : t && t.warn ? 'warn' : '') + '" inputmode="numeric" maxlength="4" data-tdt="' + ai + '" data-side="' + s + '" data-k="' + n + '" value="' + esc(val) + '" placeholder="WWYY" aria-label="Axle ' + (ai + 1) + ' ' + s.toUpperCase() + ' tyre date code"' + d + '>';
+        : '<input class="in ax-in ' + (val === 'N/A' ? 'tdna' : t && t.bad ? 'bad' : t && t.warn ? 'warn' : '') + '" inputmode="numeric" maxlength="4" data-tdt="' + ai + '" data-side="' + s + '" data-k="' + n + '" value="' + esc(val) + '" placeholder="WWYY" aria-label="Axle ' + (ai + 1) + ' ' + s.toUpperCase() + ' tyre date code"' + d + '>';
     }
     function side(a, ai, s, kind) {
       if (a.t !== 'twin') return box(ai, s, 0, kind);
@@ -2200,8 +2215,14 @@
     }
     return (withSize ? '<h3 style="margin:14px 0 6px">Tyre size</h3><div class="ax-grid" id="axSize"><div class="ax-h"><span></span><span>Nearside</span><span>Offside</span></div>' +
       i.axles.map(function (a, ai) { return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b></div><div class="ax-s">' + side(a, ai, 'ns', 'tsize') + '</div><div class="ax-s">' + side(a, ai, 'os', 'tsize') + '</div></div>'; }).join('') + '</div>' : '') +
-      '<h3 style="margin:14px 0 6px">Tyre date (DOT code)</h3><div class="ax-grid" id="axDate"><div class="ax-h"><span></span><span>Nearside</span><span>Offside</span></div>' +
-      i.axles.map(function (a, ai) { return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b></div><div class="ax-s">' + side(a, ai, 'ns', 'tdate') + '</div><div class="ax-s">' + side(a, ai, 'os', 'tdate') + '</div></div>'; }).join('') + '</div>' +
+      /* 15 Dec (the workshop asked for an N/A button on the tyre dates): N/A for a tyre with no
+         date to read (worn off, a retread, a spare). Each axle has its own N/A, and one for every tyre; N/A typed in a box works
+         too. Saved as N/A, shown as N/A on the report and the portal, never stops a sign off (dates never did). */
+      '<div class="inline" style="margin:14px 0 6px;gap:10px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">Tyre date (DOT code)</h3>' +
+        (dis ? '' : '<button type="button" class="btn alt" id="tdAllNa" style="font-size:16px;font-weight:800;min-height:46px">' + (tdAllNa(i) ? 'Put the dates back (clear N/A)' : 'All tyre dates N/A') + '</button>') + '</div>' +
+      '<style>.ax-in.tdna{color:#5f6b7a;font-weight:800;background:#eef1f5}.td-na{display:block;margin-top:6px;min-height:40px;min-width:64px;font-size:15px;font-weight:800}</style>' +
+      '<div class="ax-grid" id="axDate"><div class="ax-h"><span></span><span>Nearside</span><span>Offside</span></div>' +
+      i.axles.map(function (a, ai) { return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b>' + (dis || a.na ? '' : '<button type="button" class="btn alt sm td-na" data-tdna="' + ai + '" aria-label="Axle ' + (ai + 1) + ' tyre dates N/A">' + (tdAxleNa(a) ? 'Clear N/A' : 'N/A') + '</button>') + '</div><div class="ax-s">' + side(a, ai, 'ns', 'tdate') + '</div><div class="ax-s">' + side(a, ai, 'os', 'tdate') + '</div></div>'; }).join('') + '</div>' +
       '<div class="hint" style="margin-top:6px">The 4 figures at the end of the DOT code on the sidewall: week then year (2419 is week 24 of 2019). 10 years or older is red, 6 or older amber.</div>';
   }
   function axleRows(i, locked) {
@@ -2311,16 +2332,32 @@
         el.onchange = function () {
           var kind = el.dataset.tsz != null ? 'tsize' : 'tdate', ai = +(el.dataset.tsz != null ? el.dataset.tsz : el.dataset.tdt), a = i.axles[ai], s = el.dataset.side, k = +el.dataset.k, was = tiVal(a, kind, s, k);
           var v = kind === 'tsize' ? String(el.value).trim().toUpperCase().slice(0, 24) : String(el.value).replace(/\s/g, '');
-          if (kind === 'tdate' && v !== '' && !WS.tyreDate(v, i.header && i.header.date)) { WS.toast('The tyre date is the 4 figures from the DOT code, week then year, like 2419.', 'bad'); el.value = was; return; }
+          if (kind === 'tdate' && /^n\/?a$/i.test(v)) v = 'N/A';
+          if (kind === 'tdate' && v !== '' && v !== 'N/A' && !WS.tyreDate(v, i.header && i.header.date)) { WS.toast('The tyre date is the 4 figures from the DOT code, week then year, like 2419.', 'bad'); el.value = was; return; }
           if (v === was) { el.value = v; return; }
+          var naWas = kind === 'tdate' ? [tdAxleNa(a), tdAllNa(i)].join() : '';
           a[kind] = a[kind] || {}; a[kind][s] = Array.isArray(a[kind][s]) ? a[kind][s] : [];
           while (a[kind][s].length <= k) a[kind][s].push('');
           a[kind][s][k] = v; el.value = v;
-          if (kind === 'tdate') { var t = WS.tyreDate(v, i.header && i.header.date); el.className = 'in ax-in ' + (t && t.bad ? 'bad' : t && t.warn ? 'warn' : ''); }
+          if (kind === 'tdate') { var t = WS.tyreDate(v, i.header && i.header.date); el.className = 'in ax-in ' + (v === 'N/A' ? 'tdna' : t && t.bad ? 'bad' : t && t.warn ? 'warn' : ''); }
           var pos = ' ' + s.toUpperCase() + (a.t === 'twin' ? (s === 'ns' ? (k ? ' inner' : ' outer') : (k ? ' outer' : ' inner')) : '');
-          save('Axle ' + (ai + 1) + pos + (kind === 'tsize' ? ' tyre size ' : ' tyre date ') + (v === '' ? 'cleared' : v + (kind === 'tdate' ? ' (' + tyreAgeTxt(v, i.header && i.header.date) + ')' : '')));
+          save('Axle ' + (ai + 1) + pos + (kind === 'tsize' ? ' tyre size ' : ' tyre date ') + (v === '' ? 'cleared' : v + (kind === 'tdate' && v !== 'N/A' ? ' (' + tyreAgeTxt(v, i.header && i.header.date) + ')' : '')));
+          if (kind === 'tdate' && [tdAxleNa(a), tdAllNa(i)].join() !== naWas) redraw();   // only when an N/A button's words change (a redraw while typing loses the next tap)
         };
       });
+      box.querySelectorAll('[data-tdna]').forEach(function (el) {
+        el.onclick = function () {
+          var ai = +el.dataset.tdna, a = i.axles[ai], on = !tdAxleNa(a), n = tdSetNa(a, on);
+          if (!n) { WS.toast(on ? 'Every tyre date box on axle ' + (ai + 1) + ' is filled in already.' : 'Nothing to clear.', ''); return; }
+          save('Axle ' + (ai + 1) + ' tyre dates ' + (on ? 'N/A' : 'N/A cleared')); redraw();
+        };
+      });
+      if ($('tdAllNa')) $('tdAllNa').onclick = function () {
+        var on = !tdAllNa(i), n = 0;
+        i.axles.forEach(function (a) { if (!a.na) n += tdSetNa(a, on); });
+        if (!n) { WS.toast(on ? 'Every tyre date box is filled in already.' : 'Nothing to clear.', ''); return; }
+        save(on ? 'Tyre dates N/A on ' + n + ' tyre' + (n === 1 ? '' : 's') : 'Tyre dates N/A cleared'); redraw();
+      };
       box.querySelectorAll('[data-axt]').forEach(function (el) {
         el.onchange = function () {
           var ai = +el.dataset.axt, old = i.axles[ai], n = WS.axleBlank(el.value);
