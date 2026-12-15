@@ -217,7 +217,7 @@
     var stm0 = A.statement; if (stm0) A.statement = function () { if (me() === 'tyler') return; return stm0.apply(this, arguments); };
     /* Tyler, a second sweep: no £ figure anywhere except the price and partner cost on an order or a quote (Jack, 7 Dec, said 4 times).
        Allowed: the New order and New quote form, a job's or quote's price box, the order-placed screen, his inbox (Holly's quote, the partner's sofas). */
-    var OKP = '.modal.qo, .money, .donecard, .xm-done, [data-price-ok], textarea, input, select, script, style, #xsign';
+    var OKP = '.modal.qo, .money, .donecard, .xm-done, [data-price-ok], textarea, input, select, script, style, #xsign, .nd-did';   /* .nd-did: what a booking did, in words, never a figure (Jack 15 Dec: 'Added to Ledsham's account, on the 31 Dec statement') */
     var POUND = /[~-]?£\s?\d[\d,.]*k?(\s*\+\s*VAT)?/;
     var MW2 = /\b(owed|owes|owing|overdue|unpaid|paid|paying late|late pay\w*|pays on|revenue|takings|turnover|credit|statements?|invoices? due|margins?|profit|cash|money in|worth)\b/i;
     function okPlace(el) { if (!el || !el.closest) return true; if (el.closest(OKP)) return true; return ui.view === 'inbox' && !!el.closest('#view'); }

@@ -222,7 +222,7 @@
       var tab = 'report', ptab = /^(report|team|money)$/.test(P().ptab) ? P().ptab : 'report', waiting = its.filter(function (x) { return !P().done[x.id]; }).length + (rv ? 1 : 0);
       var el = document.createElement('div'); el.id = 'apPhone'; el.className = 'cv-phone ap-phone'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Ben\'s phone, in Thailand');
       el.innerHTML = '<button class="cv-px" data-act="apPhoneClose" aria-label="Close Ben\'s phone">' + ic('x') + '</button><div class="cv-ph ap-ph"><div class="cv-notch"></div>' +
-        '<div class="ap-sb"><span>Hua Hin ' + hm(th) + '</span><span>Liverpool ' + hm(now) + '</span></div>' +
+        '<div class="ap-sb"><span>Krabi ' + hm(th) + '</span><span>UK ' + hm(now) + '</span></div>' +
         '<div class="ap-app' + (tab === 'report' ? ' rp' : '') + '" id="apApp">' + (tab === 'report' ? '' : '<div class="ap-ah"><img src="brand/eco-logo.svg" alt="Eco-Cycle"><span class="ap-badge">' + ic('sparkles') + 'Autopilot</span></div>') +
         /* reporting and viewing only: the weekly report, the team, the numbers, and Ask. Nothing to approve or book (Jack's walkthrough 7 Dec, B15) */
         '<div class="ap-tabs" role="tablist">' + [['report', 'Weekly report'], ['team', 'Team'], ['money', 'Numbers']].map(function (x) { return '<button role="tab" class="ap-tab' + (ptab === x[0] ? ' on' : '') + '" aria-selected="' + (ptab === x[0]) + '" data-act="apTab" data-v="' + x[0] + '">' + x[1] + (x[0] === 'auto' && waiting ? ' <i>' + waiting + '</i>' : '') + '</button>'; }).join('') + '</div>' +

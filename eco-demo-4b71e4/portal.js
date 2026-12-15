@@ -132,7 +132,7 @@
       '<div class="cp-two">' +
       '<div><div class="cp-sec" style="margin-bottom:10px">' + ic('shield-check') + 'Compliance</div><div class="cp-card"><div class="cp-kv">' +
       '<div><small>Notes on file</small><b>' + wtns.length + '</b></div><div><small>Notes still to come</small><b>' + toCome.length + '</b></div>' +
-      '<div><small>Waste moved</small><b>' + r.t + ' t</b></div><div><small>Kept out of landfill</small><b>' + (r.n ? r.pct + '%' : 'n/a') + '</b></div></div>' +
+      '<div><small>Waste moved</small><b>' + r.t + ' t</b></div><div><small>Diverted from landfill</small><b>' + (r.n ? r.pct + '%' : 'n/a') + '</b></div></div>' +
       '<div class="cp-foot">Worked out from the waste transfer notes on file. <a class="link" data-act="go" data-v="green">See your recycling</a></div></div></div>' +
       '<div><div class="cp-sec" style="margin-bottom:10px">' + ic('list') + 'Latest orders<span class="sp"></span><a class="link" data-act="go" data-v="orders">All orders</a></div><div class="cp-card">' + (recent.map(orderRow).join('') || '<div class="cp-none">No orders yet.</div>') + '</div></div>' +
       '</div>';
@@ -266,11 +266,11 @@
     var wtnPct = r.notesAll ? Math.round(r.notes / r.notesAll * 100) : 0, ns = r.sites.length;
     var none = '<div class="cp-none">No loads in this period. Try a longer one.</div>';
     return '<div class="grid g4 kpis cp-gk">' +
-      '<div class="card kpi hero"><small>' + ic('leaf') + 'Kept out of landfill</small><b id="gPct">' + (r.n ? r.pct + '%' : 'n/a') + '</b><span class="d">' + (r.n ? r.d + ' of ' + r.t + ' tonnes' : 'No loads in this period') + '</span></div>' +
+      '<div class="card kpi hero"><small>' + ic('leaf') + 'Diverted from landfill</small><b id="gPct">' + (r.n ? r.pct + '%' : 'n/a') + '</b><span class="d">' + (r.n ? r.d + ' of ' + r.t + ' tonnes' : 'No loads in this period') + '</span></div>' +
       '<div class="card kpi"><small>' + ic('truck') + 'Waste moved</small><b id="gT">' + r.t + ' t</b><span class="d">' + (r.n ? r.n + (r.n === 1 ? ' load' : ' loads') + ' across ' + ns + (ns === 1 ? ' site' : ' sites') : 'No loads in this period') + '</span></div>' +
       '<div class="card kpi"><small>' + ic('certificate') + 'Transfer notes on file</small><b>' + (r.notesAll ? wtnPct + '%' : 'n/a') + '</b><span class="d">' + (r.notesAll ? r.notes + ' of ' + r.notesAll + (r.notes < r.notesAll ? ', the rest are on their way' : ' loads, every one covered') : 'No loads in this period') + '</span></div>' +
       '<div class="card kpi"><small>' + ic('sparkles') + 'Carbon, estimated</small><b>' + (r.co2 >= 1000 ? r1(r.co2 / 1000) + ' t' : r.co2 + ' kg') + '</b><span class="d">CO2e from disposal, UK 2026 factors</span></div></div>' +
-      '<div class="card cp-gk" id="gWhere"><div class="hd"><h2>' + ic('leaf') + 'Where your waste went</h2><span class="muted cp-gsub">' + r.n + (r.n === 1 ? ' load' : ' loads') + ', ' + r.t + ' tonnes</span></div>' +
+      '<div class="card cp-gk" id="gWhere"><div class="hd"><h2>' + ic('leaf') + 'Where it went: rubble, timber, plastic, glass</h2><span class="muted cp-gsub">' + r.n + (r.n === 1 ? ' load' : ' loads') + ', ' + r.t + ' tonnes</span></div>' +
       (r.mats.length ? '<div class="cp-mats"><div class="cp-mat cp-mat-hd" aria-hidden="true"><span>Material</span><span>Where it went</span><span>What happened</span><span class="r">Tonnes</span></div>' + r.mats.map(function (x) {
         var verb = x.soil ? 'recovered' : 'recycled', pc = Math.round(x.rec * 100);
         return '<div class="cp-mat"><span class="m"><b>' + h(x.mat) + '</b><small>' + (x.ewc ? 'EWC ' + h(x.ewc) + ' · ' : '') + x.n + (x.n === 1 ? ' load' : ' loads') + '</small></span>' +
@@ -278,17 +278,17 @@
           '<span class="f"><small>What happened</small><b>' + (x.soil ? 'Screened, ' : 'Sorted, ') + pc + '% ' + verb + '</b><small>' + x.dr + ' t ' + verb + ', ' + x.lr + ' t to landfill</small></span>' +
           '<span class="t"><b>' + x.tr + ' t</b></span></div>';
       }).join('') +
-        '<div class="cp-mat cp-mat-tot"><span class="m"><b>Total</b><small>' + r.n + (r.n === 1 ? ' load' : ' loads') + '</small></span><span class="w"></span><span class="f"><small>What happened</small><b>' + r.pct + '% kept out of landfill</b><small>' + r.d + ' t recycled or recovered, ' + r.l + ' t to landfill</small></span><span class="t"><b>' + r.t + ' t</b></span></div></div>' : none) + '</div>' +
+        '<div class="cp-mat cp-mat-tot"><span class="m"><b>Total</b><small>' + r.n + (r.n === 1 ? ' load' : ' loads') + '</small></span><span class="w"></span><span class="f"><small>What happened</small><b>' + r.pct + '% diverted from landfill</b><small>' + r.d + ' t recycled or recovered, ' + r.l + ' t to landfill</small></span><span class="t"><b>' + r.t + ' t</b></span></div></div>' : none) + '</div>' +
       gSplit(r) +
       '<div class="grid g2 cp-gk" style="align-items:start">' +
-      '<div class="card"><div class="hd"><h2>' + ic('trending-up') + (r.bk.unit === 'week' ? 'Week by week' : 'Month by month') + '</h2><span class="muted cp-gsub">tonnes moved, and % kept out of landfill</span></div><div class="bd"><div class="cp-chartx" id="gChart"><div class="pchart' + (many ? ' many' : '') + '" style="grid-template-columns:repeat(' + bk.length + ',minmax(' + (many ? 34 : 0) + 'px,1fr))">' +
+      '<div class="card"><div class="hd"><h2>' + ic('trending-up') + (r.bk.unit === 'week' ? 'Week by week' : 'Month by month') + '</h2><span class="muted cp-gsub">tonnes moved, and % diverted from landfill</span></div><div class="bd"><div class="cp-chartx" id="gChart"><div class="pchart' + (many ? ' many' : '') + '" style="grid-template-columns:repeat(' + bk.length + ',minmax(' + (many ? 34 : 0) + 'px,1fr))">' +
       bk.map(function (x) { return '<div class="pcol' + (x.now ? ' now' : '') + '"><span class="pv">' + (x.p == null ? '&nbsp;' : x.p + '%') + '</span><span class="pbar"><i style="height:' + (x.tr ? Math.max(6, Math.round(x.tr / mx * 100)) : 0) + '%"></i></span><b>' + (x.tr ? x.tr + ' t' : 'None') + '</b><small>' + h(x.l) + '</small></div>'; }).join('') +
       '</div></div></div></div>' +
       '<div class="card"><div class="hd"><h2>' + ic('stack') + 'By waste stream</h2></div><div class="bd">' +
       (Object.keys(r.streams).map(function (k) { var v = r.streams[k]; return '<div class="hbar" style="grid-template-columns:170px minmax(0,1fr) 60px"><span>' + h(k) + '</span><span class="tr"><i style="width:' + Math.round(v / (r.t || 1) * 100) + '%"></i></span><span class="v">' + v + ' t</span></div>'; }).join('') || none) +
       '<div class="note" style="margin-top:12px">' + ic('certificate') + '<span>Use the diversion figure for BREEAM and your own carbon reporting. Every number comes off the transfer notes and weighbridge tickets.</span></div></div></div></div>' +
       loadsCard(r) +
-      '<div class="card cp-gk"><div class="hd"><h2>' + ic('map-pin') + 'Every site</h2></div><div class="tw"><table class="t"><thead><tr><th>Site</th><th class="r">Tonnes</th><th class="r">Loads</th><th class="r">Out of landfill</th></tr></thead><tbody>' +
+      '<div class="card cp-gk"><div class="hd"><h2>' + ic('map-pin') + 'Every site</h2></div><div class="tw"><table class="t"><thead><tr><th>Site</th><th class="r">Tonnes</th><th class="r">Loads</th><th class="r">Diverted</th></tr></thead><tbody>' +
       (r.sites.map(function (x) { return '<tr><td><b>' + h(x.n) + '</b></td><td class="r num">' + x.tr + '</td><td class="r num">' + x.loads + '</td><td class="r"><span class="tag ' + (x.p >= 90 ? 'ok' : 'amber') + '">' + x.p + '%</span></td></tr>'; }).join('') +
         (r.sites.length > 1 ? '<tr class="cp-trtot"><td><b>Total</b></td><td class="r num"><b>' + r.t + '</b></td><td class="r num"><b>' + r.n + '</b></td><td class="r"><span class="tag ' + (r.pct >= 90 ? 'ok' : 'amber') + '">' + r.pct + '%</span></td></tr>' : '') || '<tr><td colspan="4">No loads in this period.</td></tr>') +
       '</tbody></table></div></div>' +
@@ -296,7 +296,7 @@
   }
   function vGreen() {
     var c = CS.cust(cid);
-    return '<div class="cp-hero"><div class="bd"><h1>Waste and carbon</h1><p>' + h(c.name) + '. Every load we have moved for you, where it went, how much was kept out of landfill and the carbon, from the notes on file.</p></div><button class="btn pri" data-act="greenCsv">' + ic('download') + 'Download your report</button></div>' +
+    return '<div class="cp-hero"><div class="bd"><h1>Waste and carbon</h1><p>' + h(c.name) + '. Every load we have moved for you, where it went, how much was diverted from landfill and the carbon, from the notes on file.</p></div><button class="btn pri" data-act="greenCsv">' + ic('download') + 'Download your report</button></div>' +
       gPicker() + (c.sites.length > 1 ? '<div class="cp-seg cp-sites" role="group" aria-label="Site" style="margin:-4px 0 14px">' + ['all'].concat(c.sites.map(function (s) { return s.name; })).map(function (n) { return '<button type="button" data-act="gSite" data-v="' + h(n) + '" class="' + (gS === n ? 'on' : '') + '">' + (n === 'all' ? 'All sites' : h(n)) + '</button>'; }).join('') + '</div>' : '') + '<div class="cp-gbody" id="gBody">' + gBody() + '</div>';
   }
   /* every load in the period, each with its weighbridge ticket and its transfer note, to open or download */
@@ -306,9 +306,9 @@
   function loadsCard(r) {
     var L = r.loads.slice().sort(function (a, b) { return b.day - a.day || (a.id < b.id ? 1 : -1); }), n = L.length, show = L.slice(0, gShow);
     L.forEach(function (l) { if (l.src && !CS.job(l.id) && !PASTJ[l.id]) LOADJ[l.id] = l.src; });
-    return '<div class="card cp-gk cp-loads" id="gLoads"><div class="hd"><h2>' + ic('truck') + 'Every load, with its ticket and transfer note</h2><span class="sp"></span>' +
+    return '<div class="card cp-gk cp-loads" id="gLoads"><div class="hd"><h2>' + ic('truck') + 'Delivery tickets and waste transfer notes, to download</h2><span class="sp"></span>' +
       (n ? '<button class="btn" data-act="greenCsv">' + ic('download') + 'Spreadsheet</button><button class="btn pri" data-act="greenPdf">' + ic('download') + 'Every ticket and note, PDF</button>' : '') + '</div>' +
-      (n ? '<div class="tw"><table class="t"><thead><tr><th>Date</th><th>Order</th><th class="hide-sm">Site</th><th>What</th><th class="r">Weight</th><th class="r">Out of landfill</th><th>Documents</th></tr></thead><tbody>' +
+      (n ? '<div class="tw"><table class="t"><thead><tr><th>Date</th><th>Order</th><th class="hide-sm">Site</th><th>What</th><th class="r">Weight</th><th class="r">Diverted</th><th>Documents</th></tr></thead><tbody>' +
         show.map(function (l) {
           return '<tr><td>' + dNum(l.day) + '</td><td><b>' + h(l.id) + '</b></td><td class="hide-sm">' + h(l.site) + '</td><td>' + h(l.desc) + '<small class="cp-lm">' + h(l.mat) + '</small></td><td class="r num"><b>' + r1(l.t) + ' t</b></td><td class="r"><span class="tag ' + (l.rec >= 0.9 ? 'ok' : 'amber') + '">' + Math.round(l.rec * 100) + '%</span></td>' +
             '<td class="cp-ld"><button class="btn sm" data-act="ticket" data-id="' + h(l.id) + '">' + ic('receipt') + 'Ticket</button><button class="btn sm" data-act="wtn" data-id="' + h(l.id) + '">' + ic('certificate') + 'Transfer note</button></td></tr>';
@@ -668,7 +668,7 @@
     gAllLoads: function (el) { var more = el && el.dataset.v === 'more'; gShow = more ? gShow + 40 : 10; var b = $('#gBody'); if (b) b.innerHTML = gBody(); var c = $('#gLoads'); if (c && !more) c.scrollIntoView({ block: 'start' }); },
     greenPdf: function () {
       var rg = gRange(), r = gSum(gL(), rg), c = CS.cust(cid), L = r.loads.slice().sort(function (a, b) { return b.day - a.day; }), all = L.length; L = L.slice(0, PACK);
-      var out = '<div class="pp-cover">' + docHead('Tickets and transfer notes', h(c.name) + (gS === 'all' ? '' : ', ' + h(gS)) + ' · ' + h(gRangeTxt(rg))) + '<p>' + (all > L.length ? 'The latest ' + L.length + ' of ' + all + ' loads. ' : L.length + (L.length === 1 ? ' load. ' : ' loads. ') ) + 'In this period: ' + r.t + ' tonnes, ' + r.pct + '% kept out of landfill.</p></div>';
+      var out = '<div class="pp-cover">' + docHead('Tickets and transfer notes', h(c.name) + (gS === 'all' ? '' : ', ' + h(gS)) + ' · ' + h(gRangeTxt(rg))) + '<p>' + (all > L.length ? 'The latest ' + L.length + ' of ' + all + ' loads. ' : L.length + (L.length === 1 ? ' load. ' : ' loads. ') ) + 'In this period: ' + r.t + ' tonnes, ' + r.pct + '% diverted from landfill.</p></div>';
       L.forEach(function (l) { var j = l.src || loadJob(l.id); if (!j) return; out += '<div class="pp-doc">' + ticketsHtml(j) + '</div><div class="pp-doc">' + wtnHtml(j) + '</div>'; });
       var p = document.getElementById('cpPrint'); if (!p) { p = document.createElement('div'); p.id = 'cpPrint'; document.body.appendChild(p); }
       p.innerHTML = out; document.body.classList.add('cp-printing');

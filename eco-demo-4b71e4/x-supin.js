@@ -220,7 +220,7 @@
         '<div class="tw"><table class="t si-pt"><thead><tr><th>Postcode area</th><th>Skip</th><th class="r">Now</th><th class="r">New</th><th class="r">Change</th><th></th></tr></thead><tbody>' +
         P.rows.map(function (r, i) { var d = r.nw - r.old; return '<tr class="' + (r.ok === true ? 'si-ok' : r.ok === false ? 'si-no' : '') + '"><td><b>' + h(r.area) + '</b></td><td>' + r.size + ' yard</td><td class="r num">' + money(r.old) + '</td><td class="r num"><b>' + money(r.nw) + '</b></td><td class="r"><span class="si-d ' + (d > 0 ? 'up' : 'dn') + '">' + (d > 0 ? '+' : '') + money(d) + '</span></td><td class="r">' +
           (done || r.ok != null ? '<span class="tag ' + (r.ok === false ? '' : 'ok') + '">' + (r.ok === false ? 'Kept old price' : r.auto ? 'In by itself, ' + (Math.round(pctOf(r) * 10) / 10) + '%' : 'Accepted') + '</span>' : '<button class="btn sm" data-act="siPrRow" data-id="' + m.id + '" data-i="' + i + '" data-v="0">Keep old</button><button class="btn sm pri" data-act="siPrRow" data-id="' + m.id + '" data-i="' + i + '" data-v="1">' + ic('check') + 'Accept</button>') + '</td></tr>'; }).join('') +
-        '</tbody></table></div>' + (done ? '<div class="note nk-ok">' + ic('circle-check') + '<span><b>Prices updated' + (m.by ? ' by ' + h(m.by) : '') + (m.doneAt ? ', ' + h(m.doneAt) : '') + '.</b> Every new quote and order with ' + h(su.name) + ' uses them.</span></div>' + cheapest(m) : '');
+        '</tbody></table></div>' + (done ? '<div class="note nk-ok">' + ic('circle-check') + '<span><b>Prices updated' + (m.by ? ' by ' + h(m.by) : '') + (m.doneAt ? ', ' + h(m.doneAt) : '') + '.</b> Every new quote and order with ' + h(su.name) + ' uses them.</span></div>' + cheapest(m) + guBox() : '');
       layer(su.name + ', price list', body, '<button class="btn" data-act="close">Close</button><span class="sp"></span>' + (done ? '' : '<button class="btn pri si-big" data-act="siPrAll" data-id="' + m.id + '">' + ic('check') + (open === P.rows.length ? 'Accept all ' + open + ' changes' : 'Accept the other ' + open) + '</button>'), 'list');
     }
     /* the postcode prices after the change: who is cheapest now for the first price that moved */
@@ -230,6 +230,30 @@
       if (L.length < 2) return '';
       return '<div class="si-cheap"><b>' + ic('map-pin') + r.size + ' yard skips in ' + h(r.area) + ' now, cheapest first</b>' + L.map(function (x, i) { return '<span class="' + (x.sup.id === m.from ? 'me' : '') + '">' + (i === 0 ? '<em>Best price</em>' : '') + h(x.sup.name) + '<b>' + money(x.cost) + '</b></span>'; }).join('') + '<small>The quote screen picks from this list for every ' + h(r.area) + ' postcode.</small></div>';
     }
+    /* Ben, 8 Dec: "it would take everyone's prices that would service the GU1 postcode, and say these are your suppliers,
+       their prices, here's the one we'd like you to choose". Any postcode can be typed; GU has its own partners on file here. */
+    var GUP = [['Wey Valley Skips', 265, 96], ['Hogsback Waste', 249, 81], ['Merrow Skip Hire', 279, 98], ['Downsway Haulage', 295, 92]];
+    function guList(pc) {
+      var out = String(pc || '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim().split(' ')[0];
+      if (!out) return { out: '', L: [] };
+      if (/^GU\d/.test(out)) return { out: out, L: GUP.map(function (x) { return { name: x[0], cost: x[1], on: x[2] }; }) };
+      var L = CS.lookup(out + ' 1AA', { svc: 'skip', size: 8, qty: 1 }).filter(function (x) { return x.sup.rates && x.sup.rates.skip; }).map(function (x) { return { name: x.sup.name, cost: x.cost, on: x.sup.onTime }; });
+      return { out: out, L: L };
+    }
+    function guRes(pc) {
+      var g = guList(pc), L = g.L.slice().sort(function (a, b) { return a.cost - b.cost; });
+      if (!g.out) return '<p class="muted">Type a postcode.</p>';
+      if (!L.length) return '<p class="muted">No partner on file covers ' + h(g.out) + ' yet.</p>';
+      var good = L.filter(function (x) { return x.on >= 90; }), pick = good[0] || L[0], low = L[0];
+      var why = pick === low ? 'Cheapest for ' + h(g.out) + ', and ' + pick.on + '% on time.' : money(pick.cost - low.cost) + ' more than the cheapest, but ' + pick.on + '% on time against ' + low.on + '%.';
+      return '<div class="si-gul">' + L.map(function (x) { return '<div class="si-gur' + (x === pick ? ' pick' : '') + '"><b>' + h(x.name) + (x === pick ? ' <span class="tag ok">Our pick</span>' : '') + '</b><span>' + x.on + '% on time</span><b class="num">' + money(x.cost) + '</b></div>'; }).join('') + '</div>' +
+        '<p class="si-guw">' + ic('circle-check') + '<span><b>Our pick: ' + h(pick.name) + '.</b> ' + why + '</span></p>';
+    }
+    function guBox() {
+      return '<div class="si-gu" id="siGu"><div class="si-guh"><b>' + ic('map-pin') + 'Who covers GU1: your partners, their prices, our pick</b><label>Postcode <input id="siGuPc" value="GU1" autocomplete="off" aria-label="Postcode"></label></div>' +
+        '<small class="muted">8 yard skip, partner price + VAT, from the price lists on file.</small><div id="siGuR">' + guRes('GU1') + '</div></div>';
+    }
+    document.addEventListener('input', function (e) { if (e.target && e.target.id === 'siGuPc') { var r = document.getElementById('siGuR'); if (r) r.innerHTML = guRes(e.target.value); } });
     function applyPrices(m, by) {
       var su = CS.sup(m.from); su.zr = su.zr || {};
       m.pl.rows.forEach(function (r) { if (r.ok) setArea(su, r); });
@@ -247,7 +271,8 @@
     A.siPrAll = function (el) {
       var m = mail(el.dataset.id); if (!m) return; m.pl.rows.forEach(function (r) { if (r.ok == null) r.ok = true; });
       var n = applyPrices(m), su = CS.sup(m.from), r0 = m.pl.rows.filter(function (r) { return r.ok; })[0];
-      shut(); UI.render();
+      openPrice(m); UI.render();   /* stays open and ends on the postcode check */
+      setTimeout(function () { var g = document.getElementById('siGu'); if (g) g.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 250);
       toast('<b>' + h(su.name) + '\'s prices updated.</b> ' + n + ' new price' + (n === 1 ? '' : 's') + (r0 ? ', so ' + (r0.size === 8 ? 'an ' : 'a ') + r0.size + ' yard skip in ' + r0.area + ' now costs ' + money(r0.nw) : '') + '. Every quote and order uses them.', 'check');
     };
 

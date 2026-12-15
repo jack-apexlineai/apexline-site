@@ -95,6 +95,8 @@
       if (ro && Q.ro && Q.roKey === roKey(pick)) { ro = Object.assign({}, ro, Q.ro); ro.made = ro.sell - ro.cost; }
       return { pc: pc, ranked: ranked, pick: pick, sell: sell, cost: cost, margin: pick ? sell - cost : 0, ro: ro };
     }
+    /* Ben, 8 Dec: "just one screen": the order to the partner and the invoice to the customer, with the margin, in one line */
+    function po3(r) { return ic('file-text') + '<span>PO to partner <b>' + money(r.cost) + '</b>, invoice to customer <b>' + money(r.sell) + '</b>, gross profit <b>' + money(r.sell - r.cost) + '</b></span>'; }
     function roKey(pick) { return (pick ? pick.sup.id : '') + '|' + (Q.item ? Q.item.size + '|' + Q.item.qty : ''); }
     function roGp(r) { return 'Gross profit on this job: <b>' + money(r.margin) + '</b> on the flat rate, plus <b>' + money(r.ro.made) + '</b> made per tonne over ' + r.ro.allow + ' tonnes.'; }
 
@@ -373,7 +375,7 @@
       return '<div class="qo-sup"><small>Partner</small>' + r.ranked.slice(0, 3).map(function (x, i) {
           return '<button type="button" class="qo-p' + (x.sup.id === r.pick.sup.id ? ' on' : '') + '" data-act="qoSup" data-v="' + x.sup.id + '"><b>' + h(x.sup.name) + (i === 0 ? ' <span class="tag ok">Best pick</span>' : '') + '</b><small>' + x.sup.onTime + '% on time · ' + (x.sup.rating ? x.sup.rating + ' stars · ' : '') + 'cost ' + money(x.cost) + '</small></button>';
         }).join('') + '</div>' + (window.ECOOB && window.ECOOB.heldNote ? window.ECOOB.heldNote(r.ranked.held, true) : '') +
-        '<div class="qo-money"><div><small>' + (ro ? 'Flat rate' : 'Price') + (Q.quote ? ' as quoted' : '') + ', + VAT</small><label class="qo-in">£<input id="qoSell" inputmode="numeric" value="' + Math.round(r.sell) + '" aria-label="Customer price"></label></div><div><small>' + (ro ? 'Partner flat rate' : 'Partner') + ', + VAT</small><label class="qo-in">£<input id="qoCost" inputmode="numeric" value="' + Math.round(r.cost) + '" aria-label="Partner cost"></label></div><div class="m"><small>Margin</small><b id="qoMg">' + mgTxt(r) + '</b></div></div>' + each + roro +
+        '<div class="qo-money"><div><small>' + (ro ? 'Flat rate' : 'Price') + (Q.quote ? ' as quoted' : '') + ', + VAT</small><label class="qo-in">£<input id="qoSell" inputmode="numeric" value="' + Math.round(r.sell) + '" aria-label="Customer price"></label></div><div><small>' + (ro ? 'Partner flat rate' : 'Partner') + ', + VAT</small><label class="qo-in">£<input id="qoCost" inputmode="numeric" value="' + Math.round(r.cost) + '" aria-label="Partner cost"></label></div><div class="m"><small>Margin</small><b id="qoMg">' + mgTxt(r) + '</b></div></div>' + (ro ? '' : '<p class="qo-po3" id="qoPo3">' + po3(r) + '</p>') + each + roro +
         (it.matO && it.svc === 'grab' ? '<p class="qo-each">' + h(it.mat) + ' is priced at the soil and stones rate. Check it with ' + h(r.pick.sup.name) + ' before it goes.</p>' : '') +
         (it.prod === 'other' ? '<p class="qo-each">' + h(it.pname) + ' is priced at the Type 1 rate. Check it with ' + h(r.pick.sup.name) + ' before it goes.</p>' : '') +
         (cr && cr.hold ? '<div class="note" style="background:var(--bad-l)">' + ic('alert') + '<span><b>' + h(c.name) + ' are on hold.</b> ' + h(cr.why) + ' You can still place it, it is your call.</span></div>' : '') +
@@ -461,7 +463,7 @@
       B.addEventListener('input', function (e) {
         var el = e.target, id = el.id; if (!Q || id === 'qoQ') return; arm();
         if (id === 'qoName') { Q.name = el.value; paintND(); paintQuote(); }
-        else if (id === 'qoSell' || id === 'qoCost') { var pv = parseInt(String(el.value).replace(/[^\d]/g, ''), 10); if (pv >= 0) { if (id === 'qoSell') Q.qsell = pv; else Q.qcost = pv; var r2 = calc(), mg = $('#qoMg'), f2 = $('#qoF'), k2 = $('#qoBk'); if (mg && r2) mg.innerHTML = mgTxt(r2); var g2 = $('#qoRoGp'); if (g2 && r2 && r2.ro) g2.innerHTML = roGp(r2); if (f2) f2.innerHTML = footHtml(); if (k2) k2.innerHTML = booksHtml(); setTimeout(persist, 0); } }
+        else if (id === 'qoSell' || id === 'qoCost') { var pv = parseInt(String(el.value).replace(/[^\d]/g, ''), 10); if (pv >= 0) { if (id === 'qoSell') Q.qsell = pv; else Q.qcost = pv; var r2 = calc(), mg = $('#qoMg'), f2 = $('#qoF'), k2 = $('#qoBk'); if (mg && r2) mg.innerHTML = mgTxt(r2); var p3 = $('#qoPo3'); if (p3 && r2) p3.innerHTML = po3(r2); var g2 = $('#qoRoGp'); if (g2 && r2 && r2.ro) g2.innerHTML = roGp(r2); if (f2) f2.innerHTML = footHtml(); if (k2) k2.innerHTML = booksHtml(); setTimeout(persist, 0); } }
         else if (id === 'qoRoT' || id === 'qoRoS' || id === 'qoRoC') { var rv = parseInt(String(el.value).replace(/[^\d]/g, ''), 10); var r3 = calc(); if (rv >= 0 && r3 && r3.ro) { if (Q.roKey !== roKey(r3.pick)) Q.ro = {}; Q.ro = Q.ro || {}; Q.roKey = roKey(r3.pick); Q.ro[{ qoRoT: 'allow', qoRoS: 'sell', qoRoC: 'cost' }[id]] = rv; r3 = calc(); var g3 = $('#qoRoGp'); if (g3) g3.innerHTML = roGp(r3); var f3 = $('#qoF'); if (f3) f3.innerHTML = footHtml(); setTimeout(persist, 0); } }
         else if (id === 'qoPh') { Q.phone = el.value; paintQuote(); }
         else if (id === 'qoCn') { Q.cname = el.value; paintQuote(); }

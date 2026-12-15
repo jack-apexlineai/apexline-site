@@ -7,19 +7,19 @@
      then Nicola) so nobody is switched back and forth. Each step is labelled with the menu path on screen and one cue line.
      Step shape: [id, label, action, extra buttons, block, login tag, cue, number shown]. ] walks the run in this order. */
   var STEPS = [
-    ['open', 'Open: his asks A to G (no share)', 'home', null, 'Open', '', 'Read his asks back in his words. Still the list? Then share.', '1'],
-    ['neworder', 'New order (pink button): one screen', 'ecoQuick', null, 'Ben', 'BEN', 'You said one screen: order to the supplier, invoice to the customer, the margin.', '2'],
-    ['supin', 'Money > Supplier inbox: price list, then partner invoice', 'rnSupIn', null, 'Ben', 'BEN', 'You said one email address and it does it all. Price lists and invoices land here.', '3'],
-    ['partnerportal', 'Suppliers > Partner portal: Confirm', 'rnPartner', [['Calderway, transfer notes', 'rnPartnerDocs']], 'Ben', 'BEN', 'You said tickets in, matched to the PO. Partners send them here.', '4'],
+    ['open', 'Open: his asks A to G (no share)', 'home', [['Show what he asked for', 'xmAsks']], 'Open', '', 'Read his asks back in his words. Still the list? Then share.', '1'],
+    ['neworder', 'New order (pink button): one screen', 'xmOrder', null, 'Ben', 'BEN', 'You said "just one screen": PO to the supplier, invoice to the customer.', '2'],
+    ['supin', 'Money > Supplier inbox: price list, then partner invoice', 'rnSupIn', null, 'Ben', 'BEN', 'You said "email it to an email address and it just does it all".', '3'],
+    ['partnerportal', 'Suppliers > Partner portal: Confirm', 'rnPartner', [['Calderway, transfer notes', 'rnPartnerDocs']], 'Ben', 'BEN', 'You said "if it matches the PO, it just processes it". Tickets come in here.', '4'],
     ['partnerdocs', 'Calderway: transfer notes, one file', 'rnPartnerDocs', null, 'Ben', 'BEN', 'You said matched and processed. One file: split, matched to the PO, filed.', '4b'],
-    ['custportal', 'Customers > Customer portal', 'portal', null, 'Ben', 'BEN', 'You said weights, where it went, diversion, tickets to download, no manual upload.', '5'],
+    ['custportal', 'Customers > Customer portal: waste and carbon', 'xmPortal', null, 'Ben', 'BEN', 'You said "how much you diverted from landfill". Weights, tickets, WTNs to download.', '5'],
     ['benpack', 'Work > Hands-free: overnight report', 'rnBen', null, 'Ben', 'BEN', 'You said efficiency. This is built overnight while you slept.', '6'],
     ['rules', 'Work > Autopilot: what it may do', 'apSettings', null, 'Ben', 'BEN', 'You said automate it. You decide what it may do, per type of message.', '7'],
-    ['thailand', 'Ben\'s phone', 'apPhone', null, 'Ben', 'BEN', 'You said efficiency. Say you\'re on a beach in Thailand: this is your phone.', '8'],
+    ['thailand', 'Ben\'s phone', 'apPhone', null, 'Ben', 'BEN', 'You said efficiency. Krabi time next to UK time: this is your phone.', '8'],
     ['ordersmsg', 'Work > Hands-free: Orders by message', 'rnOrders', null, 'Tyler', 'TYLER', 'You said direct orders, no quote. Fully automatic, then Watch an order come in.', '9'],
-    ['tylerneeds', 'Work > Needs you today', 'ndTyler', null, 'Tyler', 'TYLER', 'You said efficiency. Today\'s list, most important first. Do it all now.', '10'],
+    ['tylerneeds', 'Work > Needs you today', 'ndTyler', null, 'Tyler', 'TYLER', 'You said 95% is on account. Last night\'s orders, matched and ready. Do it all now.', '10'],
     ['nicolaneeds', 'Work > Needs you today', 'ndNicola', null, 'Nicola', 'NICOLA', 'You said automate away from finance. Overdue first. Do it all now.', '11'],
-    ['purch', 'Money > Purchasing: Partner invoices', 'xmPurch', null, 'Nicola', 'NICOLA', 'You said push it to Xero. Each invoice checked against the job, then into Xero.', '12'],
+    ['purch', 'Money > Purchasing: Partner invoices', 'xmPurch', null, 'Nicola', 'NICOLA', 'You said "push the orders and invoices into Xero". Checked against the job, then in.', '12'],
     ['his', 'His questions (stop sharing)', 'home', null, 'Close', '', 'Stop sharing. If this ran tomorrow, what changes for you? Then silence.', '13'],
     ['start', 'The price (stop sharing)', 'home', null, 'Close', '', 'Say the number, then stop talking.', '14'],
     ['style', 'How each person writes', 'rnStyle', null, 'If he asks'],
@@ -40,7 +40,43 @@
   ];
   var RUNLEN = 15;   /* ] stops at the price; the rest are picked from the menu */
   /* steps with no guide action of their own: done here, the same way the guide actions do it */
+  function el(q) { return document.querySelector(q); }
+  function later(fn, ms) { setTimeout(fn, ms); }
   var LOCAL = {
+    /* step 1: Ben's own asks from 8 Dec, as a card on his login (off until turned on here) */
+    xmAsks: function () { if (window.ECOASKS) window.ECOASKS.toggle(); },
+    /* step 2, his own example: a direct order, no quote. Ledsham, an 8 yard skip, partner £200, customer £300, invoice sent now.
+       Typed in like a person, so it is the real New order screen doing the work. */
+    xmOrder: function () {
+      var G = window.ECOG && window.ECOG.RUN; if (!G || !G.ecoQuick) return;
+      G.ecoQuick();
+      var txt = 'led', i = 0;
+      function inp(id, v) { var x = el('#' + id); if (!x) return; x.value = v; x.dispatchEvent(new Event('input', { bubbles: true })); }
+      function click(act, has) { var L = document.querySelectorAll('#layer [data-act="' + act + '"]'); for (var k = 0; k < L.length; k++) if (!has || L[k].textContent.indexOf(has) >= 0) { L[k].click(); return true; } return false; }
+      function typeOne() {
+        var q = el('#qoQ'); if (!q) return;
+        if (i < txt.length) { q.value += txt.charAt(i++); q.dispatchEvent(new Event('input', { bubbles: true })); later(typeOne, 170); return; }
+        later(function () {
+          var q2 = el('#qoQ'); if (q2) q2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+          later(function () {
+            click('qoItem', '8 yard skip');
+            later(function () {
+              inp('qoCost', '200'); later(function () { inp('qoSell', '300'); later(function () { click('qoPay', 'Send invoice'); var p = el('#qoPo3'); if (p) p.scrollIntoView({ block: 'center' }); }, 300); }, 300);
+            }, 700);
+          }, 900);
+        }, 350);
+      }
+      later(typeOne, 450);
+    },
+    /* step 5: the customer portal, on the waste and carbon page (where it went, diverted from landfill, tickets and notes) */
+    xmPortal: function () {
+      send('portal'); var n = 0;
+      (function hop() {
+        var f = el('iframe[src*="portal.html"]');
+        try { var w = f && f.contentWindow; if (w && w.document.readyState === 'complete' && w.document.querySelector('.cp-hero, .cp-h, .cp-stat')) { w.location.hash = 'green'; return; } } catch (e) {}
+        if (++n < 25) later(hop, 300);
+      })();
+    },
     xmPurch: function () {
       var U = window.ECOUI; if (!U || !window.ECOSTAFF) return;
       try { U.A.close(); } catch (e) {}
@@ -57,7 +93,7 @@
     if (bc) { try { bc.postMessage({ type: 'run', act: act }); return; } catch (e) {} }
     if (window.ECOG) window.ECOG.run(act);
   }
-  function go(n) { if (n < 0 || n >= STEPS.length) return; setCur(n); send(STEPS[n][2]); paint(); }
+  function go(n) { if (n < 0 || n >= STEPS.length) return; setCur(n); send(STEPS[n][2]); paint(); try { window.dispatchEvent(new CustomEvent('eco-step', { detail: { id: STEPS[n][0] } })); } catch (e) {} }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   var css = document.createElement('style');
@@ -93,7 +129,7 @@
     else if (m === 'shut') show(false);
     else if (m === 'fresh') {
       if (!armed) { armed = 1; paint(); setTimeout(function () { if (armed) { armed = 0; paint(); } }, 3000); return; }
-      armed = 0; setCur(-1); send('reset'); paint();
+      armed = 0; setCur(-1); send('reset'); paint(); try { window.dispatchEvent(new CustomEvent('eco-fresh')); } catch (e) {}
     }
   });
   function typing(t) { return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)); }

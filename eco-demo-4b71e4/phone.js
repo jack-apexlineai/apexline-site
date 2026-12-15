@@ -103,12 +103,12 @@
     return { f: f, cur: cur, prev: prev, target: target, cl: cl, owed: owed, overdue: overdue, late: dAll.filter(function (d) { return d.over; }).length, lateL: lateL, wk: wk,
       quotes: quotes, qVal: quotes.reduce(function (a, q) { return a + q.sell; }, 0), win: CS.quoteMonth ? CS.quoteMonth().rate : 0 };
   }
-  /* Liverpool is the UK clock. Hua Hin is UK time plus 7 hours in winter, plus 6 when the UK is on summer time */
+  /* UK clock, and Krabi next to it (Jack 15 Dec). Krabi is UK time plus 7 hours in winter, plus 6 when the UK is on summer time */
   function two(n) { return ('0' + n).slice(-2); }
   function clocks() {
     var now = new Date(), uk = now.getHours(), mi = now.getMinutes(), add = 7;
     try { var d = CS.dayDate(0); d.setHours(12, 0, 0, 0); var z = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', timeZoneName: 'short' }).formatToParts(d).filter(function (x) { return x.type === 'timeZoneName'; })[0]; if (z && /BST|\+1/.test(z.value)) add = 6; } catch (e) {}
-    return 'Hua Hin ' + two((uk + add) % 24) + ':' + two(mi) + ', Liverpool ' + two(uk) + ':' + two(mi);
+    return 'Krabi ' + two((uk + add) % 24) + ':' + two(mi) + ', UK ' + two(uk) + ':' + two(mi);
   }
   function dLabel(off) { return CS.dayDate(off).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); }
   V.report = function () {
