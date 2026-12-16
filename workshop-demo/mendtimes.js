@@ -561,7 +561,7 @@
       if (en && ms(en) <= ms(s)) { WS.toast(nm + ': the end has to be after the start.', 'bad'); return false; }
       if (!en && off) { en = ms(s) < ms(off) ? off : s; adj.push(nm + ' ended at ' + hm(off) + ', when they clocked off'); }
       if (!en) openN++;
-      var q = { k: p.k, start: s, end: en, note: p.note || '', job: p.job || '' }; if (p.aj) q.aj = p.aj; if (p.madeJob) q.madeJob = p.madeJob;   // made into a job (makejob.js): the mark stays
+      var q = { k: p.k, start: s, end: en, note: p.note || '', job: p.job || '' }; if (p.aj) q.aj = p.aj; if (p.madeJob) q.madeJob = p.madeJob; if (p.tr && p.k === 'clinic') q.tr = p.tr;   // clinic travel (16 Dec) stays travel   // made into a job (makejob.js): the mark stays
       if (p.unpaid && p.k !== 'lunch' && p.k !== 'assist') q.unpaid = true;   // the office ticked Not paid (9 Dec)
       list.push(q);
     }

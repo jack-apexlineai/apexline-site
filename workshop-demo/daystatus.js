@@ -30,7 +30,7 @@
     if (!e || !e.on) return { k: 'off', label: 'Not clocked on', cls: '' };
     if (e.off) return { k: 'off', label: 'Clocked off ' + String(e.off).slice(11, 16), cls: '' };
     var a = WS.dayActive(e);
-    if (a) return { k: a.k, label: WS.DAY_KINDS[a.k] + (a.note ? ': ' + a.note : '') + ' since ' + String(a.start).slice(11, 16), since: a.start, cls: a.k === 'lunch' ? '' : a.k === 'clinic' ? 'go' : 'warn' };
+    if (a) return { k: a.k, label: (a.k === 'clinic' && a.tr ? (a.tr === 'to' ? 'Travelling to ' : 'Travelling back from ') + (a.note || 'the clinic') : WS.DAY_KINDS[a.k] + (a.note ? ': ' + a.note : '')) + ' since ' + String(a.start).slice(11, 16), since: a.start, cls: a.k === 'lunch' ? '' : a.k === 'clinic' ? 'go' : 'warn' };
     return { k: 'onsite', label: 'On site, no job since ' + String(lastFree(e)).slice(11, 16), since: lastFree(e), cls: 'warn' };
   };
   /* a coloured label for a fitter's column header (Live view, Day planner): where they are when not on a job */

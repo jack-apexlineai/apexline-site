@@ -448,19 +448,73 @@
     f.dayLog.push(e);
     return e;
   }
-  function dayStatus(k, note) {
+  /* Parts used at a clinic (16 Dec, George: the weekly clinic invoice needs the parts for that clinic). Kept on the day
+     (e.cparts: id, site, name, partNo, qty, cost, sell, stockId, at, by); one from the shelf comes off stock now, as on a job.
+     The office's clinic review for that site and week lists them to bill. One not on an invoice yet can be taken off here. */
+  function clinicPartsHtml(e, a) {
+    if (!e || !a || a.k !== 'clinic' || a.tr) return '';
+    var site = String(a.note || '').trim().toLowerCase(), ps = (e.cparts || []).filter(function (p) { return p && String(p.site || '').trim().toLowerCase() === site; });
+    if (!ps.length) return '';
+    return '<div class="note" id="fCParts" style="margin-top:10px;font-size:16px"><b>Parts used at ' + esc(a.note) + ' today</b>' + ps.map(function (p) {
+      var on = WS.clinicPartBilled && WS.clinicPartBilled(p.id);
+      return '<div class="inline" style="gap:8px;margin-top:6px"><span style="flex:1">' + esc((+p.qty || 1) + ' x ' + p.name) + '</span>' + (on ? '<span class="muted sm">On ' + esc(on.no) + '</span>' : '<button type="button" class="btn alt sm" data-cpdel="' + esc(p.id) + '">Take off</button>') + '</div>';
+    }).join('') + '</div>';
+  }
+  function clinicPartSheet(site) {
+    sheet('Parts used at ' + site,
+      '<label class="f"><span class="lb">Find it</span><input class="in" id="cpFind" placeholder="Type a name or part number" autocomplete="off"></label>' +
+      '<div id="cpList" class="aplist"></div><input type="hidden" id="cpSel" value="">' +
+      '<label class="f"><span class="lb">Or type a part that is not on the shelf</span><input class="in" id="cpName" placeholder="Part name" maxlength="120"></label>' +
+      '<label class="f"><span class="lb">How many</span><input class="in" id="cpQty" type="number" value="1" min="0.01" step="any" inputmode="decimal"></label>',
+      'Add', function () {
+        var item = WS.stockItem($('cpSel').value), typed = $('cpName').value.trim(), name = typed || (item ? item.name : '');
+        if (!name) { WS.toast('Pick or type a part.', 'bad'); return false; }
+        var qty = parseFloat($('cpQty').value); if (!(qty > 0)) { WS.toast('How many is more than 0.', 'bad'); return false; }
+        var e = myDay(), f = myFitter(); if (!e || !f) { WS.toast('Clock on first.', 'bad'); return false; }
+        var fromShelf = !typed && item, p = { id: WS.uid('cp'), site: site, name: name, partNo: fromShelf ? item.partNo || '' : '', qty: qty, cost: fromShelf ? +item.cost || 0 : '', at: clockStamp(), by: me.name };
+        if (fromShelf) { p.stockId = item.id; if (+item.sell > 0) p.sell = +item.sell; WS.stockOut(item, qty, { j: 'Clinic at ' + site, ji: 'clinic', by: me.name }); }
+        e.cparts = (e.cparts || []).concat([p]);
+        saveDay(f);
+        WS.toast(qty + ' x ' + name + ' kept for the ' + site + ' clinic invoice.', 'ok');
+        render();
+      });
+    var find = $('cpFind');
+    if (find) find.oninput = function () {
+      var words = String(find.value).toLowerCase().split(/\s+/).filter(Boolean);
+      var hits = words.length ? (WS.state.stock || []).filter(function (s) { var t = ((s.name || '') + ' ' + (s.partNo || '')).toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); }).slice(0, 10) : [];
+      $('cpList').innerHTML = hits.map(function (s) { return '<button type="button" class="apitem" data-cpfind="' + esc(s.id) + '"><b>' + esc(s.name) + '</b> <span class="muted sm">' + esc((s.partNo ? s.partNo + ' · ' : '') + s.qty + ' left') + '</span></button>'; }).join('') +
+        (words.length && !hits.length ? '<div class="muted sm" style="padding:6px 2px">Not on the shelf. Type it below and the office will price it.</div>' : '');
+      document.querySelectorAll('[data-cpfind]').forEach(function (b) { b.onclick = function () { $('cpSel').value = b.dataset.cpfind; $('cpName').value = ''; $('cpList').innerHTML = '<div class="note sm">Picked ' + esc((WS.stockItem(b.dataset.cpfind) || {}).name || '') + '</div>'; }; });
+    };
+  }
+  function clinicPartDel(id) {
+    var e = myDay(), f = myFitter(), p = e && (e.cparts || []).filter(function (x) { return x && x.id === id; })[0];
+    if (!p) return;
+    if (WS.clinicPartBilled && WS.clinicPartBilled(id)) { WS.toast('That part is on a clinic invoice now. Tell the office.', 'bad'); render(); return; }
+    if (!confirm('Take ' + (+p.qty || 1) + ' x ' + p.name + ' off?' + (p.stockId ? ' It goes back on the shelf.' : ''))) return;
+    var s = p.stockId && WS.stockItem(p.stockId);
+    if (s) WS.stockMove(s, +p.qty || 0, { k: 'back', j: 'Clinic at ' + p.site, ji: 'clinic', by: me.name });
+    e.cparts = e.cparts.filter(function (x) { return x !== p; });
+    saveDay(f);
+    WS.toast('Taken off.', 'ok');
+    render();
+  }
+  function dayStatus(k, note, tr) {
     if (tooSoon('day:' + k)) return;
     var at = clockStamp(), f = myFitter(), e = dayOn(at);
     var a = WS.dayActive(e);
+    if (a && a.k === k && (a.tr || '') !== (tr || '')) a = null, endStatus(e, at);   // travelling there, then at the site: a new line
     /* already on it: a double tap, or Start tapped again on a box an error left open (4 Dec: the same Other note 2 to 5 times,
        a second apart). The same kind with the same note never starts again; a different note does */
     if (a && a.k === k && (!note || String(a.note || '').trim().toLowerCase() === String(note).trim().toLowerCase())) { render(); return; }
     endStatus(e, at);
     var j = pauseJob(WS.DAY_KINDS[k].toLowerCase());
-    e.st.push({ k: k, start: at, end: '', note: note || '', job: a && a.k === 'assist' ? (a.job || '') : j ? j.id : '' });
+    var np = { k: k, start: at, end: '', note: note || '', job: a && a.k === 'assist' ? (a.job || '') : j ? j.id : '' };
+    if (k === 'clinic' && tr) np.tr = tr;   // clinic travel (16 Dec): billed at the travel rate on the clinic invoice
+    e.st.push(np);
     if (k === 'clinic') e.at = note || '';   // where they are for the day: lunch and waiting there go back to the clinic after
     saveDay(f);
-    WS.toast((k === 'clinic' ? 'At ' + note : WS.DAY_KINDS[k]) + (j ? '. ' + ((WS.vehicle(j.vehicleId) || {}).reg || 'The job') + ' is paused.' : '.'), 'ok');
+    WS.toast((k === 'clinic' ? (tr === 'to' ? 'Travelling to ' + note + '. Tap Arrived when you get there' : tr === 'from' ? 'Travelling back from ' + note + '. Tap Back at the workshop when you get in' : 'At ' + note) : WS.DAY_KINDS[k]) + (j ? '. ' + ((WS.vehicle(j.vehicleId) || {}).reg || 'The job') + ' is paused.' : '.'), 'ok');
     render();
   }
   /* ---------------- Assisting another tech (George, 2 Dec) ----------------
@@ -534,7 +588,8 @@
     if (a && a.k === 'assist') stopAssistClock(a, at);
     if (a) {
       e.resume = a.job || ''; resumeAt = Date.now();
-      if (a.k === 'clinic') { e.at = ''; WS.toast('Back at the workshop.', 'ok'); }
+      if (a.k === 'clinic' && a.tr === 'to') { e.st.push({ k: 'clinic', start: at, end: '', note: a.note || '', job: '' }); e.at = a.note || ''; e.resume = ''; WS.toast('Arrived at ' + (a.note || 'the clinic') + '. Clinic time running.', 'ok'); }
+      else if (a.k === 'clinic') { e.at = ''; WS.toast('Back at the workshop.', 'ok'); }
       else if (e.at) { e.st.push({ k: 'clinic', start: at, end: '', note: e.at, job: '' }); WS.toast('Back to work at ' + e.at + '.', 'ok'); }
       else WS.toast('Back to work.', 'ok');
       saveDay(f);
@@ -594,12 +649,14 @@
       '<div class="muted sm">On site since ' + esc(String(e.on).slice(11, 16)) + '</div>' +
       '<div class="b daynow ' + esc(st.cls || '') + '">' + esc(st.label) + '</div></div>' +
       '<button type="button" class="btn alt sm right" id="fDayOff">Clock off</button></div>' +
-      (a ? '<button type="button" class="btn block lg" id="fDayBack" style="margin-top:10px">' + (a.k === 'clinic' ? 'Back at the workshop' : a.k === 'assist' ? 'Done assisting, back to work' : 'Back to work') + '</button>' : '') +
+      (a ? '<button type="button" class="btn block lg" id="fDayBack" style="margin-top:10px">' + (a.k === 'clinic' ? (a.tr === 'to' ? 'Arrived at ' + esc(a.note || 'the clinic') : 'Back at the workshop') : a.k === 'assist' ? 'Done assisting, back to work' : 'Back to work') + '</button>' : '') +
       (function () {   // after lunch or waiting: carry on with the job that was paused, in one tap
-        var rj = (!a || a.k === 'clinic') && e.resume && WS.job(e.resume);
+        var rj = (!a || (a.k === 'clinic' && !a.tr)) && e.resume && WS.job(e.resume);
         if (!rj || st.k === 'job' || st.k === 'assist' || /^(done|qc|hold|cancelled)$/.test(rj.status)) return '';
         return '<button type="button" class="btn block lg" id="fDayResume" data-resume="' + esc(rj.id) + '" style="margin-top:10px">Carry on with ' + esc((WS.vehicle(rj.vehicleId) || {}).reg || rj.no) + '</button>';
       })() +
+      (a && a.k === 'clinic' && !a.tr ? '<div class="inline" style="gap:10px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn alt lg" id="fDayTravBack" style="flex:1 1 220px">Leaving: travelling back</button>' +
+        '<button type="button" class="btn alt lg" id="fDayCParts" style="flex:1 1 220px">Parts used here</button></div>' : '') + clinicPartsHtml(e, a) +
       '<div class="daybtns">' + btn('lunch', 'Lunch') + btn('parts', 'Waiting on parts') + btn('maint', 'Workshop maintenance') + btn('other', 'Other') + btn('assist', 'Assisting another tech') + btn('clinic', 'Clinic') + '</div></div>';
   }
   /* 8 Dec (clocking): the office's "Tell their iPad" note (clockwatch.js), seen with one tap */
@@ -650,6 +707,9 @@
     if ($('fDayOn')) $('fDayOn').onclick = function () { dayOn(clockStamp()); saveDay(myFitter()); WS.toast('Clocked on. Morning ' + me.name.split(' ')[0] + '.', 'ok'); render(); };
     if ($('fDayOff')) $('fDayOff').onclick = dayOff;
     if ($('fDayBack')) $('fDayBack').onclick = backToWork;
+    if ($('fDayTravBack')) $('fDayTravBack').onclick = function () { var a = WS.dayActive(myDay()); if (a && a.k === 'clinic') dayStatus('clinic', a.note, 'from'); };
+    if ($('fDayCParts')) $('fDayCParts').onclick = function () { var a = WS.dayActive(myDay()); if (a && a.k === 'clinic') clinicPartSheet(a.note); };
+    document.querySelectorAll('[data-cpdel]').forEach(function (b) { b.onclick = function () { clinicPartDel(b.dataset.cpdel); }; });
     if ($('fDayResume')) $('fDayResume').onclick = function (ev) {
       ev.stopPropagation();
       if (Date.now() - resumeAt < 600) return;   // it appears in the spot Back to work was: a double tap on Back to work is not a Carry on
@@ -660,13 +720,19 @@
         var k = b.dataset.dayk;
         if (k === 'clinic') {
           var sites = WS.clinicSites(), cur = WS.dayActive(myDay());
-          sheet('Clinic', '<label class="f"><span class="lb">Which site are you at</span><select class="in" id="dayClinic"><option value="">Pick the site</option>' +
+          sheet('Clinic', '<div class="lb" style="font-size:17px;font-weight:800;margin-bottom:6px">What are you doing</div><input type="hidden" id="dayClinicTr" value="">' +
+            '<div class="inline" style="gap:10px;flex-wrap:wrap;margin-bottom:12px"><button type="button" class="btn alt lg" data-cltr="to" style="flex:1 1 200px">Leaving the workshop, travelling there</button>' +
+            '<button type="button" class="btn alt lg" data-cltr="site" style="flex:1 1 200px">At the site, working</button></div>' +
+            '<label class="f"><span class="lb">Which site</span><select class="in" id="dayClinic"><option value="">Pick the site</option>' +
             sites.map(function (s) { return '<option' + (cur && cur.k === 'clinic' && cur.note === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></label>' +
             '<label class="f"><span class="lb">Somewhere else</span><input class="in" id="dayClinicOther" maxlength="60" placeholder="Type the site if it is not on the list"></label>', 'Start', function () {
             var o = $('dayClinicOther').value.trim(), s = o || $('dayClinic').value;
-            if (!s) { WS.toast('Pick the site you are at.', 'bad'); return false; }
-            dayStatus('clinic', s);
+            var tw = $('dayClinicTr').value;
+            if (!tw) { WS.toast('Tap Travelling there or At the site first.', 'bad'); return false; }
+            if (!s) { WS.toast('Pick the site.', 'bad'); return false; }
+            dayStatus('clinic', s, tw === 'to' ? 'to' : '');
           });
+          document.querySelectorAll('[data-cltr]').forEach(function (x) { x.onclick = function () { $('dayClinicTr').value = x.dataset.cltr; document.querySelectorAll('[data-cltr]').forEach(function (y) { y.classList.toggle('alt', y !== x); }); }; });
           return;
         }
         if (k === 'assist') { assistSheet(); return; }

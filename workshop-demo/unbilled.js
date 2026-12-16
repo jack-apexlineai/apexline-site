@@ -151,8 +151,8 @@
         if (!(l.hours > 0) || l.date < from || l.date > T) return;
         if (!d.op) unlinked[low(d.site)] = d.site;
         add({ key: 'cln|' + l.key, alt: 'cl|' + d.id, sec: 'clinic', date: l.date, reg: '', cust: d.op ? d.op.name : '', techs: l.name, fid: l.fid, hours: l.hours,
-          value: l.hours * rate(d.op ? d.op.id : ''), site: d.site,
-          what: 'Clinic at ' + d.site + ': ' + (l.spans || []).join(', '),
+          value: l.hours * (l.tr && WS.clinicTravelRate ? WS.clinicTravelRate() : rate(d.op ? d.op.id : '')), site: d.site,
+          what: (l.tr ? (l.tr === 'to' ? 'Travel to the clinic at ' : 'Travel back from the clinic at ') : 'Clinic at ') + d.site + ': ' + (l.spans || []).join(', '),
           why: d.op ? 'Clinic week ended with no clinic invoice' + (l.already ? ' (part is on ' + l.alreadyOn + ')' : '') : 'The site is not linked to a customer, so it never reaches a clinic invoice',
           todo: d.op ? 'Clinic invoices: review the week and raise it.' : 'Link the site to its customer (add the customer if they are not on the system), then raise the week from Clinic invoices.',
           draft: d.op ? d.id : '', link: !d.op });
