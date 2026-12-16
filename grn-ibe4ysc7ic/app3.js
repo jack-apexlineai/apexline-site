@@ -259,7 +259,7 @@ function pVault(pg) {
       .then(function () { return saveRec('doc', Object.assign(d, f ? { path: path, name: f.name, size: f.size, mime: f.type } : {})); })
       .then(function () { G.toast('Saved to vault'); G.render(); }).catch(function (e) { btn.disabled = false; btn.textContent = 'Save to vault'; G.fail(e); });
   });
-  $$('[data-vopen]', pg).forEach(function (b) { b.addEventListener('click', function () { var r = byId(b.dataset.vopen), w = window.open('', '_blank'); storage('POST', 'object/sign/vault/' + r.data.path, JSON.stringify({ expiresIn: 120 }), 'application/json').then(function (res) { return res.json(); }).then(function (j) { var u = G.SB + '/storage/v1' + j.signedURL; if (w) w.location = u; else location.href = u; }).catch(function (e) { if (w) w.close(); G.fail(e); }); }); });
+  $$('[data-vopen]', pg).forEach(function (b) { b.addEventListener('click', function () { var r = byId(b.dataset.vopen), w = window.open('', '_blank'); storage('POST', 'object/sign/vault/' + r.data.path, JSON.stringify({ expiresIn: 120 }), 'application/json').then(function (res) { return res.json(); }).then(function (j) { var u = G.fileUrl ? G.fileUrl(j.signedURL) : G.SB + '/storage/v1' + j.signedURL; if (w) w.location = u; else location.href = u; }).catch(function (e) { if (w) w.close(); G.fail(e); }); }); });
   $$('[data-vdel]', pg).forEach(function (b) { b.addEventListener('click', function () { var r = byId(b.dataset.vdel); if (!confirm('Delete ' + r.data.title + '? The file is removed for good.')) return; (r.data.path ? storage('DELETE', 'object/vault/' + r.data.path) : Promise.resolve()).then(function () { return delRec(r.id); }).then(function () { G.toast('Deleted'); G.render(); }).catch(G.fail); }); });
 }
 G.page('vault', 'Vault', '<rect x="4" y="5" width="16" height="15" rx="2"/><circle cx="12" cy="12.5" r="3"/><path d="M12 9.5V8M8 20v1M16 20v1"/>', pVault, 'Life');
@@ -378,6 +378,23 @@ G.boxes.push({ key: 'habits', need: 'growth', col: 'r', html: function () {
   var hs = R('habit').filter(function (h) { return !h.data.archived; }), t = G.today();
   return '<div class="box-h"><h2>Habits today</h2><div class="r"><a class="btn ghost sm" href="#growth">All</a></div></div>' + (hs.length ? '<div class="rt-items">' + hs.map(function (h) { return '<button class="rt-item' + (G.habitDone(h, t) ? ' on' : '') + '" data-th="' + h.id + '"><i></i>' + esc(h.data.name) + '</button>'; }).join('') + '</div>' : '<div class="empty sm">Add habits on Growth.</div>');
 }, wire: function (box) { $$('[data-th]', box).forEach(function (b) { b.addEventListener('click', function () { b.disabled = true; G.toggleHabit(byId(b.dataset.th), G.today()).then(G.render).catch(G.fail); }); }); } });
+
+/* Welcome screen lines after sign-in: money leaving and anything urgent */
+G.bootLines.push(function (t) {
+  if (!G.on('household')) return null;
+  var tod = [], wk = [];
+  R('bill').forEach(function (b) { G.dueBetween(b.data, t, t).length ? tod.push(b) : G.dueBetween(b.data, G.addDays(t, 1), G.addDays(t, 7)).forEach(function (d) { wk.push({ b: b, d: d }); }); });
+  if (tod.length) return ['warn', 'Leaving today: ' + tod.map(function (b) { return esc(b.data.name) + ' <span class="bt-n">' + money(b.data.amount) + '</span>'; }).join(', ') + '.'];
+  wk.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+  return wk.length ? ['ok', 'Next payment: ' + esc(wk[0].b.data.name) + ' <span class="bt-n">' + money(wk[0].b.data.amount) + '</span> on ' + G.dname(wk[0].d, { weekday: 'long' }) + (wk.length > 1 ? ', ' + (wk.length - 1) + ' more this week.' : '.') ] : ['ok', 'No bills leaving this week.'];
+});
+G.bootLines.push(function (t) {
+  var u = [];
+  if (G.on('reviews')) alerts().filter(function (a) { return a.lv === 'bad'; }).forEach(function (a) { u.push(a.t); });
+  if (G.on('delegate')) R('deleg').forEach(function (r) { if (r.data.status !== 'Done' && r.data.due <= G.addDays(t, 1)) u.push(r.data.who + (r.data.due < t ? ' is late: ' : ' due tomorrow: ') + r.data.task); });
+  if (G.on('household')) R('bill').forEach(function (b) { if (b.data.renewal && b.data.renewal >= t && G.diffDays(t, b.data.renewal) <= 7) u.push(b.data.name + ' renews ' + G.dname(b.data.renewal, { weekday: 'short', day: 'numeric', month: 'short' })); });
+  return u.length ? ['warn', 'Urgent: ' + esc(u[0]) + (u.length > 1 ? ' (and ' + (u.length - 1) + ' more)' : '') + '.'] : null;
+});
 
 /* ================= CALENDAR: month and year (2) ================= */
 function calBar(pg, label) {

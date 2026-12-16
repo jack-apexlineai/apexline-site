@@ -7,7 +7,7 @@ var TZ = 'Europe/London';
 var LOCK_AFTER = 10 * 60000;
 var AREAS = ['Workshop', 'LEG', 'Personal', 'Family', 'Money', 'Other'];
 var AC = { Workshop: '255,69,58', LEG: '255,214,10', Personal: '48,209,88', Family: '10,132,255', Money: '191,90,242', Other: '152,152,157' };
-var GRN = window.GRN = { boxes: [], kpis: [], views: {}, onLoad: [] };
+var GRN = window.GRN = { boxes: [], kpis: [], views: {}, onLoad: [], bootLines: [] };
 var H0 = 4, H1 = 23; // calendar shows 04:00 to 23:00
 
 var QUOTES = [
@@ -245,11 +245,7 @@ function pkRegister() {
 
 /* ---------- sign in ---------- */
 var faceIcon = '<svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9v1M15 9v1M12 9v4h-1M9.5 16a4 4 0 0 0 5 0"/></svg>';
-function siExtra() {
-  var q = quoteOfDay(), w = D.wx;
-  $('#siExtra').innerHTML = '<div class="si-q">' + esc(q[0]) + '<small>' + esc(q[1]) + '</small></div>' +
-    (w && w.now ? '<div class="wxmini"><b>' + w.now.temp + '°</b> ' + esc(w.now.text) + ' · ' + esc(w.place) + '</div>' : '');
-}
+function siExtra() { $('#siExtra').innerHTML = ''; }
 function pinCells(id) {
   return '<label class="si-pin"><input id="' + id + '" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" aria-label="PIN"><div class="si-cells">' + '<i></i><i></i><i></i><i></i><i></i><i></i></div></label>';
 }
@@ -268,7 +264,6 @@ function showSignin() {
   $('#siBody').innerHTML = '<div class="empty">One moment...</div>';
   if (D.settings) $('#siMotto').textContent = D.settings.motto;
   siExtra();
-  if (!D.wx) loadWx().then(siExtra);
   fn('hq-auth', { action: 'status' }).then(function (st) { if (!st.ready) renderSetup(); else renderUnlock(st); })
     .catch(function () { renderUnlock({ ready: true, passkeys: 0 }); });
 }
@@ -329,22 +324,24 @@ function bootIn() {
   $('#boot').hidden = false;
   $('#btHello').innerHTML = greet() + ', <span class="nm">George</span>';
   $('#btClock').textContent = dname(today(), { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' + nowHm();
-  $('#btLines').innerHTML = '<li class="bt-line"><span class="bt-ix">01</span><span>Loading your day...</span><i class="bt-dot"></i></li>';
+  $('#btLines').innerHTML = '<li class="bt-line"><span class="bt-ix">01</span><span>Loading your day...</span><i class="bt-dot"></i></li>'; $('#btQuote').innerHTML = '';
   var prog = $('#btProg'); prog.style.transition = 'none'; prog.style.transform = 'scaleX(0)';
   loadAll().then(function () {
     bootReady = true; if (bootWant) return openApp();
     var t = today(), bl = blocksFor(t), nx = nextBlock(t, bl), w = D.wx, wk = weekTotal(), q = quoteOfDay();
     var mins = D.tasks.reduce(function (s, x) { return s + x.minutes; }, 0);
     var lines = [
-      !ON('weather') ? null : w && w.now ? [w.tone === 'warn' ? 'warn' : 'ok', '<span class="bt-n">' + w.now.temp + '°</span> ' + esc(w.now.text.toLowerCase()) + ' at the workshop, high ' + w.today.hi + '°. ' + esc(w.line)] : ['warn', 'Weather is not loading right now.'],
-      ['ok', '<span class="bt-n">' + bl.length + '</span> blocks today.' + (nx ? ' Next: ' + esc(nx.title) + ' at ' + nx.start + '.' : ' All done.')],
-      D.pots.length ? [wk > 0 ? 'warn' : 'ok', wk > 0 ? 'Savings this week: <span class="bt-n">' + money(wk) + '</span> across your pots.' : 'Savings are on track this week.'] : ['warn', 'Set up your savings pots.'],
-      [D.tasks.length ? 'warn' : 'ok', D.tasks.length ? '<span class="bt-n">' + D.tasks.length + '</span> actions to fit in, about ' + dur(mins) + '.' : 'Nothing waiting to fit in.'],
-      ['ok', '"' + esc(q[0]) + '"']
-    ].filter(Boolean);
+      ['ok', nx ? 'Next up: <span class="bt-n">' + esc(nx.title) + '</span> at ' + nx.start + '. ' + bl.length + ' blocks today.' : 'All ' + bl.length + ' blocks done for today.']
+    ];
+    GRN.bootLines.forEach(function (f) { try { var l = f(t); if (l) lines.push(l); } catch (e) { console.error(e); } });
+    if (ON('weather')) lines.push(w && w.now ? [w.tone === 'warn' ? 'warn' : 'ok', '<span class="bt-n">' + w.now.temp + '°</span> ' + esc(w.now.text.toLowerCase()) + ' at the workshop, high ' + w.today.hi + '°. ' + esc(String(w.line).replace('Dry all day', 'Dry in working hours'))] : ['warn', 'Weather is not loading right now.']);
+    lines.push([D.tasks.length ? 'warn' : 'ok', D.tasks.length ? '<span class="bt-n">' + D.tasks.length + '</span> action' + (D.tasks.length === 1 ? '' : 's') + ' to fit in, about ' + dur(mins) + '.' : 'Nothing waiting to fit in.']);
+    if (D.pots.length) lines.push([wk > 0 ? 'warn' : 'ok', wk > 0 ? 'Savings this week: <span class="bt-n">' + money(wk) + '</span> across your pots.' : 'Savings are on track this week.']);
+    lines = lines.slice(0, 6);
+    $('#btQuote').innerHTML = esc(q[0]) + '<small>' + esc(q[1]) + '</small>';
     $('#btLines').innerHTML = lines.map(function (l, i) { return '<li class="bt-line" data-s="' + l[0] + '"><span class="bt-ix">0' + (i + 1) + '</span><span>' + l[1] + '</span><i class="bt-dot"></i></li>'; }).join('');
-    requestAnimationFrame(function () { prog.style.transition = 'transform 5s linear'; prog.style.transform = 'scaleX(1)'; });
-    bootT = setTimeout(openApp, 5000);
+    requestAnimationFrame(function () { prog.style.transition = 'transform 7s linear'; prog.style.transform = 'scaleX(1)'; });
+    bootT = setTimeout(openApp, 7000);
   }).catch(function (e) { bootReady = true; fail(e); bootT = setTimeout(openApp, 1500); });
 }
 var bootT;
