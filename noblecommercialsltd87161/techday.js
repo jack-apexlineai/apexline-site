@@ -3,7 +3,7 @@
    Tap a technician's day on Timesheets, his name on Reports > Fitter productivity, or his name on the Day planner:
    on site from and to, every job clock (start, stop, time, job, vehicle and their number, type, assisting), every status
    (lunch, waiting on parts, maintenance, clinic, other) with its note, the gaps with nothing clocked, and the totals: on site,
-   on jobs (the same WS.jobTimeOn as Timesheets and his own My hours, so all three match to the minute), lunch, on site less
+   on jobs (the same WS.jobTimeOn as the On jobs column under Timesheets and his own My hours, so all three match to the minute; the Timesheets day cells are paid hours), lunch, on site less
    lunch. Arrows go to the day before and after; Mend this day opens Mend a day for those allowed to mend times. */
 (function () {
   var $ = WS.$, esc = WS.esc, O = WS.O, W = O.WIRE;
@@ -71,7 +71,7 @@
       '<div class="cfigs" style="margin-bottom:12px">' +
       tile('On site', WS.hrs(sp.onSite), 'tdOnSite', x.e && x.e.on ? esc(String(x.e.on).slice(11, 16)) + ' to ' + (x.e.off ? esc(String(x.e.off).slice(11, 16)) : d === WS.day(0) ? 'now' : 'no clock off') : 'not clocked on') +
       tile('On jobs', WS.hrs(t.total), 'tdOnJobs', t.jobs.length + ' job' + (t.jobs.length === 1 ? '' : 's') + (sp.assist ? ', ' + WS.hrs(sp.assist) + ' assisting' : '')) +
-      tile('Lunch', WS.hrs(sp.lunch), 'tdLunch', 'not paid') +
+      tile('Lunch', WS.hrs(sp.lunch), 'tdLunch', x.e && x.e.noLunch === true ? 'no lunch taken: none comes off pay' : 'not paid') +
       tile('On site less lunch', WS.hrs(Math.max(0, sp.onSite - sp.lunch)), 'tdPaid', 'normal and overtime come with the overtime rules') +
       tile('Nothing clocked', WS.hrs(gapT), 'tdGaps', gapT >= 1 / 60 ? 'on site, no job or status' : 'none') + '</div>' +
       (x.list.length ? '<div class="tablewrap"><table class="tbl" id="tdTbl"><thead><tr><th>When</th><th>What</th><th class="num">Time</th><th class="num"></th></tr></thead><tbody>' + x.list.map(row).join('') + '</tbody></table></div>'

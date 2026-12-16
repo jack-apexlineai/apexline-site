@@ -12,9 +12,11 @@
   function kindOf(i) { var n = String(i.formName || '').toLowerCase(); return /mot/.test(n) ? 'MOT' : /service/.test(n) ? 'Service' : 'Safety inspection'; }
   function rows() {
     var out = [];
-    WS.state.jobs.forEach(function (j) {
-      var i = j.inspection; if (!i || !i.lockedAt) return;
-      out.push({ kind: kindOf(i), name: i.formName || 'Safety inspection', date: String(i.header && i.header.date || j.date || '').slice(0, 10), vehicleId: j.vehicleId, operatorId: j.operatorId, jobId: j.id, no: j.no, nr: !!i.notRoadworthy, two: !!(WS.reportControl && WS.reportControl(j)) });
+    WS.state.jobs.forEach(function (j) {   // every signed sheet: the MOT steps kept on the job too (Lily, 10 Dec)
+      (WS.signedSheets ? WS.signedSheets(j) : j.inspection && j.inspection.lockedAt ? [{ ins: j.inspection, step: null }] : []).forEach(function (x) {
+        var i = x.ins;
+        out.push({ kind: kindOf(i), name: (i.formName || 'Safety inspection') + (x.step ? ' (MOT step ' + x.step + ')' : ''), step: x.step, date: String(i.header && i.header.date || j.date || '').slice(0, 10), vehicleId: j.vehicleId, operatorId: j.operatorId, jobId: j.id, no: j.no, nr: !!i.notRoadworthy, two: !!(WS.reportControlOf ? WS.reportControlOf(j, i) : WS.reportControl && WS.reportControl(j)) });
+      });
     });
     WS.state.vehicles.forEach(function (v) {
       (v.docs || []).forEach(function (d, k) { if (!d || d.removed) return; out.push({ kind: 'Document', name: (d.kind ? d.kind + ': ' : '') + (d.name || 'Document'), date: String(d.date || d.at || '').slice(0, 10), vehicleId: v.id, operatorId: v.operatorId, doc: d, docKey: v.id + '|' + k }); });
@@ -51,7 +53,7 @@
         var v = WS.vehicle(r.vehicleId) || {}, o = WS.operator(r.operatorId) || {};
         return '<tr><td>' + esc(r.date ? WS.dateUK(r.date) : '') + '</td><td class="b">' + esc(v.reg || '') + '<div class="only-sm muted sm">' + esc(o.name || '') + '</div></td><td class="hide-sm">' + esc(o.name || '') + '</td>' +
           '<td>' + esc(r.name) + (r.no ? '<div class="muted sm">' + esc(r.no) + '</div>' : '') + (r.jobId ? '<div>' + (r.nr ? O.pill('NOT roadworthy', 'bad') + ' ' : '') + O.pill(r.two ? 'signed off twice' : 'waiting for the control room', r.two ? 'ok' : 'warn') + '</div>' : '') + '</td>' +
-          '<td class="num">' + (r.jobId ? '<button class="btn alt sm" data-slopen="' + esc(r.jobId) + '">Open</button>' : (r.doc && r.doc.path ? '<button class="btn alt sm" data-sldoc="' + list.indexOf(r) + '">Open</button>' : r.doc && r.doc.url ? '<a class="btn alt sm" href="' + esc(r.doc.url) + '" target="_blank" rel="noopener">Open</a>' : '<button class="btn alt sm" data-slveh="' + esc(r.vehicleId) + '">Vehicle file</button>')) + '</td></tr>';
+          '<td class="num">' + (r.jobId ? '<button class="btn alt sm" data-slopen="' + esc(r.jobId) + '"' + (r.step ? ' data-slstep="' + r.step + '"' : '') + '>Open</button>' : (r.doc && r.doc.path ? '<button class="btn alt sm" data-sldoc="' + list.indexOf(r) + '">Open</button>' : r.doc && r.doc.url ? '<a class="btn alt sm" href="' + esc(r.doc.url) + '" target="_blank" rel="noopener">Open</a>' : '<button class="btn alt sm" data-slveh="' + esc(r.vehicleId) + '">Vehicle file</button>')) + '</td></tr>';
       }).join('') : '<tr><td colspan="5">' + O.empty(all.length ? 'Nothing matches those filters.' : 'No signed reports yet. They show here once a fitter signs a sheet off.') + '</td></tr>') +
       '</tbody></table></div>' + (list.length > 300 ? '<div class="hint">Showing the newest 300. Narrow it down with the filters.</div>' : '') + '</div>';
   };
@@ -64,7 +66,7 @@
     $('slFrom').onchange = function () { F.from = this.value; re(); };
     $('slTo').onchange = function () { F.to = this.value; re(); };
     if ($('slClear')) $('slClear').onclick = function () { F.reg = F.op = F.kind = F.from = F.to = ''; re(); };
-    document.querySelectorAll('[data-slopen]').forEach(function (b) { b.onclick = function () { O.sheetView(b.dataset.slopen); }; });
+    document.querySelectorAll('[data-slopen]').forEach(function (b) { b.onclick = function () { O.sheetView(b.dataset.slopen, b.dataset.slstep ? +b.dataset.slstep : undefined); }; });
     document.querySelectorAll('[data-slveh]').forEach(function (b) { b.onclick = function () { O.vehicleFile(b.dataset.slveh); }; });
     document.querySelectorAll('[data-sldoc]').forEach(function (b) { b.onclick = function () { var r = shown[+b.dataset.sldoc]; if (r && r.doc) (WS.openAnyDoc || WS.openJobDoc)(r.doc); }; });
   };

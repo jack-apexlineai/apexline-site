@@ -177,6 +177,7 @@ WS.seed = function () {
     logoMono: false,
     logoName: 'Northgate Commercial Repairs Ltd',
     address: 'Unit 4, Northgate Trade Park, Anytown AB1 2CD',
+    bdBase: { lat: 51.3925, lng: -0.1135 },   // the made up workshop's spot on the map, for Breakdown / call out
     phone: '01632 960418',
     email: 'workshop@example.co.uk',
     web: 'example.co.uk',
@@ -203,7 +204,25 @@ WS.seed = function () {
       'Vehicle swap': 0.75, 'Workshop duties': 1, 'MOT': 4.5
     },
     sundries: 12.5,   // on every invoice (Settings, Rates)
-    overheads: { rent: 3200, utilities: 650, vans: 900, insurance: 420, other: 380 },   // sample monthly overheads for Business
+    /* sample overheads for Business, one row per outgoing (made-up figures): the day each comes out, the amount, VAT-able,
+       the category */
+    overheads: { rows: [
+      { id: 'ohd1', name: 'Unit rent', cat: 'Main creditors', freq: 'monthly', day: 1, amount: 2880, vat: true },
+      { id: 'ohd2', name: 'Business rates', cat: 'Main creditors', freq: 'monthly', day: 15, amount: 450, vat: false },
+      { id: 'ohd3', name: 'Insurance (monthly premium)', cat: 'Main creditors', freq: 'monthly', day: 5, amount: 380, vat: false },
+      { id: 'ohd4', name: 'Electric', cat: 'Main creditors', freq: 'monthly', day: 12, amount: 360, vat: true },
+      { id: 'ohd5', name: 'Gas', cat: 'Main creditors', freq: 'monthly', day: 12, amount: 120, vat: true },
+      { id: 'ohd6', name: 'Water', cat: 'Main creditors', freq: 'monthly', day: 18, amount: 60, vat: false },
+      { id: 'ohd7', name: 'Phones and broadband', cat: 'Main creditors', freq: 'monthly', day: 9, amount: 144, vat: true },
+      { id: 'ohd8', name: 'Software and subscriptions', cat: 'Main creditors', freq: 'monthly', day: 3, amount: 180, vat: true },
+      { id: 'ohd9', name: 'Recovery truck finance', cat: 'Main creditors', freq: 'monthly', day: 20, amount: 520, vat: false },
+      { id: 'ohd10', name: 'Ramp and lift hire', cat: 'Main creditors', freq: '4weekly', date: WS.day(-11), amount: 300, vat: true },
+      { id: 'ohd11', name: 'Accountant', cat: 'General expenses', freq: 'quarterly', date: WS.day(24), amount: 900, vat: true },
+      { id: 'ohd12', name: 'Waste oil and filters collection', cat: 'General expenses', freq: 'monthly', day: 26, amount: 120, vat: true },
+      { id: 'ohd13', name: 'Fuel cards', cat: 'Fuel', freq: 'weekly', date: WS.day(-6), amount: 150, vat: true },
+      { id: 'ohd14', name: 'Parts (expected each week)', cat: 'Parts', freq: 'weekly', date: WS.day(-7), amount: 3500, vat: true },
+      { id: 'ohd15', name: 'Owner drawings', cat: 'Personal drawings', freq: 'weekly', date: WS.day(-3), amount: 1200, vat: false }
+    ] },
     xero: {
       connected: false, key: '', tenant: '', tenantName: '',
       salesAccount: '200', partsAccount: '310', taxType: 'OUTPUT2',
@@ -518,7 +537,7 @@ WS.seed = function () {
       invn++;
       invoices.push({
         id: 'i' + invn, no: 'INV-' + invn, jobId: '', vehicleId: ov.id, operatorId: ov.operatorId,
-        date: odate, due: WS.day(od + (oop.terms || 30)), hours: ohrs, rate: orate, labour: olab, partsNet: opn, discount: odisc, net: onet, vat: ovat,
+        date: odate, due: WS.day(od + (oop.terms != null && oop.terms !== '' ? +oop.terms : 30)), hours: ohrs, rate: orate, labour: olab, partsNet: opn, discount: odisc, net: onet, vat: ovat,
         total: Math.round((onet + ovat) * 100) / 100, cost: Math.round(((opart ? opart.cost * oqty : 0) + ohrs * 24) * 100) / 100,
         xeroExported: WS.at(odate, 17, 0), xeroId: 'XI-' + (70000 + invn), paid: WS.at(WS.day(od + opay), 11, 0),
         parts: opart ? [{ name: opart.name, partNo: opart.partNo, qty: oqty, cost: opart.cost }] : []
@@ -574,7 +593,7 @@ WS.seed = function () {
     var payDays = int(10, 32), paid = i % 12 !== 5 && WS.daysBetween(j.date, T) > payDays;
     var inv = {
       id: 'i' + invn, no: 'INV-' + invn, jobId: j.id, vehicleId: j.vehicleId, operatorId: j.operatorId,
-      date: j.date, due: WS.day(WS.daysBetween(T, j.date) + (op.terms || 30)),
+      date: j.date, due: WS.day(WS.daysBetween(T, j.date) + (op.terms != null && op.terms !== '' ? +op.terms : 30)),
       hours: Math.round(hrs * 100) / 100, rate: rate,
       labour: labour, partsNet: partsNet, discount: disc, net: net, vat: vat,
       total: Math.round((net + vat) * 100) / 100,
@@ -676,6 +695,25 @@ WS.seed = function () {
     estHours: 2.5, priority: 'high',
     notes: 'Broken down on the A23 at Purley. Reported as no air build up.',
     audit: [{ at: ago(85), who: 'Office', what: 'Job card created from a phone call' }] }));
+
+  /* a breakdown call out on its way (6 Dec): Lee accepted it and is driving there, the office sees him on the map */
+  (function () {
+    var b0 = { lat: 51.3925, lng: -0.1135 }, pt = { lat: 51.3378, lng: -0.1142 }, trail = [], k;
+    for (k = 0; k <= 8; k++) {
+      var f = k / 12, w = Math.sin(k * 1.3) * 0.0012;
+      trail.push({ lat: Math.round((b0.lat + (pt.lat - b0.lat) * f) * 1e5) / 1e5, lng: Math.round((b0.lng + (pt.lng - b0.lng) * f + w) * 1e5) / 1e5, acc: 12, at: ago(18 - k * 2) });
+    }
+    var bj = newJob({ vehicle: vIn(22), type: 'Breakdown', date: T, bay: '', fitterId: f3.id, status: 'in_progress', estHours: 2.5, order: -1, priority: 'high', source: 'Breakdown',
+      notes: 'Breakdown: no air build up, red warning on the dash. At the A23 Brighton Road, Purley',
+      clockOns: [{ fitterId: f3.id, start: ago(18), end: '' }],
+      audit: [{ at: ago(26), who: 'Office', what: 'Breakdown call out sent to ' + f3.name + ', urgent' }, { at: ago(24), who: f3.name, what: 'Breakdown accepted' },
+        { at: ago(18), who: f3.name, what: 'Breakdown: on my way' }] });
+    bj.breakdown = { loc: 'A23 Brighton Road, Purley, by the garage', lat: pt.lat, lng: pt.lng, place: 'A23 Brighton Road, Purley', postcode: '', how: 'pin', miles: 3.8,
+      cName: 'Jo Fleetdesk', cPhone: '01632 960555', dName: 'Kev', dPhone: '07700 900321', fault: 'No air build up, red warning on the dash. Parked up on the hard shoulder.' };
+    bj.bdSteps = { sent: { at: ago(26), by: 'Office' }, accepted: { at: ago(24), by: f3.name }, onway: { at: ago(18), by: f3.name }, gps: 'on' };
+    bj.bdTrail = trail; bj.bdSeen = trail[trail.length - 1]; bj.bdDemo = true;
+    jobs.push(bj);
+  })();
 
   jobs.push(newJob({ vehicle: vIn(14), type: 'Collection / delivery', date: T, bay: 'Mobile van', fitterId: '', status: 'booked', estHours: 1 }));
 
@@ -919,7 +957,7 @@ WS.seed = function () {
       { id: 'pr_si4', section: 'Safety inspection', name: '4 axle', price: 190, unit: 'each' }, { id: 'pr_sit', section: 'Safety inspection', name: 'Trailer', price: 135, unit: 'each' },
       { id: 'pr_mot', section: 'MOT inspection', name: '2, 3, 4 axle', price: 175, unit: 'each' }, { id: 'pr_mott2', section: 'MOT inspection', name: 'Trailer 2 axle', price: 115, unit: 'each' },
       { id: 'pr_mott3', section: 'MOT inspection', name: 'Trailer 3 axle +', price: 135, unit: 'each' },
-      { id: 'pr_call', section: 'Breakdown service', name: 'Call out inc 1st hour', price: 120, unit: 'each' },
+      { id: 'pr_call', section: 'Breakdown service', name: 'Call out inc 1st hour', price: 120, unit: 'each' }, { id: 'pr_mile', section: 'Other services', name: 'Mileage', price: 0.6, unit: 'mile' },
       { id: 'pr_bt', section: 'Other services', name: 'Brake test', price: 25, unit: 'axle' }, { id: 'pr_hla', section: 'Other services', name: 'Headlight alignment', price: 35, unit: 'each' },
       { id: 'pr_sc', section: 'Other services', name: 'Steam clean (chassis and cab)', price: 130, unit: 'each' }, { id: 'pr_oil', section: 'Other services', name: 'Engine oil', price: 5.4, unit: 'litre' },
       { id: 'pr_od', section: 'Other services', name: 'Oil disposal', price: 11.5, unit: 'each' }
@@ -940,3 +978,83 @@ WS.seed = function () {
 };
 
 window.WS = WS;
+
+/* Work not billed yet (Money): a few realistic lines so the screen shows what it finds. All made up.
+   Other with a reg in the note (time nobody can bill), Workshop maintenance with a reg, clinic at a site with no customer
+   picked, and an invoice for fewer hours than were clocked. Done jobs with no invoice are already in the seed. */
+(function () {
+  var seed0 = WS.seed;
+  function at(d, hm) { return d + 'T' + hm + ':00'; }
+  WS.seed = function () {
+    var s = seed0.apply(this, arguments);
+    try {
+      var F = s.settings.fitters || [], used = {};
+      /* a weekday in the last fortnight when the technician has no day logged and a gap with no job clock, len minutes long */
+      function gap(f, d, len) {
+        var cl = [];
+        s.jobs.forEach(function (j) { (j.clockOns || []).forEach(function (c) { if (c.fitterId === f.id && c.start && String(c.start).slice(0, 10) === d) cl.push([new Date(c.start).getTime(), c.end ? new Date(c.end).getTime() : Date.now()]); }); });
+        for (var m = 7 * 60; m + len <= 17 * 60; m += 15) {
+          var a = new Date(d + 'T' + String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') + ':00').getTime(), b = a + len * 60000;
+          if (!cl.some(function (c) { return c[0] < b && c[1] > a; })) return m;
+        }
+        return -1;
+      }
+      function hhmm(m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+      function slot(skip, len) {
+        for (var n = 1; n <= 12; n++) {
+          var d = WS.day(-n), w = WS.parse(d).getDay(); if (w === 0 || w === 6) continue;
+          for (var k = 0; k < F.length; k++) {
+            var f = F[(k + skip) % F.length];
+            if (used[f.id + d] || (f.dayLog || []).some(function (e) { return e.date === d; })) continue;
+            var m = gap(f, d, len); if (m < 0) continue;
+            used[f.id + d] = 1; return { f: f, d: d, s: hhmm(m), e: hhmm(m + len) };
+          }
+        }
+        return null;
+      }
+      var lorry = s.vehicles.filter(function (v) { return !/trailer/i.test(v.type) && v.operatorId; });
+      function put(x, st) { x.f.dayLog = (x.f.dayLog || []).concat([{ date: x.d, on: at(x.d, '07:00'), off: at(x.d, '17:00'), st: st }]); }
+      var a = slot(0, 165), b = slot(1, 150), c = slot(2, 270);
+      if (a && lorry[3]) put(a, [{ k: 'other', start: at(a.d, a.s), end: at(a.d, a.e), note: 'Air leak on ' + lorry[3].reg.toLowerCase() + ', replaced the brake chamber' }]);
+      if (b && lorry[7]) put(b, [{ k: 'maint', start: at(b.d, b.s), end: at(b.d, b.e), note: 'Mirror arm and wing ' + lorry[7].reg }]);
+      s.settings.clinicSites = ['Hilltop Haulage yard', 'Riverside depot'];
+      s.settings.clinicFrom = WS.day(-13);
+      if (c) put(c, [{ k: 'clinic', start: at(c.d, c.s), end: at(c.d, c.e), note: 'Riverside depot' }]);
+      /* an invoice for fewer hours than were clocked: 1.5h off its labour */
+      var since = WS.day(-13), rateOf = function (op) { var o = s.operators.filter(function (x) { return x.id === op; })[0]; return +(o && o.labourRate) || +s.settings.labourRate || 0; };
+      var inv = s.invoices.filter(function (i) {
+        var j = s.jobs.filter(function (j) { return j.id === i.jobId; })[0];
+        if (!j || i.date < since || (i.priceLines || []).length || !(i.hours >= 3)) return false;
+        return true;
+      }).sort(function (x, y) { return y.date.localeCompare(x.date); })[0];
+      if (inv) {
+        var r = +inv.rate || rateOf(inv.operatorId), h = Math.round((inv.hours - 1.5) * 100) / 100, r2 = function (n) { return Math.round(n * 100) / 100; };
+        inv.hours = h; inv.labour = r2(h * r);
+        var op = s.operators.filter(function (x) { return x.id === inv.operatorId; })[0] || {}, gross = r2(inv.labour + (+inv.partsNet || 0)), disc = Math.round(gross * (+op.discount || 0)) / 100;
+        inv.discount = disc; inv.net = r2(gross - disc); inv.vat = r2(inv.net * (+s.settings.vat || 20) / 100); inv.total = r2(inv.net + inv.vat);
+      }
+      /* Money not invoiced (11 Dec): a write-up over the time clocked on its line, extra work sent for approval and never
+         answered on a finished job, and work held on a job with no fitter */
+      var recent = WS.day(-10), f0 = F[0];
+      var qcj = s.jobs.filter(function (j) { return j.status === 'qc' && !j.invoiceId && j.vehicleId && j.operatorId && (j.date || '') >= recent; })[0];
+      if (qcj && f0) {
+        var ins = qcj.inspection && qcj.inspection.sections ? JSON.parse(JSON.stringify(qcj.inspection)) : { sections: [] };
+        if (!ins.sections.length) ins.sections.push({ name: 'Lamps', items: [] });
+        ins.sections[0].items = (ins.sections[0].items || []).concat([{ name: 'Marker lamps', state: 'D', note: 'Offside lens cracked', fix: 'Replaced marker lamp and lens 1.5h', rectBy: f0.name, rectAt: at(qcj.date, '15:00') }]);
+        qcj.inspection = ins;
+      }
+      var dj = s.jobs.filter(function (j) { return j.status === 'done' && !j.invoiceId && j.vehicleId && j.operatorId && (j.date || '') >= recent; })[0];
+      if (dj) s.approvals.push({ id: 'a_nisample', jobId: dj.id, operatorId: dj.operatorId, vehicleId: dj.vehicleId, raisedBy: 'Office', raisedAt: at(dj.date, '11:00'),
+        title: 'Nearside rear spring bush worn, replace', detail: '', estHours: 6, parts: [], photos: [], status: 'Sent', sentAt: at(dj.date, '11:05'), decidedAt: '', decidedBy: '', channel: 'email' });
+      var bj = s.jobs.filter(function (j) { return j.status === 'booked' && !j.invoiceId && j.vehicleId && j.operatorId && (j.date || '') >= recent && (j.date || '') <= WS.day(0); })[0];
+      var hd = slot(3, 120);
+      if (bj && hd) {
+        bj.fitterId = '';
+        bj.tasks = (bj.tasks || []).concat([{ id: 'ni_t1', text: 'Brakes binding', done: true, fix: 'Freed off and adjusted the brakes', by: hd.f.name }]);
+        bj.clockOns = (bj.clockOns || []).concat([{ id: 'ni_c1', fitterId: hd.f.id, start: at(hd.d, hd.s), end: at(hd.d, hd.e) }]);
+        put(hd, []);
+      }
+    } catch (e) { console.warn('unbilled sample', e); }
+    return s;
+  };
+})();

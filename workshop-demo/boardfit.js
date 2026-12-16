@@ -153,7 +153,7 @@
     var fin = j.status === 'qc' || j.status === 'done', running = (j.clockOns || []).some(function (c) { return !c.end; });
     return '<div class="jcard' + (fin ? ' bf-fin' : '') + '" data-job="' + j.id + '">' +
       '<div class="r1"><span class="rg">' + (v ? WS.fleetLead(v) : '') + esc(v ? v.reg : j.type) + (v ? WS.fleetTag(v) : '') + '</span>' + O.chip(j.type, 'go') + '</div>' +
-      '<div class="op">' + esc(o ? o.name : 'Internal') + '</div>' +
+      '<div class="op">' + esc(o ? o.name : 'Internal') + '</div>' + (WS.carriedChip(j, WS.day(0)) ? '<div style="margin:3px 0">' + WS.carriedChip(j, WS.day(0)) + '</div>' : '') +
       '<div class="r2">' + (fin ? '<span class="pill ok">Complete</span>' : O.pill(running ? 'On it now' : WS.statusLabel(j.status), running ? 'go' : WS.statusCls(j.status))) +
       '<span class="muted sm">' + (j._planStart != null ? esc(WS.clockHM(j._planStart)) + ' · ' : '') + esc(WS.hrs(j.estHours || 0)) + '</span>' +
       (j.status === 'qc' ? O.chip('QC to pass', 'warn') : p.state === 'over' ? O.chip('over time', 'bad') : '') + '</div></div>';
@@ -177,6 +177,7 @@
   }
   function give(jobId, fid) {
     var j = WS.job(jobId); if (!j || (j.fitterId || '') === fid) return;
+    if (WS.carriedNow(j)) WS.toToday(j, (WS.me && WS.me() ? WS.me().first : 'Office'));   // carried over: it becomes today's job
     var f = WS.fitter(fid);
     j.fitterId = fid;
     j.order = fid ? WS.dayPlan(fid, j.date || WS.day(0)).length : 99;

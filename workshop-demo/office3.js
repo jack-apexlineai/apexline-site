@@ -2,6 +2,8 @@
    purchase orders, compliance, Earned Recognition, timesheets,
    reports and settings. Boots the app at the bottom. */
 (function () {
+  /* a brake figure on the sheet: 52%, N/A (no secondary on a trailer's printout, 11 Dec) or - when none was put in */
+  function brakeFig(v) { return v === '' || v == null ? '-' : String(v).toUpperCase() === 'N/A' ? 'N/A' : String(v).replace(/[&<>"]/g, '') + '%'; }
   var $ = WS.$, esc = WS.esc, O = WS.O;
   var S = O.SCREENS, W = O.WIRE;
   var pill = O.pill, chip = O.chip, stat = O.stat, kpi = O.kpi, head = O.head, empty = O.empty;
@@ -58,6 +60,19 @@
       return;
     }
     var defects = 0;
+    var step0 = O.sheetStep || null;
+    /* the office ticks a finding on a SIGNED sheet as sorted later, as on TruckFile (video 56601, 10 Dec). The signed finding
+       stays exactly as it was: the mark is kept beside it (officeRect: who, when, an optional note), in the history too */
+    var oRect = function (x, key) {
+      var m = x.officeRect;
+      if (m) return '<div class="orect-mark" style="margin-top:6px;padding:8px 10px;border-radius:9px;background:var(--soft);font-size:15px">' +
+        '<b style="color:var(--ok, #157f3b)">Rectified by ' + esc(m.by) + ', ' + esc(WS.dateUK(String(m.at).slice(0, 10))) + '</b>' +
+        ' <span class="muted sm">(marked in the office after sign off)</span>' + (m.note ? '<div style="margin-top:3px">' + esc(m.note) + '</div>' : '') +
+        (ins.lockedAt ? ' <button type="button" class="btn alt sm noprint" data-orectx="' + key + '" style="margin-top:6px">Remove this mark</button>' : '') + '</div>';
+      return ins.lockedAt ? '<div class="noprint" style="margin-top:8px" data-orectw="' + key + '"><button type="button" class="btn sm" data-orect="' + key + '" style="font-size:15px;font-weight:800">Mark as rectified</button></div>' : '';
+    };
+    /* off the road only when it really was: a sheet locked as NOT roadworthy, or (not locked yet) the vehicle marked off the road now */
+    var offRoad = ins.lockedAt ? !!ins.notRoadworthy : !!(v && v.vor);
     ins.sections.forEach(function (s) { s.items.forEach(function (i) { if (i.state === 'D') defects++; }); });
     var body = O.reportHead(j, ins) +
       (ins.notRoadworthy
@@ -71,9 +86,9 @@
           'This record cannot be altered and is kept for 15 months.</div>') +
       (ins.brake && ins.brake.na ? '<div class="flagbox" style="margin-bottom:14px"><b>No brake test on this inspection.</b> ' + esc(ins.brake.na.reason) + '<div class="muted sm">' + esc(ins.brake.na.by) + ', ' + esc(WS.whenUK(ins.brake.na.at)) + '</div></div>' : '') +
       (!(ins.brake && ins.brake.na) ? '<div class="grid g4" style="margin-bottom:14px">' +
-      '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Service brake</div><div class="b" style="font-size:18px">' + ins.brake.service + '%</div></div>' +
-      '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Secondary</div><div class="b" style="font-size:18px">' + ins.brake.secondary + '%</div></div>' +
-      '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Parking</div><div class="b" style="font-size:18px">' + ins.brake.parking + '%</div></div>' +
+      '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Service brake</div><div class="b" style="font-size:18px">' + brakeFig(ins.brake.service) + '</div></div>' +
+      '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Secondary</div><div class="b" style="font-size:18px">' + brakeFig(ins.brake.secondary) + '</div></div>' +
+      '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Parking</div><div class="b" style="font-size:18px">' + brakeFig(ins.brake.parking) + '</div></div>' +
       '<div class="k" style="background:var(--soft);border-radius:11px;padding:11px 13px"><div class="muted sm">Method</div><div class="b sm">' + esc(ins.brake.method) + ', ' + esc(ins.brake.laden) + '</div></div>' +
       '</div>' : '') +
       (ins.retorque && ins.retorque.done ? '<div class="hint" style="margin-bottom:12px">Wheel re torque recorded at ' +
@@ -89,35 +104,72 @@
           '<span class="cnt">' + (bad ? bad + ' defect' : 'all serviceable') + '</span></div>' +
           sec.items.map(function (i) {
             return '<div class="iitem" data-sym="' + esc(i.state === 'D' || i.state === 'A' || i.state === 'N/A' ? i.state : 'ok') + '">' + O.sheetSym(i.state) + '<div class="nm">' + esc(i.name) + '</div>' +
-              (i.state === 'A' && (i.note || i.photo || (i.photos || []).length) ? '<div class="dnote">' + esc(i.note || '') + (i.photo || (i.photos || []).length ? '<div style="margin-top:6px">' + (i.photo ? '<img class="thumb" src="' + i.photo + '" alt="advisory photo">' : '') + WS.storePhotoHtml(i) + '</div>' : '') + '</div>' : '') +
+              (i.state === 'A' && (i.note || i.photo || (i.photos || []).length || (i.videos || []).length) ? '<div class="dnote">' + esc(i.note || '') + (i.photo || (i.photos || []).length || (i.videos || []).length ? '<div style="margin-top:6px">' + (i.photo ? '<img class="thumb" src="' + i.photo + '" alt="advisory photo">' : '') + WS.storePhotoHtml(i) + '</div>' : '') + '</div>' : '') +
+              (i.state === 'A' ? oRect(i, ins.sections.indexOf(sec) + '|' + sec.items.indexOf(i) + '|0') : '') +
               // every defect under the item, each with its own photo and who rectified it when (3 Dec: several defects per item)
               (i.state === 'D' ? [i].concat(i.more || []).map(function (d, k) {
                 return '<div class="dnote"' + (k ? ' style="border-top:1px dashed var(--line);margin-top:8px;padding-top:8px"' : '') + '>' + (i.more && i.more.length ? '<div class="muted sm">Defect ' + (k + 1) + '</div>' : '') +
-                  '<b>' + esc(d.note) + '</b>' + (d.photo || (d.photos || []).length ? '<div style="margin-top:6px">' + (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') + (WS.storePhotoHtml ? WS.storePhotoHtml(d) : '') + '</div>' : '') +
+                  '<b>' + esc(d.note) + '</b>' + (d.photo || (d.photos || []).length || (d.videos || []).length ? '<div style="margin-top:6px">' + (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') + (WS.storePhotoHtml ? WS.storePhotoHtml(d) : '') + '</div>' : '') +
                   (d.rectBy && d.rectAt ? (d.fix ? '<div style="margin-top:4px">' + esc(d.fix) + '</div>' : '') + '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(d.rectBy) + ' on ' + WS.dateUK(d.rectAt) + '</div>' + O.defectTimeHtml(j, sec, i, d, k)
-                    : '<div style="margin-top:4px;color:var(--bad);font-weight:700">Not rectified: the vehicle was reported off the road</div>') + '</div>';
+                    : '<div style="margin-top:4px;color:var(--bad);font-weight:700">' + (offRoad ? 'Not rectified: the vehicle was reported off the road' : 'Not rectified yet') + (d.officeRect ? ' when signed' : '') + '</div>' +
+                      oRect(d, ins.sections.indexOf(sec) + '|' + sec.items.indexOf(i) + '|' + k)) + '</div>';
               }).join('') : '') +
               '</div>';
           }).join('') + '</div>';
-      }).join('');
+      }).join('') +
+      // photos of what was done (8 Dec), on the report and its print
+      (WS.rectPhotoList && WS.rectPhotoList(j).length ? '<div class="isec rectsec"><div class="sh">Rectification photo' + (WS.rectPhotoList(j).length > 1 ? 's' : '') +
+        '<span class="cnt">' + WS.rectPhotoList(j).length + '</span></div><div style="padding:8px 4px">' + WS.rectPhotosHtml(j, { big: true }) + '</div></div>' : '');
     O.modal('Safety inspection · ' + (v ? v.reg : ''), body, null, null, 'wide',
       '<button class="btn alt" id="shPrint">Print</button>');
     $('shPrint').onclick = function () { O.printModal(); };
     if (WS.fillStorePhotos) WS.fillStorePhotos(document.querySelector('.modal'));
+    var at = function (key) { var q = key.split('|'), it = ins.sections[+q[0]].items[+q[1]]; return { it: it, d: +q[2] ? (it.more || [])[+q[2] - 1] : it, k: +q[2] }; };
+    var who = function () { var u = WS.me && WS.me(); return u ? ((u.first || '') + ' ' + (u.last || '')).trim() || u.username : 'Office'; };
+    var again = function () { O.sheetView(jobId, step0 || undefined); };
+    document.querySelectorAll('[data-orect]').forEach(function (b) {
+      b.onclick = function () {
+        var w = b.parentNode, key = b.dataset.orect;
+        w.innerHTML = '<label class="f" style="margin:0"><span class="lb" style="font-size:15px;font-weight:800">What was done? (you can leave it blank)</span>' +
+          '<input class="in" data-orectn="' + key + '" maxlength="2000" style="font-size:16px" placeholder="Like: plates fitted by Mark 12 Dec"></label>' +
+          '<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn" data-orectok="' + key + '">Save: rectified</button><button type="button" class="btn alt" data-orectno="1">Cancel</button></div>';
+        w.querySelector('[data-orectno]').onclick = again;
+        w.querySelector('[data-orectok]').onclick = function () {
+          var x = at(key);
+          if (!x.d || x.d.officeRect) { again(); return; }
+          if (!ins.lockedAt) { WS.toast('That sheet is not signed off.', 'bad'); again(); return; }
+          var note = (w.querySelector('[data-orectn]').value || '').trim().slice(0, 2000), by = who();
+          x.d.officeRect = { by: by, at: WS.nowStamp(), note: note };
+          WS.audit(j, by, 'Marked rectified on the signed ' + (ins.formName || 'inspection sheet') + (step0 ? ' (MOT step ' + step0 + ')' : '') + ': ' + x.it.name +
+            (x.d.note ? ', ' + x.d.note : '') + (note ? '. ' + note : '') + '. The signed finding is kept as it was');
+          WS.save(); WS.toast('Marked rectified. The signed sheet is unchanged.', 'ok'); again();
+        };
+        w.querySelector('input').focus();
+      };
+    });
+    document.querySelectorAll('[data-orectx]').forEach(function (b) {
+      b.onclick = function () {
+        var x = at(b.dataset.orectx), m = x.d && x.d.officeRect;
+        if (!m || !confirm('Remove the mark "Rectified by ' + m.by + '" from ' + x.it.name + '?')) return;
+        delete x.d.officeRect;
+        WS.audit(j, who(), 'Removed the mark "Rectified by ' + m.by + ', ' + WS.dateUK(String(m.at).slice(0, 10)) + '" from ' + x.it.name + ' on the signed sheet');
+        WS.save(); again();
+      };
+    });
   };
 
   /* ============================ invoices ============================ */
   O.createInvoice = function (j) {
     var q = WS.quoteJob(j), o = WS.operator(j.operatorId);
-    if (q.billed ? !(q.net > 0) : !q.hours && !(j.parts || []).length) { WS.toast('Nothing to invoice: no time clocked and no parts.', 'bad'); return; }
+    if (q.billed ? !(q.net > 0) : !q.hours && !(j.parts || []).length && !(q.workParts || []).length) { WS.toast('Nothing to invoice: no time clocked and no parts.', 'bad'); return; }
     var n = 4128 + WS.state.invoices.length;
     var inv = {
       id: WS.uid('i'), no: 'INV-' + n, jobId: j.id, vehicleId: j.vehicleId, operatorId: j.operatorId,
-      date: WS.day(0), due: WS.day(WS.rateFor(j.operatorId).terms),
+      date: WS.day(0), raisedAt: WS.nowStamp(), due: WS.day(WS.rateFor(j.operatorId).terms),
       hours: q.hours, rate: q.rate, labour: q.labour, partsNet: q.partsNet,
       discount: q.discount, net: q.net, vat: q.vat, total: q.total, cost: q.cost,
-      xeroExported: '', xeroId: '', paid: '', parts: q.billed ? q.parts : (j.parts || []).slice(), orderNo: j.orderNo || '',
-      labourLines: q.billed ? q.labourLines : null, priceLines: q.billed ? q.priceLines : [], fixedNet: q.fixedNet || 0   // passed at QC: itemised
+      xeroExported: '', xeroId: '', paid: '', parts: q.billed ? q.parts : (j.parts || []).concat(q.workParts || []), orderNo: j.orderNo || '',
+      labourLines: q.billed ? WS.writeUpLabour(j, q.labourLines) : null, labourDesc: q.billed ? '' : WS.labourDesc(j), priceLines: q.billed ? q.priceLines.concat(WS.qcMissed ? WS.qcMissed(j, q) : []) : (WS.sheetNoteLines ? WS.sheetNoteLines(j) : []), fixedNet: q.fixedNet || 0   // passed at QC: itemised
     };
     WS.state.invoices.push(inv);
     j.invoiceId = inv.id;
@@ -226,14 +278,8 @@
     pend.forEach(function (i) {
       var o = WS.operator(i.operatorId) || {}, v = WS.vehicle(i.vehicleId) || {};
       function row(desc, qty, unit, acc) { rows.push([o.name, o.email, i.no, v.reg, WS.dateUK(i.date), WS.dateUK(i.due), desc, qty, unit, acc, x.taxType, 'Vehicle', v.reg]); }
-      if ((i.labourLines || []).length) i.labourLines.forEach(function (l) { row(l.desc + ', ' + WS.hrsDec(l.hours) + ' hours (decimal)', l.hours, l.rate, x.salesAccount); });
-      else if (i.labour || !(i.priceLines || []).length) row('Labour ' + WS.hrsDec(i.hours) + ' hours (decimal) at ' + WS.money(i.rate), i.hours, i.rate, x.salesAccount);
-      (i.priceLines || []).forEach(function (l) { row(l.name, l.qty, l.price, x.salesAccount); });
-      (i.parts || []).forEach(function (p) {
-        var rc = WS.rateFor(i.operatorId);
-        rows.push([o.name, o.email, i.no, v.reg, WS.dateUK(i.date), WS.dateUK(i.due),
-          'Parts: ' + p.name + (p.partNo ? ' ' + p.partNo : ''), p.qty, p.sell != null ? p.sell : Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100, x.partsAccount, x.taxType, 'Vehicle', v.reg]);
-      });
+      /* one line per thing on the invoice, the very lines Xero gets (WS.invLines, 10 Dec): labour as hours x the hourly rate */
+      WS.invLines(i.labourDesc ? i : Object.assign({}, i, { labourDesc: WS.labourDesc(WS.job(i.jobId), true) })).forEach(function (l) { row(l.desc, l.qty, l.unit, l.kind === 'parts' ? x.partsAccount : x.salesAccount); });
     });
     WS.download('xero-invoices-' + WS.day(0) + '.csv', WS.csv(rows));
     pend.forEach(function (i) { i.xeroExported = WS.nowStamp(); });
@@ -243,12 +289,18 @@
     WS.toast(pend.length + ' invoice' + (pend.length > 1 ? 's' : '') + ' exported. They will not go again.', 'ok');
   }
 
+  /* the workshop's own invoice header (asked for: the workshop sends a blank template, on every invoice). When it comes: save
+     it in this folder as invoice-header.png (wide, the top strip only), set the line below to 'invoice-header.png?v=1' and bump
+     office3.js. Every invoice then opens with it in place of the logo, name and address; the number, dates and the rest stay. */
+  WS.INVOICE_HEADER = WS.INVOICE_HEADER || '';
+  function headerImg() { return WS.INVOICE_HEADER ? '<img id="invHeader" src="' + esc(WS.INVOICE_HEADER) + '" alt="' + esc(WS.state.settings.name || '') + '" style="display:block;width:100%;max-height:220px;object-fit:contain;object-position:left top;margin-bottom:12px">' : ''; }
   O.invoiceView = function (id) {
     var i = WS.invoice(id), o = WS.operator(i.operatorId), v = WS.vehicle(i.vehicleId);
     var j = WS.job(i.jobId), st = WS.state.settings;
     var rc = WS.rateFor(i.operatorId);
-    var body = '<div class="inv">' +
-      '<div class="ih"><div>' + (st.logo ? WS.logoHtml('inv-logo') : '') + '<h2 id="invName">' + esc(st.name) + '</h2>' +   // 2 Dec: the name in words on every invoice, then address, telephone, email
+    var hd = headerImg();
+    var body = '<div class="inv">' + hd +
+      '<div class="ih"><div' + (hd ? ' style="display:none"' : '') + '>' + (st.logo ? WS.logoHtml('inv-logo') : '') + '<h2 id="invName">' + esc(st.name) + '</h2>' +   // 2 Dec: the name in words on every invoice, then address, telephone, email
       '<div class="muted" id="invFrom" style="font-size:12.5px;line-height:1.55;margin-top:6px">' + [st.address, st.phone ? 'Tel ' + st.phone : '', st.email].filter(Boolean).map(esc).join('<br>') + '<br>VAT ' + esc(st.vatNo) + ' · O licence ' + esc(st.opLicence) + '</div></div>' +
       '<div class="n"><div style="font-size:22px;font-weight:800">INVOICE</div>' +
       '<div style="font-size:14px;font-weight:700;margin-top:4px">' + esc(i.no) + '</div>' +
@@ -265,19 +317,12 @@
       '<div style="font-weight:700;margin-top:4px">' + esc(j ? j.no : '') + '</div>' +
       '<div class="muted" style="font-size:12.5px">' + esc(j ? j.type : '') + '</div></div></div>' +
       '<table><thead><tr><th>Description</th><th style="text-align:right">Qty</th><th style="text-align:right">Unit</th><th style="text-align:right">Amount</th></tr></thead><tbody>' +
-      ((i.labourLines || []).length ? i.labourLines.map(function (l) {
-        return '<tr><td>' + esc(l.desc) + '<div class="muted" style="font-size:11px">Labour, ' + WS.dur(l.hours) + '</div></td><td style="text-align:right">' + WS.hrsDec(l.hours) + '</td>' +
-          '<td style="text-align:right">' + WS.money(l.rate) + '</td><td style="text-align:right">' + WS.money(l.amount) + '</td></tr>';
-      }).join('') : i.labour || !(i.priceLines || []).length ? '<tr><td>Workshop labour, ' + WS.dur(i.hours) + '<div class="muted" style="font-size:11px">Qty is in hours</div></td><td style="text-align:right">' + WS.hrsDec(i.hours) + '</td>' +
-      '<td style="text-align:right">' + WS.money(i.rate) + '</td><td style="text-align:right">' + WS.money(i.labour) + '</td></tr>' : '') +
-      (i.priceLines || []).map(function (l) {
-        return '<tr><td>' + esc(l.name) + '</td><td style="text-align:right">' + l.qty + '</td><td style="text-align:right">' + WS.money(l.price) + '</td><td style="text-align:right">' + WS.money(l.price * l.qty) + '</td></tr>';
-      }).join('') +
-      (i.parts || []).map(function (p) {
-        var unit = p.sell != null ? p.sell : Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100;
-        return '<tr><td>' + esc(p.name) + (p.partNo ? ' <span class="muted">' + esc(p.partNo) + '</span>' : '') + '</td>' +
-          '<td style="text-align:right">' + p.qty + '</td><td style="text-align:right">' + WS.money(unit) + '</td>' +
-          '<td style="text-align:right">' + WS.money(unit * p.qty) + '</td></tr>';
+      /* the lines Xero gets, to the penny (WS.invLines, 10 Dec): labour as hours x the hourly rate; the discount is in the totals */
+      WS.invLines(i.labourDesc ? i : Object.assign({}, i, { labourDesc: WS.labourDesc(j, true) })).filter(function (l) { return l.kind !== 'discount'; }).map(function (l) {
+        var what = l.kind === 'labour' ? esc(l.name) + '<div class="muted" style="font-size:11px">Labour, ' + WS.dur(l.hours) + (l.main ? '. Qty is in hours' : '') + '</div>'
+          : esc(l.name) + (l.partNo ? ' <span class="muted">' + esc(l.partNo) + '</span>' : '');
+        return '<tr><td>' + what + '</td><td style="text-align:right">' + (l.kind === 'labour' ? WS.hrsDec(l.qty) : l.qty) + '</td>' +
+          '<td style="text-align:right">' + WS.money(l.unit) + '</td><td style="text-align:right">' + WS.money(l.amount) + '</td></tr>';
       }).join('') + '</tbody></table>' +
       '<div class="tot">' +
       (i.discount ? '<div><span>Subtotal</span><span>' + WS.money(Math.round((i.net + i.discount) * 100) / 100) + '</span></div><div><span>Contract discount</span><span>-' + WS.money(i.discount) + '</span></div>' : '') +
@@ -321,6 +366,8 @@
       stat('On order', openPo.length, openPo.length ? 'purchase orders out' : 'nothing on order') +
       stat('Due in today', st.pos.filter(function (p) { return p.status === 'Ordered' && p.expected === WS.day(0); }).length, 'check the gate') +
       '</div>' +
+      (WS.negStock && WS.negStock().length ? '<div class="flagbox" id="stNeg" style="margin-bottom:14px"><b>Count these, the system shows below 0:</b> ' +
+        esc(WS.negStock().map(function (s) { return s.name + ' (' + s.qty + ')'; }).join(', ')) + '</div>' : '') +
       (low.length ? '<div class="flagbox" style="margin-bottom:14px"><b>Running low:</b> ' +
         esc(low.map(function (s) { return s.name + ' (' + s.qty + ')'; }).join(', ')) + '</div>' : '') +
 
@@ -360,9 +407,10 @@
       b.onclick = function () {
         var po = WS.state.pos.filter(function (p) { return p.id === b.dataset.recv; })[0];
         po.status = 'Received'; po.received = WS.nowStamp();
+        var sp = WS.supplier(po.supplierId);
         po.lines.forEach(function (l) {
           var s = WS.stockItem(l.stockId);
-          if (s) { s.qty += l.qty; s.onOrder = Math.max(0, s.onOrder - l.qty); }
+          if (s) { WS.stockMove(s, +l.qty || 0, { k: 'in', sup: sp ? sp.name : '', sid: po.supplierId || '', ref: po.no }); s.onOrder = Math.max(0, (+s.onOrder || 0) - l.qty); }
         });
         WS.save(); O.render();
         WS.toast(po.no + ' booked in. Stock updated.', 'ok');
@@ -404,7 +452,7 @@
   O.stockEdit = function (id) {
     var s = WS.stockItem(id);
     O.modal(s.name,
-      '<div class="row"><label class="f"><span class="lb">In stock</span><input class="in" id="sQty" type="number" value="' + s.qty + '"></label>' +
+      '<div class="row"><label class="f"><span class="lb">In stock</span><input class="in" id="sQty" type="number" step="any" value="' + s.qty + '"></label>' +
       '<label class="f"><span class="lb">Minimum</span><input class="in" id="sMin" type="number" value="' + s.min + '"></label>' +
       '<label class="f"><span class="lb">Cost</span><input class="in" id="sCost" type="number" step="0.01" value="' + s.cost + '"></label>' +
       '<label class="f"><span class="lb">Sell each</span><input class="in" id="sSell" type="number" step="0.01" min="0" value="' + (+s.sell > 0 ? s.sell : '') + '" placeholder="Blank: cost plus markup"></label></div>' +
@@ -413,7 +461,7 @@
       '<label class="f"><span class="lb">Warranty months</span><input class="in" id="sWar" type="number" value="' + s.warranty + '"></label></div>' +
       '<div class="hint">Parts come off this list every time a fitter adds one to a job card, so the shelf and the system stay in step.</div>',
       'Save', function () {
-        s.qty = parseInt($('sQty').value, 10) || 0;
+        var sq = parseFloat($('sQty').value); s.qty = isNaN(sq) ? 0 : Math.round(sq * 100) / 100;   // 2.5 litres stays 2.5 (audit C19)
         s.min = parseInt($('sMin').value, 10) || 0;
         s.cost = parseFloat($('sCost').value) || 0;
         var sv = parseFloat($('sSell').value); if (sv > 0) s.sell = Math.round(sv * 100) / 100; else delete s.sell;
@@ -446,10 +494,12 @@
   S.compliance = function () {
     var all = WS.dueItemsAll(183);
     var items = all.filter(function (i) { return !i.vehicle.vor && !WS.compSkipped(i); });
-    var hidden = all.filter(function (i) { return !i.vehicle.vor && WS.compSkipped(i); });
+    var linked = all.filter(function (i) { var s = !i.vehicle.vor && WS.compSkipped(i); return s && s.job; });   // already booked in on a job: shown, never counted
+    var hidden = all.filter(function (i) { var s = !i.vehicle.vor && WS.compSkipped(i); return s && !s.job; });
     var vorVeh = WS.state.vehicles.filter(function (v) { return v.vor; });
     var over = items.filter(function (i) { return i.st.days < 0; });
     var soon = items.filter(function (i) { return i.st.days >= 0 && i.st.days <= 14; });
+    var toSun = (7 - WS.parse(WS.day(0)).getDay()) % 7, week = items.filter(function (i) { return i.st.days >= 0 && i.st.days <= toSun; });   // today to Sunday (15 Dec: "what we've actually got due this week")
     var months = [];
     for (var m = 0; m < 6; m++) {
       var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + m);
@@ -464,8 +514,9 @@
     return head('Compliance planner', 'Six months ahead for every vehicle, as the DVSA asks for',
       '<button class="btn alt sm" id="cExp">Export CSV</button>' +
       (soon.length ? '<button class="btn" id="cRemind">Remind every operator</button>' : '')) +
-      '<div class="grid g4" style="margin-bottom:16px">' +
+      '<div class="grid g4" id="compStats" style="margin-bottom:16px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">' +
       stat('Overdue now', over.length, over.length ? 'deal with these today' : 'nothing overdue', over.length ? 'bad' : 'ok') +
+      stat('Due this week', week.length, 'today to Sunday', week.length ? 'warn' : 'ok') +
       stat('Due in 14 days', soon.length, 'book them in', soon.length ? 'warn' : 'ok') +
       stat('Due in 6 months', items.length, 'across ' + (WS.state.vehicles.length - vorVeh.length) + ' vehicles on the road') +
       stat('Vehicles off the road', vorVeh.length, vorVeh.length ? 'left off this list' : 'all running', vorVeh.length ? 'bad' : 'ok') +
@@ -479,17 +530,37 @@
       (O.compFilter === 'overdue' ? '<div class="note" id="cFilt" style="margin:14px 0 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>Showing overdue only.</b>' +
         '<button type="button" class="btn alt sm" id="cAll">Show everything</button></div>' : '') +
       '<div class="vcards" id="compCards">' +
-      (O.compFilter === 'overdue' ? over : items).slice(0, 60).map(function (i) {
-        var o = WS.operator(i.vehicle.operatorId);
+      (O.compFilter === 'overdue' ? over : items.concat(linked).sort(function (a, b) { return a.st.days - b.st.days; })).slice(0, 60).map(function (i) {
+        var o = WS.operator(i.vehicle.operatorId), lk = WS.compSkipped(i), lj = lk && lk.job ? WS.job(lk.job) : null;
+        if (lk && lk.job) return '<div class="vcard ccard ok" data-comp="' + i.vehicle.id + '" data-clinked="' + esc(i.key) + '">' +
+          '<div class="vc-top"><span class="rl-plate">' + esc(i.vehicle.reg) + '</span>' + pill('Booked in: ' + (lk.jobNo || ''), 'ok') + '</div>' +
+          '<div class="vc-mk">' + esc(i.kind) + ' <span class="muted">was due ' + WS.dateShort(i.date) + '</span></div>' +
+          '<div style="font-size:15px;font-weight:800;color:var(--ok,#1f8a4c);margin:4px 0">Booked in: ' + esc(lk.jobNo || '') + (lj ? ' (' + esc(WS.compJobWhere(lj)) + ')' : '') + '</div>' +
+          '<div class="muted sm">' + esc((i.vehicle.make + ' ' + i.vehicle.model).trim()) + (o ? ' · ' + esc(o.name) : '') + '</div>' +
+          '<div class="vc-act" style="display:flex;flex-wrap:wrap;gap:6px">' + (lj ? '<button class="btn sm" data-cjob="' + esc(lj.id) + '">Open job</button>' : '') +
+          '<button class="btn alt sm" data-cundo="' + i.vehicle.id + '" data-key="' + esc(i.key) + '">Unlink</button></div></div>';
         return '<div class="vcard ccard ' + i.st.cls + '" data-comp="' + i.vehicle.id + '">' +
           '<div class="vc-top"><span class="rl-plate">' + esc(i.vehicle.reg) + '</span>' + pill(i.st.label, i.st.cls) + '</div>' +
           '<div class="vc-mk">' + esc(i.kind) + ' <span class="muted">due ' + WS.dateShort(i.date) + '</span></div>' +
           '<div class="muted sm">' + esc((i.vehicle.make + ' ' + i.vehicle.model).trim()) + (o ? ' · ' + esc(o.name) : '') + '</div>' +
-          '<div class="vc-act" style="display:flex;flex-wrap:wrap;gap:6px"><button class="btn sm" data-book="' + i.vehicle.id + '" data-kind="' + esc(i.kind) + '">Book in</button>' +
+          '<div class="vc-act" style="display:flex;flex-wrap:wrap;gap:6px"><button class="btn sm" data-cdone="' + i.vehicle.id + '" data-key="' + esc(i.key) + '" style="background:#1f8a4c;border-color:#1f8a4c;font-weight:800">Done</button>' +
+          (WS.compOpenJobs(i.vehicle).length ? '<button class="btn sm" data-clink="' + i.vehicle.id + '" data-key="' + esc(i.key) + '" style="font-weight:800">Already booked in</button>' : '') +
+          '<button class="btn sm" data-book="' + i.vehicle.id + '" data-kind="' + esc(i.kind) + '">Book in</button>' +
           (O.vcalAct ? '<button class="btn alt sm" data-cmail="' + i.vehicle.id + '">Email or call</button>' : '') +
           '<button class="btn alt sm" data-cskip="' + i.vehicle.id + '" data-key="' + esc(i.key) + '">Not doing this one</button></div></div>';
       }).join('') + '</div>' +
       (items.length > 60 ? '<div class="hint" style="margin-top:10px">Showing the first 60. Export the CSV for the lot.</div>' : '') +
+      (function () {
+        var recent = [];
+        WS.state.vehicles.forEach(function (v) { (v.compDone || []).forEach(function (e, k) { if (e && WS.daysBetween(String(e.at).slice(0, 10), WS.day(0)) <= 14) recent.push({ v: v, e: e, k: k }); }); });
+        recent.sort(function (a, b) { return String(b.e.at).localeCompare(String(a.e.at)); });
+        return recent.length ? '<details class="card" id="cDone" style="margin-top:16px"' + (O.compOpen === 'done' ? ' open' : '') + '><summary ' + sum + '>Marked done in the last 14 days (' + recent.length + ')</summary>' +
+          '<ul class="feed">' + recent.slice(0, 100).map(function (x) {
+            return '<li><div><div class="t"><span class="rl-plate">' + esc(x.v.reg) + '</span> ' + esc(x.e.kind) + ' <span class="muted">was due ' + esc(WS.dateUK(x.e.was)) + '</span></div>' +
+              '<div class="s">Done ' + esc(WS.dateShort(x.e.doneOn)) + ', next due ' + esc(WS.dateShort(x.e.next)) + '. ' + esc(x.e.by) + ', ' + esc(WS.whenUK ? WS.whenUK(x.e.at) : x.e.at) + (x.e.note ? '. ' + esc(x.e.note) : '') + '</div></div>' +
+              '<button class="btn alt sm" style="margin-left:auto" data-cdundo="' + x.v.id + '" data-idx="' + x.k + '">Undo</button></li>';
+          }).join('') + '</ul></details>' : '';
+      })() +
       (hidden.length ? '<details class="card" id="cHidden" style="margin-top:16px"' + (O.compOpen === 'hidden' ? ' open' : '') + '><summary ' + sum + '>Hidden (' + hidden.length + ')</summary>' +
         '<div class="hint" style="margin:6px 0 10px">Marked as not doing. Each one comes back when that vehicle\'s next date is due.</div>' +
         '<ul class="feed">' + hidden.map(function (i) {
@@ -507,6 +578,153 @@
             '<button class="btn alt sm" style="margin-left:auto" data-cveh="' + v.id + '">Open</button></li>';
         }).join('') + '</ul></details>' : '');
   };
+
+
+  /* Done (15 Dec: "can we add a button that says done ... it's pulling stuff that we know that we've done that's on Truckfile
+     ... the customer can now see on the portal ... we're really keen to get this figure down"). For an item already done
+     (on Truckfile, or anywhere): the date it was done and the next due date. The next due is worked out the way the system
+     does it and can be changed before saving:
+       PMI: the vehicle's own PMI interval (pmiWeeks, 6 weeks if none) after the day it was done, as a signed off sheet does
+       Annual test (MOT): 12 months after. Tacho calibration: 2 years after. LOLER: 6 months after (lifting gear on a
+       vehicle). Laden brake test: 12 months after (check: some customers want one at every PMI).
+     Saving moves the vehicle's due date on, so the office, Home, the calendar, the counts and the customer portal all show the
+     new date at once. Kept on the vehicle (compDone, the newest 50) with who, when, the date it was done and the date it
+     replaced; Undo puts the old due date back if nothing has moved it since. */
+  WS.COMP_NEXT = { nextPmi: { months: 0, why: 'the PMI interval' }, annualTest: { months: 12, why: '12 months' }, tacho: { months: 24, why: '2 years' }, loler: { months: 6, why: '6 months' }, brakeTest: { months: 12, why: '12 months' } };
+  WS.compNextDue = function (v, key, doneOn) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(doneOn || '')) return '';
+    if (key === 'nextPmi') return WS.isoAdd(doneOn, (+v.pmiWeeks || 6) * 7);
+    var r = WS.COMP_NEXT[key]; if (!r) return '';
+    var d = WS.parse(doneOn), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + r.months);
+    var last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); d.setDate(Math.min(day, last));
+    return WS.iso(d);
+  };
+  function compWho() { var u = WS.me && WS.me(); return (u && (((u.first || '') + ' ' + (u.last || '')).trim() || u.name)) || 'Office'; }
+  O.compDone = function (vid, key) {
+    var v = WS.vehicle(vid);
+    var it = v && WS.dueItemsAll(183).filter(function (i) { return i.vehicle === v && i.key === key; })[0];
+    if (!it) return;
+    var T = WS.day(0), d0 = T, rule = key === 'nextPmi' ? (+v.pmiWeeks || 6) + ' weeks (this vehicle\'s PMI interval)' : (WS.COMP_NEXT[key] || {}).why || '';
+    O.modal('Done: ' + v.reg + ' ' + it.kind,
+      '<div class="hint" style="margin-bottom:10px;font-size:15px">' + esc(it.kind) + ' was due ' + esc(WS.dateUK(it.date)) + '. Say when it was done and the next one moves on, here and on the customer\'s portal.</div>' +
+      '<label class="f"><span class="lb">Done on</span><input class="in" type="date" id="cdOn" max="' + T + '" value="' + d0 + '" style="max-width:220px;font-size:16px;font-weight:700"></label>' +
+      '<label class="f"><span class="lb">Next ' + esc(it.kind) + ' due</span><input class="in" type="date" id="cdNext" value="' + esc(WS.compNextDue(v, key, d0)) + '" style="max-width:220px;font-size:16px;font-weight:700"></label>' +
+      '<div class="muted sm" id="cdRule">Worked out as ' + esc(rule) + ' after the day it was done. Change it if it is different.</div>' +
+      '<div class="flagbox" id="cdWarn" style="display:none;margin-top:8px;font-weight:700"></div>' +
+      '<label class="f" style="margin-top:8px"><span class="lb">Note (optional)</span><input class="in" id="cdNote" maxlength="120" placeholder="Like: done on Truckfile, sheet on file"></label>',
+      'Mark as done', function () {
+        var on = $('cdOn').value, nx = $('cdNext').value, note = $('cdNote').value.trim();
+        if (!/^\d{4}-\d\d-\d\d$/.test(on) || on > T) { WS.toast('Put in the day it was done (today or before).', 'bad'); return; }
+        if (!/^\d{4}-\d\d-\d\d$/.test(nx) || nx <= on) { WS.toast('Put in the next due date, after the day it was done.', 'bad'); return; }
+        var was = v[key];
+        if (was !== it.date) { WS.toast(v.reg + ' ' + it.kind + ' has just been changed on another device. Nothing was changed.', 'bad'); O.closeModal(); O.render(); return; }
+        v[key] = nx;
+        if (key === 'nextPmi') { v.lastPmi = on; v.pmiMoves = {}; }
+        if (v.compSkip && v.compSkip[key]) delete v.compSkip[key];
+        v.compDone = (v.compDone || []).concat([{ key: key, kind: it.kind, was: was, doneOn: on, next: nx, note: note, by: compWho(), at: WS.nowStamp() }]).slice(-50);
+        WS.audit(v, compWho(), it.kind + ' due ' + WS.dateUK(was) + ' marked done on ' + WS.dateUK(on) + ', next due ' + WS.dateUK(nx) + (note ? ' (' + note + ')' : ''));
+        WS.save(); O.closeModal(); O.render();
+        WS.toast(v.reg + ' ' + it.kind + ' done. Next due ' + WS.dateShort(nx) + '.', 'ok');
+      });
+    /* a next due already past still counts as overdue: said in the box, so the latest date it was done goes in */
+    var warn = function () { var n = $('cdNext') && $('cdNext').value, w = $('cdWarn'); if (!w) return; var past = /^\d{4}-\d\d-\d\d$/.test(n) && n < T;
+      w.style.display = past ? '' : 'none'; w.textContent = past ? 'That next due date (' + WS.dateUK(n) + ') has already passed, so it will still show as overdue. If it has been done since, put the latest date it was done.' : ''; };
+    var on = $('cdOn'); if (on) on.onchange = function () { var n = WS.compNextDue(v, key, this.value); if (n) $('cdNext').value = n; warn(); };
+    if ($('cdNext')) $('cdNext').onchange = warn;
+    warn();
+  };
+  /* undo the newest Done on that vehicle and item, while its due date is still the one Done set */
+  O.compUndoDone = function (vid, idx) {
+    var v = WS.vehicle(vid), e = v && (v.compDone || [])[+idx];
+    if (!e) return;
+    if (v[e.key] !== e.next) { WS.toast(v.reg + ' ' + e.kind + ' due date has moved on since (now ' + (v[e.key] ? WS.dateShort(v[e.key]) : 'none') + '), so it is left as it is.', 'bad'); return; }
+    v[e.key] = e.was;
+    v.compDone = v.compDone.filter(function (x, k) { return k !== +idx; });
+    WS.audit(v, compWho(), e.kind + ' Done undone: due ' + WS.dateShort(e.was) + ' again');
+    WS.save(); O.render();
+    WS.toast(v.reg + ' ' + e.kind + ' back to due ' + WS.dateShort(e.was) + '.', 'ok');
+  };
+
+
+  /* Already booked in (16 Dec, the office video: "This job here, DE14LHJ, it's expired. It's here at our yard ... If I click Done,
+     it comes up when it was done on, but it weren't done then. Is there an option to say that it's booked in already with the
+     job raised? ... I don't want to create a new job"). Links the due item to a job already open for that lorry (the same reg,
+     a second record of it too), no new job. Kept as the item's "not doing" entry with the job on it, v.compSkip[key] =
+     { date, reason: 'Already booked in', job, jobNo, by, at }, so every count, the calendar and the customer's portal leave it
+     off the overdue list (the portal shows the booked job) with nothing new on the server. The planner card says Booked in:
+     JC#### and where it is. When that job is finished (passed QC) the item is done by itself: on the MOT's test date for an
+     annual test when one was put in, else the day it passed QC, and the next due moves on as Done does. A job cancelled, or the
+     due date moved on another way (a signed off sheet), takes the link off. Unlink puts it back. */
+  function regKey(v) { return String((v && v.reg) || '').replace(/\s+/g, '').toUpperCase(); }
+  WS.compOpenJobs = function (v) {
+    var k = regKey(v); if (!k) return [];
+    var ids = {}; WS.state.vehicles.forEach(function (x) { if (regKey(x) === k) ids[x.id] = 1; });
+    return (WS.state.jobs || []).filter(function (j) { return j && ids[j.vehicleId] && j.status !== 'done' && j.status !== 'cancelled'; })
+      .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
+  };
+  WS.compJobWhere = function (j) {
+    if (!j) return '';
+    if (j.yard && j.yard.in && !j.yard.out && j.status !== 'cancelled') return 'in the yard';
+    return { booked: j.date ? 'booked for ' + WS.dateShort(j.date) : 'booked', in_progress: 'being worked on', waiting_parts: 'waiting on parts', qc: 'at QC',
+      waiting_auth: 'waiting for the customer\'s OK', hold: 'on hold', done: 'finished', cancelled: 'cancelled' }[j.status] || j.status;
+  };
+  O.compLink = function (vid, key) {
+    var v = WS.vehicle(vid);
+    var it = v && WS.dueItemsAll(183).filter(function (i) { return i.vehicle === v && i.key === key; })[0];
+    if (!it) return;
+    var js = WS.compOpenJobs(v);
+    if (!js.length) { WS.toast('No job is open for ' + v.reg + '. Use Book in to make one.', 'bad'); return; }
+    O.modal('Already booked in: ' + v.reg + ' ' + it.kind,
+      '<div class="hint" style="margin-bottom:10px;font-size:15px">' + esc(it.kind) + ' was due ' + esc(WS.dateUK(it.date)) + '. Pick the job it is booked in on. No new job is made. When that job is finished the ' + esc(it.kind) + ' is marked done and the next one moves on.</div>' +
+      js.map(function (j, n) {
+        var w = WS.compJobWhere(j);
+        return '<label style="display:flex;gap:10px;align-items:center;padding:10px;border:2px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer"><input type="radio" name="clJob" value="' + esc(j.id) + '"' + (n === 0 ? ' checked' : '') + '>' +
+          '<span><b style="font-size:16px">' + esc(j.no) + '</b> ' + esc(j.type || '') + '<div class="muted sm">' + esc(w) + (j.date ? ', ' + esc(WS.dateShort(j.date)) : '') + '</div></span></label>';
+      }).join(''),
+      'Link to this job', function (mask) {
+        var r = mask.querySelector('input[name="clJob"]:checked'), j = r && WS.job(r.value);
+        if (!j) { WS.toast('Pick the job.', 'bad'); return; }
+        if (v[key] !== it.date) { WS.toast(v.reg + ' ' + it.kind + ' has just been changed on another device. Nothing was changed.', 'bad'); O.closeModal(); O.render(); return; }
+        v.compSkip = v.compSkip || {};
+        v.compSkip[key] = { date: it.date, reason: 'Already booked in', note: j.no, job: j.id, jobNo: j.no, by: compWho(), at: new Date().toISOString() };
+        WS.audit(v, compWho(), it.kind + ' due ' + WS.dateUK(it.date) + ': already booked in on ' + j.no);
+        WS.save(); O.closeModal(); O.render();
+        WS.toast(v.reg + ' ' + it.kind + ' is booked in on ' + j.no + '. It comes off the overdue list.', 'ok');
+      });
+  };
+  /* the linked job finished: done by itself; cancelled or the date moved: the link comes off */
+  WS.compLinkSweep = function () {
+    var n = 0, T = WS.day(0);
+    (WS.state.vehicles || []).forEach(function (v) {
+      var sk = v && v.compSkip; if (!sk) return;
+      Object.keys(sk).forEach(function (key) {
+        var s = sk[key]; if (!s || !s.job) return;
+        var j = WS.job(s.job), kind = (WS.DUE_KINDS.filter(function (k) { return k.key === key; })[0] || {}).label || key;
+        if (v[key] !== s.date) { delete sk[key]; n++; return; }   // moved on another way (a signed off sheet, the DVSA): nothing to do
+        if (!j || j.status === 'cancelled') { delete sk[key]; WS.audit(v, 'The system', kind + ': ' + (s.jobNo || 'the job') + ' was cancelled, back on the planner'); n++; return; }
+        if (j.status !== 'done') return;
+        var mt = j.motTest && /^\d{4}-\d\d-\d\d$/.test(j.motTest.date || '') && j.motTest.date <= T ? j.motTest.date : '';
+        var on = key === 'annualTest' && mt ? mt : j.qc && /^\d{4}-\d\d-\d\d/.test(j.qc.at || '') ? String(j.qc.at).slice(0, 10) : j.date && j.date <= T ? String(j.date).slice(0, 10) : T;
+        var nx = WS.compNextDue(v, key, on);
+        if (!nx || nx <= on) return;
+        v[key] = nx;
+        if (key === 'nextPmi') { v.lastPmi = on; v.pmiMoves = {}; }
+        delete sk[key];
+        v.compDone = (v.compDone || []).concat([{ key: key, kind: kind, was: s.date, doneOn: on, next: nx, note: 'Done on ' + (s.jobNo || j.no), by: 'The system', at: WS.nowStamp(), job: j.id }]).slice(-50);
+        WS.audit(v, 'The system', kind + ' due ' + WS.dateUK(s.date) + ' done on ' + (s.jobNo || j.no) + ' (' + WS.dateUK(on) + '), next due ' + WS.dateUK(nx));
+        n++;
+      });
+    });
+    return n;
+  };
+  if (O.render && !O.render._compLink) {
+    var rd0 = O.render, sweeping = false;
+    O.render = function () {
+      if (!sweeping) { sweeping = true; try { if (WS.compLinkSweep()) WS.save(); } catch (e) { console.warn('compliance links', e); } sweeping = false; }
+      return rd0.apply(this, arguments);
+    };
+    O.render._compLink = true;
+  }
 
   O.compSkip = function (vid, key) {
     var v = WS.vehicle(vid);
@@ -532,15 +750,21 @@
   W.compliance = function () {
     var ca = $('cAll');
     if (ca) ca.onclick = function () { O.compFilter = ''; O.render(); };
-    ['cHidden', 'cVor'].forEach(function (id) {
+    ['cHidden', 'cVor', 'cDone'].forEach(function (id) {
       var el = $(id);
-      if (el) el.ontoggle = function () { O.compOpen = el.open ? (id === 'cHidden' ? 'hidden' : 'vor') : ''; };
+      if (el) el.ontoggle = function () { O.compOpen = el.open ? ({ cHidden: 'hidden', cVor: 'vor', cDone: 'done' })[id] : ''; };
     });
+    document.querySelectorAll('[data-clink]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); O.compLink(b.dataset.clink, b.dataset.key); }; });
+    document.querySelectorAll('[data-cjob]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); O.jobCard(b.dataset.cjob); }; });
+    document.querySelectorAll('[data-cdone]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); O.compDone(b.dataset.cdone, b.dataset.key); }; });
+    document.querySelectorAll('[data-cdundo]').forEach(function (b) { b.onclick = function () { O.compUndoDone(b.dataset.cdundo, b.dataset.idx); }; });
     document.querySelectorAll('[data-cskip]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); O.compSkip(b.dataset.cskip, b.dataset.key); }; });
     document.querySelectorAll('[data-cundo]').forEach(function (b) {
       b.onclick = function () {
         var v = WS.vehicle(b.dataset.cundo);
         if (!v || !v.compSkip) return;
+        var was = v.compSkip[b.dataset.key];
+        if (was && was.job) WS.audit(v, compWho(), 'Unlinked from ' + (was.jobNo || 'the job') + ': back on the planner');
         delete v.compSkip[b.dataset.key];
         WS.save(); O.render();
         WS.toast(v.reg + ' back on the list.', 'ok');
@@ -554,7 +778,7 @@
         if (e) e.stopPropagation();
         var v = WS.vehicle(b.dataset.book);
         var k = b.dataset.kind;
-        var t = k === 'PMI' ? 'PMI' : k === 'LOLER' ? 'LOLER' : k === 'Annual test' ? 'MOT prep' : 'PMI';
+        var t = k === 'PMI' ? 'PMI' : k === 'LOLER' ? 'LOLER' : k === 'Annual test' ? 'MOT' : 'PMI';   // an MOT is one job (8 Dec)
         O.bookinDraft = { op: v.operatorId, veh: v.id, type: t, est: WS.stdTime(t) };
         O.go('bookin');
       };
@@ -656,14 +880,15 @@
       '<button class="btn alt sm" id="tNext">Week after ›</button>' +
       '<button class="btn" id="tExp">Export CSV</button>') +
       '<div class="card tight" style="margin-bottom:14px"><b>Week beginning ' + WS.dateUK(p.start) + '</b>' +
-      '<span class="muted sm"> · ' + WS.hrs(p.rows.reduce(function (s, r) { return s + r.total; }, 0)) + ' clocked across ' + p.rows.length + ' fitters</span></div>' +
+      '<span class="muted sm"> · ' + WS.hrs(p.rows.reduce(function (s, r) { return s + r.total; }, 0)) + ' paid across ' + p.rows.length + ' fitters (clock on to clock off, less lunch)</span></div>' +
       tsBar() +
       '<div class="tablewrap scroller"><table class="tbl wkgrid"><thead><tr><th>Fitter</th>' +
       p.days.map(function (d) { return '<th class="num">' + WS.dow3(d) + '<div class="muted sm">' + WS.dateShort(d).slice(0, 2) + '</div></th>'; }).join('') +
       '<th class="num">Total</th><th class="num">Time off</th><th class="num">Sold</th><th class="num">Recovery</th></tr></thead><tbody>' +
       p.rows.map(function (r) {
         var offT = 0;
-        return '<tr><td>' + esc(r.fitter.name) + '<div class="muted sm">' + esc(r.fitter.role) + '</div></td>' +
+        var tbl = WS.timeBreakLink ? WS.timeBreakLink(r.fitter.id, p.days[0], p.days[p.days.length - 1], r.total) : '';   // where the time went (8 Dec)
+        return '<tr' + (tbl ? ' data-tbrow="1" style="cursor:pointer"' : '') + '><td>' + esc(r.fitter.name) + '<div class="muted sm">' + esc(r.fitter.role) + '</div>' + (tbl ? '<div>' + tbl + '</div>' : '') + '</td>' +
           r.days.map(function (h, di) {
             // a day off (holiday, sick, other) shows on the day with its paid hours, counted apart from the clock (3 Dec 13:30)
             var d = p.days[di], oh = WS.offHours ? WS.offHours(r.fitter.id, d) : 0, oe = oh ? WS.timeOff(r.fitter.id, d) : null; offT += oh;
@@ -682,7 +907,7 @@
       '<td class="num b">' + WS.hrs(p.rows.reduce(function (s, r) { return s + r.total; }, 0)) + '</td><td></td>' +
       '<td class="num b">' + WS.payV(WS.money(p.rows.reduce(function (s, r) { return s + r.value; }, 0))) + '</td><td></td></tr>' +
       '</tbody></table></div>' +
-      '<div class="hint" style="margin-top:10px">Recovery is the share of clocked time that ends up on an invoice. Anything under 70% is time you are paying for and not selling.</div>';
+      '<div class="hint" style="margin-top:10px">Recovery is the share of paid time (clock on to clock off, less lunch) that ends up on an invoice. Anything under 70% is time you are paying for and not selling.</div>';
   };
 
   /* Sold and Recovery are blurred until the owner types their PIN, so the screen can be shown to the fitters (owner's video,
@@ -739,8 +964,8 @@
     var sold = p.rows.reduce(function (s, r) { return s + r.value; }, 0);
 
     /* estimate against actual, the number that decides whether the standard times are right */
-    var dn = st.jobs.filter(function (j) { return j.status === 'done' && j.estHours && WS.hoursOn(j) > 0; });
-    var onTime = dn.filter(function (j) { return WS.hoursOn(j) <= j.estHours * 1.1; }).length;
+    var dn = st.jobs.filter(function (j) { return j.status === 'done' && j.estHours && WS.hoursTaken(j) > 0; });
+    var onTime = dn.filter(function (j) { return WS.hoursTaken(j) <= j.estHours * 1.1; }).length;
     var accuracy = dn.length ? Math.round(onTime / dn.length * 100) : 0;
 
     return head('Reports', 'Where the money and the hours actually go',
@@ -748,7 +973,7 @@
       '<div class="kpi" style="margin-bottom:18px">' +
       kpi('Invoiced this month', WS.money0(rev), invM.length + ' invoices', 'ok') +
       kpi('Gross margin', margin + '%', 'after parts and fitter time', margin > 45 ? 'ok' : margin > 30 ? 'warn' : 'bad', margin) +
-      kpi('Labour recovery', (recov ? Math.round(sold / (recov * st.settings.labourRate) * 100) : 0) + '%', 'clocked time that got sold', 'warn') +
+      kpi('Labour recovery', (recov ? Math.round(sold / (recov * st.settings.labourRate) * 100) : 0) + '%', 'paid time that got sold', 'warn') +
       kpi('Jobs inside the estimate', accuracy + '%', 'of ' + dn.length + ' finished jobs', accuracy > 75 ? 'ok' : accuracy > 55 ? 'warn' : 'bad', accuracy) +
       '</div>' +
       '<div class="grid g2">' +
@@ -765,7 +990,7 @@
           '<div class="vl">' + byType[t] + ' jobs</div></div>';
       }).join('') + '</div></div>' +
       '<div class="card"><div class="ch"><h2>Fitter productivity this week</h2></div>' + tsBar() +
-      '<div class="tablewrap"><table class="tbl"><thead><tr><th>Fitter</th><th class="num">Hours clocked</th>' +
+      '<div class="tablewrap"><table class="tbl"><thead><tr><th>Fitter</th><th class="num">Paid hours</th>' +
       '<th class="num">Labour sold</th>' + (own ? '<th class="num">Wage cost</th><th class="num">Contribution</th>' : '') + '<th class="num">Recovery</th></tr></thead><tbody>' +
       p.rows.map(function (r) {
         var contrib = r.value - r.cost;
@@ -841,6 +1066,22 @@
           opt('cnumber', 'On C number trailers', 'Their number first, then the C number. A vehicle with a real reg shows the reg first.') +
           opt('all', 'On every vehicle', 'Their number first on everything that has one.') +
           opt('off', 'Off', 'The reg or C number always first.') + '</div>';
+      })() +
+
+      (function () {   // tyre size and date boxes on the inspection sheet (the demo has the one sheet), off until ticked, like the live system
+        return '<div class="card" id="shCard"><div class="ch"><h2>Inspection and service sheets</h2></div>' +
+          '<label class="inline" style="gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="shTyre"' + (st.tyreInfo === true ? ' checked' : '') + ' style="margin-top:3px">' +
+          '<span><b>Tyre size and date boxes</b><span class="muted sm" style="display:block">A size box and a DOT date box for every tyre on the sheet, next to the tread. A tyre 10 years old or more shows red. A sheet that already has them keeps showing them.</span></span></label></div>';
+      })() +
+
+      (function () {   // credit limits: warn, or stop (4 Dec call)
+        if (!WS.creditMode) return '';
+        var m = WS.creditMode(), opt = function (v, t, h) { return '<label class="inline" style="gap:8px;align-items:flex-start;margin-bottom:8px;cursor:pointer"><input type="radio" name="crMode" value="' + v + '"' + (m === v ? ' checked' : '') + ' style="margin-top:3px"><span><b>' + t + '</b><div class="muted sm">' + h + '</div></span></label>'; };
+        return '<div class="card" id="crCard"><div class="ch"><h2>Credit limits</h2></div>' +
+          '<div class="hint" style="margin-bottom:10px">Each customer\'s limit is set on their rate card or their Customers page. For a customer with a limit, when booking in, Pass QC or an invoice would take them to it, or they have an invoice past its due date, the office sees the figures. What happens next:</div>' +
+          opt('warn', 'Warn, then carry on', 'The figures show and the office can carry on. It is written on the job.') +
+          opt('block', 'Stop until someone says go ahead', 'The owner, and anyone ticked Let work through over a credit limit on Team, can let it through. Anyone with Manage users can too, with a reason typed in. Office logins without See money see On stop, with no figures. It is all written on the job with their name.') +
+          '<div><button class="btn" id="crSave">Save</button></div></div>';
       })() +
 
       (function () {   // the daily overtime rules
@@ -944,13 +1185,14 @@
       '<div class="hint" style="margin-bottom:12px">Each customer can have their own labour rate, parts markup and contract discount. ' +
       'The job card and the invoice use it without anybody having to remember.</div>' +
       '<div class="tablewrap"><table class="tbl"><thead><tr><th>Customer</th><th class="num">Labour</th>' +
-      '<th class="num">Markup</th><th class="num">Discount</th><th class="num hide-sm">Terms</th><th class="num hide-sm">Portal PIN</th><th></th></tr></thead><tbody>' +
+      '<th class="num">Markup</th><th class="num">Discount</th><th class="num hide-sm">Terms</th>' + (WS.canSeeCredit && WS.canSeeCredit() ? '<th class="num hide-sm">Credit limit</th>' : '') + '<th class="num hide-sm">Portal PIN</th><th></th></tr></thead><tbody>' +
       WS.state.operators.map(function (o) {
         return '<tr><td>' + esc(o.name) + '</td>' +
           '<td class="num">' + WS.money(o.labourRate || st.labourRate) + (o.labourRate && Math.abs(+o.labourRate - +st.labourRate) >= 0.005 ? '<div class="muted sm">their own</div>' : '') + '</td>' +
           '<td class="num">' + (o.markup != null ? o.markup : st.markup) + '%</td>' +
           '<td class="num">' + (o.discount || 0) + '%</td>' +
-          '<td class="num hide-sm">' + (o.terms || 30) + ' days</td>' +
+          '<td class="num hide-sm">' + WS.termsText(o.terms != null && o.terms !== '' ? o.terms : st.paymentTerms != null && st.paymentTerms !== '' ? st.paymentTerms : 30) + '</td>' +
+          (WS.canSeeCredit && WS.canSeeCredit() ? '<td class="num hide-sm" data-oclim="' + o.id + '">' + esc(WS.creditText(WS.creditLimitOf(o))) + '</td>' : '') +
           '<td class="num hide-sm mono">' + esc(o.portalPin) + '</td>' +
           '<td class="num"><button class="btn alt sm" data-oed="' + o.id + '">Edit</button></td></tr>';
       }).join('') + '</tbody></table></div></div>' +
@@ -998,7 +1240,14 @@
       document.querySelectorAll('[data-prper]').forEach(function (i) { var f = WS.fitter(i.dataset.prper); if (!f) return; if (i.value) f.payPeriod = i.value; else delete f.payPeriod; });
       WS.save(); O.render(); WS.toast('Pay rules saved.', 'ok');
     };
+    if ($('crSave')) $('crSave').onclick = function () {   // a Save with nothing changed writes nothing
+      var r = document.querySelector('[name="crMode"]:checked'), v = r ? r.value : 'warn';
+      if (v === WS.creditMode()) { WS.toast('Nothing changed.', 'ok'); return; }
+      st.creditMode = v; WS.save(); O.render();
+      WS.toast(v === 'block' ? 'Saved. Over the limit or past due now stops until someone says go ahead.' : 'Saved. Over the limit or past due now warns, then carries on.', 'ok');
+    };
     document.querySelectorAll('[name="vnOwn"]').forEach(function (r) { r.onchange = function () { st.ownNumberFirst = r.value; WS.save(); O.render(); WS.toast('Saved.', 'ok'); }; });
+    if ($('shTyre')) $('shTyre').onchange = function () { st.tyreInfo = this.checked; WS.save(); O.render(); WS.toast(this.checked ? 'Tyre size and date boxes on. New and open sheets show them.' : 'Tyre size and date boxes off.', 'ok'); };
 
     $('xConn').onclick = function () {
       var key = $('xKey').value.trim();
@@ -1054,13 +1303,12 @@
     };
 
     $('sSave').onclick = function () {
-      st.name = $('sName').value || st.name;
-      st.initials = ($('sInit').value || 'WS').toUpperCase();
-      st.brand = $('sBrand').value;
-      st.address = $('sAddr').value; st.phone = $('sPhone').value;
-      st.email = $('sEmail').value; st.web = $('sWeb').value;
-      st.vatNo = $('sVat').value; st.companyNo = $('sCo').value;
-      st.opLicence = $('sOp').value; st.bank = $('sBank').value;
+      var tch = O.touched;   // only the boxes changed are written (review 4 Dec: a Save with nothing changed changes nothing)
+      if (tch('sName')) st.name = $('sName').value || st.name;
+      if (tch('sInit')) st.initials = ($('sInit').value || 'WS').toUpperCase();
+      if (tch('sBrand')) st.brand = $('sBrand').value;
+      [['sAddr', 'address'], ['sPhone', 'phone'], ['sEmail', 'email'], ['sWeb', 'web'], ['sVat', 'vatNo'], ['sCo', 'companyNo'], ['sOp', 'opLicence'], ['sBank', 'bank']]
+        .forEach(function (x) { if ($(x[0]) && tch(x[0])) st[x[1]] = $(x[0]).value; });
       WS.save();
       WS.applyBrand();
       O.paintBrand();
@@ -1079,7 +1327,7 @@
       var oldDay = +st.dayHours || 8;
       st.dayHours = parseFloat($('sHours').value) || 8;
       st.overtimeAfter = parseFloat($('sOt').value) || 8;
-      st.fitters.forEach(function (f) { if (!(+f.dayHours) || +f.dayHours === oldDay) f.dayHours = st.dayHours; });   // a technician with his own normal day (Vilma's 10) keeps it
+      st.fitters.forEach(function (f) { if (!(+f.dayHours) || +f.dayHours === oldDay) f.dayHours = st.dayHours; });   // a technician with his own normal day (a 10 hour day, say) keeps it
       WS.save(); O.render();
       WS.toast('Rates saved.', 'ok');
       if (newRate !== oldRate && O.offerRateMove) O.offerRateMove(oldRate, newRate);
@@ -1151,19 +1399,30 @@
           '<div class="row"><label class="f"><span class="lb">Labour rate</span><input class="in" id="oR" type="number" value="' + (o.labourRate || st.labourRate) + '"></label>' +
           '<label class="f"><span class="lb">Parts markup %</span><input class="in" id="oM" type="number" value="' + (o.markup != null ? o.markup : st.markup) + '"></label>' +
           '<label class="f"><span class="lb">Discount %</span><input class="in" id="oD" type="number" value="' + (o.discount || 0) + '"></label></div>' +
-          '<div class="row"><label class="f"><span class="lb">Payment terms (days)</span><input class="in" id="oT" type="number" value="' + (o.terms || 30) + '"></label>' +
-          '<label class="f"><span class="lb">Portal PIN</span><input class="in" id="oPin" maxlength="4" value="' + esc(o.portalPin) + '"></label></div>',
+          '<div class="row">' + O.termsField('oT', o.terms != null && o.terms !== '' ? o.terms : st.paymentTerms != null && st.paymentTerms !== '' ? st.paymentTerms : 30) +
+          '<label class="f"><span class="lb">Portal PIN</span><input class="in" id="oPin" maxlength="4" value="' + esc(o.portalPin) + '"></label></div>' +
+          (O.creditField && WS.canSeeCredit() ? '<div class="row">' + O.creditField('oCr', o.creditLimit) + '</div>' : ''),
           'Save', function () {
-            o.contact = $('oC').value; o.phone = $('oP').value; o.email = $('oE').value;
+            var tm = O.termsRead('oT');   // 0 is due on receipt (4 Dec call: Save put 30 back)
+            if (isNaN(tm)) { WS.toast('Payment terms: put in the number of days (1 to 365), or pick Due on receipt.', 'bad'); return; }
+            var cl = $('oCrSel') ? O.creditRead('oCr') : null;   // the credit limit: No credit limit, 5,000, 10,000 or another amount (4 Dec call)
+            if (cl !== null && isNaN(cl)) { WS.toast('Credit limit: put in an amount in pounds, or pick No credit limit.', 'bad'); return; }
+            /* only a box changed since it opened is written (Jack, 4 Dec: a Save with nothing changed changes nothing). Untouched: the
+               customer's own rate, markup, discount and terms stay exactly as they were (an imported customer with their own rate keeps it).
+               Emptied by hand: removed, so it follows the standard. Typed: that value, even when it equals the standard. */
+            var ch = function (id) { return $(id).value !== at[id]; };
+            ['oC', 'oP', 'oE'].forEach(function (id) { if (ch(id)) o[{ oC: 'contact', oP: 'phone', oE: 'email' }[id]] = $(id).value; });
             var oR = parseFloat($('oR').value);
-            if (!(oR > 0) || Math.abs(oR - +st.labourRate) < 0.005) delete o.labourRate; else o.labourRate = oR;   // the standard is not copied on: it follows the standard
-            o.markup = parseFloat($('oM').value);
-            o.discount = parseFloat($('oD').value) || 0;
-            o.terms = parseInt($('oT').value, 10) || 30;
-            var pin = String(($('oPin') && $('oPin').value) || o.portalPin || '').replace(/\D/g, '').slice(0, 4); if (pin) o.portalPin = pin;   // 4 Dec: customers brought in from Truckfile have no portal PIN, and this line threw before anything was saved
+            if (ch('oR')) { if (!(oR > 0)) delete o.labourRate; else o.labourRate = oR; }
+            var mk = parseFloat($('oM').value); if (ch('oM')) { if (isNaN(mk)) delete o.markup; else o.markup = mk; }   // empty follows the standard markup, never NaN% (audit A9)
+            var dc = parseFloat($('oD').value); if (ch('oD')) { if (isNaN(dc)) delete o.discount; else o.discount = dc; }
+            if (tm !== at.terms) o.terms = tm;
+            if (cl !== null && cl !== at.credit) O.creditWrite(o, cl);
+            var pin = String(($('oPin') && $('oPin').value) || o.portalPin || '').replace(/\D/g, '').slice(0, 4); if (pin) o.portalPin = pin;   // 4 Dec: customers imported from the old system have no portal PIN, and this line threw before anything was saved
             WS.save(); O.closeModal(); O.render();
             WS.toast('Rate card saved.', 'ok');
           });
+        var at = { oC: $('oC').value, oP: $('oP').value, oE: $('oE').value, oR: $('oR').value, oM: $('oM').value, oD: $('oD').value, terms: O.termsRead('oT'), credit: $('oCrSel') ? O.creditRead('oCr') : null };   // what each box showed when it opened
       };
     });
 

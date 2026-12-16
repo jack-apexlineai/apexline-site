@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css?v=44">
-<link rel="stylesheet" href="live.css?v=37">
+<link rel="stylesheet" href="live.css?v=41">
 </head>
 <body>
 <div id="app" hidden>
@@ -35,12 +35,44 @@
   <div class="fwrap" id="fview"></div>
 </div>
 <div class="toasts ftoasts"></div>
-<script src="data.js?v=12"></script>
-<script src="store.js?v=44"></script>
+<script src="data.js?v=13"></script>
+<script src="store.js?v=56"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="live.js?v=24"></script>
 <script>
-NB.start('fitter', ['forms.js?v=17', 'daystatus.js?v=8', 'holidays.js?v=1', 'fitter.js?v=61', 'devices.js?v=2']);
+/* live.js is fetched here, not with a plain tag, so a dropped request is tried again (4 more tries) and never leaves a blank page (5 Dec);
+   the database library too when its tag did not load (8 Dec) */
+(function () {
+  var SRC = 'live.js?v=39', WAITS = [400, 1000, 2000, 4000], KEY = 'noble:autoRetry', tries = 0;
+  function start() { NB.start('fitter', ['forms.js?v=22', 'daystatus.js?v=20', 'makejob.js?v=5', 'regnear.js?v=1', 'holidays.js?v=3', 'breakdown.js?v=4', 'clockwatch.js?v=4', 'sendback.js?v=1', 'fitter.js?v=91', 'devices.js?v=4']); }
+  function used() { try { return +sessionStorage.getItem(KEY) || 0; } catch (e) { return 0; } }
+  function fail(f) {
+    try { localStorage.setItem('noble:loadFail', JSON.stringify({ file: f || SRC, tries: tries + 1, at: new Date().toISOString(), online: navigator.onLine })); } catch (e) { }
+    var d = document.getElementById('nbLoading') || document.body.appendChild(document.createElement('div')), gone = false, t = null;
+    d.id = 'nbLoading'; d.className = 'nb-loading';
+    d.innerHTML = '<img src="brand/noble-badge.png" alt=""><div>Could not reach the workshop system. Check the signal and try again.</div><button class="btn" type="button">Try again</button>';
+    function again(auto) { if (gone) return; gone = true; clearTimeout(t); if (auto) { try { sessionStorage.setItem(KEY, String(used() + 1)); } catch (e) { } } location.reload(); }
+    d.querySelector('button').onclick = function () { again(false); };
+    if (used() < 3) { t = setTimeout(function () { again(true); }, 15000); window.addEventListener('online', function () { setTimeout(function () { again(true); }, 1500); }); }
+  }
+  /* the database library: when its plain tag above did not load (a dropped request, Gavin 8 Dec: the page stopped on
+     window.supabase), it is fetched again here the same way, 4 more tries, before live.js */
+  var LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js', ltries = 0;
+  function lib(go) {
+    if (window.supabase && window.supabase.createClient) return go();
+    var s = document.createElement('script'); s.src = LIB;
+    function again() { s.remove(); if (ltries < WAITS.length) setTimeout(function () { lib(go); }, WAITS[ltries++]); else fail(LIB); }
+    s.onload = function () { if (window.supabase && window.supabase.createClient) go(); else again(); };
+    s.onerror = again;
+    document.body.appendChild(s);
+  }
+  function load() {
+    var s = document.createElement('script'); s.src = SRC;
+    s.onload = function () { if (window.NB && NB.start) start(); else fail(); };
+    s.onerror = function () { s.remove(); if (tries < WAITS.length) setTimeout(load, WAITS[tries++]); else fail(); };
+    document.body.appendChild(s);
+  }
+  lib(load);
+})();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
 </script>
 </body>

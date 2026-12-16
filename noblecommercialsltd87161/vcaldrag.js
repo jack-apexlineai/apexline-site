@@ -9,7 +9,7 @@
    Changes go through the normal save, so they reach the database, the other office screens and the fitters' phones. */
 (function () {
   var $ = WS.$, esc = WS.esc, O = WS.O, S = O.SCREENS, W = O.WIRE;
-  var DUE_TYPE = { nextPmi: 'PMI', annualTest: 'MOT inspection', brakeTest: 'PMI', tacho: 'Service', loler: 'LOLER' };
+  var DUE_TYPE = { nextPmi: 'PMI', annualTest: 'MOT', brakeTest: 'PMI', tacho: 'Service', loler: 'LOLER' };   // an MOT is one job (8 Dec)
 
   function me() { return (WS.me && WS.me()) || {}; }
   function who() { var u = me(); return ((u.first || '') + ' ' + (u.last || '')).trim() || u.username || 'Office'; }
@@ -27,7 +27,7 @@
   };
 
   /* from the calendar: the planner keeps the calendar's customer filter (their jobs stand out) until you leave the planner */
-  O.openPlanner = function (iso) { O.planDay = WS.daysBetween(WS.day(0), iso); O.suggest = null; O.vcal.fromCal = true; O.go('planner'); };
+  O.openPlanner = function (iso) { O.planDay = WS.daysBetween(WS.day(0), iso); if (O.planOpenDay) O.planOpenDay(iso); O.suggest = null; O.vcal.fromCal = true; O.go('planner'); };
   var go0 = O.go;
   O.go = WS.go = function (s) { if (s !== 'planner' && O.vcal) O.vcal.fromCal = false; return go0.apply(this, arguments); };
   function planCust() { var c = O.vcal && O.vcal.fromCal && O.vcal.cust; return c && WS.operator(c) ? WS.operator(c) : null; }

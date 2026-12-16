@@ -4,7 +4,7 @@
   var O = WS.O;
   O.signIn = function (done) { done(!!NB.fresh); };
   O.signOut = function () { NB.signOut(); };
-  var MONEY = ['money', 'business', 'reports', 'invoices', 'bills', 'credit', 'fitterpay', 'payroll', 'profit', 'prices'];
+  var MONEY = ['money', 'business', 'cashflow', 'reports', 'invoices', 'bills', 'credit', 'fitterpay', 'payroll', 'profit', 'prices'];
   function canMoney() { var u = WS.me && WS.me(); return !!(u && (u.owner || (u.perms && u.perms.money))); }
   function canEff() { var u = WS.me && WS.me(); return !!(u && (u.owner || (u.perms && u.perms.efficiency))); }
   function canScreen(s) { return MONEY.indexOf(s) < 0 || canMoney() || (s === 'money' && canEff()); }   // See efficiency alone opens Money on Efficiency

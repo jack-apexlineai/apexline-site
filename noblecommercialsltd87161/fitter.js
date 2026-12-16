@@ -4,14 +4,19 @@
   var $ = WS.$, esc = WS.esc;
   var me = null, view = 'jobs', jobId = null, pinBuf = '', pickFitter = null, openSec = {};
   /* in the middle of a job, a sheet, a spoken card or typing a PIN: an update waits (see the end of live.js) */
-  WS.fitterBusy = function () { return view !== 'jobs' || !!pinBuf || (typeof vs !== 'undefined' && !!vs && vs.stage !== 'idle' && vs.stage !== 'done'); };
+  WS.fitterBusy = function () { return view !== 'jobs' || !!pinBuf || (typeof vs !== 'undefined' && !!vs && vs.stage !== 'idle' && vs.stage !== 'done') || WS.fitterRisky(); };
   /* what an update would actually lose: a PIN half typed or a spoken card being made. Being inside a job or a sheet loses
      nothing (every tick and clock is saved as it happens), so the update can be taken there (George, 3 Dec 13:44: an iPad was
      five versions behind because its technician never left his job). The job or sheet he was on opens again after it. */
-  WS.fitterRisky = function () { return !!pinBuf || (typeof vs !== 'undefined' && !!vs && vs.stage !== 'idle' && vs.stage !== 'done'); };
+  WS.fitterRisky = function () { return !!pinBuf || (typeof vs !== 'undefined' && !!vs && vs.stage !== 'idle' && vs.stage !== 'done') ||
+    !!document.querySelector('.vrec, .vmeta') || !!(WS.photoQ && WS.photoQ.saving && WS.photoQ.saving()); };   // a video being recorded, read or kept (6 Dec): a reload would lose it
   WS.fitterKeepPlace = function () { try { sessionStorage.setItem('noble:back', JSON.stringify({ view: view, jobId: jobId, at: Date.now() })); } catch (e) { } };
   var newPin = null;   // set while someone is choosing their own PIN on first sign in
   var quietAt = 0;     // a save that must not redraw the screen (notes saved as you leave the box: your next tap still lands)
+  /* what breakdown.js needs from this screen (6 Dec): who is signed in, the clock, a redraw and a quiet save */
+  WS.FA = { me: function () { return me; }, clockOn: function (j, sure) { return clockOn(j, null, sure); }, render: function () { render(); },
+    quiet: function () { quietAt = Date.now(); }, readPhoto: function (f, cb) { return readPhoto(f, cb); } };
+  function bdTop(j) { return !!(me && WS.isBreakdown && WS.isBreakdown(j) && WS.bdOpen(j) && j.fitterId === me.id); }   // shown red at the top of My day instead
   function signedIn(f) {
     me = f;
     try { localStorage.setItem('noble:fitter', f.id); } catch (e) { }
@@ -45,11 +50,30 @@
     var a = document.activeElement, v = $('fview');
     if (a && v && v.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
     var n = $('jNotes'), j = jobId && WS.job(jobId);
-    return !!(n && j && n.value !== (j.fitterNotes || ''));
+    return !!(n && j && n.value !== boxBase(n, j));
+  }
+  /* the notes as they were when this box was drawn: only what the technician changed since is his to save (10 Dec, two iPads:
+     a line the helper or the office added was put back to this box's older copy by the next redraw) */
+  function boxBase(n, j) { return n.dataset.base != null ? n.dataset.base : (j.fitterNotes || ''); }
+  /* the notes changed on another iPad or in the office while this box was open: theirs are kept and the lines typed here go after */
+  function mergeNotes(base, mine, theirs) {
+    base = base || ''; mine = mine || ''; theirs = theirs || '';
+    if (mine === base || mine === theirs) return theirs;
+    if (theirs === base) return mine;
+    var b = base.split('\n'), t = theirs.split('\n');
+    var add = mine.split('\n').filter(function (l) { var i = b.indexOf(l); if (i >= 0) { b.splice(i, 1); return false; } return l.trim() !== '' && t.indexOf(l) < 0; });
+    return add.length ? theirs.replace(/\s+$/, '') + (theirs.trim() ? '\n' : '') + add.join('\n') : theirs;
   }
   /* notes typed and not saved yet are kept on the device, so a reload or a flat battery does not lose them */
   function noteDraft(j) { try { var d = localStorage.getItem('noble:note:' + j.id); return d != null && d !== (j.fitterNotes || '') ? d : null; } catch (e) { return null; } }
-  function setDraft(id, v) { try { if (v == null) localStorage.removeItem('noble:note:' + id); else localStorage.setItem('noble:note:' + id, v); } catch (e) { } }
+  function setDraft(id, v, base) {
+    try {
+      if (v == null) { localStorage.removeItem('noble:note:' + id); localStorage.removeItem('noble:noteb:' + id); return; }
+      localStorage.setItem('noble:note:' + id, v);
+      if (base != null && localStorage.getItem('noble:noteb:' + id) == null) localStorage.setItem('noble:noteb:' + id, base);   // what the draft was typed over
+    } catch (e) { }
+  }
+  function noteBase(j) { try { var b = noteDraft(j) != null ? localStorage.getItem('noble:noteb:' + j.id) : null; return b != null ? b : (j.fitterNotes || ''); } catch (e) { return j.fitterNotes || ''; } }
   function signOut() {
     // a clock left running overnight puts hours on the job, the pay and the efficiency that nobody worked
     var o = me && openJob();
@@ -73,7 +97,11 @@
   function render() {
     // notes typed but not saved (the phone's swipe back, a tap elsewhere) are kept
     var nb = $('jNotes'), nj = nb && WS.job(nb.dataset.job);
-    if (nj && me && nb.value !== (nj.fitterNotes || '')) { nj.fitterNotes = nb.value; setDraft(nj.id, null); WS.audit(nj, me.name, 'Rectification updated'); WS.save(); }
+    if (nj && me && nb.value !== boxBase(nb, nj)) {
+      var nv0 = mergeNotes(boxBase(nb, nj), nb.value, nj.fitterNotes);
+      setDraft(nj.id, null);
+      if (nv0 !== (nj.fitterNotes || '')) { nj.fitterNotes = nv0; nj.fitterNotesBy = me.name; nj.fitterNotesAt = WS.nowStamp(); WS.audit(nj, me.name, 'Rectification updated'); WS.save(); }
+    }
     syncHistory();
     var v = $('fview');
     // signed out if the office suspends or removes them
@@ -192,7 +220,7 @@
   function earlierJobs() {
     var T = WS.day(0), from = WS.day(-14);
     return WS.state.jobs.filter(function (j) {
-      return onIt(j) && j.date && j.date < T && j.date >= from && !/^(done|qc|cancelled|hold)$/.test(j.status || '');
+      return onIt(j) && j.date && j.date < T && j.date >= from && !/^(done|qc|cancelled|hold)$/.test(j.status || '') && !bdTop(j);
     }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
   }
   function openJob() {
@@ -205,7 +233,7 @@
 
   /* "Start PMI", "Start repair": the button says what you are starting */
   function startLabel(j) {
-    var t = (j && j.type) || 'job', m = { 'MOT prep': 'MOT prep', 'PMI': 'PMI', 'LOLER': 'LOLER' };
+    var t = (j && j.type) || 'job', m = { 'MOT prep': 'MOT prep', 'MOT': 'MOT', 'PMI': 'PMI', 'LOLER': 'LOLER' };
     return 'Start ' + (m[t] || t.toLowerCase());
   }
   /* his own booked time off, today and the next two weeks (3 Dec: the office puts it in, he sees it here) */
@@ -249,7 +277,7 @@
     return '<div class="fjob" data-job="' + esc(j.id) + '"><div class="r1">' +
       (j.fitterId === me.id && j._planStart != null ? '<span class="muted sm mono">' + WS.clockHM(j._planStart) + '</span>' : '') +
       '<span class="rg">' + WS.fleetLead(v) + esc(v.reg || j.type) + WS.fleetTag(v) + '</span>' +
-      '<span class="chip">' + esc(j.type) + '</span>' +
+      '<span class="chip">' + esc(WS.jobChip ? WS.jobChip(j) : j.type) + '</span>' +
       (helping(j) ? '<span class="pill go">with ' + esc(((WS.fitter(j.fitterId) || {}).name || 'another tech').split(' ')[0]) + '</span>' : '') +
       '<span class="muted sm right mono">' + WS.hrs(j.estHours || WS.stdTime(j.type)) + '</span></div>' +
       '<div class="mk">' + esc(o.name || '') + (v.make || v.model ? ' · ' + esc(((v.make || '') + ' ' + (v.model || '')).trim()) : '') + '</div>' +
@@ -282,7 +310,7 @@
     return '<button class="btn alt sm" id="jBack" style="margin-bottom:14px">← My jobs</button>' +
       '<div class="card" id="jLater">' +
       '<div class="inline"><span class="rg" style="font-size:22px;font-weight:800">' + WS.fleetLead(v) + esc(v.reg || j.type) + WS.fleetTag(v) + '</span>' +
-      '<span class="chip">' + esc(j.type) + '</span>' +
+      '<span class="chip">' + esc(WS.jobChip ? WS.jobChip(j) : j.type) + '</span>' +
       '<span class="pill ' + WS.statusCls(j.status) + ' right">' + esc(WS.statusLabel(j.status)) + '</span></div>' +
       '<div class="muted sm" style="margin-top:5px">' + esc(((v.make || '') + ' ' + (v.model || '')).trim()) + (o.name ? ' · ' + esc(o.name) : '') + '</div>' +
       '<div class="muted sm">' + (j.bay ? esc(j.bay) + ' · ' : '') + 'job ' + esc(j.no) + (j.orderNo ? ' · order ' + esc(j.orderNo) : '') + '</div>' +
@@ -351,7 +379,7 @@
   function jobsHtml() {
     if (ahead && Date.now() - aheadAt > 600000) ahead = 0;
     if (ahead > 0) return laterListHtml();
-    var list = myJobs(), open = openJob();
+    var list = myJobs().filter(function (j) { return !bdTop(j); }), open = openJob();
     var done = WS.state.jobs.filter(function (j) { return j.date === WS.day(0) && onIt(j) && (j.status === 'done' || j.status === 'qc'); });
     var plan = WS.dayPlan(me.id, WS.day(0));
     var planned = plan.reduce(function (s2, j) { return s2 + (j.estHours || 0); }, 0);
@@ -360,15 +388,20 @@
     var capCls = planned > cap ? 'bad' : planned >= cap - 0.5 ? 'warn' : 'ok';
     return '<div class="phead" style="margin-bottom:14px"><div><h1>My day</h1>' +
       '<div class="sub">' + esc(WS.dayName(WS.day(0))) + ' · ' + list.length + ' to do' + (done.length ? ', ' + done.length + ' finished' : '') + '</div></div>' +
-      '<div class="sp"><button type="button" class="btn alt sm" id="fMySig">' + ((myFitter() || {}).sig ? 'My signature' : 'Add my signature') + '</button>' +
+      '<div class="sp"><button type="button" class="btn sm fj-btn" id="fFindJob">Find a job</button>' + (WS.jobFromEntry ? '<button type="button" class="btn sm" id="fAddJob">+ Add a job</button>' : '') + '<button type="button" class="btn alt sm" id="fMySig">' + ((myFitter() || {}).sig ? 'My signature' : 'Add my signature') + '</button>' +
         (WS.holMine ? '<button type="button" class="btn alt sm" id="fHol">Holidays</button>' : '') + '</div></div>' +
       daysStrip(list.length) +
       myTimeOff() +
       (WS.collegeCard ? WS.collegeCard(myFitter()) : '') +
+      (WS.bdFitterTop ? WS.bdFitterTop() : '') +
+      officeNudge() +
+      (WS.sbMyDay ? WS.sbMyDay(me.id) : '') +   // jobs the office sent back to him (sendback.js)
       dayCard(open) +
+      statusNudge(open) +
+      '<div class="muted sm fsync" id="fSync" aria-live="polite"></div>' +
       overnight(open) +
       mySoFar() +
-      (open ? '<div class="card tight" style="border-color:var(--brand);margin-bottom:14px">' +
+      (open ? '<div class="card tight wkon" data-job="' + esc(open.id) + '" role="button" style="border-color:var(--brand);margin-bottom:14px;cursor:pointer">' +
         '<div class="muted sm">Working on</div>' +
         '<div class="inline" style="margin-top:4px"><span class="rg" style="font-size:18px;font-weight:800">' + WS.fleetLead(WS.vehicle(open.vehicleId)) + esc((WS.vehicle(open.vehicleId) || {}).reg) + '</span>' + WS.fleetTag(WS.vehicle(open.vehicleId)) +
         '<span class="bigtimer right" id="hdrTimer" data-tjob="' + open.id + '">' + WS.hms(WS.hoursOn(open) * 3600000) + '</span></div></div>' : '') +
@@ -419,7 +452,9 @@
     if (tooSoon('day:' + k)) return;
     var at = clockStamp(), f = myFitter(), e = dayOn(at);
     var a = WS.dayActive(e);
-    if (a && a.k === k && (!note || (k === 'clinic' && a.note === note))) { render(); return; }   // already on it (a double tap)
+    /* already on it: a double tap, or Start tapped again on a box an error left open (4 Dec: the same Other note 2 to 5 times,
+       a second apart). The same kind with the same note never starts again; a different note does */
+    if (a && a.k === k && (!note || String(a.note || '').trim().toLowerCase() === String(note).trim().toLowerCase())) { render(); return; }
     endStatus(e, at);
     var j = pauseJob(WS.DAY_KINDS[k].toLowerCase());
     e.st.push({ k: k, start: at, end: '', note: note || '', job: a && a.k === 'assist' ? (a.job || '') : j ? j.id : '' });
@@ -477,10 +512,13 @@
     if (lead && lead.task) s.task = lead.task;   // on a defect: the help goes on that defect
     j.clockOns = j.clockOns || []; j.clockOns.push(s);
     if (j.status === 'booked' || j.status === 'in_bay') j.status = 'in_progress';
+    /* helping on it: the job shows on his iPad marked whose it is, and he opens it to add defects, fill in the sheet and log
+       his time, as when the office adds him under Also on it (10 Dec, video: "he can't get into the job he is helping on") */
+    if (j.fitterId !== me.id && (j.helpers || []).indexOf(me.id) < 0) j.helpers = (j.helpers || []).concat([me.id]);
     if (e) e.st.push({ k: 'assist', start: at, end: '', note: reg, job: mine ? mine.id : keep || e.resume || '', aj: j.id });
     WS.audit(j, me.name, 'Assisting on this job');
     if (f) saveDay(f); else WS.save();
-    WS.toast('Assisting on ' + reg + '. Your time goes on that job card.' + (mine ? ' ' + ((WS.vehicle(mine.vehicleId) || {}).reg || 'Your job') + ' is paused.' : ''), 'ok');
+    WS.toast('Assisting on ' + reg + '. Your time goes on that job card. Tap it to open it.' + (mine ? ' ' + ((WS.vehicle(mine.vehicleId) || {}).reg || 'Your job') + ' is paused.' : ''), 'ok');
     render();
   }
   function stopAssistClock(a, at) {
@@ -503,13 +541,28 @@
     }
     render();
   }
+  /* Clock off. No Lunch tapped today: ask whether they took one (4 Dec call, George: "if they didn't take a lunch... a bar to
+     say no lunch was taken"), so the unpaid lunch does not come off a day they worked through. The office can change it on
+     Mend a day. */
   function dayOff() {
     var f = myFitter(), e = myDay(); if (!e || e.off) return;
-    var j = openJob();
-    if (!confirm('Clock off for the day' + (j ? ' and stop the clock on ' + ((WS.vehicle(j.vehicleId) || {}).reg || j.no) : '') + '?')) return;
+    var j = openJob(), q = 'Clock off for the day' + (j ? ' and stop the clock on ' + ((WS.vehicle(j.vehicleId) || {}).reg || j.no) : '') + '?';
+    var hadLunch = (e.st || []).some(function (p) { return p.k === 'lunch'; });
+    if (hadLunch) { if (!confirm(q)) return; offNow(f, e, null); return; }
+    sheet('Clock off', '<div style="margin-bottom:12px">' + esc(q) + '</div><div class="b" style="margin-bottom:8px">Did you take a lunch today?</div>' +
+      '<label class="inline" style="gap:10px;margin-bottom:10px"><input type="radio" name="offLunch" id="offLunchYes" value="yes" style="width:22px;height:22px"> Yes, I had lunch</label>' +
+      '<label class="inline" style="gap:10px"><input type="radio" name="offLunch" id="offLunchNo" value="no" style="width:22px;height:22px"> No lunch taken</label>', 'Clock off', function () {
+      var pick = document.querySelector('input[name="offLunch"]:checked');
+      if (!pick) { WS.toast('Did you take a lunch? Pick yes or no.', 'bad'); return false; }
+      if (e.off) return;
+      offNow(f, e, pick.value === 'no');
+    });
+  }
+  function offNow(f, e, noLunch) {
     var at = clockStamp();
     endStatus(e, at); pauseJob('clocked off for the day');
     e.off = at; e.at = '';
+    if (noLunch != null) e.noLunch = noLunch;
     saveDay(f);
     WS.toast('Clocked off. See you tomorrow.', 'ok');
     render();
@@ -522,15 +575,19 @@
     if (left) return '<div class="flagbox" style="margin-bottom:14px"><b>You did not clock off on ' + esc(WS.dayName(left.date)) + '.</b>' +
       '<div class="muted sm" style="margin:4px 0 8px">Put in the time you went home that day.</div>' +
       '<div class="inline" style="gap:8px;flex-wrap:wrap"><input class="in" type="time" id="fDayOffT" value="17:00" style="max-width:140px">' +
-      '<button type="button" class="btn sm" id="fDayOffGo" data-date="' + esc(left.date) + '">Clocked off then</button></div></div>';
+      '<button type="button" class="btn sm" id="fDayOffGo" data-date="' + esc(left.date) + '">Clocked off then</button></div>' +
+      '<label class="inline" style="gap:8px;margin-top:10px"><input type="checkbox" id="fDayOffNoL" style="width:20px;height:20px"> No lunch taken that day</label></div>';
     var e = myDay();
     if ((!e || !e.on) && open) {   // on a job but never clocked on for the day: on site from when that job started
       var oc = (open.clockOns || []).filter(function (c) { return c.fitterId === me.id && !c.end; })[0];
       e = dayOn(oc && String(oc.start).slice(0, 10) === today() ? oc.start : clockStamp()); saveDay(f);
     }
     var st = WS.dayStatusOf(f), a = WS.dayActive(e);
-    if (!e || !e.on || e.off) return '<div class="card daycard"><div class="inline"><div><div class="b" style="font-size:16px">' + (e && e.off ? 'Clocked off at ' + esc(String(e.off).slice(11, 16)) : 'Not clocked on yet') + '</div>' +
-      '<div class="muted sm">' + (e && e.off ? 'Back in? Clock on again.' : 'Clock on when you get here, before your first job.') + '</div></div></div>' +
+    /* clocked off by the office (8 Dec: the office has the final say): who and when, big, so he knows it was not him */
+    var oo = e && e.off && f.officeOff && typeof f.officeOff === 'object' ? f.officeOff[today()] : null, ooBy = oo && !oo.jobsOnly && oo.off === e.off ? String(oo.by || 'the office') : '';
+    if (!e || !e.on || e.off) return '<div class="card daycard"' + (ooBy ? ' data-offby="' + esc(ooBy) + '"' : '') + '><div class="inline"><div><div class="b" style="font-size:' + (ooBy ? '22px;font-weight:900' : '16px') + '">' +
+      (e && e.off ? (ooBy ? 'Clocked off by ' + esc(ooBy) + ' at ' : 'Clocked off at ') + esc(String(e.off).slice(11, 16)) : 'Not clocked on yet') + '</div>' +
+      '<div class="muted sm">' + (ooBy ? 'The office clocked you off. Back at work? Clock on again: the office sees it.' : e && e.off ? 'Back in? Clock on again.' : 'Clock on when you get here, before your first job.') + '</div></div></div>' +
       '<button type="button" class="btn block lg dayon" id="fDayOn">Clock on (on site)</button></div>';
     var btn = function (k, txt) { return '<button type="button" class="btn ' + (a && a.k === k ? '' : 'alt ') + 'daybtn" data-dayk="' + k + '">' + txt + '</button>'; };
     return '<div class="card daycard"><div class="inline" style="align-items:flex-start;gap:10px"><div style="min-width:0">' +
@@ -545,14 +602,58 @@
       })() +
       '<div class="daybtns">' + btn('lunch', 'Lunch') + btn('parts', 'Waiting on parts') + btn('maint', 'Workshop maintenance') + btn('other', 'Other') + btn('assist', 'Assisting another tech') + btn('clinic', 'Clinic') + '</div></div>';
   }
+  /* 8 Dec (clocking): the office's "Tell their iPad" note (clockwatch.js), seen with one tap */
+  function officeNudge() {
+    var n = WS.clockNudgeFor ? WS.clockNudgeFor(myFitter()) : null; if (!n) return '';
+    return '<div class="flagbox" id="fOffNudge" style="margin-bottom:14px;font-size:17px"><b>' + esc(n.by || 'The office') + ', ' + esc(String(n.at).slice(11, 16)) + ':</b> ' + esc(n.text || '') +
+      '<div style="margin-top:8px"><button type="button" class="btn sm" id="fOffNudgeOk">OK, seen</button></div></div>';
+  }
+  /* 45 minutes on Workshop maintenance or Other: on a job? clock on to it, so the office sees the job */
+  function statusNudge(open) {
+    var e = myDay(), a = WS.dayActive(e); if (open || !a || (a.k !== 'maint' && a.k !== 'other')) return '';
+    var m = Math.round((Date.now() - new Date(a.start).getTime()) / 60000); if (!(m >= 45)) return '';
+    return '<div class="flagbox" id="fStNudge" style="margin-bottom:14px;font-size:17px"><b>On ' + esc(WS.DAY_KINDS[a.k]) + ' for ' + esc(WS.hhmm(m / 60)) + '.</b> On a job? Clock on to it, so the office sees the job.' +
+      '<div style="margin-top:8px"><button type="button" class="btn sm" id="fStNudgeGo">Back to work, pick the job</button></div></div>';
+  }
+  /* a job open for a reg typed in an Other note ("Brake pads with Steve on LO73 VTN"): his own, one with no fitter, or one to help on */
+  function regInNote(note) {
+    var k = regKey(note); if (k.length < 5) return null;
+    var hits = WS.state.jobs.filter(function (j) {
+      if (/^(done|qc|hold|cancelled)$/.test(j.status)) return false;
+      var r = regKey((WS.vehicle(j.vehicleId) || {}).reg); return r.length >= 5 && k.indexOf(r) >= 0;
+    });
+    hits.sort(function (a, b) { return (b.date === today() ? 1 : 0) - (a.date === today() ? 1 : 0) || (b.status === 'in_progress' ? 1 : 0) - (a.status === 'in_progress' ? 1 : 0); });
+    return hits[0] || null;
+  }
+  /* the line under the day card: saved on the iPad, sending, or the office has it (8 Dec: the same tap 2 to 5 times) */
+  var syncSig = '', syncAt = 0;
+  function syncLine() {
+    var el = $('fSync'); if (!el) return;
+    var f = myFitter(), e = myDay(), o = openJob && openJob();
+    var sig = JSON.stringify([e && e.on, e && e.off, e && (e.st || []).length, e && WS.dayActive(e) && WS.dayActive(e).start, o && o.id, o && (o.clockOns || []).length]);
+    if (sig !== syncSig) { if (syncSig) syncAt = Date.now(); syncSig = sig; }
+    var q = window.NB && NB.outbox ? NB.outbox.length : 0, t = '';
+    if (navigator.onLine === false && syncAt) t = 'No signal: saved on this iPad. It goes to the office when you have signal.';
+    else if (q && syncAt) t = 'Saved on this iPad, sending to the office...';
+    else if (syncAt && Date.now() - syncAt < 120000) t = 'Done. The office can see it.';
+    if (el.textContent !== t) el.textContent = t;
+    el.className = 'muted sm fsync' + (t && !q && navigator.onLine !== false ? ' ok' : '');
+    if (!f) return;
+  }
   function wireDay() {
+    if ($('fOffNudgeOk')) $('fOffNudgeOk').onclick = function () { var f = myFitter(), n = WS.clockNudgeFor(f); if (f && n) { f.nudgeSeen = n.id; WS.save(); } render(); };
+    if ($('fStNudgeGo')) $('fStNudgeGo').onclick = function () {
+      backToWork();
+      setTimeout(function () { var r = document.querySelector('#fview [data-job]'); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'center' }); }, 50);
+    };
+    syncLine();
     if ($('fDayOn')) $('fDayOn').onclick = function () { dayOn(clockStamp()); saveDay(myFitter()); WS.toast('Clocked on. Morning ' + me.name.split(' ')[0] + '.', 'ok'); render(); };
     if ($('fDayOff')) $('fDayOff').onclick = dayOff;
     if ($('fDayBack')) $('fDayBack').onclick = backToWork;
     if ($('fDayResume')) $('fDayResume').onclick = function (ev) {
       ev.stopPropagation();
       if (Date.now() - resumeAt < 600) return;   // it appears in the spot Back to work was: a double tap on Back to work is not a Carry on
-      var j = WS.job(this.dataset.resume); if (j) { jobId = j.id; clockOn(j); }
+      var j = WS.job(this.dataset.resume); if (j) { jobId = j.id; clockOn(j, null, true); }   // lunch or waiting paused it, he did not clock off: no 5 minute question (9 Dec)
     };
     document.querySelectorAll('[data-dayk]').forEach(function (b) {
       b.onclick = function () {
@@ -573,6 +674,15 @@
         sheet('Other', '<label class="f"><span class="lb">What are you doing</span><input class="in" id="dayNote" maxlength="80" placeholder="Like: collecting a part, cleaning the bay"></label>', 'Start', function () {
           var n = $('dayNote').value.trim();
           if (!n) { WS.toast('Put a few words in.', 'bad'); return false; }
+          /* 8 Dec: a reg in the note with a job open for it: clock on to that job instead, so the time goes on the job */
+          var rj = regInNote(n);
+          if (rj && !(rj.clockOns || []).some(function (c) { return c.fitterId === me.id && !c.end; })) {
+            var rr = (WS.vehicle(rj.vehicleId) || {}).reg || rj.no, lead = rj.fitterId && rj.fitterId !== me.id ? WS.fitter(rj.fitterId) : null;
+            if (confirm(rr + ' has a job open' + (lead ? ' (' + lead.name.split(' ')[0] + '\'s)' : '') + '. Clock on to that job instead, so your time goes on it?\n\nOK: ' + (lead ? 'assist on ' : 'clock on to ') + rr + '. Cancel: start Other.')) {
+              if (lead) startAssist(rj); else { jobId = rj.id; clockOn(rj); }
+              return;
+            }
+          }
           dayStatus('other', n);
         });
       };
@@ -580,8 +690,18 @@
     if ($('fDayOffGo')) $('fDayOffGo').onclick = function () {
       var d = this.dataset.date, f = myFitter(), e = WS.dayEntry(f, d), t = $('fDayOffT').value || '17:00', at = d + 'T' + t + ':00';
       if (!e) { render(); return; }
-      if (at <= e.on) { WS.toast('That is before you clocked on (' + String(e.on).slice(11, 16) + ').', 'bad'); return; }
-      endStatus(e, at); e.off = at; saveDay(f); WS.toast('Saved: clocked off at ' + t + '.', 'ok'); render();
+      if (at <= e.on) {   // 8 Dec: nights (on at 20:21, finished 03:41): a time before the clock on is the next morning, asked with the hours (10 Dec: however long)
+        var nx = WS.iso(new Date(WS.parse(d).getTime() + 864e5)) + 'T' + t + ':00', hn = (new Date(nx).getTime() - new Date(e.on).getTime()) / 3600000;
+        if (new Date(nx).getTime() > Date.now()) { WS.toast('That is before you clocked on (' + String(e.on).slice(11, 16) + ').', 'bad'); return; }
+        if (!confirm('Clocked off at ' + t + ' the next morning, ' + WS.dateShort(nx.slice(0, 10)) + '?\n\nThat makes ' + WS.dur(hn) + ' from clocking on at ' + String(e.on).slice(11, 16) + '.' + (hn > 16 ? ' That is a long day: if you finished at ' + t + ' in the afternoon, press Cancel and put the time in 24 hour, like ' + ((+t.slice(0, 2) + 12) % 24 < 10 ? '0' : '') + ((+t.slice(0, 2) + 12) % 24) + t.slice(2) + '.' : ''))) return;
+        at = nx;
+      }
+      /* never two days over the same minutes (review 8 Dec): a job started after midnight opened the next day, so this day
+         stops when that one started, and the rest stays on the next day's clock */
+      var nd = WS.iso(new Date(WS.parse(d).getTime() + 864e5)), ne = WS.dayEntry(f, nd), capped = false;
+      if (ne && ne.on && at > ne.on) { at = ne.on; capped = true; }
+      endStatus(e, at); e.off = at; if ($('fDayOffNoL') && $('fDayOffNoL').checked) e.noLunch = true; saveDay(f);
+      WS.toast(capped ? 'Saved: clocked off at ' + String(at).slice(11, 16) + ', when your next day started. The time after that is on that day, so it is never counted twice.' : 'Saved: clocked off at ' + t + '.', 'ok'); render();
     };
   }
   /* a clock left running from an earlier day: say so and stop it at the time they really finished */
@@ -631,7 +751,7 @@
       '<div class="r1">' +
       (j._planStart != null ? '<span class="muted sm mono">' + WS.clockHM(j._planStart) + '</span>' : '') +
       '<span class="rg">' + WS.fleetLead(v) + esc(v.reg || j.type) + WS.fleetTag(v) + '</span>' +
-      '<span class="chip">' + esc(j.type) + '</span>' +
+      '<span class="chip">' + esc(WS.jobChip ? WS.jobChip(j) : j.type) + '</span>' +
       (helping(j) ? '<span class="pill go">with ' + esc(((WS.fitter(j.fitterId) || {}).name || 'another tech').split(' ')[0]) + '</span>' : '') +
       (function () {   // the part it waits for, then Parts here once the partsman marks it arrived
         var pw = j.partsWait || [], w = pw.filter(function (e) { return e.status !== 'arrived'; });
@@ -683,6 +803,8 @@
     wireOvernight();
     wireDay();
     if ($('fMySig')) $('fMySig').onclick = mySignature;
+    if ($('fAddJob')) $('fAddJob').onclick = addJobSheet;
+    if ($('fFindJob')) $('fFindJob').onclick = function () { findJobSheet(''); };
     if ($('fHol')) $('fHol').onclick = function () { WS.holMine(myFitter(), sheet, render); };
     if (WS.wireCollege) WS.wireCollege(myFitter(), sheet, render);
     if ($('fSoFar')) $('fSoFar').onclick = function () { hoursBack = 0; view = 'hours'; render(); };
@@ -729,10 +851,10 @@
       (j.photos || []).map(function (p, i) { return '<img class="thumb" src="' + p + '" data-ph="' + i + '" alt="job photo">'; }).join('') +
       '<label class="addph">Add<br>photo<input type="file" accept="image/*" capture="environment" id="jPhoto" hidden></label></div>';
 
-    return '<button class="btn alt sm" id="jBack" style="margin-bottom:14px">← My jobs</button>' +
+    return '<button class="btn alt sm" id="jBack" style="margin-bottom:14px">← My jobs</button>' + clockBanner(j, running) + (WS.sbBox ? WS.sbBox(j) : '') +
       '<div class="card">' +
       '<div class="inline"><span class="rg" style="font-size:22px;font-weight:800">' + WS.fleetLead(v) + esc(v.reg) + WS.fleetTag(v) + '</span>' +
-      '<span class="chip">' + esc(j.type) + '</span>' +
+      '<span class="chip">' + esc(WS.jobChip ? WS.jobChip(j) : j.type) + '</span>' +
       '<span class="pill ' + WS.statusCls(j.status) + ' right">' + esc(WS.statusLabel(j.status)) + '</span></div>' +
       '<div class="muted sm" style="margin-top:5px">' + esc(v.make + ' ' + v.model) + ' · ' + esc(o.name || '') + '</div>' +
       '<div class="muted sm">' + (j.bay ? esc(j.bay) + ' · ' : '') + 'job ' + esc(j.no) + '</div>' +   // bays are optional
@@ -744,7 +866,7 @@
       '<div class="bigtimer" ' + (running ? 'data-tjob="' + j.id + '"' : '') + '>' + (running ? WS.hms(h * 3600000) : WS.hhmm(h)) + '</div></div>' +
       '<div class="right">' + (running
         ? '<button class="btn alt lg" id="jOff">Pause</button>'
-        : parked(j) ? '' : '<button class="btn lg" id="jOn">' + esc(startLabel(j)) + '</button>') + '</div></div>' +
+        : parked(j) || (WS.isBreakdown && WS.isBreakdown(j) && /^(sent|accepted)$/.test(WS.bdStage(j))) ? '' : '<button class="btn lg" id="jOn">' + esc(startLabel(j)) + '</button>') + '</div></div>' +
       (parked(j) ? '<div class="flagbox" style="margin-top:12px"><b>' + (j.status === 'hold' ? 'The office has put this job on hold' : 'The office has marked this one not coming in') + '.</b> ' +
         esc(((j.held || j.cancelled || {}).reason) || '') + ' Do not start it: ask the office if it is in front of you.</div>' : '') +
       '<div class="bar" style="margin-top:12px"><i class="' + (prog.state === 'over' ? 'bad' : prog.state === 'close' ? 'warn' : 'ok') + '" ' +
@@ -753,11 +875,14 @@
       (prog.state === 'over' ? ' · <b style="color:var(--bad)">over by ' + WS.hhmm(prog.over) + '</b>' : prog.actual ? ' · ' + WS.hhmm(Math.max(0, prog.est - prog.actual)) + ' left' : '') + '</div>' +
       '</div>' +
 
+      (WS.bdFitterCard ? WS.bdFitterCard(j) : '') +
+
       defectsHtml(j, running, bds) +
 
       voiceHtml(j) +
 
       (WS.isMotJob && WS.isMotJob(j) ? motStepsHtml(j) : '') +
+      (WS.motOld && WS.motOld(j) ? motOldHtml(j) : '') +
       (WS.formFor(j) ? '<div class="card"><div class="ch"><h2>' + esc((WS.isMotJob && WS.isMotJob(j) ? 'Step ' + WS.motStepOf(j) + ': ' : '') + ((j.inspection && j.inspection.formName) || WS.formFor(j).name)) + '</h2>' +
         (j.inspection && j.inspection.lockedAt ? '<span class="pill ok right">signed off</span>' : '') + '</div>' +
         '<div class="hint" style="margin-bottom:12px">Every item Serviceable, Defect, Advisory or N/A' + (WS.formFor(j).brake ? ', the brake test' : '') + ' and sign off.</div>' +
@@ -772,9 +897,10 @@
       '<div class="card" hidden><h2>Photos</h2><div class="sep" style="margin:10px 0"></div>' + photos + '</div>' +
 
       '<div class="card"><h2>Rectification</h2><div class="muted sm" style="margin-top:3px">What you found and what you did to fix it.</div><div class="sep" style="margin:10px 0"></div>' +
-      '<div class="inline" style="align-items:flex-start"><textarea class="in" id="jNotes" data-job="' + j.id + '" placeholder="What you found, what you did to fix it">' + esc(noteDraft(j) != null ? noteDraft(j) : (j.fitterNotes || '')) + '</textarea>' +
+      '<div class="inline" style="align-items:flex-start"><textarea class="in" id="jNotes" data-job="' + j.id + '" data-base="' + esc(noteBase(j)) + '" placeholder="What you found, what you did to fix it">' + esc(noteDraft(j) != null ? noteDraft(j) : (j.fitterNotes || '')) + '</textarea>' +
       (WS.speechOk() ? '<button class="mic" id="jMic" title="Speak the note" aria-label="Speak the note">🎤</button>' : '') + '</div>' +
-      '<button class="btn alt block" id="jSaveNotes" style="margin-top:10px">Save</button></div>' +
+      '<button class="btn alt block" id="jSaveNotes" style="margin-top:10px">Save</button>' +
+      (WS.rectPhotosHtml ? '<div id="jRectPh">' + WS.rectPhotosHtml(j, { add: true, capture: true }) + '</div>' : '') + '</div>' +
 
       '<div class="card"><h2>Found something else wrong</h2><div class="sep" style="margin:10px 0"></div>' +
       (myAppr.length ? myAppr.map(function (a) {
@@ -829,15 +955,32 @@
     });
     return hit;
   }
+  /* an MOT booked the old way (MOT prep / MOT inspection, before 8 Dec): where the QC is, and Start the QC (Lily 56392) */
+  function motOldHtml(j) {
+    var qc = WS.motOldQc(j);
+    return '<div class="card" id="jMotOld" style="border-left:6px solid var(--warn)"><h2>Where is the MOT QC?</h2>' +
+      (qc ? '<div style="font-size:17px;font-weight:700">The MOT QC for this lorry is its own job: ' + esc(qc.no) + '.</div>'
+        : '<div style="font-size:17px;font-weight:700;margin:4px 0 10px">' + esc(WS.motOldText(j)) + '</div><button type="button" class="btn" id="fMotOld" style="font-size:18px;font-weight:800;padding:14px 18px">Start the QC (final checks)</button>') + '</div>';
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest && ev.target.closest('#fMotOld'); if (!b || !me) return;
+    var j = WS.job(jobId); if (!j || tooSoon('motold')) return;
+    if (!confirm('Start the QC on ' + j.no + '?\n\n' + WS.motOldText(j))) return;
+    var n = WS.motMakeOne(j, me.name); if (!n) { render(); return; }
+    WS.toast('One MOT job now. Step ' + n + ' of 3: ' + WS.MOT_STEPS[n - 1].name + '.', 'ok');
+    render();
+  });
   function motStepsHtml(j) {
     var cur = WS.motStepOf(j), done = j.motSteps || [];
-    return '<div class="card" id="jMot"><h2>MOT in three steps</h2><div class="hint" style="margin:4px 0 10px">One step at a time: the next one opens when this one is signed off.</div>' +
+    var tms = WS.motStepTimes ? WS.motStepTimes(j) : null;
+    return '<div class="card" id="jMot"><h2>MOT in three steps</h2><div class="hint" style="margin:4px 0 10px">One job card. One step at a time: the next one opens when this one is signed off.</div>' +
       WS.MOT_STEPS.map(function (s) {
+        var tm = tms && tms[s.n - 1] && tms[s.n - 1].hours > 0 ? ' · ' + WS.hhmm(tms[s.n - 1].hours) + ' clocked' : '';
         var d = done.filter(function (x) { return x.step === s.n; })[0], on = !d && s.n === cur, lock = !d && s.n > cur, skip = !d && s.n < cur;
         var by = d && d.inspection && d.inspection.sign && d.inspection.sign.inspector ? d.inspection.sign.inspector.name : '';
         return '<div class="mstep' + (d ? ' done' : on ? ' on' : ' locked') + '" data-mstep="' + s.n + '"><span class="mnum">' + (d ? '✓' : lock ? '&#128274;' : s.n) + '</span>' +
           '<div><b>' + s.n + '. ' + esc(s.name) + '</b><div class="muted sm">' +
-          (d ? 'Done' + (by ? ' by ' + esc(by) : '') + (d.inspection && d.inspection.lockedAt ? ', ' + esc(WS.whenUK(d.inspection.lockedAt)) : '') : on ? 'Doing this one now' : skip ? 'Not done on this job' : 'Opens when step ' + (s.n - 1) + ' is done') + '</div></div></div>';
+          (d ? 'Done' + (by ? ' by ' + esc(by) : '') + (d.inspection && d.inspection.lockedAt ? ', ' + esc(WS.whenUK(d.inspection.lockedAt)) : '') + tm : on ? 'Doing this one now' + tm : skip ? 'Not done on this job' : 'Opens when step ' + (s.n - 1) + ' is done') + '</div></div></div>';
       }).join('') + '</div>';
   }
   function syncSheetJob(j) {
@@ -854,10 +997,10 @@
       if (w) {
         have[tk] = 1;
         if (w.k) { var nt = w.it.name + (w.d.note ? ': ' + String(w.d.note).split('\n')[0].slice(0, 60) : ' (defect ' + (w.k + 1) + ')'); if (t.text !== nt) { t.text = t.desc = nt; ch = true; } }
-        if (w.d.rectBy && w.d.rectAt && !t.done) { t.done = true; t.fix = t.fix || w.d.fix || 'Rectified (on the sheet)'; t.doneBy = t.doneBy || w.d.rectBy; t.doneAt = t.doneAt || clockStamp(); ch = true; }
+        if (w.d.rectBy && w.d.rectAt && !t.done && !t.reopened) { t.done = true; t.fix = t.fix || w.d.fix || 'Rectified (on the sheet)'; t.doneBy = t.doneBy || w.d.rectBy; t.doneAt = t.doneAt || clockStamp(); ch = true; }
         return true;
       }
-      if (t.done || (WS.taskHours && WS.taskHours(j, t.id) > 0)) return true;   // time or a write up on it: kept
+      if (t.done || (t.photos || []).length || (WS.taskHours && WS.taskHours(j, t.id) > 0)) return true;   // time, a write up or a photo on it: kept
       ch = true; return false;
     });
     Object.keys(want).forEach(function (k) {
@@ -898,8 +1041,17 @@
               '<textarea class="in" rows="3" data-dfw="' + t.id + '" id="dfw_' + t.id + '" placeholder="Like: removed and replaced the leaf spring, extra time as the U bolt was seized, re torqued to manufacturer spec">' + esc(fixDraft(j, t)) + '</textarea>' +
               (WS.speechOk() ? '<button type="button" class="mic" id="dfm_' + t.id + '" title="Speak it" aria-label="Speak what you did">🎤</button>' : '') + '</span></label>' +
               '<button type="button" class="btn sm" data-dfok="' + t.id + '">OK, this one is done</button>')) +
+          dfPhotosHtml(t, shut) +
           '</div>';
       }).join('') + '</div>';
+  }
+  /* a photo on each defect line (7 Dec, video 35f70d5c: "I'd like to take a photo of the test to prove that's what's going on").
+     As many as they need, before or after OK. Kept like the sheet's defect photos: on this iPad first, then the file store. */
+  function dfPhotosHtml(t, shut) {
+    var has = (t.photos || []).length;
+    if (!has && shut) return '';
+    return '<div class="inline dfix-ph" style="margin-top:8px;flex-wrap:wrap;gap:6px">' + WS.storePhotoHtml(t) +
+      (shut ? '' : '<label class="btn alt sm">' + (has ? '+ Add another photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dfph="' + t.id + '" hidden></label>') + '</div>';
   }
   /* on to one defect: the stretch running now ends and a new one starts against it, so the job's total never changes */
   function startDefect(j, tid) {
@@ -913,6 +1065,56 @@
     WS.audit(j, me.name, (t && !t.bd ? 'On: ' : 'On defect: ') + (t ? t.desc || t.text : tid));
     WS.save(); render();
   }
+  /* a defect done with what was done on it: the sheet says rectified, the job history says what, the time on it stops */
+  function defectDone(j, t, txt) {
+    var tid = t.id;
+    t.fix = txt.slice(0, 20000); t.done = true; t.doneBy = me.name; t.doneAt = clockStamp(); delete t.reopened;
+    setFixDraft(j, tid, null);
+    if (t.sd && j.inspection && !j.inspection.lockedAt) { var si = sheetItem(j, t); if (si && (si.state === 'D' || t.dk)) { si.rectBy = me.name; si.rectAt = WS.day(0); si.fix = t.fix; } }   // the sheet says rectified, by whom and when
+    else if (t.sd && j.inspection && j.inspection.lockedAt) {   // a signed sheet: the words change (they are what is billed), who rectified it stays, and it says it changed after signing
+      var sl = sheetItem(j, t);
+      if (sl && (sl.state === 'D' || t.dk) && sl.fix !== t.fix) { sl.fixWas = sl.fixWas || sl.fix || ''; sl.fix = t.fix; sl.fixChanged = { by: me.name, at: clockStamp() }; WS.audit(j, me.name, 'Changed after the sheet was signed: ' + (t.desc || t.text)); }
+    }
+    WS.audit(j, me.name, 'Defect done: ' + (t.desc || t.text) + '. ' + t.fix);
+    // the time on this one stops here; a last open defect picks the clock up, else it runs on the job
+    var c = (j.clockOns || []).filter(function (x) { return x.fitterId === me.id && !x.end && x.task === tid; })[0];
+    if (c) {
+      var at = clockStamp(), left = (j.tasks || []).filter(function (x) { return x.bd && !x.done; }), next = { fitterId: me.id, start: at, end: '' };
+      if (left.length === 1) next.task = left[0].id;
+      if (String(c.start) === at) { if (next.task) c.task = next.task; else delete c.task; } else { c.end = at; j.clockOns.push(next); }
+    }
+  }
+  /* booked defects not done and with nothing written on what was done (Robson, 10 Dec: Job done ticked one with no write up) */
+  function needWriteUp(j) { return (j.tasks || []).filter(function (t) { return t && t.bd && !t.done && !String(t.fix || '').trim() && !(t.sd && openOnSheet(j, t)); }); }
+  /* a defect found on the sheet and left not rectified (the vehicle off the road, the sheet locks NOT roadworthy): nothing was done, so nothing to write */
+  function openOnSheet(j, t) { var si = sheetItem(j, t); return !si || !(si.rectBy && si.rectAt); }
+  /* asks what was done on each, a box each with the mic, as the defect's own OK button does; nothing is ticked without it.
+     Saved: each one done (defectDone), then go() carries on (Job done, the sign off, the tick) */
+  function askWriteUps(j, list, go) {
+    if (document.getElementById('wuAsk')) return;   // asked already (a double tap)
+    sheet(list.length === 1 ? 'What did you do on this defect?' : 'What did you do on each defect?',
+      '<div class="hint" id="wuAsk" style="margin-bottom:12px;font-size:17px;font-weight:800;color:var(--ink)">' + (list.length === 1 ? 'This booked defect has' : 'These ' + list.length + ' booked defects have') +
+        ' nothing written on what was done. Write it (or tap the mic and say it): it goes on the invoice. Nothing is ticked without it.</div>' +
+      list.map(function (t) {
+        return '<label class="f"><span class="lb" style="font-size:16px;font-weight:800;color:var(--ink)">' + esc(t.desc || t.text) + '</span><span class="inline" style="gap:6px;align-items:flex-start;width:100%">' +
+          '<textarea class="in" rows="3" data-wuw="' + esc(t.id) + '" id="wuw_' + esc(t.id) + '" placeholder="Like: removed and replaced the valve, tested for leaks, all OK">' + esc(fixDraft(j, t)) + '</textarea>' +
+          (WS.speechOk() ? '<button type="button" class="mic" id="wum_' + esc(t.id) + '" title="Speak it" aria-label="Speak what you did">🎤</button>' : '') + '</span></label>';
+      }).join(''),
+      'Save', function () {
+        var cur = list.map(function (t) { return (j.tasks || []).filter(function (x) { return x.id === t.id; })[0]; }).filter(function (t) { return t && !t.done; });
+        var miss = cur.filter(function (t) { var b = $('wuw_' + t.id); return !(b && b.value.trim()); })[0];
+        if (miss) { WS.toast('Write what you did on ' + (miss.desc || miss.text) + ' first (or tap the mic and say it).', 'bad'); var mb = $('wuw_' + miss.id); if (mb) mb.focus(); return false; }
+        cur.forEach(function (t) { defectDone(j, t, $('wuw_' + t.id).value.trim()); });
+        WS.save();
+        setTimeout(go, 0);
+      });
+    list.forEach(function (t) {
+      var a = $('wuw_' + t.id); if (a) a.oninput = function () { setFixDraft(j, t.id, a.value); };
+      wireMic('wuw_' + t.id, 'wum_' + t.id);
+    });
+  }
+  /* the sheet locked now sends the job to QC (not an MOT step before the last) */
+  function lockSendsQc(j) { return !(WS.isMotJob && WS.isMotJob(j) && WS.motStepOf(j) < 3); }
   function wireDefects(j) {
     document.querySelectorAll('[data-dfstart]').forEach(function (b) { b.onclick = function () { startDefect(j, b.dataset.dfstart); }; });
     document.querySelectorAll('[data-dfexp]').forEach(function (b) { b.onclick = function () { dfOpen[j.id + '|' + b.dataset.dfexp] = 1; render(); var a = $('dfw_' + b.dataset.dfexp); if (a) a.focus(); }; });
@@ -926,24 +1128,36 @@
         var txt = box ? box.value.trim() : '';
         if (!t) return;
         if (!txt) { WS.toast('Write what you did first (or tap the mic and say it).', 'bad'); if (box) box.focus(); return; }
-        t.fix = txt.slice(0, 2000); t.done = true; t.doneBy = me.name; t.doneAt = clockStamp();
-        setFixDraft(j, tid, null);
-        if (t.sd && j.inspection && !j.inspection.lockedAt) { var si = sheetItem(j, t); if (si && (si.state === 'D' || t.dk)) { si.rectBy = me.name; si.rectAt = WS.day(0); si.fix = t.fix; } }   // the sheet says rectified, by whom and when
-        WS.audit(j, me.name, 'Defect done: ' + (t.desc || t.text) + '. ' + t.fix);
-        // the time on this one stops here; a last open defect picks the clock up, else it runs on the job
-        var c = (j.clockOns || []).filter(function (x) { return x.fitterId === me.id && !x.end && x.task === tid; })[0];
-        if (c) {
-          var at = clockStamp(), left = (j.tasks || []).filter(function (x) { return x.bd && !x.done; }), next = { fitterId: me.id, start: at, end: '' };
-          if (left.length === 1) next.task = left[0].id;
-          if (String(c.start) === at) { if (next.task) c.task = next.task; else delete c.task; } else { c.end = at; j.clockOns.push(next); }
-        }
+        defectDone(j, t, txt);
         WS.save(); WS.toast((t.desc || 'Defect') + ' done.', 'ok'); render();
       };
     });
+    document.querySelectorAll('[data-dfph]').forEach(function (inp) {
+      inp.onchange = function () {
+        var tid = inp.dataset.dfph;
+        if (!inp.files || !inp.files[0]) return;
+        readPhoto(inp.files[0], function (url) {
+          var t = (j.tasks || []).filter(function (x) { return x.id === tid; })[0]; if (!t) return;
+          WS.photoQ.add(j.id, url, me.name).then(function (m) {
+            t.photos = (t.photos || []).concat([m]);
+            WS.audit(j, me.name, 'Defect photo added: ' + (t.desc || t.text));
+            WS.save(); render();
+            WS.photoQ.flush().then(function () {
+              WS.photoQ.src(m.q);   // keeps it showing here
+              if (!m.path) WS.toast('Photo saved on this iPad. It uploads by itself when there is signal.', 'ok');
+            });
+          }, function () { WS.toast('That photo could not be kept on this iPad. Take it again.', 'bad'); });
+        });
+      };
+    });
+    if (WS.fillStorePhotos) WS.fillStorePhotos(document.getElementById('jDefects'));
     document.querySelectorAll('[data-dfreopen]').forEach(function (b) {
       b.onclick = function () {
         var t = (j.tasks || []).filter(function (x) { return x.id === b.dataset.dfreopen; })[0]; if (!t) return;
-        t.done = false; setFixDraft(j, t.id, t.fix || '');
+        /* 16 Dec (a technician's iPad, PX20LVR: "Change what I wrote" did nothing): on a signed sheet the rectified line stays on
+           the sheet, and the sheet's line ticked the defect again at once. It stays open now (t.reopened) until the new words
+           are saved with OK; what was written goes on the bill and the job history. */
+        t.done = false; t.reopened = WS.nowStamp(); setFixDraft(j, t.id, t.fix || '');
         if (t.sd && j.inspection && !j.inspection.lockedAt) { var si = sheetItem(j, t); if (si) { si.rectBy = ''; si.rectAt = ''; delete si.fix; } }
         WS.audit(j, me.name, 'Reopened defect: ' + (t.desc || t.text));
         WS.save(); render();
@@ -1046,7 +1260,7 @@
       '<label class="f' + miss('labour') + '"><span class="lb">Labour, hours</span><input class="in" id="' + px + 'labour" type="number" step="0.25" min="0" inputmode="decimal" value="' + esc(e.labour || '') + '" placeholder="' + (ph('labour') || 'Estimate') + '"></label>' +
       '<label class="f' + miss('odometer') + '"><span class="lb">Odometer</span><input class="in" id="' + px + 'odometer" type="number" inputmode="numeric" value="' + esc(e.odometer || '') + '" placeholder="' + (ph('odometer') || 'Off the dash') + '"></label></div>' +
       // 2 Dec: "it's taken longer than what the book time is, they could state in there the reasons why"
-      (px === 'x' ? '' : '<label class="f"><span class="lb">Took longer than the book time? Say why</span><input class="in" id="' + px + 'why" maxlength="200" autocomplete="off" value="' + esc(e.extraWhy || '') + '" placeholder="e.g. bumper had to come off to get to it"></label>') +
+      (px === 'x' ? '' : '<label class="f"><span class="lb">Took longer than the book time? Say why</span><input class="in" id="' + px + 'why" maxlength="2000" autocomplete="off" value="' + esc(e.extraWhy || '') + '" placeholder="e.g. bumper had to come off to get to it"></label>') +
       '<div class="f' + miss('urgency') + '"><span class="lb">Urgency</span><div class="seg wurg" id="' + px + 'urgency">' +
       WS.URGENCY.map(function (u) { return '<button type="button" data-u="' + u[0] + '" title="' + esc(u[1]) + '"' + (u[0] === e.urgency ? ' class="on"' : '') + '>' + esc(u[0]) + '</button>'; }).join('') + '</div></div>' +
       '<div class="f' + miss('photos') + '"><span class="lb">Photos</span><div class="thumbs" id="' + px + 'phs">' +
@@ -1084,7 +1298,6 @@
     }
     if (pm) pm.querySelectorAll('[data-wpx]').forEach(wireRow);
     if (pa) pa.onclick = function () {
-      if (pm.querySelectorAll('[data-wpx]').length >= 19) { WS.toast('That is 20 parts on one write up. Put the rest on another one.', 'bad'); return; }
       pm.insertAdjacentHTML('beforeend', partRow());
       var row = pm.lastElementChild; wireRow(row);
       row.querySelector('[data-k="pdesc"]').focus();
@@ -1283,6 +1496,7 @@
         var task = j.tasks.filter(function (x) { return x.id === t.dataset.task; })[0];
         if (!task) return;
         if (WS.formFor(j) && sheetTask(task)) { ensureSheet(j); view = 'sheet'; render(); return; }   // the sheet step is the sheet
+        if (!task.done && task.bd && !String(task.fix || '').trim()) { askWriteUps(j, [task], function () { render(); }); return; }   // a booked defect: what was done first
         if (checkLocked(j, task)) { WS.toast('Do the sheet first: the checks unlock when every item on it is marked.', 'bad'); return; }
         task.done = !task.done;
         if (task.done) {   // ticked while the clock was on it: the time stops going on this step, the job clock runs on
@@ -1299,7 +1513,8 @@
         var p0 = j.parts[+b.dataset.rmpart];
         if (!p0 || !confirm('Take ' + p0.name + ' off this job?')) return;
         var p = j.parts.splice(+b.dataset.rmpart, 1)[0];
-        WS.audit(j, me.name, 'Removed part: ' + p.name);
+        var back = WS.stockBack ? WS.stockBack(p) : null;   // back on the shelf (audit C19)
+        WS.audit(j, me.name, 'Removed part: ' + p.name + (back ? ', ' + p.qty + ' back in stock' : ''));
         WS.save();
         render();
       };
@@ -1308,11 +1523,13 @@
     if ($('jExtra')) $('jExtra').onclick = function () { raiseExtra(j); };
     if ($('jLib')) $('jLib').onclick = function () { library(j); };
     wireDefects(j);
+    if (WS.wireRectPhotos) { WS.wireRectPhotos($('jRectPh'), function () { return me.name; }, function () { render(); }); if (WS.fillStorePhotos) WS.fillStorePhotos($('jRectPh')); }   // photos of what was done (Danielle 56368, 8 Dec)
     wireMic('jNotes', 'jMic');
     var saveNotes = function (quiet) {
-      var nv = $('jNotes') ? $('jNotes').value : '';
-      if (nv === (j.fitterNotes || '')) { if (!quiet) WS.toast('Notes saved.', 'ok'); return; }   // already saved as you left the box
-      j.fitterNotes = nv; setDraft(j.id, null);
+      var box = $('jNotes'), nv = box ? mergeNotes(boxBase(box, j), box.value, j.fitterNotes) : '';
+      if (box) { box.dataset.base = nv; if (box.value !== nv) box.value = nv; }   // the box now shows what is saved, with anything added on another iPad
+      if (nv === (j.fitterNotes || '')) { setDraft(j.id, null); if (!quiet) WS.toast('Notes saved.', 'ok'); return; }   // already saved as you left the box
+      j.fitterNotes = nv; j.fitterNotesBy = me.name; j.fitterNotesAt = WS.nowStamp(); setDraft(j.id, null);   // who wrote it and when, for the office (8 Dec)
       WS.audit(j, me.name, 'Rectification updated');
       if (quiet) quietAt = Date.now();
       WS.save();
@@ -1320,7 +1537,7 @@
     };
     $('jSaveNotes').onclick = function () { saveNotes(false); };
     $('jNotes').onchange = function () { saveNotes(true); };   // saved when you leave the box, so nothing typed is lost
-    $('jNotes').oninput = function () { setDraft(j.id, this.value); };
+    $('jNotes').oninput = function () { setDraft(j.id, this.value, this.dataset.base); };
     if (noteDraft(j) != null) saveNotes(true);   // a draft from before a reload: save it now
     var ph = $('jPhoto');
     if (ph) ph.onchange = function () {
@@ -1337,6 +1554,7 @@
     });
     if ($('jProb2')) $('jProb2').onclick = function () { problem(j, 'waiting_parts'); };
     if ($('jDone')) $('jDone').onclick = function () { finish(j); };
+    if (WS.bdFitterWire) WS.bdFitterWire(j);
   }
 
   /* clock ons are stamped to the second, so a job just started reads 00:00:00 and counts up
@@ -1345,12 +1563,221 @@
   var lastFlip = {}, resumeAt = 0;
   /* a double or triple tap on the SAME button is ignored for a second; a different button always works
      (Start and Pause are the same button on screen, so they share one key per job) */
-  function tooSoon(k) { k = k || 'x'; var n = Date.now(); if (n - (lastFlip[k] || 0) < 1000) return true; lastFlip[k] = n; return false; }
+  function tooSoon(k, ms) { k = k || 'x'; var n = Date.now(); if (n - (lastFlip[k] || 0) < (ms || 1000)) return true; lastFlip[k] = n; return false; }
+  /* double taps on the clock (9 Dec, Aaron: 11:35-11:35, 11:35-11:36, then 11:36 on). A repeat tap on Start or Pause inside
+     3 seconds is ignored. A Pause within 5 minutes of starting the job, or a Start within 5 minutes of coming off the same
+     job, asks first (Jack, 9 Dec: 5 minutes, not 2) in a big box in the middle of the screen; No leaves the clock as it is. */
+  var QUICK_MS = 300000, FLIP_MS = 3000;
+  function runSince(j) {   // when his clock on this job started, back through the stretches a defect change split it into
+    var mine = (j.clockOns || []).filter(function (c) { return c.fitterId === me.id; });
+    var cur = mine.filter(function (c) { return !c.end; })[0]; if (!cur) return '';
+    var s = String(cur.start), k = 0, prev;
+    while (k++ < 60 && (prev = mine.filter(function (c) { return c.end && String(c.end) === s && String(c.start) !== s; })[0])) s = String(prev.start);
+    return s;
+  }
+  function lastOff(j) { var e = ''; (j.clockOns || []).forEach(function (c) { if (c.fitterId === me.id && c.end && String(c.end) > e) e = String(c.end); }); return e; }
+  function agoMs(st) { var t = st ? new Date(st).getTime() : NaN; return isNaN(t) ? Infinity : Date.now() - t; }
+  function agoText(ms) { var m = Math.floor(ms / 60000); return m < 1 ? 'less than a minute ago' : m === 1 ? '1 minute ago' : m + ' minutes ago'; }
+  function quickAsk(title, yes, no, onYes) {
+    if (document.getElementById('fQuick')) return;   // one at a time: a tap behind it does nothing
+    var d = document.createElement('div');
+    d.id = 'fQuick'; d.setAttribute('role', 'alertdialog');
+    d.innerHTML = '<div class="fq-card"><div class="fq-t" data-qt></div><div class="fq-b">' +
+      '<button type="button" class="fq-yes" data-qyes></button><button type="button" class="fq-no" data-qno></button></div></div>';
+    d.querySelector('[data-qt]').textContent = title;
+    d.querySelector('[data-qyes]').textContent = yes;
+    d.querySelector('[data-qno]').textContent = no;
+    document.body.appendChild(d);
+    d.querySelector('[data-qyes]').onclick = function () { d.remove(); onYes(); };
+    d.querySelector('[data-qno]').onclick = function () { d.remove(); render(); };
+  }
+  function clockBanner(j, running) {
+    if (running) return '<div class="fClk on" id="fClkBan">ON: ' + esc(j.no) + ' since ' + esc(String(runSince(j) || running.start).slice(11, 16)) + '</div>';
+    if (j.status === 'done' || j.status === 'qc') return '';
+    return '<div class="fClk off" id="fClkBan">OFF<span>Not clocked on to ' + esc(j.no) + '</span></div>';
+  }
+  /* ---------------- + Add a job (George's voice note 55941) ----------------
+     A job that is not on their list (a lorry that turned up, work they were sent out to): they type the reg, pick the
+     customer if it is a lorry we have never had, the job type and what the job is, and it starts. On Other, the time since
+     the Other started goes on the new job (makejob.js), so nothing is left under Other to mend. Customers are only picked:
+     a new customer is added in the office. */
+  function addJobSheet(pre) {
+    pre = typeof pre === 'string' ? pre : '';
+    var e = myDay(), a = WS.dayActive(e), useOther = a && a.k === 'other' && WS.canMakeJob(me.id, a) ? a : null;
+    var guess = useOther ? WS.regInNote(a.note) : null;
+    var T = Object.keys(WS.state.settings.standardTimes || {}); if (WS.bookTypes) T = WS.bookTypes(T);   // an MOT is one job (8 Dec)
+    var defType = T.indexOf('Repair') >= 0 ? 'Repair' : T[0] || '';
+    var ops = WS.pickOps().slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
+    sheet('Add a job',
+      (useOther ? '<label class="inline" style="gap:10px;align-items:flex-start;margin-bottom:12px"><input type="checkbox" id="ajOther" checked style="width:22px;height:22px;margin-top:1px">' +
+        '<span><b>Put my Other time on it</b><div class="muted sm">Since ' + esc(String(a.start).slice(11, 16)) + (a.note ? ': ' + esc(a.note) : '') + '</div></span></label>' : '') +
+      '<label class="f"><span class="lb">Reg</span><input class="in" id="ajReg" maxlength="12" autocapitalize="characters" placeholder="Like MK75 JZP" value="' + esc(guess ? guess.reg : pre) + '"></label>' +
+      '<div class="hint" id="ajFound" style="margin:-4px 0 10px"></div><div id="ajOpen"></div>' +
+      '<label class="f" id="ajOpWrap"><span class="lb">Customer</span><select class="in" id="ajOp"><option value="">Pick the customer</option>' +
+        ops.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>'; }).join('') + '</select></label>' +
+      '<div id="ajNear"></div>' +
+      '<label class="f"><span class="lb">Job type</span><select class="in" id="ajType">' + T.map(function (t) { return '<option' + (t === defType ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f"><span class="lb">What is the job</span><input class="in" id="ajNote" maxlength="200" value="' + esc(useOther ? a.note || '' : '') + '" placeholder="Like: exhaust replacement"></label>',
+      'Add and start', function () {
+        var reg = String($('ajReg').value).trim().toUpperCase(), v = WS.vehicleByReg(reg), nv = null, note = $('ajNote').value.trim(), type = $('ajType').value;
+        if (!regKey(reg)) { WS.toast('Type the reg.', 'bad'); return false; }
+        if (!v) {
+          var op = $('ajOp').value;
+          if (!op) { WS.toast(reg + ' is new to us: pick the customer. Not on the list? Ask the office to add them.', 'bad'); return false; }
+          // a reg one character off one already on a fleet: asked once, "Did you mean" (regnear.js)
+          if (WS.regNearAsk && WS.regNearAsk({ reg: reg, opId: op, dv: null, box: $('ajNear'), go: function (c) {
+            if (c.v) $('ajReg').value = c.v.reg;
+            var b = document.getElementById('shOk'); if (b) b.click();
+          } })) return false;
+          nv = { id: WS.uid('v'), reg: WS.normReg ? WS.normReg(reg) : reg, vin: '', make: '', model: '', year: '', type: '', operatorId: op, odometer: 0, pmiWeeks: 6, lastPmi: '', nextPmi: '', annualTest: '',
+            brakeTest: '', tacho: '', loler: '', vor: false, notes: 'Added on the iPad by ' + me.name + ': fill in the make, model and dates on Vehicles.', docs: [] };
+        } else if (!v.operatorId || !WS.operator(v.operatorId)) { WS.toast(reg + ' is not on a customer\'s fleet. Ask the office.', 'bad'); return false; }
+        if (!type) { WS.toast('Pick the job type.', 'bad'); return false; }
+        if (!note) { WS.toast('Say what the job is.', 'bad'); return false; }
+        // a job already open on this lorry is shown first, so the same work is never booked twice (8 Dec); a second tap adds it
+        var oj = v ? openJobsOn(v.id) : [], ob = $('ajOpen');
+        if (oj.length && ob && ob.dataset.shown !== regKey(reg)) {
+          ob.dataset.shown = regKey(reg);
+          ob.innerHTML = '<div class="fj-warn">' + esc(v.reg) + ' already has ' + (oj.length > 1 ? oj.length + ' open jobs' : 'an open job') + '. Take it below, or tap Add and start again for a new job.</div>' + oj.map(jobPick).join('');
+          bindTake(ob); ob.scrollIntoView({ block: 'nearest' });
+          return false;
+        }
+        if (tooSoon('addjob')) return false;
+        if (useOther && $('ajOther') && $('ajOther').checked) {
+          var o = { fitterId: me.id, date: today(), start: useOther.start, vehicleId: v ? v.id : '', newVehicle: nv, type: type, note: note, who: me.name, running: true };
+          var res = WS.jobFromEntry(o);   // an overlap with another clock of theirs is refused, with what to do
+          if (res.err) { WS.toast(res.err, 'bad'); return false; }
+          jobId = res.job.id; view = 'job';
+          WS.toast(res.job.no + ' started on ' + ((WS.vehicle(res.job.vehicleId) || {}).reg || reg) + ', with your Other time since ' + String(useOther.start).slice(11, 16) + '.', 'ok');
+          render();
+          return;
+        }
+        if (nv) WS.state.vehicles.push(nv);
+        var veh = nv || v;
+        var j = {
+          id: WS.uid('j'), no: 'JC' + WS.nextNo(WS.state.jobs, 1000), vehicleId: veh.id, operatorId: veh.operatorId,
+          type: type, date: today(), bay: '', fitterId: me.id, estHours: WS.stdTime(type), order: 99, priority: 'normal',
+          source: 'iPad', status: 'booked',
+          tasks: (WS.tasksFor ? WS.tasksFor(type) : ((WS.JOB_TASKS || {})[type] || [])).map(function (x, i) { return { id: 't' + i, text: x, done: false }; }),
+          notes: note, orderNo: '', parts: [], clockOns: [], photos: [], inspection: null, defects: [], qc: null, invoiceId: '',
+          createdAt: WS.nowStamp(), audit: [{ at: WS.nowStamp(), who: me.name, what: 'Job card added on the iPad' }]
+        };
+        WS.state.jobs.push(j);
+        jobId = j.id; view = 'job';
+        clockOn(j);   // saves, and ends lunch or waiting as any start does
+      });
+    var found = function () {
+      var v = WS.vehicleByReg($('ajReg').value), o = v && WS.operator(v.operatorId);
+      if ($('ajOpen') && $('ajOpen').dataset.shown !== regKey($('ajReg').value)) { $('ajOpen').innerHTML = ''; $('ajOpen').dataset.shown = ''; }
+      $('ajFound').textContent = v ? v.reg + (v.make ? ', ' + v.make : '') + (o ? ', ' + o.name : '') : regKey($('ajReg').value).length >= 4 ? 'Not one we have had before: pick the customer.' : '';
+      $('ajOpWrap').style.display = v ? 'none' : '';
+    };
+    $('ajReg').oninput = found; found();
+  }
   function parked(j) { return !!j && (j.status === 'hold' || j.status === 'cancelled'); }
-  function clockOn(j, taskId) {
-    if (tooSoon('clock:' + j.id)) return;
+
+  /* ---------------- Find a job (8 Dec) ----------------
+     A technician types a reg (or part of one) and sees every open job on that lorry: booked, any date, his, someone else's or
+     no one's. Take this job puts it on his day (today, in his name) and opens it; the office sees who took it and when (the
+     job's taken, its audit and the job card). No job open: Add a job with the reg filled in. Never a second job for the same work. */
+  function openJobsOn(vid) {
+    return WS.state.jobs.filter(function (j) { return j.vehicleId === vid && !j.invoiceId && !/^(done|qc|cancelled)$/.test(j.status || ''); })
+      .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
+  }
+  function runningBy(j) { var c = (j.clockOns || []).filter(function (c) { return !c.end && c.fitterId !== me.id; })[0]; return c ? WS.fitter(c.fitterId) || { name: 'Someone' } : null; }
+  function onMyDay(j) { return onIt(j) && j.date === today(); }
+  /* taken on another iPad in the last 15 minutes (review 8 Dec): said before anyone takes it again */
+  function justTaken(j) {
+    var t = j && j.taken; if (!t || !t.at || t.fid === me.id) return null;
+    var a = new Date(t.at).getTime(); return !isNaN(a) && Date.now() - a < 15 * 60000 ? t : null;
+  }
+  function jobPick(j) {
+    var f = j.fitterId && WS.fitter(j.fitterId), on = runningBy(j), tk = justTaken(j);
+    var who = !f ? 'No one on it yet' : f.id === me.id ? 'Yours' : f.name;
+    var when = !j.date ? 'no date' : j.date === today() ? 'today' : WS.dayName(j.date);
+    var what = String(j.notes || '').split('\n')[0].trim();
+    var act = parked(j) ? '<div class="fj-why">On hold: ask the office</div>'
+      : on ? '<div class="fj-why">' + esc(on.name) + ' is on it now</div>'
+      : '<button type="button" class="btn fj-take" data-fjtake="' + esc(j.id) + '">' + (onMyDay(j) ? 'Open it' : 'Take this job') + '</button>';
+    return '<div class="fj-row" data-fjrow="' + esc(j.id) + '"><div class="fj-main"><div class="fj-top"><b>' + esc(j.no) + '</b> <span>' + esc(j.type || 'Job') + '</span></div>' +
+      (what ? '<div class="fj-what">' + esc(what.slice(0, 120)) + '</div>' : '') +
+      '<div class="fj-who">' + esc(who) + ', ' + esc(when) + '</div>' +
+      (tk ? '<div class="fj-taken" style="font-size:18px;font-weight:800;color:var(--bad,#c0262d);margin-top:4px">Taken by ' + esc(tk.by || 'someone') + ' at ' + esc(String(tk.at).slice(11, 16)) + '</div>' : '') + '</div>' + act + '</div>';
+  }
+  function topSheet() { var m = document.querySelectorAll('.mask'); return m.length ? m[m.length - 1] : null; }
+  function closeTop() { var m = topSheet(); if (m) m.remove(); document.body.style.overflow = ''; }
+  function bindTake(box) { box.querySelectorAll('[data-fjtake]').forEach(function (b) { b.onclick = function () { closeTop(); takeJob(b.dataset.fjtake); }; }); }
+  function takeJob(id) {
+    var j = WS.job(id); if (!j) return;
+    if (tooSoon('take:' + id)) return;
+    if (parked(j)) { WS.toast('The office has taken this job off the calendar. Ask them before you start it.', 'bad'); return; }
+    if (j.invoiceId || /^(done|qc)$/.test(j.status || '')) { WS.toast(j.no + ' is finished already.', 'bad'); render(); return; }
+    var on = runningBy(j); if (on) { WS.toast(on.name + ' is on ' + j.no + ' now. Ask him, or the office.', 'bad'); return; }
+    var tk = justTaken(j);
+    if (tk && !onMyDay(j) && !confirm('Taken by ' + (tk.by || 'someone') + ' at ' + String(tk.at).slice(11, 16) + '.\n\nTake ' + j.no + ' from them?')) return;
+    if (!onMyDay(j)) {
+      var was = j.fitterId && WS.fitter(j.fitterId), fromDate = j.date || '';
+      j.taken = { by: me.name, fid: me.id, at: WS.nowStamp(), fromFid: j.fitterId || '', fromName: was ? was.name : '', fromDate: fromDate };
+      j.fitterId = me.id; j.date = today(); j.order = 99;
+      if (j.helpers) j.helpers = j.helpers.filter(function (x) { return x !== me.id; });
+      WS.audit(j, me.name, 'Taken on the iPad' + (was && was.id !== me.id ? ' from ' + was.name : was ? '' : ' (no one was on it)') + (fromDate && fromDate !== today() ? ', it was on ' + fromDate : ''));
+      WS.save();
+      WS.toast(j.no + ' is on your day now. The office can see you took it.', 'ok');
+    }
+    jobId = j.id; view = 'job'; render();
+  }
+  function findJobSheet(pre) {
+    sheet('Find a job',
+      '<label class="f"><span class="lb fj-lb">Reg</span><input class="in fj-reg" id="fjReg" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Type the reg, like MK75 JZP" value="' + esc(pre || '') + '"></label>' +
+      '<div id="fjList"></div>', null, null);
+    var paint = function () {
+      var box = $('fjList'); if (!box) return;
+      var typed = String($('fjReg').value || '').trim().toUpperCase(), k = regKey(typed);
+      if (k.length < 3) { box.innerHTML = '<div class="fj-hint">Type 3 or more letters or numbers of the reg.</div>'; return; }
+      var vs = WS.state.vehicles.filter(function (v) { return v && regKey(v.reg).indexOf(k) >= 0; })
+        .sort(function (a, b) { return (regKey(a.reg) === k ? 0 : 1) - (regKey(b.reg) === k ? 0 : 1); });
+      var groups = vs.map(function (v) { return { v: v, jobs: openJobsOn(v.id) }; }).filter(function (g) { return g.jobs.length; }).slice(0, 6);
+      var add = WS.jobFromEntry ? '<button type="button" class="btn fj-add" id="fjAdd">+ Add a job' + (groups.length ? ' instead' : '') + '</button>' : '';
+      box.innerHTML = groups.length ? groups.map(function (g) {
+        var o = WS.operator(g.v.operatorId);
+        return '<div class="fj-veh"><div class="fj-vh"><span class="reg">' + esc(g.v.reg) + '</span>' + (o ? ' <b>' + esc(o.name) + '</b>' : '') + '</div>' + g.jobs.map(jobPick).join('') + '</div>';
+      }).join('') + '<div class="fj-foot">Not one of these?' + add + '</div>'
+        : '<div class="fj-none"><div class="fj-big">No open job on ' + esc(vs.length === 1 ? vs[0].reg : typed) + '</div>' + add + '</div>';
+      bindTake(box);
+      if ($('fjAdd')) $('fjAdd').onclick = function () { var r = vs.length === 1 ? vs[0].reg : typed; closeTop(); addJobSheet(r); };
+    };
+    $('fjReg').oninput = paint; paint();
+    try { $('fjReg').focus(); } catch (x) { }
+  }
+  (function () {
+    var css = document.createElement('style');
+    css.textContent = '.fj-btn{font-weight:800}.fj-lb{font-size:18px;font-weight:800}.fj-reg{font-size:24px;font-weight:800;letter-spacing:1px;text-transform:uppercase}' +
+      '.fj-hint{font-size:16px;color:var(--muted);margin-top:6px}.fj-veh{margin-top:14px}.fj-vh{display:flex;gap:10px;align-items:center;font-size:18px;margin-bottom:6px}' +
+      '.fj-row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}' +
+      '.fj-main{min-width:0;flex:1}.fj-top{font-size:20px;font-weight:800}.fj-top span{font-size:16px;font-weight:700;color:var(--muted)}' +
+      '.fj-what{font-size:16px;font-weight:600;margin-top:2px}.fj-who{font-size:16px;font-weight:700;margin-top:2px}' +
+      '.fj-take{font-size:18px;font-weight:800;padding:14px 18px;white-space:nowrap}.fj-why{font-size:16px;font-weight:800;color:var(--warn);text-align:right}' +
+      '.fj-none{margin-top:14px}.fj-big{font-size:22px;font-weight:800;margin-bottom:12px}.fj-foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px;font-size:16px;font-weight:700}' +
+      '.fj-add{font-size:17px;font-weight:800}.fj-warn{font-size:17px;font-weight:800;color:var(--warn);margin:4px 0 6px}' +
+      '.fClk{font-size:30px;font-weight:900;text-align:center;padding:14px 12px;border-radius:14px;margin-bottom:14px;color:#fff;letter-spacing:.5px}' +
+      '.fClk.on{background:#1a7f37}.fClk.off{background:#4b5563}.fClk span{display:block;font-size:18px;font-weight:700;letter-spacing:0;margin-top:2px}' +
+      '#fQuick{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}' +
+      '#fQuick .fq-card{background:#fff;color:#111;max-width:560px;width:100%;padding:28px 22px;border-radius:18px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4)}' +
+      '#fQuick .fq-t{font-size:28px;font-weight:900;line-height:1.25}#fQuick .fq-b{display:flex;gap:12px;margin-top:24px}' +
+      '#fQuick button{flex:1;font-size:22px;font-weight:800;padding:18px 10px;border-radius:12px;border:0;cursor:pointer}' +
+      '#fQuick .fq-yes{background:#1a7f37;color:#fff}#fQuick .fq-no{background:#e5e7eb;color:#111}';
+    document.head.appendChild(css);
+  })();
+  function clockOn(j, taskId, sure) {
+    if (!sure && tooSoon('clock:' + j.id, FLIP_MS)) { WS.toast('Got it. Wait a moment before tapping again.', ''); return; }   // a repeat tap inside 3 s: ignored, and said so
     if (parked(j)) { WS.toast('The office has taken this job off the calendar. Ask them before you start it.', 'bad'); render(); return; }
     if ((j.clockOns || []).some(function (c) { return c.fitterId === me.id && !c.end; })) { render(); return; }   // already on it (a double tap)
+    var offAgo = agoMs(lastOff(j));
+    if (!sure && offAgo >= 0 && offAgo < QUICK_MS) {
+      quickAsk('You clocked off this job ' + agoText(offAgo) + '. Clock back on?', 'Yes, clock back on', 'No, stay off',
+        function () { clockOn(WS.job(j.id) || j, taskId, true); });
+      return;
+    }
     var mf = myFitter();
     if (mf) {   // starting a job ends lunch or waiting, and puts them on site for the day if they had not clocked on
       var de = WS.dayEntry(mf, today()), was = !de || !de.on || de.off;
@@ -1380,9 +1807,15 @@
     render();
   }
 
-  function clockOff(j) {
-    if (tooSoon('clock:' + j.id)) return;
+  function clockOff(j, sure) {
+    if (!sure && tooSoon('clock:' + j.id, FLIP_MS)) { WS.toast('Got it. Wait a moment before tapping again.', ''); return; }   // a repeat tap inside 3 s: ignored, and said so
     if (!(j.clockOns || []).some(function (c) { return c.fitterId === me.id && !c.end; })) { render(); return; }   // already paused (a double tap)
+    var onAgo = agoMs(runSince(j));
+    if (!sure && onAgo >= 0 && onAgo < QUICK_MS) {
+      quickAsk('You only clocked on ' + agoText(onAgo) + '. Clock off ' + j.no + ' now?', 'Yes, clock off', 'No, keep me on',
+        function () { clockOff(WS.job(j.id) || j, true); });
+      return;
+    }
     j.clockOns.forEach(function (c) { if (c.fitterId === me.id && !c.end) c.end = clockStamp(); });
     var de = myDay(), da = WS.dayActive(de);
     if (da && da.k === 'assist' && da.aj === j.id) { da.end = clockStamp(); de.resume = da.job || ''; }
@@ -1411,9 +1844,11 @@
         if (!name) { WS.toast('Pick or type a part.', 'bad'); return false; }
         var qty = parseFloat($('pQty').value); if (!(qty > 0)) { WS.toast('How many is more than 0.', 'bad'); return false; }
         var fromShelf = !typed && item;
-        if (fromShelf) item.qty = Math.max(0, item.qty - qty);
+        var neg = fromShelf ? WS.stockOut(item, qty) : false;
         j.parts = j.parts || [];
         var part = { name: name, partNo: fromShelf ? item.partNo : $('pNo').value.trim(), qty: qty, cost: fromShelf ? item.cost : 0 };
+        if (fromShelf) { part.stockId = item.id; if (+item.sell > 0) part.sell = +item.sell; }   // the shelf's own sell price, not cost plus a markup (audit C14)
+        if (neg) WS.toast('Stock now shows ' + item.qty + ' of ' + item.name + '. The office will count it.', 'ok');
         if (!fromShelf) part.noCost = true;   // the office puts the price on at QC
         j.parts.push(part);
         WS.audit(j, me.name, 'Used ' + qty + ' x ' + name);
@@ -1459,8 +1894,10 @@
       'Send it to the office', function () {
         var e = readWorkForm('x');
         if (!e.concern) { WS.toast('Put in the concern first.', 'bad'); return false; }
-        if (e.labour !== '' && (!/^\d+(\.\d+)?$/.test(e.labour) || +e.labour > 24)) { WS.toast('Labour is hours, a number from 0 to 24.', 'bad'); return false; }
-        if (e.parts[0] && e.parts[0].qty !== '' && (!/^\d+(\.\d+)?$/.test(e.parts[0].qty) || !(+e.parts[0].qty > 0) || +e.parts[0].qty > 999)) { WS.toast('How many is a number more than 0 (2.5 is fine for litres).', 'bad'); return false; }
+        if (e.labour !== '' && !/^\d+(\.\d+)?$/.test(e.labour)) { WS.toast('Labour is hours, a number like 2 or 1.5.', 'bad'); return false; }
+        if (+e.labour > 24 && !confirm(e.labour + ' hours of labour on this one. That is right?')) return false;   // a big engine or chassis job: asked, never refused (10 Dec)
+        if (e.parts[0] && e.parts[0].qty !== '' && (!/^\d+(\.\d+)?$/.test(e.parts[0].qty) || !(+e.parts[0].qty > 0))) { WS.toast('How many is a number more than 0 (2.5 is fine for litres).', 'bad'); return false; }
+        if (e.parts[0] && +e.parts[0].qty > 999 && !confirm(e.parts[0].qty + ' of ' + (e.parts[0].desc || e.parts[0].partNo || 'that part') + '. That is right?')) return false;
         var title = e.concern + (e.location ? ', ' + e.location : '');
         var parts = [], sp = stockFor(e), p0 = e.parts[0];
         if (p0) parts.push({ name: sp ? sp.name : (p0.desc || p0.partNo), qty: parseFloat(p0.qty) || 1, cost: sp ? sp.cost : 0 });
@@ -1471,6 +1908,10 @@
           status: 'Sent', sentAt: WS.nowStamp(), decidedAt: '', decidedBy: '', channel: WS.channels()
         };
         WS.state.approvals.push(a);
+        /* the write up is tied to its authorisation: the part sent for the customer's OK (the first, when there is one) is billed
+           once. A yes adds it to the job's parts (the portal, the office "They said yes"), so it is not billed again off this write
+           up (11 Dec: an approved "Air bag x1" was on the invoice twice) */
+        e.aprId = a.id; e.aprParts = parts.length;
         saveWork(j, e, 'typed', 'sent for authorisation');
         j.status = 'waiting_auth';
         WS.audit(j, me.name, 'Found extra work and sent it for authorisation: ' + title);
@@ -1484,9 +1925,9 @@
       });
     function calc() {
       var e = readWorkForm('x'), sp = stockFor(e), p0 = e.parts[0];
-      var badL = e.labour !== '' && (!/^\d+(\.\d+)?$/.test(e.labour) || +e.labour > 24);
+      var badL = e.labour !== '' && !/^\d+(\.\d+)?$/.test(e.labour);
       var badQ = p0 && p0.qty !== '' && (!/^\d+(\.\d+)?$/.test(p0.qty) || !(+p0.qty > 0));
-      if (badL || badQ) { $('xT2').innerHTML = '<div class="flagbox">' + (badL ? 'Labour is hours, a number from 0 to 24.' : 'How many is a number more than 0.') + '</div>'; return; }
+      if (badL || badQ) { $('xT2').innerHTML = '<div class="flagbox">' + (badL ? 'Labour is hours, a number like 2 or 1.5.' : 'How many is a number more than 0.') + '</div>'; return; }
       var hrs = parseFloat(e.labour) || 0, qty = p0 ? parseFloat(p0.qty) || 1 : 0;
       var lab = hrs * rc.rate, pt = sp ? sp.cost * qty * (1 + rc.markup / 100) : 0;
       var net = lab + pt, vat = net * WS.state.settings.vat / 100;
@@ -1612,10 +2053,13 @@
       WS.save(); WS.toast('Clocked off. ' + lead.split(' ')[0] + ' signs it off.', 'ok');
       view = 'jobs'; render(); return;
     }
+    if (WS.bdBeforeDone && !WS.bdBeforeDone(j)) return;   // a breakdown: what was found and recovery first
     if (WS.formFor(j) && (!j.inspection || !j.inspection.lockedAt)) {
       var mf = myFitter();
       if (j.inspection && !sheetGaps(j.inspection) && mf && mf.sig) {
         // the sheet is filled in: Job done signs it as them (inspected and roadworthy), locks it and sends it to QC
+        var nw0 = lockSendsQc(j) ? needWriteUp(j) : [];
+        if (nw0.length) { askWriteUps(j, nw0, function () { finish(j); }); return; }
         var nr0 = openDefects(j.inspection).length;
         if (!confirm(nr0 ? 'You are signing this sheet as the inspector. Defects are not rectified and the vehicle is off the road, so it locks as NOT roadworthy. Sign it off and lock it?'
           : 'You are signing this sheet as the inspector AND declaring the vehicle roadworthy. Sign it off and lock it?')) return;
@@ -1637,11 +2081,52 @@
     var waitingOk = WS.state.approvals.filter(function (a) { return a.jobId === j.id && (a.status === 'Sent' || a.status === 'Waiting'); });
     if (waitingOk.length && !confirm('Extra work on this job is still waiting for the customer\'s OK (' + waitingOk.map(function (a) { return a.title; }).join(', ') + '). Send it to QC anyway?')) return;
     var undone = (j.tasks || []).filter(function (t) { return !t.done; });
+    var nw = needWriteUp(j);
+    if (nw.length) { askWriteUps(j, nw, function () { finish(j); }); return; }   // never ticked without what was done
     if (undone.length && !confirm(undone.length + ' not ticked yet:\n' + undone.slice(0, 8).map(function (t) { return '- ' + t.text; }).join('\n') + (undone.length > 8 ? '\n...' : '') + '\n\nAll done? They get ticked and it goes to QC.')) return;
-    if (undone.length) { undone.forEach(function (t) { t.done = true; }); WS.audit(j, me.name, 'Ticked ' + undone.length + ' left at Job done'); }
     if (j.status === 'qc' || j.status === 'done') { view = 'jobs'; render(); return; }   // a double tap
+    /* finished early (4 Dec call, George: "Done in 15 minutes, book time is 1 hour. Complete the hour?"): yes makes the job and
+       the clock card up to the book time and the customer is billed it; the time really taken stays for efficiency and pay */
+    var early = earlyBy(j);
+    if (!early) { doneNow(j, undone, null); return; }
+    var bk = mins(early.book), tk = mins(early.taken);
+    sheet('Job done',
+      '<div class="hint" style="margin-bottom:12px;font-size:16px" id="feAsk">Done in ' + esc(tk) + ', book time is ' + esc(bk) + '. Complete the ' + esc(early.book === 1 ? 'hour' : bk) + '?</div>' +
+      '<label class="inline" style="gap:10px;margin-bottom:10px"><input type="radio" name="feTop" id="feYes" value="yes" style="width:22px;height:22px"> Yes, put ' + esc(bk) + ' on the job</label>' +
+      '<label class="inline" style="gap:10px"><input type="radio" name="feTop" id="feNo" value="no" style="width:22px;height:22px"> No, keep ' + esc(tk) + '</label>',
+      'Job done', function () {
+        var y = document.getElementById('feYes').checked, n = document.getElementById('feNo').checked;
+        if (!y && !n) { WS.toast('Complete the book time? Pick yes or no.', 'bad'); return false; }
+        doneNow(j, undone, y ? early : null, early);
+      });
+  }
+  /* the book time against the time taken, counted as if every clock on it stopped now; null when not short by 5 minutes or
+     more. Only a job with its own book time (never a guessed one from the job type), never a fixed price job (the labour is
+     in the price, so it changes nothing), and only once: a job already answered keeps its answer (6 Dec review) */
+  function earlyBy(j) {
+    if (WS.isBreakdown && WS.isBreakdown(j)) return null;   // a breakdown bills travel and on site time, not a book time
+    var book = +j.estHours > 0 ? +j.estHours : 0, fixed = (j.priceLines || []).length && !j.chargeLabour;
+    var taken = WS.hoursTaken(j);
+    if (!(book > 0) || fixed || j.finishEarly || !(taken > 0) || book - taken < 5 / 60) return null;
+    return { book: book, taken: taken };
+  }
+  function mins(h) { var m = Math.round(h * 60), hh = Math.floor(m / 60), r = m % 60;
+    return (hh ? hh + (hh === 1 ? ' hour' : ' hours') : '') + (hh && r ? ' ' : '') + (r || !hh ? r + (r === 1 ? ' minute' : ' minutes') : ''); }
+  function doneNow(j, undone, top, early) {
+    if (j.status === 'qc' || j.status === 'done') { view = 'jobs'; render(); return; }   // a double tap
+    undone = undone.filter(function (t) { return !(t.bd && !String(t.fix || '').trim()); });   // a booked defect with no write up is never ticked here
+    if (undone.length) { undone.forEach(function (t) { t.done = true; }); WS.audit(j, me.name, 'Ticked ' + undone.length + ' left at Job done'); }
     j.clockOns = j.clockOns || [];
-    j.clockOns.forEach(function (c) { if (c.fitterId === me.id && !c.end) c.end = clockStamp(); });
+    var at = clockStamp(), mine = null;
+    j.clockOns.forEach(function (c) { if (c.fitterId === me.id && !c.end) { c.end = at; mine = c; } });
+    if (early) {
+      // the answer goes on the job, not on a clock: billing works out max(time on the job, book time) each time it bills
+      var taken = WS.hoursTaken(j);
+      j.finishEarly = { ans: top ? 'yes' : 'no', book: early.book, taken: Math.round(taken * 10000) / 10000, by: me.name, at: at };
+      WS.audit(j, me.name, 'Finished early: done in ' + mins(taken) + ', book time ' + mins(early.book) + (top ? '. Bill the book time (at least ' + mins(early.book) + ')' : '. Kept the time taken'));
+    }
+    if (WS.bdOnDone) WS.bdOnDone(j, at);   // a breakdown: Job done is the last step, and the location stops
+    if (WS.sbDone) WS.sbDone(j, me.name);   // a send back answered (sendback.js)
     j.status = 'qc';
     WS.audit(j, me.name, 'Job marked done, sent to QC');
     WS.save();
@@ -1669,6 +2154,10 @@
       sign: { inspector: { name: '', at: '', sig: '' }, declare: { name: '', at: '', sig: '' } },
       lockedAt: ''
     };
+    /* 15 Dec (report 145, a technician's iPhone: "undefined is not an object (evaluating 'i.axles[...]')"): the tyre grid was
+       only made when the sheet was drawn, after the first save, so the database's answer to that save came back without it
+       and took it off the open sheet; the next reading typed had nowhere to go. Now the sheet is made with its axles. */
+    if (!(WS.leanSheet && WS.leanSheet(j.inspection)) && !j.inspection.axles) j.inspection.axles = WS.axleDefault(WS.vehicle(j.vehicleId)).map(WS.axleBlank);
     WS.audit(j, me.name, 'Started the ' + form.name + ' sheet');
     WS.save();
   }
@@ -1698,12 +2187,15 @@
   };
   WS.axleBlank = function (t) { return { t: t, ns: t === 'twin' ? ['', ''] : [''], os: t === 'twin' ? ['', ''] : [''], pns: '', pos: '' }; };
   WS.treadCls = function (x) { if (x === '' || x == null || isNaN(+x)) return ''; return +x < 1 ? 'bad' : +x < 3 ? 'warn' : 'ok'; };
-  WS.padCls = function (x) { if (x === '' || x == null || isNaN(+x)) return ''; return +x < 2 ? 'bad' : +x < 3 ? 'warn' : 'ok'; };
+  /* brake pads in mm (a gauge) or % (some scanners show what is left as a percentage on the dash; George, 8 Dec). The unit is
+     kept per axle as a.pu = '%'; no pu is mm, so every reading taken before stays mm. Under 10% red, under 20% amber. */
+  WS.padUnit = function (a) { return a && a.pu === '%' ? '%' : 'mm'; };
+  WS.padCls = function (x, u) { if (x === '' || x == null || isNaN(+x)) return ''; if (u === '%') return +x < 10 ? 'bad' : +x < 20 ? 'warn' : 'ok'; return +x < 2 ? 'bad' : +x < 3 ? 'warn' : 'ok'; };
   WS.axleFlags = function (axles) {
     var red = 0, amber = 0;
     (axles || []).forEach(function (a) {
       a.ns.concat(a.os).forEach(function (x) { var c = WS.treadCls(x); if (c === 'bad') red++; if (c === 'warn') amber++; });
-      [a.pns, a.pos].forEach(function (x) { var c = WS.padCls(x); if (c === 'bad') red++; if (c === 'warn') amber++; });
+      [a.pns, a.pos].forEach(function (x) { var c = WS.padCls(x, WS.padUnit(a)); if (c === 'bad') red++; if (c === 'warn') amber++; });
     });
     return { red: red, amber: amber };
   };
@@ -1724,6 +2216,52 @@
         return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b></div><div class="ax-s">' + side(a, ai, 'ns') + '</div><div class="ax-s">' + side(a, ai, 'os') + '</div></div>';
       }).join('') + '</div>';
   }
+  /* tyre size and DOT date per tyre, when the sheet has them switched on (Settings, the sheet, Tyre size and date boxes) */
+  function tiVal(a, k, s, n) { return a[k] && Array.isArray(a[k][s]) && a[k][s][n] != null ? a[k][s][n] : ''; }
+  function tdSlots(a) { var n = a.t === 'twin' ? 2 : 1, out = []; ['ns', 'os'].forEach(function (s) { for (var k = 0; k < n; k++) out.push([s, k]); }); return out; }
+  function tdAxleNa(a) { return tdSlots(a).every(function (x) { return tiVal(a, 'tdate', x[0], x[1]) === 'N/A'; }); }
+  function tdAllNa(i) { var live = (i.axles || []).filter(function (a) { return !a.na; }); return live.length > 0 && live.every(tdAxleNa); }
+  /* N/A on every date box of an axle that has no date in it yet (on = false: those N/A back to blank). A date typed is kept. */
+  function tdSetNa(a, on) {
+    var n = 0;
+    tdSlots(a).forEach(function (x) {
+      var v = tiVal(a, 'tdate', x[0], x[1]);
+      if (on ? v !== '' : v !== 'N/A') return;
+      a.tdate = a.tdate || {}; a.tdate[x[0]] = Array.isArray(a.tdate[x[0]]) ? a.tdate[x[0]] : [];
+      while (a.tdate[x[0]].length <= x[1]) a.tdate[x[0]].push('');
+      a.tdate[x[0]][x[1]] = on ? 'N/A' : ''; n++;
+    });
+    return n;
+  }
+  function tyreAgeTxt(raw, at) { var t = WS.tyreDate(raw, at); return !t ? '' : t.age < 1 ? 'under a year old' : t.age + (t.age === 1 ? ' year' : ' years') + ' old'; }
+  /* 11 Dec (a technician via George): the tyre date on the drive axle tyres, so the DOT date row shows on every full sheet, every
+     axle; the size row still only when the sheet has Tyre size and date boxes on (Settings) or a size typed */
+  function tyreAny(i, k) { return (i.axles || []).some(function (a) { return a[k] && ['ns', 'os'].some(function (s) { return (a[k][s] || []).some(function (x) { return x !== '' && x != null; }); }); }); }
+  function tyreSizeOn(i) { var f = WS.form && WS.form(i.formId); return !!(f && f.tyreInfo === true) || tyreAny(i, 'tsize'); }
+  function tyreRows(i, dis, withSize) {
+    var at = i.header && i.header.date;
+    function box(ai, s, n, kind) {
+      var d = dis || (i.axles[ai].na ? ' disabled' : ''), val = tiVal(i.axles[ai], kind, s, n), t = kind === 'tdate' ? WS.tyreDate(val, at) : '';
+      return kind === 'tsize'
+        ? '<input class="in ax-in" style="min-width:110px" maxlength="24" data-tsz="' + ai + '" data-side="' + s + '" data-k="' + n + '" value="' + esc(val) + '" placeholder="315/80R22.5" aria-label="Axle ' + (ai + 1) + ' ' + s.toUpperCase() + ' tyre size"' + d + '>'
+        : '<input class="in ax-in ' + (val === 'N/A' ? 'tdna' : t && t.bad ? 'bad' : t && t.warn ? 'warn' : '') + '" inputmode="numeric" maxlength="4" data-tdt="' + ai + '" data-side="' + s + '" data-k="' + n + '" value="' + esc(val) + '" placeholder="WWYY" aria-label="Axle ' + (ai + 1) + ' ' + s.toUpperCase() + ' tyre date code"' + d + '>';
+    }
+    function side(a, ai, s, kind) {
+      if (a.t !== 'twin') return box(ai, s, 0, kind);
+      return s === 'ns' ? box(ai, s, 0, kind) + '<span class="ax-sl">/</span>' + box(ai, s, 1, kind) : box(ai, s, 0, kind) + '<span class="ax-sl">/</span>' + box(ai, s, 1, kind);
+    }
+    return (withSize ? '<h3 style="margin:14px 0 6px">Tyre size</h3><div class="ax-grid" id="axSize"><div class="ax-h"><span></span><span>Nearside</span><span>Offside</span></div>' +
+      i.axles.map(function (a, ai) { return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b></div><div class="ax-s">' + side(a, ai, 'ns', 'tsize') + '</div><div class="ax-s">' + side(a, ai, 'os', 'tsize') + '</div></div>'; }).join('') + '</div>' : '') +
+      /* 15 Dec (George: "you've got the tyre dates on there. Can we have a button added that says NA"): N/A for a tyre with no
+         date to read (worn off, a retread, a spare). Each axle has its own N/A, and one for every tyre; N/A typed in a box works
+         too. Saved as N/A, shown as N/A on the report and the portal, never stops a sign off (dates never did). */
+      '<div class="inline" style="margin:14px 0 6px;gap:10px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">Tyre date (DOT code)</h3>' +
+        (dis ? '' : '<button type="button" class="btn alt" id="tdAllNa" style="font-size:16px;font-weight:800;min-height:46px">' + (tdAllNa(i) ? 'Put the dates back (clear N/A)' : 'All tyre dates N/A') + '</button>') + '</div>' +
+      '<style>.ax-in.tdna{color:#5f6b7a;font-weight:800;background:#eef1f5}.td-na{display:block;margin-top:6px;min-height:40px;min-width:64px;font-size:15px;font-weight:800}</style>' +
+      '<div class="ax-grid" id="axDate"><div class="ax-h"><span></span><span>Nearside</span><span>Offside</span></div>' +
+      i.axles.map(function (a, ai) { return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b>' + (dis || a.na ? '' : '<button type="button" class="btn alt sm td-na" data-tdna="' + ai + '" aria-label="Axle ' + (ai + 1) + ' tyre dates N/A">' + (tdAxleNa(a) ? 'Clear N/A' : 'N/A') + '</button>') + '</div><div class="ax-s">' + side(a, ai, 'ns', 'tdate') + '</div><div class="ax-s">' + side(a, ai, 'os', 'tdate') + '</div></div>'; }).join('') + '</div>' +
+      '<div class="hint" style="margin-top:6px">The 4 figures at the end of the DOT code on the sidewall: week then year (2419 is week 24 of 2019). 10 years or older is red, 6 or older amber.</div>';
+  }
   function axleRows(i, locked) {
     var dis = locked ? ' disabled' : '';
     function box(ai, side, k, val, ph) {
@@ -1737,8 +2275,12 @@
         : box(ai, s, 0, a.os[0], 'in') + '<span class="ax-sl">/</span>' + box(ai, s, 1, a.os[1], 'out');
     }
     function pad(ai, k, val) {
-      var d = dis || (i.axles[ai].na || i.padsNA ? ' disabled' : '');
-      return '<input class="in ax-in ' + WS.padCls(val) + '" type="number" inputmode="decimal" step="0.1" min="0" max="40" data-ax="' + ai + '" data-pad="' + k + '" value="' + esc(val) + '" placeholder="mm" aria-label="Axle ' + (ai + 1) + ' ' + (k === 'pns' ? 'NS' : 'OS') + ' brake pad mm"' + d + '>';
+      var d = dis || (i.axles[ai].na || i.padsNA ? ' disabled' : ''), u = WS.padUnit(i.axles[ai]);
+      return '<input class="in ax-in ' + WS.padCls(val, u) + '" type="number" inputmode="decimal" step="' + (u === '%' ? '1' : '0.1') + '" min="0" max="' + (u === '%' ? 100 : 40) + '" data-ax="' + ai + '" data-pad="' + k + '" value="' + esc(val) + '" placeholder="' + u + '" aria-label="Axle ' + (ai + 1) + ' ' + (k === 'pns' ? 'NS' : 'OS') + ' brake pad ' + u + '"' + d + '>';
+    }
+    function padUnitSel(ai) {
+      var u = WS.padUnit(i.axles[ai]), d = dis || (i.axles[ai].na || i.padsNA ? ' disabled' : '');
+      return '<select class="in ax-pu" data-axpu="' + ai + '" aria-label="Axle ' + (ai + 1) + ' brake pad readings in"' + d + '><option value="mm"' + (u === 'mm' ? ' selected' : '') + '>mm</option><option value="%"' + (u === '%' ? ' selected' : '') + '>%</option></select>';
     }
     return '<div class="ax-grid"><div class="ax-h"><span></span><span>Nearside (mm)</span><span>Offside (mm)</span></div>' +
       i.axles.map(function (a, ai) {
@@ -1748,26 +2290,27 @@
           '<div class="ax-s">' + side(a, ai, 'ns') + '</div><div class="ax-s">' + side(a, ai, 'os') + '</div></div>';
       }).join('') + '</div>' +
       '<h3 style="margin:14px 0 6px">Brake pads</h3>' +
-      '<label class="ax-na" style="margin-bottom:6px"><input type="checkbox" id="axPadsNA"' + (i.padsNA ? ' checked' : '') + dis + '> Drum brakes, no pads to measure</label><div class="ax-grid"><div class="ax-h"><span></span><span>Nearside (mm)</span><span>Offside (mm)</span></div>' +
+      '<label class="ax-na" style="margin-bottom:6px"><input type="checkbox" id="axPadsNA"' + (i.padsNA ? ' checked' : '') + dis + '> Drum brakes, no pads to measure</label><div class="ax-grid" id="axPads"><div class="ax-h"><span>Reading in</span><span>Nearside</span><span>Offside</span></div>' +
       i.axles.map(function (a, ai) {
-        return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b></div><div class="ax-s">' + pad(ai, 'pns', a.pns) + '</div><div class="ax-s">' + pad(ai, 'pos', a.pos) + '</div></div>';
+        return '<div class="ax-r"><div class="ax-n"><b>Axle ' + (ai + 1) + '</b>' + padUnitSel(ai) + '</div><div class="ax-s">' + pad(ai, 'pns', a.pns) + '</div><div class="ax-s">' + pad(ai, 'pos', a.pos) + '</div></div>';
       }).join('') + '</div>' +
-      psiRows(i, dis) +
+      psiRows(i, dis) + (!locked || tyreAny(i, 'tdate') || tyreAny(i, 'tsize') ? tyreRows(i, dis, tyreSizeOn(i)) : '') +
       (locked ? '' : '<div class="inline" style="gap:8px;margin-top:10px"><button type="button" class="btn alt sm" id="axAdd">+ Add axle</button>' +
         (i.axles.length > 1 ? '<button type="button" class="btn alt sm" id="axDel">Remove last axle</button>' : '') + '</div>') +
-      '<div class="hint" style="margin-top:8px">Tread under 1mm is red (below the legal minimum), under 3mm amber. Pads under 2mm red, under 3mm amber. Replaced a red one? Type the new depth over it; the report shows old to new.</div>' +
+      '<div class="hint" style="margin-top:8px">Tread under 1mm is red (below the legal minimum), under 3mm amber. Pads under 2mm red, under 3mm amber; in % (from a scanner) under 10% red, under 20% amber. Replaced a red one? Type the new depth over it; the report shows old to new.</div>' +
       '<div id="axWasBox">' + wasList(i) + '</div>';
   }
   function wasList(i) {
     var w = [];
     (i.axles || []).forEach(function (a, ai) { Object.keys(a.was || {}).forEach(function (k) {
       var now = k === 'pns' || k === 'pos' ? a[k] : (a[k.slice(0, 2)] || [])[+k.slice(2)];
-      w.push('Axle ' + (ai + 1) + ' ' + (k === 'pns' ? 'NS pad' : k === 'pos' ? 'OS pad' : k.slice(0, 2).toUpperCase() + ' tyre') + ' ' + a.was[k] + 'mm to ' + now + 'mm');
+      var u = k === 'pns' || k === 'pos' ? WS.padUnit(a) : 'mm';
+      w.push('Axle ' + (ai + 1) + ' ' + (k === 'pns' ? 'NS pad' : k === 'pos' ? 'OS pad' : k.slice(0, 2).toUpperCase() + ' tyre') + ' ' + a.was[k] + u + ' to ' + now + u);
     }); });
     return w.length ? '<div class="note" id="axWas" style="margin-top:8px"><b>Replaced:</b> ' + esc(w.join(', ')) + '</div>' : '';
   }
   function axleCard(i, v, locked) {
-    if (!i.axles) i.axles = WS.axleDefault(v).map(WS.axleBlank);
+    if (!i.axles) { i.axles = WS.axleDefault(v).map(WS.axleBlank); if (!locked) i.__axNew = 1; }
     var f = WS.axleFlags(i.axles);
     return '<div class="card"><div class="inline"><h2>Tyre depths, pressures and brake pads</h2>' +
       (f.red ? '<span class="pill bad right">' + f.red + ' below the limit</span>' : f.amber ? '<span class="pill warn right">' + f.amber + ' getting low</span>' : '') + '</div>' +
@@ -1775,6 +2318,11 @@
   }
   function wireAxles(i, veh, save) {
     var box = $('axBox'); if (!box) return;
+    /* the grid made on screen for a sheet that had none (axleCard) is saved straight away, so nothing can take it off again */
+    if (i.__axNew) { delete i.__axNew; try { WS.save(); } catch (e) { } }
+    /* and should it ever have gone, it is put back from the vehicle before a reading or a button uses it: what was typed lands */
+    var ensure = function () { if (!Array.isArray(i.axles) || !i.axles.length) { i.axles = WS.axleDefault(veh).map(WS.axleBlank); if (veh && !veh.axleLayout) veh.axleLayout = i.axles.map(function (a) { return a.t; }); } };
+    box.addEventListener('change', ensure, true); box.addEventListener('click', ensure, true); box.addEventListener('input', ensure, true);
     function layout() { if (veh) veh.axleLayout = i.axles.map(function (a) { return a.t; }); }
     function redraw() { box.innerHTML = axleRows(i, false); wire(); }
     function wire() {
@@ -1782,20 +2330,33 @@
         el.onchange = function () { var ai = +el.dataset.axna; i.axles[ai].na = el.checked; save('Axle ' + (ai + 1) + (el.checked ? ' readings N/A' : ' readings needed')); redraw(); };
       });
       if ($('axPadsNA')) $('axPadsNA').onchange = function () { i.padsNA = this.checked; save(this.checked ? 'Drum brakes: no pads to measure' : 'Brake pads to be measured'); redraw(); };
+      box.querySelectorAll('[data-axpu]').forEach(function (el) {
+        el.onchange = function () {
+          var ai = +el.dataset.axpu, a = i.axles[ai], u = el.value === '%' ? '%' : 'mm', had = [a.pns, a.pos].filter(function (x) { return x !== '' && x != null; });
+          if (u === WS.padUnit(a)) return;
+          /* a reading means something else in the other unit: the ones typed go, after a yes */
+          if (had.length && !window.confirm('Change axle ' + (ai + 1) + ' brake pads to ' + u + '? The readings typed (' + had.map(function (x) { return x + WS.padUnit(a); }).join(', ') + ') are cleared so they can be typed again in ' + u + '.')) { el.value = WS.padUnit(a); return; }
+          if (had.length) { a.pns = ''; a.pos = ''; if (a.was) { delete a.was.pns; delete a.was.pos; } }
+          if (u === '%') a.pu = '%'; else delete a.pu;
+          save('Axle ' + (ai + 1) + ' brake pads read in ' + u); redraw();
+        };
+      });
       box.querySelectorAll('[data-ax]').forEach(function (el) {
         el.onchange = function () {
-          var raw = String(el.value).trim(), max = el.dataset.pad ? 40 : 30, num = Number(raw);
-          var a0 = i.axles[+el.dataset.ax], was = el.dataset.pad ? a0[el.dataset.pad] : a0[el.dataset.side][+el.dataset.k];
-          if (raw !== '' && (isNaN(num) || num < 0 || num > max)) { WS.toast((el.dataset.pad ? 'Pads' : 'Tread') + ' readings are 0 to ' + max + 'mm.', 'bad'); el.value = was; return; }
+          var a0 = i.axles[+el.dataset.ax], pu = el.dataset.pad ? WS.padUnit(a0) : 'mm';
+          var raw = String(el.value).trim(), max = el.dataset.pad ? (pu === '%' ? 100 : 40) : 30, num = Number(raw);
+          var was = el.dataset.pad ? a0[el.dataset.pad] : a0[el.dataset.side][+el.dataset.k];
+          if (raw !== '' && (isNaN(num) || num < 0 || (num > max && (el.dataset.pad || num > 100)))) { WS.toast((el.dataset.pad ? 'Pads' : 'Tread') + ' readings are 0 to ' + max + pu + '.', 'bad'); el.value = was; return; }
+          if (raw !== '' && !el.dataset.pad && num > max && !confirm('Tread ' + num + 'mm. That is right?')) { el.value = was; return; }   // deep or regrooved tread: asked (10 Dec)
           var a = a0, v = raw === '' ? '' : Math.round(num * 100) / 100;   // 2.25 stays 2.25
-          var key = el.dataset.pad || (el.dataset.side + el.dataset.k), redWas = (el.dataset.pad ? WS.padCls(was) : WS.treadCls(was)) === 'bad';
+          var key = el.dataset.pad || (el.dataset.side + el.dataset.k), redWas = (el.dataset.pad ? WS.padCls(was, pu) : WS.treadCls(was)) === 'bad';
           a0.was = a0.was || {};
           if (redWas && v !== '' && v !== was && a0.was[key] == null) a0.was[key] = was;   // the first red reading stays on the report: old to new
           if (a0.was[key] != null && (v === '' || v === a0.was[key])) delete a0.was[key];
-          if (el.dataset.pad) { a[el.dataset.pad] = v; el.className = 'in ax-in ' + WS.padCls(v); }
+          if (el.dataset.pad) { a[el.dataset.pad] = v; el.className = 'in ax-in ' + WS.padCls(v, pu); }
           else { a[el.dataset.side][+el.dataset.k] = v; el.className = 'in ax-in ' + WS.treadCls(v); }
           if (box.querySelector('#axWasBox')) box.querySelector('#axWasBox').innerHTML = wasList(i);
-          save('Axle ' + (+el.dataset.ax + 1) + (el.dataset.pad ? ' brake pad ' : ' tread ') + (el.dataset.pad ? (el.dataset.pad === 'pns' ? 'NS' : 'OS') : el.dataset.side.toUpperCase()) + ' ' + (v === '' ? 'cleared' : v + 'mm'));
+          save('Axle ' + (+el.dataset.ax + 1) + (el.dataset.pad ? ' brake pad ' : ' tread ') + (el.dataset.pad ? (el.dataset.pad === 'pns' ? 'NS' : 'OS') : el.dataset.side.toUpperCase()) + ' ' + (v === '' ? 'cleared' : v + pu));
         };
       });
       box.querySelectorAll('[data-psi]').forEach(function (el) {
@@ -1809,10 +2370,41 @@
           save('Axle ' + (+el.dataset.psi + 1) + ' tyre pressure ' + s.toUpperCase() + (a.t === 'twin' ? (s === 'ns' ? (k ? ' inner' : ' outer') : (k ? ' outer' : ' inner')) : '') + ' ' + (v === '' ? 'cleared' : v + ' PSI'));
         };
       });
+      box.querySelectorAll('[data-tsz],[data-tdt]').forEach(function (el) {
+        el.onchange = function () {
+          var kind = el.dataset.tsz != null ? 'tsize' : 'tdate', ai = +(el.dataset.tsz != null ? el.dataset.tsz : el.dataset.tdt), a = i.axles[ai], s = el.dataset.side, k = +el.dataset.k, was = tiVal(a, kind, s, k);
+          var v = kind === 'tsize' ? String(el.value).trim().toUpperCase().slice(0, 24) : String(el.value).replace(/\s/g, '');
+          if (kind === 'tdate' && /^n\/?a$/i.test(v)) v = 'N/A';
+          if (kind === 'tdate' && v !== '' && v !== 'N/A' && !WS.tyreDate(v, i.header && i.header.date)) { WS.toast('The tyre date is the 4 figures from the DOT code, week then year, like 2419.', 'bad'); el.value = was; return; }
+          if (v === was) { el.value = v; return; }
+          var naWas = kind === 'tdate' ? [tdAxleNa(a), tdAllNa(i)].join() : '';
+          a[kind] = a[kind] || {}; a[kind][s] = Array.isArray(a[kind][s]) ? a[kind][s] : [];
+          while (a[kind][s].length <= k) a[kind][s].push('');
+          a[kind][s][k] = v; el.value = v;
+          if (kind === 'tdate') { var t = WS.tyreDate(v, i.header && i.header.date); el.className = 'in ax-in ' + (v === 'N/A' ? 'tdna' : t && t.bad ? 'bad' : t && t.warn ? 'warn' : ''); }
+          var pos = ' ' + s.toUpperCase() + (a.t === 'twin' ? (s === 'ns' ? (k ? ' inner' : ' outer') : (k ? ' outer' : ' inner')) : '');
+          save('Axle ' + (ai + 1) + pos + (kind === 'tsize' ? ' tyre size ' : ' tyre date ') + (v === '' ? 'cleared' : v + (kind === 'tdate' && v !== 'N/A' ? ' (' + tyreAgeTxt(v, i.header && i.header.date) + ')' : '')));
+          if (kind === 'tdate' && [tdAxleNa(a), tdAllNa(i)].join() !== naWas) redraw();   // only when an N/A button's words change (a redraw while typing loses the next tap)
+        };
+      });
+      box.querySelectorAll('[data-tdna]').forEach(function (el) {
+        el.onclick = function () {
+          var ai = +el.dataset.tdna, a = i.axles[ai], on = !tdAxleNa(a), n = tdSetNa(a, on);
+          if (!n) { WS.toast(on ? 'Every tyre date box on axle ' + (ai + 1) + ' is filled in already.' : 'Nothing to clear.', ''); return; }
+          save('Axle ' + (ai + 1) + ' tyre dates ' + (on ? 'N/A' : 'N/A cleared')); redraw();
+        };
+      });
+      if ($('tdAllNa')) $('tdAllNa').onclick = function () {
+        var on = !tdAllNa(i), n = 0;
+        i.axles.forEach(function (a) { if (!a.na) n += tdSetNa(a, on); });
+        if (!n) { WS.toast(on ? 'Every tyre date box is filled in already.' : 'Nothing to clear.', ''); return; }
+        save(on ? 'Tyre dates N/A on ' + n + ' tyre' + (n === 1 ? '' : 's') : 'Tyre dates N/A cleared'); redraw();
+      };
       box.querySelectorAll('[data-axt]').forEach(function (el) {
         el.onchange = function () {
           var ai = +el.dataset.axt, old = i.axles[ai], n = WS.axleBlank(el.value);
-          n.pns = old.pns; n.pos = old.pos; n.na = old.na;
+          n.pns = old.pns; n.pos = old.pos; n.na = old.na; if (old.pu) n.pu = old.pu;
+          ['tsize', 'tdate'].forEach(function (kk) { if (old[kk]) n[kk] = { ns: [tiVal(old, kk, 'ns', 0)].concat(n.t === 'twin' ? [tiVal(old, kk, 'ns', 1)] : []), os: [tiVal(old, kk, 'os', 0)].concat(n.t === 'twin' ? [tiVal(old, kk, 'os', 1)] : []) }; });
           if (old.psi) n.psi = { ns: [psiVal(old, 'ns', 0)].concat(n.t === 'twin' ? [psiVal(old, 'ns', 1)] : []), os: [psiVal(old, 'os', 0)].concat(n.t === 'twin' ? [psiVal(old, 'os', 1)] : []) };
           // keep every reading that still has a box (twin to single and back keeps the inner one tucked away)
           n.ns[0] = old.ns[0]; n.os[0] = old.os[0];
@@ -1852,6 +2444,7 @@
       if (s.id === 'other' && locked && !s.items.length) return '';
       return '<div class="isec' + (s.id === 'other' ? ' iother' : '') + '"><div class="sh" data-sec="' + s.id + '">' + esc(s.name) +
         '<span class="cnt">' + (sBad ? '<span class="chip bad">' + sBad + ' defect</span> ' : '') + sDone + '/' + s.items.length + '</span></div>' +
+        (open && !locked && sDone < s.items.length ? '<div class="tk-row" style="padding:10px 12px 2px"><button type="button" class="btn block tk-btn" data-tickall="' + si + '" style="font-size:17px;font-weight:800;min-height:52px">Tick all in ' + esc(s.name) + ' as S (' + (s.items.length - sDone) + ' left)</button></div>' : '') +
         (open ? s.items.map(function (it, ii) {
           return '<div class="iitem">' +
             '<div class="nm">' + esc(it.name) + (s.id === 'other' && !locked ? ' <button type="button" class="lnk" data-orm="' + si + '|' + ii + '">Remove</button>' : '') + '</div>' +
@@ -1862,8 +2455,8 @@
             '<button class="n' + (it.state === 'N/A' ? ' on' : '') + '" data-set="' + si + '|' + ii + '|N/A"' + (locked ? ' disabled' : '') + '>N/A</button>' +
             '</div>' +
             (it.state === 'A' ? '<div class="dnote"><textarea class="in" data-note="' + si + '|' + ii + '" placeholder="What to keep an eye on"' + (locked ? ' disabled' : '') + '>' + esc(it.note) + '</textarea>' +
-              '<div class="inline" style="margin-top:8px">' + (it.photo ? '<img class="thumb" src="' + it.photo + '" alt="advisory photo">' : '') + WS.storePhotoHtml(it) +
-              (locked ? '' : '<label class="btn alt sm">' + (it.photo || (it.photos || []).length ? '+ Add another photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + si + '|' + ii + '" hidden></label>') + '</div></div>' : '') +
+              '<div class="inline" style="margin-top:8px">' + (it.photo ? '<img class="thumb" src="' + it.photo + '" alt="advisory photo">' : '') + WS.storePhotoHtml(it, locked ? '' : si + '|' + ii) +
+              (locked ? '' : '<label class="btn alt sm">' + (it.photo || (it.photos || []).length ? '+ Add another photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + si + '|' + ii + '" hidden></label>' + WS.videoBtnHtml(si + '|' + ii, it)) + '</div></div>' : '') +
             (it.state === 'D' ? defBlock(si, ii, it, 0, locked) + (it.more || []).map(function (d, k) { return defBlock(si, ii, d, k + 1, locked); }).join('') +
               (locked ? '' : '<button type="button" class="btn alt sm" data-dadd="' + si + '|' + ii + '" style="margin-top:8px">+ Add another defect</button>') : '') +
             '</div>';
@@ -1919,7 +2512,9 @@
       '</div>' + (WS.leanSheet(i) ? '' : tachoHtml(i, v, locked)) + '</div>' +
 
       '<div class="card"><div class="inline"><h2>Checks</h2>' +
-      (!locked && done < total ? '<button type="button" class="btn alt sm right" id="sAllS">Mark the rest serviceable</button>' : '') + '</div>' +
+      (!locked && done < total ? '<button type="button" class="btn right tk-btn" id="sAllS" style="font-size:17px;font-weight:800;min-height:48px">Tick all as S (' + (total - done) + ' left)</button>' : '') + '</div>' +
+      (!locked && i.tickUndo && (i.tickUndo.keys || []).length && !(i.sign && ((i.sign.inspector || {}).sig || (i.sign.declare || {}).sig)) ? '<div class="flagbox" id="tkUndoBox" style="margin:10px 0 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span><b>Tick all</b> by ' + esc(i.tickUndo.by) + ', ' + esc(WS.whenUK(i.tickUndo.at)) + ': ' + i.tickUndo.keys.length + ' item' + (i.tickUndo.keys.length === 1 ? '' : 's') + ' marked S.</span>' +
+        '<button type="button" class="btn alt" id="tkUndo" style="font-weight:800">Undo tick all</button></div>' : '') +
       '<div class="hint" style="margin:6px 0 12px">Serviceable, Defect, Advisory or N/A on every item. Tap a section to open it.</div>' +
       secs +
       (defects ? '<div class="inline" style="margin-top:10px"><span class="pill bad">' + defects + ' defect' + (defects > 1 ? 's' : '') + ' raised</span></div>' : '') +
@@ -1941,9 +2536,15 @@
       '</div><div class="row">' +
       ['service', 'secondary', 'parking'].map(function (k) {
         var m = brakeMins(i)[k], v = i.brake[k], low = v !== '' && v != null && m && +v < m;
+        if (k === 'secondary' && secNA(i)) return '<label class="f"><span class="lb">Secondary %</span><input class="in" type="text" id="bSec" value="N/A" disabled style="font-weight:800"></label>';
         return '<label class="f"><span class="lb">' + { service: 'Service %', secondary: 'Secondary %', parking: 'Parking %' }[k] + '</span><input class="in' + (low ? ' brlow' : '') + '" type="number" inputmode="numeric" min="0" max="100" step="1" id="' + { service: 'bServ', secondary: 'bSec', parking: 'bPark' }[k] + '" value="' + esc(v) + '"' + (locked ? ' disabled' : '') + '></label>';
       }).join('') +
       '</div>' +
+      /* 11 Dec, a technician's video: "There isn't a way to put NA for the secondary on the brake tester... because it's trailer".
+         A trailer's printout has service and parking only. Ticked, Secondary saves as N/A (never 0, never blank), the box is
+         cleared and locked, and it never stops a sign off or a pass. Unticked, the box is back to fill in. */
+      (locked ? '' : '<label class="brsecna" style="display:flex;align-items:center;gap:12px;min-height:52px;margin:4px 0 10px;padding:8px 12px;border:2px solid var(--line, #d0d5dd);border-radius:12px;font-size:17px;font-weight:800;cursor:pointer">' +
+        '<input type="checkbox" id="bSecNA" style="width:26px;height:26px;flex:none"' + (secNA(i) ? ' checked' : '') + '> N/A, no secondary' + (trailerSheet(i) ? ' (trailer)' : ' on the printout') + '</label>') +
       '<div class="hint">Minimums: ' + ['service', 'secondary', 'parking'].filter(function (k) { return brakeMins(i)[k]; }).map(function (k) { return k + ' ' + brakeMins(i)[k] + '%'; }).join(', ') + '.</div>' +
       '<div id="bLowBox">' + brakeLowHtml(i) + '</div>' +
       '<div class="inline" style="margin-top:10px">' +
@@ -2020,16 +2621,35 @@
       save(this.checked ? 'Tacho: not fitted (N/A)' : 'Tacho: fitted');
     };
 
-    if ($('sAllS')) $('sAllS').onclick = function () {
-      var n = 0;
-      var skipped = [];
-      i.sections.forEach(function (s) { s.items.forEach(function (it) {
+    /* Tick all (11 Dec, a technician via George: Truckfile ticked every box in one go). Every item still blank in the sheet, or in
+       one section, becomes S; an item already marked Defect, Advisory or N/A is never touched, and one the readings say otherwise
+       is left for him. The last tick all is kept on the sheet (who, when, which items) so Undo puts those items back to blank,
+       on any iPad, until the sheet is signed. */
+    var tkKey = function (s, it) { return s.id + '|' + it.name; };
+    var tickAll = function (secs, label) {
+      var n = 0, skipped = [], keys = [];
+      secs.forEach(function (s) { s.items.forEach(function (it) {
         if (it.state) return;
         var why = conflict(i, it, 'S'); if (why) { skipped.push(it.name); return; }
-        it.state = 'S'; n++;
+        it.state = 'S'; n++; keys.push(tkKey(s, it));
       }); });
-      save(n + ' item' + (n === 1 ? '' : 's') + ' marked serviceable');
-      WS.toast(n + ' item' + (n === 1 ? '' : 's') + ' marked serviceable.' + (skipped.length ? ' Left for you: ' + skipped.join(', ') + ' (the readings say otherwise, or it is not recorded yet).' : ' Change any that are not.'), skipped.length ? 'bad' : 'ok');
+      if (!n) { WS.toast(skipped.length ? 'Nothing ticked. Left for you: ' + skipped.join(', ') + ' (the readings say otherwise, or it is not recorded yet).' : 'Nothing left to tick.', 'bad'); return; }
+      i.tickUndo = { by: me.name, at: WS.nowStamp(), what: label, keys: keys };
+      save('Tick all by ' + me.name + (label ? ' (' + label + ')' : '') + ': ' + n + ' item' + (n === 1 ? '' : 's') + ' marked serviceable');
+      WS.toast(n + ' item' + (n === 1 ? '' : 's') + ' marked S.' + (skipped.length ? ' Left for you: ' + skipped.join(', ') + ' (the readings say otherwise, or it is not recorded yet).' : ' Change any that are not, or Undo.'), skipped.length ? 'bad' : 'ok');
+      render();
+    };
+    if ($('sAllS')) $('sAllS').onclick = function () { tickAll(i.sections, 'whole sheet'); };
+    document.querySelectorAll('[data-tickall]').forEach(function (b) {
+      b.onclick = function () { var s = i.sections[+b.dataset.tickall]; if (s) tickAll([s], s.name); };
+    });
+    if ($('tkUndo')) $('tkUndo').onclick = function () {
+      var u = i.tickUndo; if (!u || i.lockedAt || (i.sign && ((i.sign.inspector || {}).sig || (i.sign.declare || {}).sig))) return;
+      var n = 0;
+      i.sections.forEach(function (s) { s.items.forEach(function (it) { if (it.state === 'S' && (u.keys || []).indexOf(tkKey(s, it)) >= 0) { it.state = ''; n++; } }); });
+      delete i.tickUndo;
+      save('Undo tick all by ' + me.name + ': ' + n + ' item' + (n === 1 ? '' : 's') + ' back to blank');
+      WS.toast(n + ' item' + (n === 1 ? '' : 's') + ' back to blank.', 'ok');
       render();
     };
     if ($('oAdd')) {
@@ -2052,6 +2672,7 @@
         var p = b.dataset.orm.split('|'), s = i.sections[+p[0]], it = s && s.items[+p[1]]; if (!it) return;
         if ((it.state || it.note) && !confirm('Remove ' + it.name + ' from the sheet?')) return;
         s.items.splice(+p[1], 1);
+        if (i.tickUndo && i.tickUndo.keys) { i.tickUndo.keys = i.tickUndo.keys.filter(function (k) { return k !== s.id + '|' + it.name; }); if (!i.tickUndo.keys.length) delete i.tickUndo; }
         save('Removed from Other: ' + it.name);
         render();
       };
@@ -2064,9 +2685,15 @@
           var rt = redReadings(i).filter(function (r) { return /tyre/.test(r); });
           if (rt.length && !confirm('A tyre reads below 1mm (' + rt.join(', ') + '). Mark tread depth N/A anyway?')) return;
         }
+        /* photos or videos would come off: asked first, every time (6 Dec) */
+        var media = function (d) { return d ? (d.photo ? 1 : 0) + (d.photos || []).length + (d.videos || []).length : 0; }, lose = 0;
+        if (p[2] !== 'D' && it.state !== p[2]) { if (p[2] !== 'A') lose += media(it); (it.more || []).forEach(function (d) { lose += media(d); }); }
+        if (lose && !confirm('Mark ' + it.name + ' ' + (p[2] === 'S' ? 'serviceable' : p[2] === 'A' ? 'an advisory' : 'not applicable') + '? That takes ' + lose + (lose === 1 ? ' photo or video' : ' photos and videos') + ' off it.')) return;
+        if (lose) { var offV = []; if (p[2] !== 'A') offV = offV.concat(it.videos || []); (it.more || []).forEach(function (d) { offV = offV.concat(d.videos || []); }); dropVideos(offV); }
         it.state = p[2];
-        if (p[2] !== 'D') { if (p[2] !== 'A') { it.note = ''; it.photo = ''; delete it.photos; } it.rectBy = ''; it.rectAt = ''; delete it.more; }   // an Advisory keeps its note and photo
+        if (p[2] !== 'D') { if (p[2] !== 'A') { it.note = ''; it.photo = ''; delete it.photos; delete it.videos; } it.rectBy = ''; it.rectAt = ''; delete it.more; }   // an Advisory keeps its note and photo
         // a defect starts NOT rectified: the fitter says who fixed it and when (Rectified now, or type it)
+        if (i.tickUndo && i.tickUndo.keys) { var sk = i.sections[+p[0]].id + '|' + it.name; i.tickUndo.keys = i.tickUndo.keys.filter(function (k) { return k !== sk; }); if (!i.tickUndo.keys.length) delete i.tickUndo; }
         WS.audit(j, me.name, it.name + ' marked ' + (p[2] === 'S' ? 'serviceable' : p[2] === 'D' ? 'a defect' : p[2] === 'A' ? 'an advisory' : 'not applicable'));
         syncSheetJob(j);
         WS.save();
@@ -2102,7 +2729,9 @@
     document.querySelectorAll('[data-ddel]').forEach(function (b) {
       b.onclick = function () {
         var x = defAt(i, b.dataset.ddel); if (!x.k || !x.d) return;
-        if ((x.d.note || x.d.photo) && !confirm('Take defect ' + (x.k + 1) + ' off ' + x.it.name + '?')) return;
+        var nm = (x.d.photo ? 1 : 0) + (x.d.photos || []).length + (x.d.videos || []).length;   // with photos or videos: asked every time (6 Dec)
+        if ((x.d.note || nm) && !confirm('Take defect ' + (x.k + 1) + ' off ' + x.it.name + '?' + (nm ? ' Its ' + nm + (nm === 1 ? ' photo or video comes' : ' photos and videos come') + ' off too.' : ''))) return;
+        dropVideos(x.d.videos);
         x.it.more.splice(x.k - 1, 1); if (!x.it.more.length) delete x.it.more;
         syncSheetJob(j);
         save('Defect ' + (x.k + 1) + ' taken off ' + x.it.name); render();
@@ -2132,6 +2761,41 @@
           }, function () { WS.toast('That photo could not be kept on this iPad. Take it again.', 'bad'); });
         });
       };
+    });
+
+    /* a video on a defect or advisory (Lily 55915, 4 Dec): recorded here (60 seconds at most), kept on this iPad, uploads by
+       itself like the photos */
+    /* videos taken off (by a state change or Take this one off): one not sent yet is not sent at all (6 Dec) */
+    function dropVideos(list) { (list || []).forEach(function (v) { if (v && v.q && !v.path) WS.photoQ.drop(v.q); }); }
+    function addVideo(x, blob, meta, viaRec) {
+      var what = (x.it.state === 'A' ? 'Advisory' : 'Defect') + ' video added: ' + x.it.name + (x.k ? ' (defect ' + (x.k + 1) + ')' : '');
+      var p = WS.photoQ.addVideo(j.id, blob, me.name, meta).then(function (m) {
+        x.d.videos = (x.d.videos || []).concat([m]);
+        syncSheetJob(j); save(what); render();
+        WS.photoQ.flushAll().then(function () { if (!m.path) WS.toast('Video saved on this iPad. It uploads by itself when there is signal.', 'ok'); });
+        return m;
+      });
+      // the in-app recorder shows a failure itself and keeps the clip; from the iPad camera it is said here
+      if (!viaRec) p.catch(function (err) { WS.toast(/kind of video|too big/.test(String(err && err.message)) ? err.message : 'That video could not be kept on this iPad. Record it again.', 'bad'); });
+      return p;
+    }
+    document.querySelectorAll('[data-dvd]').forEach(function (b) {
+      b.onclick = function () { var x = defAt(i, b.dataset.dvd); WS.recordVideo(function (blob, meta, fromFile) { return addVideo(x, blob, meta, !fromFile); }); };
+    });
+    /* a wrong video taken off before sign off (6 Dec): asked first; one not sent yet is not sent at all */
+    document.querySelectorAll('[data-dvrm]').forEach(function (b) {
+      b.onclick = function () {
+        var x = defAt(i, b.dataset.dvrm), id = b.dataset.dvid, n = x.d ? (x.d.videos || []).findIndex(function (v) { return (v.q || v.path) === id; }) : -1, v = n >= 0 ? x.d.videos[n] : null;
+        if (!v) return;   // found by what it is at the tap, never by its place in the list
+        var where = x.it.name + (x.k ? ' (defect ' + (x.k + 1) + ')' : '');
+        if (!confirm('Remove this video from ' + where + '? It cannot be put back.')) return;
+        x.d.videos.splice(n, 1);
+        if (v.q) WS.photoQ.drop(v.q);
+        syncSheetJob(j); save((x.it.state === 'A' ? 'Advisory' : 'Defect') + ' video removed: ' + where); render();
+      };
+    });
+    document.querySelectorAll('[data-dvf]').forEach(function (inp) {
+      inp.onchange = function () { var x = defAt(i, inp.dataset.dvf); WS.videoFromFile(inp.files[0], function (blob, meta) { addVideo(x, blob, meta); }); };
     });
 
     // another photo on a defect: to the file store, the job keeps where it is
@@ -2182,7 +2846,8 @@
     [['bServ', 'service'], ['bSec', 'secondary'], ['bPark', 'parking']].forEach(function (x) {
       $(x[0]).onchange = function () {
         var raw = String(this.value).trim(), n = Number(raw);
-        if (raw !== '' && (isNaN(n) || n < 0 || n > 100)) { WS.toast('Brake figures are 0 to 100%.', 'bad'); this.value = i.brake[x[1]]; return; }
+        if (raw !== '' && (isNaN(n) || n < 0 || n > 999)) { WS.toast('Brake figures are a percentage, like 52.', 'bad'); this.value = i.brake[x[1]]; return; }
+        if (raw !== '' && n > 100 && !confirm(n + '%? Over 100% can happen on a lightly laden test. Keep it?')) { this.value = i.brake[x[1]]; return; }   // asked, not refused (10 Dec)
         i.brake[x[1]] = raw === '' ? '' : Math.round(n);   // 0 is kept as 0
         delete i.brake.lowReason;   // new figures: any reason given for low ones is asked again
         delete whyDraft[j.id];
@@ -2197,6 +2862,13 @@
       };
     });
     }
+    if ($('bSecNA')) $('bSecNA').onchange = function () {
+      i.brake.secondary = this.checked ? 'N/A' : '';
+      delete i.brake.lowReason;   // new figures: any reason given for low ones is asked again (as a typed figure does)
+      delete whyDraft[j.id];
+      save(this.checked ? 'Secondary brake: N/A, no secondary' : 'Secondary brake: put the figure in');
+      render();
+    };
     if ($('bPhoto')) $('bPhoto').onchange = function () {
       var inp = this;
       readPhoto(inp.files[0], function (url) { i.brake.photo = url; save('Brake printout attached'); render(); });
@@ -2267,7 +2939,9 @@
       var gl = lockGaps(j);
       if ($('sGaps')) $('sGaps').innerHTML = gl.length > 1 ? '<div class="flagbox" style="margin-top:14px"><b>Still to do before it locks:</b><ul style="margin:6px 0 0 18px;padding:0">' +
         gl.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ul></div>' : '';
-      var err = lockSheet(j);
+      var again = wuAgain; wuAgain = false;
+      var err = lockSheet(j, false, again);
+      if (err && err.ask) { askWriteUps(j, err.ask, function () { wuAgain = true; if ($('sLock')) $('sLock').click(); }); return; }   // the sheet's own questions first, then what was done on each booked defect
       if (err) return WS.toast(err, 'bad');
       declOther = false;
       view = WS.isMotJob && WS.isMotJob(j) && !j.inspection ? 'job' : 'jobs';
@@ -2281,6 +2955,8 @@
   function sheetVeh(i) { var jj = WS.state.jobs.find(function (x) { return x.inspection === i; }) || WS.job(jobId); return jj ? WS.vehicle(jj.vehicleId) : null; }
   function trailerSheet(i) { return WS.isTrailer(sheetVeh(i)) || /trailer/i.test((i.formId || '') + ' ' + (i.formName || '')); }
   function brakeMins(i) { return trailerSheet(i) ? { service: 45, secondary: 0, parking: 18 } : { service: 50, secondary: 25, parking: 16 }; }
+  /* the secondary brake marked N/A (a trailer: no secondary on the printout) */
+  function secNA(i) { return !!(i && i.brake) && String(i.brake.secondary == null ? '' : i.brake.secondary).toUpperCase() === 'N/A'; }
   function brakeLowHtml(i) {
     var low = brakeLow(i); if (!low.length) return '';
     return '<div class="flagbox" style="margin-top:8px"><b>Below the legal minimum:</b> ' + esc(low.join(', ')) + '. Signing it off needs a reason.' +
@@ -2301,7 +2977,7 @@
   function brakeLow(i) {
     if (!i.brake || i.brake.na) return [];
     var m = brakeMins(i), out = [];
-    ['service', 'secondary', 'parking'].forEach(function (k) { var v = i.brake[k]; if (v !== '' && v != null && m[k] && +v < m[k]) out.push(k + ' ' + v + '% (minimum ' + m[k] + '%)'); });
+    ['service', 'secondary', 'parking'].forEach(function (k) { var v = i.brake[k]; if (k === 'secondary' && secNA(i)) return; if (v !== '' && v != null && m[k] && +v < m[k]) out.push(k + ' ' + v + '% (minimum ' + m[k] + '%)'); });
     return out;
   }
   function validDate(d) { return /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(WS.parse(d).getTime()); }
@@ -2357,8 +3033,8 @@
       (k ? '<div class="inline" style="justify-content:space-between;margin-bottom:6px"><b class="sm">Defect ' + (k + 1) + '</b>' + (locked ? '' : '<button type="button" class="btn alt sm" data-ddel="' + key + '">Take this one off</button>') + '</div>' : '') +
       '<textarea class="in" data-note="' + key + '" placeholder="What is wrong"' + (locked ? ' disabled' : '') + '>' + esc(d.note) + '</textarea>' +
       '<div class="inline" style="margin-top:8px">' +
-      (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') + WS.storePhotoHtml(d) +
-      (locked ? '' : '<label class="btn alt sm">' + (d.photo || (d.photos || []).length ? '+ Add another photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + key + '" hidden></label>') +
+      (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') + WS.storePhotoHtml(d, locked ? '' : key) +
+      (locked ? '' : '<label class="btn alt sm">' + (d.photo || (d.photos || []).length ? '+ Add another photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + key + '" hidden></label>' + WS.videoBtnHtml(key, d)) +
       '</div>' +
       '<div class="row" style="margin-top:8px">' +
       '<label class="f" style="margin:0"><span class="lb">Rectified by</span><input class="in" data-rb="' + key + '" value="' + esc(d.rectBy) + '"' + (locked ? ' disabled' : '') + '></label>' +
@@ -2381,7 +3057,7 @@
     var out = [];
     (i.axles || []).forEach(function (a, ai) {
       ['ns', 'os'].forEach(function (sd) { (a[sd] || []).forEach(function (x) { if (WS.treadCls(x) === 'bad') out.push('Axle ' + (ai + 1) + ' ' + sd.toUpperCase() + ' tyre ' + x + 'mm'); }); });
-      if (!i.padsNA) [['pns', 'NS'], ['pos', 'OS']].forEach(function (k) { if (WS.padCls(a[k[0]]) === 'bad') out.push('Axle ' + (ai + 1) + ' ' + k[1] + ' pad ' + a[k[0]] + 'mm'); });
+      if (!i.padsNA) [['pns', 'NS'], ['pos', 'OS']].forEach(function (k) { if (WS.padCls(a[k[0]], WS.padUnit(a)) === 'bad') out.push('Axle ' + (ai + 1) + ' ' + k[1] + ' pad ' + a[k[0]] + WS.padUnit(a)); });
     });
     return out;
   }
@@ -2395,7 +3071,8 @@
     if (open.length && !vv.vor) g.push('Not rectified: ' + open.join(', ') + '. Put who fixed it and when, or report the vehicle Off the road first (it cannot be declared roadworthy with a defect left).');
     return g;
   }
-  function lockSheet(j, asked) {
+  var wuAgain = false;   // the sign off clicked again after the write ups: the red readings were already answered
+  function lockSheet(j, asked, again) {
     var i = j.inspection;
     var gaps = lockGaps(j);
     if (gaps.length) return gaps.length === 1 ? gaps[0] : 'Still to do (' + gaps.length + '): ' + gaps.join(' ');
@@ -2417,8 +3094,10 @@
     }
     // readings below the legal limit, and booked defects not ticked, are asked about before it is signed roadworthy
     var reds = redReadings(i), ti = treadItem(i);
-    if (reds.length && !confirm((ti && ti.state === 'N/A' && reds.some(function (r) { return /tyre/.test(r); }) ? 'Tread depth is marked N/A, but a tyre reads below 1mm.\n' : '') +
+    if (reds.length && !again && !confirm((ti && ti.state === 'N/A' && reds.some(function (r) { return /tyre/.test(r); }) ? 'Tread depth is marked N/A, but a tyre reads below 1mm.\n' : '') +
       'Below the limit (red on the sheet):\n' + reds.map(function (r) { return '- ' + r; }).join('\n') + '\n\nSign it off anyway?')) return 'Not signed off: check the red readings first.';
+    var nwA = !asked && lockSendsQc(j) ? needWriteUp(j) : [];
+    if (nwA.length) return { ask: nwA };   // a booked defect is never ticked without what was done
     var openD = (j.tasks || []).filter(function (t) { return t.bd && !t.sd && !t.done; });
     if (openD.length && !confirm(openD.length + ' booked defect' + (openD.length > 1 ? 's are' : ' is') + ' not ticked:\n' + openD.map(function (t) { return '- ' + t.text; }).join('\n') + '\n\nAll fixed? They get ticked when it locks.')) return 'Not signed off: tick the defects you have fixed first.';
     // a defect left open on a vehicle reported off the road: signed and locked as NOT roadworthy, never declared roadworthy
@@ -2427,12 +3106,12 @@
       i.notRoadworthy = { defects: open, by: me.name, at: WS.nowStamp() };
       WS.audit(j, me.name, 'Signed off as NOT roadworthy: defects outstanding (' + open.join(', ') + '), vehicle off the road');
     } else delete i.notRoadworthy;
-    i.lockedAt = WS.nowStamp();
+    i.lockedAt = WS.nowStamp(); delete i.tickUndo;   // signed: a tick all can no longer be undone, also after a send back
     j.defects = [];
     ((j.motSteps || []).map(function (x) { return x.inspection; }).concat([i])).forEach(function (sh) {   // an MOT job: every step's defects
       (sh.sections || []).forEach(function (s) {
         s.items.forEach(function (it) {
-          eachDefect(it, function (d) { j.defects.push({ item: it.name, note: d.note, rectBy: d.rectBy, rectAt: d.rectAt, photo: d.photo, photos: d.photos || [] }); });
+          eachDefect(it, function (d) { j.defects.push({ item: it.name, note: d.note, rectBy: d.rectBy, rectAt: d.rectAt, photo: d.photo, photos: d.photos || [], videos: d.videos || [] }); });
         });
       });
     });
@@ -2457,8 +3136,9 @@
       WS.toast('Step ' + mn + ' done. Step ' + (mn + 1) + ' is open: ' + nx.name + '.', 'ok');
       return '';
     }
-    (j.tasks || []).forEach(function (t) { t.done = true; });
+    (j.tasks || []).forEach(function (t) { if (!(t.bd && !String(t.fix || '').trim())) t.done = true; });   // a booked defect with no write up is never ticked here
     (j.clockOns || []).forEach(function (c) { if (c.fitterId === me.id && !c.end) c.end = clockStamp(); });
+    if (WS.sbDone) WS.sbDone(j, me.name);   // a send back answered (sendback.js)
     j.status = 'qc';
     WS.audit(j, me.name, 'Job marked done, sent to QC');
     WS.save();
@@ -2579,7 +3259,11 @@
   }
 
   /* ---------------- running timers ---------------- */
+  var nudgeChk = 0;
   function tick() {
+    try { syncLine(); } catch (x) { }
+    // the 45 minute nudge appears by itself (checked every 30 seconds, only on My day and never while typing)
+    try { if (view === 'jobs' && me && Date.now() - nudgeChk > 30000 && !typing() && !document.querySelector('.sheet, .mask')) { nudgeChk = Date.now(); if (!!statusNudge(openJob()) !== !!$('fStNudge')) render(); } } catch (x) { }
     document.querySelectorAll('[data-start]').forEach(function (el) {
       el.textContent = WS.hms(Date.now() - new Date(el.dataset.start).getTime());
     });

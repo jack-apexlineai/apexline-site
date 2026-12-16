@@ -221,7 +221,7 @@
       '<span class="rg">' + (v ? WS.fleetLead(v) : '') + esc(v ? v.reg : j.type) + (v ? WS.fleetTag(v) : '') + '</span>' +
       '<span class="es">' + WS.hrs(j.estHours) + '</span></div>' +
       '<div class="t2">' + (v ? esc(j.type) + (op ? ' · ' + esc(op.name) : '') : 'Internal work') + '</div>' +
-      '<div class="t3">' + pill(WS.statusLabel(j.status), WS.statusCls(j.status)) +
+      '<div class="t3">' + (inPool ? '' : WS.carriedChip(j, WS.day(O.planDay || 0))) + pill(WS.statusLabel(j.status), WS.statusCls(j.status)) +
       (j.priority === 'high' ? chip('urgent', 'bad') : '') +
       (j.source && j.source !== 'Office' && j.source !== 'Vehicle calendar' ? chip(j.source === 'Customer portal' ? 'booked on the portal' : j.source, 'warn') : '') + '</div>' +   // 2 Dec: the Vehicle calendar tag read like it was not in the fitter's name
       (inPool ? '' : '<div class="hd">' +
@@ -368,6 +368,7 @@
       if (!confirm('Take ' + list.length + ' job' + (list.length > 1 ? 's' : '') + ' off the day? They go back to waiting to be planned.' +
         (held ? '\n\n' + held + ' job' + (held > 1 ? 's have' : ' has') + ' already been started and will stay put.' : ''))) return;
       list.forEach(function (j) {
+        if (WS.carriedNow(j)) WS.toToday(j, 'Office');
         j.fitterId = ''; j.order = 99;
         WS.audit(j, 'Office', 'Taken off the day plan');
       });
@@ -390,6 +391,7 @@
         if (!confirm('Clear ' + f.name + "'s day? " + list.length + ' job' + (list.length > 1 ? 's go' : ' goes') + ' back to waiting to be planned.' +
           (held ? '\n\n' + held + ' job' + (held > 1 ? 's are' : ' is') + ' already under way and will stay with him.' : ''))) return;
         list.forEach(function (j) {
+          if (WS.carriedNow(j)) WS.toToday(j, 'Office');
           j.fitterId = ''; j.order = 99;
           WS.audit(j, 'Office', 'Taken off ' + f.name + "'s day");
         });
@@ -406,7 +408,7 @@
         if (!j || j.fitterId) return;
         j.fitterId = x.fitterId;
         j.order = WS.dayPlan(x.fitterId, d).length;
-        if (!j.bay && j.type !== 'Roadside callout' && j.type !== 'Collection / delivery') {
+        if (!j.bay && j.type !== 'Roadside callout' && j.type !== 'Breakdown' && j.type !== 'Collection / delivery') {
           var taken = WS.jobsOn(d).filter(function (y) { return y.bay && y.id !== j.id && y.status !== 'done'; }).map(function (y) { return y.bay; });
           j.bay = WS.state.settings.bays.filter(function (b2) { return taken.indexOf(b2) < 0; })[0] || '';
         }
@@ -443,6 +445,7 @@
       var fo = WS.fitter(fitterId);
       if (!window.confirm(fo.name.split(' ')[0] + ' is ' + (offE.kind === 'Holiday' ? 'on holiday' : offE.kind === 'Sick' ? 'off sick' : offE.kind === 'College' ? 'at college' : 'off') + ' on ' + WS.dayName(day) + (+offE.hours > 0 ? ' (' + offE.hours + 'h)' : '') + '. Put the job on him anyway?')) { O.render(); return; }
     }
+    var carried = day === WS.day(0) && WS.carriedNow(j);   // decided before anything changes (the status can go back to booked)
     var startedBy = '';
     if (!fitterId && !WS.notStarted(j)) {
       /* a started job can come out of someone's name once nobody is on it (owner's video, 3 Dec: "this job needs to come out
@@ -455,11 +458,12 @@
       startedBy = who ? who.name : '';
       if (j.status === 'in_progress' || j.status === 'in_bay') j.status = 'booked';
     }
+    if (carried) WS.toToday(j, 'Office');   // carried over: it becomes today's job, today's waiting list if taken off
     var f = WS.fitter(fitterId);
     if (fitterId) {
       j.order = WS.dayPlan(fitterId, day).length;
       j.fitterId = fitterId;
-      if (!j.bay && j.type !== 'Roadside callout' && j.type !== 'Collection / delivery') {
+      if (!j.bay && j.type !== 'Roadside callout' && j.type !== 'Breakdown' && j.type !== 'Collection / delivery') {
         var taken = WS.jobsOn(day).filter(function (x) { return x.bay && x.id !== j.id && x.status !== 'done'; }).map(function (x) { return x.bay; });
         j.bay = WS.state.settings.bays.filter(function (b) { return taken.indexOf(b) < 0; })[0] || '';
       }
@@ -491,7 +495,9 @@
     var T = WS.day(0), st = WS.state;
     var cols = (WS.fitterSort ? WS.fitterSort(st.settings.fitters) : st.settings.fitters).map(function (f) {
       var plan = WS.dayPlan(f.id, T);
-      var live = plan.filter(function (j) { return (j.clockOns || []).some(function (c) { return !c.end; }); })[0] || null;
+      var live = plan.filter(function (j) { return (j.clockOns || []).some(function (c) { return !c.end && c.fitterId === f.id; }); })[0] ||
+        plan.filter(function (j) { return (j.clockOns || []).some(function (c) { return !c.end; }); })[0] || null;
+      if (!live && WS.runningJobOf && !(WS.dayStatusOf && WS.dayStatusOf(f).k === 'assist')) live = WS.runningJobOf(f.id);   // on a job in another's column
       var planned = plan.reduce(function (s2, j) { return s2 + (j.estHours || 0); }, 0);
       var worked = plan.reduce(function (s2, j) { return s2 + WS.hoursOn(j); }, 0);
       var doneN = plan.filter(function (j) { return j.status === 'done' || j.status === 'qc'; }).length;
@@ -499,7 +505,8 @@
     });
     var running = cols.filter(function (c) { return c.live; }).length;
     var over = 0;
-    st.jobs.forEach(function (j) { if (j.date === T && WS.jobProgress(j).state === 'over') over++; });
+    var onToday = {}; st.jobs.forEach(function (j) { if (j.date === T) onToday[j.id] = j; }); cols.forEach(function (c) { c.plan.forEach(function (j) { onToday[j.id] = j; }); });
+    Object.keys(onToday).forEach(function (id) { if (WS.jobProgress(onToday[id]).state === 'over') over++; });
 
     return head('Live view', 'Every fitter, what they are on and whether it is running to time',
       '<button class="btn alt sm" data-go="planner">Day planner</button>' +
@@ -555,6 +562,7 @@
     return '<div class="lrow ' + cls + '" data-job="' + j.id + '">' + ic +
       '<div class="bd"><div class="r1"><span class="rg">' + (v ? WS.fleetLead(v) : '') + esc(v ? v.reg : j.type) + (v ? WS.fleetTag(v) : '') + '</span>' +
       '<span class="ty">' + esc(v ? j.type : 'Internal') + '</span></div>' +
+      (WS.carriedChip(j, WS.day(0)) ? '<div style="margin:3px 0">' + WS.carriedChip(j, WS.day(0)) + '</div>' : '') +
       '<div class="r2"><span>' + WS.clockHM(j._planStart || 0) + '</span>' +
       '<span>est <b>' + WS.hrs(p.est) + '</b></span>' +
       (p.actual ? '<span>run <b>' + WS.hhmm(p.actual) + '</b></span>' : '') +
@@ -636,7 +644,7 @@
   /* ============================ book in ============================ */
   S.bookin = function () {
     var st = WS.state, d = O.bookinDraft;
-    var types = Object.keys(st.settings.standardTimes);
+    var types = WS.bookTypes ? WS.bookTypes(Object.keys(st.settings.standardTimes)) : Object.keys(st.settings.standardTimes);   // an MOT is one job (8 Dec)
     /* 2 Dec: "when we do a PMI, there should be a drop-down here for PMI trailer". It is still a PMI on the job card and the
        price list; picking it puts the trailer safety inspection sheet on the job and marks the vehicle as a trailer. */
     var typeOpts = types.slice(), pmiAt = typeOpts.indexOf('PMI');
@@ -751,7 +759,8 @@
           '<input class="in" type="date" id="bLookN" value="' + WS.day(14) + '" style="width:auto;padding:4px 8px"></label></div>' +
           '<div class="inline" style="margin:6px 0 4px"><button class="btn" id="bLookAdd" type="button">Add ' + esc(r.reg) + ' to ' +
           (op.value && op.value !== '__new' ? esc(WS.shortName(WS.operator(op.value).name)) + '\'s fleet' : 'the fleet') + '</button>' +
-          '<span class="muted sm">Pick the operator below first</span></div>');
+          '<span class="muted sm">Pick the operator below first</span></div>' +
+          '<div id="bTypeWarn">' + (op.value && op.value !== '__new' && WS.regTypeWarnHtml ? WS.regTypeWarnHtml(r.dvla && r.dvla.ok ? r.dvla.vehicle : null, op.value, r.reg) : '') + '</div><div id="bNear"></div>');
         if (r.inFleet) {
           op.value = r.vehicle.operatorId; O.bookinDraft.op = op.value; O.bookinDraft.veh = r.vehicle.id; fillVeh();
           veh.value = r.vehicle.id; checkDue();
@@ -759,6 +768,11 @@
         } else {
           $('bLookAdd').onclick = function () {
             if (!op.value || op.value === '__new') { WS.toast('Pick the operator first.', 'bad'); op.focus(); return; }
+            // a reg one character off one already on a fleet: asked once, "Did you mean" (regnear.js)
+            if (WS.regNearAsk && WS.regNearAsk({ reg: r.reg, opId: op.value, dv: r.dvla && r.dvla.ok ? r.dvla.vehicle : null, box: $('bNear'), go: function (c) {
+              if (!c.v) { $('bLookAdd').click(); return; }
+              regIn.value = c.v.reg; O.bookinDraft.reg = c.v.reg; doLook();
+            } })) return;
             var v = {
               id: WS.uid('v'), reg: r.reg, vin: '', make: r.make || '', model: r.model || '', year: r.year || '',
               type: r.weight >= 32000 ? 'Hook loader 32t' : 'Skip loader 26t', operatorId: op.value,
@@ -827,16 +841,16 @@
       '<label class="f"><span class="lb">Email</span><input class="in" id="nEm" type="email"></label>' +
       '<div class="row"><label class="f"><span class="lb">Labour rate</span><input class="in" id="nRate" type="number" value="' + WS.state.settings.labourRate + '"></label>' +
       '<label class="f"><span class="lb">Parts markup %</span><input class="in" id="nMk" type="number" value="' + WS.state.settings.markup + '"></label>' +
-      '<label class="f"><span class="lb">Payment terms (days)</span><input class="in" id="nTerms" type="number" value="30"></label></div>',
+      O.termsField('nTerms', WS.state.settings.paymentTerms != null && WS.state.settings.paymentTerms !== '' ? WS.state.settings.paymentTerms : 30) + '</div>',
       'Add the operator', function () {
         var nm = $('nOp').value.trim();
         if (!nm) { WS.toast('Give the operator a name.', 'bad'); return; }
         var o = {
           id: WS.uid('o'), name: nm, contact: $('nCon').value, phone: $('nPh').value,
           email: $('nEm').value, trade: '', portalPin: String(7000 + WS.state.operators.length + 1),
-          terms: parseInt($('nTerms').value, 10) || 30,
+          terms: isNaN(O.termsRead('nTerms')) ? 30 : O.termsRead('nTerms'),
           labourRate: parseFloat($('nRate').value) || WS.state.settings.labourRate,
-          discount: 0, markup: parseFloat($('nMk').value) || WS.state.settings.markup, creditLimit: 5000
+          discount: 0, markup: parseFloat($('nMk').value) || WS.state.settings.markup, creditLimit: ''
         };
         WS.state.operators.push(o);
         WS.save();
@@ -880,6 +894,7 @@
       '<label class="f"><span class="lb">Type</span><select class="in" id="nType">' +
       O.opts(['Skip loader 18t', 'Skip loader 26t', 'Hook loader 32t', 'Tipper 32t', 'Tractor unit 44t', 'Rigid box 18t', 'Tipping trailer', 'Curtainsider trailer']) +
       '</select></label></div>' +
+      '<div id="nNear"></div>' +
       '<div class="row"><label class="f"><span class="lb">Make</span><input class="in" id="nMake"></label>' +
       '<label class="f"><span class="lb">Model</span><input class="in" id="nModel"></label>' +
       '<label class="f"><span class="lb">Odometer km</span><input class="in" id="nOdo" type="number" value="0"></label></div>' +
@@ -889,6 +904,13 @@
       'Add the vehicle', function () {
         var rg = $('nReg').value.trim().toUpperCase();
         if (!rg) { WS.toast('Give it a registration.', 'bad'); return; }
+        // a reg one character off one already on a fleet: asked once, "Did you mean" (regnear.js)
+        var fill0 = O._dvlaFill && O._dvlaFill.reg === rg.replace(/[^A-Z0-9]/g, '') ? O._dvlaFill.fields : null;
+        if (WS.regNearAsk && WS.regNearAsk({ reg: rg, opId: opId, dv: fill0, box: $('nNear'), go: function (c) {
+          if (!c.v) { var b = document.querySelector('.modal [data-ok]'); if (b) b.click(); return; }
+          O.bookinDraft.op = c.v.operatorId; O.bookinDraft.veh = c.v.id; O.closeModal(); O.render();
+          WS.toast(c.v.reg + ' is on ' + WS.shortName((WS.operator(c.v.operatorId) || {}).name || '') + '\'s fleet already: picked that one.', 'ok');
+        } })) return;
         var v = {
           id: WS.uid('v'), reg: rg, vin: '', make: $('nMake').value, model: $('nModel').value,
           year: new Date().getFullYear(), type: $('nType').value, operatorId: opId,
@@ -1038,7 +1060,7 @@
       (jobs.length ? jobs.slice(0, 25).map(function (j) {
         var f = WS.fitter(j.fitterId);
         return '<tr class="click" data-vjob="' + j.id + '"><td>' + WS.dateShort(j.date) + '</td>' +
-          '<td>' + esc(j.type) + '<div class="muted sm">' + esc(j.no) + '</div></td>' +
+          '<td>' + esc(j.type) + '<div class="muted sm">' + esc(j.no) + '</div>' + (WS.techWriteUpHtml ? WS.techWriteUpHtml(j, true) : '') + '</td>' +
           '<td class="hide-sm">' + esc(f ? f.name : '') + '</td>' +
           '<td>' + pill(WS.statusLabel(j.status), WS.statusCls(j.status)) + '</td>' +
           '<td class="num">' + WS.hrs(WS.hoursOn(j)) + '</td></tr>';

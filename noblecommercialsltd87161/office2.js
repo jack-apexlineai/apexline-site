@@ -53,7 +53,8 @@
         '<td class="num">' + WS.hhmm(mins / 60) + '</td></tr>';
     }).join('');
 
-    var body =
+    var body = (WS.sheetWorkHtml ? WS.sheetWorkHtml(j) : '') + (WS.techWriteUpHtml ? WS.techWriteUpHtml(j) : '') +   // what the technician did, first thing the office sees (Lily, 8 Dec)
+      (WS.rectPhotoBtn ? '<div id="jRectAdd" style="margin:-4px 0 14px">' + WS.rectPhotoBtn(j) + '</div>' : '') +   // a photo of what was done (Danielle 56368, 8 Dec)
       '<div class="grid g2" style="margin-bottom:14px">' +
       '<div><div class="muted sm">Vehicle</div>' +
       '<div style="font-size:19px;font-weight:800">' + (v ? WS.fleetLead(v) : '') + esc(v ? v.reg : 'No vehicle') + (v ? WS.fleetTag(v) : '') +
@@ -106,15 +107,18 @@
       (j.tasks || []).map(function (t) {
         return '<div class="task' + (t.done ? ' on' : '') + '" data-task="' + t.id + '"' + (open ? '' : ' style="cursor:default"') + '>' +
           '<div class="bx">✓</div><div class="tx">' + esc(t.text) + (t.bd && t.fix ? '<div class="dfix-w">' + esc(t.fix) + '<span class="muted sm"> ' + esc((t.doneBy || '') + (t.doneAt ? ', ' + String(t.doneAt).slice(11, 16) : '')) + '</span></div>' : '') +
+          (t.bd && (t.photos || []).length ? '<div class="inline" style="margin-top:6px;flex-wrap:wrap">' + WS.storePhotoHtml(t) + '</div>' : '') +
           (t.bd && WS.taskHours && WS.taskHours(j, t.id) > 0 ? '<div class="muted sm">clocked on it ' + esc(WS.dur(WS.taskHours(j, t.id))) + '</div>' : '') + '</div></div>';
       }).join('') + '</div>' +
 
       (j.notes ? '<h3 style="margin:16px 0 6px">Notes</h3><div class="hint">' + esc(j.notes) + '</div>' : '') +
-      (j.fitterNotes ? '<h3 style="margin:16px 0 6px">Rectification</h3><div class="hint" id="jRect" style="white-space:pre-wrap">' + esc(j.fitterNotes) + '</div>' : '') +
+      (j.fitterNotes && WS.techWriteUp && (WS.techWriteUp(j) || {}).src !== 'notes' ? '<h3 style="margin:16px 0 6px">Rectification</h3><div class="hint" id="jRect" style="white-space:pre-wrap">' + esc(j.fitterNotes) + '</div>' : '') +
 
       (j.defects && j.defects.length ? '<h3 style="margin:16px 0 8px">Defects found</h3>' +
         j.defects.map(function (d) {
           return '<div class="flagbox"><b>' + esc(d.item) + '</b><br>' + esc(d.note) +
+            // the defect's photos and videos from the iPad, to look at and play here (videos: Lily 55915, 4 Dec)
+            ((d.photos || []).length || (d.videos || []).length ? '<div class="inline" style="margin-top:6px;flex-wrap:wrap">' + WS.storePhotoHtml(d) + '</div>' : '') +
             (d.rectBy ? '<div class="muted sm" style="margin-top:4px">Rectified by ' + esc(d.rectBy) + ' on ' + WS.dateUK(d.rectAt) + '</div>' : '') + '</div>';
         }).join('') : '') +
 
@@ -142,6 +146,9 @@
 
       (clocks ? '<h3 style="margin:18px 0 8px">Clock ons</h3><div class="tablewrap"><table class="tbl">' +
         '<thead><tr><th>Fitter</th><th>On</th><th>Off</th><th class="num">Time</th></tr></thead><tbody>' + clocks + '</tbody></table></div>' : '') +
+      // finished early with a yes: billed at least the book time; the clocks above stay the real time (6 Dec review)
+      (j.finishEarly && j.finishEarly.ans === 'yes' ? '<div class="hint" data-billed style="margin-top:8px">Billed at least the book time, ' + esc(WS.dur(WS.feBook(j))) + ': ' +
+        esc(j.finishEarly.by || 'the technician') + ' finished early and said yes at Job done. Billed ' + esc(WS.dur(WS.hoursBilled(j))) + ', time really on the job ' + esc(WS.dur(WS.hoursTaken(j))) + '.</div>' : '') +
 
       ((j.photos || []).length ? '<h3 style="margin:18px 0 8px">Photos</h3><div class="thumbs">' +
         j.photos.map(function (src, i) { return '<img class="thumb" src="' + src + '" data-ph="' + i + '" alt="Job photo">'; }).join('') + '</div>' : '') +
@@ -166,7 +173,7 @@
       }).join('') + '</ul>';
 
     var actions = '';
-    if (j.inspection || j.type === 'PMI') actions += '<button class="btn alt" id="jSheet">Inspection sheet</button>';
+    if (j.inspection || j.type === 'PMI' || (j.motSteps || []).some(function (x) { return x && x.inspection; })) actions += '<button class="btn alt" id="jSheet">Inspection sheet</button>';   // an MOT step sheet too (Lily, 10 Dec: step 2 signed, step 3 not started)
     if (open) actions += '<button class="btn alt" id="jPartFoot">Add a part' + ((j.parts || []).length ? ' (' + j.parts.length + ' on)' : '') + '</button>';   // George, 3 Dec 12:30: "there's nowhere to actually add parts"
     if (open) actions += '<button class="btn alt" id="jExtra">Extra work found</button>';
     if (j.status === 'qc') actions += '<button class="btn alt" id="jQc">Pass QC</button>';
@@ -188,14 +195,22 @@
       m.querySelectorAll('[data-task]').forEach(function (t) {
         t.onclick = function () {
           var task = j.tasks.filter(function (x) { return x.id === t.dataset.task; })[0];
+          if (!task.done && task.bd && !String(task.fix || '').trim()) {   // a booked defect is never ticked without what was done (10 Dec)
+            var wu = window.prompt('What was done on this booked defect?\n' + (task.desc || task.text) + '\n\nIt goes on the invoice. Nothing is ticked without it.');
+            if (!wu || !wu.trim()) { WS.toast('Not ticked: say what was done on it first.', 'bad'); return; }
+            var ub = WS.me && WS.me() ? (WS.me().first || WS.me().username) : 'Office';
+            task.fix = wu.trim().slice(0, 2000); task.doneBy = ub; task.doneAt = WS.nowStamp();
+            WS.audit(j, ub, 'Defect done (in the office): ' + (task.desc || task.text) + '. ' + task.fix);
+          }
           task.done = !task.done;
           t.classList.toggle('on', task.done);
           WS.save();
         };
       });
       $('jFit').onchange = function () {
-        var offE = this.value && WS.timeOff ? WS.timeOff(this.value, j.date) : null;
-        if (offE && WS.offHours(this.value, j.date) > 0 && !window.confirm(WS.fitter(this.value).name.split(' ')[0] + ' is ' + (offE.kind === 'Holiday' ? 'on holiday' : offE.kind === 'Sick' ? 'off sick' : offE.kind === 'College' ? 'at college' : 'off') + ' on ' + WS.dayName(j.date) + '. Put the job on him anyway?')) { this.value = j.fitterId || ''; return; }
+        var onDay = WS.carriedNow(j) ? WS.day(0) : j.date, offE = this.value && WS.timeOff ? WS.timeOff(this.value, onDay) : null;
+        if (offE && WS.offHours(this.value, onDay) > 0 && !window.confirm(WS.fitter(this.value).name.split(' ')[0] + ' is ' + (offE.kind === 'Holiday' ? 'on holiday' : offE.kind === 'Sick' ? 'off sick' : offE.kind === 'College' ? 'at college' : 'off') + ' on ' + WS.dayName(onDay) + '. Put the job on him anyway?')) { this.value = j.fitterId || ''; return; }
+        if (WS.carriedNow(j)) WS.toToday(j, 'Office');   // carried over: it becomes today's job
         j.fitterId = this.value;
         if (this.value) j.order = WS.dayPlan(this.value, j.date).length - 1;
         WS.audit(j, 'Office', this.value ? 'Planned to ' + WS.fitter(this.value).name : 'Taken off the plan');
@@ -256,7 +271,9 @@
       });
       m.querySelectorAll('[data-delpart]').forEach(function (b) {
         b.onclick = function () {
-          j.parts.splice(parseInt(b.dataset.delpart, 10), 1);
+          var p = j.parts.splice(parseInt(b.dataset.delpart, 10), 1)[0];
+          var back = p && WS.stockBack ? WS.stockBack(p) : null;   // back on the shelf (audit C19)
+          if (p) WS.audit(j, 'Office', 'Removed part: ' + p.name + (back ? ', ' + p.qty + ' back in stock' : ''));
           WS.save(); O.closeModal(); O.jobCard(j.id);
         };
       });
@@ -292,6 +309,9 @@
     m.querySelectorAll('[data-ph]').forEach(function (img) {
       img.onclick = function () { O.modal('Photo', '<img src="' + img.src + '" style="width:100%;border-radius:12px">'); };
     });
+    if (WS.wireRectPhotos) WS.wireRectPhotos(m, function () { var u = WS.me && WS.me(); return u ? ((u.first || '') + ' ' + (u.last || '')).trim() || u.username || 'Office' : 'Office'; },
+      function (jj) { if (document.body.contains(m)) O.jobCard(jj.id); });   // the card still open: shown again with the photo
+    if (WS.fillStorePhotos) WS.fillStorePhotos(m);
   };
 
   /* add a part, with a stock level and warranty check */
@@ -309,7 +329,7 @@
       '<label class="f"><span class="lb">How many</span><input class="in" id="pQty" type="number" min="1" value="1"></label>' +
       '<div id="pFlag"></div>',
       'Add it', function () {
-        var sel = $('pSel').value, qty = parseInt($('pQty').value, 10) || 1;
+        var sel = $('pSel').value, qty = parseFloat($('pQty').value) || 1;
         var name, cost, partNo = '';
         if (sel === '__other') {
           name = $('pName').value.trim();
@@ -319,9 +339,10 @@
           var s = WS.stockItem(sel);
           if (!s) { WS.toast('Pick a part.', 'bad'); return; }
           name = s.name; cost = s.cost; partNo = s.partNo;
-          s.qty = Math.max(0, s.qty - qty);
+          WS.stockOut(s, qty);
         }
-        j.parts.push({ name: name, partNo: partNo, qty: qty, cost: cost });
+        var np = { name: name, partNo: partNo, qty: qty, cost: cost }; if (sel !== '__other') { np.stockId = sel; if (+s.sell > 0) np.sell = +s.sell; }
+        j.parts.push(np);
         WS.audit(j, 'Office', 'Added ' + qty + ' x ' + name);
         WS.save();
         O.closeModal();
@@ -361,14 +382,14 @@
       '<select class="in" id="xPart"><option value="">None</option>' +
       WS.state.stock.map(function (s) { return '<option value="' + s.id + '">' + esc(s.name + ' · ' + WS.money(s.cost)) + '</option>'; }).join('') +
       '</select></label>' +
-      '<label class="f"><span class="lb">How many</span><input class="in" id="xQty" type="number" min="1" value="1"></label>' +
+      '<label class="f"><span class="lb">How many</span><input class="in" id="xQty" type="number" step="any" min="0" value="1"></label>' +
       '<div id="xTot" class="money"></div>',
       'Send it for authorisation', function () {
         var title = $('xTitle').value.trim();
         if (!title) { WS.toast('Say what you have found.', 'bad'); return; }
         var parts = [];
         var sp = WS.stockItem($('xPart').value);
-        if (sp) parts.push({ name: sp.name, qty: parseInt($('xQty').value, 10) || 1, cost: sp.cost });
+        if (sp) parts.push({ name: sp.name, qty: (parseFloat($('xQty').value) > 0 ? parseFloat($('xQty').value) : 1), cost: sp.cost });
         var a = {
           id: WS.uid('a'), jobId: j.id, operatorId: j.operatorId, vehicleId: j.vehicleId,
           raisedBy: who, raisedAt: WS.nowStamp(),
@@ -397,7 +418,7 @@
     function recalc() {
       var sp = WS.stockItem($('xPart').value);
       var hours = parseFloat($('xHours').value) || 0;
-      var qty = parseInt($('xQty').value, 10) || 1;
+      var qty = (parseFloat($('xQty').value) > 0 ? parseFloat($('xQty').value) : 1);
       var labour = hours * rc.rate;
       var parts = sp ? sp.cost * qty * (1 + rc.markup / 100) : 0;
       var net = labour + parts, vat = net * WS.state.settings.vat / 100;

@@ -758,6 +758,14 @@ body.pdragging,body.pdragging *{cursor:grabbing!important}
 const SB_URL = "https://iyxsehwyvriujaixnwow.supabase.co";
 const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml5eHNlaHd5dnJpdWphaXhud293Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMxMDMyMjUsImV4cCI6MjEwODY3OTIyNX0.ml5pPjC3HkCawtkDs0NdeK_Iubdj82j80hjFMFEBWNU";
 const sb = supabase.createClient(SB_URL, SB_KEY);
+/* Password reset link (9 Dec 2026): opening the emailed link signs this device in and asks for a new password. */
+sb.auth.onAuthStateChange(async (ev) => {
+  if (ev !== "PASSWORD_RECOVERY") return;
+  const pw = prompt("Set a new HQ password (at least 8 characters):");
+  if (!pw || pw.length < 8) { alert("Password not changed. Open the reset link again to try again."); return; }
+  const { error } = await sb.auth.updateUser({ password: pw });
+  alert(error ? "Could not save the new password: " + error.message : "New password saved. This phone is signed in, now set or enter your PIN.");
+});
 const CHANNELS = [["email","Email"],["linkedin","LinkedIn"],["calls","Calls"],["other","Other"]];
 const PROJECTS = ["ApexLine","Workshop","WasteLine","WasteHub wind-down","Personal admin"];
 const STATUSES = [["todo","To do"],["running","Running"],["waiting","Waiting"],["scheduled","Scheduled"],["done","Done"]];
@@ -1181,11 +1189,13 @@ document.addEventListener("visibilitychange", () => {
 
 /* boot: monogram + sweep, car draws while the HUD counts up. Tap skips. Reduced motion shows the finished frame. */
 const BOOT = { timer: 0, raf: 0, done: null, ended: false };
+const HUD_FIXED = { mrr: null, cash: null };   // live numbers again (Jack, 9 Dec). Put figures here to show them by hand.
 function hudTiles(s){
   const m = money(s), c = todayCounts(s);
   return [
-    { v: m.mrr, label: "MRR", sub: m.nextLive && !m.liveMrr ? "starts " + fmtDay(m.nextLive) : m.customers + (m.customers === 1 ? " customer" : " customers") },
-    { v: m.cashMonth, label: "Cash this month", sub: m.unpaid ? gbp(m.unpaid) + " not paid yet" : "collected" },
+    // TEMP (Jack, 9 Dec 2026): load-in screen, Today and Money tiles show these two figures by hand. Set both to null to go back to live numbers.
+    { v: HUD_FIXED.mrr != null ? HUD_FIXED.mrr : m.mrr, label: "MRR", sub: m.nextLive && !m.liveMrr ? "starts " + fmtDay(m.nextLive) : m.customers + (m.customers === 1 ? " customer" : " customers") },
+    { v: HUD_FIXED.cash != null ? HUD_FIXED.cash : m.cashMonth, label: "Cash this month", sub: HUD_FIXED.cash != null ? "collected" : (m.unpaid ? gbp(m.unpaid) + " not paid yet" : "collected") },
     { v: m.pipeline, label: "Pipeline", sub: "open, not yet won" },
     { v: c.open, label: "Today", sub: c.open + " tasks, " + c.calls + (c.calls === 1 ? " call" : " calls"), plain: true },
   ];
@@ -1226,7 +1236,7 @@ function unlockAndBoot(){
     if (el < countStart + countLen) BOOT.raf = requestAnimationFrame(tick);
   };
   BOOT.raf = requestAnimationFrame(tick);
-  BOOT.timer = setTimeout(finish, 3500);
+  BOOT.timer = setTimeout(finish, 8000);   // count-up ends at 3s, then the numbers sit on screen for 5s (Jack, 9 Dec). Tap skips.
 }
 $("#boot").addEventListener("click", () => BOOT.done && BOOT.done());
 document.addEventListener("keydown", () => { if (!$("#boot").classList.contains("hide") && BOOT.done) BOOT.done(); });
@@ -1577,8 +1587,8 @@ function renderToday(el){
   const dl = S.settings.deadline || "2026-12-31", daysLeft = Math.max(1, Math.ceil((new Date(dl + "T23:59:59") - new Date()) / 864e5));
   el.innerHTML = phead(longDate(), `Good ${greet().toLowerCase()}, Jack`, `<button id="hAdd">+ Task</button>`) +
   `<div class="kpis" id="tStats">
-    ${kpi(gbp(m.mrr), "MRR", m.nextLive && !m.liveMrr ? `${m.customers} customer, starts ${fmtDay(m.nextLive)}` : `${m.customers} ${m.customers === 1 ? "customer" : "customers"}`, { hi: true, k: "tmrr" })}
-    ${kpi(gbp(m.cashMonth), "Cash this month", cashSub(m), { warn: !!m.unpaid, k: "tcash" })}
+    ${kpi(gbp(HUD_FIXED.mrr != null ? HUD_FIXED.mrr : m.mrr), "MRR", m.nextLive && !m.liveMrr ? `${m.customers} customer, starts ${fmtDay(m.nextLive)}` : `${m.customers} ${m.customers === 1 ? "customer" : "customers"}`, { hi: true, k: "tmrr" })}
+    ${kpi(gbp(HUD_FIXED.cash != null ? HUD_FIXED.cash : m.cashMonth), "Cash this month", HUD_FIXED.cash != null ? "collected" : cashSub(m), { warn: HUD_FIXED.cash == null && !!m.unpaid, k: "tcash" })}
     ${kpi(gbp(m.pipeline), PIPE_LAB, pipeSub(m), { k: "tpipe" })}
     ${kpi(`${c.done}<span class="muted" style="font-size:18px">/${c.total}</span>`, "Tasks done today", `${c.open} left, ${c.calls} ${c.calls === 1 ? "call" : "calls"}`)}
   </div>
@@ -1878,9 +1888,9 @@ function renderMoney(el){
   const signed = S.deals.filter(x => SIGNED_STAGES.includes(x.stage));
   el.innerHTML = phead(new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric" }), "Money") +
   `<div class="kpis" id="mStats">
-    ${kpi(gbp(m.mrr), "MRR", m.nextLive && !m.liveMrr ? "the month opens here, starts " + fmtDay(m.nextLive) : "the month opens here", { hi: true, k: "mrr" })}
+    ${kpi(gbp(HUD_FIXED.mrr != null ? HUD_FIXED.mrr : m.mrr), "MRR", m.nextLive && !m.liveMrr ? "the month opens here, starts " + fmtDay(m.nextLive) : "the month opens here", { hi: true, k: "mrr" })}
     ${kpi(gbp(m.won), "Won this month", "contract value signed", { k: "won" })}
-    ${kpi(gbp(m.cashMonth), "Cash collected", "banked this month, counts to target", { hi: true, k: "cash" })}
+    ${kpi(gbp(HUD_FIXED.cash != null ? HUD_FIXED.cash : m.cashMonth), "Cash collected", "banked this month, counts to target", { hi: true, k: "cash" })}
     ${kpi(gbp(m.unpaid), "Invoiced, not paid", m.unpaidCount + (m.unpaidCount === 1 ? " invoice out" : " invoices out") + (m.scheduled ? ", " + gbp(m.scheduled) + " due on go-live" : ""), { warn: !!m.unpaid, k: "unpaid" })}
   </div>
   <div class="dash">

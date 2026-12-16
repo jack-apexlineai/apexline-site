@@ -17,14 +17,17 @@
     function money(n) { var v = Math.round(n); return (v < 0 ? '-£' : '£') + Math.abs(v).toLocaleString('en-GB'); }
     function $(s) { return document.querySelector(s); }
     function tx(v) { return String(v == null ? '' : v).trim(); }
-    var TIMES = ['Any time', '7 to 8:30', '8 to 12', '12 to 4'];
+    var TIMES = ['AM (8 to 12)', 'PM (12 to 4)'];   /* 16 Dec, rule 1: suppliers give AM or PM, never a 2 hour window */
+    function amPm(t) { return TIMES.indexOf(t) >= 0 ? t : /^(12|1|2|3|4)\b|PM|afternoon/i.test(String(t || '')) ? TIMES[1] : TIMES[0]; }
     /* what they want: the service first, then its own options */
     var MATS = ['Mixed general', 'Soil and stones', 'Concrete and rubble', 'Green waste', 'Wood', 'Plasterboard', 'Metal'], HEAVY = /soil|concrete|rubble/i;
     var GRABMATS = ['Soil and stones', 'Concrete and rubble', 'Mixed general', 'Green waste'];
     var SKIPS = [2, 4, 6, 8, 10, 12, 14, 16], ROROS = [20, 30, 35, 40];
     var KINDS = [['skip', 'Skip', 'skip'], ['grab', 'Grab lorry', 'backhoe'], ['agg', 'Aggregates', 'stack'], ['roro', 'RoRo', 'truck']];
     var UNITS = [['tonnes', 'Tonnes'], ['loose', 'Loads (20t)'], ['bags', 'Bulk bags']];
-    var PAYS = [['card', 'Card now'], ['link', 'Send invoice'], ['account', 'On account']];   /* three choices, short (run-through 7 Dec, item 5) */
+    var PAYS = [['card', 'Card now'], ['link', 'Invoice now'], ['account', 'Invoice after the job'], ['weekly', 'Weekly invoice']];
+    var WEEKLY = { c1: 1 };   /* customers invoiced once a week (Whitlow) */
+    var WHEN = { card: 'booking', link: 'booking', account: 'completion', weekly: 'weekly' };   /* 16 Dec, Jack: now, or on delivery / job done */   /* three choices, short (run-through 7 Dec, item 5) */
     function kindOf(it) { if (!it) return ''; if (it.svc === 'skip') return it.size >= 20 ? 'roro' : 'skip'; if (it.svc === 'grab') return 'grab'; if (it.svc === 'aggregates') return 'agg'; return it.svc; }
     /* the waste stream goes on the order and the transfer note; one not given yet is the service's usual */
     function withMat(it) {
@@ -52,6 +55,9 @@
     function fullPc(t) { var s = String(t || '').toUpperCase().replace(/\s+/g, ''); return /^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(s) ? s.slice(0, -3) + ' ' + s.slice(-3) : ''; }
     function phoneLike(t) { var s = String(t || '').trim(); return /^(\+44|0)[\d\s]{8,}$/.test(s) ? s : ''; }
     var Q = null;   /* the order on screen */
+    (function () { if (document.getElementById('qoCss16')) return; var st = document.createElement('style'); st.id = 'qoCss16';
+      st.textContent = '#layer .qo .qo-later{display:none!important}.qo-qa{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.qo-qa .btn{flex:0 0 auto}.qo-qa-t{font-size:12.5px;color:var(--mut,#6B6488);flex:1;min-width:180px}.qo-nwe{margin-top:10px}@media (max-width:720px){.qo-qa .btn{align-self:stretch;justify-content:center}}';
+      document.head.appendChild(st); })();
 
     /* ---------- the item, the price and the partner ---------- */
     function itemOf(d) {
@@ -90,10 +96,19 @@
       if (Q.item.matO && !tx(Q.item.mat)) return null;
       var pc = tx(pcOf()); if (pc.replace(/\s/g, '').length < 5) return { pc: pc, ranked: [], pick: null };
       var ranked = CS.lookup(pc, itemOf(Q.item)), pick = ranked.filter(function (r) { return r.sup.id === Q.sup; })[0] || ranked[0] || null;
-      var sell = Q.qsell != null ? Q.qsell : (pick ? pick.sell : 0), cost = Q.qcost != null ? Q.qcost : (pick ? pick.cost : 0);
+      var own = pick && Q.qsell == null ? ownRate() : null;
+      var sell = Q.qsell != null ? Q.qsell : own != null ? own : (pick ? pick.sell : 0), cost = Q.qcost != null ? Q.qcost : (pick ? pick.cost : 0);
       var ro = pick ? CS.roro(pick.sup, itemOf(Q.item)) : null;
       if (ro && Q.ro && Q.roKey === roKey(pick)) { ro = Object.assign({}, ro, Q.ro); ro.made = ro.sell - ro.cost; }
-      return { pc: pc, ranked: ranked, pick: pick, sell: sell, cost: cost, margin: pick ? sell - cost : 0, ro: ro };
+      return { pc: pc, ranked: ranked, pick: pick, sell: sell, cost: cost, margin: pick ? sell - cost : 0, ro: ro, own: own != null };
+    }
+    function sellWord(r) { return Q.qsell != null ? 'Customer price' : r.own ? 'Their rate' : 'Suggested price'; }
+    function ownRate() {
+      var c = known(); if (!c || !Q.item) return null;
+      var k = itemKey(withMat(JSON.parse(JSON.stringify(Q.item)))), n = Number(Q.item.qty) || 1, s = onSite() ? Q.site : -1;
+      var mine = CS.S.jobs.filter(function (j) { return j.cust === c.id && j.svc && j.sell > 0 && itemKey(withMat(jobItem(j))) === k; }).sort(function (a, b) { return (b.bookedAt || 0) - (a.bookedAt || 0) || b.day - a.day; });
+      var j = mine.filter(function (x) { return x.site === s; })[0] || mine[0]; if (!j) return null;
+      return Math.round(j.sell / (Number(j.qty) || 1) * n);
     }
     /* Ben, 8 Dec: "just one screen": the order to the partner and the invoice to the customer, with the margin, in one line */
     function po3(r) { return ic('file-text') + '<span>PO to partner <b>' + money(r.cost) + '</b>, invoice to customer <b>' + money(r.sell) + '</b>, gross profit <b>' + money(r.sell - r.cost) + '</b></span>'; }
@@ -116,7 +131,7 @@
     function nextDay() { return CS.wd(1); }
     function dayChips() { var out = [0, CS.wd(1), CS.wd(2), CS.wd(3)]; if (Q && Q.day != null && out.indexOf(Q.day) < 0) out.push(Q.day); return out.filter(function (d, i) { return out.indexOf(d) === i; }); }
     function dayLbl(d) { return d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : CS.fmtDay(d); }
-    function payOf(c) { return c && !/card/i.test(c.terms || '') ? 'account' : 'link'; }
+    function payOf(c) { if (c && c.invWhen) return { booking: 'link', completion: 'account', weekly: 'weekly' }[c.invWhen] || 'link'; if (c && WEEKLY[c.id]) return 'weekly'; return c && !/card/i.test(c.terms || '') ? 'account' : 'link'; }
     function me() { return CS.meId(); }
 
     /* ---------- search: a customer, contact, phone or one of their site postcodes ---------- */
@@ -177,7 +192,7 @@
     /* ---------- opening ---------- */
     function blank() {
       return { text: '', hits: [], hi: 0, drop: false, cust: '', site: 'other', pc: '', house: '', addr: '', town: '', item: null, sup: null,
-        name: '', phone: '', contact: 'same', cname: '', cphone: '', day: nextDay(), time: 'Any time', pay: 'link', repeat: false, mode: 'book', qsell: null, quote: null, kind: 'order', mine: false };
+        name: '', phone: '', contact: 'same', cname: '', cphone: '', day: nextDay(), time: 'AM (8 to 12)', pay: 'link', repeat: false, mode: 'book', qsell: null, quote: null, kind: 'order', mine: false };
     }
     function open(pre) {
       Q = blank();
@@ -211,7 +226,7 @@
       Q.text = v; Q.drop = !!tx(v);
       var fp = fullPc(v), c = known(), had = fullPc(pcOf());
       /* 16 Dec, Jack: a new site can't know the customer. Only a customer the user picked in this order stays on it */
-      if (fp && c && !Q.mine) { Q.cust = ''; Q.hist = null; Q.repeat = false; Q.item = null; Q.site = 'other'; Q.pay = 'link'; Q.time = 'Any time'; c = null; draw(); var i0 = $('#qoQ'); if (i0 && i0.value !== v) i0.value = v; }
+      if (fp && c && !Q.mine) { Q.cust = ''; Q.hist = null; Q.repeat = false; Q.item = null; Q.site = 'other'; Q.pay = 'link'; Q.time = 'AM (8 to 12)'; c = null; draw(); var i0 = $('#qoQ'); if (i0 && i0.value !== v) i0.value = v; }
       if (fp) {
         if (c) { var at = -1; c.sites.forEach(function (s, i) { if (fullPc(s.pc) === fp) at = i; }); if (at >= 0) { Q.site = at; Q.drop = false; } else { Q.site = 'other'; Q.pc = fp; } }
         else Q.pc = fp;
@@ -219,9 +234,9 @@
       } else if (!onSite()) Q.pc = '';
       Q.hits = matches(v);
       var exact = fp ? Q.hits.map(function (x) { return fullPc(x.c.sites[x.site].pc); }).indexOf(fp) : -1;
-      Q.hi = fp ? (exact >= 0 && Q.cust !== 'new' ? exact : Q.hits.length) : 0;   /* a caller already named as new keeps their job */
-      if (fp && exact > 0 && Q.cust !== 'new') { var e = Q.hits.splice(exact, 1)[0]; Q.hits.unshift(e); Q.hi = 0; }
-            paintDrop(); paintAddr(); paintQuote(); addrLook();
+      Q.hi = fp ? Q.hits.length : 0;   /* 16 Dec: a postcode is a new job unless the user taps a customer listed with it, never assumed */
+      if (fp && exact > 0) { var e = Q.hits.splice(exact, 1)[0]; Q.hits.unshift(e); }
+            paintDrop(); paintAddr(); paintQuote(); addrLook(); reveal();
     }
     function key(e) {
       if (!Q) return;
@@ -248,9 +263,7 @@
     function pickCust(id, site) {
       var c = CS.cust(id), H = history(id); Q.cust = id; Q.hits = []; Q.hi = 0; Q.hist = H; Q.sup = null; Q.drop = false; Q.qsell = null; Q.qcost = null; Q.mode = Q.kind === 'quote' ? 'quote' : 'book';
       Q.contact = 'same'; Q.cname = ''; Q.cphone = ''; Q.pay = payOf(c); Q.name = ''; Q.phone = '';
-      if (H.last) { Q.item = withMat(jobItem(H.last)); Q.site = H.last.site != null && c.sites[H.last.site] ? H.last.site : site; Q.time = H.last.eta || 'Any time'; Q.repeat = !c.stop; }
-      else if (H.usual.length) { Q.item = H.usual[0].it; Q.site = site; Q.repeat = false; }
-      else { Q.item = null; Q.site = site; Q.repeat = false; }
+      Q.item = null; Q.repeat = false; Q.site = site;   /* 16 Dec, Jack: what they want is picked with the service buttons every time */
       if (site && c.sites[site]) Q.site = site;
       if (!c.sites[Q.site]) Q.site = 0;
       Q.text = c.sites[Q.site] ? c.sites[Q.site].pc : ''; Q.pc = '';
@@ -273,7 +286,7 @@
     function persist() { try { if (Q) sessionStorage.setItem('eco-qo', JSON.stringify({ at: Date.now(), q: Q })); else sessionStorage.removeItem('eco-qo'); } catch (e) {} }
 
     /* ---------- drawing ---------- */
-    function step(n, title, body, cls, id) { return '<section class="qo-st' + (cls ? ' ' + cls : '') + '"' + (id ? ' id="' + id + '"' : '') + '><div class="qo-h"><i>' + n + '</i>' + title + '</div>' + body + '</section>'; }
+    function step(n, title, body, cls, id) { return '<section data-n="' + n + '" class="qo-st' + (cls ? ' ' + cls : '') + '"' + (id ? ' id="' + id + '"' : '') + '><div class="qo-h"><i>' + n + '</i>' + title + '</div>' + body + '</section>'; }
     function paintDrop() {
       var d = $('#qoD'); if (!d || !Q) return;
       var t = tx(Q.text), c = known();
@@ -295,19 +308,37 @@
     }
     function draw() {
       var b = $('#qoB'), f = $('#qoF'); if (!b || !Q) { persist(); return; }
+      Q.time = amPm(Q.time);
       setTimeout(persist, 0);
       paintDrop();
       var c = known(), H = Q.hist || { usual: [] }, last = H.last, top = '';
       if (Q.quote) {
         var qq = CS.quote(Q.quote);
         top = '<div class="note qo-fromq">' + ic('file-text') + '<span><b>From quote ' + h(Q.quote) + (Q.qsell != null ? ', ' + money(Q.qsell) + ' as quoted.' : '.') + '</b> Everything from the quote is filled in. Check the day and press Place order.' + (qq && Q.qsell == null ? ' The price has changed from the quote (' + money(qq.sell) + ') because the job changed.' : '') + '</span></div>';
-      } else if (c && last && !c.stop) {
+      } else if (false && c && last && !c.stop) {
         var ls = CS.jobSite(last), on = Q.repeat;
         top = '<button type="button" class="qo-rep' + (on ? ' on' : '') + '" data-act="qoRepeat">' + ic('refresh') + '<span><small>Repeat last order for ' + h(c.name) + '</small><b>' + h(itemTxt(withMat(jobItem(last)))) + '</b><em>' + h(ls.name) + ', ' + h(ls.pc) + ' · last one ' + (last.day > 0 ? 'booked for ' : '') + h(/^(Today|Tomorrow)$/.test(CS.fmtDay(last.day)) ? CS.fmtDay(last.day).toLowerCase() : CS.fmtDay(last.day)) + ' with ' + h((CS.sup(last.sup) || {}).name || '') + '</em></span>' + (on ? '<kbd>Enter places it</kbd>' : '') + '</button>';
       }
       b.innerHTML = top + '<div class="qo-grid"><div class="qo-l">' + step(2, 'Full address', '<div id="qoAd">' + addrHtml() + '</div>') + whatHtml() + '</div>' +
         '<div class="qo-r">' + step(4, Q.kind === 'quote' ? 'The price' : 'The quote', '<div id="qoQt">' + quoteHtml() + '</div>', 'qo-st4') + custHtml() + whenHtml() + (Q.kind === 'quote' ? '' : payHtml()) + '</div></div>';
       f.innerHTML = footHtml();
+      reveal();
+    }
+    /* 16 Dec, Jack: fewer things at once. A step shows once the one above it is done; nothing is rebuilt, so typing never loses its place */
+    function reached() {
+      if (!Q) return 7; if (Q.quote) return 7;
+      var s = onSite(), n = 1;
+      if (s || fullPc(pcOf())) n = 2; else return n;
+      if (s || tx(Q.addr) || Q.mode === 'quote') n = 3; else return n;
+      if (Q.item) n = 4; else return n;
+      var r = calc(); if ((r && r.pick) || Q.mode === 'quote') n = 5; else return n;
+      var c = known(); if (c || (tx(Q.name) && tx(Q.phone))) n = 7;
+      return n;
+    }
+    function reveal() {
+      var md = document.querySelector('#layer .modal.qo'); if (!md || !Q) return;
+      var n = reached(); md.querySelectorAll('section.qo-st[data-n]').forEach(function (x) { x.classList.toggle('qo-later', Number(x.dataset.n) > n); });
+      var r = md.querySelector('.qo-r'); if (r) r.classList.toggle('qo-later', n < 4);
     }
     function paintAddr() { var a = $('#qoAd'); if (!a || !Q) return; var keep = document.activeElement && a.contains(document.activeElement) ? document.activeElement.id : ''; if (keep) return; a.innerHTML = addrHtml(); }
     /* 2. the full address: a known customer's own sites, or the house, street and town (found from the postcode) */
@@ -330,7 +361,7 @@
       var it = Q.item, k = kindOf(it), list = KINDS.slice(), c = known(), H = Q.hist || { usual: [] };
       if (it && !KINDS.some(function (x) { return x[0] === k; })) { var sv = CS.svc(it.svc); list.push([k, sv.short, sv.icon]); }
       var chips = c ? H.usual.map(function (u) { return u.it; }).filter(function (x, i, a) { return a.map(itemKey).indexOf(itemKey(x)) === i; }) : [];
-      var usual = chips.length ? '<div class="qo-usual"><small>Their usual</small><div class="chips">' + chips.map(function (x) { return pk('qoItem', itemKey(x), !Q.repeat && Q.item && itemKey(Q.item) === itemKey(x), h(itemTxt(x)), ' data-it="' + h(JSON.stringify(x)) + '"'); }).join('') + '</div></div>' : '';
+      var usual = '' && chips.length ? '<div class="qo-usual"><small>Their usual</small><div class="chips">' + chips.map(function (x) { return pk('qoItem', itemKey(x), !Q.repeat && Q.item && itemKey(Q.item) === itemKey(x), h(itemTxt(x)), ' data-it="' + h(JSON.stringify(x)) + '"'); }).join('') + '</div></div>' : '';
       var tabs = '<div class="qo-svcs" role="group" aria-label="Service">' + list.map(function (x) {
         return '<button type="button" class="qo-svc' + (k === x[0] ? ' on' : '') + '" data-act="qoSvc" data-v="' + x[0] + '" aria-pressed="' + (k === x[0]) + '">' + ic(x[2]) + '<span>' + h(x[1]) + '</span></button>';
       }).join('') + '</div>';
@@ -375,14 +406,13 @@
       var roro = ro ? '<div class="qo-money qo-ro3"><div><small>Tonnes included</small><label class="qo-in"><input id="qoRoT" inputmode="numeric" value="' + ro.allow + '" aria-label="Tonnes included"></label></div><div><small>Per tonne over, + VAT</small><label class="qo-in">£<input id="qoRoS" inputmode="numeric" value="' + Math.round(ro.sell) + '" aria-label="Customer price per tonne over"></label></div><div><small>Partner per tonne, + VAT</small><label class="qo-in">£<input id="qoRoC" inputmode="numeric" value="' + Math.round(ro.cost) + '" aria-label="Partner price per tonne over"></label></div></div>' +
         '<div class="qo-roro"><p class="qo-gp">' + ic('trending-up') + '<span id="qoRoGp">' + roGp(r) + '</span></p></div>' : '';
       return '<div class="qo-sup"><small>Partner</small>' + r.ranked.slice(0, 3).map(function (x, i) {
-          return '<button type="button" class="qo-p' + (x.sup.id === r.pick.sup.id ? ' on' : '') + '" data-act="qoSup" data-v="' + x.sup.id + '"><b>' + h(x.sup.name) + (i === 0 ? ' <span class="tag ok">Best pick</span>' : '') + '</b><small>' + x.sup.onTime + '% on time · ' + (x.sup.rating ? x.sup.rating + ' stars · ' : '') + 'cost ' + money(x.cost) + '</small></button>';
+          return '<button type="button" class="qo-p' + (x.sup.id === r.pick.sup.id ? ' on' : '') + '" data-act="qoSup" data-v="' + x.sup.id + '"><b>' + h(x.sup.name) + (i === 0 ? ' <span class="tag ok">Best pick</span>' : '') + '</b><small>' + x.sup.onTime + '% on time · ' + (x.sup.rating ? x.sup.rating + ' stars · ' : '') + 'rate <span' + (x.sup.id === r.pick.sup.id ? ' class="qoPc"' : '') + '>' + money(x.sup.id === r.pick.sup.id ? r.cost : x.cost) + '</span></small></button>';
         }).join('') + '</div>' + (window.ECOOB && window.ECOOB.heldNote ? window.ECOOB.heldNote(r.ranked.held, true) : '') +
-        '<div class="qo-money"><div><small>' + (ro ? 'Flat rate' : 'Price') + (Q.quote ? ' as quoted' : '') + ', + VAT</small><label class="qo-in">£<input id="qoSell" inputmode="numeric" value="' + Math.round(r.sell) + '" aria-label="Customer price"></label></div><div><small>' + (ro ? 'Partner flat rate' : 'Partner') + ', + VAT</small><label class="qo-in">£<input id="qoCost" inputmode="numeric" value="' + Math.round(r.cost) + '" aria-label="Partner cost"></label></div><div class="m"><small>Margin</small><b id="qoMg">' + mgTxt(r) + '</b></div></div>' + (ro ? '' : '<p class="qo-po3" id="qoPo3">' + po3(r) + '</p>') + each + roro +
+        '<div class="qo-money"><div><small id="qoSellL">' + (ro ? 'Flat rate' : Q.quote ? 'Price as quoted' : sellWord(r)) + ', + VAT</small><label class="qo-in">£<input id="qoSell" inputmode="numeric" value="' + Math.round(r.sell) + '" aria-label="Customer price"></label></div><div><small>' + (ro ? 'Partner flat rate' : 'Partner rate') + ', + VAT</small><label class="qo-in">£<input id="qoCost" inputmode="numeric" value="' + Math.round(r.cost) + '" aria-label="Partner cost"></label></div><div class="m"><small>Margin</small><b id="qoMg">' + mgTxt(r) + '</b></div></div>' + (ro ? '' : '<p class="qo-po3" id="qoPo3">' + po3(r) + '</p>') + each + roro +
         (it.matO && it.svc === 'grab' ? '<p class="qo-each">' + h(it.mat) + ' is priced at the soil and stones rate. Check it with ' + h(r.pick.sup.name) + ' before it goes.</p>' : '') +
         (it.prod === 'other' ? '<p class="qo-each">' + h(it.pname) + ' is priced at the Type 1 rate. Check it with ' + h(r.pick.sup.name) + ' before it goes.</p>' : '') +
         (cr && cr.hold ? '<div class="note" style="background:var(--bad-l)">' + ic('alert') + '<span><b>' + h(c.name) + ' are on hold.</b> ' + h(cr.why) + ' You can still place it, it is your call.</span></div>' : '') +
-        (Q.quote || Q.kind === 'quote' ? '' : '<div class="qo-qa"><button type="button" class="btn" id="qoSaveQ" data-act="qoQuote">' + ic('file-text') + 'Save as a quote</button><button type="button" class="btn pri" id="qoBook" data-act="qoBook">Carry on to book' + ic('arrow-right') + '</button></div>' +
-          '<p class="qo-auto">' + ic('sparkles') + '<span>Save as a quote logs it in Quotes. Nothing is booked and nothing goes to a partner.</span></p>');
+        (Q.quote || Q.kind === 'quote' ? '' : '<div class="qo-qa"><button type="button" class="btn" id="qoSaveQ" data-act="qoQuote">' + ic('file-text') + 'Raise quote</button><span class="qo-qa-t">Not booking yet? Raise quote logs it in Quotes. Nothing is booked and nothing goes to a partner.</span></div>');
     }
     /* 5. the customer, and the best number for this job */
     function custHtml() {
@@ -391,7 +421,8 @@
       if (c) body = '<div class="qo-who"><div><b>' + h(c.name) + '</b><small>' + h(c.contact) + ' · ' + h(c.phone) + ' · ' + h(c.terms) + '</small></div><button type="button" class="lnk" data-act="qoNotThem">Not them</button></div>';
       else body = qn + (Q.kind !== 'quote' ? '<div class="qo-whoq"><b>Who\'s the customer?</b><span>Type their name to find them, or</span>' + pk('qoNewC', '1', Q.cust === 'new', ic('plus') + 'New customer') + '</div>' : '') +
         '<div class="qo-nw"><div class="qo-f' + (!tx(Q.name) && (Q.mode === 'quote' || calc() && calc().pick) ? ' need' : '') + '"><label for="qoName">' + (Q.kind !== 'quote' ? (Q.cust === 'new' ? 'New customer\'s name' : 'Customer name') : 'Customer name') + '</label><input id="qoName" value="' + h(Q.name) + '" placeholder="' + (Q.cust === 'new' ? 'Name or company' : 'Who is it for? Name or company') + '" autocomplete="off"><div id="qoND"></div></div>' +
-        '<div class="qo-f"><label for="qoPh">Their phone</label><input id="qoPh" value="' + h(Q.phone) + '" inputmode="tel" placeholder="07..." autocomplete="off"></div></div>';
+        '<div class="qo-f"><label for="qoPh">Their phone</label><input id="qoPh" value="' + h(Q.phone) + '" inputmode="tel" placeholder="07..." autocomplete="off"></div></div>' +
+        (Q.kind !== 'quote' ? '<div class="qo-nw qo-nwe"><div class="qo-f"><label for="qoEm">Their email</label><input id="qoEm" type="email" value="' + h(Q.email || '') + '" placeholder="For the confirmation and the invoice" autocomplete="off"></div></div>' : '');
       var who = c ? c.first : (tx(Q.name) || 'The customer');
       var sc = '<div class="qo-o qo-sc"><label>Best number for this job</label><div class="chips">' + pk('qoCon', 'same', Q.contact !== 'other', h(who) + (c ? ', ' + h(c.phone) : tx(Q.phone) ? ', ' + h(tx(Q.phone)) : '')) + pk('qoCon', 'other', Q.contact === 'other', 'Someone else on site') + '</div></div>' +
         (Q.contact === 'other' ? '<div class="qo-nw qo-nw2"><div class="qo-f"><label for="qoCn">Site contact</label><input id="qoCn" value="' + h(Q.cname) + '" placeholder="Their name" autocomplete="off"></div><div class="qo-f"><label for="qoCp">Their number</label><input id="qoCp" value="' + h(Q.cphone) + '" inputmode="tel" placeholder="07..." autocomplete="off"></div></div>' : '');
@@ -400,12 +431,12 @@
     }
     function whenHtml() {
       return step(6, Q.kind === 'quote' ? 'When they want it' : 'Day and time', '<div class="qo-when"><div class="chips">' + dayChips().map(function (d) { return pk('qoDay', d, Q.day === d, dayLbl(d)); }).join('') + '</div>' +
-        '<div class="chips">' + TIMES.concat(TIMES.indexOf(Q.time) < 0 ? [Q.time] : []).map(function (t) { return pk('qoTime', t, Q.time === t, h(t)); }).join('') + '</div></div>');
+        '<div class="chips">' + TIMES.map(function (t) { return pk('qoTime', t, Q.time === t, h(t)); }).join('') + '</div></div>');
     }
     function payHtml() {
       var c = known(), list = PAYS;
       if (!list.some(function (p) { return p[0] === Q.pay; })) Q.pay = list[0][0];
-      var say = Q.pay === 'account' ? 'On their account. The invoice goes to them after the job.' : Q.pay === 'link' ? 'The invoice goes to them by email now, with a pay by card link.' : 'Place order opens the card screen. The card is taken, then it books.';
+      var say = Q.pay === 'weekly' ? 'On their weekly invoice, with the rest of the week\'s jobs.' : Q.pay === 'account' ? 'On their account. The invoice is raised when the job is complete.' : Q.pay === 'link' ? 'The invoice goes to them by email now, with a pay by card link.' : 'Place order opens the card screen. The card is taken, then it books.';
       return step(7, 'Payment', '<div class="chips">' + list.map(function (p) { return pk('qoPay', p[0], Q.pay === p[0], p[1]); }).join('') + '</div><p class="qo-hint">' + say + '</p><div id="qoBk">' + booksHtml() + '</div>');
     }
     /* what Place order does, in one line */
@@ -416,13 +447,14 @@
       return '<p class="qo-auto qo-books">' + ic('sparkles') + '<span>Place order books ' + h(CS.itemText(itemOf(Q.item))) + ' with ' + h(r.pick.sup.name) + ' ' + by + (Q.pay === 'account' ? ' and emails ' + h(who) + ' the confirmation. The invoice follows after the job.' : Q.pay === 'link' ? ', raises the invoice and emails it to ' + h(who) + '.' : ' once the card is taken.') + '</span></p>';
     }
     /* what is still missing, in the order of the call. For a quote the address and phone can wait. */
-    var WORDS = { '#qoQ': 'the postcode of the job', '#qoHouse': 'the address', '#qoAddr': 'the street', '#qoB .qo-svc': 'what they want', '#qoAgg': 'the material', '#qoMatO': 'the material', '#qoName': 'their name', '#qoPh': 'their phone number', '#qoCn': 'the site contact', '#qoCp': 'the site contact\'s number' };
+    var WORDS = { '#qoQ': 'the postcode of the job', '#qoHouse': 'the address', '#qoAddr': 'the street', '#qoB .qo-svc': 'what they want', '#qoAgg': 'the material', '#qoMatO': 'the material', '#qoName': 'their name', '#qoPh': 'their phone number', '#qoEm': 'their email', '#qoHouseN': 'the house or unit number', '#qoCn': 'the site contact', '#qoCp': 'the site contact\'s number' };
     function nextNeed(mode) {
       if (!Q) return null;
       var c = known(), it = Q.item, r;
       if (tx(pcOf()).replace(/\s/g, '').length < 5 || !fullPc(pcOf())) return ['#qoQ'];
       /* a partner needs the street: a house number on its own is not an address */
       if (mode !== 'quote' && !onSite() && !tx(Q.addr) && !(tx(Q.house) && !/^\d+[a-z]?$/i.test(tx(Q.house)))) return [tx(Q.house) ? '#qoAddr' : '#qoHouse'];
+      if (mode !== 'quote' && !onSite() && !tx(Q.house)) return ['#qoHouse', 'the house or unit number'];
       if (!it) return ['#qoB .qo-svc'];
       if (it.prod === 'other' && !tx(it.pname)) return ['#qoAgg'];
       if (it.matO && !tx(it.mat)) return ['#qoMatO'];
@@ -431,6 +463,7 @@
       if (!c && !tx(Q.name)) return ['#qoName'];
       if (mode !== 'quote' && !c && !tx(Q.phone)) return ['#qoPh'];
       if (mode !== 'quote' && Q.contact === 'other') { if (!tx(Q.cname)) return ['#qoCn']; if (!tx(Q.cphone)) return ['#qoCp']; }
+      if (mode !== 'quote' && !c && !/@/.test(tx(Q.email || ''))) return ['#qoEm'];
       return null;
     }
     function footHtml() {
@@ -445,7 +478,7 @@
     /* price, partner and the buttons follow what is typed without redrawing the box being typed in */
     function paintQuote() {
       if (!Q) return;
-      var r = $('#qoQt'), f = $('#qoF'), k = $('#qoBk'); if (r) r.innerHTML = quoteHtml(); if (f) f.innerHTML = footHtml(); if (k) k.innerHTML = booksHtml();
+      var r = $('#qoQt'), f = $('#qoF'), k = $('#qoBk'); if (r) r.innerHTML = quoteHtml(); if (f) f.innerHTML = footHtml(); if (k) k.innerHTML = booksHtml(); reveal();
       var nm = $('#qoName'); if (nm && nm.parentNode) nm.parentNode.classList.toggle('need', !tx(Q.name) && (Q.mode === 'quote' || !!(calc() && calc().pick)));
       setTimeout(persist, 0);
     }
@@ -466,9 +499,10 @@
       B.addEventListener('input', function (e) {
         var el = e.target, id = el.id; if (!Q || id === 'qoQ') return; arm();
         if (id === 'qoName') { Q.name = el.value; paintND(); paintQuote(); }
-        else if (id === 'qoSell' || id === 'qoCost') { var pv = parseInt(String(el.value).replace(/[^\d]/g, ''), 10); if (pv >= 0) { if (id === 'qoSell') Q.qsell = pv; else Q.qcost = pv; var r2 = calc(), mg = $('#qoMg'), f2 = $('#qoF'), k2 = $('#qoBk'); if (mg && r2) mg.innerHTML = mgTxt(r2); var p3 = $('#qoPo3'); if (p3 && r2) p3.innerHTML = po3(r2); var g2 = $('#qoRoGp'); if (g2 && r2 && r2.ro) g2.innerHTML = roGp(r2); if (f2) f2.innerHTML = footHtml(); if (k2) k2.innerHTML = booksHtml(); setTimeout(persist, 0); } }
+        else if (id === 'qoSell' || id === 'qoCost') { var pv = parseInt(String(el.value).replace(/[^\d]/g, ''), 10); if (pv >= 0) { if (id === 'qoSell') { Q.qsell = pv; var sl = $('#qoSellL'); if (sl && !Q.quote && !(Q.item && Q.item.size >= 20)) sl.textContent = 'Customer price, + VAT'; } else Q.qcost = pv; var r2 = calc(), mg = $('#qoMg'), f2 = $('#qoF'), k2 = $('#qoBk'); if (mg && r2) mg.innerHTML = mgTxt(r2); var p3 = $('#qoPo3'); if (p3 && r2) p3.innerHTML = po3(r2); var pc2 = $('#layer .qo-p.on .qoPc'); if (pc2 && r2) pc2.textContent = money(r2.cost); var g2 = $('#qoRoGp'); if (g2 && r2 && r2.ro) g2.innerHTML = roGp(r2); if (f2) f2.innerHTML = footHtml(); if (k2) k2.innerHTML = booksHtml(); setTimeout(persist, 0); } }
         else if (id === 'qoRoT' || id === 'qoRoS' || id === 'qoRoC') { var rv = parseInt(String(el.value).replace(/[^\d]/g, ''), 10); var r3 = calc(); if (rv >= 0 && r3 && r3.ro) { if (Q.roKey !== roKey(r3.pick)) Q.ro = {}; Q.ro = Q.ro || {}; Q.roKey = roKey(r3.pick); Q.ro[{ qoRoT: 'allow', qoRoS: 'sell', qoRoC: 'cost' }[id]] = rv; r3 = calc(); var g3 = $('#qoRoGp'); if (g3) g3.innerHTML = roGp(r3); var f3 = $('#qoF'); if (f3) f3.innerHTML = footHtml(); setTimeout(persist, 0); } }
         else if (id === 'qoPh') { Q.phone = el.value; paintQuote(); }
+        else if (id === 'qoEm') { Q.email = el.value; paintQuote(); }
         else if (id === 'qoCn') { Q.cname = el.value; paintQuote(); }
         else if (id === 'qoCp') { Q.cphone = el.value; paintQuote(); }
         else if (id === 'qoHouse') { Q.house = el.value; paintQuote(); }
@@ -506,7 +540,7 @@
       if (Q.mode === 'quote') saveQuote(); else place();
     }
     function go(sel, quiet) {
-      var x = $(sel); if (!x) return;
+      reveal(); var x = $(sel); if (!x) return;
       x.focus({ preventScroll: true }); try { x.scrollIntoView({ block: 'nearest' }); } catch (e) {}
       var md = document.querySelector('#layer .modal.qo'); if (md && md.scrollTop) md.scrollTop = 0;
       if (quiet) return;
@@ -542,22 +576,31 @@
       Q.mode = 'book';
       var n = nextNeed('book'); if (n) { if (n[0]) go(n[0]); paintQuote(); return; }
       var r = calc(), c = known(), it = Q.item, s = onSite();
-      var pre = { svc: it.svc, size: it.size || 8, qty: it.qty || '', day: Q.day, time: Q.time, sup: r.pick.sup.id, pay: Q.pay };
+      var pre = { svc: it.svc, size: it.size || 8, qty: it.qty || '', day: Q.day, time: Q.time, sup: r.pick.sup.id, pay: Q.pay === 'weekly' ? 'account' : Q.pay }, payW = Q.pay;
       ['prod', 'aform', 'mix', 'ctype', 'pump', 'mat', 'matO', 'half', 'pname'].forEach(function (k) { if (it[k] != null && it[k] !== false) pre[k] = it[k]; });
       if (it.weeks) pre.qty = it.weeks; if (it.panels) pre.qty = it.panels; if (it.hours) pre.qty = it.hours; if (it.m3) pre.qty = it.m3;
-      if (Q.qsell != null) pre.sell = Q.qsell;
+      if (Q.qsell != null) pre.sell = Q.qsell; else if (r.own) pre.sell = r.sell;   /* their own rate goes on the order */
       if (Q.qcost != null) pre.cost = Q.qcost;
       if (Q.quote) pre.quote = Q.quote;
       var other = Q.contact === 'other', cn = other ? tx(Q.cname) : (c ? c.contact : tx(Q.name)), cp = other ? tx(Q.cphone) : (c ? c.phone : tx(Q.phone));
       if (!s) { pre.site = 'other'; pre.pc = fullPc(pcOf()); pre.house = tx(Q.house); pre.addr = tx(Q.addr); pre.town = tx(Q.town); }
       if (c) { pre.cust = c.id; if (s) pre.site = Q.site; }
-      else { pre.cust = 'new'; pre.newName = tx(Q.name); pre.custContact = tx(Q.name); pre.custPhone = tx(Q.phone); }
+      else { pre.cust = 'new'; pre.newName = tx(Q.name); pre.custContact = tx(Q.name); pre.custPhone = tx(Q.phone); pre.email = tx(Q.email); }
       pre.cname = cn; pre.cphone = cp;
       PRERO = Q.ro && r.ro ? { allow: r.ro.allow, sell: r.ro.sell, cost: r.ro.cost } : null; window.ECOQRO = PRERO;
       Q = null; persist();
       window.ECOSW.hold = true;
       try { V2.x.order(pre); } finally { window.ECOSW.hold = false; setTimeout(function () { window.ECOQRO = null; }, 0); }
-      A.ordPlace();
+      /* note 15: the PO is emailed to the supplier, the confirmation to the customer's stored email */
+      var n0 = CS.S.jobs.length; window.ECOQPO = true;
+      try { A.ordPlace(); } finally { window.ECOQPO = false; }
+      var nj = CS.S.jobs.length > n0 ? CS.S.jobs[CS.S.jobs.length - 1] : null;
+      if (nj) {
+        nj.invWhen = WHEN[payW] || 'booking'; var nc = CS.cust(nj.cust); if (nc && !nc.invWhen) nc.invWhen = nj.invWhen;
+        if (payW === 'weekly') { nj.weekly = true; CS.jobLog(nj, 'On the weekly invoice'); }
+        CS.commit();
+        if (payW === 'weekly') document.querySelectorAll('#layer .donecard .st span').forEach(function (x) { if (/invoice goes to them after the job/i.test(x.textContent)) x.textContent = 'On ' + ((nc && nc.first) || 'their') + '\'s weekly invoice, with the rest of the week\'s jobs'; });
+      }
     }
     /* a won quote: the order that came from it marks it won, and a new caller's lead moves on */
     var op = A.ordPlace;
@@ -693,7 +736,7 @@
       if (v === 'other') { Q.site = 'other'; Q.pc = ''; Q.house = ''; Q.addr = ''; Q.town = ''; Q.text = ''; var i = $('#qoQ'); if (i) i.value = ''; draw(); go('#qoQ', true); return; }
       Q.site = Number(v); Q.text = c && c.sites[Q.site] ? c.sites[Q.site].pc : ''; var x = $('#qoQ'); if (x) x.value = Q.text; draw(); refocus();
     };
-    A.qoRepeat = function () { if (!Q || !Q.hist || !Q.hist.last) return; var l = Q.hist.last, c = known(); Q.item = withMat(jobItem(l)); Q.repeat = true; Q.time = l.eta || Q.time; if (c && c.sites[l.site]) { Q.site = l.site; Q.text = c.sites[l.site].pc; var i = $('#qoQ'); if (i) i.value = Q.text; } Q.sup = null; Q.qsell = null; Q.qcost = null; draw(); refocus(); };
+    A.qoRepeat = function () { if (!Q || !Q.hist || !Q.hist.last || true) return; var l = Q.hist.last, c = known(); Q.item = withMat(jobItem(l)); Q.repeat = true; Q.time = l.eta || Q.time; if (c && c.sites[l.site]) { Q.site = l.site; Q.text = c.sites[l.site].pc; var i = $('#qoQ'); if (i) i.value = Q.text; } Q.sup = null; Q.qsell = null; Q.qcost = null; draw(); refocus(); };
     A.qoItem = function (el) { try { Q.item = withMat(JSON.parse(el.dataset.it)); } catch (e) { return; } Q.repeat = false; Q.sup = null; Q.qsell = null; Q.qcost = null; draw(); refocus(); };
     /* the service first; switching keeps the waste type where it still fits */
     function edit(fn) { if (!Q) return; arm(); Q.drop = false; fn(Q.item); Q.repeat = false; Q.sup = null; Q.qsell = null; Q.qcost = null; draw(); refocus(); }
@@ -708,7 +751,7 @@
     if (!window.__qoPin) { window.__qoPin = 1; document.addEventListener('scroll', function (e) { var t = e.target; if (t && t.classList && t.classList.contains('modal') && t.classList.contains('qo') && t.scrollTop) t.scrollTop = 0; }, true); }
     A.qoDay = function (el) { if (!Q) return; steady(function () { Q.day = Number(el.dataset.v); draw(); refocus(); }); };
     A.qoTime = function (el) { if (!Q) return; steady(function () { Q.time = el.dataset.v; draw(); refocus(); }); };
-    A.qoSup = function (el) { if (!Q) return; steady(function () { Q.sup = el.dataset.v; paintQuote(); refocus(); }); };
+    A.qoSup = function (el) { if (!Q) return; steady(function () { Q.sup = el.dataset.v; Q.qcost = null; var q = $('#qoQt'); if (q) q.innerHTML = quoteHtml(); paintQuote(); refocus(); }); };
     A.qoCon = function (el) { if (!Q) return; arm(); steady(function () { Q.contact = el.dataset.v; draw(); if (Q.contact !== 'other') refocus(); }); if (Q.contact === 'other') go('#qoCn', true); };
     A.qoPay = function (el) { if (!Q) return; steady(function () { Q.pay = el.dataset.v; draw(); refocus(); }); };
     A.qoPlace = function () { place(); };
@@ -765,7 +808,7 @@
       function typeOne() {
         var inp = $('#qoQ'); if (!inp) return;
         if (i < txt.length) { inp.value += txt.charAt(i++); inp.dispatchEvent(new Event('input', { bubbles: true })); setTimeout(typeOne, 180); return; }
-        setTimeout(function () { inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); setTimeout(function () { var x = $('#qoQ'); if (x) x.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }, 900); }, 350);
+        setTimeout(function () { inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); setTimeout(function () { var sk = document.querySelector('#layer [data-act="qoSvc"][data-v="skip"]'); if (sk) sk.click(); setTimeout(function () { var x = $('#qoQ'); if (x) x.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }, 500); }, 900);   /* 16 Dec: the service is picked every time */ }, 350);
       }
       setTimeout(typeOne, 400);
     };

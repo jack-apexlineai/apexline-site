@@ -51,7 +51,7 @@
       '<b>' + esc(v ? v.reg : j.no) + '</b><span>' + (lock ? '<i class="vlk" aria-hidden="true"></i>' : '') + st + ' · ' + esc(j.type) + (j.dropOff ? ' ' + esc(j.dropOff) : '') + '</span></button>';
   }
   function bookedOn(iso) {
-    /* every job booked for a vehicle on that day: from the office, the portal, Truckfile or a drag on this calendar */
+    /* every job booked for a vehicle on that day: from the office, the portal, an import or a drag on this calendar */
     return WS.state.jobs.filter(function (j) { return j.date === iso && j.vehicleId && jobOk(j); });
   }
 
@@ -121,11 +121,11 @@
     var v = WS.vehicle(j.vehicleId), lock = WS.jobLock ? WS.jobLock(j) : '', time = startOf(j);
     var st = j.status === 'done' ? 'Done' : j.status === 'qc' ? 'Finished, QC' : j.status === 'in_progress' ? 'In progress' : j.date < WS.day(0) ? 'Booked, not done' : 'Booked';
     var f = j.fitterId && WS.fitter ? WS.fitter(j.fitterId) : null;
-    /* colour like the Truckfile week: green done, amber in progress, red booked or waiting */
+    /* colour like a workshop week planner: green done, amber in progress, red booked or waiting */
     var sc = j.status === 'done' || j.status === 'qc' ? ' st-done' : j.status === 'in_progress' ? ' st-prog' : ' st-wait';
     return '<button type="button" class="vchip bk vwk' + sc + (lock ? ' vlock' : '') + '" data-vdrag="job" data-vjob="' + j.id + '" data-vdate="' + j.date + '" title="' + esc(WS.bookingLine(j) + (lock ? ' · locked: ' + lock : '')) + '">' +
       '<span class="wk1"><b>' + (v && v.reg && WS.fleetLead ? WS.fleetLead(v) : '') + esc(vehId(v) || j.no) + (v && v.reg && WS.fleetTag ? WS.fleetTag(v) : '') + '</b>' + (time ? '<em>' + esc(time) + '</em>' : '') + '</span>' +
-      '<span class="wk2">' + esc(typeOf(j, v)) + '</span>' +
+      '<span class="wk2">' + esc(typeOf(j, v)) + (SHOWH && j.estHours ? ' · <b class="wkh">' + esc(WS.hrs(j.estHours)) + '</b>' : '') + '</span>' +
       '<span class="wk3">' + esc(j.no) + (j.orderNo ? ' · Order ' + esc(j.orderNo) : '') + '</span>' +
       '<span class="wk4">' + esc(cust(j.operatorId || (v && v.operatorId))) + '</span>' +
       '<span class="wk5">' + (lock ? '<i class="vlk" aria-hidden="true"></i>' : '') + esc(st + (f ? ' · ' + f.name.split(' ')[0] : '')) + '</span></button>';
@@ -138,6 +138,12 @@
       '<span class="wk4">' + esc(x.op ? WS.shortName(x.op.name) : '') + '</span>' +
       '<span class="wk5">' + (bj ? 'Booked ' + esc(bj.no) + ', ' + esc(WS.dayLabel(bj.date)) : 'Not booked') + '</span></button>';
   }
+  /* the Day planner's Week (planweek.js): this week grid for any week, every customer, with the hours booked on each job */
+  var SHOWH = false;
+  O.vcalWeekHtml = function (w0) {
+    var wk = O.vcal.week, c = O.vcal.cust; O.vcal.week = w0; O.vcal.cust = ''; SHOWH = true;
+    try { return weekHtml(); } finally { O.vcal.week = wk; O.vcal.cust = c; SHOWH = false; }
+  };
   function weekHtml() {
     var T = WS.day(0), w0 = O.vcal.week || WS.weekStartOf(T), w1 = WS.isoAdd(w0, 6);
     var items = WS.dueBetween(w0, w1).filter(calOk), byDay = {};
@@ -145,12 +151,15 @@
     var h = '<div class="vcal-week">';
     for (var d = w0; d <= w1; d = WS.isoAdd(d, 1)) {
       var list = byDay[d] || [], bk = bookedOn(d), cap = WS.dayCapacity(d);
+      /* the Day planner's Week (review 9 Dec): a job carried over from before this week, still being worked on, shows on today */
+      var carry = SHOWH && d === T && WS.carriedNow ? WS.state.jobs.filter(function (j) { return j.vehicleId && j.date < w0 && jobOk(j) && WS.carriedNow(j); }) : [];
       h += '<div class="vw-col' + (d === T ? ' today' : '') + (cap.closed ? ' wkend' : '') + '" data-vday="' + d + '"><div class="vw-h"><button type="button" class="vc-dn wk" data-vplan="' + d + '" title="Open in the day planner">' + esc(WS.dayLabel(d)) + '</button>' +
         '<span>' + (cap.closed ? 'Closed' : WS.dur(cap.free) + ' free') + '</span>' +
         // who is off that day (holiday, sick)
         (cap.closed || !WS.offHours ? '' : (function () { var off = (WS.state.settings.fitters || []).filter(function (f) { return WS.offHours(f.id, d) > 0; });
           return off.length ? '<span class="muted sm" style="display:block;color:var(--warn)" data-voff="' + d + '">' + esc(off.map(function (f) { return f.name.split(' ')[0]; }).join(', ')) + ' off</span>' : ''; })()) + '</div>' +
-        (list.length || bk.length ? bk.slice().sort(function (p, q) { return (startOf(p) || '99').localeCompare(startOf(q) || '99'); }).map(weekJob).join('') +
+        carry.map(function (j) { var h = weekJob(j).replace('class="vchip bk vwk', 'data-vcarry="1" class="vchip bk vwk'), at = h.lastIndexOf('</button>'); return h.slice(0, at) + '<span class="sm" style="display:block;font-weight:800">Carried over from ' + esc(WS.dayLabel(j.date)) + '</span></button>'; }).join('') +
+        (list.length || bk.length || carry.length ? bk.slice().sort(function (p, q) { return (startOf(p) || '99').localeCompare(startOf(q) || '99'); }).map(weekJob).join('') +
           list.map(weekDue).join('') : '<div class="vw-none">' + (cust0() ? 'Nothing for ' + esc(cust(cust0())) : 'Nothing due') + '</div>') + '</div>';
     }
     return h + '</div>';
@@ -338,6 +347,7 @@
     $('vaCall').onclick = function () { WS.toast('Calling ' + op.contact + ' on ' + op.phone + '.', 'ok'); };
     return m;
   };
+  O.vcalWireChips = function (root) { wireChips(root); };
   function wireChips(root) {
     (root || document).querySelectorAll('[data-vveh]').forEach(function (b) {
       b.onclick = function (e) { e.stopPropagation(); if (O.vdragJust && O.vdragJust()) return; O.closeModal(); O.vcalAct(b.dataset.vveh, b.dataset.vkey === 'nextPmi' ? b.dataset.vdate : ''); };

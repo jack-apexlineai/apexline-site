@@ -1,13 +1,18 @@
 /* Business: how the business is doing. For the owner and people with See money (fitters never see it).
-   Four views:
+   The views:
      Profit and loss  revenue from our invoices (labour, parts, price list items), less the cost of the parts sold,
-                      less fitter pay (the Fitter pay maths), = gross profit; less the monthly overheads typed in here,
-                      = estimated net profit. Against the same point in the period before.
+                      less fitter pay (the Fitter pay maths), = gross profit; less the overheads (the rows on the Overheads
+                      tab, overheads.js), = estimated net profit. Against the same point in the period before.
+     Per technician   each technician's hours paid, hours sold on invoices, efficiency, sold after discounts and (owner only) pay
+                      and the difference. Labour on each invoice is shared by the hours clocked on the job, to the penny,
+                      so the totals tie back to Profit and loss for the same dates.
      Customers        who spends most in the period, jobs, average job, margin, last job, what they owe, the change.
+     Overheads        one row per outgoing going down (6 Dec, George): day, amount, VAT-able, category (overheads.js).
      Cashflow         money in (invoices by the date paid) and out (fitter pay, bills paid, overheads) a week for 12 weeks,
                       what is owed by how late, and the next 4 weeks from due dates.
      Forecast         the next 4, 8 and 12 weeks: booked jobs, work due on the Compliance planner not booked yet, and the
-                      last 8 weeks carried on, each shown apart with how sure it is.
+                      last 8 weeks carried on, each shown apart with how sure it is; and what goes out in those weeks (the
+                      overheads, bills, VAT and pay, from the Cash flow forecast when it is there).
    Every figure says where it comes from. Where the data behind one is missing it says what it needs, never a guess.
    Loaded after money.js, before office3.js (which boots the app). */
 (function () {
@@ -89,13 +94,13 @@
     discount: 'Customer discounts on those invoices.',
     partsCost: 'The cost price of each part on those invoices (on Xero invoices, worked back from your parts markup: an estimate).',
     labourCost: 'Fitter pay for the period, worked out exactly as Money, Fitter and staff pay does.',
-    overheads: 'Your monthly overheads typed in below, spread over the days in the period.',
+    overheads: 'Your overheads (Business, Overheads): each row\'s monthly worth, before VAT when it is VAT-able, spread over the days in the period; a one-off in the period it goes. Parts, VAT, drawings and asset buys are not overheads.',
     gross: 'Revenue less the cost of parts and fitter pay.',
-    net: 'Gross profit less overheads. An estimate: overheads are your typed monthly figures.',
+    net: 'Gross profit less overheads. An estimate: overheads are the rows typed in on Overheads.',
     paidIn: 'Invoices marked paid, and payments on Xero invoices, on the date paid, with VAT (the money that reached the bank).',
     payOut: 'Fitter pay for the week worked, from Fitter pay.',
-    billsOut: 'Bills in marked paid, on the date paid, with VAT.',
-    ohOut: 'Your monthly overheads, a week\'s worth (12 months over 52 weeks).',
+    billsOut: 'Bills in marked paid (or paid in Xero), on the date paid, with VAT.',
+    ohOut: 'Overheads: each payment on its day, with VAT (parts, and pay for anyone on Fitter pay, are left to bills and pay; one that is a bill in Bills in is left to the bill).',
     owed: 'Unpaid invoices raised here, plus what is unpaid in Xero (when Xero is connected).',
     booked: 'Jobs booked in for the weeks ahead, not done yet: estimated hours (or the standard time) at that customer\'s labour rate, price list items on the job, plus the typical parts for that kind of job.',
     due: 'Inspections and tests due on the Compliance planner with no job booked: the standard time at that customer\'s labour rate, plus typical parts. Off the road vehicles, items marked not doing and anything over 2 months overdue are left out.',
@@ -115,17 +120,10 @@
     var miss = p.rows.filter(function (r) { return r.missing && r.hours > 0; }).map(function (r) { return r.fitter.name; });
     return { total: r2(p.totals.total), hours: p.totals.hours, needs: miss.length ? 'a pay rate for ' + miss.join(', ') + ' (their hours are not costed)' : '', partial: !!miss.length };
   }
-  var OH = [['rent', 'Rent and rates'], ['utilities', 'Gas, electric and water'], ['vans', 'Vans and fuel'], ['insurance', 'Insurance'], ['other', 'Everything else']];
-  function overheadsMonthly() {
-    var o = (WS.state.settings || {}).overheads || {}, t = 0, any = false;
-    OH.forEach(function (k) { var v = parseFloat(o[k[0]]); if (v >= 0 && o[k[0]] !== '' && o[k[0]] != null) { t += v; any = true; } });
-    return any ? r2(t) : null;
-  }
-  function overheadsFor(from, to) {
-    var m = overheadsMonthly(); if (m == null) return { total: null, needs: 'your monthly overheads (type them in below)' };
-    var days = Math.max(0, WS.daysBetween(from, to) + 1);
-    return { total: r2(m * 12 / 365 * days), needs: '' };
-  }
+  /* the overheads are the rows on the Overheads tab (overheads.js, 6 Dec): one row per outgoing */
+  function overheadsMonthly() { return WS.ohMonthly ? WS.ohMonthly() : null; }
+  function overheadsFor(from, to) { return WS.ohFor ? WS.ohFor(from, to) : { total: null, needs: 'your overheads' }; }
+  function ohCash(from, to) { return WS.ohCash ? WS.ohCash(from, to).total : null; }
 
   WS.bizPL = function (from, to) {
     var list = invIn(from, to), o = { from: from, to: to, n: list.length, xeroN: 0, labour: 0, parts: 0, services: {}, servicesTotal: 0, discount: 0, revenue: 0, partsCost: 0, partsEst: 0, partsNoCost: 0, hours: 0 };
@@ -181,17 +179,102 @@
     return { rows: list, labourSplit: lc.total != null, labourNeeds: lc.needs };
   };
 
+  /* ---------------- per technician (George, 4 Dec call: "the hours actually worked and billable and their efficiency
+     rates and what they actually earned us"), laid out like profit per lorry. The same invoices as Profit and loss:
+       hours paid      their paid hours for the dates, from the clock, exactly as Fitter pay counts them
+       hours sold      the labour on the invoices raised in the dates, in hours: the labour hours charged, plus price list
+                       work at that invoice's labour rate
+       labour sold     the labour lines on those invoices; price list work: the inspections, brake tests and so on
+       pay             what Fitter pay works out for the dates (the owner only: pay is the owner's alone)
+       discounts       each invoice's contract discount, the part of it on labour and price list work (the rest is on parts)
+       sold            labour and price list work, less those discounts: what the invoices really charged for the work
+       difference      sold, less pay
+     A clinic invoice goes to the technicians on its lines (their amounts, and their hours for hours sold).
+     An invoice goes to whoever clocked time on its job, split by the time each clocked (shared jobs); a job with no time
+     clocked goes to the technician it was given to; anything else (no job, or from Xero) is "Not linked to a technician".
+     Split to the penny, so every column adds up to Profit and loss for the same dates: labour, price list work, and the
+     discounts (on the work here, plus the part on parts). Before VAT. */
+  function splitPence(amount, parts) {   // parts: [[key, weight]] weights adding to 1; the pennies go out by the biggest remainder
+    var p = Math.round((+amount || 0) * 100), raw = parts.map(function (x) { return p * x[1]; }), fl = raw.map(Math.floor), left = p - fl.reduce(function (a, b) { return a + b; }, 0);
+    var order = raw.map(function (v, i) { return [v - fl[i], i]; }).sort(function (a, b) { return b[0] - a[0] || a[1] - b[1]; });
+    for (var k = 0; k < left; k++) fl[order[k % order.length][1]]++;
+    var out = {}; parts.forEach(function (x, i) { out[x[0]] = (out[x[0]] || 0) + fl[i] / 100; }); return out;
+  }
+  function clockSpan(c) { var a = new Date(c.start).getTime(), b = c.end ? new Date(c.end).getTime() : Date.now(); return b > a ? (b - a) / 3600000 : 0; }
+  WS.bizTech = function (from, to) {
+    var F = (WS.state.settings || {}).fitters || [], rows = {}, order = [], canCost = owner(), S0 = WS.state.settings || {};
+    function row(id, name) {
+      if (!rows[id]) { rows[id] = { id: id, name: name, paidH: 0, soldH: 0, labour: 0, services: 0, disc: 0, invs: {}, cost: null, payMissing: false, owner: false }; order.push(id); }
+      return rows[id];
+    }
+    F.forEach(function (f) { row(f.id, f.name || 'Technician'); });
+    var list = invIn(from, to), n = 0, discParts = 0;
+    list.forEach(function (i) {
+      n++;
+      var lab = +i.labour || 0, fx = 0;
+      (i.priceLines || []).forEach(function (l) { fx += (+l.price || 0) * (+l.qty || 0); });
+      var fixed = +i.fixedNet || fx;   // the same as Profit and loss
+      var rate = +i.rate || (i.operatorId && WS.rateFor ? +WS.rateFor(i.operatorId).rate : 0) || +S0.labourRate || 0;
+      var soldH = (+i.hours > 0 ? +i.hours : rate > 0 ? lab / rate : 0) + (rate > 0 ? fixed / rate : 0);
+      var dsc = +i.discount || 0, base = lab + fixed + (+i.partsNet || 0), dWork = dsc > 0 && base > 0 ? r2(dsc * (lab + fixed) / base) : 0;   // the discount is on the whole invoice: the work's share
+      discParts += dsc - dWork;
+      var j = i.jobId && WS.job(i.jobId), parts = [], hParts = null;
+      if (j && j.clinic) {
+        /* a clinic invoice (6 Dec): each line is a technician's day, so the money goes by each one's lines and the hours by
+           their hours; a line added by hand has no technician */
+        var la = {}, ha = {}, lt = 0, ht = 0;
+        ((j.billing || {}).labour || []).forEach(function (l) { var k = l.fitterId || '', a = r2((+l.hours || 0) * (+l.rate || 0)); la[k] = (la[k] || 0) + a; lt += a; ha[k] = (ha[k] || 0) + (+l.hours || 0); ht += +l.hours || 0; });
+        if (lt > 0) parts = Object.keys(la).sort().map(function (k) { return [k, la[k] / lt]; });
+        if (ht > 0) hParts = Object.keys(la).sort().map(function (k) { return [k, (ha[k] || 0) / ht]; });
+      } else if (j) {
+        var by = {}, tot = 0;
+        (j.clockOns || []).forEach(function (c) { var h = clockSpan(c); if (h > 0 && c.fitterId) { by[c.fitterId] = (by[c.fitterId] || 0) + h; tot += h; } });
+        if (tot > 0) parts = Object.keys(by).sort().map(function (k) { return [k, by[k] / tot]; });
+        else if (j.fitterId) parts = [[j.fitterId, 1]];
+      }
+      if (!parts.length) parts = [['', 1]];
+      parts.forEach(function (x) { if (!rows[x[0]]) row(x[0], x[0] ? 'No longer on the team' : 'Not linked to a technician'); rows[x[0]].invs[i.id] = 1; });
+      var L = splitPence(lab, parts), X = splitPence(fixed, parts), H = splitPence(soldH, hParts || parts), D = splitPence(dWork, parts);
+      Object.keys(L).forEach(function (k) { var r = rows[k]; r.labour += L[k]; r.services += X[k]; r.soldH += H[k]; r.disc += D[k]; });
+    });
+    /* pay and paid hours, from Fitter pay for the days so far */
+    var T = WS.day(0), t2 = to > T ? T : to, payNeeds = '';
+    if (from <= t2 && WS.fitterPay) {
+      var fp = WS.fitterPay(from, t2);
+      fp.rows.forEach(function (x) {
+        var r = row(x.fitter.id, x.fitter.name || 'Technician');
+        r.paidH = +x.hours || 0;
+        if (canCost) { r.cost = r2(x.total); r.payMissing = !!x.missing && !(x.pay && x.pay.owner); r.owner = !!(x.pay && x.pay.owner); }
+      });
+      var lc = labourCost(from, to); if (canCost && lc.needs) payNeeds = lc.needs;
+    } else if (canCost) { order.forEach(function (k) { rows[k].cost = 0; }); }
+    var out = order.map(function (k) {
+      var r = rows[k];
+      r.labour = r2(r.labour); r.services = r2(r.services); r.disc = r2(r.disc); r.sold = r2(r.labour + r.services - r.disc); r.soldH = r2(r.soldH); r.paidH = r2(r.paidH);
+      r.n = Object.keys(r.invs).length; r.eff = r.paidH > 0 ? Math.round(r.soldH / r.paidH * 100) : null;
+      r.diff = canCost && r.cost != null && !r.payMissing ? r2(r.sold - r.cost) : null;
+      return r;
+    }).filter(function (r) { return r.paidH || r.sold || r.n || (canCost && r.cost); })
+      .sort(function (a, b) { return (a.id === '') - (b.id === '') || b.sold - a.sold || b.paidH - a.paidH; });
+    var t = out.reduce(function (s, r) { s.paidH += r.paidH; s.soldH += r.soldH; s.labour += r.labour; s.services += r.services; s.disc += r.disc; if (r.cost != null) s.cost += r.cost; return s; }, { paidH: 0, soldH: 0, labour: 0, services: 0, disc: 0, cost: 0 });
+    ['paidH', 'soldH', 'labour', 'services', 'disc', 'cost'].forEach(function (k) { t[k] = r2(t[k]); });
+    t.discParts = r2(discParts); t.sold = r2(t.labour + t.services - t.disc); t.eff = t.paidH > 0 ? Math.round(t.soldH / t.paidH * 100) : null;
+    t.cost = canCost ? t.cost : null; t.diff = canCost ? r2(t.sold - t.cost) : null; t.n = n;
+    return { from: from, to: to, rows: out, total: t, canCost: canCost, payNeeds: payNeeds };
+  };
+
   /* cashflow: 12 weeks back, what is owed, 4 weeks ahead */
   function monday(d) { var x = WS.parse(d), dow = (x.getDay() + 6) % 7; return add(d, -dow); }
   WS.bizCash = function () {
-    var T = WS.day(0), wk0 = monday(T), weeks = [], ohM = overheadsMonthly(), ohW = ohM == null ? null : r2(ohM * 12 / 52), own = owner();
-    var pays = [], bills = (WS.state.bills || []).filter(function (b) { return b && b.paid; });
+    var T = WS.day(0), wk0 = monday(T), weeks = [], own = owner();
+    var allB = WS.billsAll ? WS.billsAll() : (WS.state.bills || []);   // with the bills read from Xero, each bill once (xero-bills.js)
+    var pays = [], bills = allB.filter(function (b) { return b && b.paid; });
     invs().forEach(function (i) { (i.fromXero ? i.payments : payOf(i)).forEach(function (q) { if (q.date && q.amount) pays.push(q); }); });
     for (var k = 11; k >= 0; k--) {
       var f = add(wk0, -7 * k), t = add(f, 6), tt = t > T ? T : t;
       var inn = r2(pays.filter(function (q) { return q.date >= f && q.date <= t; }).reduce(function (s, q) { return s + q.amount; }, 0));
       var bo = r2(bills.filter(function (b) { var d = String(b.paid).slice(0, 10); return d >= f && d <= t; }).reduce(function (s, b) { return s + (+b.total || 0); }, 0));
-      var pay = own && WS.fitterPay ? r2(WS.fitterPay(f, tt).totals.total) : null;
+      var pay = own && WS.fitterPay ? r2(WS.fitterPay(f, tt).totals.total) : null, ohW = ohCash(f, tt);
       var out = r2(bo + (pay || 0) + (ohW || 0));
       weeks.push({ from: f, to: t, inn: inn, pay: pay, bills: bo, oh: ohW, out: out, net: r2(inn - out) });
     }
@@ -205,24 +288,24 @@
     var avgPay = null;
     if (own) { var pw = weeks.slice(-5, -1).map(function (w) { return w.pay || 0; }); avgPay = pw.length ? r2(pw.reduce(function (s, x) { return s + x; }, 0) / pw.length) : 0; }
     var ahead = [];
-    var unpaidBills = (WS.state.bills || []).filter(function (b) { return b && !b.paid; });
+    var unpaidBills = (WS.ohBills ? WS.ohBills() : allB).filter(function (b) { return b && !b.paid; });   // the same bill from Purchasing, a Xero file and Xero counts once
     for (var a = 0; a < 4; a++) {
       var af = add(wk0, 7 * a), at = add(af, 6);
       var expIn = r2(owedList.filter(function (x) { return x.due >= af && x.due <= at && x.due >= T; }).reduce(function (s, x) { return s + x.total; }, 0));
-      var expBills = r2(unpaidBills.filter(function (b) { return b.due >= af && b.due <= at; }).reduce(function (s, b) { return s + (+b.total || 0); }, 0));
-      var expOut = r2(expBills + (ohW || 0) + (avgPay || 0));
-      ahead.push({ from: af, to: at, inn: expIn, bills: expBills, oh: ohW, pay: avgPay, out: expOut, net: r2(expIn - expOut) });
+      var expBills = r2(unpaidBills.filter(function (b) { return b.due >= af && b.due <= at; }).reduce(function (s, b) { return s + (WS.billOwed ? WS.billOwed(b) : (+b.total || 0)); }, 0));
+      var ohA = ohCash(af, at), expOut = r2(expBills + (ohA || 0) + (avgPay || 0));
+      ahead.push({ from: af, to: at, inn: expIn, bills: expBills, oh: ohA, pay: avgPay, out: expOut, net: r2(expIn - expOut) });
     }
     var overdueNow = r2(owedList.filter(function (x) { return x.due && x.due < T; }).reduce(function (s, x) { return s + x.total; }, 0));
     var needs = [];
     if (!pays.length) needs.push('invoices marked paid: none yet, so money in shows nothing' + ((WS.state.xero_sales || []).length ? '' : ' (payments from Xero come in once reading sales from Xero is switched on)'));
     if (!own) needs.push('the owner signed in: fitter pay is the owner\'s alone, so money out leaves it out');
-    if (ohW == null) needs.push('your monthly overheads (type them in on Profit and loss)');
+    if (overheadsMonthly() == null) needs.push('your overheads (type them in on Overheads)');
     return { weeks: weeks, ageing: ageing, owedTotal: r2(owedList.reduce(function (s, x) { return s + x.total; }, 0)), overdueNow: overdueNow, ahead: ahead, avgPay: avgPay, needs: needs };
   };
 
   /* forecast: booked, due not booked, run-rate */
-  var DUE_TYPE = { nextPmi: 'PMI', annualTest: 'MOT inspection', tacho: 'Tacho calibration', loler: 'LOLER' };
+  var DUE_TYPE = { nextPmi: 'PMI', annualTest: 'MOT', tacho: 'Tacho calibration', loler: 'LOLER' };
   WS.bizTypicalParts = function () {
     var T = WS.day(0), since = add(T, -183), by = {};
     invs().forEach(function (i) {
@@ -275,7 +358,7 @@
   };
 
   /* ---------------- the screen ---------------- */
-  var TABS = [['ov', 'Overview'], ['pl', 'Profit and loss'], ['cust', 'Customers'], ['cash', 'Cashflow'], ['fc', 'Forecast']];
+  var TABS = [['ov', 'Overview'], ['pl', 'Profit and loss'], ['oh', 'Overheads'], ['tech', 'Per technician'], ['cust', 'Customers'], ['cash', 'Cashflow'], ['fc', 'Forecast']];
   function needsBox(list) {
     if (!list || !list.length) return '';
     return '<div class="bz-needs"><b>Needs:</b><ul>' + list.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul></div>';
@@ -314,13 +397,13 @@
     rows.push(['Gross profit', a.gross, b.gross, SRC.gross, 'tot']);
     rows.push(['Less overheads', a.overheads == null ? null : -a.overheads, b.overheads == null ? null : -b.overheads, SRC.overheads, '', a.overheadNeeds]);
     rows.push(['Estimated net profit', a.net, b.net, SRC.net, 'tot']);
-    var o = (WS.state.settings || {}).overheads || {}, m = overheadsMonthly();
+    var m = overheadsMonthly();
     return periodBar(r, p) + needsBox(a.needs) +
       '<div class="grid g4 bz-grid">' +
       box('Revenue', money(a.revenue), SRC.revenue, '', a.n + ' invoice' + (a.n === 1 ? '' : 's') + ' · ' + chg(change(a.revenue, b.revenue)) + ' on before', a.n ? '' : 'invoices') +
       box('Gross profit', money(a.gross), SRC.gross, a.gross < 0 ? 'bad' : 'ok', (a.margin == null ? '' : a.margin + '% margin · ') + chg(change(a.gross, b.gross)) + ' on before', a.gross == null ? (a.n ? a.labourNeeds : 'invoices') : '') +
-      box('Overheads', money(a.overheads), SRC.overheads, '', m == null ? '' : WS.money(m) + ' a month', a.overheads == null ? 'your monthly overheads' : '') +
-      box('Estimated net profit', money(a.net), SRC.net, a.net < 0 ? 'bad' : 'ok', chg(change(a.net, b.net)) + ' on before', a.net == null ? (a.gross == null ? 'gross profit first' : 'your monthly overheads') : '') +
+      box('Overheads', money(a.overheads), SRC.overheads, '', m == null ? '' : WS.money(m) + ' a month', a.overheads == null ? 'your overheads' : '') +
+      box('Estimated net profit', money(a.net), SRC.net, a.net < 0 ? 'bad' : 'ok', chg(change(a.net, b.net)) + ' on before', a.net == null ? (a.gross == null ? 'gross profit first' : 'your overheads') : '') +
       '</div>' +
       '<div class="card"><div class="ch"><h2>Where the money came from and went</h2></div><div class="tablewrap"><table class="tbl fitsm bz-tbl" id="bzPl"><thead><tr><th></th><th class="num">This period</th><th class="num hide-sm">Before</th><th class="num">Change</th></tr></thead><tbody>' +
       rows.map(function (x) {
@@ -328,10 +411,39 @@
           '<td class="num">' + money(x[1]) + '</td><td class="num hide-sm">' + money(x[2]) + '</td><td class="num">' + chg(change(x[1] == null ? null : Math.abs(x[1]), x[2] == null ? null : Math.abs(x[2])), !/^Less/.test(x[0])) + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<div class="hint" style="margin-top:8px">Figures are before VAT. Margin is gross profit out of revenue. Change is against ' + (p.cut ? 'the same point in the period before.' : 'the period before.') + '</div></div>' +
-      '<div class="card" id="bzOhCard"><div class="ch"><h2>Overheads, a month</h2></div>' +
-      '<div class="hint" style="margin-bottom:10px">Type in what the business pays out each month, before VAT. They are spread over the days in each period for the estimated net profit, and a week\'s worth goes into the cashflow. Only you and people with See money see these.</div>' +
-      '<div class="row bz-oh">' + OH.map(function (k) { return '<label class="f"><span class="lb">' + esc(k[1]) + ' £</span><input class="in" type="number" inputmode="decimal" min="0" step="0.01" data-oh="' + k[0] + '" value="' + esc(o[k[0]] != null ? o[k[0]] : '') + '" placeholder="0"></label>'; }).join('') + '</div>' +
-      '<div class="inline" style="gap:10px;flex-wrap:wrap"><button class="btn" id="bzOhSave">Save overheads</button><span class="muted sm">' + (m == null ? 'Nothing typed in yet.' : 'Total ' + WS.money(m) + ' a month' + (o.at ? ', saved ' + esc(WS.dateUK(String(o.at).slice(0, 10))) + (o.by ? ' by ' + esc(o.by) : '') : '')) + '</span></div></div>';
+      '<div class="card tight"><div class="inline" style="gap:10px;flex-wrap:wrap;justify-content:space-between"><span>' + (m == null ? 'No overheads yet: put them in on the Overheads tab, one row per outgoing.' :
+        '<b>Overheads:</b> ' + WS.money(m) + ' a month before VAT, from ' + WS.ohRows().length + ' row' + (WS.ohRows().length === 1 ? '' : 's') + '.' +
+        (a.overheads != null && (WS.ohFor(e.from, e.to).list || []).length ? ' <span class="muted sm">' + esc(WS.ohFor(e.from, e.to).list.slice().sort(function (x, y) { return y.amount - x.amount; }).slice(0, 4).map(function (x) { return x.name + ' ' + WS.money(x.amount); }).join(', ')) + (WS.ohFor(e.from, e.to).list.length > 4 ? ' and more' : '') + ' in this period.</span>' : '')) +
+        '</span><button type="button" class="btn alt sm" data-bzt="oh">Change overheads</button></div></div>';
+  }
+
+  function hrs(n) { return n == null ? '-' : (Math.round(n * 100) / 100).toFixed(2); }
+  function techView() {
+    var r = curRange(), e = soFar(r), d = WS.bizTech(e.from, e.to), a = WS.bizPL(e.from, e.to), t = d.total, c = d.canCost;
+    var needs = [];
+    if (!d.total.n) needs.push('invoices: none raised in these dates, so nothing is sold yet');
+    if (c && d.payNeeds) needs.push(d.payNeeds);
+    var same = Math.abs(t.labour - a.labour) < 0.005 && Math.abs(t.services - a.servicesTotal) < 0.005 && Math.abs(t.disc + t.discParts - a.discount) < 0.005 && (!c || a.labourCost == null || Math.abs(t.cost - a.labourCost) < 0.005);
+    var cell = function (v) { return '<td class="num">' + v + '</td>'; };
+    var line = function (x, tot) {
+      return '<tr class="' + (tot ? 'bz-tot' : '') + '"' + (tot ? ' id="btTot"' : ' data-bttech="' + esc(x.id || 'none') + '"') + '><td>' + (tot ? '<b>All technicians</b>' : esc(x.name)) + (!tot && x.n ? '<div class="bz-src">' + x.n + ' invoice' + (x.n === 1 ? '' : 's') + '</div>' : '') + '</td>' +
+        cell(hrs(x.paidH)) + cell(hrs(x.soldH)) + cell(x.eff == null ? '-' : x.eff + '%') + cell(WS.money(x.labour)) + cell(WS.money(x.services)) + cell(x.disc ? '-' + WS.money(x.disc) : '-') + cell('<b>' + WS.money(x.sold) + '</b>') +
+        (c ? cell(x.payMissing ? 'No pay rate' : x.owner ? 'Owner' : money(x.cost)) + cell(x.diff == null ? '-' : '<span class="' + (x.diff < 0 ? 'bz-chg bad' : 'bz-chg ok') + '">' + WS.money(x.diff) + '</span>') : '') + '</tr>';
+    };
+    return periodBar(r) + needsBox(needs) +
+      '<div class="grid g4 bz-grid">' +
+      box('Hours paid', hrs(t.paidH), 'Paid hours for these dates, from the clock, exactly as Fitter pay counts them.', '', '') +
+      box('Hours sold', hrs(t.soldH), 'Labour on the invoices, in hours, plus price list work at that invoice\'s labour rate.', '', t.eff == null ? '' : t.eff + '% of hours paid') +
+      box('Sold', WS.money(t.sold), 'Labour and price list work on the invoices raised in these dates, less their contract discounts, before VAT.', '', WS.money(t.labour) + ' labour, ' + WS.money(t.services) + ' price list' + (t.disc ? ', less ' + WS.money(t.disc) + ' discounts' : '')) +
+      (c ? box('Sold less pay', money(t.diff), 'Sold after discounts, less what Fitter pay works out for these dates. Parts and overheads are not in it.', t.diff < 0 ? 'bad' : 'ok', 'pay ' + money(t.cost)) : '') + '</div>' +
+      '<div class="card"><div class="ch"><h2>Each technician</h2></div><div class="tablewrap"><table class="tbl fitsm bz-tbl" id="bzTech"><thead><tr><th>Technician</th><th class="num">Hours paid</th><th class="num">Hours sold</th><th class="num">Efficiency</th>' +
+      '<th class="num">Labour sold</th><th class="num">Price list work</th><th class="num">Discounts</th><th class="num">Sold</th>' + (c ? '<th class="num">Pay</th><th class="num">Difference</th>' : '') + '</tr></thead><tbody>' +
+      (d.rows.length ? d.rows.map(function (x) { return line(x, false); }).join('') : '<tr><td colspan="' + (c ? 10 : 8) + '">' + empty('Nothing worked or sold in these dates.') + '</td></tr>') + line(t, true) + '</tbody></table></div>' +
+      '<div class="hint" id="btTie" data-same="' + (same ? 1 : 0) + '" style="margin-top:8px">' +
+      (same ? 'Adds up to Profit and loss for the same dates: labour ' + WS.money(a.labour) + ', price list work ' + WS.money(a.servicesTotal) + ' on ' + a.n + ' invoice' + (a.n === 1 ? '' : 's') + (a.discount ? ', discounts ' + WS.money(a.discount) + ' (' + WS.money(t.disc) + ' on the work here, ' + WS.money(t.discParts) + ' on parts)' : '') + (c && a.labourCost != null ? ', fitter pay ' + WS.money(a.labourCost) : '') + '. '
+        : '<b>Does not match Profit and loss</b> (labour ' + WS.money(a.labour) + ', price list work ' + WS.money(a.servicesTotal) + '). Report a problem so it is looked at. ') +
+      'An invoice goes to whoever clocked time on its job, split by their time; a job with no time clocked to the technician it was given to. Efficiency is hours sold out of hours paid.' +
+      (c ? '' : ' Pay is the owner\'s alone, so it is not shown.') + '</div></div>';
   }
 
   function custView() {
@@ -376,8 +488,9 @@
       '</tbody></table></div><div class="bz-src" style="margin-top:8px">' + esc(SRC.owed) + ' Late is counted from the due date.</div></div>' +
       '<div class="card"><div class="ch"><h2>The next 4 weeks</h2></div><div class="tablewrap"><table class="tbl" id="bzAhead"><thead><tr><th>Week starting</th><th class="num">Due in</th><th class="num">Going out</th><th class="num">Net</th></tr></thead><tbody>' +
       c.ahead.map(function (a) { return '<tr><td>' + esc(WS.dateShort(a.from)) + '</td><td class="num">' + WS.money(a.inn) + '</td><td class="num" title="' + esc('Bills due ' + WS.money(a.bills) + ', overheads ' + money(a.oh) + ', pay ' + money(a.pay)) + '">' + WS.money(a.out) + '</td><td class="num b ' + (a.net < 0 ? 'bz-neg' : '') + '">' + WS.money(a.net) + '</td></tr>'; }).join('') +
-      '</tbody></table></div><div class="bz-src" style="margin-top:8px">Due in: unpaid invoices by their due date (overdue ones are not counted again here: ' + WS.money(c.overdueNow) + ' is overdue now). Going out: bills due, a week of overheads and ' +
-      (c.avgPay == null ? 'no pay (owner only)' : 'the average weekly fitter pay of the last 4 weeks (' + WS.money(c.avgPay) + ')') + '.</div></div></div>';
+      '</tbody></table></div><div class="bz-src" style="margin-top:8px">Due in: unpaid invoices by their due date (overdue ones are not counted again here: ' + WS.money(c.overdueNow) + ' is overdue now). Going out: bills due, the overheads that come out that week and ' +
+      (c.avgPay == null ? 'no pay (owner only)' : 'the average weekly fitter pay of the last 4 weeks (' + WS.money(c.avgPay) + ')') + '.' +
+      (WS.ohLooseText && WS.ohLooseText() ? ' <span id="bzLoose">' + esc(WS.ohLooseText()) + '</span>' : '') + '</div></div></div>';
   }
 
   function fcView() {
@@ -403,6 +516,25 @@
       '<div class="card"><div class="ch"><h2>Done, not invoiced yet</h2></div>' +
       '<div class="bz-big">' + WS.money(f.doneNot.v) + '</div><div class="muted sm">' + f.doneNot.n + ' job' + (f.doneNot.n === 1 ? '' : 's') + (f.doneNot.est ? ', ' + f.doneNot.est + ' priced from the estimate (no time clocked)' : '') + '</div>' +
       '<div class="bz-src" style="margin-top:8px">' + esc(SRC.doneNotInv) + ' Not in the forecast above: it is money already earned.</div></div></div>';
+  }
+
+  /* what goes out in the weeks ahead: the Cash flow forecast's model (overheads, bills, VAT, pay) over 4, 8 and 12 weeks */
+  WS.bizOutAhead = function () {
+    if (!WS.cfModel) return null;
+    var m = WS.cfModel('weeks', WS.day(0), null, 12), W3 = [4, 8, 12];
+    function sum(vals, n) { return r2(vals.slice(0, n).reduce(function (s, v) { return s + (v || 0); }, 0)); }
+    return { groups: m.out.map(function (g) { return { name: g.name, w: W3.map(function (n) { return sum(g.vals, n); }) }; }),
+      out: W3.map(function (n) { return sum(m.totOut, n); }), inn: W3.map(function (n) { return sum(m.totIn, n); }), net: W3.map(function (n) { return sum(m.net, n); }), notes: m.notes };
+  };
+  function outView() {
+    var a = WS.bizOutAhead(); if (!a) return '';
+    return '<div class="card"><div class="ch"><h2>Money going out in the weeks ahead</h2><button class="btn alt sm" data-go="cashflow">Open the Cash flow</button></div><div class="tablewrap"><table class="tbl fitsm bz-tbl" id="bzOut"><thead><tr><th></th><th class="num">Next 4 weeks</th><th class="num">Next 8 weeks</th><th class="num">Next 12 weeks</th></tr></thead><tbody>' +
+      a.groups.map(function (g) { return '<tr><td>' + esc(g.name) + '</td>' + g.w.map(function (v) { return '<td class="num">' + WS.money(v) + '</td>'; }).join('') + '</tr>'; }).join('') +
+      '<tr class="bz-tot"><td>Going out</td>' + a.out.map(function (v) { return '<td class="num">' + WS.money(v) + '</td>'; }).join('') + '</tr>' +
+      '<tr><td>Coming in<div class="bz-src">Invoices not paid yet by their due date, and money in typed on the Cash flow.</div></td>' + a.inn.map(function (v) { return '<td class="num">' + WS.money(v) + '</td>'; }).join('') + '</tr>' +
+      '<tr class="bz-tot"><td>Net</td>' + a.net.map(function (v) { return '<td class="num' + (v < 0 ? ' bz-neg' : '') + '">' + WS.money(v) + '</td>'; }).join('') + '</tr>' +
+      '</tbody></table></div><div class="bz-src" style="margin-top:8px">With VAT, as it leaves the bank: your overheads on the day each one comes out, bills due, the VAT expected for the quarter (less the VAT on VAT-able overheads and bills) and pay from Fitter pay. The same figures as the Cash flow screen.' +
+      (a.notes.length ? ' ' + esc(a.notes.join(' ')) : '') + '</div></div>';
   }
 
   /* ---------------- months: trends, customers coming back, recurring revenue ---------------- */
@@ -669,7 +801,7 @@
   S.business = function () {
     if (!WS.canBusiness()) return head('Business', '') + '<div class="card">' + empty('Business is for the owner and people with See money ticked.') + '</div>';
     var t = TABS.some(function (x) { return x[0] === B.tab; }) ? B.tab : 'ov';
-    var inner = t === 'ov' ? ovView() : t === 'cust' ? custView() + custExtras() : t === 'cash' ? cashView() : t === 'fc' ? recurringCard() + fcView() : plView();
+    var inner = t === 'ov' ? ovView() : t === 'tech' ? techView() : t === 'cust' ? custView() + custExtras() : t === 'cash' ? cashView() : t === 'fc' ? recurringCard() + fcView() + outView() : t === 'oh' ? (WS.ohView ? WS.ohView() : '') : plView();
     return head('Business', 'Profit, customers, cashflow and what is coming. Every figure says where it comes from.', '<button class="btn alt sm" id="bzCsv">Download</button>') +
       '<div class="bz-tabs" role="tablist">' + TABS.map(function (x) { return '<button type="button" role="tab" aria-selected="' + (x[0] === t) + '" class="btn ' + (x[0] === t ? '' : 'alt ') + 'sm" data-bzt="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="bz-body" data-bztab="' + t + '">' + inner + '</div>';
@@ -693,6 +825,17 @@
         ['Estimated net profit', a.net == null ? '' : a.net, b.net == null ? '' : b.net, SRC.net]);
       rows = rows.concat(L);
       if (a.needs.length) rows.push([], ['Needs'].concat(a.needs));
+    } else if (t === 'oh') {
+      rows.push(['Overheads'], [], ['What it is', 'How often', 'Day or date', 'Amount', 'VAT-able', 'Category', 'Until', 'In profit and loss']);
+      WS.ohRows().forEach(function (x) { rows.push([x.name, (WS.OH_FREQ.filter(function (f) { return f[0] === x.freq; })[0] || ['', x.freq])[1], x.freq === 'monthly' ? (x.day === 'last' ? 'Last day' : x.day) : x.freq === 'asandwhen' ? 'No set date' : x.date || '', r2(x.amount), x.vat ? 'Yes' : 'No', x.cat, x.end || '', WS.ohInPL(x) ? 'Yes' : 'No, ' + WS.ohWhyNotPL(x)]); });
+      rows.push([], ['A month in profit and loss (before VAT)', overheadsMonthly() == null ? '' : overheadsMonthly()]);
+    } else if (t === 'tech') {
+      var e2 = soFar(r), tq = WS.bizTech(e2.from, e2.to), cc = tq.canCost;
+      rows.push(['Per technician', e2.from, e2.to], [], ['Technician', 'Invoices', 'Hours paid', 'Hours sold', 'Efficiency %', 'Labour sold', 'Price list work', 'Discounts', 'Sold'].concat(cc ? ['Pay', 'Difference'] : []));
+      tq.rows.concat([Object.assign({ name: 'All technicians' }, tq.total)]).forEach(function (x) {
+        rows.push([x.name, x.n, x.paidH, x.soldH, x.eff == null ? '' : x.eff, x.labour, x.services, x.disc ? -x.disc : 0, x.sold].concat(cc ? [x.payMissing ? 'No pay rate' : x.cost == null ? '' : x.cost, x.diff == null ? '' : x.diff] : []));
+      });
+      rows.push([], ['Before VAT. Sold is after the contract discounts on the work. The same invoices as Profit and loss for these dates.' + (cc ? '' : ' Pay is the owner\'s alone, so it is not in this download.')]);
     } else if (t === 'cust') {
       var d = WS.bizCustomers(soFar(r).from, soFar(r).to, p.from, p.to);
       rows.push(['Customers by revenue', r.from, r.to], [], ['Customer', 'Revenue', 'Before', 'Change %', 'Jobs', 'Average job', 'Margin %', 'Margin is', 'Last job', 'Owed']);
@@ -721,7 +864,12 @@
 
   W.business = function () {
     if (!WS.canBusiness()) return;
-    document.querySelectorAll('[data-bzt]').forEach(function (b) { b.onclick = function () { B.tab = b.dataset.bzt; O.render(); }; });
+    document.querySelectorAll('[data-bzt]').forEach(function (b) {
+      b.onclick = function () {
+        if (B.tab === 'oh' && b.dataset.bzt !== 'oh' && O.ohEdit && O.ohEdit.source !== 'sheet' && O.ohEdit.source !== 'suggest') O.ohEdit = null;   // rows changed and not saved are not kept when you go to another tab (a loaded sheet is)
+        B.tab = b.dataset.bzt; O.render(); window.scrollTo(0, 0);
+      };
+    });
     document.querySelectorAll('[data-bzp]').forEach(function (b) {
       b.onclick = function () { if (b.dataset.bzp === 'custom' && !B.from) { var r0 = curRange(); B.from = r0.from; B.to = r0.to; } B.per = b.dataset.bzp; O.render(); };
     });
@@ -732,22 +880,10 @@
       tr.onclick = open; tr.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
     });
     document.querySelectorAll('.bz-body [data-go]').forEach(function (b) { b.onclick = function () { O.go(b.dataset.go); }; });
-    if ($('bzOhSave')) $('bzOhSave').onclick = function () {
-      var o = {}, bad = '';
-      document.querySelectorAll('[data-oh]').forEach(function (i) {
-        var raw = String(i.value).trim(); if (raw === '') { o[i.dataset.oh] = ''; return; }
-        var n = Number(raw); if (isNaN(n) || n < 0 || n > 10000000) { bad = 'Overheads are amounts of £0 or more.'; return; }
-        o[i.dataset.oh] = r2(n);
-      });
-      if (bad) { WS.toast(bad, 'bad'); return; }
-      var u = me() || {};
-      o.at = WS.nowStamp(); o.by = ((u.first || '') + ' ' + (u.last || '')).trim();
-      WS.state.settings.overheads = o; WS.save();
-      WS.toast('Overheads saved.', 'ok'); O.render();
-    };
+    if (B.tab === 'oh' && WS.ohWire) WS.ohWire();
     $('bzCsv').onclick = function () {
-      var r = curRange(), nm = { ov: 'business-overview', pl: 'profit-and-loss', cust: 'customer-spend', cash: 'cashflow', fc: 'revenue-forecast' }[B.tab] || 'business';
-      WS.download(nm + '-' + (B.tab === 'pl' || B.tab === 'cust' ? r.from + '-to-' + r.to : WS.day(0)) + '.csv', WS.csv(csvRows()));
+      var r = curRange(), nm = { ov: 'business-overview', pl: 'profit-and-loss', oh: 'overheads', tech: 'per-technician', cust: 'customer-spend', cash: 'cashflow', fc: 'revenue-forecast' }[B.tab] || 'business';
+      WS.download(nm + '-' + (B.tab === 'pl' || B.tab === 'cust' || B.tab === 'tech' ? r.from + '-to-' + r.to : WS.day(0)) + '.csv', WS.csv(csvRows()));
     };
     // chart tooltips: hover with a mouse, tap on a phone
     var tipEl = $('bzTip'); if (!tipEl) { tipEl = WS.el('div', 'bz-tipbox'); tipEl.id = 'bzTip'; tipEl.setAttribute('role', 'status'); document.body.appendChild(tipEl); }

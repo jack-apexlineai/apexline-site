@@ -32,7 +32,8 @@
       var g = WS.payDayOf && WS.payRulesOf && WS.payRulesOf(f) ? WS.payDayOf(f, d) : null;
       var off = WS.timeOff ? WS.timeOff(f.id, d) : null;
       if (!sp.onSite && !j && !off) return;
-      out[f.id] = { onSite: r2(sp.onSite), jobs: r2(j), paid: g ? g.paid : r2(Math.max(sp.onSite - (sp.lunch || 0), j)), off: off ? off.kind + (off.hours ? ' ' + off.hours + 'h' : '') : '' };
+      /* signed hours are the pay function's hours (audit C10), not the lunch they happened to tap; pv marks the way it was worked out */
+      out[f.id] = { onSite: r2(sp.onSite), jobs: r2(j), paid: g ? g.paid : WS.dayPaidHours ? WS.dayPaidHours(f, d) : r2(Math.max(sp.onSite - (sp.lunch || 0), j)), pv: 2, off: off ? off.kind + (off.hours ? ' ' + off.hours + 'h' : '') : '' };
     });
     return out;
   };
@@ -43,7 +44,8 @@
     Object.keys(now).concat(Object.keys(was)).forEach(function (k) { ids[k] = 1; });
     Object.keys(ids).forEach(function (id) {
       var a = was[id] || {}, b = now[id] || {};
-      if (Math.abs((a.onSite || 0) - (b.onSite || 0)) >= 0.01 || Math.abs((a.jobs || 0) - (b.jobs || 0)) >= 0.01 || Math.abs((a.paid || 0) - (b.paid || 0)) >= 0.01 || (a.off || '') !== (b.off || ''))
+      var samePay = (a.pv || 1) === (b.pv || 1);   // signed before the 4 Dec pay fix: the paid hours were worked out the old way, not a change to the day
+      if (Math.abs((a.onSite || 0) - (b.onSite || 0)) >= 0.01 || Math.abs((a.jobs || 0) - (b.jobs || 0)) >= 0.01 || (samePay && Math.abs((a.paid || 0) - (b.paid || 0)) >= 0.01) || (a.off || '') !== (b.off || ''))
         out.push({ f: WS.fitter(id) || { id: id, name: id }, was: a, now: b });
     });
     return out;

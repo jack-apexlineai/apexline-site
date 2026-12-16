@@ -88,6 +88,9 @@ WS.job = function (id) { return find(WS.state.jobs, id); };
 WS.invoice = function (id) { return find(WS.state.invoices, id); };
 WS.quote = function (id) { return find(WS.state.quotes, id); };
 WS.approval = function (id) { return find(WS.state.approvals, id); };
+/* extra work raised on the iPad is tied to its authorisation (w.aprId, 11 Dec): the customer's answer, from the approval itself */
+WS.workApr = function (w) { return w && w.aprId && WS.state && WS.state.approvals ? WS.approval(w.aprId) || null : null; };
+WS.workDeclined = function (w) { var a = WS.workApr(w); return !!a && a.status === 'Declined'; };
 WS.check = function (id) { return find(WS.state.checks, id); };
 WS.stockItem = function (id) { return find(WS.state.stock, id); };
 WS.stockByName = function (nm) { return WS.state.stock.filter(function (s) { return s.name === nm; })[0] || null; };
@@ -123,14 +126,27 @@ WS.taskHours = function (job, taskId) {
   });
   return t;
 };
-WS.hoursOn = function (job, upToNow) {
+/* a job's hours: the time really clocked. Every screen a technician or pay looks at uses this (6 Dec review). */
+WS.hoursTaken = function (job, upToNow) {
   var t = 0, now = Date.now();
-  (job.clockOns || []).forEach(function (c) {
+  (job && job.clockOns || []).forEach(function (c) {
     var s = new Date(c.start).getTime();
     var e = c.end ? new Date(c.end).getTime() : (upToNow === false ? s : now);
     if (e > s) t += (e - s) / 3600000;
   });
   return t;
+};
+WS.hoursOn = function (job, upToNow) { return WS.hoursTaken(job, upToNow); };
+/* finished early (4 Dec call, George: "Done in 15 minutes, book time is 1 hour. Complete the hour?"). The answer is kept on
+   the job (j.finishEarly = { ans: 'yes' or 'no', book, taken, by, at }), never as a frozen figure on a clock. Billing only
+   (the quote, Pass QC, the invoice, the job card's billed line) uses WS.hoursBilled: with a yes it is the book time or the
+   time really on the job, whichever is more, worked out each time it is billed, so later rectification or another
+   technician's minutes are billed once and a clock mended longer counts. Pay, Timesheets, My hours, the day screen, the
+   sign-off and efficiency use the real time. */
+WS.feBook = function (job) { var fe = job && job.finishEarly; return +(job && job.estHours) > 0 ? +job.estHours : fe && +fe.book > 0 ? +fe.book : 0; };
+WS.hoursBilled = function (job, upToNow) {
+  var t = WS.hoursTaken(job, upToNow), fe = job && job.finishEarly;
+  return fe && fe.ans === 'yes' ? Math.max(t, WS.feBook(job)) : t;
 };
 /* One way to show a length of time on screen: hours and minutes, "1h 30m", "1h 36m", "6m", "2h".
    Decimal hours only where money is worked out or in exports, labelled "hours (decimal)". */
@@ -151,6 +167,60 @@ WS.hms = function (ms) {
 WS.money = function (n) {
   var v = Math.round((n || 0) * 100) / 100;
   return (v < 0 ? '-£' : '£') + Math.abs(v).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+/* ---------- money to the penny, the way Xero works it (10 Dec 2026, Lily INV-15622) ----------
+   Xero works each invoice line as Quantity x UnitAmount to 2 places, the VAT on each line to 2 places, then adds the lines
+   up ("Rounding in Xero", developer.xero.com). A half penny goes up, away from nought (Xero's own example: 2.165 is 2.17).
+   Worked in whole numbers, not floating point: 0.58 hours x 97.75 is 56.695, which floating point holds as 56.69499999 and
+   rounds to 56.69; Xero makes it 56.70. The xero function (logic.ts lineAmt, invLines) is the same rule, line for line,
+   and Workshop/tests/xero-lines checks the two agree. */
+WS.lineAmt = function (q, u) {
+  q = +q || 0; u = +u || 0;
+  var a = Math.round(Math.abs(q) * 1e4), b = Math.round(Math.abs(u) * 1e4), n = a * b;   // q x u x 10^8, a whole number
+  var f = Math.floor(n / 1e6), rem = n - f * 1e6, p = f + (rem * 2 >= 1e6 ? 1 : 0);   // whole pennies, a half penny up
+  return ((q < 0) !== (u < 0) && p ? -p : p) / 100;
+};
+WS.lineVat = function (amount, vatPct) { return WS.lineAmt(amount, (+vatPct || 0) / 100); };
+/* every line an invoice (or a job's figures) goes to Xero with, in Xero's order: labour as hours x the hourly rate (never one
+   line for the lot), price list, contract discount, parts. Each { desc (Xero's words), name, qty, unit, amount, kind,
+   code (price list), partNo, hours }. The screen, the printout, the CSV and Xero all come from this. */
+WS.invLines = function (inv) {
+  var out = [], h2 = function (n) { return WS.lineAmt(n, 1); }, q4 = function (n) { return Math.round((+n || 0) * 1e4) / 1e4; };
+  function push(l) { l.amount = WS.lineAmt(l.qty, l.unit); out.push(l); }
+  var rate = h2(inv.rate), LD = String(inv.labourDesc || '').replace(/\s+/g, ' ').trim().slice(0, 3000) || 'Workshop labour';
+  function lab(name, q, u, x) { if (q > 0 && u > 0 && WS.lineAmt(q, u)) push(Object.assign({ desc: name + ', ' + q + ' hours', name: name, qty: q, unit: u, hours: q, kind: 'labour' }, x || {})); }
+  function per(amt, q) { return q > 0 && +amt > 0 ? h2(+amt / q) : 0; }   // no rate kept on it (old records): the amount over the hours, as logic.ts
+  if ((inv.labourLines || []).length) inv.labourLines.forEach(function (l) { var q = h2(l.hours); lab(String(l.desc || 'Labour'), q, h2(+l.rate || rate) || per(l.amount, q), { ooh: !!l.ooh }); });
+  else if (+inv.labour) {
+    var H = h2(inv.hours), outH = h2(inv.outHours), up = h2(h2(inv.outRate) - rate);
+    lab(LD, H, rate || per(inv.labour, H), { main: true });
+    if (outH > 0 && up > 0) lab('Out of hours, ' + WS.money(inv.outRate) + ' an hour instead of ' + WS.money(rate) + ' (the difference)', outH, up, { ooh: true });
+  }
+  (inv.priceLines || []).forEach(function (l) { push({ desc: String(l.name), name: String(l.name), qty: q4(+l.qty || 1), unit: h2(+l.price || 0), kind: 'price', code: l.xeroCode || '', priceId: l.priceId || '' }); });
+  if (+inv.discount) push({ desc: 'Contract discount', name: 'Contract discount', qty: 1, unit: -h2(inv.discount), kind: 'discount' });
+  var mk = WS.rateFor ? +(WS.rateFor(inv.operatorId) || {}).markup || 0 : 0;
+  (inv.parts || []).forEach(function (p) {
+    push({ desc: 'Parts: ' + p.name + (p.partNo ? ' ' + p.partNo : ''), name: String(p.name), partNo: p.partNo || '', qty: q4(+p.qty || 1),
+      unit: h2(p.sell != null && p.sell !== '' ? +p.sell : (+p.cost || 0) * (1 + mk / 100)), kind: 'parts' });
+  });
+  return out;
+};
+/* net, VAT and total exactly as Xero makes them from those lines (VAT per line, then added up) */
+WS.invTotals = function (lines, vatPct) {
+  var v = vatPct != null ? vatPct : +((WS.state && WS.state.settings) || {}).vat || 0;
+  var pn = 0, pv = 0;
+  (lines || []).forEach(function (l) { pn += Math.round(l.amount * 100); pv += Math.round(WS.lineVat(l.amount, v) * 100); });
+  return { net: pn / 100, vat: pv / 100, total: (pn + pv) / 100 };
+};
+/* a job's figures with the VAT and total the Xero way, from the very lines its invoice will carry (O.createInvoice) */
+WS.quoteVat = function (job, q) {
+  if (!q) return q;
+  var shape = { operatorId: job && job.operatorId, rate: q.rate, hours: q.hours, labour: q.labour, outHours: q.outHours, outRate: q.outRate, discount: q.discount,
+    labourLines: q.billed ? q.labourLines : null, labourDesc: 'Workshop labour',
+    priceLines: q.billed ? q.priceLines : (job && job.priceLines) || [], parts: q.billed ? q.parts : ((job && job.parts) || []).concat(q.workParts || []) };
+  var t = WS.invTotals(WS.invLines(shape));
+  if (Math.round(t.net * 100) !== Math.round((+q.net || 0) * 100)) return q;   // never here (the lines are the figures); if so, as it was
+  return Object.assign({}, q, { vat: t.vat, total: t.total });
 };
 WS.money0 = function (n) {
   var v = Math.round(n || 0);
@@ -198,10 +268,47 @@ WS.stdTime = function (type) {
 };
 
 /* every job planned to a fitter on a day, in running order, with a planned clock */
+/* a job from another day he is on now (Lily, 9 Dec: Will clocked on to JC16092, booked Tue 8 Dec, and the office could
+   not see it): his clock is running on it, or it is his and in progress. It joins today, marked, whatever day it was booked for. */
+WS.isoAdd = function (iso, days) { var d = WS.parse(iso); d.setDate(d.getDate() + days); return WS.iso(d); };   // also in booking.js (the same)
+WS.carriedTo = function (j, fitterId, day) {
+  if (!j || !day || j.date === day || day !== WS.day(0)) return false;
+  /* one card per job: under whoever is clocked on to it (the owner first, if he is), else under the owner while in progress */
+  var on = (j.clockOns || []).filter(function (c) { return !c.end; }).map(function (c) { return c.fitterId; });
+  if (on.length) return (on.indexOf(j.fitterId) >= 0 ? j.fitterId : on[0]) === fitterId;
+  if (j.fitterId !== fitterId || j.status !== 'in_progress') return false;
+  if (j.date && j.date > day) return false;   // booked for a later day: it stays there (only a running clock brings it on)
+  /* not every old job left In progress lands on today: only one booked or clocked in the last 14 days */
+  var last = j.date || '';
+  (j.clockOns || []).forEach(function (c) { var d = String(c.end || c.start || '').slice(0, 10); if (d > last) last = d; });
+  return last >= WS.isoAdd(day, -14);
+};
+/* is this job on today's screens only because it is carried over? */
+WS.carriedNow = function (j) {
+  var T = WS.day(0);
+  return !!(j && j.date && j.date !== T && (WS.state.settings.fitters || []).some(function (f) { return WS.carriedTo(j, f.id, T); }));
+};
+/* a carried-over job the office gives to someone else or takes off (planner, board, job page, clear the day) becomes today's
+   job, so it stays on today's screens instead of going back to the day it was first booked. Its end date moves with it. */
+WS.toToday = function (j, by) {
+  var T = WS.day(0); if (!j || !j.date || j.date === T) return false;
+  var was = j.date, n = WS.daysBetween(was, T);
+  if (j.dateTo) { j.dateTo = WS.isoAdd(j.dateTo, n); if (j.dateTo < T) j.dateTo = T; }
+  j.date = T;
+  if (WS.audit) WS.audit(j, by || 'Office', 'Moved from ' + WS.dow3(was) + ' ' + String(WS.dateShort(was)).replace(/^0/, '') + ' to today');
+  return true;
+};
+WS.carriedChip = function (j, day) {
+  if (!j || !j.date || !day || j.date === day) return '';
+  var w = WS.dow3(j.date) + ' ' + String(WS.dateShort(j.date)).replace(/^0/, '');
+  return '<span class="chip warn" data-carried="' + j.date + '" style="font-weight:800;white-space:normal;max-width:100%">' + (j.date < day ? 'Carried over from ' + w : 'Booked for ' + w + ', started early') + '</span>';
+};
 WS.dayPlan = function (fitterId, day) {
   var list = WS.state.jobs.filter(function (j) {
-    return j.date === day && j.fitterId === fitterId;
+    return (j.date === day && j.fitterId === fitterId) || WS.carriedTo(j, fitterId, day);
   }).sort(function (a, b) {
+    var ca = a.date !== day ? 0 : 1, cb = b.date !== day ? 0 : 1;   // what he is on from another day comes first
+    if (ca !== cb) return ca - cb;
     if ((a.order || 0) !== (b.order || 0)) return (a.order || 0) - (b.order || 0);
     return a.no.localeCompare(b.no);
   });
@@ -253,7 +360,7 @@ WS.fitterStats = function () {
   var byFitter = {}, shop = {};
   WS.state.jobs.forEach(function (j) {
     if (j.status !== 'done' || !j.fitterId || !j.estHours) return;
-    var act = WS.hoursOn(j);
+    var act = WS.hoursTaken(j);   // really clocked
     if (act <= 0) return;
     byFitter[j.fitterId] = byFitter[j.fitterId] || {};
     var f = byFitter[j.fitterId][j.type] = byFitter[j.fitterId][j.type] || { n: 0, act: 0, std: 0 };
@@ -345,7 +452,7 @@ WS.erStats = function () {
   var pmiOnTime = withPmi.length ? Math.round((withPmi.length - late) / withPmi.length * 100) : 100;
   var defects = pmis.reduce(function (s, j) { return s + (j.defects || []).length; }, 0);
   var perPmi = pmis.length ? Math.round(defects / pmis.length * 100) / 100 : 0;
-  var mots = S.jobs.filter(function (j) { return j.type === 'MOT prep' && j.status === 'done'; });
+  var mots = S.jobs.filter(function (j) { return (j.type === 'MOT prep' || j.type === 'MOT') && j.status === 'done'; });
   var motFirst = mots.length ? 100 - Math.min(20, mots.length * 2) : 100;
   var drivers = S.drivers.length;
   var todayChecks = S.checks.filter(function (c) { return c.date === T; }).length;
@@ -362,6 +469,9 @@ WS.erStats = function () {
 WS.audit = function (job, who, what) {
   job.audit = job.audit || [];
   job.audit.push({ at: WS.nowStamp(), who: who, what: what });
+  // a part just taken off the shelf for this job: its stock history line says which job (WS.stockMove)
+  var o = WS._mvOpen, m = o && o.s && o.s[o.id];
+  if (m && job && !m.ji) { m.j = job.no || ''; m.ji = job.id; if (who && (!m.by || m.by === 'Office')) m.by = who; WS._mvOpen = null; }
 };
 
 /* ---------- team and permissions ----------
@@ -532,7 +642,11 @@ WS.workText = function (e, k) {
 WS.workHtml = function (e) {
   var esc = WS.esc;
   var cls = e.urgency === 'VOR' ? 'bad' : e.urgency === 'Urgent' ? 'warn' : e.urgency === 'Advisory' ? '' : 'go';
-  return '<div class="wentry">' +
+  var ap = WS.workApr ? WS.workApr(e) : null, ans = !ap ? '' : ap.status === 'Declined'
+    ? '<div class="flagbox" style="margin:0 0 8px;font-size:17px;font-weight:800;background:#fde8e7;border:2px solid #d92d20;color:#b42318">DECLINED by the customer' + (ap.decidedBy ? ' (' + esc(ap.decidedBy) + ')' : '') + ': not to be done, never charged.</div>'
+    : ap.status === 'Approved' ? '<div class="note" style="margin:0 0 8px;font-size:16px;font-weight:800">Approved by the customer' + (ap.decidedBy ? ' (' + esc(ap.decidedBy) + ')' : '') + '. Charged once.</div>'
+    : '<div class="note" style="margin:0 0 8px;font-size:16px;font-weight:800">Waiting for the customer\'s OK.</div>';
+  return '<div class="wentry' + (ap && ap.status === 'Declined' ? ' wdeclined' : '') + '">' + ans +
     '<div class="wtop"><b>' + esc(e.concern || 'Work') + '</b>' + (e.urgency ? '<span class="pill ' + cls + '">' + esc(e.urgency) + '</span>' : '') + '</div>' +
     '<div class="wgrid">' + WS.WORK_FIELDS.map(function (f) {
       var t = WS.workText(e, f[0]);
@@ -568,29 +682,29 @@ WS.jobHeaderHtml = function (j, fitterName) {
 /* ---------- invoice maths ---------- */
 WS.quoteJob = function (job) {
   var S = WS.state.settings, rc = WS.rateFor(job.operatorId);
-  var hours = Math.round(WS.hoursOn(job) * 100) / 100;
+  var hours = Math.round(WS.hoursBilled(job) * 100) / 100;   // with a finish early yes: at least the book time
   /* a fixed price from the price list covers the labour, unless the job card says to charge both */
   var fixedOnly = (job.priceLines || []).length && !job.chargeLabour;
-  var labour = fixedOnly ? 0 : Math.round(hours * rc.rate * 100) / 100;
+  var labour = fixedOnly ? 0 : WS.lineAmt(hours, WS.lineAmt(rc.rate, 1));   // hours x the rate to the penny, as Xero works the line (10 Dec)
   var partsNet = 0;
   // a part's own sell price when it has one (from stock, or changed on the job), otherwise cost plus the customer's markup
-  (job.parts || []).forEach(function (p) { var each = p.sell != null && p.sell !== '' && +p.sell > 0 ? +p.sell : Math.round(p.cost * (1 + rc.markup / 100) * 100) / 100; partsNet += Math.round(each * p.qty * 100) / 100; });
+  (job.parts || []).forEach(function (p) { var each = p.sell != null && p.sell !== '' && +p.sell > 0 ? +p.sell : WS.lineAmt((+p.cost || 0) * (1 + rc.markup / 100), 1); partsNet += WS.lineAmt(+p.qty || 1, WS.lineAmt(each, 1)); });
   partsNet = Math.round(partsNet * 100) / 100;
   /* fixed price items from the price list (the customer's own price where they have one) */
   var fixedNet = 0;
-  (job.priceLines || []).forEach(function (l) { fixedNet += Math.round((+l.price || 0) * (+l.qty || 0) * 100) / 100; });
+  (job.priceLines || []).forEach(function (l) { fixedNet += WS.lineAmt(+l.qty || 1, WS.lineAmt(+l.price || 0, 1)); });
   fixedNet = Math.round(fixedNet * 100) / 100;
   var gross = Math.round((labour + partsNet + fixedNet) * 100) / 100;
-  var discount = Math.round(gross * rc.discount) / 100;
+  var discount = WS.lineAmt(gross, (+rc.discount || 0) / 100);
   var net = Math.round((gross - discount) * 100) / 100;
   var vat = Math.round(net * S.vat) / 100;
   var cost = Math.round(((job.parts || []).reduce(function (s, p) { return s + p.cost * p.qty; }, 0) + hours * 24) * 100) / 100;
-  return {
+  return WS.quoteVat(job, {
     hours: hours, rate: rc.rate, labour: labour, partsNet: partsNet, fixedNet: fixedNet, labourCovered: !!fixedOnly,
     discount: discount, discountPct: rc.discount, net: net, vat: vat,
     total: Math.round((net + vat) * 100) / 100, cost: cost,
     margin: net > 0 ? Math.round((net - cost) / net * 1000) / 10 : 0
-  };
+  });   // the VAT the Xero way, line by line (10 Dec)
 };
 WS.quoteTotals = function (q) {
   var S = WS.state.settings;
@@ -628,11 +742,22 @@ WS.weekStart = function (offset) {
    Efficiency and the reports. Timesheets and the technician's own My hours on the iPad both use this, so they match to the
    minute (Lily, 3 Dec 15:03). Before 3 Dec Timesheets counted a clock on the day the JOB was booked for, so a job booked for
    30 Nov and worked today showed under 30 Nov. Returns the day's total (rounded as Timesheets rounds a day) and each job. */
+/* "Don't count this in pay" (8 Dec, review): kept on the technician's record, f.noPay[jobId|start], a field the office owns
+   like the clock off note, never inside the job's clock ons, so an iPad sending that job's clocks again can not take it away
+   and pay never comes back by itself. A clock moved in the office takes it along (mendtimes.js). */
+WS.npKey = function (j, c) { var t = new Date(c && c.start).getTime(); return String(j && j.id) + '|' + (isNaN(t) ? String(c && c.start) : t); };
+WS.clockNoPay = function (j, c) {
+  if (!j || !c) return null;
+  var f = ((WS.state.settings && WS.state.settings.fitters) || []).filter(function (x) { return x && x.id === c.fitterId; })[0];
+  var m = f && f.noPay && typeof f.noPay === 'object' ? f.noPay : null;
+  return (m && m[WS.npKey(j, c)]) || null;
+};
 WS.jobTimeOn = function (fitterId, day) {
   var by = {}, list = [], tot = 0, now = Date.now();
   (WS.state.jobs || []).forEach(function (j) {
     (j.clockOns || []).forEach(function (c) {
       if (c.fitterId !== fitterId || !c.start || String(c.start).slice(0, 10) !== day) return;
+      if (WS.clockNoPay(j, c)) return;   // the office took it off this day's pay (already in another day, 8 Dec): it stays on the job card
       var s = new Date(c.start).getTime(), e = c.end ? new Date(c.end).getTime() : now;
       if (!(e > s)) return;
       var x = (e - s) / 3600000; tot += x;
@@ -640,17 +765,22 @@ WS.jobTimeOn = function (fitterId, day) {
       by[j.id].h += x; if (c.assist) by[j.id].assist += x; if (!c.end) by[j.id].running = true;
     });
   });
-  return { total: Math.round(tot * 100) / 100, jobs: list };
+  // the real time on jobs; actual is the same number (kept for the screens that read it)
+  return { total: Math.round(tot * 100) / 100, actual: Math.round(tot * 100) / 100, jobs: list };
 };
 WS.payroll = function (weekOffset) {
   var S = WS.state, start = WS.weekStart(weekOffset);
   var days = [];
   for (var i = 0; i < 7; i++) days.push(WS.day(WS.daysBetween(WS.day(0), start) + i));
-  var ot = S.settings.overtimeAfter || 8, otx = S.settings.overtimeRate || 1.5;
+  var ot = S.settings.overtimeAfter || 8, otx = +S.settings.overtimeRate > 0 ? +S.settings.overtimeRate : 1.25;   // the Settings default (audit A9)
   var rows = S.settings.fitters.map(function (f) {
-    var perDay = days.map(function (d) { return WS.jobTimeOn(f.id, d).total; });   // on the day the work was done
+    var jobDays = days.map(function (d) { return WS.jobTimeOn(f.id, d).total; });   // on the day the work was done
+    /* each day is the paid day, the same number as Fitter pay (4 Dec call: Aaron's Timesheets showed 1h 46m of job clocks
+       for a whole day at work, and Peter's day added by hand showed nothing); the job clocks where pay is not loaded */
+    var perDay = WS.dayPaidHours ? days.map(function (d) { return WS.dayPaidHours(f, d); }) : jobDays;
     var normal = 0, over = 0;
-    perDay.forEach(function (h) { normal += Math.min(h, ot); over += Math.max(0, h - ot); });
+    var otF = WS.otAfterOf ? WS.otAfterOf(f) : ot;   // his own normal day (Villma 10 hours)
+    perDay.forEach(function (h) { if (f.noOvertime) { normal += h; return; } normal += Math.min(h, otF); over += Math.max(0, h - otF); });   // no overtime: all normal
     normal = Math.round(normal * 100) / 100;
     over = Math.round(over * 100) / 100;
     var cost = Math.round((normal * f.costRate + over * f.costRate * otx) * 100) / 100;
@@ -664,6 +794,7 @@ WS.payroll = function (weekOffset) {
     var rc = S.settings.labourRate;
     return {
       fitter: f, days: perDay, total: Math.round((normal + over) * 100) / 100,
+      jobDays: jobDays, jobTotal: Math.round(jobDays.reduce(function (t, h) { return t + h; }, 0) * 100) / 100,
       normal: normal, over: over, cost: cost,
       value: Math.round(sold * rc * 100) / 100,
       util: normal + over > 0 ? Math.round(sold / (normal + over) * 1000) / 10 : 0
@@ -680,8 +811,107 @@ WS.lowStock = function () {
 WS.takeStock = function (name, qty) {
   var s = WS.stockByName(name);
   if (!s) return false;
-  s.qty = Math.max(0, s.qty - qty);
+  WS.stockOut(s, qty);
   return true;
+};
+/* off the shelf count. It may go below 0 (audit C18: it stopped at 0, or skipped, so a wrong count hid every later use);
+   below 0 is flagged on Parts and stock for a count. Counts keep decimals (2.5 litres). */
+WS.stockOut = function (s, qty, info) { WS.stockMove(s, -(+qty || 0), Object.assign({ k: 'job' }, info || {})); return s.qty < 0; };
+WS.negStock = function () { return (WS.state.stock || []).filter(function (s) { return +s.qty < 0; }); };
+/* a part taken off a job goes back on the shelf it came from (audit C19). Typed parts that never came from stock do not. */
+WS.stockBack = function (p, info) {
+  if (!p) return null;
+  var s = p.stockId ? WS.stockItem(p.stockId) : null;
+  if (!s && !p.noCost && p.partNo) s = (WS.state.stock || []).filter(function (x) { return x.partNo && String(x.partNo).toLowerCase() === String(p.partNo).toLowerCase(); })[0] || null;
+  if (!s) return null;
+  WS.stockMove(s, +p.qty || 0, Object.assign({ k: 'back' }, info || {}));
+  return s;
+};
+
+/* ---------- stock history ----------
+   Every change to a shelf count is one line, kept on the part itself as its own field (mv_ and an id): out to a job, back
+   from a job, booked in, back to the supplier, a stock check, put right by hand. Each line has when, who, how many (+ or -),
+   what kind, and the job, supplier, note number and reason it belongs to. Lines are never changed or taken away.
+   Two devices changing the same part at once: the database keeps both lines (each is its own field), but the count is the
+   one written last. So the count is written with mvN and mvSum, the number of lines and what they add up to at that moment.
+   A device that finds more lines than mvN adds the lines the count does not have yet (WS.stockFix), so 5, take 1 here and
+   1 there, is 3 everywhere and never 4. A count changed with no line (an older app) is left as it is.
+   Each part keeps its newest WS.MOVE_KEEP lines (a part on most jobs would pass 1MB in a few years). The oldest are dropped
+   and added to mvOldN and mvOldSum, so mvN and mvSum still count every line ever written. Only a drop writes mvOldN and
+   mvOldSum, so a device saving a move at the same moment never puts them back, and both moves still count. */
+function stockR2(n) { return Math.round((+n || 0) * 100) / 100; }
+WS.MOVE_KINDS = { job: 'Out to a job', back: 'Back from a job', 'in': 'Booked in', injob: 'Booked in straight onto a job',
+  ret: 'Back to the supplier', count: 'Stock check', adj: 'Put right by hand' };
+WS.stockWho = function () {
+  try { var u = WS.me && WS.me(); if (u && (u.first || u.name)) return u.first ? u.first + (u.last ? ' ' + u.last : '') : u.name; } catch (e) { }
+  try {
+    if (window.NB && NB.me) {
+      var f = NB.me.fitter_id && WS.fitter ? WS.fitter(NB.me.fitter_id) : null; if (f && f.name) return f.name;
+      var us = (WS.state.users || []).filter(function (x) { return x.id === NB.me.user_id; })[0];
+      if (us && (us.first || us.name)) return us.first ? us.first + (us.last ? ' ' + us.last : '') : us.name;
+      if (NB.me.username) return NB.me.username;
+    }
+  } catch (e) { }
+  return 'Office';
+};
+WS.stockMoves = function (s) {
+  var out = [];
+  Object.keys(s || {}).forEach(function (k) { var m = s[k]; if (k.slice(0, 3) === 'mv_' && m && typeof m === 'object') out.push(Object.assign({ id: k, stockId: s.id }, m)); });
+  return out.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0); });
+};
+/* lines the count does not have yet (another device's, written at the same moment): put them into the count */
+WS.stockFix = function (s) {
+  if (!s) return false;
+  var n = +s.mvOldN || 0, sum = +s.mvOldSum || 0;   // lines dropped from the history still count
+  Object.keys(s).forEach(function (k) { var m = s[k]; if (k.slice(0, 3) === 'mv_' && m && typeof m === 'object') { n++; sum += +m.d || 0; } });
+  sum = stockR2(sum);
+  var hn = +s.mvN || 0, hs = stockR2(s.mvSum);
+  if (n === hn && sum === hs) return false;
+  if (n > hn) s.qty = stockR2((+s.qty || 0) + sum - hs);
+  s.mvN = n; s.mvSum = sum;
+  return true;
+};
+var stockFixing = false;
+WS.stockFixAll = function () {
+  if (stockFixing || !WS.state || !WS.state.stock) return 0;
+  var n = 0;
+  WS.state.stock.forEach(function (s) { if (WS.stockFix(s)) n++; });
+  if (n) { stockFixing = true; try { WS.save(); } finally { stockFixing = false; } }
+  return n;
+};
+WS.onChange(function () { WS.stockFixAll(); });
+/* the one way a shelf count changes: d is + or - how many; info is { k: kind, j: job number, ji: job id, sup: supplier,
+   sid: supplier id, ref: note or invoice number, why: reason, note, cnt: counted, sys: the system said, ck: stock check id } */
+var stockT = 0;
+WS.stockMove = function (s, d, info) {
+  if (!s) return null;
+  WS.stockFix(s);
+  info = info || {}; d = stockR2(d);
+  stockT = Math.max(Date.now(), stockT + 1);   // never the same twice on this device, so newest and oldest are always clear
+  var id = 'mv_' + stockT.toString(36) + Math.random().toString(36).slice(2, 7);
+  var m = { at: WS.nowStamp(), by: info.by || WS.stockWho(), k: info.k || 'adj', d: d };
+  ['j', 'ji', 'sup', 'sid', 'ref', 'why', 'note', 'cnt', 'sys', 'ck'].forEach(function (k) {
+    var v = info[k]; if (v == null || v === '') return;
+    m[k] = typeof v === 'string' ? v.slice(0, 200) : v;
+  });
+  s[id] = m;
+  s.qty = stockR2((+s.qty || 0) + d);
+  s.mvN = (+s.mvN || 0) + 1; s.mvSum = stockR2((+s.mvSum || 0) + d);
+  WS.stockTrim(s);
+  // taken for a job from a screen that says which job straight after (WS.audit on that job): the line gets the job.
+  // Only a move out to a job or back from one: a delivery line for the shelf must never pick up the next line's job
+  if (!m.ji && (m.k === 'job' || m.k === 'back')) { WS._mvOpen = { s: s, id: id }; setTimeout(function () { if (WS._mvOpen && WS._mvOpen.id === id) WS._mvOpen = null; }, 0); }
+  return m;
+};
+/* keep the newest WS.MOVE_KEEP lines on a part; the oldest go, their count and total kept in mvOldN and mvOldSum */
+WS.MOVE_KEEP = 200;
+WS.stockTrim = function (s) {
+  var ms = WS.stockMoves(s);
+  if (ms.length <= WS.MOVE_KEEP) return 0;
+  var gone = ms.slice(WS.MOVE_KEEP), sum = 0;
+  gone.forEach(function (m) { sum += +m.d || 0; if (m.k === 'count' && String(m.at) > String(s.mvLastCount || '')) s.mvLastCount = m.at; delete s[m.id]; });   // the last stock check date stays for the reminder
+  s.mvOldN = (+s.mvOldN || 0) + gone.length; s.mvOldSum = stockR2((+s.mvOldSum || 0) + sum);
+  return gone.length;
 };
 WS.stockValue = function () {
   return WS.state.stock.reduce(function (t, s) { return t + s.qty * s.cost; }, 0);
@@ -726,7 +956,7 @@ WS.channels = function () {
    driver check parts are hidden on his system. The code stays, so it can come back (say on a customer portal). */
 WS.DRIVER_CHECKS = false;
 WS.XERO_LINK = true;
-WS.PORTAL_LIVE = false;   // the real customer portal (portal.html, portal-office.js, the portal_* server functions) is built and switched off until tested
+WS.PORTAL_LIVE = true;   // the real customer portal (portal.html, portal-office.js, the portal_* server functions): live from 11 Dec
 WS.XERO_NOTE = 'Xero link: being set up with ApexLine. Use Export CSV for Xero in the meantime.';
 WS.xeroOk = function () { return false; };
 WS.xeroKeyLooksRight = function (k) { return /^[A-Za-z0-9._-]{24,}$/.test(String(k || '').trim()); };
@@ -737,6 +967,23 @@ WS.xeroPush = function () {
 };
 
 /* ---------- toasts ---------- */
+/* which red messages also get the big box (review 8 Dec): real failures and refusals of a save only. An ordinary prompt to
+   fill something in ("Pick the job type.", "Type the reg.", "Say what the job is.") stays the normal small message. A
+   no-signal or still-waiting message shows big once in 10 minutes, not at every drop. */
+WS._bigSeen = {};
+WS.bigWorthy = function (msg) {
+  var m = String(msg || '').trim();
+  if (!m) return false;
+  var refuse = /not saved|nothing was saved|could not|couldn'?t|would not|wouldn'?t|refused|not allowed|needs (the owner|manage|book|users)|only the owner|failed|error|future|after now|before \w+ clocked on|was not|did not|didn'?t|can ?not|already|finished|on it now|taken|off the calendar|not clocked off|signal|waiting to send|kept on this device|sends again|sends when/i;
+  var prompt = /^(pick|type|say|put|tick|choose|fill|write|enter|add|give|select|set)\b/i.test(m) || /^[^.]{0,60}?: (pick|type|say|put|tick|choose)\b/i.test(m);
+  if (prompt && !refuse.test(m)) return false;
+  if (/signal|waiting to send|kept on this device|sends again|sends when|still waiting/i.test(m)) {
+    var k = m.toLowerCase().replace(/\d+/g, '#'), now = Date.now();
+    if (WS._bigSeen[k] && now - WS._bigSeen[k] < 10 * 60000) return false;
+    WS._bigSeen[k] = now;
+  }
+  return true;
+};
 WS.toast = function (msg, kind) {
   var wrap = document.querySelector('.toasts');
   if (!wrap) { wrap = document.createElement('div'); wrap.className = 'toasts'; document.body.appendChild(wrap); }

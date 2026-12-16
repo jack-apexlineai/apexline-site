@@ -3,13 +3,13 @@
    the yard, longer than like five days goes in red... flick between the workshop, the MOT, the collections and a total
    overview"). Type the reg when the key comes over the counter: it says what the vehicle is booked for, takes it into the
    yard and gives the key a number. Four boards to flick between: Workshop, MOT, Ready to collect and the Whole yard. A
-   ready vehicle has Call and Message, then Collected takes it off the boards.
+   ready vehicle has Email or call for collection (Email them, Call, WhatsApp or other), then Collected takes it off the boards.
    Kept on the job under `yard`: { in, by, no, told, toldHow, toldBy, tried, out, outBy }. The MOT test site and time are
    kept on the job under `motTest`: { site, when }. Nothing else on a job is changed here. */
 (function () {
   var $ = WS.$, esc = WS.esc, O = WS.O, S = O.SCREENS, W = O.WIRE;
   var MOT = { 'MOT inspection': 1, 'MOT prep': 1, 'MOT QC': 1, 'MOT': 1 };
-  var AWAY = { 'Roadside callout': 1, 'Collection / delivery': 1, 'Vehicle swap': 1 };   // never comes through the yard
+  var AWAY = { 'Roadside callout': 1, 'Breakdown': 1, 'Collection / delivery': 1, 'Vehicle swap': 1 };   // never comes through the yard
   var RED = 5;   // days in the yard before a row goes red
 
   var css = document.createElement('style');
@@ -47,6 +47,44 @@
   function who() { var m = WS.me && WS.me(); return m && m.first ? m.first : 'Office'; }
   function cut(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; }
   function here(j) { return !!(j && j.yard && j.yard.in && !j.yard.out && j.status !== 'cancelled'); }
+  /* the MOT test day (15 Dec: "when the actual test date is due, it follows that... the 17th, 18th, 19th, 20th... and if we
+     haven't got a test slot or it's to be confirmed, keep it at the top in red"). The date picked in the test box
+     (motTest.date), else read from what was typed: 18.12.2026, 11.12 8:00am, 17/12, Fri 4 Dec, 17th Dec. With no year, the
+     year nearest the booked day. TBC, nothing, or nothing that reads as a date: no test slot yet. */
+  var MONS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function realDay(y, m, d) { var x = new Date(y, m - 1, d); return x.getFullYear() === y && x.getMonth() === m - 1 && x.getDate() === d; }
+  WS.motTestDay = function (j) {
+    var t = (j && j.motTest) || {}, s = String(t.when || ''), base = String((j && j.date) || WS.day(0)).slice(0, 10), x, re;
+    if (/^\d{4}-\d\d-\d\d$/.test(t.date || '')) return t.date;
+    var tries = [];
+    re = /(\d{1,2})\s*[.\/-]\s*(\d{1,2})(?:\s*[.\/-]\s*(\d{2,4}))?/g;
+    while ((x = re.exec(s))) tries.push([+x[1], +x[2], x[3] ? +x[3] : 0]);
+    re = /(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:\s+(\d{2,4}))?/ig;
+    while ((x = re.exec(s))) tries.push([+x[1], MONS[x[2].slice(0, 3).toLowerCase()], x[3] ? +x[3] : 0]);
+    for (var k = 0; k < tries.length; k++) {
+      var d = tries[k][0], m = tries[k][1], y = tries[k][2];
+      if (!(d >= 1 && d <= 31 && m >= 1 && m <= 12)) continue;
+      if (y && y < 100) y += 2000;
+      if (!y) {   // the year that puts it nearest the booked day
+        var by = +base.slice(0, 4), best = null;
+        [by - 1, by, by + 1].forEach(function (yy) { if (!realDay(yy, m, d)) return; var diff = Math.abs(WS.daysBetween(base, yy + '-' + p2(m) + '-' + p2(d))); if (!best || diff < best[1]) best = [yy, diff]; });
+        if (!best) continue; y = best[0];
+      }
+      if (y >= 2000 && y < 2100 && realDay(y, m, d)) return y + '-' + p2(m) + '-' + p2(d);
+    }
+    return '';
+  };
+  /* the time typed (8:00am, 13:30, 9am), minutes after midnight, for the order within a day; none: the end of the day */
+  function motMins(j) {
+    var s = String(((j && j.motTest) || {}).when || ''), x = /(\d{1,2}):(\d{2})\s*(am|pm)?/i.exec(s) || /\b(\d{1,2})\s*(am|pm)\b/i.exec(s);
+    if (!x) return 24 * 60;
+    var h = +x[1], mi = x[3] !== undefined && /:/.test(x[0]) ? +x[2] : (/:/.test(x[0]) ? +x[2] : 0), ap = (x[3] || (/:/.test(x[0]) ? '' : x[2]) || '').toLowerCase();
+    if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0;
+    return h * 60 + mi;
+  }
+  function dayWord(d) { return d ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][WS.parse(d).getDay()] + ' ' + (+d.slice(8, 10)) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+d.slice(5, 7) - 1] : ''; }
+
   /* a vehicle in the yard with no job (George, 3 Dec: "I've got some rental lorries, so I need to know whether they're in the
      yard... put the reg and put either parking or Noble rental"). Kept on the vehicle under `yard`, the same shape as a
      job's: { in, by, no, why: 'Parking' or 'Noble rental', note, out, outBy }. It shows on the Whole yard board only, with
@@ -205,16 +243,22 @@
   }
   function motHtml(L) {
     if (!L.mot.length) return O.empty('No MOT work is booked or in the yard.') + motOldHtml(L);
-    var rows = L.mot.slice().sort(function (a, b) { return (here(b) - here(a)) || String(a.date || '9').localeCompare(String(b.date || '9')); });
-    return wrap([['Key'], ['Vehicle'], ['MOT job'], ['Booked'], ['Test site and time'], ['Status'], ['In the yard']], rows.map(function (j) {
-      var t = j.motTest || {}, h = here(j);
-      return '<tr class="click' + (h && daysIn(j) > RED ? ' cr-red' : '') + '" data-cr="job" data-id="' + esc(j.id) + '"><td>' + (h ? keyBtn(unit(j)) : '') + '</td><td>' + vehCell(j) + '</td><td>' + inFor(j) + '</td>' +
+    var old = function (a, b) { return (here(b) - here(a)) || String(a.date || '9').localeCompare(String(b.date || '9')); };
+    var none = L.mot.filter(function (j) { return !WS.motTestDay(j); }).sort(old);
+    var dated = L.mot.filter(function (j) { return !!WS.motTestDay(j); }).sort(function (a, b) { return WS.motTestDay(a).localeCompare(WS.motTestDay(b)) || (motMins(a) - motMins(b)) || old(a, b); });
+    var grp = function (txt, red) { return '<tr class="cr-grp"><td colspan="7" style="font-size:15px;font-weight:800;padding:10px 12px;' + (red ? 'color:#b42318;background:#fde8e7;border-top:3px solid #d92d20' : 'color:#111827;background:#f3f4f6') + '">' + esc(txt) + '</td></tr>'; };
+    var row = function (j, noSlot) {
+      var t = j.motTest || {}, h = here(j), td = WS.motTestDay(j);
+      return '<tr class="click' + (h && daysIn(j) > RED ? ' cr-red' : '') + (noSlot ? ' cr-noslot' : '') + '"' + (noSlot ? ' style="background:#fdecec"' : '') + ' data-cr="job" data-id="' + esc(j.id) + '"><td>' + (h ? keyBtn(unit(j)) : '') + '</td><td>' + vehCell(j) + '</td><td>' + inFor(j) + '</td>' +
         '<td>' + esc(j.date ? WS.dateUK(j.date) : 'No date') + '</td>' +
-        '<td>' + (t.site || t.when ? '<button type="button" class="cr-site" data-cr="site" data-id="' + esc(j.id) + '" title="Change the test site and time">' + esc([t.site, t.when].filter(Boolean).join(', ')) + '</button>' :
-          '<button type="button" class="lnk sm" data-cr="site" data-id="' + esc(j.id) + '">+ Add test site</button>') + '</td>' +
+        '<td>' + (td ? '<div class="cr-tday" style="font-size:16px;font-weight:800">' + esc(dayWord(td)) + '</div>' : '') + (t.site || t.when ? '<button type="button" class="cr-site" data-cr="site" data-id="' + esc(j.id) + '" title="Change the test site and time">' + esc([t.site, t.when].filter(Boolean).join(', ')) + '</button>' :
+          '<button type="button" class="lnk sm" data-cr="site" data-id="' + esc(j.id) + '">+ Add test site</button>') + (noSlot ? '<div style="color:#b42318;font-weight:800;font-size:13px;margin-top:4px">No test slot' + (/\btbc\b/i.test((t.site || '') + ' ' + (t.when || '')) ? ' (TBC)' : '') + '</div>' : '') + '</td>' +
         '<td>' + statusPill(j) + (j.status === 'qc' ? '<div style="margin-top:6px">' + btn('qc', j.id, 'QC sign off', '') + '</div>' : '') + '</td>' +
         '<td>' + (h ? daysHtml(j.yard.in) + '<div class="cr-off">' + btn('job', j.id, 'Open job') + btn('out', unit(j), 'Take off') + '</div>' : (j.vehicleId ? btn('in', unit(j) + '|' + j.id, 'Check in', '') : '<span class="cr-no">Not here yet</span>') + '<div class="cr-off">' + btn('job', j.id, 'Open job') + btn('motdone', j.id, 'Done already') + '</div>') + '</td></tr>';
-    })) + motOldHtml(L);
+    };
+    var rows = (none.length ? [grp('No test slot yet, or TBC (' + none.length + '): book or confirm these', true)].concat(none.map(function (j) { return row(j, true); })) : [])
+      .concat(dated.length ? [grp('By test date', false)].concat(dated.map(function (j) { return row(j, false); })) : []);
+    return wrap([['Key'], ['Vehicle'], ['MOT job'], ['Booked'], ['Test day and site'], ['Status'], ['In the yard']], rows) + motOldHtml(L);
   }
   function toldHtml(jobs) {
     var t = null, tried = 0;
@@ -238,7 +282,7 @@
       return '<tr class="click' + (daysOf(firstIn(g.jobs)) > RED ? ' cr-red' : '') + '" data-cr="job" data-id="' + esc(j.id) + '"><td>' + keyBtn(g.u) + '</td><td>' + vehCell(j) + '</td>' +
         '<td>' + esc(g.jobs.map(function (x) { return x.type + ' ' + x.no; }).join(', ')) + '</td><td>' + tick(invd, 'Not yet') + '</td><td>' + tick(paid, 'Not yet') + '</td>' +
         '<td>' + toldHtml(g.jobs) + '</td><td>' + daysHtml(firstIn(g.jobs)) + '</td>' +
-        '<td class="cr-act">' + btn('tell', g.u, 'Call or message', '') + btn('out', g.u, 'Collected') + '</td></tr>';
+        '<td class="cr-act">' + btn('tell', g.u, 'Email or call for collection', '') + btn('out', g.u, 'Collected') + '</td></tr>';
     }));
     return out + leftHtml(L);
   }
@@ -294,7 +338,7 @@
       line = '<b>In the yard</b>' + (n ? ', key ' + n : '') + ', ' + daysHtml(firstIn(hj)) + (ready ? ' · <span class="cr-tick">ready to collect</span>' : '') +
         hj.map(function (j) { return '<div class="muted sm">' + esc(j.type) + ': ' + esc(j.status === 'qc' ? 'finished, needs QC' : finished(j) ? 'done' : WS.statusLabel(j.status).toLowerCase()) + (tech(j) ? ' (' + esc(tech(j)) + ')' : '') + '</div>'; }).join('');
       var qc = hj.filter(function (j) { return j.status === 'qc'; })[0];
-      if (ready) b += btn('tell', u, 'Call or message', '') + btn('out', u, 'Collected');
+      if (ready) b += btn('tell', u, 'Email or call for collection', '') + btn('out', u, 'Collected');
       if (qc) b += btn('qc', qc.id, 'QC sign off', '');
       if (more.length) b += btn('in', u, 'Check in more work');
       b += btn('job', hj[0].id, 'Open the job');
@@ -466,11 +510,12 @@
       '<div class="row"><label class="f"><span class="lb">Phone</span><input class="in" id="crPh" type="tel" value="' + esc(phoneOf(o0)) + '" placeholder="Type a number"></label>' +
       '<label class="f"><span class="lb">Email</span><input class="in" id="crEm" type="email" value="' + esc(String(o0.email || '').trim()) + '" placeholder="Type an email"></label></div>' +
       '<label class="inline" id="crKeepL" style="gap:8px;margin:2px 0 10px;display:none"><input type="checkbox" id="crKeep" checked> <span id="crKeepT"></span></label>' +
-      '<div class="inline" style="gap:8px;flex-wrap:wrap"><a class="btn cr-call" id="crCall" href="#">Call</a>' +
-      '<button type="button" class="btn alt" id="crMsg">Message them</button>' +
+      '<div class="inline" style="gap:8px;flex-wrap:wrap"><a class="btn cr-call" id="crEmail" href="#">Email them</a><a class="btn cr-call" id="crCall" href="#">Call</a>' +
+      '<button type="button" class="btn alt" id="crMsg">WhatsApp or other</button>' +
       '<button type="button" class="btn alt" id="crNoAns">No answer</button></div>' +
-      '<div class="hint" style="margin-top:12px">Once they know, tap I have told them. It ticks the board so nobody rings twice.</div>',
-      'I have told them', function () { var who = label(); keep(); markTold(u, 'by phone'); done(who + ' told ' + reg + ' is ready.'); });
+      '<div class="hint" id="crHint" style="margin-top:12px">Once they know, tap I have told them. It ticks the board so nobody rings twice.</div>',
+      'I have told them', function () { var who = label(); keep(); markTold(u, how); done(who + ' told ' + reg + ' is ready.'); });
+    var how = 'by phone';   // Email them sets 'by email' for the tick, which stays theirs to make
     function picked() { var n = $('crWho').value.trim().toLowerCase(); return n ? ops.filter(function (x) { return String(x.name).toLowerCase() === n; })[0] || null : null; }
     function label() { var o = picked(); return o ? (o.contact || o.name) : ($('crPh').value.trim() || $('crEm').value.trim() || 'They have been'); }
     function paint() {
@@ -480,6 +525,8 @@
       $('crKeepT').textContent = miss.length ? 'Keep this ' + miss.join(' and ') + ' on ' + o.name : '';
       var c = $('crCall'); c.textContent = ph ? 'Call ' + ph : 'Call'; c.classList.toggle('dis', !ph);
       c.href = ph ? 'tel:' + ph.replace(/[^0-9+]/g, '') : '#';
+      var e = $('crEmail'), eok = /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(em);
+      e.textContent = eok ? 'Email ' + em : 'Email them'; e.classList.toggle('dis', !eok);
     }
     function keep() {
       var o = picked(); if (!o || !$('crKeep').checked || $('crKeepL').style.display === 'none') return;
@@ -503,6 +550,21 @@
     $('crPh').oninput = $('crEm').oninput = paint;
     paint();
     $('crCall').onclick = function (e) { if (!$('crPh').value.trim()) { e.preventDefault(); WS.toast('Type a phone number, or pick a customer who has one.', 'bad'); } };
+    /* George, 4 Dec call: "a button that said email or call for collection". Email them: one tap opens the collection email,
+       already written, in your own email to send. Opening it is noted on the job; Customer told is only ticked when they tap
+       I have told them, as an email that was opened may never have been sent. */
+    $('crEmail').onclick = function (e) {
+      var o = picked() || {}, em = $('crEm').value.trim();
+      if (!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(em)) { e.preventDefault(); WS.toast('Type an email address, or pick a customer who has one.', 'bad'); return; }
+      keep();
+      var to = { name: o.name || '', contact: o.contact || '', email: em }, by = who();
+      this.href = (WS.mailto || function (t, s, b) { return 'mailto:' + t + '?subject=' + encodeURIComponent(s) + '&body=' + encodeURIComponent(b); })(em, reg + ' is ready for collection', readyText(u, to));
+      hereJobs(u).forEach(function (j) { WS.audit(j, by, 'Collection email opened to ' + em + ' (not ticked as told yet)'); });
+      how = 'by email';
+      WS.save();
+      var h = $('crHint'); if (h) h.innerHTML = '<b>The email is open in your email. Press send there,</b> then tap I have told them to tick the board.';
+      WS.toast('The collection email is open in your email. Press send there, then tap I have told them.', 'ok');
+    };
     $('crNoAns').onclick = function () {
       var by = who();
       hereJobs(u).forEach(function (j) { j.yard.tried = (+j.yard.tried || 0) + 1; WS.audit(j, by, 'Called the customer to say it is ready, no answer'); });
@@ -616,12 +678,15 @@
     O.modal('MOT test for ' + (regOf(j) || j.no),
       '<label class="f"><span class="lb">Test site</span><input class="in" id="crSite" maxlength="60" list="crSites" autocomplete="off" placeholder="Where it is going for its test" value="' + esc(t.site || '') + '"></label>' +
       '<datalist id="crSites">' + sites.sort().map(function (s) { return '<option value="' + esc(s) + '">'; }).join('') + '</datalist>' +
-      '<label class="f"><span class="lb">Test day and time</span><input class="in" id="crWhen" maxlength="40" autocomplete="off" placeholder="Like: Fri 4 Dec, 9:30" value="' + esc(t.when || '') + '"></label>',
+      '<label class="f"><span class="lb">Test date</span><input class="in" type="date" id="crDate" value="' + esc(WS.motTestDay(j) || '') + '" style="max-width:220px;font-size:16px;font-weight:700"></label>' +
+      '<label class="f"><span class="lb">Time or note (optional)</span><input class="in" id="crWhen" maxlength="40" autocomplete="off" placeholder="Like: 8:00am" value="' + esc(t.when || '') + '"></label>' +
+      '<div class="hint">No date yet, or to be confirmed: leave the date empty. It shows at the top of MOT in red until it has one.</div>',
       'Save', function () {
-        var site = $('crSite').value.trim(), when = $('crWhen').value.trim();
-        if (site !== (t.site || '') || when !== (t.when || '')) {
+        var site = $('crSite').value.trim(), when = $('crWhen').value.trim(), date = /^\d{4}-\d\d-\d\d$/.test($('crDate').value) ? $('crDate').value : '';
+        if (site !== (t.site || '') || when !== (t.when || '') || date !== (t.date || '')) {
           j.motTest = { site: site, when: when };
-          WS.audit(j, who(), 'MOT test: ' + ([site, when].filter(Boolean).join(', ') || 'site and time cleared'));
+          if (date) j.motTest.date = date;
+          WS.audit(j, who(), 'MOT test: ' + ([site, date ? dayWord(date) : '', when].filter(Boolean).join(', ') || 'site and time cleared'));
         }
         done();
       });

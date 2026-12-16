@@ -1,9 +1,11 @@
 /* Customer portal. What the operator logs into: their vehicles, what is in the
    workshop, the extra work waiting on their OK, their inspection sheets and bills.
-   Truckfile has nothing like this and AssetMinder's is read only. */
+   Most workshop systems have nothing like this, or a read only one. */
 (function () {
   var $ = WS.$, esc = WS.esc;
   var me = null, tab = 'fleet', pick = null, pinBuf = '', demoFor = '';
+  function newLV(vid, fleet) { return { vid: vid, fleet: fleet, cal: { tab: 'sched', view: vid ? 'year' : 'month', year: 0, month: '', day: '', filter: 'all' } }; }
+  var LV = newLV('', false);   // a vehicle's page (Schedule, Documents and timeline, Vehicle details) or the fleet calendar, mirrors the live portal
 
   WS.initTheme();
   (function () {
@@ -38,14 +40,22 @@
   }
 
   function signOut() {
-    me = null; pick = null; pinBuf = ''; tab = 'fleet';
+    me = null; pick = null; pinBuf = ''; tab = 'fleet'; LV = newLV('', false);
     try { localStorage.removeItem('wsDemo:op'); } catch (e) { }
     render();
   }
 
   /* ---------------- sign in ---------------- */
+  var fLink = false;
   function loginHtml() {
     var st = WS.state.settings;
+    /* a customer's own link, portal.html?f=<username>, goes straight to their PIN (mirrors the live portal, 11 Dec) */
+    if (!pick && !fLink) {
+      fLink = true;
+      var f = ''; try { f = (new URLSearchParams(location.search).get('f') || '').trim().toLowerCase(); } catch (e) { }
+      var fo = f && WS.state.operators.filter(function (x) { return portalUser(x) === f; })[0];
+      if (fo) { pick = fo.id; pinBuf = ''; }
+    }
     if (!pick) {
       return '<div style="padding:30px 2px 14px;text-align:center">' +
         WS.logoHtml('applogo') +
@@ -167,7 +177,7 @@
 
       '<div class="ptab">' +
       [['fleet', 'My fleet', myVehicles().length], ['home', 'Approvals', waiting.length], ['shop', 'In the workshop', inShop.length],
-       ['book', 'Book vehicles in', dueSoon().length || ''], ['repair', 'Report a repair', ''], ['docs', 'Inspection records', ''],
+       ['book', 'Book vehicles in', dueSoon().length || ''], ['repair', 'Report a repair', ''], ['docs', 'Inspection reports', ''],
        ['bills', 'Invoices', myInvoices().length]].map(function (t) {
         return '<button data-pt="' + t[0] + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] +
           (t[2] !== '' ? '<span class="n">' + t[2] + '</span>' : '') + '</button>';
@@ -185,6 +195,8 @@
 
   /* ---------------- My fleet: the account home ---------------- */
   function fleetHtml() {
+    if (LV.vid && !myVehicles().some(function (v) { return v.id === LV.vid; })) LV.vid = '';
+    if (LV.vid || LV.fleet) return calPageHtml();
     var open = myJobs().filter(function (j) { return WS.OPEN_STATUSES.indexOf(j.status) >= 0; })
       .sort(function (a, b) { return a.date.localeCompare(b.date); });
     var vs = myVehicles().slice().sort(function (a, b) { return a.reg.localeCompare(b.reg); });
@@ -205,12 +217,76 @@
           '<span class="pill ' + WS.statusCls(j.status) + ' right">' + esc(WS.statusLabel(j.status)) + '</span></div>';
       }).join('') + '</div>' : empty('Nothing of yours is in the workshop.')) + '</div>' +
       '<div class="card"><div class="ch"><h2>Your fleet</h2><div class="sp"><span class="muted sm">' + vs.length + ' vehicles</span></div></div>' +
+      (vs.length ? '<button type="button" class="btn" id="plfleet" style="margin-bottom:12px">Calendar for all vehicles</button>' +
+        '<input class="plq" id="plq" type="search" placeholder="Search by registration" aria-label="Search by registration" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
+        '<div class="muted" id="plqn" hidden></div>' +
+        '<div class="muted sm" style="margin-bottom:8px">Tap a vehicle to see its schedule, its documents and its details.</div>' : '') +
       '<div class="pfleet">' + vs.map(function (v) {
-        return '<div class="pfv" data-pfv="' + v.id + '"><div class="pfv-h"><span class="rg">' + esc(v.reg) + '</span>' + (v.vor ? '<span class="pill bad">off the road</span>' : '') +
+        return '<div class="pfv" data-pfv="' + v.id + '" data-rk="' + esc(String(v.reg || '').replace(/\s+/g, '').toUpperCase()) + '" role="button" tabindex="0" style="cursor:pointer"><div class="pfv-h"><span class="rg">' + esc(v.reg) + '</span>' + (v.vor ? '<span class="pill bad">off the road</span>' : '') +
+          '<span style="margin-left:auto;font-size:13px;font-weight:700;color:var(--brand)">Open ›</span>' +
           (v.needsCheck ? '<span class="pill">being checked</span>' : '') + '</div>' +
           '<div class="muted sm">' + esc((v.make + ' ' + v.model).trim() || 'Details to follow') + (v.type ? ' · ' + esc(v.type) : '') + '</div>' +
           '<div class="pfv-d">' + WS.DUE_KINDS.map(function (k) { return chip(v, k); }).join('') + '</div></div>';
       }).join('') + '</div></div>';
+  }
+
+  /* ---------------- a vehicle's own calendar, or the whole fleet (portal-cal.js, shared with the live portal) ---------------- */
+  function calPageHtml() {
+    var v = LV.vid ? WS.vehicle(LV.vid) : null;
+    var head = v ? '<div class="plv-h"><span class="reg">' + esc(v.reg) + '</span><b>' + esc((v.make + ' ' + v.model).trim()) + '</b>' + (v.vor ? '<span class="pill bad">off the road</span>' : '') + '</div>' +
+        (v.noPmi ? '<div class="muted sm">No regular safety inspections are set for this one.</div>' : '<div class="muted sm">Safety inspection every ' + (+v.pmiWeeks || 6) + ' weeks.</div>')
+      : '<div class="muted sm">Every vehicle on your account. Tap a day to see what is due, or a vehicle in the list to open its own calendar.</div>';
+    return '<div class="card"><div class="ch"><h2>' + (v ? 'Your vehicle' : 'Fleet calendar') + '</h2><div class="sp"><button type="button" class="btn alt sm" id="plback">' + (v && LV.fleet ? 'Fleet calendar' : 'Back to my fleet') + '</button></div></div>' +
+      head + '<div id="pcbox" style="margin-top:8px">' + lvCalHtml() + '</div></div>';
+  }
+  function lvCalHtml() {
+    if (!window.PortalCal) return empty('The calendar could not load.');
+    var vs = LV.vid ? [WS.vehicle(LV.vid)] : myVehicles();
+    return PortalCal.page(LV.cal, { today: WS.day(0), fleet: !LV.vid, phone: (WS.state.settings || {}).phone || '', compFrom: (WS.state.settings || {}).compFrom || '', vehicles: vs, jobs: myJobs(), sheets: mySheets(), docs: [], history: [] });
+  }
+  function lvDrawCal() { var b = $('pcbox'); if (!b) return; b.innerHTML = lvCalHtml(); lvWireCal(); }
+  function lvWireCal() {
+    if (!window.PortalCal) return;
+    PortalCal.wire($('pcbox'), LV.cal, { redraw: lvDrawCal, sheet: function (j, k) { sheetView(j, k); },
+      veh: function (id) { var keep = LV.vid ? LV.fleetCal : LV.cal; LV = newLV(id, true); LV.fleetCal = keep; render(); },
+      docs: function (id, month) {
+        if (LV.vid) { LV.cal.tab = 'docs'; LV.cal.back = month; LV.cal.backSelf = true; LV.cal.filter = 'all'; render(); window.scrollTo(0, 0); return; }
+        var keep = LV.cal; LV = newLV(id, true); LV.fleetCal = keep; LV.cal.tab = 'docs'; LV.cal.back = month; render(); window.scrollTo(0, 0);
+      },
+      back: function () {
+        if (!LV.vid || LV.cal.backSelf || !LV.fleetCal || !LV.fleet) return false;
+        LV = { vid: '', fleet: true, cal: LV.fleetCal }; LV.cal.day = ''; render(); window.scrollTo(0, 0); return true;
+      },
+      book: function (list) {
+        bk.sel = {}; bk.date = ''; bk.done = null;
+        list.forEach(function (x) { var v = WS.vehicle(x.vid); if (!v) return; var d = dueOf(v, 60)[0]; bk.sel[v.id] = d ? WS.DUE_JOB[d.key] : 'Service'; });
+        tab = 'book'; render(); window.scrollTo(0, 0);
+      } });
+  }
+  function wireLorries() {
+    document.querySelectorAll('[data-pfv]').forEach(function (r) {
+      var go = function () { LV = newLV(r.dataset.pfv, false); render(); };
+      r.onclick = go; r.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+    });
+    if ($('plfleet')) $('plfleet').onclick = function () { LV = newLV('', true); render(); };
+    if ($('plback')) $('plback').onclick = function () {
+      var keep = LV.vid && LV.fleet ? LV.fleetCal : null;
+      LV = newLV('', !!(LV.vid && LV.fleet));
+      if (keep) { LV.cal = keep; LV.cal.day = ''; }   // back to the fleet calendar on the month it was on
+      render();
+    };
+    if ($('pcbox')) lvWireCal();
+    var q = $('plq');
+    if (q) {
+      var filter = function () {
+        var k = q.value.replace(/\s+/g, '').toUpperCase(), shown = [];
+        document.querySelectorAll('[data-pfv][data-rk]').forEach(function (b) { var on = !k || b.dataset.rk.indexOf(k) >= 0; b.style.display = on ? '' : 'none'; if (on) shown.push(b); });
+        $('plqn').hidden = !k || shown.length > 0; $('plqn').textContent = k ? 'No vehicle on your account with ' + q.value.trim().toUpperCase() + ' in the registration.' : '';
+        return shown;
+      };
+      q.oninput = filter;
+      q.onkeydown = function (e) { if (e.key === 'Enter') { var sh = filter(); if (sh.length === 1) sh[0].click(); } };
+    }
   }
 
   /* ---------------- Book vehicles in ---------------- */
@@ -227,12 +303,18 @@
     var ids = Object.keys(bk.sel);
     return ids.reduce(function (s2, id) { return s2 + WS.stdTime(bk.sel[id]); }, 0);
   }
+  /* the portal may fill only part of a day (default half; the office sets it): the rest is kept for the office */
+  function portalDay(d) {
+    var c = WS.dayCapacity(d), st = WS.state.settings || {}, p = st.portalCapPct === undefined || st.portalCapPct === '' || isNaN(+st.portalCapPct) ? 50 : Math.max(0, Math.min(100, +st.portalCapPct));
+    var cap = c.cap * p / 100;
+    return { closed: c.closed, cap: cap, used: c.used, free: Math.max(0, Math.round((cap - c.used) * 100) / 100) };
+  }
   /* the next five weeks, Monday first: closed, past and full days greyed from the fitters' free hours */
   function dayCells(sel, hrs, attr) {
     var T = WS.day(0), g0 = WS.weekStartOf(T), cells = '', lastMonth = '';
     ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function (d) { cells += '<div class="dw">' + d + '</div>'; });
     for (var i = 0; i < 35; i++) {
-      var d = WS.isoAdd(g0, i), cap = WS.dayCapacity(d), dt = WS.parse(d);
+      var d = WS.isoAdd(g0, i), cap = portalDay(d), dt = WS.parse(d);
       var past = d <= T, full = !cap.closed && cap.free < Math.max(hrs, 1);
       var off = past || cap.closed || full;
       var lab = past ? '' : cap.closed ? 'Closed' : full ? 'Full' : cap.free >= cap.cap * 0.4 ? 'Room' : 'Filling up';
@@ -247,7 +329,7 @@
   function firstOpenDay(hrs) {
     var T = WS.day(0);
     for (var i = 1; i < 40; i++) {
-      var d = WS.isoAdd(T, i), c = WS.dayCapacity(d);
+      var d = WS.isoAdd(T, i), c = portalDay(d);
       if (!c.closed && c.free >= Math.max(hrs, 1)) return d;
     }
     return '';
@@ -259,6 +341,17 @@
     }).join('') + '</div>';
   }
 
+  /* How long it should take, as the office's Book in fills it in (standard time for the job), per vehicle and in total */
+  function bookEstHtml() {
+    var ids = Object.keys(bk.sel); if (!ids.length) return '';
+    var lab = function (t) { var x = BK_TYPES.filter(function (y) { return y[0] === t; })[0]; return x ? x[1] : t; };
+    return '<div class="pest" id="bkEst"><div class="pest-h">How long it should take</div>' + ids.map(function (id) {
+        var v = WS.vehicle(id) || {};
+        return '<div class="pest-r"><span class="reg">' + esc(v.reg || '') + '</span><span class="m">' + esc(lab(bk.sel[id])) + '</span><b>' + esc(WS.dur(WS.stdTime(bk.sel[id]))) + '</b></div>';
+      }).join('') +
+      (ids.length > 1 ? '<div class="pest-r pest-t"><span class="m">Total</span><b>' + esc(WS.dur(need())) + '</b></div>' : '') +
+      '<div class="muted sm">An estimate, from the workshop\'s standard time for the job. Any defects found are on top.</div></div>';
+  }
   function bookHtml() {
     var T = WS.day(0), vs = myVehicles().slice().sort(function (a, b) {
       var da = dueOf(a, 60)[0], db = dueOf(b, 60)[0];
@@ -295,6 +388,7 @@
       '<div class="bk-sum">' + (picked && bk.date
         ? '<div class="hint" style="margin-bottom:10px" id="bkSum">' + picked + ' vehicle' + (picked === 1 ? '' : 's') + ' on ' + esc(WS.dayLabel(bk.date)) + ', drop off ' + bk.time + '.</div>'
         : '<div class="hint" style="margin-bottom:10px" id="bkSum">Pick at least one vehicle and a day.</div>') +
+      bookEstHtml() +
       '<button class="btn block lg" id="bkGo"' + (picked && bk.date ? '' : ' disabled') + '>Confirm booking</button></div></div></div></div>';
     return html;
   }
@@ -306,7 +400,7 @@
         else delete bk.sel[v.id];
         bk.done = null;
         // a day picked earlier may not have room any more
-        if (bk.date) { var cap = WS.dayCapacity(bk.date); if (cap.free < need()) bk.date = ''; }
+        if (bk.date) { var cap = portalDay(bk.date); if (cap.free < need()) bk.date = ''; }
         render();
       };
     });
@@ -353,7 +447,7 @@
   function repairHtml() {
     var vs = myVehicles().slice().sort(function (a, b) { return a.reg.localeCompare(b.reg); });
     var hrs = WS.stdTime('Repair');
-    if (rp.drive === 'yes' && (!rp.date || WS.dayCapacity(rp.date).free < hrs)) rp.date = firstOpenDay(hrs);
+    if (rp.drive === 'yes' && (!rp.date || portalDay(rp.date).free < hrs)) rp.date = firstOpenDay(hrs);
     if (!rp.who) rp.who = me.contact + (me.phone ? ', ' + me.phone : '');
     var html = '';
     if (rp.done) html += '<div class="note" style="margin-bottom:14px" id="rpDone"><b>Reported.</b> ' + esc(rp.done) + '. The workshop can see it now.</div>';
@@ -528,22 +622,51 @@
       }).join('') + '</tbody></table></div>';
   }
 
+  /* Inspection reports (mirrors the live portal, 10 Dec): every signed sheet on this customer's vehicles, MOT step sheets too,
+     newest first, found by registration, each opening full screen to read, print or save as a PDF (portal-sheet.js) */
+  var dq = '';
+  function regKey(s) { return String(s || '').replace(/\s+/g, '').toUpperCase(); }
+  function mySheets() {
+    var out = [];
+    myJobs().forEach(function (j) {
+      var v = WS.vehicle(j.vehicleId);
+      if (!v || v.operatorId !== me.id) return;
+      var add = function (ins, key, step) {
+        if (!ins || !ins.lockedAt) return;
+        var d = 0, a = 0;
+        (ins.sections || []).forEach(function (s) { (s.items || []).forEach(function (i) { if (i.state === 'D') d += 1 + (i.more || []).length; if (i.state === 'A') a++; }); });
+        out.push({ jobId: j.id, key: key, step: step, no: j.no, vehicleId: v.id, reg: v.reg, form: ins.formName || 'Safety inspection', date: (ins.header && ins.header.date) || j.date,
+          lockedAt: ins.lockedAt, defects: d, advisories: a, notRoadworthy: !!ins.notRoadworthy, inspector: ins.sign && ins.sign.inspector && ins.sign.inspector.name });
+      };
+      (j.motSteps || []).forEach(function (x) { add(x.inspection, x.step, x.step); });
+      add(j.inspection, 0, j.type === 'MOT' ? (WS.motStepOf ? WS.motStepOf(j) : 1) : null);
+    });
+    return out.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || String(b.lockedAt).localeCompare(String(a.lockedAt)) || ((b.step || 0) - (a.step || 0)); });
+  }
+  function docRows() {
+    var q = regKey(dq), list = mySheets().filter(function (s) { return !q || regKey(s.reg).indexOf(q) >= 0; });
+    if (!list.length) return '<div class="card">' + empty(q ? 'No reports for a vehicle with ' + dq.trim().toUpperCase() + ' in the registration.' : 'No signed inspection reports yet.') + '</div>';
+    return '<div class="muted sm" style="margin-bottom:4px">' + list.length + ' report' + (list.length > 1 ? 's' : '') + ', newest first</div><div class="card" style="padding:4px 14px">' + list.map(function (s) {
+      var pills = (s.notRoadworthy ? '<span class="pill bad">Not roadworthy</span>' : s.defects ? '<span class="pill warn">' + s.defects + ' defect' + (s.defects > 1 ? 's' : '') + '</span>' : '<span class="pill ok">No defects</span>') +
+        (s.advisories ? '<span class="pill">' + s.advisories + ' advisor' + (s.advisories > 1 ? 'ies' : 'y') + '</span>' : '');
+      return '<button type="button" class="psrow" data-sheet="' + esc(s.jobId) + '" data-pskey="' + s.key + '"><span class="reg">' + esc(s.reg) + '</span><div class="m"><b>' + esc(s.form) + (s.step ? ', MOT step ' + s.step + ' of 3' : '') + '</b>' +
+        '<div>' + esc(WS.dateUK(s.date)) + ' · ' + esc(s.no || '') + (s.inspector ? ' · ' + esc(s.inspector) : '') + '</div></div><div class="pills">' + pills + '</div><span class="go" aria-hidden="true">›</span></button>';
+    }).join('') + '</div>';
+  }
   function docsHtml() {
-    var list = myJobs().filter(function (j) { return j.inspection && j.inspection.lockedAt; });
     return '<div class="note" style="margin-bottom:14px">Every safety inspection we have done on your vehicles, signed and locked. ' +
-      'Kept for 15 months. If the DVSA ask, send them this.</div>' +
-      (list.length ? '<div class="tablewrap"><table class="tbl"><thead><tr><th>Date</th><th>Vehicle</th>' +
-        '<th class="hide-sm">Inspector</th><th>Defects</th><th></th></tr></thead><tbody>' +
-        list.map(function (j) {
-          var v = WS.vehicle(j.vehicleId);
-          var d = (j.defects || []).length;
-          return '<tr class="click" data-sheet="' + j.id + '"><td>' + WS.dateUK(j.date) + '</td>' +
-            '<td><span class="reg">' + esc(v ? v.reg : '') + '</span></td>' +
-            '<td class="hide-sm">' + esc(j.inspection.sign.inspector.name) + '</td>' +
-            '<td>' + (d ? '<span class="pill warn">' + d + '</span>' : '<span class="pill ok">none</span>') + '</td>' +
-            '<td class="num"><span class="muted sm">Open ›</span></td></tr>';
-        }).join('') + '</tbody></table></div>'
-        : '<div class="card">' + empty('No inspection sheets yet.') + '</div>');
+      'Kept for 15 months. Open one to read it, print it or save it as a PDF for the DVSA.</div>' +
+      '<div class="psfilt"><input class="in" id="psq" type="search" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Type a registration" aria-label="Find a vehicle by registration" list="psregs" value="' + esc(dq) + '"></div>' +
+      '<datalist id="psregs">' + myVehicles().map(function (v) { return '<option value="' + esc(v.reg) + '">'; }).join('') + '</datalist>' +
+      '<div id="psl">' + docRows() + '</div>';
+  }
+  function wireDocs() {
+    var q = $('psq'); if (!q) return;
+    q.oninput = function () { dq = q.value; $('psl').innerHTML = docRows(); wireSheetRows(); };
+    wireSheetRows();
+  }
+  function wireSheetRows() {
+    document.querySelectorAll('#psl [data-sheet]').forEach(function (r) { r.onclick = function () { sheetView(r.dataset.sheet, +r.dataset.pskey || 0); }; });
   }
 
   function billsHtml() {
@@ -570,16 +693,13 @@
   function wireShell() {
     $('pOut').onclick = signOut;
     document.querySelectorAll('[data-pt]').forEach(function (b) {
-      b.onclick = function () { tab = b.dataset.pt; render(); };
+      b.onclick = function () { if (b.dataset.pt === 'fleet') LV = newLV('', false); tab = b.dataset.pt; render(); };
     });
     document.querySelectorAll('[data-yes]').forEach(function (b) {
       b.onclick = function () { decide(b.dataset.yes, true); };
     });
     document.querySelectorAll('[data-no]').forEach(function (b) {
       b.onclick = function () { decide(b.dataset.no, false); };
-    });
-    document.querySelectorAll('[data-sheet]').forEach(function (r) {
-      r.onclick = function () { sheetView(r.dataset.sheet); };
     });
     document.querySelectorAll('[data-inv]').forEach(function (r) {
       r.onclick = function (e) { if (e.target.closest('button')) return; invoiceView(r.dataset.inv); };
@@ -589,6 +709,8 @@
     });
     if (tab === 'book') wireBook();
     if (tab === 'repair') wireRepair();
+    if (tab === 'docs') wireDocs();
+    if (tab === 'fleet' || tab === 'veh') wireLorries();
   }
 
   function decide(id, yes) {
@@ -642,26 +764,28 @@
     };
   }
 
-  function sheetView(jobId) {
-    var j = WS.job(jobId), v = WS.vehicle(j.vehicleId), i = j.inspection;
-    var body = '<div class="note" style="margin-bottom:14px"><b>Signed off and locked.</b> ' +
-      'Inspected by ' + esc(i.sign.inspector.name) + ' on ' + esc(WS.dateUK(j.date)) + '. ' +
-      'This record cannot be changed by anybody, including us.</div>' +
-      '<div class="grid g3" style="margin-bottom:14px">' +
-      '<div><div class="muted sm">Service brake</div><div class="b" style="font-size:18px">' + i.brake.service + '%</div></div>' +
-      '<div><div class="muted sm">Secondary</div><div class="b" style="font-size:18px">' + i.brake.secondary + '%</div></div>' +
-      '<div><div class="muted sm">Parking</div><div class="b" style="font-size:18px">' + i.brake.parking + '%</div></div></div>' +
-      i.sections.map(function (sec) {
-        var bad = sec.items.filter(function (x) { return x.state === 'D'; }).length;
-        return '<div class="isec"><div class="sh">' + esc(sec.name) +
-          '<span class="cnt">' + (bad ? bad + ' defect' : 'all clear') + '</span></div>' +
-          sec.items.filter(function (x) { return x.state === 'D'; }).map(function (x) {
-            return '<div class="iitem"><div class="nm">' + esc(x.name) + '</div>' +
-              '<span class="pill bad">Defect</span><div class="dnote">' + esc(x.note) +
-              (x.rectBy ? '<div class="muted sm" style="margin-top:4px">Put right by ' + esc(x.rectBy) + '</div>' : '') + '</div></div>';
-          }).join('') + '</div>';
-      }).join('');
-    pop('Safety inspection · ' + (v ? v.reg : ''), body);
+  function sheetView(jobId, key) {
+    var j = WS.job(jobId), v = WS.vehicle(j.vehicleId), st = WS.state.settings, k = key || 0;
+    if (!v || v.operatorId !== me.id) return;
+    var ins = k ? ((j.motSteps || []).filter(function (x) { return x.step === k; })[0] || {}).inspection : j.inspection;
+    if (!ins || !ins.lockedAt) return;
+    var steps = mySheets().filter(function (s) { return s.jobId === jobId && s.step; }).map(function (s) { return { key: s.key, n: s.step }; });
+    var R = { key: k, step: k || (j.type === 'MOT' && WS.motStepOf ? WS.motStepOf(j) : null), steps: steps.length > 1 ? steps : [],
+      job: { no: j.no, type: j.type, date: j.date, qc: j.qc && j.qc.by ? { by: j.qc.by, at: j.qc.at } : null }, inspection: ins, rectPhotos: [],
+      vehicle: { reg: v.reg, make: v.make, model: v.model, type: v.type, tachoCal: v.tachoCal }, firm: { name: me.name, address: me.address },
+      workshop: { name: st.name, address: st.address, phone: st.phone, email: st.email } };
+    var m = $('psv');
+    if (!m) { m = WS.el('div', 'psv'); m.id = 'psv'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); document.body.appendChild(m); document.body.classList.add('psv-open'); }
+    m.innerHTML = '<div class="psv-bar"><button type="button" class="btn alt sm" id="psvx">Back</button><div class="t">' + esc((ins.formName || 'Safety inspection') + ' · ' + v.reg) + '</div>' +
+      '<button type="button" class="btn sm" id="psvp">Print or save PDF</button></div><div class="psv-body">' + PortalSheet.html(R) + '</div>';
+    m.scrollTop = 0;
+    $('psvx').onclick = function () { m.remove(); document.body.classList.remove('psv-open'); };
+    m.querySelectorAll('[data-pskey]').forEach(function (b) { b.onclick = function () { sheetView(jobId, +b.dataset.pskey); }; });
+    $('psvp').onclick = function () {
+      var t0 = document.title, off = function () { document.title = t0; window.removeEventListener('afterprint', off); };
+      document.title = PortalSheet.fileName(R); window.addEventListener('afterprint', off);
+      PortalSheet.whenLoaded(m, function () { window.print(); setTimeout(off, 1500); });
+    };
   }
 
   function invoiceView(id) {

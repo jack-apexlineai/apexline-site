@@ -7,8 +7,8 @@
   WS.DUE_SHORT = { nextPmi: 'PMI', annualTest: 'MOT', brakeTest: 'Brake test', tacho: 'Tacho', loler: 'LOLER' };
   WS.DUE_LONG = { nextPmi: 'PMI', annualTest: 'annual test (MOT)', brakeTest: 'laden brake test', tacho: 'tacho calibration', loler: 'LOLER inspection' };
   /* the job a due item books in as */
-  WS.DUE_JOB = { nextPmi: 'PMI', annualTest: 'MOT prep', brakeTest: 'PMI', tacho: 'Service', loler: 'LOLER' };
-  WS.JOB_FOR = { 'PMI': 'PMI', 'MOT prep': 'annual test (MOT)', 'LOLER': 'LOLER inspection', 'Service': 'service', 'Repair': 'repair', 'Tyres': 'tyres', 'Defect': 'defect' };
+  WS.DUE_JOB = { nextPmi: 'PMI', annualTest: 'MOT', brakeTest: 'PMI', tacho: 'Service', loler: 'LOLER' };   // an MOT is one job (8 Dec)
+  WS.JOB_FOR = { 'PMI': 'PMI', 'MOT': 'annual test (MOT)', 'MOT prep': 'annual test (MOT)', 'LOLER': 'LOLER inspection', 'Service': 'service', 'Repair': 'repair', 'Tyres': 'tyres', 'Defect': 'defect' };
 
   WS.urgency = function (date) {
     var n = WS.daysBetween(WS.day(0), date);

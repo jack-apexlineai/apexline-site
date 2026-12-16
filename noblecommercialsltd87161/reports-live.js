@@ -137,6 +137,7 @@
         'Save', function () {
           var nm = $('peName').value.trim(), sec = $('peSec').value.trim(), pv = $('pePrice').value.trim();
           if (!nm || !sec) { WS.toast('Put in the section and the item.', 'bad'); return; }
+          if (!isNew && nm === p.name && sec === p.section && (pv === '' ? p.price == null : r2(parseFloat(pv)) === p.price) && $('peUnit').value === p.unit && $('peNote').value.trim() === (p.note || '') && $('peXero').value.trim() === (p.xeroCode || '')) { O.closeModal(); WS.toast('Nothing changed.', 'ok'); return; }   // Save with nothing changed writes nothing (a POA price stays exactly as it was)
           var was = p.price;
           p.name = nm; p.section = sec; p.price = pv === '' ? null : r2(parseFloat(pv)); p.unit = $('peUnit').value; p.note = $('peNote').value.trim();
           var xc = $('peXero').value.trim(); if (xc) p.xeroCode = xc; else delete p.xeroCode;   // its own line in Xero, so income shows per service
@@ -255,6 +256,7 @@
     function dayRow(r, d) { return r.day[d] || (r.day[d] = { labour: 0, parts: 0, pay: 0 }); }
     /* the money, by the day each fitter clocked the work */
     st.jobs.forEach(function (j) {
+      if (j.clinic) return;   // a clinic invoice's job: its money comes from the clinic days below
       var cl = j.clockOns || [], tot = cl.reduce(function (s, c) { return s + span(c); }, 0), m = null;
       function add(fid, d, share) {
         var r = rows[fid]; if (!r || share <= 0) return;
@@ -270,6 +272,15 @@
       });
       else if ((j.status === 'done' || j.status === 'qc') && j.fitterId && j.date >= p.from && j.date <= p.to) add(j.fitterId, j.date, 1);
     });
+    /* clinic time (6 Dec): billable, by the day it was worked: the clinic invoice's lines once raised, else the hours at the
+       customer's rate (not invoiced yet) */
+    if (WS.clinicByFitterDay) {
+      var cd = WS.clinicByFitterDay(p.from, p.to);
+      Object.keys(cd).forEach(function (fid) {
+        var r = rows[fid]; if (!r) return;
+        Object.keys(cd[fid]).forEach(function (d) { var c = cd[fid][d], dr = dayRow(r, d); r.hours += c.worked; r.labour += c.money; dr.labour += c.money; r.notInv += c.notInv; if (c.money > 0) r.jobs['clinic|' + d] = 1; });
+      });
+    }
     /* the pay: basic off the clock a day at a time, exactly as Fitter pay works it out */
     var many = D.length > 62;
     (many ? [[p.from, p.to]] : D.map(function (d) { return [d, d]; })).forEach(function (rg) {
@@ -288,7 +299,9 @@
       Object.keys(ex[key] || {}).forEach(function (fid) {
         var x = ex[key][fid], r = rows[fid]; if (!x || !r) return;
         if (!r.entered) { r.entered = true; r.ot = 0; }
-        if (!x.none) r.extras += (+x.otHours || 0) * (+x.otRate || 0) + (+x.extra || 0);
+        // no overtime for him: saved overtime hours count for nothing, as on Fitter pay; only the extra money counts
+        var noOt = !!(WS.noOtOf && WS.noOtOf(r.f || WS.fitter(fid)));
+        if (!x.none) r.extras += (noOt ? 0 : (+x.otHours || 0) * (+x.otRate || 0)) + (+x.extra || 0);
       });
     });
     var list = F.map(function (f) {

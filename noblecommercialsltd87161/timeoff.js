@@ -33,9 +33,17 @@
         if (to < from) { WS.toast('The last day is before the first.', 'bad'); return; }
         var clash = (f.timeOff || []).filter(function (x) { return !x.removed && (!e0 || x.id !== e0.id) && x.from <= to && from <= (x.to || x.from); })[0];
         if (clash) { WS.toast(f.name.split(' ')[0] + ' is already off ' + span(clash) + ' (' + clash.kind + '). Change that one instead.', 'bad'); return; }
+        /* a holiday over a bank holiday not already booked: say it comes off the allowance (4 Dec call) */
+        if ($('toKind').value === 'Holiday' && WS.bankHolAsk) {
+          var nb = WS.bankHolsIn(from, to).filter(function (x) { return !(e0 && e0.kind === 'Holiday' && !e0.removed && e0.from <= x.date && x.date <= (e0.to || e0.from)); });
+          if (nb.length && !WS.bankHolAsk(f, nb[0].date, nb[nb.length - 1].date, f.name.split(' ')[0])) return;
+        }
+        if (hrs > WS.dayHoursOf(f)) {   // 4 Dec save sweep: more than their day was cut down to the day without a word, so what was typed was not what was kept
+          WS.toast(f.name.split(' ')[0] + "'s day is " + WS.dayHoursOf(f) + ' hours. Put that or less, or leave Hours blank for all day.', 'bad'); return;
+        }
         var e = e0 || { id: 'to' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), by: who(), at: WS.nowStamp() };
         e.kind = $('toKind').value; e.from = from; e.to = to; e.note = $('toNote').value.trim().slice(0, 120);
-        if (hrs > 0) e.hours = Math.min(WS.dayHoursOf(f), Math.round(hrs * 2) / 2); else delete e.hours;
+        if (hrs > 0) e.hours = Math.round(hrs * 2) / 2; else delete e.hours;
         if (!e0) f.timeOff = (f.timeOff || []).concat([e]); else { e.changedBy = who(); e.changedAt = WS.nowStamp(); }
         WS.save(); O.closeModal();
         var jobs = plannedOn(f.id, from, to), first = f.name.split(' ')[0];
@@ -45,7 +53,7 @@
             '<div class="hint" style="margin-bottom:10px">These are planned on ' + esc(first) + ' while ' + (e.kind === 'Holiday' ? 'he is on holiday' : 'he is off') + '. They stay on him until you move them.</div>' +
             '<div class="tablewrap"><table class="tbl"><tbody>' + jobs.map(function (j) { var v = WS.vehicle(j.vehicleId);
               return '<tr class="click" data-tojob="' + esc(j.id) + '"><td>' + esc(WS.dayName(j.date)) + '</td><td><span class="reg">' + esc(v ? v.reg : j.no) + '</span> <span class="muted sm">' + esc(j.type) + '</span></td></tr>'; }).join('') +
-            '</tbody></table></div>', 'Open the Day planner', function () { O.closeModal(); O.planDay = WS.daysBetween(WS.day(0), jobs[0].date); O.go('planner'); });
+            '</tbody></table></div>', 'Open the Day planner', function () { O.closeModal(); O.planDay = WS.daysBetween(WS.day(0), jobs[0].date); if (O.planOpenDay) O.planOpenDay(jobs[0].date); O.go('planner'); });
           document.querySelectorAll('[data-tojob]').forEach(function (r) { r.onclick = function () { O.jobCard(r.dataset.tojob); }; });
         } else if (O.render) O.render();
       });

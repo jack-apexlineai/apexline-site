@@ -4,7 +4,7 @@
    workshop's own server (portal_* functions), which only ever touches that customer's firm.
    PORTAL_ON stays false until it has been tested and George says go: until then the page says it is coming. */
 (function () {
-  var PORTAL_ON = false;
+  var PORTAL_ON = true;
   var URL = 'https://gqndktkpasendasoeiqc.supabase.co', KEY = 'sb_publishable_ELTVLRtrOaDfnoNx0QTbMQ_3-Rnh9mB';
   var $ = function (id) { return document.getElementById(id); };
   var V = $('pv');
@@ -31,6 +31,9 @@
 
   var sb = window.supabase.createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'noble:portal', detectSessionInUrl: false } });
   var D = null, tab = 'lorries', startPin = '', busy = false;
+  /* the lorry page (Schedule, Documents and timeline, Vehicle details) or the fleet calendar, on My lorries; LQ the registration search */
+  function newLV(vid, fleet) { return { vid: vid, fleet: fleet, cal: { tab: 'sched', view: vid ? 'year' : 'month', year: 0, month: '', day: '', filter: 'all' } }; }
+  var LV = newLV('', false), LQ = '';
   var bk = { sel: {}, date: '', time: '08:00', note: '', done: '' };
   var rp = { vid: '', newReg: '', chips: [], desc: '', photos: [], drive: true, date: '', time: '08:00', addr: '', who: '', urg: 'soon', done: '' };
   var TIMES = ['07:30', '08:00', '08:30', '09:00', '09:30', '10:00'];
@@ -51,7 +54,22 @@
   function logo(w) { return '<img src="' + esc(/^brand\/[a-z0-9._-]+$/i.test(w.logo || '') ? w.logo : 'brand/noble-badge.png') + '" alt="">'; }
 
   /* ---------------- sign in ---------------- */
+  /* 11 Dec, George: "select their company like Quick Skips and then just type in their PIN". No list of firms anywhere (anyone
+     with the link would see every customer): each firm gets its own link, portal.html?f=<username>, and the phone remembers the
+     firm after the first sign in. Either way they only type the PIN. The username form is still there for anyone else.
+     Same portal-login function, same PIN lockout and rate limits. */
+  var FORCE_FORM = false;
+  function presetUser() {
+    var f = ''; try { f = (new URLSearchParams(location.search).get('f') || '').trim().toLowerCase(); } catch (e) { }
+    if (/^[a-z0-9.]{3,40}$/.test(f)) return f;
+    try { var u = (localStorage.getItem('noble:portal:user') || '').trim().toLowerCase(); return /^[a-z0-9.]{3,40}$/.test(u) ? u : ''; } catch (e) { return ''; }
+  }
+  function rememberedFirm(u) {
+    try { var x = JSON.parse(localStorage.getItem('noble:portal:firm') || 'null'); return x && x.u === u && x.n ? String(x.n) : ''; } catch (e) { return ''; }
+  }
   function loginView(err) {
+    var pre = FORCE_FORM ? '' : presetUser();
+    if (pre) return pinOnlyView(pre, err);
     V.innerHTML = '<div class="pl-login"><div class="card"><div class="pl-brand"><img src="brand/noble-badge.png" alt=""><h1>Customer portal</h1>' +
       '<div class="hint">Sign in with the username and PIN the workshop gave you.</div></div>' +
       '<label class="f"><span class="lb">Username</span><input class="in" id="lu" autocomplete="username" autocapitalize="none" spellcheck="false"></label>' +
@@ -64,6 +82,34 @@
       if (busy) return;
       var u = $('lu').value.trim(), p = $('lp').value.trim();
       if (!u || !/^\d{4}$/.test(p)) { $('le').textContent = 'Put in your username and your 4 digit PIN.'; return; }
+      FORCE_FORM = false; signIn(u, p);
+    };
+    $('lg').onclick = go;
+    $('lp').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+  }
+  /* the firm is already known (its own link, or this phone signed in before): just the PIN */
+  function pinOnlyView(u, err) {
+    var firm = rememberedFirm(u);
+    V.innerHTML = '<div class="pl-login"><div class="card"><div class="pl-brand"><img src="brand/noble-badge.png" alt="">' +
+      '<h1 id="lfirm">' + esc(firm || 'Customer portal') + '</h1><div class="hint">' + (firm ? '' : 'Account <b>' + esc(u) + '</b>. ') + 'Type your 4 digit PIN.</div></div>' +
+      '<label class="f"><span class="lb">PIN</span><input class="in pl-pin" id="lp" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password" aria-label="Your 4 digit PIN"></label>' +
+      '<input type="hidden" id="lu" value="' + esc(u) + '">' +
+      '<div class="pl-err" id="le">' + esc(err || '') + '</div><button class="btn pbig" id="lg">Sign in</button>' +
+      '<p class="hint" style="margin-top:14px;text-align:center"><button type="button" class="lnk" id="lother">Not ' + esc(firm || u) + '? Sign in with a username</button></p>' +
+      '<p class="hint" style="margin-top:6px;text-align:center">Forgotten your PIN? Ring the workshop and they will give you a new one.</p></div></div>';
+    $('lp').focus();
+    var go = function () {
+      if (busy) return;
+      var p = $('lp').value.trim();
+      if (!/^\d{4}$/.test(p)) { $('le').textContent = 'Your PIN is 4 numbers.'; return; }
+      signIn(u, p);
+    };
+    $('lg').onclick = go;
+    $('lp').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+    $('lp').oninput = function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); if (this.value.length === 4) go(); };   // the 4th number signs in
+    $('lother').onclick = function () { FORCE_FORM = true; try { localStorage.removeItem('noble:portal:user'); localStorage.removeItem('noble:portal:firm'); } catch (e) { } loginView(); };
+  }
+  function signIn(u, p) {
       busy = true; $('lg').disabled = true; $('lg').textContent = 'Signing in...';
       sb.functions.invoke('portal-login', { body: { username: u, pin: p } }).then(function (r) {
         var d = r && r.data;
@@ -74,10 +120,7 @@
           busy = false;
           if (d.must_change) { startPin = p; pinView(); } else load();
         });
-      }).catch(function (e) { busy = false; if ($('lg')) { $('lg').disabled = false; $('lg').textContent = 'Sign in'; } if ($('le')) $('le').textContent = e.message; if ($('lp')) $('lp').value = ''; });
-    };
-    $('lg').onclick = go;
-    $('lp').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+      }).catch(function (e) { busy = false; if ($('lg')) { $('lg').disabled = false; $('lg').textContent = 'Sign in'; } if ($('le')) $('le').textContent = e.message; if ($('lp')) { $('lp').value = ''; $('lp').focus(); } });
   }
   function pinView(err) {
     V.innerHTML = '<div class="pl-login"><div class="card"><div class="pl-brand"><img src="brand/noble-badge.png" alt=""><h1>Choose your own PIN</h1>' +
@@ -98,7 +141,7 @@
       });
     };
   }
-  function signOut() { sb.auth.signOut().then(function () { D = null; loginView(); }); }
+  function signOut() { sb.auth.signOut().then(function () { D = null; RS = { list: null, docs: [], at: 0, q: '', err: '', busy: false }; LV = newLV('', false); LQ = ''; HS = { list: null, busy: false, at: 0 }; closeSheet(); loginView(); }); }
 
   /* ---------------- data ---------------- */
   function load(quiet) {
@@ -110,6 +153,7 @@
         return;
       }
       D = d; brand(d.workshop || {});
+      try { if (d.me && d.me.username && d.firm && d.firm.name) localStorage.setItem('noble:portal:firm', JSON.stringify({ u: String(d.me.username).toLowerCase(), n: d.firm.name })); } catch (e) { }
       var a = document.activeElement;
       if (quiet && a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;   // never under someone typing
       render();
@@ -124,16 +168,16 @@
   function unpaid() { return (D.invoices || []).filter(function (i) { return !i.paid; }); }
   function render() {
     var w = D.workshop || {}, wa = waiting().length;
-    var T = [['lorries', 'My lorries', ''], ['jobs', 'Jobs', openJobs().length || ''], ['extra', 'Extra work', wa || ''], ['book', 'Book in', ''], ['report', 'Report a problem', ''], ['owe', 'What we owe', unpaid().length || '']];
+    var T = [['lorries', 'My lorries', ''], ['reports', 'Inspection reports', ''], ['jobs', 'Jobs', openJobs().length || ''], ['extra', 'Extra work', wa || ''], ['book', 'Book in', ''], ['report', 'Report a problem', ''], ['owe', 'What we owe', unpaid().length || '']];
     V.innerHTML = '<div class="ph">' + logo(w) + '<div class="t"><b>' + esc(D.firm.name) + '</b><span>' + esc(D.me.name || D.me.username) + ' · ' + esc(w.name || '') + '</span></div>' +
       '<button class="btn alt sm" id="so">Sign out</button></div>' +
       (wa ? '<div class="pnote"><b>' + wa + ' job' + (wa > 1 ? 's are' : ' is') + ' waiting on your OK.</b> Nothing extra is done until you answer. <button class="lnk" data-t="extra">See it</button></div>' : '') +
       '<div class="ptabs" role="tablist">' + T.map(function (t) { return '<button role="tab" data-t="' + t[0] + '"' + (tab === t[0] ? ' class="on" aria-selected="true"' : '') + '>' + t[1] + (t[2] !== '' ? '<span class="n">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div>' +
-      '<div id="pb">' + ({ lorries: lorriesHtml, jobs: jobsHtml, extra: extraHtml, book: bookHtml, report: reportHtml, owe: oweHtml })[tab]() + '</div>' +
+      '<div id="pb">' + ({ lorries: lorriesHtml, reports: reportsHtml, jobs: jobsHtml, extra: extraHtml, book: bookHtml, report: reportHtml, owe: oweHtml })[tab]() + '</div>' +
       '<div class="pfoot">' + esc(w.name || '') + (w.phone ? ' · ' + esc(w.phone) : '') + (w.email ? ' · ' + esc(w.email) : '') + '</div>';
     $('so').onclick = signOut;
-    document.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { tab = b.dataset.t; render(); window.scrollTo(0, 0); }; });
-    ({ lorries: function () { }, jobs: function () { }, extra: wireExtra, book: wireBook, report: wireReport, owe: function () { } })[tab]();
+    document.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { if (b.dataset.t === 'lorries') LV = newLV('', false); tab = b.dataset.t; render(); window.scrollTo(0, 0); }; });
+    ({ lorries: wireLorries, reports: wireReports, jobs: function () { }, extra: wireExtra, book: wireBook, report: wireReport, owe: function () { } })[tab]();
     document.querySelectorAll('.pthumbs img').forEach(function (im) { im.onclick = function () { var z = document.createElement('div'); z.className = 'pzoom'; z.innerHTML = '<img src="' + im.src + '" alt="">'; z.onclick = function () { z.remove(); }; document.body.appendChild(z); }; });
   }
   function dueChip(v, k) {
@@ -142,17 +186,101 @@
     return '<span class="pill ' + cls + '">' + esc(k[1]) + ' ' + esc(parse(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + (n < 0 ? ', overdue' : '') + '</span>';
   }
   function lorriesHtml() {
+    if (LV.vid && !veh(LV.vid).id) LV.vid = '';
+    if (LV.vid || LV.fleet) return lorryPageHtml();
     var open = openJobs().slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
     return '<div class="card"><div class="ch"><h2>In the workshop now</h2></div>' + (open.length ? open.map(function (j) {
         var v = veh(j.vehicleId), s = status(j);
         return '<div class="prow"><span class="reg">' + esc(v.reg || '') + '</span><div class="m"><b>' + esc(j.tfType || j.type) + '</b><div>' + esc(dayLabel(j.date)) + (j.dropOff ? ', drop off ' + esc(j.dropOff) : '') + '</div></div><span class="pill ' + s[1] + '">' + esc(s[0]) + '</span></div>';
       }).join('') : '<div class="muted">Nothing of yours is in the workshop.</div>') + '</div>' +
       '<div class="card"><div class="ch"><h2>Your lorries</h2><div class="sp"><span class="muted sm">' + D.vehicles.length + '</span></div></div>' +
+      (D.vehicles.length ? '<button type="button" class="btn" id="plfleet" style="margin-bottom:12px">Calendar for all lorries</button>' +
+        '<input class="plq" id="plq" type="search" placeholder="Search by registration" aria-label="Search by registration" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(LQ) + '">' +
+        '<div class="muted" id="plqn" hidden></div>' +
+        '<div class="hint" style="margin-bottom:8px">Tap a lorry to see its schedule, its documents and its details.</div>' : '') +
       (D.vehicles.length ? D.vehicles.map(function (v) {
-        return '<div class="plorry"><div class="r1"><span class="reg">' + esc(v.reg || v.fleetNo || '') + '</span><b style="font-size:13.5px">' + esc(((v.make || '') + ' ' + (v.model || '')).trim() || 'Details to follow') + '</b>' +
+        return '<button type="button" class="plorry tap" data-plv="' + esc(v.id) + '" data-rk="' + esc(regKey(v.reg) + ' ' + regKey(v.fleetNo)) + '"><span class="cal">Open ›</span><div class="r1"><span class="reg">' + esc(v.reg || v.fleetNo || '') + '</span><b style="font-size:13.5px">' + esc(((v.make || '') + ' ' + (v.model || '')).trim() || 'Details to follow') + '</b>' +
           (v.vor ? '<span class="pill bad">off the road</span>' : '') + (v.needsCheck ? '<span class="pill">being checked</span>' : '') + '</div>' +
-          '<div class="dues">' + (DUE.map(function (k) { return dueChip(v, k); }).join('') || '<span class="muted sm">No dates on file yet</span>') + '</div></div>';
+          '<div class="dues">' + (DUE.map(function (k) { return dueChip(v, k); }).join('') || '<span class="muted sm">No dates on file yet</span>') + '</div></button>';
       }).join('') : '<div class="muted">No lorries on your account yet. Ring the workshop to add them.</div>') + '</div>';
+  }
+  /* ---------------- a lorry's own calendar, or all of them (11 Dec, George: "go on to each individual lorry and get like a
+     calendar view of when they're due their safety inspections"). Drawn by portal-cal.js from this firm's own data only. */
+  function lorryPageHtml() {
+    var v = LV.vid ? veh(LV.vid) : null;
+    var head = v ? '<div class="plv-h"><span class="reg">' + esc(v.reg || v.fleetNo || '') + '</span><b>' + esc(((v.make || '') + ' ' + (v.model || '')).trim()) + '</b>' +
+        (v.vor ? '<span class="pill bad">off the road</span>' : '') + '</div><div class="dues" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">' + DUE.map(function (k) { return dueChip(v, k); }).join('') + '</div>' +
+        (v.noPmi ? '<div class="hint">No regular safety inspections are set for this one. Ring the workshop if it needs them.</div>' : +v.pmiWeeks ? '<div class="hint">Safety inspection every ' + (+v.pmiWeeks) + ' weeks.</div>' : '')
+      : '<div class="hint">Every lorry on your account. Tap a lorry in a day to open its documents and reports, or a lorry in the list to open its own calendar.</div>';
+    return '<div class="card"><div class="ch"><h2>' + (v ? 'Your lorry' : 'All lorries calendar') + '</h2><div class="sp"><button type="button" class="btn alt sm" id="plback">' + (v && LV.fleet ? 'All lorries calendar' : 'Back to my lorries') + '</button></div></div>' +
+      head + '<div id="pcbox">' + lvCalHtml() + '</div></div>';
+  }
+  function lvCalData() {
+    var vs = LV.vid ? [veh(LV.vid)] : (D.vehicles || []);
+    return { today: today(), fleet: !LV.vid, phone: (D.workshop || {}).phone || '', compFrom: (D.workshop || {}).compFrom || '', vehicles: vs, jobs: D.jobs || [], sheets: RS.list || [], docs: RS.docs || [], history: HS.list || [],
+      sheetsLoading: !RS.list, historyLoading: !HS.list };
+  }
+  function lvCalHtml() {
+    if (!window.PortalCal) return '<div class="muted">The calendar could not load. Pull down to refresh.</div>';
+    return PortalCal.page(LV.cal, lvCalData());
+  }
+  /* the work done before the move to this system (the old system's history), the firm's own lorries only (portal_history).
+     If it cannot load, the page carries on without it */
+  var HS = { list: null, busy: false, at: 0 };
+  function loadHistory() {
+    if (HS.busy || (HS.list && Date.now() - HS.at < 300000)) return;
+    HS.busy = true;
+    sb.rpc('portal_history').then(function (r) {
+      HS.busy = false; var d = r && r.data;
+      if (d && d.code === 'set_pin') { pinView(); return; }
+      HS.list = d && d.ok && Array.isArray(d.history) ? d.history : (HS.list || []); HS.at = Date.now();
+      if (tab === 'lorries' && LV.vid && $('pcbox')) lvDrawCal();
+    }, function () { HS.busy = false; if (!HS.list) HS.list = []; if (tab === 'lorries' && LV.vid && $('pcbox')) lvDrawCal(); });
+  }
+  function lvDrawCal() { var b = $('pcbox'); if (!b) return; b.innerHTML = lvCalHtml(); lvWireCal(); }
+  function lvWireCal() {
+    if (!window.PortalCal) return;
+    PortalCal.wire($('pcbox'), LV.cal, { redraw: lvDrawCal, sheet: function (j, k) { openSheet(j, k); }, doc: function (p, b) { openDoc(p, b); },
+      veh: function (id) { var keep = LV.vid ? LV.fleetCal : LV.cal; LV = newLV(id, true); LV.fleetCal = keep; render(); window.scrollTo(0, 0); },
+      docs: function (id, month) {
+        if (LV.vid) { LV.cal.tab = 'docs'; LV.cal.back = month; LV.cal.backSelf = true; LV.cal.filter = 'all'; lvDrawCal(); window.scrollTo(0, 0); return; }
+        var keep = LV.cal; LV = newLV(id, true); LV.fleetCal = keep; LV.cal.tab = 'docs'; LV.cal.back = month; render(); window.scrollTo(0, 0);
+      },
+      back: function () {
+        if (!LV.vid || LV.cal.backSelf || !LV.fleetCal || !LV.fleet) return false;
+        LV = { vid: '', fleet: true, cal: LV.fleetCal }; LV.cal.day = ''; render(); window.scrollTo(0, 0); return true;
+      },
+      book: function (list) { bookFrom(list); } });
+  }
+  /* "Book it in" on the calendar: open Book in with those lorries ticked and the right job picked */
+  function bookFrom(list) {
+    var ok = (D.types || []).map(function (t) { return t.type; });
+    bk.sel = {}; bk.date = ''; bk.done = '';
+    list.forEach(function (x) { if (veh(x.vid).id) bk.sel[x.vid] = ok.indexOf(x.type) >= 0 ? x.type : suggest(veh(x.vid)); });
+    tab = 'book'; render(); window.scrollTo(0, 0);
+  }
+  function wireLorries() {
+    document.querySelectorAll('[data-plv]').forEach(function (b) { b.onclick = function () { LV = newLV(b.dataset.plv, false); render(); window.scrollTo(0, 0); }; });
+    if ($('plfleet')) $('plfleet').onclick = function () { LV = newLV('', true); render(); window.scrollTo(0, 0); };
+    if ($('plback')) $('plback').onclick = function () {
+      var keep = LV.vid && LV.fleet ? LV.fleetCal : null;
+      LV = newLV('', !!(LV.vid && LV.fleet));
+      if (keep) { LV.cal = keep; LV.cal.day = ''; }   // back to the all lorries calendar on the month it was on
+      render(); window.scrollTo(0, 0);
+    };
+    if ($('pcbox')) { lvWireCal(); loadReports(); if (LV.vid) loadHistory(); }
+    var q = $('plq');
+    if (q) {
+      var filter = function () {
+        var k = regKey(q.value), shown = [];
+        document.querySelectorAll('[data-rk]').forEach(function (b) { var on = !k || b.dataset.rk.indexOf(k) >= 0; b.hidden = !on; if (on) shown.push(b); });
+        var n = $('plqn'); n.hidden = !k || shown.length > 0; n.textContent = k ? 'No lorry on your account with ' + q.value.trim().toUpperCase() + ' in the registration.' : '';
+        return shown;
+      };
+      q.oninput = function () { LQ = q.value; filter(); };
+      q.onkeydown = function (e) { if (e.key === 'Enter') { var sh = filter(); if (sh.length === 1) sh[0].click(); } };
+      filter();
+    }
   }
   function jobsHtml() {
     var list = (D.jobs || []);
@@ -162,6 +290,119 @@
       return '<div class="prow"><span class="reg">' + esc(v.reg || '') + '</span><div class="m"><b>' + esc(j.tfType || j.type) + '</b><div>' + esc(dateUK(j.date)) + ' · ' + esc(j.no || '') + (j.orderNo ? ' · order ' + esc(j.orderNo) : '') + '</div></div><span class="pill ' + s[1] + '">' + esc(s[0]) + '</span></div>';
     }).join('') + '</div>';
   }
+  /* ---------------- inspection reports (10 Dec: "Inspection reports is the main one customer will be after", George) ----------------
+     Every signed sheet on the firm's own lorries, MOT step sheets too, and the brake test printouts the office has scanned in,
+     newest first, found by registration. Each opens full screen and prints or saves as a PDF. Only ever this firm's: the server
+     (portal_sheets, portal_sheet and the file store rule) checks the job and the lorry are theirs. */
+  var RS = { list: null, docs: [], at: 0, q: '', err: '', busy: false };
+  function regKey(s) { return String(s || '').replace(/\s+/g, '').toUpperCase(); }
+  function loadReports(force) {
+    if (RS.busy || (!force && RS.list && Date.now() - RS.at < 60000)) return;
+    RS.busy = true;
+    sb.rpc('portal_sheets').then(function (r) {
+      RS.busy = false;
+      var d = r.data;
+      if (!d || !d.ok) { if (d && d.code === 'set_pin') { pinView(); return; } RS.err = (d && d.reason) || 'Could not load your reports. Try again in a minute.'; if (!RS.list) RS.list = []; }
+      else { RS.list = d.sheets || []; RS.docs = d.docs || []; RS.at = Date.now(); RS.err = ''; }
+      if (tab === 'reports' && $('psl')) { $('psl').innerHTML = reportRows(); wireRows(); }
+      if (tab === 'lorries' && (LV.vid || LV.fleet) && $('pcbox')) lvDrawCal();
+    }, function () { RS.busy = false; RS.err = 'No signal. Try again when you have signal.'; if (!RS.list) RS.list = []; if (tab === 'reports' && $('psl')) $('psl').innerHTML = reportRows(); });
+  }
+  function reportRows() {
+    if (!RS.list) return '<div class="muted psempty">Loading your reports...</div>';
+    var q = regKey(RS.q);
+    var rows = RS.list.map(function (s) { return { k: 's', d: s.date || '', at: s.lockedAt || '', s: s }; })
+      .concat(RS.docs.map(function (x) { return { k: 'd', d: x.date || '', at: '', s: x }; }))
+      .filter(function (r) { return !q || regKey(r.s.reg).indexOf(q) >= 0; })
+      .sort(function (a, b) { return b.d.localeCompare(a.d) || b.at.localeCompare(a.at) || ((b.s.step || 0) - (a.s.step || 0)); });
+    if (!rows.length) return (RS.err ? '<div class="pl-err">' + esc(RS.err) + '</div>' : '') + '<div class="muted psempty">' + (q ? 'No reports for a lorry with ' + esc(RS.q.trim().toUpperCase()) + ' in the registration.'
+      : 'No signed inspection reports yet. Reports signed off from 1 December 2026 show here. For anything older, ask the workshop.') + '</div>';
+    return (RS.err ? '<div class="pl-err">' + esc(RS.err) + '</div>' : '') + '<div class="muted sm" style="margin-bottom:4px">' + rows.length + ' report' + (rows.length > 1 ? 's' : '') + ', newest first</div>' + rows.map(function (r) {
+      var s = r.s;
+      if (r.k === 'd') return '<button type="button" class="psrow" data-psdoc="' + esc(s.path) + '"><span class="reg">' + esc(s.reg || '') + '</span><div class="m"><b>' + esc(s.kind) + '</b><div>' + esc(dateUK(s.date)) + ' · PDF from the workshop</div></div>' +
+        '<div class="pills"><span class="pill">PDF</span></div><span class="go" aria-hidden="true">›</span></button>';
+      var pills = (s.notRoadworthy ? '<span class="pill bad">Not roadworthy</span>' : s.defects ? '<span class="pill warn">' + s.defects + ' defect' + (s.defects > 1 ? 's' : '') + '</span>' : '<span class="pill ok">No defects</span>') +
+        (s.advisories ? '<span class="pill">' + s.advisories + ' advisor' + (s.advisories > 1 ? 'ies' : 'y') + '</span>' : '');
+      return '<button type="button" class="psrow" data-psjob="' + esc(s.jobId) + '" data-pskey="' + esc(s.key) + '"><span class="reg">' + esc(s.reg || '') + '</span><div class="m"><b>' + esc(s.form) + (s.step ? ', MOT step ' + esc(s.step) + ' of 3' : '') + '</b>' +
+        '<div>' + esc(dateUK(s.date)) + ' · ' + esc(s.no || '') + (s.inspector ? ' · ' + esc(s.inspector) : '') + '</div></div><div class="pills">' + pills + '</div><span class="go" aria-hidden="true">›</span></button>';
+    }).join('');
+  }
+  function reportsHtml() {
+    loadReports(false);
+    return '<div class="card"><div class="ch"><h2>Inspection reports</h2></div>' +
+      '<div class="hint" style="margin-bottom:10px">Every inspection the workshop has signed off on your lorries, with brake test printouts. Open one to read it, print it or save it as a PDF for the DVSA.</div>' +
+      '<div class="psfilt"><input class="in" id="psq" type="search" inputmode="search" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Type a registration" aria-label="Find a lorry by registration" list="psregs" value="' + esc(RS.q) + '">' +
+      (RS.q ? '<button type="button" class="btn alt sm" id="psqx">Clear</button>' : '') + '</div>' +
+      '<datalist id="psregs">' + (D.vehicles || []).map(function (v) { return '<option value="' + esc(v.reg || '') + '">'; }).join('') + '</datalist>' +
+      '<div id="psl">' + reportRows() + '</div></div>';
+  }
+  function wireRows() {
+    document.querySelectorAll('[data-psjob]').forEach(function (b) { b.onclick = function () { openSheet(b.dataset.psjob, +b.dataset.pskey || 0); }; });
+    document.querySelectorAll('[data-psdoc]').forEach(function (b) { b.onclick = function () { openDoc(b.dataset.psdoc, b); }; });
+  }
+  function wireReports() {
+    var q = $('psq');
+    q.oninput = function () { RS.q = q.value; $('psl').innerHTML = reportRows(); wireRows(); var x = $('psqx'); if (!!RS.q !== !!x) { render(); var n = $('psq'); n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch (e) { } } };
+    if ($('psqx')) $('psqx').onclick = function () { RS.q = ''; render(); };
+    wireRows();
+  }
+  function fileUrl(path) {
+    return sb.storage.from('job-docs').createSignedUrl(path, 300).then(function (r) { return (r && r.data && (r.data.signedUrl || r.data.signedURL)) || ''; }, function () { return ''; });
+  }
+  function openDoc(path, b) {
+    var w = null; try { w = window.open('', '_blank'); } catch (e) { }   // opened now, inside the tap, so a phone does not block it
+    b.disabled = true;
+    fileUrl(path).then(function (u) {
+      b.disabled = false;
+      if (!u) { if (w) w.close(); toast('That printout could not be opened. Ask the workshop for a copy.', 'bad'); return; }
+      if (w) w.location.href = u; else location.href = u;
+    });
+  }
+  var sv = null;   // the report open now
+  function closeSheet(fromBack) {
+    var m = $('psv'); if (m) m.remove();
+    document.body.classList.remove('psv-open');
+    if (sv && sv.pushed && !fromBack) { sv.pushed = false; try { history.back(); } catch (e) { } }
+    sv = null;
+  }
+  window.addEventListener('popstate', function () { if (sv) { sv.pushed = false; closeSheet(true); } });
+  function openSheet(jobId, key) {
+    var m = $('psv');
+    if (!m) {
+      m = document.createElement('div'); m.className = 'psv'; m.id = 'psv'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Inspection report');
+      document.body.appendChild(m); document.body.classList.add('psv-open');
+      sv = { pushed: false };
+      try { history.pushState({ psv: 1 }, ''); sv.pushed = true; } catch (e) { }
+    }
+    m.innerHTML = '<div class="psv-bar"><button type="button" class="btn alt sm" id="psvx">Back</button><div class="t">Inspection report</div></div><div class="psv-body"><div class="muted">Opening the report...</div></div>';
+    $('psvx').onclick = function () { closeSheet(); };
+    sb.rpc('portal_sheet', { p_job: jobId, p_key: key }).then(function (r) {
+      var d = r.data;
+      if (!$('psv')) return;
+      if (!d || !d.ok) { m.querySelector('.psv-body').innerHTML = '<div class="pl-err">' + esc((d && d.reason) || 'That report could not be opened. Try again in a minute.') + '</div>'; return; }
+      d.steps = (RS.list || []).filter(function (s) { return s.jobId === jobId && s.step; }).map(function (s) { return { key: +s.key, n: +s.step }; });
+      if (d.steps.length < 2) d.steps = [];
+      var title = PortalSheet.fileName(d);
+      m.innerHTML = '<div class="psv-bar"><button type="button" class="btn alt sm" id="psvx">Back</button><div class="t">' + esc((d.inspection.formName || 'Safety inspection') + ' · ' + (d.vehicle.reg || '')) + '</div>' +
+        '<button type="button" class="btn sm" id="psvp">Print or save PDF</button></div><div class="psv-body">' + PortalSheet.html(d) + '</div>';
+      $('psvx').onclick = function () { closeSheet(); };
+      PortalSheet.fill(m, fileUrl);
+      m.querySelector('.psheet').onclick = function (e) {   // tap a photo to see it big, as on the office
+        var im = e.target.closest && e.target.closest('img.thumb, img.psrp, img.psbpi');
+        if (!im || !im.getAttribute('src')) return;
+        var z = document.createElement('div'); z.className = 'pzoom'; z.setAttribute('role', 'button'); z.setAttribute('aria-label', 'Close the photo');
+        z.innerHTML = '<img src="' + esc(im.getAttribute('src')) + '" alt="' + esc(im.alt || '') + '">'; z.onclick = function () { z.remove(); }; document.body.appendChild(z);
+      };
+      m.querySelectorAll('[data-pskey]').forEach(function (b) { b.onclick = function () { openSheet(jobId, +b.dataset.pskey); }; });
+      m.scrollTop = 0;
+      $('psvp').onclick = function () {
+        var t0 = document.title, off = function () { document.title = t0; window.removeEventListener('afterprint', off); };
+        document.title = title; window.addEventListener('afterprint', off);
+        PortalSheet.whenLoaded(m, function () { window.print(); setTimeout(off, 1500); });
+      };
+    }, function () { if ($('psv')) m.querySelector('.psv-body').innerHTML = '<div class="pl-err">No signal. Try again when you have signal.</div>'; });
+  }
+
   /* ---------------- extra work ---------------- */
   function extraHtml() {
     var list = D.approvals || [];
@@ -203,8 +444,8 @@
     for (var i = 0; i < lead; i++) h += '<button class="gap" disabled></button>';
     list.forEach(function (d) {
       var full = !d.closed && d.free < Math.max(need, 0.5), off = d.closed || full, dt = parse(d.date);
-      var lab = d.closed ? 'Closed' : full ? 'Full' : d.free >= 16 ? 'Room' : 'Filling';
-      h += '<button data-' + attr + '="' + d.date + '"' + (sel === d.date ? ' class="on"' : '') + (off ? ' disabled' : '') + ' aria-label="' + esc(dayLabel(d.date) + ', ' + lab) + '"><b>' + dt.getDate() + '</b><i>' +
+      var lab = d.closed ? 'Closed' : full ? 'Full' : d.free >= 16 ? 'Room' : 'Filling';   // never hours: the portal's share of a day is the office's business
+      h += '<button data-' + attr + '="' + d.date + '"' + (sel === d.date ? ' class="on"' : '') + (off ? ' disabled' : '') + ' aria-label="' + esc(dayLabel(d.date) + ', ' + (full ? 'Full, pick another day' : lab)) + '"><b>' + dt.getDate() + '</b><i>' +
         (dt.getDate() === 1 ? dt.toLocaleDateString('en-GB', { month: 'short' }) : lab) + '</i></button>';
     });
     return h + '</div>';
@@ -213,6 +454,21 @@
     var best = null;
     DUE.forEach(function (k) { if (v[k[0]] && (k[0] === 'nextPmi' || k[0] === 'annualTest') && (!best || v[k[0]] < best.d)) best = { d: v[k[0]], t: k[0] === 'annualTest' ? 'MOT prep' : 'PMI' }; });
     return best ? best.t : 'PMI';
+  }
+  /* 11 Dec, the workshop office: "this used to give an estimate when booking a lorry in". It is what the office's own Book in
+     shows: How long should it take, the workshop's standard time for the job (Settings, the same figures the office uses), as
+     the office writes it ("1h 30m"). Time only: the office shows no price when it books in. */
+  function dur(hours) { var m = Math.max(0, Math.round((+hours || 0) * 60)), h = Math.floor(m / 60), r = m % 60; return !h ? r + 'm' : r ? h + 'h ' + r + 'm' : h + 'h'; }
+  function typeLabel(t) { var x = (D.types || []).filter(function (y) { return y.type === t; })[0]; return x ? x.label : t; }
+  function estHtml(ids) {
+    if (!ids.length) return '';
+    var tot = ids.reduce(function (s, id) { return s + typeHours(bk.sel[id]); }, 0);
+    return '<div class="pest" id="bkEst"><div class="pest-h">How long it should take</div>' + ids.map(function (id) {
+        var v = veh(id);
+        return '<div class="pest-r"><span class="reg">' + esc(v.reg || v.fleetNo || '') + '</span><span class="m">' + esc(typeLabel(bk.sel[id])) + '</span><b>' + esc(dur(typeHours(bk.sel[id]))) + '</b></div>';
+      }).join('') +
+      (ids.length > 1 ? '<div class="pest-r pest-t"><span class="m">Total</span><b>' + esc(dur(tot)) + '</b></div>' : '') +
+      '<div class="muted sm">An estimate, from the workshop\'s standard time for the job. Any defects found are on top.</div></div>';
   }
   function bookHtml() {
     var ids = Object.keys(bk.sel), need = ids.reduce(function (s, id) { return s + typeHours(bk.sel[id]); }, 0);
@@ -224,11 +480,12 @@
           '<div class="dues" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">' + DUE.slice(0, 2).map(function (k) { return dueChip(v, k); }).join('') + '</div>' +
           (on ? '<select class="in" data-bt="' + esc(v.id) + '">' + (D.types || []).map(function (t) { return '<option value="' + esc(t.type) + '"' + (bk.sel[v.id] === t.type ? ' selected' : '') + '>' + esc(t.label) + '</option>'; }).join('') + '</select>' : '') + '</div></label>';
       }).join('') : '<div class="muted">No lorries on your account yet.</div>') + '</div>' +
-      '<div class="card"><div class="ch"><h2>2. Pick a day</h2></div><div class="hint" style="margin-bottom:10px">' + (ids.length ? 'Tomorrow up to 8 weeks ahead. Greyed days are closed or full.' : 'Pick lorries first.') + '</div>' + calHtml(bk.date, need, 'bd') + '</div>' +
+      '<div class="card"><div class="ch"><h2>2. Pick a day</h2></div><div class="hint" style="margin-bottom:10px">' + (ids.length ? 'Tomorrow up to 8 weeks ahead. A day marked Full or Closed cannot be picked: pick another day.' : 'Pick lorries first.') + '</div>' + calHtml(bk.date, need, 'bd') + '</div>' +
       '<div class="card"><div class="ch"><h2>3. Drop off time</h2></div><div class="seg">' + TIMES.map(function (t) { return '<button data-btm="' + t + '"' + (bk.time === t ? ' class="on"' : '') + '>' + t + '</button>'; }).join('') + '</div>' +
       '<label class="f" style="margin-top:12px"><span class="lb">Anything the workshop should know (optional)</span><textarea class="in" id="bn" rows="2">' + esc(bk.note) + '</textarea></label>' +
+      estHtml(ids) +
       '<button class="btn pbig" id="bgo"' + (ids.length && bk.date ? '' : ' disabled') + '>Request ' + (ids.length ? ids.length + ' lorr' + (ids.length === 1 ? 'y' : 'ies') + (bk.date ? ' for ' + esc(dayLabel(bk.date)) : '') : 'the booking') + '</button>' +
-      '<div class="hint" style="margin-top:8px">The workshop confirms every booking. You will hear back from them.</div></div>';
+      '<div class="hint" style="margin-top:8px">The workshop confirms every booking. You will hear back from them.' + ((D.workshop || {}).phone ? ' Or ring the workshop on ' + esc(D.workshop.phone) + '.' : '') + '</div></div>';
   }
   function wireBook() {
     document.querySelectorAll('[data-bv]').forEach(function (c) { c.onchange = function () { var v = veh(c.dataset.bv); if (c.checked) bk.sel[v.id] = suggest(v); else delete bk.sel[v.id]; bk.done = ''; render(); }; });

@@ -502,7 +502,7 @@ WS.seed = function () {
     var paid = i < done.length * 0.45;
     var inv = {
       id: 'i' + invn, no: 'INV-' + invn, jobId: j.id, vehicleId: j.vehicleId, operatorId: j.operatorId,
-      date: j.date, due: WS.day(WS.daysBetween(T, j.date) + (op.terms || 30)),
+      date: j.date, due: WS.day(WS.daysBetween(T, j.date) + (op.terms != null && op.terms !== '' ? +op.terms : 30)),
       hours: Math.round(hrs * 100) / 100, rate: rate,
       labour: labour, partsNet: partsNet, discount: disc, net: net, vat: vat,
       total: Math.round((net + vat) * 100) / 100,

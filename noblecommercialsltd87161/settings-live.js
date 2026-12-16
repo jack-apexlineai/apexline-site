@@ -164,6 +164,7 @@
       '<div class="inline" style="gap:16px;margin:4px 0 10px;flex-wrap:wrap">' +
       '<label class="inline" style="gap:6px"><input type="checkbox" id="shBrake"' + (f.brake ? ' checked' : '') + ro() + '> Brake test figures</label>' +
       '<label class="inline" style="gap:6px"><input type="checkbox" id="shTorque"' + (f.retorque ? ' checked' : '') + ro() + '> Wheel re torque</label>' +
+      '<label class="inline" style="gap:6px"><input type="checkbox" id="shTyre"' + (f.tyreInfo === true ? ' checked' : '') + ro() + '> Tyre size and date boxes</label>' +
       '<label class="inline" style="gap:6px">Counts as <select class="in" id="shKind" style="width:auto"' + ro() + '>' +
       [['pmi', 'a safety inspection (moves the next PMI date)'], ['mot', 'an MOT'], ['service', 'a service'], ['check', 'a check']].map(function (k) { return '<option value="' + k[0] + '"' + (f.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label></div>' +
       '<div class="muted sm" style="margin-bottom:10px">Used by: ' + (used.length ? used.map(esc).join(', ') : 'no job type yet (pick it on Job types)') + '</div>' +
@@ -178,6 +179,7 @@
   function ensureOwnForms() { if (!st().forms || !st().forms.length) st().forms = JSON.parse(JSON.stringify(WS.FORMS || [])); return st().forms; }
   function readSheet(f) {
     f.name = $('shName').value.trim() || f.name; f.brake = $('shBrake').checked; f.retorque = $('shTorque').checked; f.kind = $('shKind').value;
+    if ($('shTyre') && ($('shTyre').checked || f.tyreInfo != null)) f.tyreInfo = $('shTyre').checked;   // off by default; set, never removed
     f.sections = f.sections.map(function (s, i) {
       var items = document.querySelector('[data-shitems="' + i + '"]').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
       return Object.assign({}, s, { name: document.querySelector('[data-shsec="' + i + '"]').value.trim() || s.name, items: items, std: false });
@@ -188,7 +190,12 @@
     $('shPick').onchange = function () { O.sheetPick = this.value; O.render(); setTimeout(function () { $('shCard') && $('shCard').scrollIntoView(); }, 30); };
     if (!canEdit()) return;
     function cur() { return ensureOwnForms().filter(function (x) { return x.id === O.sheetPick; })[0]; }
-    $('shSave').onclick = function () { var f = cur(); readSheet(f); WS.FORMS = st().forms; saved(f.name + ' saved. New sheets use it from now on.'); };
+    /* a Save with nothing changed changes nothing (call-batch-3 sweep: on a copy that never saved a sheet it wrote the whole
+       standard list into Settings) */
+    $('shSave').onclick = function () {
+      if (!O.anyTouched($('shCard'), '#shName,#shBrake,#shTorque,#shTyre,#shKind,[data-shsec],[data-shitems]')) { WS.toast('Nothing changed.', 'ok'); return; }
+      var f = cur(); readSheet(f); WS.FORMS = st().forms; saved(f.name + ' saved. New sheets use it from now on.');
+    };
     $('shAddSec').onclick = function () { var f = cur(); readSheet(f); f.sections.push({ id: WS.uid('s'), name: 'New section', items: ['New check'] }); WS.FORMS = st().forms; saved(); };
     document.querySelectorAll('[data-shrm]').forEach(function (b) {
       b.onclick = function () { var f = cur(); if (!confirm('Remove this section from ' + f.name + '?')) return; readSheet(f); f.sections.splice(+b.dataset.shrm, 1); WS.FORMS = st().forms; saved('Section removed.'); };
@@ -219,13 +226,19 @@
   function wireReminders() {
     if (!$('rmCard') || !canEdit()) return;
     $('rmSave').onclick = function () {
-      var d = {}; document.querySelectorAll('[data-pmid]').forEach(function (i) { var n = parseInt(i.value, 10); if (n > 0) d[i.dataset.pmid] = n; });
-      st().pmiDefaults = d; st().reminderDays = Math.max(1, parseInt($('rmDays').value, 10) || 7);
-      var w = {}; document.querySelectorAll('[data-wd]').forEach(function (t) {
-        var def = WORDING.filter(function (x) { return x[0] === t.dataset.wd; })[0][2];
-        if (t.value.trim() && t.value.trim() !== def.trim()) w[t.dataset.wd] = t.value;
-      });
-      st().wording = w; saved('Saved.');
+      /* only what was changed is written (review 4 Dec: a Save with nothing changed changes nothing) */
+      var card = $('rmCard'), any = false;
+      if (O.anyTouched(card, '[data-pmid]')) { var d = {}; document.querySelectorAll('[data-pmid]').forEach(function (i) { var n = parseInt(i.value, 10); if (n > 0) d[i.dataset.pmid] = n; }); st().pmiDefaults = d; any = true; }
+      if (O.touched('rmDays')) { st().reminderDays = Math.max(1, parseInt($('rmDays').value, 10) || 7); any = true; }
+      if (O.anyTouched(card, '[data-wd]')) {
+        var w = {}; document.querySelectorAll('[data-wd]').forEach(function (t) {
+          var def = WORDING.filter(function (x) { return x[0] === t.dataset.wd; })[0][2];
+          if (t.value.trim() && t.value.trim() !== def.trim()) w[t.dataset.wd] = t.value;
+        });
+        st().wording = w; any = true;
+      }
+      if (!any) { WS.toast('Nothing changed.', 'ok'); return; }
+      saved('Saved.');
     };
   }
 
@@ -251,8 +264,9 @@
     var s = st(), next = WS.nextNo(WS.state.invoices || [], (s.invoiceStart || 1001) - 1);
     return '<div class="card" id="ivCard"><div class="ch"><h2>Invoices</h2></div>' +
       '<div class="row"><label class="f"><span class="lb">Invoice number starts with</span><input class="in" id="ivPre" value="' + esc(s.invoicePrefix || 'INV-') + '"' + ro() + '></label>' +
-      '<label class="f"><span class="lb">Next invoice number</span><input class="in" id="ivNext" type="number" min="1" value="' + next + '"' + ro() + '></label>' +
-      '<label class="f"><span class="lb">Payment terms (days), unless the customer has their own</span><input class="in" id="ivTerms" type="number" min="0" value="' + (s.paymentTerms || 30) + '"' + ro() + '></label></div>' +
+      '<label class="f"><span class="lb">Next invoice number</span><input class="in" id="ivNext" type="number" min="' + WS.nextNo(WS.state.invoices || [], 0) + '" value="' + next + '"' + ro() + '></label>' +
+      (canEdit() ? O.termsField('ivTerms', s.paymentTerms != null && s.paymentTerms !== '' ? s.paymentTerms : 30, 'Payment terms, unless the customer has their own')
+        : '<label class="f"><span class="lb">Payment terms, unless the customer has their own</span><input class="in" id="ivTerms" value="' + esc(WS.termsText(s.paymentTerms != null && s.paymentTerms !== '' ? s.paymentTerms : 30)) + '" disabled></label>') + '</div>' +
       '<label class="f"><span class="lb">Footer on every invoice</span><textarea class="in" id="ivFoot" rows="2"' + ro() + '>' + esc(s.invoiceFooter || '') + '</textarea></label>' +
       '<div class="row"><label class="f"><span class="lb">Sundries on every invoice (£ before VAT, blank for none)</span><input class="in" id="ivSund" type="number" min="0" step="0.01" value="' + (s.sundries > 0 ? s.sundries : '') + '" placeholder="None"' + ro() + '></label></div>' +
       '<div class="sep"></div><h3 style="margin:6px 0 8px">Out of hours labour</h3>' +
@@ -260,22 +274,52 @@
       '<label class="f"><span class="lb">Normal hours from</span><input class="in" id="ivFrom" type="time" value="' + (s.normalFrom || '07:00') + '"' + ro() + '></label>' +
       '<label class="f"><span class="lb">to</span><input class="in" id="ivTo" type="time" value="' + (s.normalTo || '17:00') + '"' + ro() + '></label></div>' +
       '<label class="inline" style="gap:6px;margin-bottom:10px"><input type="checkbox" id="ivOohOn"' + (s.chargeOutOfHours ? ' checked' : '') + ro() + '> Charge time clocked outside normal hours at the out of hours rate (customers on their own labour rate stay on it)</label>' +
+      '<div class="sep"></div><h3 style="margin:6px 0 8px">MOT jobs</h3>' +
+      '<label class="inline" style="gap:6px;margin-bottom:10px"><input type="checkbox" id="ivMotFees"' + (s.motTestFees ? ' checked' : '') + ro() + '> On an MOT job, also put the MOT test fee (by axle) and the lane fee on the invoice. Off: the MOT inspection fee only</label>' +
       (canEdit() ? '<div><button class="btn" id="ivSave">Save</button></div>' : '') + '</div>';
   }
   function wireInvoices() {
     if (!$('ivCard') || !canEdit()) return;
     $('ivSave').onclick = function () {
-      var s = st(), used = WS.nextNo(WS.state.invoices || [], 0), want = parseInt($('ivNext').value, 10) || 1;
-      if (want < used) { WS.toast('Invoice numbers cannot go backwards: the next one has to be ' + used + ' or more.', 'bad'); return; }
-      s.invoicePrefix = $('ivPre').value.trim() || 'INV-'; s.invoiceStart = want;
-      s.paymentTerms = Math.max(0, parseInt($('ivTerms').value, 10) || 30);
-      s.invoiceFooter = $('ivFoot').value.trim();
+      /* only the boxes changed are written (review 4 Dec: a Save with nothing changed changes nothing; the shown defaults stay defaults) */
+      var s = st(), T = O.touched, used = WS.nextNo(WS.state.invoices || [], 0), want = parseInt($('ivNext').value, 10) || 1;
+      if (T('ivNext') && want < used) { WS.toast('Invoice numbers cannot go backwards: the next one has to be ' + used + ' or more.', 'bad'); return; }
+      var tm = O.termsRead('ivTerms'), tmT = T('ivTermsSel') || T('ivTerms');   // 0 is due on receipt (4 Dec call: it used to turn back into 30)
+      if (tmT && isNaN(tm)) { WS.toast('Payment terms: put in the number of days (1 to 365), or pick Due on receipt.', 'bad'); return; }
       var sd = String($('ivSund').value).trim();
-      if (sd !== '' && !(parseFloat(sd) >= 0)) { WS.toast('Sundries is an amount in pounds, or blank for none.', 'bad'); return; }
-      s.sundries = sd === '' || !(parseFloat(sd) > 0) ? '' : Math.round(parseFloat(sd) * 100) / 100;
-      s.labourRateOut = parseFloat($('ivOoh').value) || null; s.normalFrom = $('ivFrom').value || '07:00'; s.normalTo = $('ivTo').value || '17:00';
-      s.chargeOutOfHours = $('ivOohOn').checked && !!s.labourRateOut;
+      if (T('ivSund') && sd !== '' && !(parseFloat(sd) >= 0)) { WS.toast('Sundries is an amount in pounds, or blank for none.', 'bad'); return; }
+      if (!O.anyTouched($('ivCard'))) { WS.toast('Nothing changed.', 'ok'); return; }
+      if (T('ivPre')) s.invoicePrefix = $('ivPre').value.trim() || 'INV-';
+      if (T('ivNext')) s.invoiceStart = want;
+      if (tmT) s.paymentTerms = tm;
+      if (T('ivFoot')) s.invoiceFooter = $('ivFoot').value.trim();
+      if (T('ivSund')) s.sundries = sd === '' || !(parseFloat(sd) > 0) ? '' : Math.round(parseFloat(sd) * 100) / 100;
+      if (T('ivOoh')) s.labourRateOut = parseFloat($('ivOoh').value) || null;
+      if (T('ivFrom')) s.normalFrom = $('ivFrom').value || '07:00';
+      if (T('ivTo')) s.normalTo = $('ivTo').value || '17:00';
+      if (T('ivOohOn') || T('ivOoh')) s.chargeOutOfHours = $('ivOohOn').checked && !!s.labourRateOut;
+      if (T('ivMotFees')) s.motTestFees = $('ivMotFees').checked;
       saved('Invoice settings saved.');
+    };
+  }
+  /* ---------------------------------------------------------------- credit limits: warn, or stop (4 Dec call) */
+  function creditCard() {
+    if (!WS.creditMode) return '';
+    var m = WS.creditMode();
+    var opt = function (v, t, h) { return '<label class="inline" style="gap:8px;align-items:flex-start;margin-bottom:8px;cursor:pointer"><input type="radio" name="crMode" value="' + v + '"' + (m === v ? ' checked' : '') + ro() + ' style="margin-top:3px"><span><b>' + t + '</b><div class="muted sm">' + h + '</div></span></label>'; };
+    return '<div class="card" id="crCard"><div class="ch"><h2>Credit limits</h2></div>' +
+      '<div class="hint" style="margin-bottom:10px">Each customer\'s limit is set on their rate card or their Customers page. For a customer with a limit, when booking in, Pass QC or an invoice would take them to it, or they have an invoice past its due date, the office sees the figures. What happens next:</div>' +
+      opt('warn', 'Warn, then carry on', 'The figures show and the office can carry on. It is written on the job.') +
+      opt('block', 'Stop until someone says go ahead', 'The owner, and anyone ticked Let work through over a credit limit on Team, can let it through. Anyone with Manage users can too, with a reason typed in. Office logins without See money see On stop, with no figures. It is all written on the job with their name.') +
+      (canEdit() ? '<div><button class="btn" id="crSave">Save</button></div>' : '') + '</div>';
+  }
+  function wireCredit() {
+    if (!$('crCard') || !canEdit() || !$('crSave')) return;
+    $('crSave').onclick = function () {
+      var r = document.querySelector('[name="crMode"]:checked'), v = r ? r.value : 'warn';
+      if (v === WS.creditMode()) { WS.toast('Nothing changed.', 'ok'); return; }   // a Save with nothing changed writes nothing
+      st().creditMode = v;
+      saved(v === 'block' ? 'Saved. Over the limit or past due now stops until someone says go ahead.' : 'Saved. Over the limit or past due now warns, then carries on.');
     };
   }
   /* hours on a job split into normal and out of hours, from the clock ons */
@@ -294,26 +338,47 @@
     return { normal: norm / 3600000, out: out / 3600000 };
   };
   var quote0 = WS.quoteJob;
-  WS.quoteJob = function (job) {
-    var q = quote0(job), s = st(), o = WS.operator(job.operatorId) || {};
-    if (q.labourCovered || !s.chargeOutOfHours || !s.labourRateOut || o.labourRate != null && o.labourRate !== s.labourRate) return q;
+  /* the out of hours rate on a job's figures. Passed at QC too (audit C17: billing.js wraps quoteJob after this file, so QC
+     invoices never had it): there it is its own labour line, the hours clocked out of hours (no more than the hours charged)
+     at the difference, so the invoice lines and Xero add up to the total */
+  WS.oohApply = function (job, q) {
+    var s = st(), o = WS.operator(job.operatorId) || {};
+    if (!q || q.labourCovered || q.oohDone || !s.chargeOutOfHours || !s.labourRateOut || o.labourRate != null && o.labourRate !== s.labourRate) return q;
     var h = WS.splitHours(job); if (!h.out) return q;
-    var extra = Math.round(h.out * (s.labourRateOut - q.rate) * 100) / 100;
-    var gross = q.labour + extra + q.partsNet + (q.fixedNet || 0);
-    var discount = Math.round(gross * (q.discountPct || 0)) / 100, net = Math.round((gross - discount) * 100) / 100, vat = Math.round(net * s.vat) / 100;
-    return Object.assign({}, q, { labour: Math.round((q.labour + extra) * 100) / 100, outHours: Math.round(h.out * 100) / 100, outRate: s.labourRateOut,
-      discount: discount, net: net, vat: vat, total: Math.round((net + vat) * 100) / 100, margin: net > 0 ? Math.round((net - q.cost) / net * 1000) / 10 : 0 });
+    if (q.billed) {
+      var oh = Math.round(Math.min(h.out, q.hours || 0) * 100) / 100, up = Math.round((s.labourRateOut - q.rate) * 100) / 100;
+      if (!(oh > 0) || !(up > 0)) return q;
+      var ex = WS.lineAmt(oh, up), g2 = Math.round((q.labour + ex + q.partsNet + (q.fixedNet || 0)) * 100) / 100;   // to the penny, as Xero works the line (10 Dec)
+      var d2 = WS.lineAmt(g2, (+q.discountPct || 0) / 100), n2 = Math.round((g2 - d2) * 100) / 100, v2 = Math.round(n2 * s.vat) / 100;
+      return Object.assign({}, q, { oohDone: true, labour: Math.round((q.labour + ex) * 100) / 100, outHours: oh, outRate: s.labourRateOut,
+        labourLines: (q.labourLines || []).concat([{ desc: 'Out of hours, ' + WS.money(s.labourRateOut) + ' an hour instead of ' + WS.money(q.rate) + ' (the difference)', hours: oh, rate: up, amount: ex, ooh: true }]),
+        discount: d2, net: n2, vat: v2, total: Math.round((n2 + v2) * 100) / 100, margin: n2 > 0 ? Math.round((n2 - q.cost) / n2 * 1000) / 10 : 0 });
+    }
+    /* 10 Dec: the out of hours on its own line in Xero and on the invoice, the hours (to 2 places) at the difference, to the penny */
+    var outH = Math.round(h.out * 100) / 100, extra = WS.lineAmt(outH, Math.round((s.labourRateOut - q.rate) * 100) / 100);
+    var gross = Math.round((q.labour + extra + q.partsNet + (q.fixedNet || 0)) * 100) / 100;
+    var discount = WS.lineAmt(gross, (+q.discountPct || 0) / 100), net = Math.round((gross - discount) * 100) / 100, vat = Math.round(net * s.vat) / 100;
+    return Object.assign({}, q, { labour: Math.round((q.labour + extra) * 100) / 100, outHours: outH, outRate: s.labourRateOut,
+      oohDone: true, discount: discount, net: net, vat: vat, total: Math.round((net + vat) * 100) / 100, margin: net > 0 ? Math.round((net - q.cost) / net * 1000) / 10 : 0 });
   };
+  WS.quoteJob = function (job) { var q = WS.oohApply(job, quote0(job)); return WS.quoteVat ? WS.quoteVat(job, q) : q; };   // VAT line by line, as Xero (10 Dec)
 
   /* ---------------------------------------------------------------- pay rules */
+  /* what the bank holiday rate is set to now, in words, under its box (5 Dec: George's says 1.5, the call said time and a
+     quarter; the workshop changes it, we never do). Unset: the weekend rate, as the pay rules use it. */
+  function rateWords(x) { return x === 1.25 ? 'time and a quarter' : x === 1.5 ? 'time and a half' : x === 2 ? 'double time' : x === 1 ? 'the normal rate' : x + ' times the normal rate'; }
+  function bankNow(s) {
+    var set = +s.bankHolidayRate > 0, x = set ? +s.bankHolidayRate : +((s.payRules || {}).weekendRate) || 1.25;
+    return '<span class="hint" id="pyBhNow" style="display:block;margin-top:4px">Set now: ' + esc(String(x)) + ', ' + esc(rateWords(x)) + (set ? '' : ' (not set, so the weekend rate)') + '. Time and a quarter is 1.25.</span>';
+  }
   function payCard() {
     var s = st();
     return '<div class="card" id="pyCard"><div class="ch"><h2>Pay rules</h2></div>' +
       '<div class="hint" style="margin-bottom:12px">Used by Fitter pay and Profit per fitter. Each fitter\'s own rate and overtime rate are on Money, Fitter and staff pay.</div>' +
       '<div class="row"><label class="f"><span class="lb">Overtime after (hours a day)</span><input class="in" id="pyAfter" type="number" step="0.5" value="' + (s.overtimeAfter || 8) + '"' + ro() + '></label>' +
       '<label class="f"><span class="lb">Overtime times normal rate (when a fitter has no overtime rate)</span><input class="in" id="pyX" type="number" step="0.05" value="' + (s.overtimeRate || 1.25) + '"' + ro() + '></label>' +
-      '<label class="f"><span class="lb">Bank holiday times normal rate</span><input class="in" id="pyBh" type="number" step="0.05" value="' + (s.bankHolidayRate || 1.5) + '"' + ro() + '></label>' +
-      '<label class="f"><span class="lb">Holiday days a year</span><input class="in" id="pyHol" type="number" step="0.5" value="' + (s.holidayDays || 28) + '"' + ro() + '></label></div>' +
+      '<label class="f"><span class="lb">Bank holiday worked (not booked off), times normal rate</span><input class="in" id="pyBh" type="number" step="0.05" value="' + (s.bankHolidayRate || 1.5) + '"' + ro() + '>' + bankNow(s) + '</label>' +
+      '<label class="f"><span class="lb">Holiday days a year (including bank holidays)</span><input class="in" id="pyHol" type="number" step="0.5" value="' + (s.holidayDays || 28) + '"' + ro() + '></label></div>' +
       rulesPart(s) +
       (canEdit() ? '<button class="btn" id="pySave">Save</button>' : '') + '</div>';
   }
@@ -327,12 +392,12 @@
       '<label class="f"><span class="lb">Unpaid lunch (minutes)</span><input class="in" id="prLunch" type="number" step="5" min="0" value="' + (pr.lunchMins != null ? pr.lunchMins : 30) + '"' + ro() + '></label>' +
       '<label class="f"><span class="lb">Lunch comes off on a day over (hours)</span><input class="in" id="prLunchAfter" type="number" step="0.5" min="0" value="' + (pr.lunchAfter != null ? pr.lunchAfter : 6) + '"' + ro() + '></label></div>' +
       '<label class="inline" style="gap:8px;margin-bottom:10px;cursor:pointer"><input type="checkbox" id="prSun"' + (pr.sundayAsSat !== false ? ' checked' : '') + ro() + '> Sunday hours paid like Saturday</label>' +
-      '<div class="hint" style="margin-bottom:8px">Tick each technician paid this way and put their normal day: past it is overtime at their own overtime rate. Untick anyone paid differently: their overtime is added by hand as before. Paid weekly or monthly: Fitter pay shows the weekly staff on a week and the monthly staff on a month.</div>' +
-      '<div class="tablewrap"><table class="tbl" id="prTbl"><thead><tr><th>Technician</th><th>On the rules</th><th class="num">Normal day (hours)</th><th class="num">Holiday a year (days)</th><th>Paid</th></tr></thead><tbody>' + techs.map(function (f) {
+      '<div class="hint" style="margin-bottom:8px"><b>Overtime: No overtime</b> pays every hour at his normal rate, on the rules or not; weekends and bank holidays stay as these rules say. Tick each technician paid this way and put their normal day: past it is overtime at their own overtime rate. Untick anyone paid differently: their overtime is added by hand as before. Paid weekly or monthly: Fitter pay shows the weekly staff on a week and the monthly staff on a month.</div>' +
+      '<div class="tablewrap"><table class="tbl" id="prTbl"><thead><tr><th>Technician</th><th>On the rules</th><th class="num">Normal day (hours)</th><th class="num">Holiday a year (days, incl. bank holidays)</th><th>Paid</th><th>Overtime</th></tr></thead><tbody>' + techs.map(function (f) {
         return '<tr><td>' + esc(f.name) + '<div class="muted sm">' + esc(f.role || '') + '</div></td><td><input type="checkbox" data-pron="' + esc(f.id) + '"' + (f.onPayRules ? ' checked' : '') + ro() + ' style="width:18px;height:18px"></td>' +
           '<td class="num"><input class="in" data-prday="' + esc(f.id) + '" type="number" step="0.5" min="1" max="14" value="' + (+f.dayHours || 8) + '" style="max-width:90px"' + ro() + '></td>' +
           '<td class="num"><input class="in" data-prhol="' + esc(f.id) + '" type="number" step="0.5" min="0" max="60" value="' + (f.holidayDays != null && f.holidayDays !== '' ? +f.holidayDays : '') + '" placeholder="' + (s.holidayDays || 28) + '" style="max-width:90px"' + ro() + '></td>' +
-          '<td><select class="in" data-prper="' + esc(f.id) + '" style="max-width:130px"' + ro() + '><option value="">Not set</option><option value="week"' + (f.payPeriod === 'week' ? ' selected' : '') + '>Weekly</option><option value="month"' + (f.payPeriod === 'month' ? ' selected' : '') + '>Monthly</option></select></td></tr>';
+          '<td><select class="in" data-prper="' + esc(f.id) + '" style="max-width:130px"' + ro() + '><option value="">Not set</option><option value="week"' + (f.payPeriod === 'week' ? ' selected' : '') + '>Weekly</option><option value="month"' + (f.payPeriod === 'month' ? ' selected' : '') + '>Monthly</option></select></td>' + '<td style="min-width:240px">' + (WS.otModeHtml ? WS.otModeHtml(f, 'data-prnot') : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
   function wirePay() {
@@ -348,6 +413,7 @@
         document.querySelectorAll('[data-prday]').forEach(function (i) { var f = WS.fitter(i.dataset.prday), v = parseFloat(i.value); if (f && v >= 1 && v <= 14) f.dayHours = Math.round(v * 2) / 2; });
         // each technician's own holiday allowance; empty uses Holiday days a year above
         document.querySelectorAll('[data-prhol]').forEach(function (i) { var f = WS.fitter(i.dataset.prhol), v = i.value.trim(), n = Math.round(parseFloat(v) * 2) / 2; if (!f) return; if (v === '') delete f.holidayDays; else if (n >= 0 && n <= 60) f.holidayDays = n; });
+        document.querySelectorAll('[data-prnot]').forEach(function (i) { var f = WS.fitter(i.dataset.prnot); if (f && WS.setNoOt) WS.setNoOt(f, i.value === 'none'); });   // only a change is written, with who
         document.querySelectorAll('[data-prper]').forEach(function (i) { var f = WS.fitter(i.dataset.prper); if (!f) return; if (i.value) f.payPeriod = i.value; else delete f.payPeriod; });
       }
       saved('Pay rules saved.');
@@ -378,6 +444,7 @@
     if (!$('ohCard') || !canEdit()) return;
     var s = st();
     $('ohSave').onclick = function () {
+      if (!O.anyTouched($('ohCard'), '[data-ohc], [data-oho], [data-ohx]')) { WS.toast('Nothing changed.', 'ok'); return; }   // review 4 Dec: the shown 07:00 to 17:00 is not written unless changed
       var h = {}; DAYS.forEach(function (d) { h[d[0]] = { closed: document.querySelector('[data-ohc="' + d[0] + '"]').checked, open: document.querySelector('[data-oho="' + d[0] + '"]').value || '07:00', close: document.querySelector('[data-ohx="' + d[0] + '"]').value || '17:00' }; });
       s.openHours = h; saved('Opening hours saved.');
     };
@@ -419,7 +486,7 @@
   /* ---------------------------------------------------------------- on the Settings screen */
   O.settingsExtraCards = function () {
     return (canEdit() ? '' : '<div class="note" style="margin-bottom:14px">Only the owner or someone with Manage users can change the workshop settings. You can look.</div>') +
-      jobTypesCard() + sheetsCard() + remindersCard() + invoicesCard() + vehiclesCard() + payCard() + hoursCard() + rolesCard();
+      jobTypesCard() + sheetsCard() + remindersCard() + invoicesCard() + creditCard() + vehiclesCard() + payCard() + hoursCard() + rolesCard();
   };
-  O.wireSettingsExtra = function () { wireJobTypes(); wireSheets(); wireReminders(); wireInvoices(); wireVehicles(); wirePay(); wireHours(); wireRoles(); };
+  O.wireSettingsExtra = function () { wireJobTypes(); wireSheets(); wireReminders(); wireInvoices(); wireCredit(); wireVehicles(); wirePay(); wireHours(); wireRoles(); };
 })();
