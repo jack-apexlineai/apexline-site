@@ -117,7 +117,7 @@
     var wk = ui.per === 'week', mon = F.cur.long, rev = wk ? F.wk.rev : F.cur.s.rev, gp = wk ? F.wk.m : F.cur.s.margin, n = wk ? F.wk.n : F.cur.s.n;
     function tile(key, label, big, sub, extra) { return '<section class="prc" data-part="' + key + '"><small>' + label + '</small><b>' + big + '</b>' + (sub ? '<p>' + sub + '</p>' : '') + (extra || '') + '</section>'; }
     function row(a, b, c) { return '<div class="prr"><span>' + a + '</span><b>' + b + '</b>' + (c ? '<em>' + c + '</em>' : '') + '</div>'; }
-    return '<div class="prep-hd"><small>' + ic('trending-up') + 'Weekly report</small><b id="pclk">' + clocks() + '</b><span>Your team of 11, run from anywhere in the world.</span></div>' +
+    return '<div class="prep-hd"><small>' + ic('trending-up') + '</small><b>Weekly report</b></div>' +
       '<div class="pseg" role="group" aria-label="Revenue period"><button data-act="pper" data-v="month" class="' + (wk ? '' : 'on') + '" aria-pressed="' + !wk + '">' + h(mon) + ' so far</button><button data-act="pper" data-v="week" class="' + (wk ? 'on' : '') + '" aria-pressed="' + wk + '">Last week</button></div>' +
       '<div class="prgrid">' +
       tile('rev', 'Revenue, ' + (wk ? 'last week' : h(mon) + ' so far'), gbp(rev), wk ? n + ' orders, ' + dLabel(-7) + ' to ' + dLabel(-1) + '.' : n + ' orders. Month end at this pace <b>' + gbp(F.f.est) + '</b>, target ' + gbp(F.target) + '.') +

@@ -170,3 +170,4 @@
 .si-who svg{width:13px;height:13px;flex:none}
 .si-exr td{background:#fff5f4;font-size:14px}
 .si-exb{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.si-row .tag.si-act,.si-row .tag.bad{background:#fde2e1;color:#b42318}
