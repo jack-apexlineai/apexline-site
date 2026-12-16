@@ -15,8 +15,20 @@
   var view = (location.hash || '').replace('#', '') || params.get('v') || ''; if (view === 'documents') view = 'docs'; if (VIEWS.indexOf(view) < 0) view = 'home';
   var docTab = 'ord', docQ = '', ordF = 'all', ordQ = '', B = null;
   var NM = (function () { if (params.get('nm') === '1') return true; try { var P = window.parent !== window && window.parent.ECOSTAFF; return !!(P && P.as() === 'tyler'); } catch (e) { return false; } })();
-  var gP = 'all', gFrom = '', gTo = '', gS = 'all';   /* gS: one site, or all (Jack, 8 Dec: their report by site) */
-  function gL() { return gLoads().filter(function (l) { return gS === 'all' || l.site === gS; }); }   /* Waste and carbon: the period picked */
+  var gP = 'all', gFrom = '', gTo = '', gS = 'all', gSOpen = false;   /* gS: one site, or all (Jack, 8 Dec: their report by site) */
+  function gL() { return gLoads().filter(function (l) { return gS === 'all' || gS.indexOf(l.site) >= 0; }); }
+  /* Sites: one dropdown, tick several, Select all, Select none (Jack, 16 Dec). gS is 'all' or the list of ticked site names */
+  function gSNames() { return CS.cust(cid).sites.map(function (s) { return s.name; }); }
+  function gSOn(n) { return gS === 'all' || gS.indexOf(n) >= 0; }
+  function gSTxt() { return gS === 'all' ? '' : gS.join(', '); }
+  function gSLab() { var N = gSNames(); return gS === 'all' || gS.length === N.length ? 'All sites' : gS.length === 0 ? 'No sites' : gS.length === 1 ? gS[0] : gS.length + ' of ' + N.length + ' sites'; }
+  function gSDrop() {
+    var N = gSNames();
+    return '<div class="cp-sd' + (gSOpen ? ' open' : '') + '" id="gSd"><button type="button" class="cp-sdb" data-act="gSOpen" aria-expanded="' + gSOpen + '">' + ic('map-pin') + h(gSLab()) + ' \u25be</button>' +
+      (gSOpen ? '<div class="cp-sdp" role="group" aria-label="Sites"><div class="cp-sda"><button type="button" data-act="gSAll" data-v="1">Select all</button><button type="button" data-act="gSAll" data-v="0">Select none</button></div>' +
+        N.map(function (n) { return '<button type="button" class="cp-sdi' + (gSOn(n) ? ' on' : '') + '" data-act="gSite" data-v="' + h(n) + '" role="checkbox" aria-checked="' + gSOn(n) + '"><i>' + (gSOn(n) ? ic('check') : '') + '</i>' + h(n) + '</button>'; }).join('') +
+        '<button type="button" class="cp-sdd" data-act="gSOpen">Done</button></div>' : '') + '</div>';
+  }   /* Waste and carbon: the period picked */
   try { var gs0 = JSON.parse(sessionStorage.getItem('eco-portal-green') || 'null'); if (gs0 && gs0.c === cid) { gP = gs0.p || 'all'; gFrom = gs0.f || ''; gTo = gs0.t || ''; } } catch (e) {}
 
   var DOWL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -297,7 +309,7 @@
   function vGreen() {
     var c = CS.cust(cid);
     return '<div class="cp-hero"><div class="bd"><h1>Waste and carbon</h1><p>' + h(c.name) + '. Every load we have moved for you, where it went, how much was diverted from landfill and the carbon, from the notes on file.</p></div><button class="btn pri" data-act="greenCsv">' + ic('download') + 'Download your report</button></div>' +
-      gPicker() + (c.sites.length > 1 ? '<div class="cp-seg cp-sites" role="group" aria-label="Site" style="margin:-4px 0 14px">' + ['all'].concat(c.sites.map(function (s) { return s.name; })).map(function (n) { return '<button type="button" data-act="gSite" data-v="' + h(n) + '" class="' + (gS === n ? 'on' : '') + '">' + (n === 'all' ? 'All sites' : h(n)) + '</button>'; }).join('') + '</div>' : '') + '<div class="cp-gbody" id="gBody">' + gBody() + '</div>';
+      gPicker() + (c.sites.length > 1 ? gSDrop() : '') + '<div class="cp-gbody" id="gBody">' + gBody() + '</div>';
   }
   /* every load in the period, each with its weighbridge ticket and its transfer note, to open or download */
   var LOADJ = {}, gShow = 10, PACK = 60;
@@ -658,14 +670,16 @@
     ordInv: function (el) { if (NM) return; var j = (CS.job(el.dataset.id) || PASTJ[el.dataset.id]); if (!j) return; var i = invFor(j); if (i) D.inv(i.id, j.id); else D.ordInv(j.id); },
     ordWtn: function (el) { D.wtn(el.dataset.id, el.dataset.id); },
     ordConf: function (el) { D.conf(el.dataset.id, el.dataset.id); },
-    gSite: function (el) { gS = el.dataset.v; render(); gChartEnd(); },
+    gSite: function (el) { var n = el.dataset.v, N = gSNames(), L = gS === 'all' ? N.slice() : gS.slice(), i = L.indexOf(n); if (i >= 0) L.splice(i, 1); else L.push(n); gS = L.length === N.length ? 'all' : N.filter(function (x) { return L.indexOf(x) >= 0; }); render(); gChartEnd(); },
+    gSAll: function (el) { gS = el.dataset.v === '1' ? 'all' : []; render(); gChartEnd(); },
+    gSOpen: function () { gSOpen = !gSOpen; render(); gChartEnd(); },
     gPer: function (el) {
       var p = el.dataset.p; if (!GP.some(function (x) { return x[0] === p; })) return;
       if (p === 'pick' && gP !== 'pick') { var rg = gRange(); gFrom = iso(rg.a); gTo = iso(rg.b); }
       gP = p; gSave(); render(); gChartEnd();
     },
     greenCsv: function () {
-      var rg = gRange(), r = gSum(gL(), rg), c = CS.cust(cid), rows = [['Waste and carbon, ' + (gS === 'all' ? '' : gS + ', ') + gRangeTxt(rg)], [], ['Date', 'Order', 'Site', 'What', 'Material', 'Taken to', 'Weighbridge ticket', 'Transfer note', 'Tonnes', 'Recycled or recovered %']];
+      var rg = gRange(), r = gSum(gL(), rg), c = CS.cust(cid), rows = [['Waste and carbon, ' + (gS === 'all' ? '' : gSTxt() + ', ') + gRangeTxt(rg)], [], ['Date', 'Order', 'Site', 'What', 'Material', 'Taken to', 'Weighbridge ticket', 'Transfer note', 'Tonnes', 'Recycled or recovered %']];
       r.loads.forEach(function (l) { rows.push([dNum(l.day), l.id, l.siteLine, l.desc, l.mat, (l.sup.name || '') + (l.sup.base ? ', ' + l.sup.base : ''), tkNo(l.id), l.id, r1(l.t), Math.round(l.rec * 100)]); });
       rows.push([]); rows.push(['Total', '', '', r.n + (r.n === 1 ? ' load' : ' loads'), '', '', '', '', r.t, r.pct]);
       var csv = rows.map(function (x) { return x.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
@@ -676,7 +690,7 @@
     gAllLoads: function (el) { var more = el && el.dataset.v === 'more'; gShow = more ? gShow + 40 : 10; var b = $('#gBody'); if (b) b.innerHTML = gBody(); var c = $('#gLoads'); if (c && !more) c.scrollIntoView({ block: 'start' }); },
     greenPdf: function () {
       var rg = gRange(), r = gSum(gL(), rg), c = CS.cust(cid), L = r.loads.slice().sort(function (a, b) { return b.day - a.day; }), all = L.length; L = L.slice(0, PACK);
-      var out = '<div class="pp-cover">' + docHead('Tickets and transfer notes', h(c.name) + (gS === 'all' ? '' : ', ' + h(gS)) + ' · ' + h(gRangeTxt(rg))) + '<p>' + (all > L.length ? 'The latest ' + L.length + ' of ' + all + ' loads. ' : L.length + (L.length === 1 ? ' load. ' : ' loads. ') ) + 'In this period: ' + r.t + ' tonnes, ' + r.pct + '% diverted from landfill.</p></div>';
+      var out = '<div class="pp-cover">' + docHead('Tickets and transfer notes', h(c.name) + (gS === 'all' ? '' : ', ' + h(gSTxt())) + ' · ' + h(gRangeTxt(rg))) + '<p>' + (all > L.length ? 'The latest ' + L.length + ' of ' + all + ' loads. ' : L.length + (L.length === 1 ? ' load. ' : ' loads. ') ) + 'In this period: ' + r.t + ' tonnes, ' + r.pct + '% diverted from landfill.</p></div>';
       L.forEach(function (l) { var j = l.src || loadJob(l.id); if (!j) return; out += '<div class="pp-doc">' + ticketsHtml(j) + '</div><div class="pp-doc">' + wtnHtml(j) + '</div>'; });
       var p = document.getElementById('cpPrint'); if (!p) { p = document.createElement('div'); p.id = 'cpPrint'; document.body.appendChild(p); }
       p.innerHTML = out; document.body.classList.add('cp-printing');
