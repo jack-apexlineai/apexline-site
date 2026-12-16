@@ -101,7 +101,7 @@
   };
   /* suppliers give AM (8 to 12) or PM (12 to 4), never a 2 hour slot (Jack, 16 Dec): every job's time is kept that way */
   CS.ampm = function (e) { if (!e) return e; e = String(e); if (/^(AM|PM) \(/.test(e) || /^any/i.test(e)) return e; if (/^am\b|morning/i.test(e)) return 'AM (8 to 12)'; if (/^pm\b|afternoon/i.test(e)) return 'PM (12 to 4)'; var m = /(\d+)/.exec(e); if (!m) return e; var n = +m[1]; return n >= 6 && n < 12 ? 'AM (8 to 12)' : 'PM (12 to 4)'; };
-  CS.save = function () { try { (CS.S && CS.S.jobs || []).forEach(function (j) { if (j && j.eta) j.eta = CS.ampm(j.eta); }); localStorage.setItem(KEY, JSON.stringify(CS.S)); } catch (e) {} };
+  CS.save = function () { try { (CS.S && CS.S.jobs || []).forEach(function (j) { if (j && j.eta) { var n0 = /^(\d+)/.exec(j.eta); if (n0 && j.eh == null) j.eh = +n0[1]; j.eta = CS.ampm(j.eta); } });   /* eh: the hour it was asked for, kept only to order a day's jobs */ localStorage.setItem(KEY, JSON.stringify(CS.S)); } catch (e) {} };
   CS.reset = function () { CS.S = seed(); CS.S.clk = CLK; CS.S.dv = DV; CS.save(); CS.emit(); };
   CS.bde = function () { return (CS.S && CS.S.settings && CS.S.settings.bde) || 'Sam'; };
   /* quotes won and sent this month, per person: the one source for Team, Quotes, the control room and the reports (Master Chat 7 Dec) */

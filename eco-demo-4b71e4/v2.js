@@ -79,7 +79,7 @@
     return j.status === 'collection' ? (past ? ['Collected', 'ok', 3] : onWay ? ['On the way', 'mail', 2] : ['Confirmed', 'brand', 1]) : ['Collected', 'ok', 3];
   }
   function movesOn(d) {
-    return S().jobs.map(function (j) { var w = moveOn(j, d); return w ? { j: j, what: w, d: d } : null; }).filter(Boolean).sort(function (a, b) { return etaStart(a.j) - etaStart(b.j); });
+    return S().jobs.map(function (j) { var w = moveOn(j, d); return w ? { j: j, what: w, d: d } : null; }).filter(Boolean).sort(function (a, b) { return etaStart(a.j) - etaStart(b.j) || (a.j.eh == null ? 8 : a.j.eh) - (b.j.eh == null ? 8 : b.j.eh); });
   }
   function onSite() {
     return S().jobs.filter(function (j) { return j.status === 'onhire' || j.status === 'exchange' || j.status === 'collection'; }).map(function (j) {
