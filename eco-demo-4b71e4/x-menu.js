@@ -59,9 +59,9 @@
         later(function () {
           var q2 = el('#qoQ'); if (q2) q2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
           later(function () {
-            click('qoItem', '8 yard skip');
+            click('qoSvc', 'Skip');   /* the service button: an 8 yard skip is the first size */
             later(function () {
-              inp('qoCost', '200'); later(function () { inp('qoSell', '300'); later(function () { click('qoPay', 'Send invoice'); var p = el('#qoPo3'); if (p) p.scrollIntoView({ block: 'center' }); }, 300); }, 300);
+              inp('qoCost', '200'); later(function () { inp('qoSell', '300'); later(function () { click('qoPay', 'Invoice now'); var p = el('#qoPo3'); if (p) p.scrollIntoView({ block: 'center' }); }, 300); }, 300);
             }, 700);
           }, 900);
         }, 350);
