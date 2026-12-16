@@ -338,11 +338,11 @@
     CS.jobLog(j, 'Invoiced on ' + inv + (paid ? ', paid by card' : ''));
     }
     var site = CS.jobSite(j), when = CS.fmtDayLong(O.day) + (j.eta ? ', ' + j.eta : '');
-    var sch = su.pref === 'wa' ? 'wa' : 'email', ts = CS.threadFor({ type: 'supplier', id: su.id }, sch); if (sch === 'email') ts.subject = 'Booking ' + id;
+    var po16 = !!window.ECOQPO, sch = po16 ? 'email' : su.pref === 'wa' ? 'wa' : 'email', ts = CS.threadFor({ type: 'supplier', id: su.id }, sch); if (sch === 'email') ts.subject = (po16 ? 'Purchase order ' : 'Booking ') + id;   /* 16 Dec, note 15: New order emails the PO */
     CS.addMsg(ts, 'out', 'Hi ' + su.contact + ', can you do ' + CS.itemText(it) + ' at ' + (j.addr ? j.addr + ', ' : '') + site.pc + ', ' + when + ' please. Site contact ' + j.contact.name + ' ' + (j.contact.phone || '') + '.' + (j.note ? ' ' + j.note + '.' : '') + ' Ref ' + id + '. Thanks, ' + CS.sig() + ' (Eco-Cycle)', { by: 'Ben' });
     /* the partner answers when chased: the job sits under Supplier not confirmed until then (run-through 7 Dec, item 10) */
     /* the confirmation is always its own email, the standard template, never a reply in the customer's conversation */
-    var ch = c.pref === 'wa' || !c.email ? 'wa' : 'email', tc = CS.newThread({ type: 'customer', id: c.id }, ch, 'Order confirmation ' + id);   /* no email taken: it goes to their mobile on WhatsApp (Master Chat 7 Dec) */
+    var ch = (window.ECOQPO && c.email) || !(c.pref === 'wa' || !c.email) ? 'email' : 'wa', tc = CS.newThread({ type: 'customer', id: c.id }, ch, 'Order confirmation ' + id);   /* no email taken: it goes to their mobile on WhatsApp (Master Chat 7 Dec) */
     var body = 'Hi ' + c.first + ',\n\nYour order is booked.\n\nOrder: ' + id + '\nWhat: ' + CS.cap1(CS.itemText(it)) + '\nSite: ' + (j.addr ? j.addr + ', ' : (site.name && site.name !== site.pc ? site.name + ', ' : '')) + site.pc + '\nDate: ' + CS.cap1(when) + (j.eta ? ', ' + j.eta : '') + '\nPrice: ' + money(r.sell) + ' + VAT (' + money(r.sell * 1.2) + ' with VAT)' + (j.roro ? ', ' + CS.roroWords(j.roro, it.qty || 1) : '') + (j.po ? '\nYour PO: ' + j.po : '') + (j.custNote ? '\nNote: ' + j.custNote : '') + '\n\n';
     if (ch === 'wa') CS.addMsg(tc, 'out', 'Hi ' + c.first + ', yes all booked: ' + CS.itemText(it) + ', ' + when + '. Ref ' + id + '. Cheers, ' + CS.sig(), { by: CS.sig() });
     else if (later) CS.addMsg(tc, 'out', body + 'Your order confirmation is attached. The invoice follows once the job is complete.\n\nThanks,\n' + CS.sig() + '\nEco-Cycle Waste Management',
