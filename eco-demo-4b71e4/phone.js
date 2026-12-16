@@ -5,7 +5,7 @@
   var ASKONLY = !document.getElementById('ptabs');   /* loaded in the office: answers only, nothing drawn */
   if (params.get('embed') && !ASKONLY) document.body.classList.add('embed');
   var S = ASKONLY ? CS.S : CS.load();
-  var ui = { tab: /^(home|team|jobs|money|report)$/.test(params.get('tab') || '') ? params.get('tab') : 'home', thread: null, done: {}, reading: {}, per: ssGet('eco-pper') === 'week' ? 'week' : 'month', chat: chatLoad(), pend: false };
+  var ui = { tab: /^(home|team|jobs|money|report|approve)$/.test(params.get('tab') || '') ? params.get('tab') : 'home', thread: null, done: {}, reading: {}, per: ssGet('eco-pper') === 'week' ? 'week' : 'month', chat: chatLoad(), pend: false };
   function ssGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function ssSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
   function chatLoad() { try { var c = JSON.parse(ssGet('eco-pchat') || 'null'); return Array.isArray(c) ? c.filter(function (m) { return m && m.who !== 'wait'; }) : []; } catch (e) { return []; } }
@@ -27,8 +27,8 @@
     var st = CS.stats();
     $('#paskBtn').innerHTML = ic('sparkles') + '<span>Ask</span>';
     /* Ben's phone is for reporting and viewing: no approving, booking or chasing from here (Jack's walkthrough 7 Dec, B15) */
-    var tabs = [['home', 'Home', 'home'], ['report', 'Report', 'trending-up'], ['team', 'Team', 'users'], ['money', 'Numbers', 'pound'], ['jobs', 'Jobs', 'truck']];
-    $('#ptabs').innerHTML = tabs.map(function (t) { return '<button data-act="tab" data-v="' + t[0] + '" class="' + (ui.tab === t[0] && !ui.thread ? 'on' : '') + '">' + ic(t[2]) + t[1] + '</button>'; }).join('');
+    var tabs = [['home', 'Home', 'home'], ['report', 'Report', 'trending-up'], ['team', 'Team', 'users'], ['approve', 'Approvals', 'check'], ['jobs', 'Jobs', 'truck']];
+    $('#ptabs').innerHTML = tabs.map(function (t) { return '<button data-act="tab" data-v="' + t[0] + '" class="' + (ui.tab === t[0] && !ui.thread ? 'on' : '') + '">' + ic(t[2]) + t[1] + (t[0] === 'approve' && apWaiting().length ? '<i class="pbadge">' + apWaiting().length + '</i>' : '') + '</button>'; }).join('');
     var ae = document.activeElement, aeId = ae && ae.id;
     $('#pview').innerHTML = ui.thread ? threadView(CS.thread(ui.thread)) : (V[ui.tab] || V.home)();
     if (aeId && document.getElementById(aeId)) document.getElementById(aeId).focus();
@@ -44,7 +44,7 @@
     return '<div class="phello"><h2>' + greeting() + ', Ben</h2><p>Your business at a glance. The team runs the day from the office.</p></div>' +
       '<div class="ptiles"><button class="ptile" data-act="tab" data-v="jobs"><small>Jobs today</small><b>' + jobsToday(st.today) + '</b></button><button class="ptile" data-act="tab" data-v="team"><small>Team</small><b>' + teamIn().length + ' in</b></button><button class="ptile hero" data-act="tab" data-v="money"><small>Margin, month</small><b>£' + (mtd.margin / 1000).toFixed(1) + 'k</b></button></div>' +
       '<div class="psec">' + ic('trending-up') + 'Reports</div><div class="plist"><button class="pjob" data-act="tab" data-v="report"><span class="bd"><b>Weekly report</b><small>Revenue, gross profit, quotes, overdue, top customers</small></span>' + ic('chevron-right') + '</button><button class="pjob" data-act="tab" data-v="team"><span class="bd"><b>Team</b><small>Who\'s in, and what each person brings in</small></span>' + ic('chevron-right') + '</button><button class="pjob" data-act="pask"><span class="bd"><b>Ask</b><small>Anything about a customer, a partner, a job or the month</small></span>' + ic('chevron-right') + '</button></div>' +
-      (rv ? '<div class="acard"><span class="muted" style="font-size:13px">' + ic('check') + ' ' + rv + ' thing' + (rv === 1 ? '' : 's') + ' for your review, at your desk.</span></div>' : '') +
+      (apWaiting().length ? '<button class="acard pap-go" data-act="tab" data-v="approve"><b>' + apWaiting().length + ' waiting for your OK</b><span class="muted" style="font-size:13px">' + h(apWaiting().map(function (r) { return WHO[r.from] || r.from; }).filter(function (n, i, a) { return a.indexOf(n) === i; }).join(', ')) + ' sent ' + (apWaiting().length === 1 ? 'it' : 'them') + '. Approve, decline or add a note.</span></button>' : '') +
       '<div class="psec">' + ic('hourglass') + 'Done for you today</div><div class="acard"><b style="font-size:26px">' + Math.floor(S.saved.mins / 60) + 'h ' + (S.saved.mins % 60) + 'm</b><span class="muted" style="font-size:13px">of admin, ' + S.saved.actions + ' tasks. Estimate.</span></div>';
   };
   V.inbox = function () {
@@ -69,8 +69,47 @@
     function soonOf(j) { var d = j.day === 0 || j.day === 1 ? ['Delivery', j.day] : j.exDay === 0 || j.exDay === 1 ? ['Exchange', j.exDay] : j.colDay === 0 || j.colDay === 1 ? ['Collection', j.colDay] : null; return d && j.status !== 'done' && j.status !== 'cancelled' ? d : null; }
     var soon = S.jobs.filter(function (j) { return soonOf(j) && j.status !== 'booked'; }).sort(function (a, b) { return soonOf(a)[1] - soonOf(b)[1]; });
     function row(j, chase) { var c = CS.cust(j.cust), s = CS.jobSite(j), sd = !chase && soonOf(j); return '<div class="pjob"><span class="bd"><b>' + j.id + ', ' + h(CS.jobDesc(j)) + '</b><small>' + h(c.name) + ', ' + h(s.pc) + ' · ' + (sd ? sd[0] + ' ' + (sd[1] === 0 ? 'today' : 'tomorrow') : CS.fmtDay(j.day)) + ' · ' + h(CS.sup(j.sup).name) + '</small></span>' + (chase ? '<span class="tag amber">' + ic('bell') + 'Being chased</span>' : '<span class="tag ok">' + money(j.sell - j.cost) + '</span>') + '</div>'; }
-    return '<div class="psec">' + ic('clock') + 'Waiting on suppliers</div><div class="plist">' + (waiting.map(function (j) { return row(j, true); }).join('') || '<div class="empty">' + ic('circle-check') + 'All confirmed.</div>') + '</div>' +
+    var jn = (function () { try { var B = (window.parent && window.parent !== window && window.parent.ECOBOARD) || window.ECOBOARD, d = B && B.data(); if (d && d.n && d.n.all) return { all: d.n.all, done: d.n.done || 0, way: d.n.way || 0, wait: d.n.wait || 0 }; } catch (e) {} var T = S.jobs.filter(function (j) { return j.status !== 'cancelled' && (j.day === 0 || j.exDay === 0 || j.colDay === 0); }); return { all: T.length, done: T.filter(function (j) { return j.status === 'done' || (j.day === 0 && j.status === 'onhire'); }).length, way: 0, wait: T.filter(function (j) { return j.status === 'booked'; }).length }; })();
+    var left = Math.max(0, jn.all - jn.done), pc = jn.all ? Math.round(jn.done / jn.all * 100) : 0, track = jn.wait === 0;
+    var top = '<div class="acard pjn"><small>Today\'s jobs</small><b>' + jn.done + ' of ' + jn.all + ' done</b><i class="pbar"><em style="width:' + pc + '%"></em></i><span>' + left + ' left' + (jn.way ? ', ' + jn.way + ' on the way now' : '') + '. ' + (track ? '<b class="ok">On track.</b>' : '<b class="no">' + jn.wait + ' not confirmed by the supplier yet, being chased.</b>') + '</span></div>';
+    return top + '<div class="psec">' + ic('clock') + 'Waiting on suppliers</div><div class="plist">' + (waiting.map(function (j) { return row(j, true); }).join('') || '<div class="empty">' + ic('circle-check') + 'All confirmed.</div>') + '</div>' +
       '<div class="psec">' + ic('truck') + 'Today and tomorrow</div><div class="plist">' + (soon.map(function (j) { return row(j); }).join('') || '<div class="empty">Nothing booked.</div>') + '</div>';
+  };
+  /* ---------- Approvals (Jack, 16 Dec): staff send Ben anything that needs his OK instead of ringing him. Each one says what it is
+     about and which order or customer, with the full context. Approve, Decline or Add note. Opening one tells the sender
+     "Seen by Ben"; the answer tells them the outcome. The same list as For review in the office. ---------- */
+  var WHO = { tyler: 'Tyler', sam: 'Sam', ellie: 'Ellie', nicola: 'Nicola', jess: 'Nicola', ben: 'Ben' };
+  function AP() {
+    if (!CS.S.reviews) {
+      var now = Date.now();
+      CS.S.reviews = [
+        { id: 'rv1', kind: 'Big quote to sign off', from: 'tyler', at: now - 25 * 60000, title: 'Brightwell Construction tender, Fulwood', why: 'They want fixed rates for nine months: grab lorries, Type 1 and scalpings delivered, across two phases. Bigger than anything I sign off.', nums: [['Value', '\u00a340,020'], ['Margin', '21%']], detail: [['Customer', 'Brightwell Construction, new account'], ['Site', 'Fulwood, two phases'], ['Total', '\u00a340,020 + VAT over nine months']], ref: ['go', 'quotes'], st: 'waiting', notes: [] },
+        { id: 'rv2', kind: 'Discount request', from: 'sam', at: now - 52 * 60000, title: 'Corley Roofing want 8% off 4 grab loads of soil', why: 'Lewis says a competitor quoted lower. He orders most weeks.', nums: [['Price', '\u00a31,700 to \u00a31,564'], ['Margin', '19% to 12%']], detail: [['Customer', 'Corley Roofing, Lewis Corley'], ['Site', 'Kings Heath'], ['Margin', '19% now, 12% with the discount. Our floor is 15%']], ref: ['openCust', 'c8'], st: 'waiting', notes: [] },
+        { id: 'rv3', kind: 'New partner to approve', from: 'ellie', at: now - 95 * 60000, title: 'Heathmoor Skips, Woking', why: 'Covers GU22, where we have nobody. I checked their carrier licence and their insurance certificate.', nums: [['8 yard', '\u00a3255'], ['Covers', 'GU21 to GU24']], detail: [['Partner', 'Heathmoor Skips, Woking'], ['Insurance', 'Public liability \u00a35m to Sep 2027']], ref: ['go', 'compliance'], st: 'waiting', notes: [] },
+        { id: 'rv4', kind: 'Credit limit rise', from: 'nicola', at: now - 140 * 60000, title: 'Ledsham Developments: \u00a390,000 to \u00a3120,000', why: 'Kippax phase 3 starts in January. Paid on time for 11 months.', cust: 'c6', nums: [['Paid on time', '11 of 11 months']], detail: [['Customer', 'Ledsham Developments, Nathan Ledsham'], ['Credit limit', '\u00a390,000 now, \u00a3120,000 asked for']], ref: ['go', 'credit'], st: 'waiting', notes: [] }
+      ];
+      CS.save();
+    }
+    return CS.S.reviews;
+  }
+  function apWaiting() { return AP().filter(function (r) { return r.st === 'waiting'; }); }
+  function apGet(id) { return AP().filter(function (r) { return r.id === id; })[0]; }
+  function hmOf(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function agoP(t) { var m = Math.max(1, Math.round((Date.now() - t) / 60000)), hr = Math.round(m / 60); return m < 60 ? m + ' min ago' : hr + (hr === 1 ? ' hour ago' : ' hours ago'); }
+  /* what the sender sees on their own screen */
+  function apSees(r) { var n = WHO[r.from] || r.from; return r.st === 'approved' ? n + ' sees: Approved by Ben ' + hmOf(r.ans || Date.now()) : r.st === 'declined' ? n + ' sees: Declined by Ben ' + hmOf(r.ans || Date.now()) : r.seen ? n + ' sees: Seen by Ben ' + hmOf(r.seen) : n + ' sees: Sent, not seen yet'; }
+  function apCard(r) {
+    var done = r.st !== 'waiting';
+    return '<div class="acard pap' + (done ? ' done' : '') + '" data-ap="' + r.id + '"><button class="pap-open" data-act="apOpen" data-id="' + r.id + '"><span class="pap-h"><span class="tag">' + h(r.kind) + '</span><small>From ' + h(WHO[r.from] || r.from) + ' \u00b7 ' + agoP(r.at) + '</small></span>' +
+      '<b>' + h(r.title) + '</b><span class="pap-w">' + h(r.why) + '</span><span class="pap-n">' + r.nums.map(function (n) { return '<span><small>' + h(n[0]) + '</small><b>' + h(n[1]) + '</b></span>'; }).join('') + '</span></button>' +
+      (r.notes.length ? '<div class="pap-c">' + r.notes.map(function (n) { return '<p><b>' + h(WHO[n[0]] || n[0]) + ':</b> ' + h(n[1]) + '</p>'; }).join('') + '</div>' : '') +
+      (done ? '' : '<div class="pap-b"><button class="btn pri" data-act="apDo" data-id="' + r.id + '" data-v="approved">' + ic('check') + 'Approve</button><button class="btn" data-act="apDo" data-id="' + r.id + '" data-v="declined">' + ic('x') + 'Decline</button><button class="btn" data-act="apNote" data-id="' + r.id + '">' + ic('message') + 'Add note</button></div>') +
+      '<small class="pap-s ' + (done ? (r.st === 'approved' ? 'ok' : 'no') : r.seen ? 'seen' : '') + '">' + ic(done ? (r.st === 'approved' ? 'circle-check' : 'x') : r.seen ? 'eye' : 'clock') + h(apSees(r)) + '</small></div>';
+  }
+  V.approve = function () {
+    var L = AP(), w = L.filter(function (r) { return r.st === 'waiting'; }), d = L.filter(function (r) { return r.st !== 'waiting'; });
+    return '<div class="phello"><h2>Approvals</h2><p>' + (w.length ? w.length + ' waiting for your OK. The team sends them here instead of ringing you.' : 'Nothing waiting. The team sends anything that needs your OK here.') + '</p></div>' +
+      w.map(apCard).join('') + (d.length ? '<div class="psec">' + ic('check') + 'Answered</div>' + d.map(apCard).join('') : '');
   };
   V.money = function () {
     var st = CS.stats(), mtd = monthGp();
@@ -310,6 +349,34 @@
     ptheme: function () { S.settings.theme = S.settings.theme === 'dark' ? 'light' : 'dark'; CS.commit(); },
     noop: function () { toast('Attachment stored on the job', 'paperclip'); },
     closeL: function () { document.getElementById('layer').innerHTML = ''; },
+    apOpen: function (el) {
+      var r = apGet(el.dataset.id); if (!r) return;
+      if (r.st === 'waiting' && !r.seen) { r.seen = Date.now(); CS.save(); render(); }
+      var done = r.st !== 'waiting';
+      document.getElementById('layer').innerHTML = '<div class="scrim" data-act="closeL"></div><div class="psheet pap-sh" role="dialog" aria-label="' + h(r.title) + '"><div class="psh-hd"><span class="psh-ic">' + ic('check') + '</span><span class="psh-t"><b>' + h(r.kind) + '</b><small>From ' + h(WHO[r.from] || r.from) + ' \u00b7 ' + agoP(r.at) + '</small></span><button class="iconbtn" data-act="closeL" aria-label="Close">' + ic('x') + '</button></div>' +
+        '<div class="pap-bd"><b class="pap-t">' + h(r.title) + '</b><p>' + h(r.why) + '</p><dl>' + (r.detail || []).map(function (x) { return '<dt>' + h(x[0]) + '</dt><dd>' + h(x[1]) + '</dd>'; }).join('') + '</dl>' +
+        (r.notes.length ? r.notes.map(function (n) { return '<p class="pap-nt"><b>' + h(WHO[n[0]] || n[0]) + ':</b> ' + h(n[1]) + '</p>'; }).join('') : '') +
+        '<small class="pap-s ' + (done ? (r.st === 'approved' ? 'ok' : 'no') : 'seen') + '">' + ic(done ? 'circle-check' : 'eye') + h(apSees(r)) + '</small></div>' +
+        (done ? '' : '<div class="pap-b sh"><button class="btn pri" data-act="apDo" data-id="' + r.id + '" data-v="approved">' + ic('check') + 'Approve</button><button class="btn" data-act="apDo" data-id="' + r.id + '" data-v="declined">' + ic('x') + 'Decline</button><button class="btn" data-act="apNote" data-id="' + r.id + '">' + ic('message') + 'Add note</button></div>') + '</div>';
+    },
+    apDo: function (el) {
+      var r = apGet(el.dataset.id); if (!r || r.st !== 'waiting') return;
+      r.st = el.dataset.v === 'declined' ? 'declined' : 'approved'; r.by = 'ben'; r.ans = Date.now(); if (!r.seen) r.seen = r.ans;
+      r.log = r.log || []; r.log.push({ at: r.ans, who: 'ben', what: r.st === 'approved' ? 'Approved' : 'Declined', src: 'phone' });
+      A.closeL(); CS.commit(); render();
+      toast((r.st === 'approved' ? 'Approved. ' : 'Declined. ') + h(WHO[r.from] || r.from) + ' has been told, and it\'s logged.', r.st === 'approved' ? 'check' : 'x');
+    },
+    apNote: function (el) {
+      var r = apGet(el.dataset.id); if (!r) return; if (!r.seen) { r.seen = Date.now(); CS.save(); }
+      document.getElementById('layer').innerHTML = '<div class="scrim" data-act="closeL"></div><div class="psheet pap-sh note" role="dialog" aria-label="Add a note"><div class="psh-hd"><span class="psh-ic">' + ic('message') + '</span><span class="psh-t"><b>Add a note for ' + h(WHO[r.from] || r.from) + '</b><small>' + h(r.title) + '</small></span><button class="iconbtn" data-act="closeL" aria-label="Close">' + ic('x') + '</button></div>' +
+        '<div class="pap-bd"><textarea id="apTxt" rows="4" placeholder="For example: OK at 10%, not 8%" aria-label="Your note"></textarea></div><div class="pap-b sh"><button class="btn pri" data-act="apNoteGo" data-id="' + r.id + '">' + ic('send') + 'Send note</button></div></div>';
+      setTimeout(function () { var t = document.getElementById('apTxt'); if (t) t.focus(); }, 60);
+    },
+    apNoteGo: function (el) {
+      var r = apGet(el.dataset.id), t = String((document.getElementById('apTxt') || {}).value || '').trim(); if (!r) return; if (!t) { toast('Write the note first', 'alert'); return; }
+      r.notes.push(['ben', t]); A.closeL(); CS.commit(); render(); toast('Note sent to ' + h(WHO[r.from] || r.from) + '. It stays waiting for your answer.', 'send');
+    },
+    apPush: function () { var p = document.getElementById('ppush'); if (p) p.remove(); ui.tab = 'approve'; ui.thread = null; render(); window.scrollTo(0, 0); },
     pper: function (el) { ui.per = el.dataset.v === 'week' ? 'week' : 'month'; ssSet('eco-pper', ui.per); render(); },
     pask: function () {
       ui.pend = false;
@@ -338,4 +405,11 @@
   setInterval(function () { var ck = document.getElementById('pclk'); if (ck) { var t = clocks(); if (ck.textContent !== t) ck.textContent = t; } }, 1000);
   setInterval(function () { var got = CS.tick({ runLive: !params.get('embed') }); if (got.length) { got.forEach(function (t) { toast('New ' + CS.chName(t.ch) + ' from ' + h(CS.party(t.party).name), chIcon(t.ch)); }); render(); } }, 1000);
   render();
+  /* the push Ben gets on his phone when someone needs his OK */
+  setTimeout(function () {
+    var w = apWaiting()[0]; if (!w || ui.tab === 'approve' || document.getElementById('ppush') || /[?&]push=0/.test(location.search)) return;
+    var el = document.createElement('button'); el.id = 'ppush'; el.className = 'ppush'; el.setAttribute('data-act', 'apPush');
+    el.innerHTML = '<span class="ppush-i">' + ic('bell') + '</span><span><b>' + h(WHO[w.from] || w.from) + ' needs your OK</b><small>' + h(w.kind) + ': ' + h(w.title) + '</small></span>';
+    document.body.appendChild(el); setTimeout(function () { if (el.parentNode) el.remove(); }, 9000);
+  }, 1800);
 })();
