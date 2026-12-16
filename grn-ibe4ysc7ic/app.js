@@ -331,7 +331,7 @@ function bootIn() {
     var t = today(), bl = blocksFor(t), nx = nextBlock(t, bl), w = D.wx, wk = weekTotal(), q = quoteOfDay();
     var mins = D.tasks.reduce(function (s, x) { return s + x.minutes; }, 0);
     var lines = [
-      ['ok', nx ? 'Next up: <span class="bt-n">' + esc(nx.title) + '</span> at ' + nx.start + '. ' + bl.length + ' blocks today.' : 'All ' + bl.length + ' blocks done for today.']
+      ['ok', nx ? 'Next up: <span class="bt-n">' + esc(nx.title) + '</span> at ' + nx.start + '. ' + bl.length + ' blocks today.' : (bl.length ? 'All ' + bl.length + ' blocks done for today.' : 'Nothing planned yet. Add your day in the calendar.')]
     ];
     GRN.bootLines.forEach(function (f) { try { var l = f(t); if (l) lines.push(l); } catch (e) { console.error(e); } });
     if (ON('weather')) lines.push(w && w.now ? [w.tone === 'warn' ? 'warn' : 'ok', '<span class="bt-n">' + w.now.temp + '°</span> ' + esc(w.now.text.toLowerCase()) + ' at the workshop, high ' + w.today.hi + '°. ' + esc(String(w.line).replace('Dry all day', 'Dry in working hours'))] : ['warn', 'Weather is not loading right now.']);
