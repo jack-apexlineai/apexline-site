@@ -74,7 +74,10 @@
 <div class="toast" id="toast"></div>
 
 <script src="../grn-ibe4ysc7ic/flags.js?v=p1d"></script>
-<script src="demo.js"></script>
+<script>window.__grnRealFetch = window.fetch;</script>
+<script src="demo.js?v=2"></script>
+<script>/* safety: if the demo layer did not load, never let this page reach George's real project */
+if (window.fetch === window.__grnRealFetch) { var rf = window.__grnRealFetch.bind(window); window.fetch = function (i, o) { var u = typeof i === 'string' ? i : i.url; if (u.indexOf('supabase.co') > -1) return Promise.reject(new Error('Demo did not load. Refresh the page.')); return rf(i, o); }; }</script>
 <script>if (!/[?&]phase=1/.test(location.search)) window.GRN_ON = null;</script>
 <script src="../grn-ibe4ysc7ic/app.js?v=p1d"></script>
 <script src="../grn-ibe4ysc7ic/app2.js?v=p1d"></script>
