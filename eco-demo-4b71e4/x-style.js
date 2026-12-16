@@ -251,20 +251,28 @@
         '<div class="sy-cmp"><div><small>A plain system message</small><pre>' + h(say(p, T[0], T[2], { plain: true })) + '</pre></div><div class="me"><small>' + ic('sparkles') + 'Written as ' + NAME[p] + '</small><pre>' + h(say(p, T[0], T[2])) + '</pre></div></div></div></section>' +
         '<section class="card sy-tpl"><div class="hd"><h2>' + ic('file-text') + 'Templates, now in ' + (p === me() ? 'your' : NAME[p] + '\'s') + ' words</h2></div><div class="sy-tplb">' + TPL[p].map(function (x) { return '<details><summary>' + h(x[1]) + '</summary><pre>' + h(say(p, x[0], x[2])) + '</pre></details>'; }).join('') + '</div><p class="muted sy-note">Change an answer and these change with it. Complaints never send by themselves, whoever writes them.</p></section>' +
         '</div><section class="sy-chat" aria-label="Situations">' + L.map(function (x, i) {
-          var ans = a[x.id] || '';
+          var ans = dr(p, x.id) != null ? dr(p, x.id) : (a[x.id] || '');
           return '<div class="sy-q"><div class="sy-ctx"><span class="tag ' + (x.who === 'Customer' ? 'brand' : x.who === 'Supplier' ? 'web' : x.who === 'Colleague' ? 'mail' : 'amber') + '">' + (i + 1) + '. ' + h(x.who === 'You need to' ? 'You need to' : x.who + ' just said') + '</span><small>' + h(x.ctx) + '</small></div>' +
             '<div class="sy-in">' + h(x.said) + '</div><label class="sy-out"><span class="vh">' + h(NAME[p]) + '\'s reply</span><textarea data-sy="' + x.id + '" rows="' + Math.max(2, ans.split('\n').reduce(function (n, l) { return n + Math.max(1, Math.ceil(l.length / 46)); }, 0)) + '" placeholder="Reply as you would, in your own words">' + h(ans) + '</textarea></label></div>';
-        }).join('') + '</section></div>';
+        }).join('') + '</section></div>' + saveBar();
+    };
+    /* one Save button under the whole page (Jack, 16 Dec). It turns green only once saved, with a tick and Saved under it. */
+    function dr(p, id) { var d = ui.syD && ui.syD[p]; return d && d[id] != null ? d[id] : null; }
+    function dirty() { var d = ui.syD || {}; return Object.keys(d).some(function (p) { return Object.keys(d[p]).length; }); }
+    function saveBar() { var ok = !!ui.sySaved && !dirty(); return '<div class="sy-save' + (ok ? ' ok' : '') + '" id="sySaveBar"><button class="btn pri" data-act="sySave" id="sySave">' + ic(ok ? 'check' : 'download') + 'Save</button><small id="sySaved">' + (ok ? ic('check') + 'Saved' : '') + '</small></div>'; }
+    A.sySave = function () {
+      var d = ui.syD || {}, S0 = ST(); Object.keys(d).forEach(function (p) { Object.keys(d[p]).forEach(function (id) { S0[p].a[id] = d[p][id]; }); });
+      ui.syD = {}; ui.sySaved = true; CS.save(); var y = window.scrollY; UI.render(); window.scrollTo(0, y);
     };
     A.syWho = function (el) { ui.stP = el.dataset.v; ui.stTry = 0; UI.render(); };
     A.syTry = function (el) { ui.stTry = +el.dataset.i; UI.render(); };
     A.syGo = function () { try { A.close(); } catch (e) {} A.go({ dataset: { v: 'style' } }); };
     A.syLater = function () { ST()[me()].later = true; CS.save(); UI.render(); toast('It is in Settings, Templates and writing style, whenever you are ready.', 'pencil'); };
-    var syT = null;
     document.addEventListener('input', function (e) {
       var t = e.target; if (!t || !t.dataset || !t.dataset.sy) return;
-      ST()[who()].a[t.dataset.sy] = t.value; CS.save();
-      clearTimeout(syT); syT = setTimeout(function () { var y = window.scrollY, f = t.dataset.sy, pos = t.selectionStart; UI.render(); window.scrollTo(0, y); var n = document.querySelector('[data-sy="' + f + '"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e2) {} } }, 900);
+      var p = who(); ui.syD = ui.syD || {}; (ui.syD[p] = ui.syD[p] || {})[t.dataset.sy] = t.value; ui.sySaved = false;
+      var bar = document.getElementById('sySaveBar'), sm = document.getElementById('sySaved'), bt = document.getElementById('sySave');
+      if (bar) bar.classList.remove('ok'); if (sm) sm.innerHTML = ''; if (bt) bt.innerHTML = ic('download') + 'Save';
     });
 
     /* Settings: the row that opens it */
