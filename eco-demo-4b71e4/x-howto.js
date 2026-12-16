@@ -47,7 +47,7 @@
         { k: 'account', t: 'Open a trade account', s: [[V('newAccount'), 'Name, contact, postcode. It checks them and the account is ready.']] },
         { k: 'link', t: 'See what a customer sees', s: [[V('custLink'), 'Their own portal: book, swap, collect, download their tickets and transfer notes.']] }]],
       autopilot: ['Autopilot', [
-        { k: 'rules', t: 'Choose what Autopilot may do', s: [[V('apMode', 'tap'), 'For each type of message: Off, Draft only, One-tap approve, or Auto-send.'], [V('apConf', '90'), 'Under this sure, it goes to a person.']], who: 'ben' }]],
+        { k: 'rules', t: 'Choose what Autopilot may do', s: [[V('apMode', 'tap'), 'For each type of message: Off, Create draft, Tap to approve, Automated, or Auto-send under an amount you set.'], [V('apConf', '90'), 'Under this sure, it goes to a person.']], who: 'ben' }]],
       style: ['Templates and writing style', [
         { k: 'teach', t: 'Teach it how you write', s: [['#view textarea[data-sy]', 'Read the message, type what you would send back. Five answers is enough to start.'], [V('syTry'), 'Try it on something new: a plain message next to the same one in your words.']] }]],
       purchasing: ['Purchasing', [

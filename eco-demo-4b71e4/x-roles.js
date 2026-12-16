@@ -365,7 +365,7 @@
     function sentCard() {
       var mine = window.ECOMD.reviews().filter(function (r) { return r.from === 'tyler'; }), w = mine.filter(function (r) { return r.st === 'waiting'; }), d = mine.filter(function (r) { return r.st !== 'waiting'; }).slice(0, 2);
       return '<section class="card"><div class="hd"><h2>' + ic('send') + 'Sent to Ben</h2><button class="btn sm ghost" data-act="go" data-v="review">All</button></div>' +
-        (w.length ? w.map(function (r) { return '<div class="rl-sb"><span class="tag amber">' + ic('clock') + 'Waiting</span><span><b>' + h(r.title) + '</b><small>' + h(r.kind) + '</small></span><button class="btn sm" data-act="rlNudge" data-id="' + r.id + '">Nudge Ben</button></div>'; }).join('') : '<p class="muted">Nothing waiting on Ben.</p>') +
+        (w.length ? w.map(function (r) { return '<div class="rl-sb"><span class="tag ' + (r.seen ? 'ok' : 'amber') + '">' + ic(r.seen ? 'eye' : 'clock') + (r.seen ? 'Seen by Ben' : 'Waiting') + '</span><span><b>' + h(r.title) + '</b><small>' + h(r.kind) + '</small></span><button class="btn sm" data-act="rlNudge" data-id="' + r.id + '">Nudge Ben</button></div>'; }).join('') : '<p class="muted">Nothing waiting on Ben.</p>') +
         d.map(function (r) { return '<div class="rl-sb"><span class="tag ' + (r.st === 'approved' ? 'ok' : 'bad') + '">' + (r.st === 'approved' ? 'Approved' : 'Declined') + '</span><span><b>' + h(r.title) + '</b><small>' + h(r.notes.length ? 'Ben: ' + r.notes[r.notes.length - 1][1] : r.kind) + '</small></span></div>'; }).join('') + '</section>';
     }
     A.rlDc = function () { A.go({ dataset: { v: 'paperwork' } }); };

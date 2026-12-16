@@ -220,7 +220,7 @@
       ['yes', 'Get Ben\'s yes on something', ['Open the order, customer or partner.', 'Send to Ben for review, say why in a line. You get his answer back.'], [['#nav [data-v="review"]', 'What you\'ve sent and Ben\'s answers are here.', go('review')]], 'staff'],
       ['who', 'Find out who booked or moved an order', ['Press /, type "who moved" and the order number.', 'It answers from the order\'s history.'], [['#nav .navtop', 'Press / to ask. Try: who moved ECO-29061?', go('home')]]],
       ['wtn', 'Get a waste transfer note', ['Open the order. Transfer notes are filed against it.', 'Duty of care lists any that are missing.'], [['#nav [data-v="paperwork"]', 'Duty of care has every transfer note.', go('paperwork')]]],
-      ['auto', 'Change what Autopilot may do', ['Autopilot, What Autopilot may do.', 'Per type of message: Off, Draft only, One-tap approve or Auto-send.'], [['#nav [data-v="autopilot"]', 'Autopilot. The rules are on the right.', go('autopilot')]], 'ben'],
+      ['auto', 'Change what Autopilot may do', ['Autopilot, What Autopilot may do.', 'Per type of message: Off, Create draft, Tap to approve, Automated, or Auto-send under an amount you set.'], [['#nav [data-v="autopilot"]', 'Autopilot. The rules are on the right.', go('autopilot')]], 'ben'],
       ['ping', 'Change how my phone is told', ['Settings, Alerts to your phone.', 'Text, WhatsApp or Telegram.'], [['.side .me', 'Settings is the cog next to your name.', go('home')]], 'ben']
     ];
     function howFor() { var r = me(); return HOW.filter(function (x) { return !x[4] || (x[4] === 'ben' ? r === 'ben' : x[4] === 'staff' ? r !== 'ben' : x[4] === 'nostaff' ? r !== 'tyler' : true); }); }

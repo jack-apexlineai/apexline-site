@@ -39,7 +39,7 @@
     }
 
     /* ---------- orders by message: reply after a random 1 to 12 minutes, the customer confirms, one tap or by itself ---------- */
-    function bookMode() { var p = CS.S.ap && CS.S.ap.mode; return p && p.order === 'auto' ? 'auto' : 'tap'; }
+    function bookMode() { var p = CS.S.ap && CS.S.ap.mode; return p && (p.order === 'auto' || p.order === 'full') ? 'auto' : 'tap'; }
     function setMode(m) { if (!CS.S.ap) return; CS.S.ap.mode.order = m; CS.save(); }
     var MOC = [['c2', 1, 8, 'Hi Tyler, can we get another 8 yarder at Hellesdon {day}? Same as last time'], ['c10', 0, 6, 'morning, need a 6 yard skip at crosby terrace {day} please'], ['c6', 1, 12, 'Hi mate, need a 12 yarder at Kippax for {day} please'], ['c7', 0, 8, 'Can we get an 8 yard skip at Formby {day}?']];
     function msgOrder(k, done) {
