@@ -1,0 +1,465 @@
+/* GRN Personal HQ, part 3: projects, ventures, property, social, growth, journal, health, delegation, vault, news, reviews and alerts, trends; Today, Calendar and Settings extras. */
+(function () {
+'use strict';
+var G = window.GRN, D = G.D, esc = G.esc, $ = G.$, $$ = G.$$, money = G.money, R = G.R, byId = G.byId, saveRec = G.saveRec, delRec = G.delRec, editRec = G.editRec, kpi = G.kpi, empty = G.empty, short = G.short, num = G.num;
+var PROJECTS = ['New workshop', 'Home improvements and developments', 'Steak and jazz', 'Property', 'New ventures', 'Personal development', 'Financial planning'];
+// The workspaces George named on the call: names only, made once on first sign in.
+G.onLoad.push(function () {
+  if (R('project').length || G.pref('seeded_projects')) return Promise.resolve();
+  return G.post('records', PROJECTS.map(function (n, i) { return { kind: 'project', data: { name: n, status: 'Active', sort: i } }; })).then(function (rs) { D.rec = D.rec.concat(rs); return G.setPref('seeded_projects', true); }).catch(function (e) { console.error(e); });
+});
+
+/* ================= PROJECTS AND VENTURES (5, 14) ================= */
+var projSpec = [{ k: 'name', l: 'Name', req: true, max: 80 }, { k: 'objective', l: 'Objective', t: 'textarea', h: 70, ph: 'What does done look like?' }, { k: 'status', l: 'Status', t: 'select', o: ['Active', 'On hold', 'Done'] }];
+var entSpec = [{ k: 'type', l: 'Type', t: 'select', o: ['Note', 'Link', 'Decision', 'Document', 'Cost', 'Location'], half: 1 }, { k: 'title', l: 'Title', req: true, max: 120, half: 1 }, { k: 'url', l: 'Link (optional)', ph: 'https://' }, { k: 'amount', l: 'Cost (optional)', t: 'money', min: 0 }, { k: 'body', l: 'Details', t: 'textarea', h: 110 }];
+var STAGES = ['Idea', 'Researching', 'Numbers', 'Go', 'Parked'];
+var ventSpec = [{ k: 'name', l: 'Venture', req: true, max: 80 }, { k: 'stage', l: 'Stage', t: 'select', o: STAGES, half: 1 }, { k: 'cost', l: 'Cost to start', t: 'money', min: 0, half: 1 }, { k: 'profit', l: 'Profit a year once running', t: 'money', half: 1 }, { k: 'months', l: 'Months to get running', t: 'number', min: 0, maxv: 120, half: 1 }, { k: 'risks', l: 'Risks', t: 'textarea', h: 70 }, { k: 'next', l: 'Next step', max: 160, half: 1 }, { k: 'next_date', l: 'By', t: 'date', half: 1 }];
+var projState = { tab: 'work' };
+function mdFor(p) {
+  var ents = R('pentry', p.id).sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; });
+  var md = '# ' + p.data.name + '\n\nExported from GRN Personal HQ on ' + G.today() + '\n\n**Status:** ' + (p.data.status || 'Active') + '\n\n## Objective\n\n' + (p.data.objective || 'Not set yet.') + '\n';
+  ['Decision', 'Note', 'Cost', 'Link', 'Document', 'Location'].forEach(function (t) {
+    var l = ents.filter(function (e) { return e.data.type === t; }); if (!l.length) return;
+    md += '\n## ' + t + (t === 'Cost' ? 's' : 's') + '\n';
+    l.forEach(function (e) { md += '\n### ' + e.data.title + ' (' + e.created_at.slice(0, 10) + ')\n' + (e.data.amount ? '\nCost: £' + e.data.amount + '\n' : '') + (e.data.url ? '\n' + e.data.url + '\n' : '') + (e.data.body ? '\n' + e.data.body + '\n' : ''); });
+  });
+  var notes = D.notes.filter(function (n) { return (n.body || '').toLowerCase().indexOf(p.data.name.toLowerCase()) >= 0; });
+  if (notes.length) md += '\n## Voice notes that mention it\n' + notes.map(function (n) { return '\n- ' + n.created_at.slice(0, 10) + ': ' + n.body.replace(/\n/g, ' '); }).join('');
+  return md + '\n';
+}
+function pProjects(pg) {
+  var sub = (location.hash.split('/')[1] || '');
+  if (sub) { var p = byId(sub); if (p) return projectPage(pg, p); }
+  G.head('Workspaces and the venture pipeline', 'Projects');
+  pg.innerHTML = G.tabs('pTabs', [['work', 'Workspaces'], ['vent', 'Ventures']], projState.tab) + '<div id="pBody" style="margin-top:16px"></div>';
+  G.wireTabs(pg, projState, 'tab');
+  var body = $('#pBody');
+  if (projState.tab === 'work') {
+    var ps = R('project').sort(function (a, b) { return (a.data.sort || 0) - (b.data.sort || 0); });
+    body.innerHTML = '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="pAdd">+ Workspace</button><button class="btn ghost sm" id="pExp">Export all for ChatGPT</button><span class="note">One file per workspace, to drop into the matching ChatGPT project each week.</span></div><div class="grid3">' +
+      (ps.length ? ps.map(function (p) { var n = R('pentry', p.id).length; return '<a class="box card" href="#projects/' + p.id + '"><div class="box-h"><h2>' + esc(p.data.name) + '</h2><div class="r"><span class="chip">' + esc(p.data.status || 'Active') + '</span></div></div><p class="note">' + (p.data.objective ? esc(p.data.objective).slice(0, 140) : 'No objective yet.') + '</p><p class="asof" style="margin-top:10px">' + n + ' item' + (n === 1 ? '' : 's') + (p.data.exported ? ' · exported ' + short(p.data.exported) : '') + '</p></a>'; }).join('') : empty('No workspaces yet.')) + '</div>';
+    $('#pAdd').addEventListener('click', function () { editRec('project', 'workspace', projSpec, null, { def: { status: 'Active' }, before: function (d) { d.sort = R('project').length; return d; } }); });
+    $('#pExp').addEventListener('click', function () { var t = G.today(); ps.forEach(function (p, i) { setTimeout(function () { G.download(p.data.name.replace(/[^a-z0-9]+/gi, '_') + '.md', mdFor(p), 'text/markdown'); }, i * 400); }); Promise.all(ps.map(function (p) { return saveRec('project', Object.assign({}, p.data, { exported: t }), { id: p.id }); })).then(function () { G.toast(ps.length + ' files exported'); G.render(); }).catch(G.fail); });
+  } else {
+    var vs = R('venture');
+    body.innerHTML = '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="vAdd">+ Venture</button><span class="note">' + (G.on('ai') ? 'AI challenges the numbers and flags gaps.' : 'Gaps in the numbers are flagged.') + '</span></div><div class="kan">' + STAGES.map(function (st) { var l = vs.filter(function (v) { return (v.data.stage || 'Idea') === st; }); return '<div class="kcol"><h4>' + st + ' <span>' + l.length + '</span></h4>' + l.map(function (v) { var d = v.data, pay = d.cost && d.profit > 0 ? Math.round(d.cost / d.profit * 12) : null, flags = []; if (!d.risks) flags.push('No risks written'); if (!d.next) flags.push('No next step'); if (pay && pay > 36) flags.push('Pays back in ' + pay + ' months'); if (d.cost && !d.profit) flags.push('No profit figure'); return '<div class="vcard" data-v="' + v.id + '"><b>' + esc(d.name) + '</b><div class="asof">' + (d.cost ? 'Cost ' + money(d.cost) : 'Cost not set') + (d.profit ? ' · ' + money(d.profit) + ' a year' : '') + (pay ? ' · payback ' + pay + ' mo' : '') + '</div>' + (d.next ? '<div class="nx2">Next: ' + esc(d.next) + (d.next_date ? ' by ' + short(d.next_date) : '') + '</div>' : '') + flags.map(function (f) { return '<span class="chip warnc">' + f + '</span>'; }).join(' ') + '</div>'; }).join('') + '</div>'; }).join('') + '</div>';
+    $('#vAdd').addEventListener('click', function () { editRec('venture', 'venture', ventSpec, null, { def: { stage: 'Idea' } }); });
+    $$('[data-v]', body).forEach(function (el) { el.addEventListener('click', function () { editRec('venture', 'venture', ventSpec, byId(el.dataset.v)); }); });
+  }
+}
+function projectPage(pg, p) {
+  var ents = R('pentry', p.id).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
+  G.head('Workspace', esc(p.data.name));
+  pg.innerHTML = '<div class="btns" style="margin-bottom:14px"><a class="btn ghost sm" href="#projects">‹ All workspaces</a><button class="btn sm" id="eAdd">+ Add</button><button class="btn ghost sm" id="pEdit">Edit</button><button class="btn ghost sm" id="pMd">Export for ChatGPT</button></div>' +
+    '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>Everything gathered <span>' + ents.length + '</span></h2></div>' + (ents.length ? ents.map(function (e) { return '<div class="nt clk" data-e="' + e.id + '"><div class="mt" style="margin:0 0 6px"><span class="chip gold">' + esc(e.data.type) + '</span><b>' + esc(e.data.title) + '</b>' + (e.data.amount ? '<span class="chip">' + money(e.data.amount) + '</span>' : '') + '<span class="asof">' + short(e.created_at.slice(0, 10)) + '</span></div>' + (e.data.url ? '<a class="linkb" href="' + esc(/^https?:\/\//.test(e.data.url) ? e.data.url : 'https://' + e.data.url) + '" target="_blank" rel="noopener">' + esc(e.data.url).slice(0, 70) + '</a>' : '') + (e.data.body ? '<p>' + esc(e.data.body) + '</p>' : '') + '</div>'; }).join('') : empty('Add notes, links, decisions, costs and locations as you look into it.')) + '</div></div>' +
+    '<div class="col"><div class="box"><div class="box-h"><h2>Objective</h2><div class="r"><span class="chip">' + esc(p.data.status || 'Active') + '</span></div></div><p class="quote" style="font-size:16px">' + (p.data.objective ? esc(p.data.objective) : 'Not set yet.') + '</p></div>' +
+    '<div class="box"><div class="box-h"><h2>Costs so far</h2></div><div class="big num" style="font-size:30px;font-weight:800">' + money(ents.reduce(function (s, e) { return s + (+e.data.amount || 0); }, 0)) + '</div></div></div></div>';
+  $('#eAdd').addEventListener('click', function () { editRec('pentry', 'item', entSpec, null, { parent: p.id, def: { type: 'Note' } }); });
+  $('#pEdit').addEventListener('click', function () { editRec('project', 'workspace', projSpec, p, { afterDel: function () { history.replaceState(null, '', '#projects'); } }); });
+  $('#pMd').addEventListener('click', function () { G.download(p.data.name.replace(/[^a-z0-9]+/gi, '_') + '.md', mdFor(p), 'text/markdown'); saveRec('project', Object.assign({}, p.data, { exported: G.today() }), { id: p.id }).catch(G.fail); });
+  $$('[data-e]', pg).forEach(function (el) { el.addEventListener('click', function (ev) { if (ev.target.closest('a')) return; editRec('pentry', 'item', entSpec, byId(el.dataset.e)); }); });
+}
+G.page('projects', 'Projects', '<path d="M3 7h6l2 2h10v10H3z"/>', pProjects, 'Work');
+
+/* ================= PROPERTY (15) ================= */
+var LIST_T = ['Smallholding', 'Workshop or unit', 'Land', 'House', 'Commercial', 'Other'];
+var listSpec = [{ k: 'title', l: 'Listing', req: true, max: 140, ph: 'e.g. 5 acre smallholding, Cranleigh' }, { k: 'url', l: 'Link', ph: 'Rightmove or Zoopla link' }, { k: 'type', l: 'Type', t: 'select', o: LIST_T, half: 1 }, { k: 'deal', l: 'Buy or rent', t: 'select', o: ['Buy', 'Rent'], half: 1 },
+  { k: 'price', l: 'Price (or rent a year)', t: 'money', req: true, min: 0, half: 1 }, { k: 'size', l: 'Size', ph: 'e.g. 5 acres, 3,000 sq ft', half: 1 }, { k: 'location', l: 'Location', half: 1 }, { k: 'status', l: 'Status', t: 'select', o: ['Saved', 'Viewing booked', 'Offer made', 'Passed'], half: 1 }, { k: 'notes', l: 'Notes', t: 'textarea', h: 80 }];
+var propState = { tab: 'saved', cmp: [] };
+function pProperty(pg) {
+  G.head('Saved listings, comparisons and what you can afford', 'Property');
+  pg.innerHTML = G.tabs('prTabs', [['saved', 'Saved'], ['compare', 'Compare'], ['afford', 'Affordability'], ['feed', 'Alerts feed']], propState.tab) + '<div id="prBody" style="margin-top:16px"></div>';
+  G.wireTabs(pg, propState, 'tab');
+  var body = $('#prBody'), ls = R('listing');
+  if (propState.tab === 'saved') {
+    body.innerHTML = '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="lAdd">+ Save a listing</button><span class="note">Tick up to 3 to compare.</span></div>' + (ls.length ? '<div class="grid3">' + ls.map(function (r) { var d = r.data, h = d.history || [], drop = h.length && +h[h.length - 1].price > +d.price ? +h[h.length - 1].price - +d.price : 0; return '<div class="box card clk" data-l="' + r.id + '"><div class="box-h"><h2 style="text-transform:none;letter-spacing:0;font-size:15px">' + esc(d.title) + '</h2></div><div class="num" style="font-size:24px;font-weight:800">' + money(d.price) + (d.deal === 'Rent' ? '<span class="mute" style="font-size:13px"> a year</span>' : '') + '</div><p class="asof">' + esc([d.type, d.size, d.location].filter(Boolean).join(' · ')) + '</p><div class="mt" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip">' + esc(d.status || 'Saved') + '</span>' + (drop ? '<span class="chip goodc">Price down ' + money(drop) + '</span>' : '') + '<label class="chip"><input type="checkbox" data-cmp="' + r.id + '"' + (propState.cmp.indexOf(r.id) >= 0 ? ' checked' : '') + '> Compare</label>' + (d.url ? '<a class="chip gold" target="_blank" rel="noopener" href="' + esc(/^https?:\/\//.test(d.url) ? d.url : 'https://' + d.url) + '">Open</a>' : '') + '</div></div>'; }).join('') + '</div>' : empty('Save listings you like from Rightmove and Zoopla. Change the price later and it tracks the drop.'));
+    $('#lAdd').addEventListener('click', function () { editRec('listing', 'listing', listSpec, null, { def: { type: 'Smallholding', deal: 'Buy', status: 'Saved' } }); });
+    $$('[data-l]', body).forEach(function (el) { el.addEventListener('click', function (e) { if (e.target.closest('a,label,input')) return; editRec('listing', 'listing', listSpec, byId(el.dataset.l), { before: function (d, old) { if (old && +old.data.price !== +d.price) d.history = (old.data.history || []).concat([{ d: G.today(), price: +old.data.price }]); return d; } }); }); });
+    $$('[data-cmp]', body).forEach(function (c) { c.addEventListener('change', function () { var id = c.dataset.cmp; propState.cmp = propState.cmp.filter(function (x) { return x !== id; }); if (c.checked) { if (propState.cmp.length >= 3) { c.checked = false; return G.toast('Compare up to 3'); } propState.cmp.push(id); } }); });
+  } else if (propState.tab === 'compare') {
+    var sel = propState.cmp.map(byId).filter(Boolean);
+    var rows = [['Price', function (d) { return money(d.price); }], ['Type', function (d) { return esc(d.type); }], ['Buy or rent', function (d) { return esc(d.deal); }], ['Size', function (d) { return esc(d.size || ''); }], ['Location', function (d) { return esc(d.location || ''); }], ['Status', function (d) { return esc(d.status || ''); }], ['Monthly cost', function (d) { return d.deal === 'Rent' ? money(d.price / 12) : money(mortgage(d.price * 0.75, (G.pref('aff') || {}).rate || 5.5, 25)) + ' <span class="asof">at 25% down</span>'; }], ['Notes', function (d) { return esc(d.notes || ''); }]];
+    body.innerHTML = sel.length >= 2 ? '<div class="box" style="overflow:auto"><table class="tbl"><tr><th></th>' + sel.map(function (r) { return '<th>' + esc(r.data.title) + '</th>'; }).join('') + '</tr>' + rows.map(function (rw) { return '<tr><td class="mute">' + rw[0] + '</td>' + sel.map(function (r) { return '<td>' + rw[1](r.data) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>' : empty('Tick 2 or 3 listings on the Saved tab to compare them side by side.');
+  } else if (propState.tab === 'afford') {
+    var a = G.pref('aff') || { price: '', deposit: 25, rate: 5.5, term: 25 };
+    body.innerHTML = '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>What it costs a month</h2></div><div class="row2"><label class="fl"><span>Price (£)</span><input class="in" id="afP" inputmode="decimal" value="' + esc(a.price) + '"></label><label class="fl"><span>Deposit %</span><input class="in" id="afD" inputmode="decimal" value="' + esc(a.deposit) + '"></label></div><div class="row2"><label class="fl"><span>Interest rate %</span><input class="in" id="afR" inputmode="decimal" value="' + esc(a.rate) + '"></label><label class="fl"><span>Years</span><input class="in" id="afT" inputmode="decimal" value="' + esc(a.term) + '"></label></div><button class="btn ghost sm" id="afSave">Keep these settings</button><div class="wk" id="afOut" style="margin-top:14px"></div></div></div>' +
+      '<div class="col"><div class="box"><div class="box-h"><h2>Against your numbers</h2></div><div id="afMine"></div><p class="note" style="margin-top:10px">A guide only, not mortgage advice. Stamp duty and fees are not included.</p></div></div></div>';
+    var calc = function () { var p = num($('#afP').value) || 0, dp = num($('#afD').value) || 0, r = num($('#afR').value) || 0, t = num($('#afT').value) || 25, loan = p * (1 - dp / 100), m = mortgage(loan, r, t), h = G.hh(), w = G.worth();
+      $('#afOut').innerHTML = p ? '<small>Monthly repayment</small><b>' + money(m) + '</b><p>Deposit ' + money(p - loan) + ', borrowing ' + money(loan) + ' over ' + t + ' years at ' + r + '%.</p>' : '<small>Monthly repayment</small><b>·</b><p>Type a price.</p>';
+      $('#afMine').innerHTML = '<ul class="lines"><li><span class="grow">Deposit needed</span><b>' + money(p - loan) + '</b></li><li><span class="grow">Liquid now (cash, savings, pots)</span><b>' + money(w.liquid + w.pots) + '</b></li><li><span class="grow">Left after bills each month</span><b>' + (h.inc.length ? money(h.disp) : '·') + '</b></li><li><span class="grow">Left after this repayment</span><b class="' + (h.inc.length && h.disp - m < 0 ? 'badc' : '') + '">' + (h.inc.length ? money(h.disp - m) : 'add income on Household') + '</b></li></ul>'; };
+    ['afP', 'afD', 'afR', 'afT'].forEach(function (id) { $('#' + id).addEventListener('input', calc); }); calc();
+    $('#afSave').addEventListener('click', function () { G.setPref('aff', { price: $('#afP').value, deposit: num($('#afD').value), rate: num($('#afR').value), term: num($('#afT').value) }).then(function () { G.toast('Saved'); }).catch(G.fail); });
+  } else {
+    body.innerHTML = G.connecting('Zoopla and Rightmove alerts', 'Alerts on your filters (smallholdings near Cranleigh, workshops and units around Heathrow) land in a private inbox. Each one is read, checked against your filters, and added here with why it fits, or dropped. Daily at the latest.', 'Jack\'s yes for the inbox and the two alert accounts, George\'s filters, and the AI key') +
+      '<div class="box"><div class="box-h"><h2>Your filters</h2></div><p class="note">Set these with Jack when the feed goes live: area, type, buy or rent, size, price and how much leeway.</p></div>';
+  }
+}
+function mortgage(loan, rate, years) { var r = rate / 100 / 12, n = years * 12; if (!loan || !n) return 0; return r ? loan * r / (1 - Math.pow(1 + r, -n)) : loan / n; }
+G.page('property', 'Property', '<path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-5h4v5"/>', pProperty, 'Work');
+
+/* ================= SOCIAL (12) ================= */
+G.page('social', 'Social', '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11l7.6-4M8.2 13l7.6 4"/>', function (pg) {
+  G.head('Followers, reach and what is working', 'Social');
+  pg.innerHTML = '<div class="grid3">' + G.connecting('Facebook and Instagram', 'Followers, reach, views and engagement, your best posts, unusual spikes and dips, with graphs month on month. Read-only.', 'Jack\'s Meta app, and George logging in once on a short call') + G.connecting('TikTok, YouTube and LinkedIn', 'Added after Facebook and Instagram, if you use them.', 'George to say which he uses') + G.connecting('Content ideas', 'Ideas drawn from what did best for you, weekly.', 'The AI key, after the stats are connected') + '</div><p class="note" style="margin-top:12px">No figures are shown until they come from your real accounts.</p>';
+}, 'Work');
+
+/* ================= GROWTH: goals, habits, life plan, decisions, scorecard, books (16, 19, 20, 26) ================= */
+var HOR = ['Year', 'Quarter', 'Month', 'Week'];
+var goalSpec = [{ k: 'title', l: 'Goal', req: true, max: 140 }, { k: 'horizon', l: 'Timeframe', t: 'select', o: HOR, half: 1 }, { k: 'due', l: 'By', t: 'date', half: 1 }, { k: 'area', l: 'Area', t: 'area' }, { k: 'progress', l: 'Progress %', t: 'number', min: 0, maxv: 100, half: 1 }, { k: 'measure', l: 'How you will know', max: 140, half: 1 }];
+var decSpec = [{ k: 'title', l: 'Decision', req: true, max: 140 }, { k: 'date', l: 'Date', t: 'date', half: 1 }, { k: 'review', l: 'Review on', t: 'date', half: 1 }, { k: 'options', l: 'Options considered', t: 'textarea', h: 70 }, { k: 'risks', l: 'Risks', t: 'textarea', h: 60 }, { k: 'chosen', l: 'What you chose and why', t: 'textarea', h: 70 }, { k: 'outcome', l: 'Outcome', t: 'textarea', h: 60 }, { k: 'lessons', l: 'Lessons', t: 'textarea', h: 60 }];
+var bookSpec = [{ k: 'title', l: 'Book', req: true, max: 120 }, { k: 'author', l: 'Author', max: 80, half: 1 }, { k: 'status', l: 'Status', t: 'select', o: ['Reading', 'Read', 'Want to read'], half: 1 }, { k: 'finished', l: 'Finished on', t: 'date', half: 1 }, { k: 'takeaway', l: 'Best takeaway', t: 'textarea', h: 60 }];
+var mileSpec = [{ k: 'title', l: 'Milestone', req: true, max: 140 }, { k: 'date', l: 'Target date', t: 'date', half: 1 }, { k: 'done', l: 'Done', t: 'check', cl: 'Done', half: 1 }];
+var SC = ['Health', 'Family', 'Wealth', 'Business', 'Mindset', 'Fun'];
+var grState = { tab: 'goals' };
+function habitDone(h, day) { return R('habit_tick').some(function (t) { return t.data.h === h.id && t.day === day; }); }
+function streak(h) { var d = G.today(), n = 0; if (!habitDone(h, d)) d = G.addDays(d, -1); while (habitDone(h, d) && n < 999) { n++; d = G.addDays(d, -1); } return n; }
+function toggleHabit(h, day) { var ex = R('habit_tick').filter(function (t) { return t.data.h === h.id && t.day === day; })[0]; return (ex ? delRec(ex.id) : saveRec('habit_tick', { h: h.id }, { day: day })); }
+G.habitDone = habitDone; G.toggleHabit = toggleHabit;
+function goalsAvg() { var g = R('goal').filter(function (x) { return (x.data.progress || 0) < 100 || !x.data.due || x.data.due >= G.today(); }); return g.length ? Math.round(g.reduce(function (s, x) { return s + (+x.data.progress || 0); }, 0) / g.length) : null; }
+G.goalsAvg = goalsAvg;
+function pGrowth(pg) {
+  G.head('Goals, habits, the long plan and how you decide', 'Growth');
+  pg.innerHTML = G.tabs('gTabs', [['goals', 'Goals'], ['habits', 'Habits'], ['plan', 'Life plan'], ['dec', 'Decisions'], ['score', 'Scorecard'], ['books', 'Books']], grState.tab) + '<div id="gBody" style="margin-top:16px"></div>';
+  G.wireTabs(pg, grState, 'tab');
+  var body = $('#gBody'), t = G.today();
+  if (grState.tab === 'goals') {
+    var gs = R('goal'), ms = R('milestone').sort(function (a, b) { return (a.data.date || '9') < (b.data.date || '9') ? -1 : 1; });
+    body.innerHTML = '<div class="dash"><div class="col">' + HOR.map(function (h) { var l = gs.filter(function (g) { return (g.data.horizon || 'Year') === h; }); return '<div class="box"><div class="box-h"><h2>' + h + '</h2><div class="r"><button class="btn sm ghost" data-gadd="' + h + '">+ Goal</button></div></div>' + (l.length ? l.map(function (g) { var d = g.data, late = d.due && d.due < t && (d.progress || 0) < 100; return '<div class="goalrow clk" data-g="' + g.id + '"><div class="gt"><b>' + esc(d.title) + '</b>' + G.tag(d.area || 'Personal') + (late ? '<span class="chip badc">Missed ' + short(d.due) + '</span>' : d.due ? '<span class="asof">by ' + short(d.due) + '</span>' : '') + '</div><div class="bar"><i style="width:' + (d.progress || 0) + '%"></i></div><span class="pc">' + (d.progress || 0) + '%</span></div>'; }).join('') : '<div class="empty sm">No ' + h.toLowerCase() + ' goals yet.</div>') + '</div>'; }).join('') + '</div>' +
+      '<div class="col"><div class="box"><div class="box-h"><h2>Milestones</h2><div class="r"><button class="btn sm ghost" id="mAdd">+ Milestone</button></div></div>' + (ms.length ? '<ul class="lines">' + ms.map(function (m) { return '<li class="clk" data-m="' + m.id + '"><span class="grow' + (m.data.done ? ' mute' : '') + '">' + (m.data.done ? '✓ ' : '') + esc(m.data.title) + '</span><span class="asof">' + short(m.data.date) + '</span></li>'; }).join('') + '</ul>' : '<div class="empty sm">Big markers on the way: first £100k saved, new workshop open.</div>') + '</div></div></div>';
+    $$('[data-gadd]', body).forEach(function (b) { b.addEventListener('click', function () { editRec('goal', 'goal', goalSpec, null, { def: { horizon: b.dataset.gadd, progress: 0, area: 'Personal' } }); }); });
+    $$('[data-g]', body).forEach(function (el) { el.addEventListener('click', function () { editRec('goal', 'goal', goalSpec, byId(el.dataset.g)); }); });
+    $('#mAdd').addEventListener('click', function () { editRec('milestone', 'milestone', mileSpec, null); });
+    $$('[data-m]', body).forEach(function (el) { el.addEventListener('click', function () { editRec('milestone', 'milestone', mileSpec, byId(el.dataset.m)); }); });
+  } else if (grState.tab === 'habits') {
+    var hs = R('habit').filter(function (h) { return !h.data.archived; }), days = []; for (var i = 6; i >= 0; i--) days.push(G.addDays(t, -i));
+    body.innerHTML = '<div class="box"><div class="box-h"><h2>Habits <span>last 7 days</span></h2><div class="r"><button class="btn sm ghost" id="hAdd">+ Habit</button></div></div>' + (hs.length ? '<table class="tbl habits"><tr><th></th>' + days.map(function (d) { return '<th>' + G.dname(d, { weekday: 'narrow' }) + '<br><span class="asof">' + +d.slice(8) + '</span></th>'; }).join('') + '<th>Streak</th></tr>' + hs.map(function (h) { return '<tr><td class="clk" data-h="' + h.id + '"><b>' + esc(h.data.name) + '</b></td>' + days.map(function (d) { return '<td><button class="hcell' + (habitDone(h, d) ? ' on' : '') + '" data-ht="' + h.id + '" data-d="' + d + '" aria-label="' + esc(h.data.name) + ' ' + d + '"></button></td>'; }).join('') + '<td class="num"><b>' + streak(h) + '</b></td></tr>'; }).join('') + '</table>' : empty('Add the daily habits you want to keep: reading, no phone after 9, cold shower.')) + '</div>';
+    $('#hAdd').addEventListener('click', function () { editRec('habit', 'habit', [{ k: 'name', l: 'Habit', req: true, max: 60 }], null); });
+    $$('[data-h]', body).forEach(function (el) { el.addEventListener('click', function () { editRec('habit', 'habit', [{ k: 'name', l: 'Habit', req: true, max: 60 }, { k: 'archived', l: 'Stop tracking', t: 'check', cl: 'Archived' }], byId(el.dataset.h)); }); });
+    $$('[data-ht]', body).forEach(function (b) { b.addEventListener('click', function () { b.disabled = true; toggleHabit(byId(b.dataset.ht), b.dataset.d).then(G.render).catch(G.fail); }); });
+  } else if (grState.tab === 'plan') {
+    var pl = function (h) { return R('lifeplan').filter(function (r) { return r.data.h === h; })[0]; };
+    body.innerHTML = '<div class="grid2">' + [['1', '1 year'], ['3', '3 years'], ['5', '5 years'], ['10', '10 years']].map(function (x) { var r = pl(x[0]); return '<div class="box"><div class="box-h"><h2>' + x[1] + '</h2>' + (r ? '<div class="r"><span class="asof">updated ' + short(r.updated_at.slice(0, 10)) + '</span></div>' : '') + '</div><textarea class="ta" id="lp' + x[0] + '" style="min-height:150px" placeholder="Where you, your family, your money and the businesses are in ' + x[1] + '">' + esc(r ? r.data.text : '') + '</textarea><button class="btn sm" data-lp="' + x[0] + '" style="margin-top:10px">Save</button></div>'; }).join('') + '</div>';
+    $$('[data-lp]', body).forEach(function (b) { b.addEventListener('click', function () { var h = b.dataset.lp, r = pl(h); saveRec('lifeplan', { h: h, text: $('#lp' + h).value.trim() }, { id: r && r.id }).then(function () { G.toast('Saved'); G.render(); }).catch(G.fail); }); });
+  } else if (grState.tab === 'dec') {
+    var ds = R('decision').sort(function (a, b) { return (a.data.date || '') < (b.data.date || '') ? 1 : -1; });
+    body.innerHTML = '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="dAdd">+ Decision</button><span class="note">Write it down when you decide. Review it later and keep the lesson.</span></div>' + (ds.length ? '<div class="grid2">' + ds.map(function (r) { var d = r.data, due = d.review && d.review <= t && !d.outcome; return '<div class="box card clk" data-dc="' + r.id + '"><div class="box-h"><h2 style="text-transform:none;letter-spacing:0;font-size:15px">' + esc(d.title) + '</h2><div class="r">' + (due ? '<span class="chip warnc">Review due</span>' : d.outcome ? '<span class="chip real">Reviewed</span>' : '') + '</div></div><p class="asof">' + (d.date ? short(d.date) : '') + '</p>' + (d.chosen ? '<p class="note" style="margin-top:6px">' + esc(d.chosen).slice(0, 180) + '</p>' : '') + (d.lessons ? '<p class="note goodc" style="margin-top:6px">Lesson: ' + esc(d.lessons).slice(0, 140) + '</p>' : '') + '</div>'; }).join('') + '</div>' : empty('No decisions logged yet.'));
+    $('#dAdd').addEventListener('click', function () { editRec('decision', 'decision', decSpec, null, { def: { date: t } }); });
+    $$('[data-dc]', body).forEach(function (el) { el.addEventListener('click', function () { editRec('decision', 'decision', decSpec, byId(el.dataset.dc)); }); });
+  } else if (grState.tab === 'score') {
+    var m1 = t.slice(0, 8) + '01', cur = R('scorecard').filter(function (r) { return r.day === m1; })[0], tg = G.pref('score_targets') || {};
+    var past = R('scorecard').sort(function (a, b) { return a.day < b.day ? 1 : -1; }).slice(0, 6);
+    body.innerHTML = '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>' + G.dname(m1, { month: 'long', year: 'numeric' }) + '</h2><span class="note">Score yourself 1 to 10. Targets on the right.</span></div>' + SC.map(function (c) { var v = cur && cur.data.s ? cur.data.s[c] : ''; return '<div class="scrow"><span>' + c + '</span><input class="in" type="range" min="1" max="10" step="1" id="sc_' + c + '" value="' + (v || 5) + '"><b id="sv_' + c + '">' + (v || '·') + '</b><input class="in tgt" inputmode="numeric" id="st_' + c + '" value="' + (tg[c] || '') + '" placeholder="target"></div>'; }).join('') + '<label class="fl" style="margin-top:10px"><span>Notes</span><textarea class="ta" id="scN" style="min-height:70px">' + esc(cur ? cur.data.notes || '' : '') + '</textarea></label><button class="btn" id="scSave">Save scorecard</button></div></div>' +
+      '<div class="col"><div class="box"><div class="box-h"><h2>Last 6 months</h2></div>' + (past.length ? '<table class="tbl"><tr><th></th>' + past.map(function (r) { return '<th>' + G.dname(r.day, { month: 'short' }) + '</th>'; }).join('') + '<th>Target</th></tr>' + SC.map(function (c) { return '<tr><td class="mute">' + c + '</td>' + past.map(function (r) { var v = r.data.s && r.data.s[c]; return '<td class="num ' + (tg[c] && v < tg[c] ? 'badc' : v ? 'goodc' : '') + '">' + (v || '·') + '</td>'; }).join('') + '<td class="num">' + (tg[c] || '·') + '</td></tr>'; }).join('') + '</table>' : '<div class="empty sm">Your first month shows here once saved.</div>') + '</div></div></div>';
+    SC.forEach(function (c) { $('#sc_' + c).addEventListener('input', function () { $('#sv_' + c).textContent = this.value; }); });
+    $('#scSave').addEventListener('click', function () { var s = {}, tgt = {}; SC.forEach(function (c) { s[c] = +$('#sc_' + c).value; var tv = num($('#st_' + c).value); if (tv) tgt[c] = Math.max(1, Math.min(10, tv)); }); Promise.all([saveRec('scorecard', { s: s, notes: $('#scN').value.trim() }, { id: cur && cur.id, day: m1 }), G.setPref('score_targets', tgt)]).then(function () { G.toast('Scorecard saved'); G.render(); }).catch(G.fail); });
+  } else {
+    var bs = R('book');
+    body.innerHTML = '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="bAdd">+ Book</button></div>' + (bs.length ? ['Reading', 'Want to read', 'Read'].map(function (st) { var l = bs.filter(function (b) { return (b.data.status || 'Reading') === st; }); return l.length ? '<div class="box" style="margin-bottom:14px"><div class="box-h"><h2>' + st + ' <span>' + l.length + '</span></h2></div><ul class="lines">' + l.map(function (b) { return '<li class="clk" data-b="' + b.id + '"><span class="grow"><b>' + esc(b.data.title) + '</b>' + (b.data.author ? ' <span class="mute">' + esc(b.data.author) + '</span>' : '') + (b.data.takeaway ? '<br><span class="asof">' + esc(b.data.takeaway).slice(0, 120) + '</span>' : '') + '</span>' + (b.data.finished ? '<span class="asof">' + short(b.data.finished) + '</span>' : '') + '</li>'; }).join('') + '</ul></div>' : ''; }).join('') : empty('Track what you are reading and the one thing you took from each.'));
+    $('#bAdd').addEventListener('click', function () { editRec('book', 'book', bookSpec, null, { def: { status: 'Reading' } }); });
+    $$('[data-b]', body).forEach(function (el) { el.addEventListener('click', function () { editRec('book', 'book', bookSpec, byId(el.dataset.b)); }); });
+  }
+}
+G.page('growth', 'Growth', '<path d="M12 21V9M12 9c0-4 3-6 7-6 0 4-3 6-7 6zM12 13c0-3-2-5-6-5 0 3 2 5 6 5z"/>', pGrowth, 'Life');
+
+/* ================= JOURNAL (2, private diary) ================= */
+var jState = { q: '' };
+function pJournal(pg) {
+  var t = G.today(), cur = R('journal').filter(function (r) { return r.day === t; })[0];
+  G.head('Private. Only you can open it.', 'Journal');
+  var q = jState.q.toLowerCase(), all = R('journal').sort(function (a, b) { return a.day < b.day ? 1 : -1; });
+  var hits = q ? all.filter(function (r) { return (r.data.text || '').toLowerCase().indexOf(q) >= 0; }) : all.slice(0, 20);
+  var nhits = q ? D.notes.filter(function (n) { return n.body.toLowerCase().indexOf(q) >= 0; }) : [];
+  pg.innerHTML = '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>' + G.dname(t) + '</h2>' + (cur ? '<div class="r"><span class="asof">saved ' + G.L(new Date(cur.updated_at)).hm + '</span></div>' : '') + '</div><textarea class="ta" id="jT" style="min-height:220px" placeholder="How today went, what you are thinking, what you are grateful for">' + esc(cur ? cur.data.text : '') + '</textarea><div class="btns" style="margin-top:10px"><button class="btn" id="jSave">Save</button></div></div></div>' +
+    '<div class="col"><div class="box"><div class="box-h"><h2>Search</h2></div><input class="in" id="jQ" placeholder="Search your journal and voice notes" value="' + esc(jState.q) + '"></div><div class="box"><div class="box-h"><h2>' + (q ? hits.length + nhits.length + ' found' : 'Past entries') + '</h2></div>' +
+    (hits.length || nhits.length ? hits.map(function (r) { return '<div class="nt clk" data-j="' + r.id + '"><b>' + G.dname(r.day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + '</b><p>' + esc((r.data.text || '').slice(0, 220)) + (r.data.text.length > 220 ? '...' : '') + '</p></div>'; }).join('') + nhits.map(function (n) { return '<div class="nt"><b>Voice note, ' + short(n.created_at.slice(0, 10)) + '</b><p>' + esc(n.body.slice(0, 220)) + '</p></div>'; }).join('') : '<div class="empty sm">' + (q ? 'Nothing matches.' : 'Your entries show here.') + '</div>') + '</div></div></div>';
+  $('#jSave').addEventListener('click', function () { var v = $('#jT').value.trim(); if (!v) return G.toast('Write something first'); saveRec('journal', { text: v }, { id: cur && cur.id, day: t }).then(function () { G.toast('Saved'); G.render(); }).catch(G.fail); });
+  var qT; $('#jQ').addEventListener('input', function () { var v = this.value; clearTimeout(qT); qT = setTimeout(function () { jState.q = v; G.render(); var el = $('#jQ'); el.focus(); el.setSelectionRange(v.length, v.length); }, 250); });
+  $$('[data-j]', pg).forEach(function (el) { el.addEventListener('click', function () { var r = byId(el.dataset.j); G.openDrawer('<h3>' + G.dname(r.day) + '</h3><textarea class="ta" id="jE" style="min-height:260px">' + esc(r.data.text) + '</textarea><div class="btns"><button class="btn" id="jEs">Save</button><button class="btn bad" id="jEd">Delete</button></div>', function (dr) { $('#jEs', dr).addEventListener('click', function () { saveRec('journal', { text: $('#jE', dr).value.trim() }, { id: r.id, day: r.day }).then(function () { G.closeDrawer(); G.toast('Saved'); G.render(); }).catch(G.fail); }); $('#jEd', dr).addEventListener('click', function () { if (!confirm('Delete this entry?')) return; delRec(r.id).then(function () { G.closeDrawer(); G.render(); }).catch(G.fail); }); }); }); });
+}
+G.page('journal', 'Journal', '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 8h6M9 12h6"/>', pJournal, 'Life');
+
+/* ================= HEALTH (27) ================= */
+var hState = { tab: 'today' };
+var logSpec = [{ k: 'weight', l: 'Weight (kg)', t: 'number', min: 20, maxv: 300, half: 1 }, { k: 'body_fat', l: 'Body fat %', t: 'number', min: 1, maxv: 70, half: 1 }, { k: 'waist', l: 'Waist (cm)', t: 'number', min: 30, maxv: 250, half: 1 }, { k: 'chest', l: 'Chest (cm)', t: 'number', min: 30, maxv: 250, half: 1 }, { k: 'arms', l: 'Arms (cm)', t: 'number', min: 10, maxv: 100, half: 1 }, { k: 'steps', l: 'Steps', t: 'number', min: 0, maxv: 200000, half: 1 }, { k: 'sleep_hrs', l: 'Sleep (hours)', t: 'number', min: 0, maxv: 24, half: 1 }, { k: 'resting_hr', l: 'Resting heart rate', t: 'number', min: 20, maxv: 220, half: 1 }];
+var ckSpec = [{ k: 'name', l: 'Check-up or reminder', req: true, max: 80, ph: 'e.g. Dentist, blood test, eye test' }, { k: 'due', l: 'Next due', t: 'date', req: true, half: 1 }, { k: 'every', l: 'Repeat every (months)', t: 'number', min: 0, maxv: 60, half: 1 }];
+function healthLogs() { return R('health_log').sort(function (a, b) { return a.day < b.day ? -1 : 1; }); }
+function pHealth(pg) {
+  var t = G.today(), hd = R('health_day').filter(function (r) { return r.day === t; })[0], d = hd ? hd.data : {}, tg = G.pref('health_targets') || { water: 3, protein: 180 };
+  G.head('Body, daily basics and reminders. No diagnoses.', 'Health');
+  pg.innerHTML = G.tabs('hTabs', [['today', 'Today'], ['body', 'Body'], ['remind', 'Reminders'], ['apple', 'Apple Health']], hState.tab) + '<div id="hBody" style="margin-top:16px"></div>';
+  G.wireTabs(pg, hState, 'tab');
+  var body = $('#hBody'), logs = healthLogs(), last = logs.filter(function (r) { return r.data.weight; }).slice(-1)[0];
+  var save = function (patch) { var nd = Object.assign({}, d, patch); return saveRec('health_day', nd, { id: hd && hd.id, day: t }).then(function () { G.render(); }).catch(G.fail); };
+  if (hState.tab === 'today') {
+    body.innerHTML = '<div class="kpis">' + kpi('Water', (d.water || 0) + '<span> / ' + tg.water + ' L</span>', '<button class="linkb" id="w5">+ 0.5 L</button> <button class="linkb" id="wm">undo</button>', (d.water || 0) >= tg.water) + kpi('Protein', (d.protein || 0) + '<span> / ' + tg.protein + ' g</span>', '<button class="linkb" id="p30">+ 30 g</button> <button class="linkb" id="pm">undo</button>', (d.protein || 0) >= tg.protein) + kpi('Medication', d.meds ? 'Taken' : 'Not yet', '<button class="linkb" id="md">' + (d.meds ? 'Undo' : 'Mark taken') + '</button>') + kpi('Supplements', d.supps ? 'Taken' : 'Not yet', '<button class="linkb" id="sp">' + (d.supps ? 'Undo' : 'Mark taken') + '</button>') + '</div>' +
+      '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>Daily targets</h2></div><div class="row2"><label class="fl"><span>Water (litres)</span><input class="in" id="tW" inputmode="decimal" value="' + tg.water + '"></label><label class="fl"><span>Protein (g)</span><input class="in" id="tP" inputmode="numeric" value="' + tg.protein + '"></label></div><div class="row2"><label class="fl"><span>Target weight (kg)</span><input class="in" id="tKg" inputmode="decimal" value="' + (tg.weight || '') + '"></label><div></div></div><button class="btn sm" id="tSave">Save targets</button></div></div>' +
+      '<div class="col"><div class="box"><div class="box-h"><h2>Latest</h2></div>' + (last ? '<ul class="lines"><li><span class="grow">Weight</span><b>' + last.data.weight + ' kg</b></li>' + (tg.weight ? '<li><span class="grow">To target</span><b>' + (Math.round((last.data.weight - tg.weight) * 10) / 10) + ' kg</b></li>' : '') + '<li><span class="grow">Logged</span><span class="asof">' + short(last.day) + (last.data.from ? ' · ' + esc(last.data.from) : '') + '</span></li></ul>' : '<div class="empty sm">Log your weight on the Body tab.</div>') + '</div></div></div>';
+    var step = function (k, by) { var v = Math.max(0, Math.round(((d[k] || 0) + by) * 10) / 10); var p = {}; p[k] = v; save(p); };
+    $('#w5').addEventListener('click', function () { step('water', 0.5); }); $('#wm').addEventListener('click', function () { step('water', -0.5); });
+    $('#p30').addEventListener('click', function () { step('protein', 30); }); $('#pm').addEventListener('click', function () { step('protein', -30); });
+    $('#md').addEventListener('click', function () { save({ meds: !d.meds }); }); $('#sp').addEventListener('click', function () { save({ supps: !d.supps }); });
+    $('#tSave').addEventListener('click', function () { var w = num($('#tW').value), p = num($('#tP').value), kg = num($('#tKg').value); if (!(w > 0) || !(p > 0)) return G.toast('Check the targets'); G.setPref('health_targets', { water: w, protein: p, weight: kg > 0 ? kg : null }).then(function () { G.toast('Saved'); G.render(); }).catch(G.fail); });
+  } else if (hState.tab === 'body') {
+    var wpts = logs.filter(function (r) { return r.data.weight; }).map(function (r) { return { x: r.day, y: +r.data.weight }; });
+    body.innerHTML = '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>Weight</h2><div class="r"><button class="btn sm" id="lAdd2">+ Log today</button></div></div>' + G.lineChart(wpts, { unit: ' kg', target: tg.weight || null }) + '</div></div>' +
+      '<div class="col"><div class="box"><div class="box-h"><h2>Log</h2></div>' + (logs.length ? '<ul class="lines">' + logs.slice().reverse().slice(0, 30).map(function (r) { var x = r.data; return '<li class="clk" data-hl="' + r.id + '"><span class="grow"><b>' + G.dname(r.day, { weekday: 'short', day: 'numeric', month: 'short' }) + '</b><br><span class="asof">' + ['weight:kg', 'body_fat:% fat', 'waist:cm waist', 'steps: steps', 'sleep_hrs:h sleep', 'resting_hr: bpm'].map(function (k) { var p = k.split(':'); return x[p[0]] != null ? x[p[0]] + p[1] : null; }).filter(Boolean).join(' · ') + (x.from ? ' · ' + esc(x.from) : '') + '</span></span></li>'; }).join('') + '</ul>' : '<div class="empty sm">Nothing logged yet.</div>') + '</div></div></div>';
+    var openLog = function (r) { editRec('health_log', 'log', [{ k: 'day', l: 'Day', t: 'date', req: true }].concat(logSpec), r, { def: { day: G.today() }, day: function (d2) { return d2.day; }, check: function (d2) { return d2.day > G.today() ? 'That day is in the future' : null; } }); };
+    $('#lAdd2').addEventListener('click', function () { var ex = logs.filter(function (r) { return r.day === t; })[0]; openLog(ex ? Object.assign({}, ex, { data: Object.assign({ day: ex.day }, ex.data) }) : null); });
+    $$('[data-hl]', body).forEach(function (el) { el.addEventListener('click', function () { var r = byId(el.dataset.hl); openLog(Object.assign({}, r, { data: Object.assign({ day: r.day }, r.data) })); }); });
+  } else if (hState.tab === 'remind') {
+    var cs = R('checkup').sort(function (a, b) { return a.data.due < b.data.due ? -1 : 1; });
+    body.innerHTML = '<div class="box"><div class="box-h"><h2>Check-ups and reminders</h2><div class="r"><button class="btn sm" id="cAdd">+ Reminder</button></div></div>' + (cs.length ? '<ul class="lines">' + cs.map(function (c) { var late = c.data.due < t, soon = !late && G.diffDays(t, c.data.due) <= 14; return '<li><span class="grow clk" data-ck="' + c.id + '"><b>' + esc(c.data.name) + '</b><br><span class="asof">' + (c.data.every ? 'every ' + c.data.every + ' months' : 'one-off') + '</span></span><span class="chip ' + (late ? 'badc' : soon ? 'warnc' : '') + '">' + (late ? 'Overdue ' : 'Due ') + short(c.data.due) + '</span><button class="btn sm ghost" data-ckd="' + c.id + '">Done</button></li>'; }).join('') + '</ul>' : empty('Add the dentist, blood tests, eye tests and anything else you need reminding of.')) + '</div>';
+    $('#cAdd').addEventListener('click', function () { editRec('checkup', 'reminder', ckSpec, null, { def: { every: 6 } }); });
+    $$('[data-ck]', body).forEach(function (el) { el.addEventListener('click', function () { editRec('checkup', 'reminder', ckSpec, byId(el.dataset.ck)); }); });
+    $$('[data-ckd]', body).forEach(function (b) { b.addEventListener('click', function () { var c = byId(b.dataset.ckd), d2 = Object.assign({}, c.data, { last: t }); if (c.data.every) { var dt = new Date(t + 'T12:00:00Z'); dt.setUTCMonth(dt.getUTCMonth() + +c.data.every); d2.due = dt.toISOString().slice(0, 10); saveRec('checkup', d2, { id: c.id }).then(function () { G.toast('Next one ' + short(d2.due)); G.render(); }).catch(G.fail); } else delRec(c.id).then(function () { G.toast('Done'); G.render(); }).catch(G.fail); }); });
+  } else {
+    body.innerHTML = G.connecting('Apple Health', 'Each morning about 06:00 a Shortcut on your iPhone sends yesterday\'s steps, workouts, active energy, sleep, resting heart rate and weight here. Your health data stays in your own HQ and is never sent anywhere else.', 'A 5 minute call with George to set up the Shortcut on his iPhone') + '<p class="note">The inbox is built and tested. It uses the same device key as the Key idea shortcut, made in Settings.</p>';
+  }
+}
+G.page('health', 'Health', '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', pHealth, 'Life');
+
+/* ================= DELEGATION (21) ================= */
+var delSpec = [{ k: 'task', l: 'What', req: true, max: 160 }, { k: 'who', l: 'Who', req: true, max: 60, half: 1 }, { k: 'due', l: 'By when', t: 'date', req: true, half: 1 }, { k: 'chase', l: 'Chase on', t: 'date', half: 1 }, { k: 'status', l: 'Status', t: 'select', o: ['Open', 'Done'], half: 1 }, { k: 'notes', l: 'Notes', t: 'textarea', h: 70 }];
+function pDelegate(pg) {
+  var t = G.today(), all = R('deleg'), open = all.filter(function (r) { return r.data.status !== 'Done'; });
+  var chase = open.filter(function (r) { return r.data.chase && r.data.chase <= t; }), late = open.filter(function (r) { return r.data.due < t; });
+  G.head('Who is doing what, by when', 'Delegated');
+  var row = function (r) { var d = r.data; return '<li><span class="grow clk" data-dl="' + r.id + '"><b>' + esc(d.task) + '</b><br><span class="asof">' + esc(d.who) + ' · by ' + short(d.due) + (d.chase ? ' · chase ' + short(d.chase) : '') + ((d.log || []).length ? ' · chased ' + d.log.length + 'x' : '') + '</span></span>' + (d.status === 'Done' ? '<span class="chip real">Done</span>' : '<button class="btn sm ghost" data-chased="' + r.id + '">Chased</button><button class="btn sm" data-ddone="' + r.id + '">Done</button>') + '</li>'; };
+  pg.innerHTML = '<div class="kpis">' + kpi('Open', open.length, 'delegated tasks', 1) + kpi('Chase today', chase.length, chase.length ? 'tap Chased once done' : 'nothing to chase') + kpi('Overdue', late.length, late.length ? 'past their date' : 'all on time') + kpi('Done', all.length - open.length, 'all time') + '</div>' +
+    '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="dlAdd">+ Delegate something</button></div>' +
+    (all.length ? [['Chase today', chase], ['Overdue', late.filter(function (r) { return chase.indexOf(r) < 0; })], ['Open', open.filter(function (r) { return chase.indexOf(r) < 0 && late.indexOf(r) < 0; })], ['Done recently', all.filter(function (r) { return r.data.status === 'Done'; }).slice(-10)]].map(function (g) { return g[1].length ? '<div class="box" style="margin-bottom:14px"><div class="box-h"><h2>' + g[0] + ' <span>' + g[1].length + '</span></h2></div><ul class="lines">' + g[1].map(row).join('') + '</ul></div>' : ''; }).join('') : '<div class="box">' + empty('Log anything you hand to Danielle, the team or a supplier, with a date to chase.') + '</div>');
+  $('#dlAdd').addEventListener('click', function () { editRec('deleg', 'delegated task', delSpec, null, { def: { status: 'Open', due: G.addDays(t, 2), chase: G.addDays(t, 1) } }); });
+  $$('[data-dl]', pg).forEach(function (el) { el.addEventListener('click', function () { editRec('deleg', 'delegated task', delSpec, byId(el.dataset.dl)); }); });
+  $$('[data-chased]', pg).forEach(function (b) { b.addEventListener('click', function () { var r = byId(b.dataset.chased), d = Object.assign({}, r.data, { log: (r.data.log || []).concat([t]), chase: G.addDays(t, 2) }); saveRec('deleg', d, { id: r.id }).then(function () { G.toast('Chased. Next chase ' + short(d.chase)); G.render(); }).catch(G.fail); }); });
+  $$('[data-ddone]', pg).forEach(function (b) { b.addEventListener('click', function () { var r = byId(b.dataset.ddone); saveRec('deleg', Object.assign({}, r.data, { status: 'Done', done: t }), { id: r.id }).then(function () { G.toast('Done'); G.render(); }).catch(G.fail); }); });
+}
+G.page('delegate', 'Delegated', '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 11l2 2 4-4"/>', pDelegate, 'Life');
+
+/* ================= DOCUMENT VAULT (22) ================= */
+var DOC_C = ['Property', 'Insurance', 'Contract', 'Statement', 'Vehicle', 'Tax', 'Personal', 'Other'];
+var docSpec = [{ k: 'title', l: 'Document', req: true, max: 120 }, { k: 'cat', l: 'Type', t: 'select', o: DOC_C, half: 1 }, { k: 'renewal', l: 'Renewal or expiry', t: 'date', half: 1 }, { k: 'notes', l: 'Notes', t: 'textarea', h: 60 }];
+function storage(method, path, body, type) { return G.token().then(function (tk) { return fetch(G.SB + '/storage/v1/' + path, { method: method, headers: Object.assign({ apikey: G.KEY, Authorization: 'Bearer ' + tk }, type ? { 'content-type': type } : {}), body: body }); }).then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error('Upload failed: ' + t.slice(0, 80)); }); return r; }); }
+var vState = { cat: 'All' };
+function pVault(pg) {
+  var t = G.today(), docs = R('doc').sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
+  var due = docs.filter(function (r) { return r.data.renewal && r.data.renewal >= t && G.diffDays(t, r.data.renewal) <= 60; }), past = docs.filter(function (r) { return r.data.renewal && r.data.renewal < t; });
+  var list = vState.cat === 'All' ? docs : docs.filter(function (r) { return r.data.cat === vState.cat; });
+  G.head('Private documents, with renewal reminders', 'Vault');
+  pg.innerHTML = '<div class="kpis">' + kpi('Documents', docs.length, 'stored privately', 1) + kpi('Renewing soon', due.length, 'in the next 60 days') + kpi('Expired', past.length, past.length ? 'check these' : 'none') + kpi('Types', DOC_C.filter(function (c) { return docs.some(function (r) { return r.data.cat === c; }); }).length, '') + '</div>' +
+    '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>Add a document</h2></div>' + G.formHtml(docSpec, { cat: 'Insurance' }) + '<label class="fl"><span>File (PDF or photo, up to 25 MB)</span><input type="file" id="vF" accept=".pdf,image/*,.doc,.docx,.xls,.xlsx"></label><button class="btn" id="vUp">Save to vault</button></div></div>' +
+    '<div class="col"><div class="box"><div class="box-h"><h2>Documents</h2><div class="r"><select class="sel mini" id="vCat">' + ['All'].concat(DOC_C).map(function (c) { return '<option' + (c === vState.cat ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></div></div>' + (list.length ? '<ul class="lines">' + list.map(function (r) { var d = r.data, soon = d.renewal && d.renewal >= t && G.diffDays(t, d.renewal) <= 60, old = d.renewal && d.renewal < t; return '<li><span class="grow"><b>' + esc(d.title) + '</b> <span class="chip">' + esc(d.cat) + '</span>' + (soon ? ' <span class="chip warnc">Renews ' + short(d.renewal) + '</span>' : old ? ' <span class="chip badc">Expired ' + short(d.renewal) + '</span>' : '') + '<br><span class="asof">' + (d.name ? esc(d.name) + ' · ' + Math.round((d.size || 0) / 1024) + ' KB · ' : '') + 'added ' + short(r.created_at.slice(0, 10)) + '</span></span>' + (d.path ? '<button class="btn sm ghost" data-vopen="' + r.id + '">Open</button>' : '') + '<button class="btn sm ghost" data-vdel="' + r.id + '">Delete</button></li>'; }).join('') + '</ul>' : '<div class="empty sm">Nothing here yet.</div>') + '</div></div></div>';
+  G.wireAreas(pg);
+  $('#vCat').addEventListener('change', function () { vState.cat = this.value; G.render(); });
+  $('#vUp').addEventListener('click', function () {
+    var d = G.formRead(docSpec, pg); if (!d) return; var f = $('#vF').files[0], btn = this;
+    if (f && f.size > 25 * 1024 * 1024) return G.toast('That file is over 25 MB');
+    btn.disabled = true; btn.textContent = 'Saving...';
+    var path = f ? crypto.randomUUID() + '/' + f.name.replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80) : null;
+    (f ? storage('POST', 'object/vault/' + path, f, f.type || 'application/octet-stream') : Promise.resolve())
+      .then(function () { return saveRec('doc', Object.assign(d, f ? { path: path, name: f.name, size: f.size, mime: f.type } : {})); })
+      .then(function () { G.toast('Saved to vault'); G.render(); }).catch(function (e) { btn.disabled = false; btn.textContent = 'Save to vault'; G.fail(e); });
+  });
+  $$('[data-vopen]', pg).forEach(function (b) { b.addEventListener('click', function () { var r = byId(b.dataset.vopen), w = window.open('', '_blank'); storage('POST', 'object/sign/vault/' + r.data.path, JSON.stringify({ expiresIn: 120 }), 'application/json').then(function (res) { return res.json(); }).then(function (j) { var u = G.fileUrl ? G.fileUrl(j.signedURL) : G.SB + '/storage/v1' + j.signedURL; if (w) w.location = u; else location.href = u; }).catch(function (e) { if (w) w.close(); G.fail(e); }); }); });
+  $$('[data-vdel]', pg).forEach(function (b) { b.addEventListener('click', function () { var r = byId(b.dataset.vdel); if (!confirm('Delete ' + r.data.title + '? The file is removed for good.')) return; (r.data.path ? storage('DELETE', 'object/vault/' + r.data.path) : Promise.resolve()).then(function () { return delRec(r.id); }).then(function () { G.toast('Deleted'); G.render(); }).catch(G.fail); }); });
+}
+G.page('vault', 'Vault', '<rect x="4" y="5" width="16" height="15" rx="2"/><circle cx="12" cy="12.5" r="3"/><path d="M12 9.5V8M8 20v1M16 20v1"/>', pVault, 'Life');
+
+/* ================= NEWS (18) ================= */
+var nState = { topic: 'All', data: null, at: 0 };
+function pNews(pg) {
+  G.head('UK economy, rates, property, AI, tax and local', 'News');
+  var draw = function () {
+    var d = nState.data; if (!d) { pg.innerHTML = '<div class="empty">Loading the news...</div>'; return; }
+    var topics = ['All', 'Economy', 'Rates', 'Property', 'Tech and AI', 'Tax', 'Surrey', 'Heathrow area'];
+    var items = d.items.filter(function (i) { return nState.topic === 'All' || i.topic === nState.topic; }).sort(function (a, b) { return (b.at || '') < (a.at || '') ? -1 : 1; });
+    pg.innerHTML = '<div class="btns" style="margin-bottom:14px">' + topics.map(function (t) { return '<button class="opt2' + (t === nState.topic ? ' on' : '') + '" data-nt="' + t + '">' + t + '</button>'; }).join('') + '</div><div class="box">' + (items.length ? '<ul class="lines news">' + items.slice(0, 60).map(function (i) { return '<li><span class="grow"><a href="' + esc(i.link) + '" target="_blank" rel="noopener">' + esc(i.t) + '</a><br><span class="asof">' + esc(i.src) + ' · ' + esc(i.topic) + (i.at ? ' · ' + G.dname(G.L(new Date(i.at)).day, { day: 'numeric', month: 'short' }) + ' ' + G.L(new Date(i.at)).hm : '') + '</span></span></li>'; }).join('') + '</ul>' : '<div class="empty sm">No stories right now' + (nState.topic === 'Property' ? ': the property source is not answering. A second source is on the list.' : '.') + '</div>') + '</div><p class="note" style="margin-top:10px">Headlines and links from public feeds, updated hourly. Fetched ' + G.L(new Date(d.fetched_at)).hm + '.</p>';
+    $$('[data-nt]', pg).forEach(function (b) { b.addEventListener('click', function () { nState.topic = b.dataset.nt; draw(); }); });
+  };
+  draw();
+  if (!nState.data || Date.now() - nState.at > 30 * 60000) G.fn('hq-feed', { action: 'news' }).then(function (d) { nState.data = d; nState.at = Date.now(); if (location.hash.indexOf('#news') === 0) draw(); }).catch(function () { pg.innerHTML = '<div class="empty">The news is not loading right now.</div>'; });
+}
+G.page('news', 'News', '<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 13h7M7 16h4"/>', pNews, 'Insight');
+
+/* ================= ALERTS (24) ================= */
+var ADEF = { low_cash: 5000, renew_days: 30, stale_days: 7, savings: true, bills: true, spend: true, deleg: true, goals: true };
+function alertCfg() { return Object.assign({}, ADEF, G.pref('alerts') || {}); }
+function alerts() {
+  var c = alertCfg(), t = G.today(), out = [];
+  var f = G.forecast(90); if (f && f.low.v < c.low_cash) out.push({ lv: 'bad', t: 'Low cash: ' + money(f.low.v) + ' by ' + short(f.low.d), go: '#focus' });
+  if (c.savings) D.pots.forEach(function (p) { var pc = G.potCalc(p); if (pc.short > 0 && !pc.done) out.push({ lv: 'warn', t: p.name + ' is ' + money(pc.short) + ' behind plan', go: '#pots' }); });
+  R('bill').forEach(function (b) { if (b.data.renewal && b.data.renewal >= t && G.diffDays(t, b.data.renewal) <= c.renew_days) out.push({ lv: 'warn', t: b.data.name + ' renews ' + short(b.data.renewal), go: '#household' }); if (c.bills && (b.data.history || []).length && +b.data.amount > +b.data.history[b.data.history.length - 1].amount) out.push({ lv: 'warn', t: b.data.name + ' went up to ' + money(b.data.amount, 1), go: '#household' }); });
+  R('doc').forEach(function (d) { if (d.data.renewal && d.data.renewal >= t && G.diffDays(t, d.data.renewal) <= c.renew_days) out.push({ lv: 'warn', t: d.data.title + ' renews ' + short(d.data.renewal), go: '#vault' }); });
+  R('checkup').forEach(function (k) { if (k.data.due <= G.addDays(t, 7)) out.push({ lv: k.data.due < t ? 'bad' : 'warn', t: k.data.name + (k.data.due < t ? ' overdue' : ' due ' + short(k.data.due)), go: '#health' }); });
+  if (c.deleg) R('deleg').forEach(function (r) { if (r.data.status === 'Done') return; if (r.data.due < t) out.push({ lv: 'bad', t: r.data.who + ' is late: ' + r.data.task, go: '#delegate' }); else if (r.data.chase && r.data.chase <= t) out.push({ lv: 'warn', t: 'Chase ' + r.data.who + ': ' + r.data.task, go: '#delegate' }); });
+  if (c.goals) R('goal').forEach(function (g) { if (g.data.due && g.data.due < t && (g.data.progress || 0) < 100) out.push({ lv: 'warn', t: 'Missed target: ' + g.data.title, go: '#growth' }); });
+  var stale = D.tasks.filter(function (x) { return G.diffDays(x.created_at.slice(0, 10), t) >= c.stale_days; }); if (stale.length) out.push({ lv: 'warn', t: stale.length + ' action' + (stale.length === 1 ? '' : 's') + ' waiting over ' + c.stale_days + ' days', go: '#calendar' });
+  if (c.spend) G.unusual(R('txn').filter(function (r) { return r.day >= G.addDays(t, -7); })).forEach(function (r) { out.push({ lv: 'warn', t: 'Unusual spend: ' + money(-r.data.amount, 1) + ' at ' + r.data.desc.slice(0, 30), go: '#household' }); });
+  return out.sort(function (a, b) { return a.lv === b.lv ? 0 : a.lv === 'bad' ? -1 : 1; });
+}
+G.alerts = alerts; G.alertCount = function () { try { return alerts().length; } catch (e) { return 0; } };
+function alertList(list, max) { return list.length ? '<ul class="lines">' + list.slice(0, max || 99).map(function (a) { return '<li><span class="dot ' + a.lv + '"></span><a class="grow" href="' + a.go + '" style="color:inherit;text-decoration:none">' + esc(a.t) + '</a></li>'; }).join('') + '</ul>' : '<div class="empty sm">All clear.</div>'; }
+
+/* ================= REVIEWS (23) ================= */
+var rvState = { tab: 'alerts' };
+function pReviews(pg) {
+  var t = G.today(), al = alerts(), c = alertCfg();
+  G.head('Alerts you set, and daily, weekly and monthly reviews', 'Reviews and alerts');
+  pg.innerHTML = G.tabs('rTabs', [['alerts', 'Alerts (' + al.length + ')'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly board meeting']], rvState.tab) + '<div id="rBody" style="margin-top:16px"></div>';
+  G.wireTabs(pg, rvState, 'tab');
+  var body = $('#rBody');
+  if (rvState.tab === 'alerts') {
+    body.innerHTML = '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>Now</h2></div>' + alertList(al) + '</div></div><div class="col"><div class="box"><div class="box-h"><h2>Your thresholds</h2></div><div class="row2"><label class="fl"><span>Low cash warning (£)</span><input class="in" id="aLC" inputmode="decimal" value="' + c.low_cash + '"></label><label class="fl"><span>Renewals, days ahead</span><input class="in" id="aRD" inputmode="numeric" value="' + c.renew_days + '"></label></div><div class="row2"><label class="fl"><span>Actions waiting, days</span><input class="in" id="aSD" inputmode="numeric" value="' + c.stale_days + '"></label><div></div></div>' + [['savings', 'Savings shortfalls'], ['bills', 'Rising bills'], ['spend', 'Unusual spending'], ['deleg', 'Late and chase delegations'], ['goals', 'Missed targets']].map(function (x) { return '<label class="chip" style="margin:0 6px 8px 0"><input type="checkbox" data-ac="' + x[0] + '"' + (c[x[0]] ? ' checked' : '') + '> ' + x[1] + '</label>'; }).join('') + '<br><button class="btn" id="aSave" style="margin-top:8px">Save thresholds</button><p class="note" style="margin-top:10px">Matching properties join once the property feed is connected.</p></div></div></div>';
+    $('#aSave').addEventListener('click', function () { var v = { low_cash: num($('#aLC').value), renew_days: num($('#aRD').value), stale_days: num($('#aSD').value) }; if (!(v.low_cash >= 0) || !(v.renew_days > 0) || !(v.stale_days > 0)) return G.toast('Check the numbers'); $$('[data-ac]', body).forEach(function (x) { v[x.dataset.ac] = x.checked; }); G.setPref('alerts', v).then(function () { G.toast('Saved'); G.render(); }).catch(G.fail); });
+    return;
+  }
+  var type = rvState.tab, key = type === 'daily' ? t : type === 'weekly' ? G.monday(t) : t.slice(0, 8) + '01';
+  var cur = R('review').filter(function (r) { return r.data.type === type && r.day === key; })[0], d = cur ? cur.data : {};
+  var facts = [], from = type === 'daily' ? t : type === 'weekly' ? G.monday(t) : key;
+  if (type === 'daily') { var bl = G.blocksFor(t); facts.push(bl.filter(function (b) { return b.done; }).length + ' of ' + bl.length + ' blocks done'); var g = (D.days[t] || {}).goal; if (g) facts.push('Goal: ' + g); var tm = G.blocksFor(G.addDays(t, 1))[0]; if (tm) facts.push('Tomorrow starts: ' + tm.title + ' at ' + tm.start); }
+  var hs = R('habit').filter(function (h) { return !h.data.archived; }), span = G.diffDays(from, t) + 1, hp = hs.length ? Math.round(R('habit_tick').filter(function (x) { return x.day >= from; }).length / (hs.length * span) * 100) : null;
+  if (hp != null) facts.push('Habits: ' + hp + '% kept');
+  var saved = D.entries.filter(function (e) { return e.week_start >= G.monday(from); }).reduce(function (s, e) { return s + +e.amount; }, 0); if (D.pots.length) facts.push('Saved into pots: ' + money(saved));
+  var sp = R('txn').filter(function (r) { return r.day >= from && r.data.amount < 0 && r.data.cat !== 'Transfers'; }).reduce(function (s, r) { return s - r.data.amount; }, 0); if (R('txn').length) facts.push('Spent: ' + money(sp));
+  var snaps = R('nw_snap').filter(function (s) { return s.day >= from; }).sort(function (a, b) { return a.day < b.day ? -1 : 1; }); if (snaps.length > 1) facts.push('Net worth moved ' + money(snaps[snaps.length - 1].data.net - snaps[0].data.net));
+  var dl = R('deleg').filter(function (r) { return r.data.status === 'Done' && r.data.done >= from; }).length; if (dl) facts.push(dl + ' delegated tasks finished');
+  var ga = goalsAvg(); if (ga != null) facts.push('Goals average ' + ga + '%');
+  var fields = type === 'monthly' ? [['wins', 'Wins'], ['numbers', 'The numbers, in your words'], ['problems', 'Problems'], ['decisions', 'Decisions to make'], ['p1', 'Priority 1 next month'], ['p2', 'Priority 2'], ['p3', 'Priority 3']] : type === 'weekly' ? [['went', 'What went well'], ['improve', 'What to improve'], ['focus', 'Focus for next week']] : [['went', 'What went well'], ['improve', 'What to do better'], ['grateful', 'Grateful for']];
+  body.innerHTML = '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>' + (type === 'monthly' ? G.dname(key, { month: 'long', year: 'numeric' }) : type === 'weekly' ? 'Week of ' + short(key) : G.dname(t)) + '</h2></div>' + fields.map(function (f) { return '<label class="fl"><span>' + f[1] + '</span><textarea class="ta" id="rv_' + f[0] + '" style="min-height:' + (f[0].length === 2 ? 44 : 70) + 'px">' + esc(d[f[0]] || '') + '</textarea></label>'; }).join('') + '<button class="btn" id="rvSave">Save review</button></div></div>' +
+    '<div class="col"><div class="box"><div class="box-h"><h2>From your HQ</h2></div>' + (facts.length ? '<ul class="lines">' + facts.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '<div class="empty sm">Fills in as you use the HQ.</div>') + '</div>' + G.connecting('AI review', 'A written review of your ' + type + ' numbers with what to change, and a challenge on your priorities.', 'The AI key') + '</div></div>';
+  $('#rvSave').addEventListener('click', function () { var nd = { type: type }; fields.forEach(function (f) { nd[f[0]] = $('#rv_' + f[0]).value.trim(); }); saveRec('review', nd, { id: cur && cur.id, day: key }).then(function () { G.toast('Review saved'); G.render(); }).catch(G.fail); });
+}
+G.page('reviews', 'Reviews and alerts', '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/>', pReviews, 'Insight');
+
+/* ================= TRENDS (13) ================= */
+var tState = { range: 6 };
+function pTrends(pg) {
+  var t = G.today(), from = G.addDays(t, -Math.round(tState.range * 30.4));
+  G.head('Your numbers over time', 'Trends');
+  var nw = R('nw_snap').filter(function (s) { return s.day >= from; }).sort(function (a, b) { return a.day < b.day ? -1 : 1; }).map(function (s) { return { x: s.day, y: s.data.net }; });
+  var ent = D.entries.slice().sort(function (a, b) { return a.week_start < b.week_start ? -1 : 1; }), cum = 0, sv = []; ent.forEach(function (e) { cum += +e.amount; if (e.week_start >= from) { var l = sv[sv.length - 1]; if (l && l.x === e.week_start) l.y = cum; else sv.push({ x: e.week_start, y: cum }); } });
+  var months = {}; R('txn').forEach(function (r) { if (r.day >= from && r.data.amount < 0 && r.data.cat !== 'Transfers') { var m = r.day.slice(0, 7); months[m] = (months[m] || 0) - r.data.amount; } });
+  var w = R('health_log').filter(function (r) { return r.day >= from && r.data.weight; }).sort(function (a, b) { return a.day < b.day ? -1 : 1; }).map(function (r) { return { x: r.day, y: +r.data.weight }; });
+  var hs = R('habit').filter(function (h) { return !h.data.archived; }), hw = [], hfirst = hs.length ? G.monday(hs.map(function (h) { return h.created_at.slice(0, 10); }).sort()[0]) : t; if (hs.length) for (var i = Math.min(tState.range * 4, 26); i >= 0; i--) { var ws = G.addDays(G.monday(t), -7 * i); if (ws < from || ws < hfirst) continue; var n = R('habit_tick').filter(function (x) { return x.day >= ws && x.day < G.addDays(ws, 7); }).length; hw.push({ x: ws, y: Math.round(n / (hs.length * 7) * 100) }); }
+  var box = function (title, inner) { return '<div class="box"><div class="box-h"><h2>' + title + '</h2></div>' + inner + '</div>'; };
+  pg.innerHTML = '<div class="seg" style="margin-bottom:16px">' + [[3, 'Quarter'], [6, '6 months'], [12, 'Year']].map(function (r) { return '<button data-rg="' + r[0] + '" class="' + (r[0] === tState.range ? 'on' : '') + '">' + r[1] + '</button>'; }).join('') + '</div><div class="grid2">' +
+    box('Net worth', G.lineChart(nw, { money: true })) + box('Saved into pots', G.lineChart(sv, { money: true, zero: true, emptyMsg: 'Shows after two weekly savings entries.' })) +
+    box('Spending by month', Object.keys(months).length ? G.hbars(Object.keys(months).sort().map(function (m) { return { l: G.dname(m + '-01', { month: 'short', year: '2-digit' }), v: Math.round(months[m]) }; })) : '<div class="empty sm">Upload statements on Household.</div>') +
+    box('Weight', G.lineChart(w, { unit: ' kg', target: (G.pref('health_targets') || {}).weight || null })) + box('Habits kept, by week', G.lineChart(hw.filter(function (p) { return p.y > 0 || hw.length; }), { unit: '%', zero: true, emptyMsg: 'Add habits on Growth.' })) +
+    G.connecting('Revenue and profit', 'Noble, LEG and the truck rental, month, quarter and year on year, once each business is linked.', 'Jack\'s yes for the read-only links, and the Xero app') + '</div>';
+  $$('[data-rg]', pg).forEach(function (b) { b.addEventListener('click', function () { tState.range = +b.dataset.rg; G.render(); }); });
+}
+G.page('trends', 'Trends', '<path d="M3 3v18h18M7 15l4-4 3 3 6-7"/>', pTrends, 'Insight');
+
+/* ================= TODAY: command centre extras (1, 17) ================= */
+G.kpis.push(function () { if (!G.on('wealth')) return ''; var w = G.worth(); return kpi('Net worth', w.n ? money(w.net) : '·', w.n ? 'liquid ' + money(w.liquid + w.pots) : 'add assets and debts', 0, '#wealth'); });
+G.kpis.push(function () { if (!G.on('focus')) return ''; var f = G.forecast(30); return kpi('Cash in 30 days', f ? money(f.d30) : '·', f ? 'lowest ' + money(f.low.v) : 'set your opening balance', 0, '#focus'); });
+G.kpis.push(function () { if (!G.on('growth')) return ''; var a = goalsAvg(); return kpi('Goals', a == null ? '·' : a + '%', a == null ? 'set your goals' : 'average progress', 0, '#growth'); });
+G.kpis.push(function () { if (!G.on('reviews')) return ''; var n = alerts().length; return kpi('Alerts', n, n ? 'need a look' : 'all clear', n > 0, '#reviews'); });
+G.boxes.push({ key: 'briefing', col: 'l', html: function () {
+  var t = G.today(), l = [], bl = G.blocksFor(t), al = G.on('reviews') ? alerts() : [], w = D.wx;
+  if (w && w.now) l.push(w.line);
+  var ev = bl.filter(function (b) { return b.kind === 'event'; }); l.push(ev.length ? ev.length + ' appointment' + (ev.length === 1 ? '' : 's') + ' today, first at ' + ev[0].start + '.' : 'No appointments today beyond your fixed blocks.');
+  var pay = []; R('bill').forEach(function (b) { if (G.dueBetween(b.data, t, t).length) pay.push(b.data.name); }); if (pay.length) l.push('Leaving today: ' + pay.join(', ') + '.');
+  if (D.tasks.length) l.push(D.tasks.length + ' action' + (D.tasks.length === 1 ? '' : 's') + ' to fit in.');
+  if (al.length) l.push(al.length + ' alert' + (al.length === 1 ? '' : 's') + ': ' + al[0].t + '.');
+  var wk = G.weekTotal(); if (wk > 0) l.push('Savings to put in this week: ' + money(wk) + '.');
+  return '<div class="box-h"><h2>Daily briefing</h2></div><ul class="brief">' + l.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+} });
+G.boxes.push({ key: 'alerts', need: 'reviews', col: 'r', html: function () { var a = alerts(); return '<div class="box-h"><h2>Alerts <span>' + a.length + '</span></h2><div class="r"><a class="btn ghost sm" href="#reviews">All</a></div></div>' + alertList(a, 5); } });
+G.boxes.push({ key: 'payments', col: 'l', html: function () {
+  var t = G.today(), end = G.addDays(t, 7), l = [];
+  R('bill').forEach(function (b) { G.dueBetween(b.data, t, end).forEach(function (d) { l.push({ d: d, n: b.data.name, v: -b.data.amount }); }); });
+  R('cf_line').forEach(function (r) { G.dueBetween(r.data, t, end).forEach(function (d) { if (!r.data.until || d <= r.data.until) l.push({ d: d, n: r.data.name, v: (r.data.dir === 'In' ? 1 : -1) * r.data.amount }); }); });
+  R('deleg').forEach(function (r) { if (r.data.status !== 'Done' && r.data.due >= t && r.data.due <= end) l.push({ d: r.data.due, n: r.data.who + ': ' + r.data.task, v: null }); });
+  l.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+  return '<div class="box-h"><h2>Next 7 days <span>payments and deadlines</span></h2></div>' + (l.length ? '<ul class="lines">' + l.slice(0, 8).map(function (x) { return '<li><span class="asof" style="width:64px">' + G.dname(x.d, { weekday: 'short', day: 'numeric' }) + '</span><span class="grow">' + esc(x.n) + '</span>' + (x.v != null ? '<b class="num ' + (x.v > 0 ? 'goodc' : '') + '">' + (x.v > 0 ? '+' : '') + money(Math.abs(x.v), Math.abs(x.v) % 1) + '</b>' : '<span class="chip">Due</span>') + '</li>'; }).join('') + '</ul>' : '<div class="empty sm">Nothing due. Bills from Household' + (G.on('delegate') ? ' and delegated deadlines' : '') + ' show here.</div>');
+} });
+G.boxes.push({ key: 'habits', need: 'growth', col: 'r', html: function () {
+  var hs = R('habit').filter(function (h) { return !h.data.archived; }), t = G.today();
+  return '<div class="box-h"><h2>Habits today</h2><div class="r"><a class="btn ghost sm" href="#growth">All</a></div></div>' + (hs.length ? '<div class="rt-items">' + hs.map(function (h) { return '<button class="rt-item' + (G.habitDone(h, t) ? ' on' : '') + '" data-th="' + h.id + '"><i></i>' + esc(h.data.name) + '</button>'; }).join('') + '</div>' : '<div class="empty sm">Add habits on Growth.</div>');
+}, wire: function (box) { $$('[data-th]', box).forEach(function (b) { b.addEventListener('click', function () { b.disabled = true; G.toggleHabit(byId(b.dataset.th), G.today()).then(G.render).catch(G.fail); }); }); } });
+
+/* Welcome screen lines after sign-in: money leaving and anything urgent */
+G.bootLines.push(function (t) {
+  if (!G.on('household')) return null;
+  var tod = [], wk = [];
+  R('bill').forEach(function (b) { G.dueBetween(b.data, t, t).length ? tod.push(b) : G.dueBetween(b.data, G.addDays(t, 1), G.addDays(t, 7)).forEach(function (d) { wk.push({ b: b, d: d }); }); });
+  if (tod.length) return ['warn', 'Leaving today: ' + tod.map(function (b) { return esc(b.data.name) + ' <span class="bt-n">' + money(b.data.amount) + '</span>'; }).join(', ') + '.'];
+  wk.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+  return wk.length ? ['ok', 'Next payment: ' + esc(wk[0].b.data.name) + ' <span class="bt-n">' + money(wk[0].b.data.amount) + '</span> on ' + G.dname(wk[0].d, { weekday: 'long' }) + (wk.length > 1 ? ', ' + (wk.length - 1) + ' more this week.' : '.') ] : ['ok', 'No bills leaving this week.'];
+});
+G.bootLines.push(function (t) {
+  var u = [];
+  if (G.on('reviews')) alerts().filter(function (a) { return a.lv === 'bad'; }).forEach(function (a) { u.push(a.t); });
+  if (G.on('delegate')) R('deleg').forEach(function (r) { if (r.data.status !== 'Done' && r.data.due <= G.addDays(t, 1)) u.push(r.data.who + (r.data.due < t ? ' is late: ' : ' due tomorrow: ') + r.data.task); });
+  if (G.on('household')) R('bill').forEach(function (b) { if (b.data.renewal && b.data.renewal >= t && G.diffDays(t, b.data.renewal) <= 7) u.push(b.data.name + ' renews ' + G.dname(b.data.renewal, { weekday: 'short', day: 'numeric', month: 'short' })); });
+  return u.length ? ['warn', 'Urgent: ' + esc(u[0]) + (u.length > 1 ? ' (and ' + (u.length - 1) + ' more)' : '') + '.'] : null;
+});
+
+/* ================= CALENDAR: month and year (2) ================= */
+function calBar(pg, label) {
+  return '<div class="cal-tools"><button class="icob" data-cn="-1">‹</button><button class="btn ghost sm" data-cn="0">Today</button><button class="icob" data-cn="1">›</button><span class="lab">' + label + '</span><div class="seg" style="margin-left:auto">' + ['day', 'week', 'month', 'year'].map(function (v) { return '<button data-cv="' + v + '" class="' + (G.cal.view === v ? 'on' : '') + '">' + v[0].toUpperCase() + v.slice(1) + '</button>'; }).join('') + '</div></div>';
+}
+function wireCalBar(pg, step) {
+  $$('[data-cv]', pg).forEach(function (b) { b.addEventListener('click', function () { G.cal.view = b.dataset.cv; G.render(); }); });
+  $$('[data-cn]', pg).forEach(function (b) { b.addEventListener('click', function () { var n = +b.dataset.cn; G.cal.day = n === 0 ? G.today() : step(G.cal.day, n); G.render(); }); });
+}
+function addMonths(day, n) { var d = new Date(day.slice(0, 8) + '01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); }
+function dayMoney(day) { var l = []; R('bill').forEach(function (b) { if (G.dueBetween(b.data, day, day).length) l.push(b.data.name); }); R('deleg').forEach(function (r) { if (r.data.status !== 'Done' && r.data.due === day) l.push(r.data.who + ' due'); }); return l; }
+G.views.month = function (pg) {
+  var m1 = G.cal.day.slice(0, 8) + '01', start = G.monday(m1), t = G.today(), last = addMonths(m1, 1);
+  G.head(G.dname(m1, { month: 'long', year: 'numeric' }), 'Calendar');
+  pg.innerHTML = '<div class="empty">Loading...</div>';
+  var end = G.addDays(start, 42);
+  return Promise.resolve().then(function () { return G.D.evRange && start >= G.D.evRange[0] && end <= G.D.evRange[1] ? null : G.get('events?start_at=lt.' + encodeURIComponent(G.fromL(end, '00:00').toISOString()) + '&end_at=gt.' + encodeURIComponent(G.fromL(start, '00:00').toISOString()) + '&order=start_at'); }).then(function (rows) {
+    if (rows) { var ids = {}; D.events.forEach(function (e) { ids[e.id] = 1; }); rows.forEach(function (e) { if (!ids[e.id]) D.events.push(e); }); }
+    var cells = ''; for (var i = 0; i < 42; i++) { var d = G.addDays(start, i), ev = D.events.filter(function (e) { return G.L(new Date(e.start_at)).day === d; }), mo = dayMoney(d);
+      cells += '<button class="mcell' + (d.slice(0, 7) !== m1.slice(0, 7) ? ' out' : '') + (d === t ? ' today' : '') + '" data-md="' + d + '"><span class="dn">' + +d.slice(8) + '</span>' + ev.slice(0, 3).map(function (e) { return '<span class="mev" style="--c:' + (G.AC[e.area] || G.AC.Other) + '">' + G.L(new Date(e.start_at)).hm + ' ' + esc(e.title) + '</span>'; }).join('') + (ev.length > 3 ? '<span class="more">+' + (ev.length - 3) + ' more</span>' : '') + mo.slice(0, 2).map(function (x) { return '<span class="mev" style="--c:' + G.AC.Money + '">£ ' + esc(x) + '</span>'; }).join('') + '</button>'; }
+    pg.innerHTML = calBar(pg, G.dname(m1, { month: 'long', year: 'numeric' })) + '<div class="month"><div class="mhd">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div><div class="mgrid">' + cells + '</div></div><p class="hint">Purple £ lines are bills leaving' + (G.on('delegate') ? ' and delegated deadlines' : '') + '. Tap a day to open it.</p>';
+    wireCalBar(pg, addMonths);
+    $$('[data-md]', pg).forEach(function (b) { b.addEventListener('click', function () { G.cal.day = b.dataset.md; G.cal.view = 'day'; G.render(); }); });
+  }).catch(G.fail);
+};
+G.views.year = function (pg) {
+  var y = G.cal.day.slice(0, 4), t = G.today();
+  G.head(y, 'Calendar');
+  pg.innerHTML = '<div class="empty">Loading...</div>';
+  G.get('events?select=start_at&start_at=gte.' + y + '-01-01T00:00:00Z&start_at=lt.' + (+y + 1) + '-01-01T00:00:00Z').then(function (rows) {
+    var busy = {}; rows.forEach(function (e) { var d = G.L(new Date(e.start_at)).day; busy[d] = (busy[d] || 0) + 1; });
+    var months = ''; for (var m = 0; m < 12; m++) { var m1 = y + '-' + String(m + 1).padStart(2, '0') + '-01', s = G.monday(m1), cells = ''; for (var i = 0; i < 42; i++) { var d = G.addDays(s, i); var inM = d.slice(0, 7) === m1.slice(0, 7); cells += '<button class="ycell' + (inM ? '' : ' out') + (d === t ? ' today' : '') + (inM && busy[d] ? ' b' + Math.min(3, busy[d]) : '') + (inM && d >= t && dayMoney(d).length ? ' money' : '') + '" data-yd="' + d + '"' + (inM ? '' : ' tabindex="-1"') + '>' + (inM ? +d.slice(8) : '') + '</button>'; }
+      months += '<div class="ymonth"><h4 data-ym="' + m1 + '">' + G.dname(m1, { month: 'long' }) + '</h4><div class="ygrid">' + cells + '</div></div>'; }
+    pg.innerHTML = calBar(pg, y) + '<div class="year">' + months + '</div><p class="hint">Brighter days are busier. A purple corner means money leaves that day.</p>';
+    wireCalBar(pg, function (d, n) { return (+d.slice(0, 4) + n) + d.slice(4); });
+    $$('[data-yd]', pg).forEach(function (b) { b.addEventListener('click', function () { if (b.classList.contains('out')) return; G.cal.day = b.dataset.yd; G.cal.view = 'day'; G.render(); }); });
+    $$('[data-ym]', pg).forEach(function (h) { h.addEventListener('click', function () { G.cal.day = h.dataset.ym; G.cal.view = 'month'; G.render(); }); });
+  }).catch(G.fail);
+};
+
+/* ================= BRAIN DUMP: make a project from a note (3, 4) ================= */
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-mkproj]'); if (!b) return;
+  var n = D.notes.filter(function (x) { return x.id === b.dataset.mkproj; })[0]; if (!n) return;
+  var ps = R('project');
+  G.openDrawer('<h3>Add this note to a workspace</h3><p class="note" style="margin-bottom:12px">' + esc(n.body.slice(0, 200)) + '</p><label class="fl"><span>Workspace</span><select class="sel" id="mkP"><option value="">A new workspace...</option>' + ps.map(function (p) { return '<option value="' + p.id + '">' + esc(p.data.name) + '</option>'; }).join('') + '</select></label><label class="fl"><span>New workspace name</span><input class="in" id="mkN" maxlength="80"></label><button class="btn" id="mkGo">Add</button>', function (dr) {
+    $('#mkGo', dr).addEventListener('click', function () { var pid = $('#mkP', dr).value, nm = $('#mkN', dr).value.trim();
+      (pid ? Promise.resolve(byId(pid)) : nm ? saveRec('project', { name: nm, status: 'Active', sort: ps.length }) : Promise.reject(new Error('Pick a workspace or name a new one')))
+        .then(function (p) { return saveRec('pentry', { type: 'Note', title: 'Voice note ' + n.created_at.slice(0, 10), body: n.body }, { parent: p.id }).then(function () { return p; }); })
+        .then(function (p) { G.closeDrawer(); G.toast('Added to ' + p.data.name); }).catch(G.fail); });
+  });
+});
+
+/* ================= SETTINGS: export, backups, uptime (25) ================= */
+G.settingsExtra = function () {
+  return '<div class="box"><div class="box-h"><h2>Your data</h2></div><p class="note" style="margin-bottom:12px">Download everything in your HQ as one file, any time.' + (G.on('vault') ? ' Documents in the vault download from the Vault page.' : '') + '</p><button class="btn ghost" id="expAll">Download all my data</button></div>' +
+    (!G.on('backup') ? '' : '<div class="box"><div class="box-h"><h2>Backups</h2><div class="r"><span class="chip real">On</span></div></div><ul class="lines"><li><span class="grow">A full copy of your HQ is taken every night and kept for 30 days</span></li>' + (G.on('drive') ? '<li><span class="grow">A copy also goes to your own Google Drive</span></li>' : '') + '</ul><p class="note" style="margin-top:10px">Nothing is sent outside your HQ without asking you first.</p></div>');
+};
+G.settingsWire = function (pg) {
+  var b = $('#expAll', pg); if (!b) return;
+  b.addEventListener('click', function () {
+    b.disabled = true; b.textContent = 'Preparing...';
+    var tabs = ['settings', 'routines', 'events', 'tasks', 'notes', 'days', 'ticks', 'pots', 'pot_entries', 'records'];
+    Promise.all(tabs.map(function (tb) { return G.get(tb + '?limit=100000'); })).then(function (rs) { var o = { exported_at: new Date().toISOString(), from: 'GRN Personal HQ' }; tabs.forEach(function (tb, i) { o[tb] = rs[i]; }); G.download('GRN_HQ_export_' + G.today() + '.json', JSON.stringify(o, null, 1), 'application/json'); G.toast('Downloaded'); })
+      .catch(G.fail).then(function () { b.disabled = false; b.textContent = 'Download all my data'; });
+  });
+};
+})();

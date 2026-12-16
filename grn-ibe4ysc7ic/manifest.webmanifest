@@ -1,0 +1,13 @@
+{
+  "name": "GRN Personal HQ",
+  "short_name": "GRN HQ",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#062016",
+  "theme_color": "#062016",
+  "icons": [
+    {"src": "img/grn-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "img/grn-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}
