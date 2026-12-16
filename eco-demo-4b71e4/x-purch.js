@@ -46,22 +46,53 @@
       return c;
     }
 
+    /* Jack, 16 Dec: a queried bill gets the choice right on its line. Yes adds the charge to the customer's invoice; Yes or No
+       turns it from Queried to Checked in place, ready for Xero. Later leaves it queried. */
+    function qd() { var p = P(); p.qd = p.qd || {}; return p.qd; }
+    function recharge(x) { var l = (CS.S.leaks || []).filter(function (y) { return y.bill === x.bill.id; })[0]; return l ? l.recharge : Math.round((x.bill.billed - x.bill.expected) * 1.3); }
+    function qRow(x) {
+      var d = qd()[x.bill ? x.bill.id : x.id];
+      if (d === 'yes') return '<tr class="pu-qd"><td colspan="6">' + ic('circle-check') + 'Recharged: ' + money(recharge(x)) + ' added to ' + h(CS.cust(CS.job(x.job).cust).name) + '\'s invoice for ' + h(x.job) + '.</td></tr>';
+      if (d === 'no') return '<tr class="pu-qd"><td colspan="6">' + ic('circle-check') + 'Dismissed: paid as billed, no recharge.</td></tr>';
+      if (!x.query || x.st !== 'in') return '';
+      var j = CS.job(x.job), c = j ? CS.cust(j.cust) : null;
+      return '<tr class="pu-q"><td colspan="6"><span class="pu-qt">' + ic('alert') + '<b>Bill check: ' + h(x.query) + '</b>' + (c ? ' Recharge ' + money(recharge(x)) + ' to ' + h(c.name) + '?' : '') + '</span>' +
+        '<span class="pu-qb"><button class="btn sm pri" data-act="puQ" data-v="yes" data-id="' + h(x.id) + '">' + ic('check') + 'Yes, recharge</button><button class="btn sm" data-act="puQ" data-v="no" data-id="' + h(x.id) + '">' + ic('x') + 'No, dismiss</button><button class="btn sm" data-act="puQ" data-v="later" data-id="' + h(x.id) + '">' + ic('clock') + 'Later</button></span></td></tr>';
+    }
+    A.puQ = function (el) {
+      var x = find(el.dataset.id), v = el.dataset.v; if (!x) return;
+      if (v === 'later') { toast('Left queried. It stays here until you decide.', 'clock'); return; }
+      var key = x.bill ? x.bill.id : x.id; qd()[key] = v;
+      if (x.bill) {
+        var b = x.bill, jb = CS.job(b.job); b.status = 'approved';
+        if (v === 'yes' && jb) {
+          var r = recharge(x); (CS.S.leaks || []).forEach(function (l) { if (l.bill === b.id) l.status = 'recharged'; });
+          jb.cost = b.billed; jb.sell += r; CS.jobLog(jb, 'Overweight recharged, ' + money(r) + ', by Nicola from Purchasing');
+          var iv = CS.S.invoices.filter(function (y) { return y.jobs.indexOf(jb.id) >= 0; })[0]; if (iv) iv.amount += r;
+          CS.feed('Recharged ' + money(r) + ' on ' + jb.id + ' to ' + CS.cust(jb.cust).name, 'receipt');
+        } else if (jb) { jb.cost = b.billed; CS.jobLog(jb, 'Bill ' + b.id + ' paid as billed, no recharge (Nicola)'); }
+      }
+      setSt(x, 'checked'); UI.render();
+      toast(v === 'yes' ? '<b>Recharged.</b> Added to the customer\'s invoice. ' + h(x.ref) + ' is checked.' : '<b>Dismissed.</b> ' + h(x.ref) + ' is checked, paid as billed.', 'check');
+    };
+
     var at = UI.VIEWS.map(function (v) { return v.k; }).indexOf('bills'); UI.VIEWS.splice(at < 0 ? UI.VIEWS.length : at + 1, 0, { k: 'purchasing', g: 'Money', n: 'Purchasing', ic: 'receipt', sub: 'Every invoice you are sent, checked and into Xero' });
     window.ECONAV.arrange();
 
     UI.V.purchasing = function () {
       var tab = ui.puTab || 'over', L = all(tab), o = all('over'), pt = all('partners'), both = o.concat(pt);
       var toCheck = both.filter(function (x) { return x.st === 'in'; }), ready = both.filter(function (x) { return x.st === 'checked'; }), inX = both.filter(function (x) { return x.st === 'xero'; });
+      var tabReady = L.filter(function (x) { return x.st === 'checked'; });
       var sum = function (l) { return l.reduce(function (a, x) { return a + x.net + x.vat; }, 0); };
       var k = function (n, l, s, cls) { return '<div class="card kpi pu-k' + (cls ? ' ' + cls : '') + '"><small>' + l + '</small><b>' + n + '</b><span class="muted">' + s + '</span></div>'; };
       var rows = L.slice().sort(function (a, b) { return (a.st === 'xero') - (b.st === 'xero') || a.due - b.due; }).map(function (x) {
         return '<tr class="click" data-act="puOpen" data-id="' + h(x.id) + '"><td><b>' + h(x.sup) + '</b><small>' + h(x.ref) + ' · ' + h(x.lines[0][0]) + '</small></td><td class="hide-sm">' + dShort(x.day) + '</td><td>' + (x.due <= 0 ? '<span class="tag amber">Due today</span>' : 'In ' + x.due + ' day' + (x.due === 1 ? '' : 's')) + '</td>' +
-          '<td class="hide-md">' + h(x.acc) + '</td><td class="r"><b class="num">' + money(x.net + x.vat, true) + '</b><small>' + money(x.vat, true) + ' VAT</small></td><td>' + stTag(x) + '</td></tr>';
+          '<td class="hide-md">' + h(x.acc) + '</td><td class="r"><b class="num">' + money(x.net + x.vat, true) + '</b><small>' + money(x.vat, true) + ' VAT</small></td><td>' + stTag(x) + '</td></tr>' + qRow(x);
       }).join('');
       return '<div class="pu-kpis">' + k(toCheck.length, 'To check', money(sum(toCheck), true)) + k(ready.length, 'Checked, ready for Xero', money(sum(ready), true), ready.length ? 'pu-go' : '') + k(inX.length, 'In Xero this month', money(sum(inX), true)) + k(both.filter(function (x) { return x.st !== 'xero' && x.due <= 7; }).length, 'Due in the next 7 days', 'goes on the pay run') + '</div>' +
         '<section class="card pu-card"><div class="hd"><div class="seg" role="tablist">' + [['over', 'Suppliers\' invoices (' + o.length + ')'], ['partners', 'Partner invoices (' + pt.length + ')']].map(function (x) { return '<button data-act="puTab" data-v="' + x[0] + '" class="' + (tab === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
-        '<span class="sp"></span><button class="btn sm" data-act="puAdd">' + ic('file-text') + 'Add an invoice</button><button class="btn sm pri" data-act="puXeroAll"' + (ready.length ? '' : ' disabled') + '>' + ic('send') + 'Send ' + ready.length + ' checked to Xero</button></div>' +
-        '<p class="muted pu-p">' + (tab === 'partners' ? 'What the partners bill for each job. Bill check lines their statement up against what was booked; anything it queried waits here until it is sorted.' : 'Rent, phones, fuel, insurance and the rest. Invoices emailed to the accounts address land here by themselves; paper ones go in with Add an invoice.') + '</p>' +
+        '<span class="sp"></span><button class="btn sm" data-act="puAdd">' + ic('file-text') + 'Add an invoice</button><button class="btn sm pri" data-act="puXeroAll"' + (tabReady.length ? '' : ' disabled') + '>' + ic('send') + 'Send ' + tabReady.length + ' checked to Xero</button></div>' +
+        '<p class="muted pu-p">' + (tab === 'partners' ? 'What the partners bill for each job. Bill check lines their statement up against what was booked; anything it queried waits here until it is sorted.' : 'Rent, phones, insurance and the rest. Invoices emailed to the accounts address land here by themselves; paper ones go in with Add an invoice.') + '</p>' +
         '<div class="tw"><table class="t pu-t"><thead><tr><th>Supplier</th><th class="hide-sm">In</th><th>Due</th><th class="hide-md">Xero account</th><th class="r">Total</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></div></section>';
     };
     A.puTab = function (el) { ui.puTab = el.dataset.v; UI.render(); };
@@ -80,7 +111,7 @@
     };
     A.puCheck = function (el) { var x = find(el.dataset.id); if (!x) return; setSt(x, 'checked'); A.close(); UI.render(); toast(h(x.sup) + ' ' + h(x.ref) + ' checked. Ready for Xero.', 'check'); };
     A.puXero = function (el) { var x = find(el.dataset.id); if (!x) return; setSt(x, 'xero'); CS.feed(x.sup + ' ' + x.ref + ' sent to Xero, ' + money(x.net + x.vat, true), 'receipt'); A.close(); UI.render(); toast(h(x.sup) + ' ' + h(x.ref) + ' is in Xero as a bill, coded to ' + h(x.acc) + '.', 'send'); };
-    A.puXeroAll = function () { var L = all('over').concat(all('partners')).filter(function (x) { return x.st === 'checked'; }); if (!L.length) return; L.forEach(function (x) { setSt(x, 'xero'); }); CS.feed(L.length + ' purchase invoices sent to Xero', 'receipt'); UI.render(); toast(L.length + ' invoice' + (L.length === 1 ? '' : 's') + ' in Xero as bills, each on its own account code.', 'send'); };
+    A.puXeroAll = function () { var L = all(ui.puTab || 'over').filter(function (x) { return x.st === 'checked'; }); if (!L.length) return; L.forEach(function (x) { setSt(x, 'xero'); }); CS.feed(L.length + ' purchase invoices sent to Xero', 'receipt'); UI.render(); toast(L.length + ' invoice' + (L.length === 1 ? '' : 's') + ' in Xero as bills, each on its own account code.', 'send'); };
     A.puAdd = function () {
       layer('Add an invoice', '<p>Drop a PDF or photo of the invoice. It is read into supplier, number, date, lines and VAT, and you check it before it goes in.</p><button class="btn" data-act="puRead">' + ic('file-text') + 'Paper invoice, photographed</button><div id="puRead"></div>', '<button class="btn" data-act="close">Cancel</button>', 'file-text');
     };
