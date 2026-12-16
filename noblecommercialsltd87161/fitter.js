@@ -997,7 +997,7 @@
       if (w) {
         have[tk] = 1;
         if (w.k) { var nt = w.it.name + (w.d.note ? ': ' + String(w.d.note).split('\n')[0].slice(0, 60) : ' (defect ' + (w.k + 1) + ')'); if (t.text !== nt) { t.text = t.desc = nt; ch = true; } }
-        if (w.d.rectBy && w.d.rectAt && !t.done) { t.done = true; t.fix = t.fix || w.d.fix || 'Rectified (on the sheet)'; t.doneBy = t.doneBy || w.d.rectBy; t.doneAt = t.doneAt || clockStamp(); ch = true; }
+        if (w.d.rectBy && w.d.rectAt && !t.done && !t.reopened) { t.done = true; t.fix = t.fix || w.d.fix || 'Rectified (on the sheet)'; t.doneBy = t.doneBy || w.d.rectBy; t.doneAt = t.doneAt || clockStamp(); ch = true; }
         return true;
       }
       if (t.done || (t.photos || []).length || (WS.taskHours && WS.taskHours(j, t.id) > 0)) return true;   // time, a write up or a photo on it: kept
@@ -1068,9 +1068,13 @@
   /* a defect done with what was done on it: the sheet says rectified, the job history says what, the time on it stops */
   function defectDone(j, t, txt) {
     var tid = t.id;
-    t.fix = txt.slice(0, 20000); t.done = true; t.doneBy = me.name; t.doneAt = clockStamp();
+    t.fix = txt.slice(0, 20000); t.done = true; t.doneBy = me.name; t.doneAt = clockStamp(); delete t.reopened;
     setFixDraft(j, tid, null);
     if (t.sd && j.inspection && !j.inspection.lockedAt) { var si = sheetItem(j, t); if (si && (si.state === 'D' || t.dk)) { si.rectBy = me.name; si.rectAt = WS.day(0); si.fix = t.fix; } }   // the sheet says rectified, by whom and when
+    else if (t.sd && j.inspection && j.inspection.lockedAt) {   // a signed sheet: the words change (they are what is billed), who rectified it stays, and it says it changed after signing
+      var sl = sheetItem(j, t);
+      if (sl && (sl.state === 'D' || t.dk) && sl.fix !== t.fix) { sl.fixWas = sl.fixWas || sl.fix || ''; sl.fix = t.fix; sl.fixChanged = { by: me.name, at: clockStamp() }; WS.audit(j, me.name, 'Changed after the sheet was signed: ' + (t.desc || t.text)); }
+    }
     WS.audit(j, me.name, 'Defect done: ' + (t.desc || t.text) + '. ' + t.fix);
     // the time on this one stops here; a last open defect picks the clock up, else it runs on the job
     var c = (j.clockOns || []).filter(function (x) { return x.fitterId === me.id && !x.end && x.task === tid; })[0];
@@ -1150,7 +1154,10 @@
     document.querySelectorAll('[data-dfreopen]').forEach(function (b) {
       b.onclick = function () {
         var t = (j.tasks || []).filter(function (x) { return x.id === b.dataset.dfreopen; })[0]; if (!t) return;
-        t.done = false; setFixDraft(j, t.id, t.fix || '');
+        /* 16 Dec (a technician's iPad, PX20LVR: "Change what I wrote" did nothing): on a signed sheet the rectified line stays on
+           the sheet, and the sheet's line ticked the defect again at once. It stays open now (t.reopened) until the new words
+           are saved with OK; what was written goes on the bill and the job history. */
+        t.done = false; t.reopened = WS.nowStamp(); setFixDraft(j, t.id, t.fix || '');
         if (t.sd && j.inspection && !j.inspection.lockedAt) { var si = sheetItem(j, t); if (si) { si.rectBy = ''; si.rectAt = ''; delete si.fix; } }
         WS.audit(j, me.name, 'Reopened defect: ' + (t.desc || t.text));
         WS.save(); render();
