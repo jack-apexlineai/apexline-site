@@ -488,7 +488,8 @@
   S.compliance = function () {
     var all = WS.dueItemsAll(183);
     var items = all.filter(function (i) { return !i.vehicle.vor && !WS.compSkipped(i); });
-    var hidden = all.filter(function (i) { return !i.vehicle.vor && WS.compSkipped(i); });
+    var linked = all.filter(function (i) { var s = !i.vehicle.vor && WS.compSkipped(i); return s && s.job; });   // already booked in on a job: shown, never counted
+    var hidden = all.filter(function (i) { var s = !i.vehicle.vor && WS.compSkipped(i); return s && !s.job; });
     var vorVeh = WS.state.vehicles.filter(function (v) { return v.vor; });
     var over = items.filter(function (i) { return i.st.days < 0; });
     var soon = items.filter(function (i) { return i.st.days >= 0 && i.st.days <= 14; });
@@ -523,13 +524,21 @@
       (O.compFilter === 'overdue' ? '<div class="note" id="cFilt" style="margin:14px 0 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>Showing overdue only.</b>' +
         '<button type="button" class="btn alt sm" id="cAll">Show everything</button></div>' : '') +
       '<div class="vcards" id="compCards">' +
-      (O.compFilter === 'overdue' ? over : items).slice(0, 60).map(function (i) {
-        var o = WS.operator(i.vehicle.operatorId);
+      (O.compFilter === 'overdue' ? over : items.concat(linked).sort(function (a, b) { return a.st.days - b.st.days; })).slice(0, 60).map(function (i) {
+        var o = WS.operator(i.vehicle.operatorId), lk = WS.compSkipped(i), lj = lk && lk.job ? WS.job(lk.job) : null;
+        if (lk && lk.job) return '<div class="vcard ccard ok" data-comp="' + i.vehicle.id + '" data-clinked="' + esc(i.key) + '">' +
+          '<div class="vc-top"><span class="rl-plate">' + esc(i.vehicle.reg) + '</span>' + pill('Booked in: ' + (lk.jobNo || ''), 'ok') + '</div>' +
+          '<div class="vc-mk">' + esc(i.kind) + ' <span class="muted">was due ' + WS.dateShort(i.date) + '</span></div>' +
+          '<div style="font-size:15px;font-weight:800;color:var(--ok,#1f8a4c);margin:4px 0">Booked in: ' + esc(lk.jobNo || '') + (lj ? ' (' + esc(WS.compJobWhere(lj)) + ')' : '') + '</div>' +
+          '<div class="muted sm">' + esc((i.vehicle.make + ' ' + i.vehicle.model).trim()) + (o ? ' · ' + esc(o.name) : '') + '</div>' +
+          '<div class="vc-act" style="display:flex;flex-wrap:wrap;gap:6px">' + (lj ? '<button class="btn sm" data-cjob="' + esc(lj.id) + '">Open job</button>' : '') +
+          '<button class="btn alt sm" data-cundo="' + i.vehicle.id + '" data-key="' + esc(i.key) + '">Unlink</button></div></div>';
         return '<div class="vcard ccard ' + i.st.cls + '" data-comp="' + i.vehicle.id + '">' +
           '<div class="vc-top"><span class="rl-plate">' + esc(i.vehicle.reg) + '</span>' + pill(i.st.label, i.st.cls) + '</div>' +
           '<div class="vc-mk">' + esc(i.kind) + ' <span class="muted">due ' + WS.dateShort(i.date) + '</span></div>' +
           '<div class="muted sm">' + esc((i.vehicle.make + ' ' + i.vehicle.model).trim()) + (o ? ' · ' + esc(o.name) : '') + '</div>' +
           '<div class="vc-act" style="display:flex;flex-wrap:wrap;gap:6px"><button class="btn sm" data-cdone="' + i.vehicle.id + '" data-key="' + esc(i.key) + '" style="background:#1f8a4c;border-color:#1f8a4c;font-weight:800">Done</button>' +
+          (WS.compOpenJobs(i.vehicle).length ? '<button class="btn sm" data-clink="' + i.vehicle.id + '" data-key="' + esc(i.key) + '" style="font-weight:800">Already booked in</button>' : '') +
           '<button class="btn sm" data-book="' + i.vehicle.id + '" data-kind="' + esc(i.kind) + '">Book in</button>' +
           (O.vcalAct ? '<button class="btn alt sm" data-cmail="' + i.vehicle.id + '">Email or call</button>' : '') +
           '<button class="btn alt sm" data-cskip="' + i.vehicle.id + '" data-key="' + esc(i.key) + '">Not doing this one</button></div></div>';
@@ -589,7 +598,7 @@
     var v = WS.vehicle(vid);
     var it = v && WS.dueItemsAll(183).filter(function (i) { return i.vehicle === v && i.key === key; })[0];
     if (!it) return;
-    var T = WS.day(0), d0 = it.date <= T ? it.date : T, rule = key === 'nextPmi' ? (+v.pmiWeeks || 6) + ' weeks (this vehicle\'s PMI interval)' : (WS.COMP_NEXT[key] || {}).why || '';
+    var T = WS.day(0), d0 = T, rule = key === 'nextPmi' ? (+v.pmiWeeks || 6) + ' weeks (this vehicle\'s PMI interval)' : (WS.COMP_NEXT[key] || {}).why || '';
     O.modal('Done: ' + v.reg + ' ' + it.kind,
       '<div class="hint" style="margin-bottom:10px;font-size:15px">' + esc(it.kind) + ' was due ' + esc(WS.dateUK(it.date)) + '. Say when it was done and the next one moves on, here and on the customer\'s portal.</div>' +
       '<label class="f"><span class="lb">Done on</span><input class="in" type="date" id="cdOn" max="' + T + '" value="' + d0 + '" style="max-width:220px;font-size:16px;font-weight:700"></label>' +
@@ -630,6 +639,87 @@
     WS.toast(v.reg + ' ' + e.kind + ' back to due ' + WS.dateShort(e.was) + '.', 'ok');
   };
 
+
+  /* Already booked in (16 Dec, the office video: "This job here, DE14LHJ, it's expired. It's here at our yard ... If I click Done,
+     it comes up when it was done on, but it weren't done then. Is there an option to say that it's booked in already with the
+     job raised? ... I don't want to create a new job"). Links the due item to a job already open for that lorry (the same reg,
+     a second record of it too), no new job. Kept as the item's "not doing" entry with the job on it, v.compSkip[key] =
+     { date, reason: 'Already booked in', job, jobNo, by, at }, so every count, the calendar and the customer's portal leave it
+     off the overdue list (the portal shows the booked job) with nothing new on the server. The planner card says Booked in:
+     JC#### and where it is. When that job is finished (passed QC) the item is done by itself: on the MOT's test date for an
+     annual test when one was put in, else the day it passed QC, and the next due moves on as Done does. A job cancelled, or the
+     due date moved on another way (a signed off sheet), takes the link off. Unlink puts it back. */
+  function regKey(v) { return String((v && v.reg) || '').replace(/\s+/g, '').toUpperCase(); }
+  WS.compOpenJobs = function (v) {
+    var k = regKey(v); if (!k) return [];
+    var ids = {}; WS.state.vehicles.forEach(function (x) { if (regKey(x) === k) ids[x.id] = 1; });
+    return (WS.state.jobs || []).filter(function (j) { return j && ids[j.vehicleId] && j.status !== 'done' && j.status !== 'cancelled'; })
+      .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
+  };
+  WS.compJobWhere = function (j) {
+    if (!j) return '';
+    if (j.yard && j.yard.in && !j.yard.out && j.status !== 'cancelled') return 'in the yard';
+    return { booked: j.date ? 'booked for ' + WS.dateShort(j.date) : 'booked', in_progress: 'being worked on', waiting_parts: 'waiting on parts', qc: 'at QC',
+      waiting_auth: 'waiting for the customer\'s OK', hold: 'on hold', done: 'finished', cancelled: 'cancelled' }[j.status] || j.status;
+  };
+  O.compLink = function (vid, key) {
+    var v = WS.vehicle(vid);
+    var it = v && WS.dueItemsAll(183).filter(function (i) { return i.vehicle === v && i.key === key; })[0];
+    if (!it) return;
+    var js = WS.compOpenJobs(v);
+    if (!js.length) { WS.toast('No job is open for ' + v.reg + '. Use Book in to make one.', 'bad'); return; }
+    O.modal('Already booked in: ' + v.reg + ' ' + it.kind,
+      '<div class="hint" style="margin-bottom:10px;font-size:15px">' + esc(it.kind) + ' was due ' + esc(WS.dateUK(it.date)) + '. Pick the job it is booked in on. No new job is made. When that job is finished the ' + esc(it.kind) + ' is marked done and the next one moves on.</div>' +
+      js.map(function (j, n) {
+        var w = WS.compJobWhere(j);
+        return '<label style="display:flex;gap:10px;align-items:center;padding:10px;border:2px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer"><input type="radio" name="clJob" value="' + esc(j.id) + '"' + (n === 0 ? ' checked' : '') + '>' +
+          '<span><b style="font-size:16px">' + esc(j.no) + '</b> ' + esc(j.type || '') + '<div class="muted sm">' + esc(w) + (j.date ? ', ' + esc(WS.dateShort(j.date)) : '') + '</div></span></label>';
+      }).join(''),
+      'Link to this job', function (mask) {
+        var r = mask.querySelector('input[name="clJob"]:checked'), j = r && WS.job(r.value);
+        if (!j) { WS.toast('Pick the job.', 'bad'); return; }
+        if (v[key] !== it.date) { WS.toast(v.reg + ' ' + it.kind + ' has just been changed on another device. Nothing was changed.', 'bad'); O.closeModal(); O.render(); return; }
+        v.compSkip = v.compSkip || {};
+        v.compSkip[key] = { date: it.date, reason: 'Already booked in', note: j.no, job: j.id, jobNo: j.no, by: compWho(), at: new Date().toISOString() };
+        WS.audit(v, compWho(), it.kind + ' due ' + WS.dateUK(it.date) + ': already booked in on ' + j.no);
+        WS.save(); O.closeModal(); O.render();
+        WS.toast(v.reg + ' ' + it.kind + ' is booked in on ' + j.no + '. It comes off the overdue list.', 'ok');
+      });
+  };
+  /* the linked job finished: done by itself; cancelled or the date moved: the link comes off */
+  WS.compLinkSweep = function () {
+    var n = 0, T = WS.day(0);
+    (WS.state.vehicles || []).forEach(function (v) {
+      var sk = v && v.compSkip; if (!sk) return;
+      Object.keys(sk).forEach(function (key) {
+        var s = sk[key]; if (!s || !s.job) return;
+        var j = WS.job(s.job), kind = (WS.DUE_KINDS.filter(function (k) { return k.key === key; })[0] || {}).label || key;
+        if (v[key] !== s.date) { delete sk[key]; n++; return; }   // moved on another way (a signed off sheet, the DVSA): nothing to do
+        if (!j || j.status === 'cancelled') { delete sk[key]; WS.audit(v, 'The system', kind + ': ' + (s.jobNo || 'the job') + ' was cancelled, back on the planner'); n++; return; }
+        if (j.status !== 'done') return;
+        var mt = j.motTest && /^\d{4}-\d\d-\d\d$/.test(j.motTest.date || '') && j.motTest.date <= T ? j.motTest.date : '';
+        var on = key === 'annualTest' && mt ? mt : j.qc && /^\d{4}-\d\d-\d\d/.test(j.qc.at || '') ? String(j.qc.at).slice(0, 10) : j.date && j.date <= T ? String(j.date).slice(0, 10) : T;
+        var nx = WS.compNextDue(v, key, on);
+        if (!nx || nx <= on) return;
+        v[key] = nx;
+        if (key === 'nextPmi') { v.lastPmi = on; v.pmiMoves = {}; }
+        delete sk[key];
+        v.compDone = (v.compDone || []).concat([{ key: key, kind: kind, was: s.date, doneOn: on, next: nx, note: 'Done on ' + (s.jobNo || j.no), by: 'The system', at: WS.nowStamp(), job: j.id }]).slice(-50);
+        WS.audit(v, 'The system', kind + ' due ' + WS.dateUK(s.date) + ' done on ' + (s.jobNo || j.no) + ' (' + WS.dateUK(on) + '), next due ' + WS.dateUK(nx));
+        n++;
+      });
+    });
+    return n;
+  };
+  if (O.render && !O.render._compLink) {
+    var rd0 = O.render, sweeping = false;
+    O.render = function () {
+      if (!sweeping) { sweeping = true; try { if (WS.compLinkSweep()) WS.save(); } catch (e) { console.warn('compliance links', e); } sweeping = false; }
+      return rd0.apply(this, arguments);
+    };
+    O.render._compLink = true;
+  }
+
   O.compSkip = function (vid, key) {
     var v = WS.vehicle(vid);
     var it = v && WS.dueItemsAll(183).filter(function (i) { return i.vehicle === v && i.key === key; })[0];
@@ -658,6 +748,8 @@
       var el = $(id);
       if (el) el.ontoggle = function () { O.compOpen = el.open ? ({ cHidden: 'hidden', cVor: 'vor', cDone: 'done' })[id] : ''; };
     });
+    document.querySelectorAll('[data-clink]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); O.compLink(b.dataset.clink, b.dataset.key); }; });
+    document.querySelectorAll('[data-cjob]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); O.jobCard(b.dataset.cjob); }; });
     document.querySelectorAll('[data-cdone]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); O.compDone(b.dataset.cdone, b.dataset.key); }; });
     document.querySelectorAll('[data-cdundo]').forEach(function (b) { b.onclick = function () { O.compUndoDone(b.dataset.cdundo, b.dataset.idx); }; });
     document.querySelectorAll('[data-cskip]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); O.compSkip(b.dataset.cskip, b.dataset.key); }; });
@@ -665,6 +757,8 @@
       b.onclick = function () {
         var v = WS.vehicle(b.dataset.cundo);
         if (!v || !v.compSkip) return;
+        var was = v.compSkip[b.dataset.key];
+        if (was && was.job) WS.audit(v, compWho(), 'Unlinked from ' + (was.jobNo || 'the job') + ': back on the planner');
         delete v.compSkip[b.dataset.key];
         WS.save(); O.render();
         WS.toast(v.reg + ' back on the list.', 'ok');
