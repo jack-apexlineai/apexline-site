@@ -436,19 +436,73 @@
     f.dayLog.push(e);
     return e;
   }
-  function dayStatus(k, note) {
+  /* Parts used at a clinic (16 Dec: the weekly clinic invoice needs the parts for that clinic). Kept on the day
+     (e.cparts: id, site, name, partNo, qty, cost, sell, stockId, at, by); one from the shelf comes off stock now, as on a job.
+     The office's clinic review for that site and week lists them to bill. One not on an invoice yet can be taken off here. */
+  function clinicPartsHtml(e, a) {
+    if (!e || !a || a.k !== 'clinic' || a.tr) return '';
+    var site = String(a.note || '').trim().toLowerCase(), ps = (e.cparts || []).filter(function (p) { return p && String(p.site || '').trim().toLowerCase() === site; });
+    if (!ps.length) return '';
+    return '<div class="note" id="fCParts" style="margin-top:10px;font-size:16px"><b>Parts used at ' + esc(a.note) + ' today</b>' + ps.map(function (p) {
+      var on = WS.clinicPartBilled && WS.clinicPartBilled(p.id);
+      return '<div class="inline" style="gap:8px;margin-top:6px"><span style="flex:1">' + esc((+p.qty || 1) + ' x ' + p.name) + '</span>' + (on ? '<span class="muted sm">On ' + esc(on.no) + '</span>' : '<button type="button" class="btn alt sm" data-cpdel="' + esc(p.id) + '">Take off</button>') + '</div>';
+    }).join('') + '</div>';
+  }
+  function clinicPartSheet(site) {
+    sheet('Parts used at ' + site,
+      '<label class="f"><span class="lb">Find it</span><input class="in" id="cpFind" placeholder="Type a name or part number" autocomplete="off"></label>' +
+      '<div id="cpList" class="aplist"></div><input type="hidden" id="cpSel" value="">' +
+      '<label class="f"><span class="lb">Or type a part that is not on the shelf</span><input class="in" id="cpName" placeholder="Part name" maxlength="120"></label>' +
+      '<label class="f"><span class="lb">How many</span><input class="in" id="cpQty" type="number" value="1" min="0.01" step="any" inputmode="decimal"></label>',
+      'Add', function () {
+        var item = WS.stockItem($('cpSel').value), typed = $('cpName').value.trim(), name = typed || (item ? item.name : '');
+        if (!name) { WS.toast('Pick or type a part.', 'bad'); return false; }
+        var qty = parseFloat($('cpQty').value); if (!(qty > 0)) { WS.toast('How many is more than 0.', 'bad'); return false; }
+        var e = myDay(), f = myFitter(); if (!e || !f) { WS.toast('Clock on first.', 'bad'); return false; }
+        var fromShelf = !typed && item, p = { id: WS.uid('cp'), site: site, name: name, partNo: fromShelf ? item.partNo || '' : '', qty: qty, cost: fromShelf ? +item.cost || 0 : '', at: clockStamp(), by: me.name };
+        if (fromShelf) { p.stockId = item.id; if (+item.sell > 0) p.sell = +item.sell; WS.stockOut(item, qty, { j: 'Clinic at ' + site, ji: 'clinic', by: me.name }); }
+        e.cparts = (e.cparts || []).concat([p]);
+        saveDay(f);
+        WS.toast(qty + ' x ' + name + ' kept for the ' + site + ' clinic invoice.', 'ok');
+        render();
+      });
+    var find = $('cpFind');
+    if (find) find.oninput = function () {
+      var words = String(find.value).toLowerCase().split(/\s+/).filter(Boolean);
+      var hits = words.length ? (WS.state.stock || []).filter(function (s) { var t = ((s.name || '') + ' ' + (s.partNo || '')).toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); }).slice(0, 10) : [];
+      $('cpList').innerHTML = hits.map(function (s) { return '<button type="button" class="apitem" data-cpfind="' + esc(s.id) + '"><b>' + esc(s.name) + '</b> <span class="muted sm">' + esc((s.partNo ? s.partNo + ' · ' : '') + s.qty + ' left') + '</span></button>'; }).join('') +
+        (words.length && !hits.length ? '<div class="muted sm" style="padding:6px 2px">Not on the shelf. Type it below and the office will price it.</div>' : '');
+      document.querySelectorAll('[data-cpfind]').forEach(function (b) { b.onclick = function () { $('cpSel').value = b.dataset.cpfind; $('cpName').value = ''; $('cpList').innerHTML = '<div class="note sm">Picked ' + esc((WS.stockItem(b.dataset.cpfind) || {}).name || '') + '</div>'; }; });
+    };
+  }
+  function clinicPartDel(id) {
+    var e = myDay(), f = myFitter(), p = e && (e.cparts || []).filter(function (x) { return x && x.id === id; })[0];
+    if (!p) return;
+    if (WS.clinicPartBilled && WS.clinicPartBilled(id)) { WS.toast('That part is on a clinic invoice now. Tell the office.', 'bad'); render(); return; }
+    if (!confirm('Take ' + (+p.qty || 1) + ' x ' + p.name + ' off?' + (p.stockId ? ' It goes back on the shelf.' : ''))) return;
+    var s = p.stockId && WS.stockItem(p.stockId);
+    if (s) WS.stockMove(s, +p.qty || 0, { k: 'back', j: 'Clinic at ' + p.site, ji: 'clinic', by: me.name });
+    e.cparts = e.cparts.filter(function (x) { return x !== p; });
+    saveDay(f);
+    WS.toast('Taken off.', 'ok');
+    render();
+  }
+  function dayStatus(k, note, tr) {
     if (tooSoon('day:' + k)) return;
     var at = clockStamp(), f = myFitter(), e = dayOn(at);
     var a = WS.dayActive(e);
+    if (a && a.k === k && (a.tr || '') !== (tr || '')) a = null, endStatus(e, at);   // travelling there, then at the site: a new line
     /* already on it: a double tap, or Start tapped again on a box an error left open (4 Dec: the same Other note 2 to 5 times,
        a second apart). The same kind with the same note never starts again; a different note does */
     if (a && a.k === k && (!note || String(a.note || '').trim().toLowerCase() === String(note).trim().toLowerCase())) { render(); return; }
     endStatus(e, at);
     var j = pauseJob(WS.DAY_KINDS[k].toLowerCase());
-    e.st.push({ k: k, start: at, end: '', note: note || '', job: a && a.k === 'assist' ? (a.job || '') : j ? j.id : '' });
+    var np = { k: k, start: at, end: '', note: note || '', job: a && a.k === 'assist' ? (a.job || '') : j ? j.id : '' };
+    if (k === 'clinic' && tr) np.tr = tr;   // clinic travel (16 Dec): billed at the travel rate on the clinic invoice
+    e.st.push(np);
     if (k === 'clinic') e.at = note || '';   // where they are for the day: lunch and waiting there go back to the clinic after
     saveDay(f);
-    WS.toast((k === 'clinic' ? 'At ' + note : WS.DAY_KINDS[k]) + (j ? '. ' + ((WS.vehicle(j.vehicleId) || {}).reg || 'The job') + ' is paused.' : '.'), 'ok');
+    WS.toast((k === 'clinic' ? (tr === 'to' ? 'Travelling to ' + note + '. Tap Arrived when you get there' : tr === 'from' ? 'Travelling back from ' + note + '. Tap Back at the workshop when you get in' : 'At ' + note) : WS.DAY_KINDS[k]) + (j ? '. ' + ((WS.vehicle(j.vehicleId) || {}).reg || 'The job') + ' is paused.' : '.'), 'ok');
     render();
   }
   /* ---------------- Assisting another tech (2 Dec) ----------------
@@ -522,7 +576,8 @@
     if (a && a.k === 'assist') stopAssistClock(a, at);
     if (a) {
       e.resume = a.job || ''; resumeAt = Date.now();
-      if (a.k === 'clinic') { e.at = ''; WS.toast('Back at the workshop.', 'ok'); }
+      if (a.k === 'clinic' && a.tr === 'to') { e.st.push({ k: 'clinic', start: at, end: '', note: a.note || '', job: '' }); e.at = a.note || ''; e.resume = ''; WS.toast('Arrived at ' + (a.note || 'the clinic') + '. Clinic time running.', 'ok'); }
+      else if (a.k === 'clinic') { e.at = ''; WS.toast('Back at the workshop.', 'ok'); }
       else if (e.at) { e.st.push({ k: 'clinic', start: at, end: '', note: e.at, job: '' }); WS.toast('Back to work at ' + e.at + '.', 'ok'); }
       else WS.toast('Back to work.', 'ok');
       saveDay(f);
@@ -582,12 +637,14 @@
       '<div class="muted sm">On site since ' + esc(String(e.on).slice(11, 16)) + '</div>' +
       '<div class="b daynow ' + esc(st.cls || '') + '">' + esc(st.label) + '</div></div>' +
       '<button type="button" class="btn alt sm right" id="fDayOff">Clock off</button></div>' +
-      (a ? '<button type="button" class="btn block lg" id="fDayBack" style="margin-top:10px">' + (a.k === 'clinic' ? 'Back at the workshop' : a.k === 'assist' ? 'Done assisting, back to work' : 'Back to work') + '</button>' : '') +
+      (a ? '<button type="button" class="btn block lg" id="fDayBack" style="margin-top:10px">' + (a.k === 'clinic' ? (a.tr === 'to' ? 'Arrived at ' + esc(a.note || 'the clinic') : 'Back at the workshop') : a.k === 'assist' ? 'Done assisting, back to work' : 'Back to work') + '</button>' : '') +
       (function () {   // after lunch or waiting: carry on with the job that was paused, in one tap
-        var rj = (!a || a.k === 'clinic') && e.resume && WS.job(e.resume);
+        var rj = (!a || (a.k === 'clinic' && !a.tr)) && e.resume && WS.job(e.resume);
         if (!rj || st.k === 'job' || st.k === 'assist' || /^(done|qc|hold|cancelled)$/.test(rj.status)) return '';
         return '<button type="button" class="btn block lg" id="fDayResume" data-resume="' + esc(rj.id) + '" style="margin-top:10px">Carry on with ' + esc((WS.vehicle(rj.vehicleId) || {}).reg || rj.no) + '</button>';
       })() +
+      (a && a.k === 'clinic' && !a.tr ? '<div class="inline" style="gap:10px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn alt lg" id="fDayTravBack" style="flex:1 1 220px">Leaving: travelling back</button>' +
+        '<button type="button" class="btn alt lg" id="fDayCParts" style="flex:1 1 220px">Parts used here</button></div>' : '') + clinicPartsHtml(e, a) +
       '<div class="daybtns">' + btn('lunch', 'Lunch') + btn('parts', 'Waiting on parts') + btn('maint', 'Workshop maintenance') + btn('other', 'Other') + btn('assist', 'Assisting another tech') + btn('clinic', 'Clinic') + '</div></div>';
   }
   /* 8 Dec (clocking): the office's "Tell their iPad" note (clockwatch.js), seen with one tap */
@@ -638,6 +695,9 @@
     if ($('fDayOn')) $('fDayOn').onclick = function () { dayOn(clockStamp()); saveDay(myFitter()); WS.toast('Clocked on. Morning ' + me.name.split(' ')[0] + '.', 'ok'); render(); };
     if ($('fDayOff')) $('fDayOff').onclick = dayOff;
     if ($('fDayBack')) $('fDayBack').onclick = backToWork;
+    if ($('fDayTravBack')) $('fDayTravBack').onclick = function () { var a = WS.dayActive(myDay()); if (a && a.k === 'clinic') dayStatus('clinic', a.note, 'from'); };
+    if ($('fDayCParts')) $('fDayCParts').onclick = function () { var a = WS.dayActive(myDay()); if (a && a.k === 'clinic') clinicPartSheet(a.note); };
+    document.querySelectorAll('[data-cpdel]').forEach(function (b) { b.onclick = function () { clinicPartDel(b.dataset.cpdel); }; });
     if ($('fDayResume')) $('fDayResume').onclick = function (ev) {
       ev.stopPropagation();
       if (Date.now() - resumeAt < 600) return;   // it appears in the spot Back to work was: a double tap on Back to work is not a Carry on
@@ -648,13 +708,19 @@
         var k = b.dataset.dayk;
         if (k === 'clinic') {
           var sites = WS.clinicSites(), cur = WS.dayActive(myDay());
-          sheet('Clinic', '<label class="f"><span class="lb">Which site are you at</span><select class="in" id="dayClinic"><option value="">Pick the site</option>' +
+          sheet('Clinic', '<div class="lb" style="font-size:17px;font-weight:800;margin-bottom:6px">What are you doing</div><input type="hidden" id="dayClinicTr" value="">' +
+            '<div class="inline" style="gap:10px;flex-wrap:wrap;margin-bottom:12px"><button type="button" class="btn alt lg" data-cltr="to" style="flex:1 1 200px">Leaving the workshop, travelling there</button>' +
+            '<button type="button" class="btn alt lg" data-cltr="site" style="flex:1 1 200px">At the site, working</button></div>' +
+            '<label class="f"><span class="lb">Which site</span><select class="in" id="dayClinic"><option value="">Pick the site</option>' +
             sites.map(function (s) { return '<option' + (cur && cur.k === 'clinic' && cur.note === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></label>' +
             '<label class="f"><span class="lb">Somewhere else</span><input class="in" id="dayClinicOther" maxlength="60" placeholder="Type the site if it is not on the list"></label>', 'Start', function () {
             var o = $('dayClinicOther').value.trim(), s = o || $('dayClinic').value;
-            if (!s) { WS.toast('Pick the site you are at.', 'bad'); return false; }
-            dayStatus('clinic', s);
+            var tw = $('dayClinicTr').value;
+            if (!tw) { WS.toast('Tap Travelling there or At the site first.', 'bad'); return false; }
+            if (!s) { WS.toast('Pick the site.', 'bad'); return false; }
+            dayStatus('clinic', s, tw === 'to' ? 'to' : '');
           });
+          document.querySelectorAll('[data-cltr]').forEach(function (x) { x.onclick = function () { $('dayClinicTr').value = x.dataset.cltr; document.querySelectorAll('[data-cltr]').forEach(function (y) { y.classList.toggle('alt', y !== x); }); }; });
           return;
         }
         if (k === 'assist') { assistSheet(); return; }
@@ -2529,7 +2595,8 @@
       '</div>' +
 
       '<div class="card"><h2>Sign off</h2>' +
-      (locked ? (i.notRoadworthy ? '<div class="flagbox" style="margin:8px 0 12px"><b>NOT roadworthy.</b> Defects outstanding: ' + esc(i.notRoadworthy.defects.join(', ')) + '. The vehicle was off the road.</div>' : '')
+      (locked ? (i.notRoadworthy ? '<div class="flagbox" style="margin:8px 0 12px"><b>NOT roadworthy.</b> Defects outstanding: ' + esc(i.notRoadworthy.defects.join(', ')) + '. The vehicle was off the road.</div>' : '') +
+          (i.notRectified ? '<div class="flagbox" style="margin:8px 0 12px"><b>NOT rectified:</b> ' + esc(i.notRectified.defects.join('; ')) + '.</div>' : '')
         : '<div id="sPre" style="margin-top:8px">' + preSignHtml(j) + '</div>') +
       (oneTap
         ? '<div class="hint" style="margin:6px 0 14px">' + (notRw ? 'Inspected by and signed off as NOT roadworthy by. One tap signs both. Locked afterwards.' : 'Inspected by and roadworthiness declared by. One tap signs both. Locked afterwards.') + '</div>' +
@@ -2677,12 +2744,33 @@
         save('Defect note updated');
       };
     });
+    document.querySelectorAll('[data-rnot]').forEach(function (b) {
+      b.onclick = function () {
+        var x = defAt(i, b.dataset.rnot);
+        if (!x.d || !String(x.d.note || '').trim()) { WS.toast('Say what is wrong first.', 'bad'); return; }
+        rnOpen = rnOpen === b.dataset.rnot ? '' : b.dataset.rnot; render();
+        setTimeout(function () { var bx = $('rnBox'); if (bx && bx.scrollIntoView) bx.scrollIntoView({ block: 'center' }); }, 50);
+      };
+    });
+    document.querySelectorAll('[data-rnwhy]').forEach(function (b) {
+      b.onclick = function () {
+        var x = defAt(i, rnOpen), nm = x.it.name + (x.k ? ' (defect ' + (x.k + 1) + ')' : ''), note = String(($('rnNote') || {}).value || '').trim().slice(0, 150), why = b.dataset.rnwhy;
+        if (why === 'Something else' && !note) { WS.toast('Say why in the box under the buttons.', 'bad'); return; }
+        x.d.notRect = { why: why, note: note, by: me.name, at: WS.nowStamp() };
+        rnOpen = '';
+        save('Defect NOT rectified: ' + nm + ' (' + why + (note ? ', ' + note : '') + ')'); render();
+        WS.toast(nm + ': not rectified (' + why + '). The sheet can be signed off.', 'ok');
+      };
+    });
+    document.querySelectorAll('[data-rnotx]').forEach(function (b) {
+      b.onclick = function () { var x = defAt(i, b.dataset.rnotx); delete x.d.notRect; save('Not rectified taken off: ' + x.it.name); render(); };
+    });
     document.querySelectorAll('[data-rfix]').forEach(function (b) {
       b.onclick = function () {
         var x = defAt(i, b.dataset.rfix), it = x.it, d = x.d, nm = it.name + (x.k ? ' (defect ' + (x.k + 1) + ')' : '');
         if (!d || !String(d.note || '').trim()) { WS.toast('Say what was wrong first.', 'bad'); return; }
         if (!confirm('Confirm ' + nm + ' is fixed, by you, today?')) return;
-        d.rectBy = me.name; d.rectAt = WS.day(0);
+        d.rectBy = me.name; d.rectAt = WS.day(0); delete d.notRect;
         syncSheetJob(j);
         save('Defect rectified: ' + nm); render();
       };
@@ -2984,6 +3072,12 @@
   /* defects found and not fixed */
   /* one defect on a sheet item: the item itself is the first, it.more holds the others, each with its own note, photo and
      rectified by, so whoever fixes one can put their own time and name to it */
+  /* Not rectified (16 Dec, a technician's iPad: a defect on the sheet they have not fixed, 2nd axle air bag leaking; sign off would
+     not go through without who rectified it). Not rectified, with why: the customer declined, waiting on parts, an advisory to
+     the customer, or something else said. Kept on the defect (d.notRect = { why, note, by, at }). The sheet then signs off: the
+     report and the customer's portal say NOT rectified with why, and roadworthiness is not declared for it; the office gets a
+     follow up. Rectifying it later (who and when) takes the not rectified off. */
+  var RN_WHY = ['Customer declined', 'Waiting on parts', 'Advisory to the customer', 'Something else'], rnOpen = '';
   function defBlock(si, ii, d, k, locked) {
     var key = si + '|' + ii + (k ? '|' + k : '');
     return '<div class="dnote"' + (k ? ' data-dk="' + key + '" style="border-top:1px dashed var(--line);margin-top:10px;padding-top:10px"' : '') + '>' +
@@ -2998,7 +3092,13 @@
       '<label class="f" style="margin:0"><span class="lb">Date rectified</span><input class="in" type="date" data-ra="' + key + '" value="' + esc(d.rectAt) + '"' + (locked ? ' disabled' : '') + '></label>' +
       '</div>' +
       (d.rectBy && d.rectAt ? '<div class="muted sm" style="margin-top:6px">Rectified by ' + esc(d.rectBy) + ' on ' + esc(WS.dateShort(d.rectAt)) + '</div>'
-        : '<div class="inline" style="margin-top:8px;gap:8px;flex-wrap:wrap"><span class="pill bad">Not rectified yet</span>' + (locked ? '' : '<button type="button" class="btn alt sm" data-rfix="' + key + '">Rectified now, by me</button>') + '</div>') +
+        : d.notRect ? '<div class="flagbox" style="margin-top:8px;font-weight:700">NOT rectified: ' + esc(d.notRect.why + (d.notRect.note ? ', ' + d.notRect.note : '')) + '<div class="muted sm" style="font-weight:400">' + esc(d.notRect.by + ', ' + WS.dateShort(String(d.notRect.at).slice(0, 10))) + '. On the report and the customer\'s portal; the office follows it up.</div>' +
+            (locked ? '' : '<button type="button" class="btn alt sm" data-rnotx="' + key + '" style="margin-top:6px">Undo, it is being rectified</button>') + '</div>'
+        : '<div class="inline" style="margin-top:8px;gap:8px;flex-wrap:wrap"><span class="pill bad">Not rectified yet</span>' + (locked ? '' : '<button type="button" class="btn alt sm" data-rfix="' + key + '">Rectified now, by me</button>' +
+            '<button type="button" class="btn alt sm" data-rnot="' + key + '" style="font-weight:800">Not rectified</button>') + '</div>' +
+          (locked || rnOpen !== key ? '' : '<div class="note" id="rnBox" style="margin-top:8px"><b>Why is it not being rectified?</b><div class="inline" style="gap:8px;flex-wrap:wrap;margin:8px 0">' +
+            RN_WHY.map(function (w) { return '<button type="button" class="btn alt sm" data-rnwhy="' + esc(w) + '" style="min-height:44px">' + esc(w) + '</button>'; }).join('') + '</div>' +
+            '<input class="in" id="rnNote" maxlength="150" placeholder="Anything to add (optional), like: customer will book it in next week"></div>')) +
       '</div>';
   }
   /* the defect a key points at: si|ii is the item (the first defect), si|ii|k the k+1th */
@@ -3008,7 +3108,8 @@
   }
   function eachDefect(it, fn) { if (it.state !== 'D') return; fn(it, 0); (it.more || []).forEach(function (d, k) { fn(d, k + 1); }); }
   WS.sheetDefects = function (it) { var o = []; eachDefect(it, function (d, k) { o.push({ d: d, k: k }); }); return o; };
-  function openDefects(i) { var o = []; i.sections.forEach(function (s) { s.items.forEach(function (it) { eachDefect(it, function (d, k) { if (!(d.rectBy && d.rectAt)) o.push(it.name + (k ? ' (defect ' + (k + 1) + ')' : '')); }); }); }); return o; }
+  function notRectList(i) { var o = []; i.sections.forEach(function (s) { s.items.forEach(function (it) { eachDefect(it, function (d, k) { if (!(d.rectBy && d.rectAt) && d.notRect) o.push(it.name + (k ? ' (defect ' + (k + 1) + ')' : '') + ': ' + d.notRect.why + (d.notRect.note ? ', ' + d.notRect.note : '')); }); }); }); return o; }
+  function openDefects(i) { var o = []; i.sections.forEach(function (s) { s.items.forEach(function (it) { eachDefect(it, function (d, k) { if (!(d.rectBy && d.rectAt) && !d.notRect) o.push(it.name + (k ? ' (defect ' + (k + 1) + ')' : '')); }); }); }); return o; }
   /* tyre and pad readings below the limit, named (Axle 1 NS 0.4mm) */
   function redReadings(i) {
     var out = [];
@@ -3057,6 +3158,15 @@
     if (nwA.length) return { ask: nwA };   // a booked defect is never ticked without what was done
     var openD = (j.tasks || []).filter(function (t) { return t.bd && !t.sd && !t.done; });
     if (openD.length && !confirm(openD.length + ' booked defect' + (openD.length > 1 ? 's are' : ' is') + ' not ticked:\n' + openD.map(function (t) { return '- ' + t.text; }).join('\n') + '\n\nAll fixed? They get ticked when it locks.')) return 'Not signed off: tick the defects you have fixed first.';
+    var nrl = notRectList(i);
+    if (nrl.length) {
+      if (!asked && !again && !confirm('Signing off with ' + nrl.length + ' defect' + (nrl.length > 1 ? 's' : '') + ' NOT rectified:\n' + nrl.map(function (x) { return '- ' + x; }).join('\n') + '\n\nThe report and the customer\'s portal say so, and the office follows it up. Carry on?')) return 'Not signed off.';
+      i.notRectified = { defects: nrl, by: me.name, at: WS.nowStamp() };
+      WS.audit(j, me.name, 'Signed off with defects NOT rectified: ' + nrl.join('; '));
+      var vr = WS.vehicle(j.vehicleId) || {};
+      WS.state.followUps = WS.state.followUps || [];
+      WS.state.followUps.push({ id: WS.uid('fu'), text: (vr.reg || j.no) + ': not rectified on ' + j.no + ': ' + nrl.join('; ') + '. Tell the customer, or book it in.', due: WS.day(0), at: WS.nowStamp(), by: me.name, jobId: j.id, vehicleId: j.vehicleId });
+    } else delete i.notRectified;
     // a defect left open on a vehicle reported off the road: signed and locked as NOT roadworthy, never declared roadworthy
     if (open.length) {
       if (!asked && !confirm('NOT roadworthy: ' + open.join(', ') + ' not rectified and the vehicle is off the road.\nThe sheet locks as NOT roadworthy. Carry on?')) return 'Not signed off.';

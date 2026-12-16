@@ -34,6 +34,12 @@
   var NO_SITE = 'Clinic, no site given';
   var FROM = '';   // go live: clinic time before this is left as it was (Settings can hold clinicFrom)
   WS.clinicMonday = monday;
+  /* travel to and from a clinic (16 Dec): the iPad keeps travel apart (a clinic line with tr to or from) and the invoice
+     bills it on its own lines at the travel rate (Settings, Clinic sites; 40.00 an hour unless set), not the labour rate.
+     Parts used at a clinic: kept on the iPad (fitter.js, e.cparts) and listed on the week's invoice. */
+  WS.clinicTravelRate = function () { var v = +((WS.state.settings || {}).travelRate); return v > 0 ? v : 40; };
+  function trWord(tr) { return tr === 'to' ? 'Travel to the clinic' : tr === 'from' ? 'Travel back from the clinic' : ''; }
+  WS.clinicTrWord = trWord;
   WS.clinicFrom = function () { var v = String((WS.state.settings || {}).clinicFrom || ''); return /^\d{4}-\d\d-\d\d$/.test(v) ? v : FROM; };
 
   /* a name typed on the iPad ("GS Yard clinic") the office has said is one of the listed sites (settings.clinicAlias, 8 Dec) */
@@ -57,7 +63,7 @@
     clinicJobs().forEach(function (j) {
       (j.clinic.hours || []).forEach(function (h) {
         if (!h || !h.fitterId || !h.date) return;
-        var k = h.fitterId + '|' + h.date + '|' + key(WS.clinicSiteOf(j.clinic.site)), x = out[k] || (out[k] = { hours: 0, jobs: [] });
+        var k = h.fitterId + '|' + h.date + '|' + key(WS.clinicSiteOf(j.clinic.site)) + (h.tr ? '|' + h.tr : ''), x = out[k] || (out[k] = { hours: 0, jobs: [] });
         x.hours = r2(x.hours + (+h.hours || 0)); if (x.jobs.indexOf(j) < 0) x.jobs.push(j);
       });
     });
@@ -84,18 +90,39 @@
           var busy = 0;
           (clocks[f.id] || []).forEach(function (c) { var x = Math.max(a, c[0]), y = Math.min(b, c[1]); if (y > x) busy += y - x; });
           var h = Math.max(0, b - a - busy) / 3600000; if (!(h > 0)) return;
-          var k = f.id + '|' + e.date + '|' + key(site);
-          var r = rows[k] || (rows[k] = { key: k, fid: f.id, name: f.name, date: e.date, site: site, raw: 0, spans: [], starts: [] });
+          var tr = p.tr === 'to' || p.tr === 'from' ? p.tr : '', k = f.id + '|' + e.date + '|' + key(site) + (tr ? '|' + tr : '');
+          var r = rows[k] || (rows[k] = { key: k, fid: f.id, name: f.name, date: e.date, site: site, raw: 0, spans: [], starts: [], tr: tr });
           r.raw += h; r.starts.push(p.start);
           r.spans.push(hm(p.start) + ' to ' + hm(p.end) + (busy > 0 ? ', less ' + WS.hrs(busy / 3600000) + ' on a job' : ''));
         });
       });
     });
     var list = Object.keys(rows).map(function (k) { var r = rows[k]; r.hours = r2(r.raw); return r; }).filter(function (r) { return r.hours > 0; });
-    list.sort(function (a, b) { return a.date.localeCompare(b.date) || String(a.name).localeCompare(String(b.name)); });
-    return { rows: list, held: held };
+    var TO = { to: 0, '': 1, from: 2 };
+    list.sort(function (a, b) { return a.date.localeCompare(b.date) || String(a.name).localeCompare(String(b.name)) || TO[a.tr || ''] - TO[b.tr || '']; });
+    return { rows: list, held: held, parts: partsIn(from, to) };
   };
 
+  /* parts used at clinics in the dates, from the iPads (e.cparts), less those already on a clinic invoice */
+  function billedParts() { var out = {}; clinicJobs().forEach(function (j) { (j.clinic.partIds || []).forEach(function (id) { out[id] = j; }); }); return out; }
+  WS.clinicPartBilled = function (id) { return billedParts()[id] || null; };
+  function partsIn(from, to) {
+    var on = billedParts(), out = [];
+    fitters().forEach(function (f) {
+      (f.dayLog || []).forEach(function (e) {
+        if (!e || !e.date || e.date < from || e.date > to) return;
+        (e.cparts || []).forEach(function (p) { if (p && p.id && p.name && !on[p.id]) out.push(Object.assign({}, p, { fid: f.id, fname: f.name, date: e.date, site: WS.clinicSiteOf(p.site) })); });
+      });
+    });
+    return out;
+  }
+  WS.clinicParts = partsIn;
+  /* a part's price each on a clinic invoice: its own sell price, else cost plus the customer's markup; '' when neither is known */
+  function partEach(p, opId) {
+    if (+p.sell > 0) return r2(p.sell);
+    if (p.cost === '' || p.cost == null || !(+p.cost > 0)) return '';
+    var rc = WS.rateFor(opId); return WS.lineAmt((+p.cost || 0) * (1 + (+rc.markup || 0) / 100), 1);
+  }
   /* a week Billed already: by site and week, whichever customer it was kept on */
   function skipped(week, site) { return (WS.state.operators || []).some(function (o) { return (o.clinicSkip || []).some(function (s) { return s && s.week === week && key(s.site) === key(site); }); }); }
   WS.clinicSkipped = skipped;
@@ -107,7 +134,7 @@
     var log = WS.clinicLog(from, T);
     function g(week, site) {
       var id = week + '|' + key(site);
-      return by[id] || (by[id] = { id: id, week: week, to: WS.isoAdd(week, 6), site: site, op: WS.clinicCustomer(site), lines: [], held: [] });
+      return by[id] || (by[id] = { id: id, week: week, to: WS.isoAdd(week, 6), site: site, op: WS.clinicCustomer(site), lines: [], held: [], parts: [] });
     }
     log.rows.forEach(function (r) {
       var x = rz[r.key], left = x ? r2(r.hours - x.hours) : r.hours;
@@ -117,6 +144,7 @@
       g(monday(r.date), r.site).lines.push(l);
     });
     log.held.forEach(function (h) { g(monday(h.date), h.site).held.push(h); });
+    (log.parts || []).forEach(function (p) { g(monday(p.date), p.site).parts.push(p); });
     return Object.keys(by).map(function (k) { return by[k]; }).filter(function (d) { return !skipped(d.week, d.site); }).map(function (d) {
       d.hours = r2(d.lines.reduce(function (s, l) { return s + l.hours; }, 0));
       d.rate = d.op ? +WS.rateFor(d.op.id).rate || 0 : 0;
@@ -146,8 +174,8 @@
       var c = cell(r.fid, r.date); c.worked += r.raw;
       var left = x ? r2(r.hours - x.hours) : r.hours;
       if (!(left >= 0.01) || !o || skipped(monday(r.date), r.site)) return;
-      var rc = WS.rateFor(o.id), m = left * (+rc.rate || 0) * (1 - (+rc.discount || 0) / 100);
-      c.soldH += left; c.money += m; c.notInv += m;
+      var rc = WS.rateFor(o.id), rt = r.tr ? WS.clinicTravelRate() : (+rc.rate || 0), m = left * rt * (1 - (+rc.discount || 0) / 100);
+      c.soldH += r.tr && +rc.rate > 0 ? left * rt / rc.rate : left; c.money += m; c.notInv += m;
     });
     /* raised: from the job's own lines, for the days in the dates */
     clinicJobs().forEach(function (j) {
@@ -179,7 +207,8 @@
     if (!e) return null;
     /* a typed name linked to a site counts as that site (review 8 Dec); the name as typed is checked too, so a link changed or
        removed after invoicing never lets that time be made a job again */
-    var k = fid + '|' + e.date + '|' + key(WS.clinicSiteOf(p.note)), kr = fid + '|' + e.date + '|' + key(String(p.note || '').trim() || NO_SITE);
+    var tq = p.tr === 'to' || p.tr === 'from' ? '|' + p.tr : '';
+    var k = fid + '|' + e.date + '|' + key(WS.clinicSiteOf(p.note)) + tq, kr = fid + '|' + e.date + '|' + key(String(p.note || '').trim() || NO_SITE) + tq;
     return WS.clinicJobOf(k + '|' + p.start) || WS.clinicJobOf(k) || WS.clinicJobOf(kr + '|' + p.start) || WS.clinicJobOf(kr);   // the entry; a whole day on an older clinic invoice
   }
   var cmj0 = WS.canMakeJob, jfe0 = WS.jobFromEntry;
@@ -286,7 +315,7 @@
 
   /* ---------------- review and raise ---------------- */
   function lineRow(l, i, rate) {
-    return '<tr data-cil="' + i + '"' + (l.fid ? ' data-cif="' + esc(l.fid) + '" data-cid="' + esc(l.date) + '"' : '') + '>' +
+    return '<tr data-cil="' + i + '"' + (l.fid ? ' data-cif="' + esc(l.fid) + '" data-cid="' + esc(l.date) + '"' : '') + (l.tr ? ' data-citr="' + esc(l.tr) + '"' : '') + '>' +
       '<td><input type="checkbox" class="ciOn"' + (l.off ? '' : ' checked') + ' aria-label="Bill this line"></td>' +
       '<td>' + (l.date ? esc(dshort(l.date)) + '<div class="muted sm">' + esc(l.name) + '</div>' : '<span class="muted">Added</span>') + '</td>' +
       '<td><input class="in ciDesc" maxlength="200" value="' + esc(l.desc) + '" aria-label="Line">' + (l.spans ? '<div class="muted sm">' + esc(l.spans.join('; ')) + '</div>' : '') + '</td>' +
@@ -298,44 +327,99 @@
     var out = [];
     m.querySelectorAll('[data-cil]').forEach(function (tr) {
       out.push({ on: tr.querySelector('.ciOn').checked, desc: tr.querySelector('.ciDesc').value.trim(), hours: parseFloat(tr.querySelector('.ciH').value), rate: parseFloat(tr.querySelector('.ciR').value),
-        fitterId: tr.dataset.cif || '', date: tr.dataset.cid || '', tr: tr });
+        fitterId: tr.dataset.cif || '', date: tr.dataset.cid || '', travel: tr.dataset.citr || '', tr: tr });
     });
     return out;
   }
-  function sums(lines, sund, pct) {
-    var S = WS.state.settings || {}, labour = 0, ls = [];
+  function partRow(p, i) {
+    return '<tr data-cip="' + i + '"' + (p.id ? ' data-cipid="' + esc(p.id) + '"' : '') + (p.stockId ? ' data-cips="' + esc(p.stockId) + '"' : '') + ' data-cipc="' + esc(p.cost === '' || p.cost == null ? '' : p.cost) + '" data-cipn="' + esc(p.partNo || '') + '">' +
+      '<td><input type="checkbox" class="cipOn"' + (p.off ? '' : ' checked') + ' aria-label="Bill this part"></td>' +
+      '<td>' + (p.date ? esc(dshort(p.date)) + '<div class="muted sm">' + esc(p.fname || '') + '</div>' : '<span class="muted">Added</span>') + '</td>' +
+      '<td><input class="in cipName" maxlength="160" value="' + esc(p.name || '') + '" aria-label="Part" list="ciStockList"></td>' +
+      '<td class="num"><input class="in cipQ" type="number" min="0" step="any" inputmode="decimal" value="' + (p.qty === '' ? '' : (+p.qty || 1)) + '" style="width:70px" aria-label="How many"></td>' +
+      '<td class="num"><input class="in cipE" type="number" min="0" step="0.01" inputmode="decimal" value="' + (p.each === '' || p.each == null ? '' : r2(p.each)) + '" style="width:90px" aria-label="Price each"></td>' +
+      '<td class="num cipAmt"></td></tr>';
+  }
+  function partsTable(rows) {
+    return '<h3 style="margin:16px 0 4px;font-size:18px">Parts used at this clinic</h3>' +
+      '<div class="hint" style="margin-bottom:6px">From the iPads at this site this week, and any you add. A part with no price needs one before it is ticked.</div>' +
+      '<div class="tablewrap"><table class="tbl fitsm" id="ciParts"><thead><tr><th></th><th>Day</th><th>Part</th><th class="num">How many</th><th class="num">Each</th><th class="num">Amount</th></tr></thead><tbody>' +
+      rows.map(function (p, i) { return partRow(p, i); }).join('') + '</tbody></table></div>' +
+      '<datalist id="ciStockList">' + (WS.state.stock || []).slice(0, 400).map(function (s) { return '<option value="' + esc(s.name) + '">'; }).join('') + '</datalist>' +
+      '<button class="btn alt sm" id="ciAddPart" style="margin:8px 0">Add a part</button>';
+  }
+  function readParts(m) {
+    var out = [];
+    m.querySelectorAll('[data-cip]').forEach(function (tr) {
+      out.push({ on: tr.querySelector('.cipOn').checked, name: tr.querySelector('.cipName').value.trim(), qty: parseFloat(tr.querySelector('.cipQ').value), each: parseFloat(tr.querySelector('.cipE').value),
+        id: tr.dataset.cipid || '', stockId: tr.dataset.cips || '', cost: tr.dataset.cipc === '' ? '' : +tr.dataset.cipc, partNo: tr.dataset.cipn || '', tr: tr });
+    });
+    return out;
+  }
+  function wireParts(m, opId, redraw) {
+    $('ciAddPart').onclick = function () {
+      var tb = m.querySelector('#ciParts tbody');
+      tb.insertAdjacentHTML('beforeend', partRow({ name: '', qty: 1, each: '' }, tb.children.length));
+      var nm = tb.lastElementChild.querySelector('.cipName'); if (nm) nm.focus();
+      redraw();
+    };
+    /* a name picked from the shelf: its part number, cost and price come with it */
+    m.addEventListener('change', function (ev) {
+      var t = ev.target; if (!t.classList || !t.classList.contains('cipName')) return;
+      var tr = t.closest('[data-cip]'), s = (WS.state.stock || []).filter(function (x) { return x.name === t.value.trim(); })[0];
+      if (!tr || tr.dataset.cipid) return;
+      if (!s) { tr.dataset.cips = ''; tr.dataset.cipc = ''; tr.dataset.cipn = ''; return; }
+      tr.dataset.cips = s.id; tr.dataset.cipc = +s.cost || 0; tr.dataset.cipn = s.partNo || '';
+      var e = tr.querySelector('.cipE'); if (!(parseFloat(e.value) > 0)) { var ea = partEach(s, opId); if (ea !== '') e.value = ea; }
+      redraw();
+    }, true);
+  }
+  function badPart(ps) { return ps.filter(function (p) { return p.on && (!p.name || !(p.qty > 0) || !(p.each >= 0) || isNaN(p.each)); })[0]; }
+  function partLines(ps) {
+    return ps.filter(function (p) { return p.on && p.name && p.qty > 0 && p.each >= 0; }).map(function (p) {
+      var x = { name: p.name, partNo: p.partNo || '', qty: p.qty, cost: p.cost === '' ? '' : +p.cost || 0, sell: r2(p.each) };
+      if (p.id) x.pid = p.id; if (p.stockId) x.stockId = p.stockId; return x;
+    });
+  }
+  function sums(lines, sund, pct, parts) {
+    var S = WS.state.settings || {}, labour = 0, ls = [], pn = 0;
+    (parts || []).forEach(function (p) { if (p.on && p.qty > 0 && p.each >= 0) { var a = WS.lineAmt(p.qty, r2(p.each)); pn += a; ls.push({ amount: a }); } });
+    pn = r2(pn);
     /* each line to the penny and the VAT line by line, as the invoice and Xero work it (WS.invLines, 10 Dec) */
     lines.forEach(function (l) { if (l.on && l.hours > 0 && l.rate > 0) { var a = WS.lineAmt(r2(l.hours), r2(l.rate)); labour += a; ls.push({ amount: a }); } });
     labour = r2(labour);
     if (sund) ls.push({ amount: r2(sund) });
-    var gross = r2(labour + sund), discount = WS.lineAmt(gross, (+pct || 0) / 100), net = r2(gross - discount);
+    var gross = r2(labour + sund + pn), discount = WS.lineAmt(gross, (+pct || 0) / 100), net = r2(gross - discount);
     if (discount) ls.push({ amount: -discount });
     var t = WS.invTotals(ls, +S.vat || 0);
-    return { labour: labour, sund: sund, discount: discount, net: net, vat: t.vat, total: r2(net + t.vat) };
+    return { labour: labour, parts: pn, sund: sund, discount: discount, net: net, vat: t.vat, total: r2(net + t.vat) };
   }
   O.clinicReview = function (id) {
     var d = WS.clinicDrafts().filter(function (x) { return x.id === id; })[0];
-    if (!d || !d.lines.length) { WS.toast('That week has nothing left to bill. It may have just been raised on another device.', 'bad'); O.render(); return; }
+    if (!d || (!d.lines.length && !d.parts.length)) { WS.toast('That week has nothing left to bill. It may have just been raised on another device.', 'bad'); O.render(); return; }
     if (!d.op) { WS.toast('Pick who ' + d.site + ' is billed to first.', 'bad'); return; }
     var rc = WS.rateFor(d.op.id), sund = WS.sundries ? WS.sundries() : 0, i = 0;
-    var lines = d.lines.map(function (l) { return { fid: l.fid, name: l.name, date: l.date, hours: l.hours, spans: l.already ? l.spans.concat([WS.hrs(l.already) + ' already on ' + l.alreadyOn]) : l.spans, desc: 'Clinic at ' + d.site + ', ' + l.name + ', ' + dshort(l.date) }; });
+    var lines = d.lines.map(function (l) { var x = { fid: l.fid, name: l.name, date: l.date, hours: l.hours, spans: l.already ? l.spans.concat([WS.hrs(l.already) + ' already on ' + l.alreadyOn]) : l.spans, desc: (l.tr ? trWord(l.tr) + ' at ' : 'Clinic at ') + d.site + ', ' + l.name + ', ' + dshort(l.date) }; if (l.tr) { x.tr = l.tr; x.rate = WS.clinicTravelRate(); } return x; });
+    var prows = d.parts.map(function (p) { return Object.assign({}, p, { each: partEach(p, d.op.id) }); });
     var body = '<div class="note" style="margin-bottom:10px">Billed to <b>' + esc(d.op.name) + '</b> at their labour rate, ' + WS.money(rc.rate) + ' an hour' +
-      (rc.discount ? ', less their ' + rc.discount + '% discount' : '') + '. ' + esc(weekText(d)) + '.</div>' +
+      (rc.discount ? ', less their ' + rc.discount + '% discount' : '') + '. Travel at ' + WS.money(WS.clinicTravelRate()) + ' an hour. ' + esc(weekText(d)) + '.</div>' +
       (d.current ? '<div class="flagbox" style="margin-bottom:10px">This week is not over. Raise it now and any clinic time later this week goes on a new one.</div>' : '') +
       (d.held.length ? '<div class="flagbox" id="ciHeld" style="margin-bottom:10px"><b>Not on this invoice yet:</b><br>' + d.held.map(function (h) { return esc(heldText(h)); }).join('<br>') + '</div>' : '') +
       '<div class="tablewrap"><table class="tbl fitsm" id="ciLines"><thead><tr><th></th><th>Day</th><th>Line on the invoice</th><th class="num">Hours</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>' +
       lines.map(function (l) { return lineRow(l, i++, rc.rate); }).join('') + '</tbody></table></div>' +
-      '<button class="btn alt sm" id="ciAdd" style="margin:8px 0">Add a line</button>' +
+      '<button class="btn alt sm" id="ciAdd" style="margin:8px 0">Add a line</button>' + partsTable(prows) +
       (sund > 0 ? '<label class="inline" style="gap:8px;margin:6px 0"><input type="checkbox" id="ciSund"> Sundries, ' + WS.money(sund) + ' (on every invoice, from Settings)</label>' : '') +
       '<label class="f" style="max-width:260px"><span class="lb">Their order number (if they gave one)</span><input class="in" id="ciOrd" maxlength="60"></label>' +
       '<div id="ciTot" class="note" style="margin-top:10px"></div>';
     var busy = false;
     var m = O.modal('Clinic invoice: ' + d.site, body, 'Raise invoice', function (mask) {
       if (busy) return false;
-      var ls = readLines(mask), on = ls.filter(function (l) { return l.on; });
-      if (!on.length) { WS.toast('Tick at least one line to bill.', 'bad'); return false; }
+      var ls = readLines(mask), on = ls.filter(function (l) { return l.on; }), ps = readParts(mask), pOn = ps.filter(function (p) { return p.on; });
+      if (!on.length && !pOn.length) { WS.toast('Tick at least one line to bill.', 'bad'); return false; }
       var bad = on.filter(function (l) { return !(l.hours > 0) || !(l.rate > 0); })[0];
       if (bad) { WS.toast('Every ticked line needs hours and a rate above 0. Untick a line to leave it off.', 'bad'); return false; }
+      var bp = badPart(ps);
+      if (bp) { WS.toast((bp.name || 'A part') + ': every ticked part needs a name, how many and a price each. Untick it to leave it off.', 'bad'); return false; }
       /* read the server first: the time may have gone on an invoice on another device since this opened */
       var okB = mask.querySelector('[data-ok]'); busy = true; if (okB) { okB.disabled = true; okB.textContent = 'Checking...'; }
       var live = !!(window.NB && NB.pull), done = false;
@@ -347,11 +431,11 @@
         busy = false; if (okB) { okB.disabled = false; okB.textContent = 'Raise invoice'; }
         if (!document.body.contains(mask)) return;
         if (!ok) { WS.toast('Could not reach the office, try again.', 'bad'); return; }
-        raise(mask, on);
+        raise(mask, on, ps);
       }
       return false;
     }, 'wide');
-    function raise(mask, on) {
+    function raise(mask, on, ps) {
       /* who the site is billed to may have changed on another device: never raise it to the old customer */
       var now = WS.clinicCustomer(d.site);
       if (!now || now.id !== d.op.id) {
@@ -364,6 +448,8 @@
         var f = fresh && fresh.lines.filter(function (x) { return x.key === l.key; })[0];
         return !f || f.hours < l.hours - 0.005;
       })[0];
+      var pGone = d.parts.filter(function (p) { return WS.clinicPartBilled(p.id); })[0];
+      if (pGone) { WS.toast(pGone.name + ' has just been put on ' + WS.clinicPartBilled(pGone.id).no + ' on another device. Close this and open it again.', 'bad'); return false; }
       if (gone || skipped(d.week, d.site)) {
         var x = gone && rz[gone.key], jn = x ? x.jobs.map(function (j) { return j.no; }).join(', ') : '';
         WS.toast(gone ? 'Some of this time has just been put on ' + (jn || 'another clinic invoice') + ' on another device. Close this and open it again.' : 'This week has just been marked Billed already on another device. Close this.', 'bad');
@@ -372,20 +458,24 @@
       var sOn = !!($('ciSund') && $('ciSund').checked) && sund > 0, me = who();
       var covers = [];   // every clinic entry on the draft not already on one: a line left off is not billed later either
       d.lines.forEach(function (l) { (l.starts || []).forEach(function (s) { if (!WS.clinicJobOf(l.key + '|' + s)) covers.push(l.key + '|' + s); }); });
-      var labour = on.map(function (l) { var x = { desc: l.desc || ('Clinic at ' + d.site), hours: r2(l.hours), rate: r2(l.rate) }; if (l.fitterId) { x.fitterId = l.fitterId; x.date = l.date; } return x; });
+      var labour = on.map(function (l) { var x = { desc: l.desc || ('Clinic at ' + d.site), hours: r2(l.hours), rate: r2(l.rate) }; if (l.fitterId) { x.fitterId = l.fitterId; x.date = l.date; } if (l.travel) x.travel = l.travel; return x; });
+      var bparts = partLines(ps), jno = 'JC' + WS.nextNo(WS.state.jobs, 1000), jid = WS.uid('j');
+      ps.forEach(function (p, ix) { if (p.on && !p.id && p.stockId && bparts.length) { var s = WS.stockItem(p.stockId); if (s) WS.stockOut(s, p.qty, { j: jno, ji: jid }); } });   // added here from the shelf: off stock now
       var techs = {}; on.forEach(function (l) { if (l.fitterId) techs[l.fitterId] = 1; });
       var tk = Object.keys(techs), last = d.lines.reduce(function (s, l) { return l.date > s ? l.date : s; }, d.week);
       var j = {
-        id: WS.uid('j'), no: 'JC' + WS.nextNo(WS.state.jobs, 1000),
+        id: jid, no: jno,
         vehicleId: '', operatorId: d.op.id, type: 'Clinic', date: last, bay: '', fitterId: tk.length === 1 ? tk[0] : '',
         estHours: r2(labour.reduce(function (s, l) { return s + l.hours; }, 0)), order: 99, priority: 'normal', source: 'Office', status: 'done',
         tasks: [], notes: 'Clinic at ' + d.site + ', ' + weekText(d) + '.', orderNo: ($('ciOrd').value || '').trim(),
         parts: [], clockOns: [], photos: [], inspection: null, defects: [], qc: { by: me, at: WS.nowStamp(), note: 'Clinic invoice reviewed' }, invoiceId: '', fitterNotes: '',
-        clinic: { site: d.site, week: d.week, to: d.to, covers: covers, hours: d.lines.map(function (l) { return { fitterId: l.fid, date: l.date, hours: l.hours }; }) },
-        billing: { labour: labour, services: [], parts: [], sundries: sOn ? sund : 0 },
+        clinic: { site: d.site, week: d.week, to: d.to, covers: covers, hours: d.lines.map(function (l) { var h = { fitterId: l.fid, date: l.date, hours: l.hours }; if (l.tr) h.tr = l.tr; return h; }),
+          partIds: d.parts.map(function (p) { return p.id; }), partsSeen: d.parts.map(function (p) { return { id: p.id, name: p.name, partNo: p.partNo || '', qty: p.qty, cost: p.cost, sell: p.sell, stockId: p.stockId || '', date: p.date, fid: p.fid }; }) },
+        billing: { labour: labour, services: [], parts: bparts, sundries: sOn ? sund : 0 },
         createdAt: WS.nowStamp(),
         audit: [{ at: WS.nowStamp(), who: me, what: 'Clinic invoice for ' + d.site + ', ' + weekText(d) + ': ' + labour.length + ' line' + (labour.length === 1 ? '' : 's') + ', ' + WS.hrs(r2(labour.reduce(function (s, l) { return s + l.hours; }, 0))) +
-          (on.length < d.lines.length ? ' (' + (d.lines.length - on.length) + ' left off)' : '') }]
+          (on.length < d.lines.length ? ' (' + (d.lines.length - on.length) + ' left off)' : '') + (bparts.length ? ', ' + bparts.length + ' part' + (bparts.length === 1 ? '' : 's') + ' ' + WS.money(r2(bparts.reduce(function (s, p) { return s + WS.lineAmt(p.qty, p.sell); }, 0))) : '') +
+          (d.parts.length > bparts.filter(function (p) { return p.pid; }).length ? ' (' + (d.parts.length - bparts.filter(function (p) { return p.pid; }).length) + ' part' + (d.parts.length - bparts.filter(function (p) { return p.pid; }).length === 1 ? '' : 's') + ' from the iPads left off)' : '') }]
       };
       WS.state.jobs.push(j);
       WS.save();
@@ -395,9 +485,10 @@
       return true;
     }
     function redraw() {
-      var ls = readLines(m), t = sums(ls, $('ciSund') && $('ciSund').checked ? sund : 0, rc.discount);
+      var ls = readLines(m), pr = readParts(m), t = sums(ls, $('ciSund') && $('ciSund').checked ? sund : 0, rc.discount, pr);
+      pr.forEach(function (p) { var a = p.tr.querySelector('.cipAmt'); a.textContent = p.on && p.qty > 0 && p.each >= 0 ? WS.money(WS.lineAmt(p.qty, r2(p.each))) : '-'; p.tr.style.opacity = p.on ? '' : '0.5'; });
       ls.forEach(function (l) { var a = l.tr.querySelector('.ciAmt'); a.textContent = l.on && l.hours > 0 && l.rate > 0 ? WS.money(WS.lineAmt(r2(l.hours), r2(l.rate))) : '-'; l.tr.style.opacity = l.on ? '' : '0.5'; });
-      $('ciTot').innerHTML = 'Labour <b>' + WS.money(t.labour) + '</b>' + (t.sund ? ' · Sundries ' + WS.money(t.sund) : '') + (t.discount ? ' · Discount -' + WS.money(t.discount) : '') +
+      $('ciTot').innerHTML = 'Labour <b>' + WS.money(t.labour) + '</b>' + (t.parts ? ' · Parts <b>' + WS.money(t.parts) + '</b>' : '') + (t.sund ? ' · Sundries ' + WS.money(t.sund) : '') + (t.discount ? ' · Discount -' + WS.money(t.discount) : '') +
         ' · Net <b>' + WS.money(t.net) + '</b> · VAT ' + WS.money(t.vat) + ' · <b id="ciTotal">Total ' + WS.money(t.total) + '</b>';
     }
     m.addEventListener('input', redraw); m.addEventListener('change', redraw);
@@ -407,6 +498,7 @@
       var last = tb.lastElementChild.querySelector('.ciDesc'); if (last) last.focus();
       redraw();
     };
+    wireParts(m, d.op.id, redraw);
     redraw();
   };
 
@@ -453,33 +545,39 @@
     var op = WS.operator(i.operatorId), rc = WS.rateFor(i.operatorId), sund = WS.sundries ? WS.sundries() : 0, k = 0;
     var b0 = j.billing || {}, had = {};
     var lines = (b0.labour || []).map(function (l) {
-      if (l.fitterId) had[l.fitterId + '|' + l.date] = 1;
+      if (l.fitterId) had[l.fitterId + '|' + l.date + '|' + (l.travel || '')] = 1;
       var f = l.fitterId ? WS.fitter(l.fitterId) : null;
-      return { fid: l.fitterId || '', date: l.date || '', name: f ? f.name : '', hours: l.hours, rate: l.rate, desc: l.desc };
+      return { fid: l.fitterId || '', date: l.date || '', name: f ? f.name : '', hours: l.hours, rate: l.rate, desc: l.desc, tr: l.travel || '' };
     });
     // a day left off at the review: shown unticked, so it can go back on
     (j.clinic.hours || []).forEach(function (h) {
-      if (!h.fitterId || had[h.fitterId + '|' + h.date]) return;
+      if (!h.fitterId || had[h.fitterId + '|' + h.date + '|' + (h.tr || '')]) return;
       var f = WS.fitter(h.fitterId);
-      lines.push({ fid: h.fitterId, date: h.date, name: f ? f.name : '', hours: h.hours, rate: rc.rate, off: true, desc: 'Clinic at ' + j.clinic.site + ', ' + (f ? f.name : '') + ', ' + dshort(h.date) });
+      lines.push({ fid: h.fitterId, date: h.date, name: f ? f.name : '', hours: h.hours, rate: h.tr ? WS.clinicTravelRate() : rc.rate, off: true, tr: h.tr || '', desc: (h.tr ? trWord(h.tr) + ' at ' : 'Clinic at ') + j.clinic.site + ', ' + (f ? f.name : '') + ', ' + dshort(h.date) });
     });
+    // its parts: the ones billed, and any from the iPads left off at the review (unticked, so they can go back on)
+    var pHad = {}, prows = (b0.parts || []).map(function (p) { if (p.pid) pHad[p.pid] = 1; var s = (j.clinic.partsSeen || []).filter(function (x) { return x.id === p.pid; })[0], fz = s && WS.fitter(s.fid); return { id: p.pid || '', name: p.name, partNo: p.partNo || '', qty: p.qty, each: p.sell, cost: p.cost, stockId: p.stockId || '', date: s ? s.date : '', fname: fz ? fz.name : '' }; });
+    (j.clinic.partsSeen || []).forEach(function (p) { if (pHad[p.id]) return; var fz = WS.fitter(p.fid); prows.push({ id: p.id, name: p.name, partNo: p.partNo || '', qty: p.qty, each: partEach(p, i.operatorId), cost: p.cost, stockId: p.stockId || '', date: p.date, fname: fz ? fz.name : '', off: true }); });
+    var pWas = prows.map(function (p) { return p; });
     var csv = i.xeroExported && !i.xeroId;
     var body = '<div class="note" style="margin-bottom:10px;font-size:16px"><b>' + esc(i.no) + '</b>, billed to <b>' + esc(op ? op.name : '') + '</b>. ' + esc(j.clinic.site) + ', ' + esc(dshort(j.clinic.week) + ' to ' + dshort(j.clinic.to)) + '. Now ' + WS.money(i.net) + ' net, ' + WS.money(i.total) + ' with VAT.</div>' +
       (xGone(i) ? '<div class="flagbox" style="margin-bottom:10px">The copy in Xero was ' + esc(String(i.xeroStatus).toLowerCase()) + '. After Save changes, press Send to Xero again on the invoice and the corrected one goes across.</div>' : '') +
       (csv ? '<div class="flagbox" style="margin-bottom:10px">This went to Xero in a CSV export. Change it in Xero too.</div>' : '') +
       '<div class="tablewrap"><table class="tbl fitsm" id="ciLines"><thead><tr><th></th><th>Day</th><th>Line on the invoice</th><th class="num">Hours</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>' +
       lines.map(function (l) { return lineRow(l, k++, rc.rate); }).join('') + '</tbody></table></div>' +
-      '<button class="btn alt sm" id="ciAdd" style="margin:8px 0">Add a line</button>' +
+      '<button class="btn alt sm" id="ciAdd" style="margin:8px 0">Add a line</button>' + partsTable(prows) +
       (sund > 0 || b0.sundries ? '<label class="inline" style="gap:8px;margin:6px 0"><input type="checkbox" id="ciSund"' + (b0.sundries ? ' checked' : '') + '> Sundries, ' + WS.money(b0.sundries || sund) + '</label>' : '') +
       '<label class="f" style="max-width:260px"><span class="lb">Their order number (if they gave one)</span><input class="in" id="ciOrd" maxlength="60" value="' + esc(j.orderNo || '') + '"></label>' +
       '<div id="ciTot" class="note" style="margin-top:10px"></div>';
     var sAmt = b0.sundries || sund, busy = false;
     var m = O.modal('Change ' + i.no + ': clinic at ' + j.clinic.site, body, 'Save changes', function (mask) {
       if (busy) return false;
-      var ls = readLines(mask), on = ls.filter(function (l) { return l.on; });
-      if (!on.length) { WS.toast('Tick at least one line to bill.', 'bad'); return false; }
+      var ls = readLines(mask), on = ls.filter(function (l) { return l.on; }), ps = readParts(mask), pOn = ps.filter(function (p) { return p.on; });
+      if (!on.length && !pOn.length) { WS.toast('Tick at least one line to bill.', 'bad'); return false; }
       var bad = on.filter(function (l) { return !(l.hours > 0) || !(l.rate > 0); })[0];
       if (bad) { WS.toast('Every ticked line needs hours and a rate above 0. Untick a line to leave it off.', 'bad'); return false; }
+      var bp = badPart(ps);
+      if (bp) { WS.toast((bp.name || 'A part') + ': every ticked part needs a name, how many and a price each. Untick it to leave it off.', 'bad'); return false; }
       // the server first: paid, or sent to Xero, on another device since this opened
       var okB = mask.querySelector('[data-ok]'); busy = true; if (okB) { okB.disabled = true; okB.textContent = 'Checking...'; }
       var live = !!(window.NB && NB.pull), done = false;
@@ -491,17 +589,19 @@
         busy = false; if (okB) { okB.disabled = false; okB.textContent = 'Save changes'; }
         if (!document.body.contains(mask)) return;
         if (!ok) { WS.toast('Could not reach the office, try again. Nothing was changed.', 'bad'); return; }
-        save(on);
+        save(on, ps);
       }
       return false;
     }, 'wide');
-    function save(on) {
+    function save(on, ps) {
       var n = WS.invoice(i.id), jj = n && WS.job(n.jobId), why2 = WS.clinicEditBlock(n);
       if (why2) { WS.toast(why2 === 'xero' ? n.no + ' has just gone to Xero on another device. Nothing was changed.' : why2 + ' Nothing was changed.', 'bad'); O.closeModal(); O.invoiceView(i.id); return; }
-      var me = who(), was = { net: n.net, total: n.total, lines: (jj.billing.labour || []).length, hours: r2((jj.billing.labour || []).reduce(function (s, l) { return s + (+l.hours || 0); }, 0)) };
-      var labour = on.map(function (l) { var x = { desc: l.desc || ('Clinic at ' + jj.clinic.site), hours: r2(l.hours), rate: r2(l.rate) }; if (l.fitterId) { x.fitterId = l.fitterId; x.date = l.date; } return x; });
-      var sOn = !!($('ciSund') && $('ciSund').checked) && sAmt > 0;
-      jj.billing = Object.assign({}, jj.billing, { labour: labour, sundries: sOn ? sAmt : 0 });
+      var me = who(), was = { net: n.net, total: n.total, lines: (jj.billing.labour || []).length + (jj.billing.parts || []).length, hours: r2((jj.billing.labour || []).reduce(function (s, l) { return s + (+l.hours || 0); }, 0)) };
+      var labour = on.map(function (l) { var x = { desc: l.desc || ('Clinic at ' + jj.clinic.site), hours: r2(l.hours), rate: r2(l.rate) }; if (l.fitterId) { x.fitterId = l.fitterId; x.date = l.date; } if (l.travel) x.travel = l.travel; return x; });
+      var sOn = !!($('ciSund') && $('ciSund').checked) && sAmt > 0, bparts = partLines(ps);
+      // a part added here from the shelf comes off stock (one already on the invoice was taken before)
+      ps.forEach(function (p, ix) { if (p.on && !p.id && p.stockId && ix >= pWas.length) { var s = WS.stockItem(p.stockId); if (s) WS.stockOut(s, p.qty, { j: jj.no, ji: jj.id }); } });
+      jj.billing = Object.assign({}, jj.billing, { labour: labour, parts: bparts, sundries: sOn ? sAmt : 0 });
       jj.orderNo = ($('ciOrd').value || '').trim();
       jj.estHours = r2(labour.reduce(function (s, l) { return s + l.hours; }, 0));
       var q = WS.quoteJob(jj);
@@ -513,7 +613,7 @@
         fixedNet: q.fixedNet || 0, orderNo: jj.orderNo, changedAt: WS.nowStamp(), changedBy: me
       });
       var line = n.no + ' changed by ' + me + ' after it was raised: ' + was.lines + ' line' + (was.lines === 1 ? '' : 's') + ', ' + WS.hrs(was.hours) + ', ' + WS.money(was.net) + ' net (' + WS.money(was.total) + ') to ' +
-        labour.length + ' line' + (labour.length === 1 ? '' : 's') + ', ' + WS.hrs(jj.estHours) + ', ' + WS.money(n.net) + ' net (' + WS.money(n.total) + ')';
+        (labour.length + bparts.length) + ' line' + (labour.length + bparts.length === 1 ? '' : 's') + ', ' + WS.hrs(jj.estHours) + ', ' + WS.money(n.net) + ' net (' + WS.money(n.total) + ')';
       WS.audit(jj, me, line);
       if (WS.audit && n) WS.audit(n, me, line);
       WS.save();
@@ -521,9 +621,10 @@
       WS.toast(n.no + ' saved: ' + WS.money(n.total) + (xGone(n) ? '. Now press Send to Xero again.' : '.'), 'ok');
     }
     function redraw() {
-      var ls = readLines(m), t = sums(ls, $('ciSund') && $('ciSund').checked ? sAmt : 0, rc.discount);
+      var ls = readLines(m), pr = readParts(m), t = sums(ls, $('ciSund') && $('ciSund').checked ? sAmt : 0, rc.discount, pr);
+      pr.forEach(function (p) { var a = p.tr.querySelector('.cipAmt'); a.textContent = p.on && p.qty > 0 && p.each >= 0 ? WS.money(WS.lineAmt(p.qty, r2(p.each))) : '-'; p.tr.style.opacity = p.on ? '' : '0.5'; });
       ls.forEach(function (l) { var a = l.tr.querySelector('.ciAmt'); a.textContent = l.on && l.hours > 0 && l.rate > 0 ? WS.money(WS.lineAmt(r2(l.hours), r2(l.rate))) : '-'; l.tr.style.opacity = l.on ? '' : '0.5'; });
-      $('ciTot').innerHTML = 'Labour <b>' + WS.money(t.labour) + '</b>' + (t.sund ? ' · Sundries ' + WS.money(t.sund) : '') + (t.discount ? ' · Discount -' + WS.money(t.discount) : '') +
+      $('ciTot').innerHTML = 'Labour <b>' + WS.money(t.labour) + '</b>' + (t.parts ? ' · Parts <b>' + WS.money(t.parts) + '</b>' : '') + (t.sund ? ' · Sundries ' + WS.money(t.sund) : '') + (t.discount ? ' · Discount -' + WS.money(t.discount) : '') +
         ' · Net <b>' + WS.money(t.net) + '</b> · VAT ' + WS.money(t.vat) + ' · <b id="ciTotal">Total ' + WS.money(t.total) + '</b>';
     }
     m.addEventListener('input', redraw); m.addEventListener('change', redraw);
@@ -533,6 +634,7 @@
       var last = tb.lastElementChild.querySelector('.ciDesc'); if (last) last.focus();
       redraw();
     };
+    wireParts(m, i.operatorId, redraw);
     redraw();
   };
 
@@ -547,9 +649,20 @@
     return '<div id="ciFromBox" style="margin-top:12px;padding:12px;border:2px solid var(--line);border-radius:10px">' +
       '<label class="f" style="margin:0"><span class="lb" style="font-size:17px;font-weight:800;color:var(--ink)">Bill clinic work from</span>' +
       '<input class="in" type="date" id="ciFrom" value="' + esc(WS.clinicFrom()) + '" max="' + esc(WS.day(0)) + '" style="max-width:200px;font-size:16px;font-weight:700"></label>' +
-      '<div class="muted sm" style="margin-top:6px">Clinic time on and after this day comes onto Clinic invoices to review (Money, Invoices out). Earlier time is left as it was. Nothing is sent or invoiced until you raise it.</div>' + by + '</div>';
+      '<div class="muted sm" style="margin-top:6px">Clinic time on and after this day comes onto Clinic invoices to review (Money, Invoices out). Earlier time is left as it was. Nothing is sent or invoiced until you raise it.</div>' + by +
+      '<label class="f" style="margin:14px 0 0"><span class="lb" style="font-size:17px;font-weight:800;color:var(--ink)">Travel rate for clinics, an hour</span>' +
+      '<input class="in" type="number" min="0.01" step="0.01" inputmode="decimal" id="ciTravel" value="' + r2(WS.clinicTravelRate()) + '" style="max-width:160px;font-size:16px;font-weight:700"></label>' +
+      '<div class="muted sm" style="margin-top:6px">Travel to and from a clinic, as the technicians clock it on the iPad, goes on the clinic invoice at this rate, on its own lines.' + (s.travelRateBy ? ' Set by ' + esc(s.travelRateBy) + '.' : '') + '</div></div>';
   }
   function wireFrom() {
+    var tv = $('ciTravel');
+    if (tv) tv.onchange = function () {
+      var v = r2(parseFloat(this.value)), was = WS.clinicTravelRate();
+      if (!(v > 0)) { WS.toast('Put a rate above 0.', 'bad'); this.value = was; return; }
+      if (v === r2(was)) return;
+      WS.state.settings.travelRate = v; WS.state.settings.travelRateBy = who() + ', ' + WS.nowStamp();
+      WS.save(); WS.toast('Clinic travel now ' + WS.money(v) + ' an hour on new clinic invoices.', 'ok');
+    };
     var x = $('ciFrom'); if (!x) return;
     x.onchange = function () {
       var v = this.value, was = WS.clinicFrom();
