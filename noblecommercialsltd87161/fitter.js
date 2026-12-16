@@ -2559,7 +2559,8 @@
       '</div>' : '') +
 
       '<div class="card"><h2>Sign off</h2>' +
-      (locked ? (i.notRoadworthy ? '<div class="flagbox" style="margin:8px 0 12px"><b>NOT roadworthy.</b> Defects outstanding: ' + esc(i.notRoadworthy.defects.join(', ')) + '. The vehicle was off the road.</div>' : '')
+      (locked ? (i.notRoadworthy ? '<div class="flagbox" style="margin:8px 0 12px"><b>NOT roadworthy.</b> Defects outstanding: ' + esc(i.notRoadworthy.defects.join(', ')) + '. The vehicle was off the road.</div>' : '') +
+          (i.notRectified ? '<div class="flagbox" style="margin:8px 0 12px"><b>NOT rectified:</b> ' + esc(i.notRectified.defects.join('; ')) + '.</div>' : '')
         : '<div id="sPre" style="margin-top:8px">' + preSignHtml(j) + '</div>') +
       (oneTap
         ? '<div class="hint" style="margin:6px 0 14px">' + (notRw ? 'Inspected by and signed off as NOT roadworthy by. One tap signs both. Locked afterwards.' : 'Inspected by and roadworthiness declared by. One tap signs both. Locked afterwards.') + '</div>' +
@@ -2707,12 +2708,33 @@
         save('Defect note updated');
       };
     });
+    document.querySelectorAll('[data-rnot]').forEach(function (b) {
+      b.onclick = function () {
+        var x = defAt(i, b.dataset.rnot);
+        if (!x.d || !String(x.d.note || '').trim()) { WS.toast('Say what is wrong first.', 'bad'); return; }
+        rnOpen = rnOpen === b.dataset.rnot ? '' : b.dataset.rnot; render();
+        setTimeout(function () { var bx = $('rnBox'); if (bx && bx.scrollIntoView) bx.scrollIntoView({ block: 'center' }); }, 50);
+      };
+    });
+    document.querySelectorAll('[data-rnwhy]').forEach(function (b) {
+      b.onclick = function () {
+        var x = defAt(i, rnOpen), nm = x.it.name + (x.k ? ' (defect ' + (x.k + 1) + ')' : ''), note = String(($('rnNote') || {}).value || '').trim().slice(0, 150), why = b.dataset.rnwhy;
+        if (why === 'Something else' && !note) { WS.toast('Say why in the box under the buttons.', 'bad'); return; }
+        x.d.notRect = { why: why, note: note, by: me.name, at: WS.nowStamp() };
+        rnOpen = '';
+        save('Defect NOT rectified: ' + nm + ' (' + why + (note ? ', ' + note : '') + ')'); render();
+        WS.toast(nm + ': not rectified (' + why + '). The sheet can be signed off.', 'ok');
+      };
+    });
+    document.querySelectorAll('[data-rnotx]').forEach(function (b) {
+      b.onclick = function () { var x = defAt(i, b.dataset.rnotx); delete x.d.notRect; save('Not rectified taken off: ' + x.it.name); render(); };
+    });
     document.querySelectorAll('[data-rfix]').forEach(function (b) {
       b.onclick = function () {
         var x = defAt(i, b.dataset.rfix), it = x.it, d = x.d, nm = it.name + (x.k ? ' (defect ' + (x.k + 1) + ')' : '');
         if (!d || !String(d.note || '').trim()) { WS.toast('Say what was wrong first.', 'bad'); return; }
         if (!confirm('Confirm ' + nm + ' is fixed, by you, today?')) return;
-        d.rectBy = me.name; d.rectAt = WS.day(0);
+        d.rectBy = me.name; d.rectAt = WS.day(0); delete d.notRect;
         syncSheetJob(j);
         save('Defect rectified: ' + nm); render();
       };
@@ -3027,6 +3049,12 @@
   /* one defect on a sheet item: the item itself is the first, it.more holds the others, each with its own note, photo and
      rectified by (Gav, 3 Dec 13:43: "if you have multiple defects in one category you have to just write underneath... if someone
      comes along and only rectifies one thing, they can't really add their own time to it") */
+  /* Not rectified (16 Dec, a technician's iPad: a defect on the sheet they have not fixed, 2nd axle air bag leaking; sign off would
+     not go through without who rectified it). Not rectified, with why: the customer declined, waiting on parts, an advisory to
+     the customer, or something else said. Kept on the defect (d.notRect = { why, note, by, at }). The sheet then signs off: the
+     report and the customer's portal say NOT rectified with why, and roadworthiness is not declared for it; the office gets a
+     follow up. Rectifying it later (who and when) takes the not rectified off. */
+  var RN_WHY = ['Customer declined', 'Waiting on parts', 'Advisory to the customer', 'Something else'], rnOpen = '';
   function defBlock(si, ii, d, k, locked) {
     var key = si + '|' + ii + (k ? '|' + k : '');
     return '<div class="dnote"' + (k ? ' data-dk="' + key + '" style="border-top:1px dashed var(--line);margin-top:10px;padding-top:10px"' : '') + '>' +
@@ -3041,7 +3069,13 @@
       '<label class="f" style="margin:0"><span class="lb">Date rectified</span><input class="in" type="date" data-ra="' + key + '" value="' + esc(d.rectAt) + '"' + (locked ? ' disabled' : '') + '></label>' +
       '</div>' +
       (d.rectBy && d.rectAt ? '<div class="muted sm" style="margin-top:6px">Rectified by ' + esc(d.rectBy) + ' on ' + esc(WS.dateShort(d.rectAt)) + '</div>'
-        : '<div class="inline" style="margin-top:8px;gap:8px;flex-wrap:wrap"><span class="pill bad">Not rectified yet</span>' + (locked ? '' : '<button type="button" class="btn alt sm" data-rfix="' + key + '">Rectified now, by me</button>') + '</div>') +
+        : d.notRect ? '<div class="flagbox" style="margin-top:8px;font-weight:700">NOT rectified: ' + esc(d.notRect.why + (d.notRect.note ? ', ' + d.notRect.note : '')) + '<div class="muted sm" style="font-weight:400">' + esc(d.notRect.by + ', ' + WS.dateShort(String(d.notRect.at).slice(0, 10))) + '. On the report and the customer\'s portal; the office follows it up.</div>' +
+            (locked ? '' : '<button type="button" class="btn alt sm" data-rnotx="' + key + '" style="margin-top:6px">Undo, it is being rectified</button>') + '</div>'
+        : '<div class="inline" style="margin-top:8px;gap:8px;flex-wrap:wrap"><span class="pill bad">Not rectified yet</span>' + (locked ? '' : '<button type="button" class="btn alt sm" data-rfix="' + key + '">Rectified now, by me</button>' +
+            '<button type="button" class="btn alt sm" data-rnot="' + key + '" style="font-weight:800">Not rectified</button>') + '</div>' +
+          (locked || rnOpen !== key ? '' : '<div class="note" id="rnBox" style="margin-top:8px"><b>Why is it not being rectified?</b><div class="inline" style="gap:8px;flex-wrap:wrap;margin:8px 0">' +
+            RN_WHY.map(function (w) { return '<button type="button" class="btn alt sm" data-rnwhy="' + esc(w) + '" style="min-height:44px">' + esc(w) + '</button>'; }).join('') + '</div>' +
+            '<input class="in" id="rnNote" maxlength="150" placeholder="Anything to add (optional), like: customer will book it in next week"></div>')) +
       '</div>';
   }
   /* the defect a key points at: si|ii is the item (the first defect), si|ii|k the k+1th */
@@ -3051,7 +3085,8 @@
   }
   function eachDefect(it, fn) { if (it.state !== 'D') return; fn(it, 0); (it.more || []).forEach(function (d, k) { fn(d, k + 1); }); }
   WS.sheetDefects = function (it) { var o = []; eachDefect(it, function (d, k) { o.push({ d: d, k: k }); }); return o; };
-  function openDefects(i) { var o = []; i.sections.forEach(function (s) { s.items.forEach(function (it) { eachDefect(it, function (d, k) { if (!(d.rectBy && d.rectAt)) o.push(it.name + (k ? ' (defect ' + (k + 1) + ')' : '')); }); }); }); return o; }
+  function notRectList(i) { var o = []; i.sections.forEach(function (s) { s.items.forEach(function (it) { eachDefect(it, function (d, k) { if (!(d.rectBy && d.rectAt) && d.notRect) o.push(it.name + (k ? ' (defect ' + (k + 1) + ')' : '') + ': ' + d.notRect.why + (d.notRect.note ? ', ' + d.notRect.note : '')); }); }); }); return o; }
+  function openDefects(i) { var o = []; i.sections.forEach(function (s) { s.items.forEach(function (it) { eachDefect(it, function (d, k) { if (!(d.rectBy && d.rectAt) && !d.notRect) o.push(it.name + (k ? ' (defect ' + (k + 1) + ')' : '')); }); }); }); return o; }
   /* tyre and pad readings below the limit, named (Axle 1 NS 0.4mm) */
   function redReadings(i) {
     var out = [];
@@ -3100,6 +3135,15 @@
     if (nwA.length) return { ask: nwA };   // a booked defect is never ticked without what was done
     var openD = (j.tasks || []).filter(function (t) { return t.bd && !t.sd && !t.done; });
     if (openD.length && !confirm(openD.length + ' booked defect' + (openD.length > 1 ? 's are' : ' is') + ' not ticked:\n' + openD.map(function (t) { return '- ' + t.text; }).join('\n') + '\n\nAll fixed? They get ticked when it locks.')) return 'Not signed off: tick the defects you have fixed first.';
+    var nrl = notRectList(i);
+    if (nrl.length) {
+      if (!asked && !again && !confirm('Signing off with ' + nrl.length + ' defect' + (nrl.length > 1 ? 's' : '') + ' NOT rectified:\n' + nrl.map(function (x) { return '- ' + x; }).join('\n') + '\n\nThe report and the customer\'s portal say so, and the office follows it up. Carry on?')) return 'Not signed off.';
+      i.notRectified = { defects: nrl, by: me.name, at: WS.nowStamp() };
+      WS.audit(j, me.name, 'Signed off with defects NOT rectified: ' + nrl.join('; '));
+      var vr = WS.vehicle(j.vehicleId) || {};
+      WS.state.followUps = WS.state.followUps || [];
+      WS.state.followUps.push({ id: WS.uid('fu'), text: (vr.reg || j.no) + ': not rectified on ' + j.no + ': ' + nrl.join('; ') + '. Tell the customer, or book it in.', due: WS.day(0), at: WS.nowStamp(), by: me.name, jobId: j.id, vehicleId: j.vehicleId });
+    } else delete i.notRectified;
     // a defect left open on a vehicle reported off the road: signed and locked as NOT roadworthy, never declared roadworthy
     if (open.length) {
       if (!asked && !confirm('NOT roadworthy: ' + open.join(', ') + ' not rectified and the vehicle is off the road.\nThe sheet locks as NOT roadworthy. Carry on?')) return 'Not signed off.';

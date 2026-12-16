@@ -15,6 +15,29 @@
   function okType(f) { return /^application\/pdf$|^image\/(jpeg|png|heic|heif|webp)$/i.test(f.type || '') || /\.(pdf|jpe?g|png|heic|heif|webp)$/i.test(f.name || ''); }
   function safe(n) { return String(n || 'document').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(-80) || 'document'; }
   function size(b) { return b >= 1048576 ? (Math.round(b / 104857.6) / 10) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB'; }
+
+  /* a document's file name as people want it (16 Dec, the office: a brake test attached to a customer's email went as
+     "dmxg1qkr2wm66-1010_001.pdf"): the reg, what it is and its date, like "DA71SNJ Brake test report 09-12-2026.pdf". New files
+     are kept under that name (in their own folder), so opening one shows it too; Download saves any of them, old ones
+     included, under it. */
+  WS.docFileName = function (d, reg) {
+    var dt = String((d && (d.date || d.at)) || WS.day(0)).slice(0, 10), ext = (/\.([a-z0-9]{2,5})$/i.exec(String((d && (d.name || d.path)) || '')) || [])[1] || 'pdf';
+    var r = String(reg || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    return ((r ? r + ' ' : '') + ((d && d.kind) || 'Document') + ' ' + dt.slice(8, 10) + '-' + dt.slice(5, 7) + '-' + dt.slice(0, 4)).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.' + ext.toLowerCase();
+  };
+  WS.downloadDoc = function (d, reg) {
+    if (d && !d.path && d.url) { window.open(d.url, '_blank', 'noopener'); return Promise.resolve(d.url); }
+    var st = store(); if (!st || !d || !d.path) { WS.toast('Documents need signal. Try again in a minute.', 'bad'); return Promise.resolve(null); }
+    var name = WS.docFileName(d, reg), win = window.open('', '_blank');
+    return st.createSignedUrl(d.path, 300, { download: name }).then(function (r) {
+      var url = r && r.data && (r.data.signedUrl || r.data.signedURL);
+      if (!url) throw new Error('no link');
+      if (win) win.location.href = url; else window.location.href = url;
+      WS.toast('Saved as ' + name + '.', 'ok');
+      return url;
+    }).catch(function () { if (win) win.close(); WS.toast('That document would not download. Check the signal and try again.', 'bad'); return null; });
+  };
+  function regOfJob(j) { var v = j && WS.vehicle(j.vehicleId); return v ? v.reg || v.fleetNo || '' : ''; }
   WS.jobDocs = function (j) { return (j && j.docs || []).filter(function (d) { return !d.removed; }); };
 
   /* add a document to a job: the file to the store first, then the line on the job */
@@ -24,7 +47,7 @@
     if (file.size > WS.DOC_MAX) return Promise.reject(new Error('That file is ' + size(file.size) + '. The most is 10MB.'));
     var st = store(); if (!st) return Promise.reject(new Error('Documents need signal. Try again in a minute.'));
     var id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    var path = 'jobs/' + safe(j.id) + '/' + id + '-' + safe(file.name);
+    var path = 'jobs/' + safe(j.id) + '/' + id + '/' + safe(WS.docFileName({ kind: WS.DOC_KINDS.indexOf(kind) >= 0 ? kind : 'Other', name: file.name, at: WS.nowStamp() }, regOfJob(j)));
     return st.upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false }).then(function (r) {
       if (r && r.error) throw new Error(/mime|type/i.test(r.error.message || '') ? 'That is not a PDF or a photo.' : /size|large/i.test(r.error.message || '') ? 'That file is too big. The most is 10MB.' : 'It did not upload. Check the signal and try again.');
       var d = { id: id, kind: WS.DOC_KINDS.indexOf(kind) >= 0 ? kind : 'Other', name: String(file.name || 'document').slice(0, 120), path: path, size: file.size, type: file.type || '', at: WS.nowStamp(), by: who() };
@@ -59,7 +82,7 @@
     var st = store();
     if (!st || !online()) return Promise.reject(new Error('Adding a document needs signal. Nothing has been saved. Try again when there is signal.'));
     var id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    var path = 'jobs/_vehicles/' + safe(v.id) + '/' + id + '-' + safe(file.name);
+    var path = 'jobs/_vehicles/' + safe(v.id) + '/' + id + '/' + safe(WS.docFileName({ kind: WS.DOC_KINDS.indexOf(kind) >= 0 ? kind : 'Other', name: file.name, date: date }, v.reg || v.fleetNo));
     return st.upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false }).then(function (r) {
       if (r && r.error) throw new Error(/mime|type/i.test(r.error.message || '') ? 'That is not a PDF or a photo.' : /size|large/i.test(r.error.message || '') ? 'That file is too big. The most is 10MB.' : 'It did not upload. Check the signal and try again. Nothing has been saved.');
       var d = { id: id, kind: WS.DOC_KINDS.indexOf(kind) >= 0 ? kind : 'Other', name: String(file.name || 'document').slice(0, 120), date: /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date : WS.day(0), path: path, size: file.size, type: file.type || '', at: WS.nowStamp(), by: who() };
@@ -115,6 +138,7 @@
       return '<tr><td><b>' + esc(d.kind) + '</b><div class="muted sm">' + esc(d.name) + ' · ' + esc(size(d.size || 0)) + '</div></td>' +
         '<td class="hide-sm muted sm">' + esc(d.by) + '<br>' + esc(WS.whenUK ? WS.whenUK(d.at) : d.at) + (d.jobNo ? '<br>' + esc(d.jobNo) : '') + '</td>' +
         '<td class="num" style="white-space:nowrap"><button class="btn alt sm" data-jdopen="' + esc((d.jobId ? d.jobId + '|' : '') + d.id) + '">Open</button>' +
+        ' <button class="btn sm" data-jddl="' + esc((d.jobId ? d.jobId + '|' : '') + d.id) + '">Download</button>' +
         (withRemove ? ' <button class="btn alt sm" data-jdrm="' + esc(d.id) + '">Take off</button>' : '') + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<div class="muted sm">No documents yet.</div>';
   }
@@ -136,6 +160,7 @@
         if (h3 && h3.tagName === 'H3') h3.insertAdjacentHTML('beforebegin', html); else mb.insertAdjacentHTML('beforeend', html);
         $('jDocAdd').onclick = function () { O.closeModal(); addBox(j, function () { O.jobCard(j.id); }); };
         mb.querySelectorAll('[data-jdopen]').forEach(function (b) { b.onclick = function () { var d = findDoc(b.dataset.jdopen, j); if (d) WS.openJobDoc(d); }; });
+        mb.querySelectorAll('[data-jddl]').forEach(function (b) { b.onclick = function () { var d = findDoc(b.dataset.jddl, j); if (d) WS.downloadDoc(d, regOfJob(j)); }; });
         mb.querySelectorAll('[data-jdrm]').forEach(function (b) {
           b.onclick = function () {
             var d = findDoc(b.dataset.jdrm, j); if (!d || !window.confirm('Take ' + d.kind + ' (' + d.name + ') off this job? The file is kept.')) return;
@@ -161,7 +186,7 @@
           (own.length ? '<div class="tablewrap"><table class="tbl"><tbody>' + own.map(function (d) {
             return '<tr><td><b>' + esc(d.kind || 'Document') + '</b><div class="muted sm">' + esc(d.name || '') + (d.size ? ' · ' + esc(size(d.size)) : '') + '</div></td>' +
               '<td class="hide-sm muted sm">' + (d.date ? 'dated ' + esc(WS.dateUK(d.date)) + '<br>' : '') + esc(d.by || '') + (d.at ? ' ' + esc(WS.whenUK ? WS.whenUK(d.at) : d.at) : '') + '</td>' +
-              '<td class="num" style="white-space:nowrap">' + (d.path || d.url ? '<button class="btn alt sm" data-vdopen="' + esc(d.id || '') + '">Open</button> ' : '') +
+              '<td class="num" style="white-space:nowrap">' + (d.path || d.url ? '<button class="btn alt sm" data-vdopen="' + esc(d.id || '') + '">Open</button> ' + (d.path ? '<button class="btn sm" data-vddl="' + esc(d.id || '') + '">Download</button> ' : '') : '') +
               (d.id ? '<button class="btn alt sm" data-vdrm="' + esc(d.id) + '">Take off</button>' : '') + '</td></tr>';
           }).join('') + '</tbody></table></div>' : '<div class="muted sm">No documents on this vehicle yet.</div>') +
           '<div style="margin-top:10px"><button class="btn alt sm" id="vDocAdd">+ Add a document</button> <span class="muted sm">MOT certificate, brake test printout, anything for this vehicle</span></div></div>';
@@ -173,6 +198,8 @@
         mb.querySelectorAll('#vDocs [data-jdopen]').forEach(function (b) { b.onclick = function () { var d = findDoc(b.dataset.jdopen); if (d) WS.openJobDoc(d); }; });
         var vd = function (id) { return (v.docs || []).filter(function (d) { return d.id === id; })[0]; };
         mb.querySelectorAll('[data-vdopen]').forEach(function (b) { b.onclick = function () { var d = vd(b.dataset.vdopen); if (d) WS.openAnyDoc(d); }; });
+        mb.querySelectorAll('[data-vddl]').forEach(function (b) { b.onclick = function () { var d = vd(b.dataset.vddl); if (d) WS.downloadDoc(d, v.reg || v.fleetNo); }; });
+        mb.querySelectorAll('#vDocs [data-jddl]').forEach(function (b) { b.onclick = function () { var d = findDoc(b.dataset.jddl); if (d) WS.downloadDoc(d, v.reg || v.fleetNo); }; });
         mb.querySelectorAll('[data-vdrm]').forEach(function (b) {
           b.onclick = function () {
             var d = vd(b.dataset.vdrm); if (!d || !window.confirm('Take ' + (d.kind || 'this document') + ' (' + d.name + ') off ' + (v.reg || 'this vehicle') + '? The file is kept.')) return;

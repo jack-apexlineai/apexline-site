@@ -76,6 +76,7 @@
     var offRoad = ins.lockedAt ? !!ins.notRoadworthy : !!(v && v.vor);
     ins.sections.forEach(function (s) { s.items.forEach(function (i) { if (i.state === 'D') defects++; if (i.state === 'A') advis++; }); });
     var body = O.reportHead(j, ins) +
+      (ins.notRectified && (ins.notRectified.defects || []).length ? '<div class="flagbox" id="rNotRect" style="margin-bottom:14px;font-size:15px"><b>Defects NOT rectified:</b> ' + esc(ins.notRectified.defects.join('; ')) + '. Roadworthiness is not declared for these. Recorded by ' + esc(ins.notRectified.by) + '.</div>' : '') +
       (ins.notRoadworthy
         ? '<div class="flagbox" style="margin-bottom:14px"><b>Signed off and locked: NOT roadworthy.</b> ' +
           'Inspected by ' + esc(ins.sign.inspector.name) + ' at ' + esc(WS.whenUK(ins.sign.inspector.at)) + '. ' +

@@ -138,7 +138,8 @@
     var cell = function (k, val, wide) { return '<div class="rh-c' + (wide ? ' rh-w' : '') + '"><div class="muted sm">' + esc(k) + '</div><div class="b">' + val + '</div></div>'; };
     var steps = arr(R.steps);
     var c = control(R), nr = ins.notRoadworthy && typeof ins.notRoadworthy === 'object' ? ins.notRoadworthy : null;
-    return '<div class="psheet">' +
+    var nrt = ins.notRectified && typeof ins.notRectified === 'object' && arr(ins.notRectified.defects).length ? ins.notRectified : null;   // 16 Dec: defects not rectified, with why
+    return '<div class="psheet">' + (nrt ? '<div class="pnotrect" style="border:2px solid #d92d20;background:#fde8e7;color:#7a1d16;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-weight:700">Defects NOT rectified: ' + esc(arr(nrt.defects).join('; ')) + '.</div>' : '') +
       (steps.length ? '<div class="mot-tabs" role="tablist" aria-label="MOT steps">' + MOT_STEPS.map(function (s) {
         var has = steps.filter(function (x) { return x.n === s.n; })[0], on = has && has.key === R.key;
         return '<button type="button" role="tab" class="btn ' + (on ? '' : 'alt ') + 'sm' + (on ? ' on' : '') + '"' + (has ? ' data-pskey="' + has.key + '"' : ' disabled') + (on ? ' aria-selected="true"' : '') + '>' + s.n + '. ' + esc(s.name) + '</button>';

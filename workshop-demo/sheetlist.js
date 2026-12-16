@@ -53,7 +53,7 @@
         var v = WS.vehicle(r.vehicleId) || {}, o = WS.operator(r.operatorId) || {};
         return '<tr><td>' + esc(r.date ? WS.dateUK(r.date) : '') + '</td><td class="b">' + esc(v.reg || '') + '<div class="only-sm muted sm">' + esc(o.name || '') + '</div></td><td class="hide-sm">' + esc(o.name || '') + '</td>' +
           '<td>' + esc(r.name) + (r.no ? '<div class="muted sm">' + esc(r.no) + '</div>' : '') + (r.jobId ? '<div>' + (r.nr ? O.pill('NOT roadworthy', 'bad') + ' ' : '') + O.pill(r.two ? 'signed off twice' : 'waiting for the control room', r.two ? 'ok' : 'warn') + '</div>' : '') + '</td>' +
-          '<td class="num">' + (r.jobId ? '<button class="btn alt sm" data-slopen="' + esc(r.jobId) + '"' + (r.step ? ' data-slstep="' + r.step + '"' : '') + '>Open</button>' : (r.doc && r.doc.path ? '<button class="btn alt sm" data-sldoc="' + list.indexOf(r) + '">Open</button>' : r.doc && r.doc.url ? '<a class="btn alt sm" href="' + esc(r.doc.url) + '" target="_blank" rel="noopener">Open</a>' : '<button class="btn alt sm" data-slveh="' + esc(r.vehicleId) + '">Vehicle file</button>')) + '</td></tr>';
+          '<td class="num">' + (r.jobId ? '<button class="btn alt sm" data-slopen="' + esc(r.jobId) + '"' + (r.step ? ' data-slstep="' + r.step + '"' : '') + '>Open</button>' : (r.doc && r.doc.path ? '<button class="btn alt sm" data-sldoc="' + list.indexOf(r) + '">Open</button> <button class="btn sm" data-sldl="' + list.indexOf(r) + '">Download</button>' : r.doc && r.doc.url ? '<a class="btn alt sm" href="' + esc(r.doc.url) + '" target="_blank" rel="noopener">Open</a>' : '<button class="btn alt sm" data-slveh="' + esc(r.vehicleId) + '">Vehicle file</button>')) + '</td></tr>';
       }).join('') : '<tr><td colspan="5">' + O.empty(all.length ? 'Nothing matches those filters.' : 'No signed reports yet. They show here once a fitter signs a sheet off.') + '</td></tr>') +
       '</tbody></table></div>' + (list.length > 300 ? '<div class="hint">Showing the newest 300. Narrow it down with the filters.</div>' : '') + '</div>';
   };
@@ -68,6 +68,7 @@
     if ($('slClear')) $('slClear').onclick = function () { F.reg = F.op = F.kind = F.from = F.to = ''; re(); };
     document.querySelectorAll('[data-slopen]').forEach(function (b) { b.onclick = function () { O.sheetView(b.dataset.slopen, b.dataset.slstep ? +b.dataset.slstep : undefined); }; });
     document.querySelectorAll('[data-slveh]').forEach(function (b) { b.onclick = function () { O.vehicleFile(b.dataset.slveh); }; });
+    document.querySelectorAll('[data-sldl]').forEach(function (b) { b.onclick = function () { var r = shown[+b.dataset.sldl], v = r && WS.vehicle(r.vehicleId); if (r && r.doc && WS.downloadDoc) WS.downloadDoc(r.doc, v ? v.reg || v.fleetNo : ''); }; });
     document.querySelectorAll('[data-sldoc]').forEach(function (b) { b.onclick = function () { var r = shown[+b.dataset.sldoc]; if (r && r.doc) (WS.openAnyDoc || WS.openJobDoc)(r.doc); }; });
   };
 })();
