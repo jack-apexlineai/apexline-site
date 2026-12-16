@@ -359,14 +359,14 @@ G.boxes.push({ key: 'briefing', col: 'l', html: function () {
   var t = G.today(), l = [], bl = G.blocksFor(t), al = G.on('reviews') ? alerts() : [], w = D.wx;
   if (w && w.now) l.push(w.line);
   var ev = bl.filter(function (b) { return b.kind === 'event'; }); l.push(ev.length ? ev.length + ' appointment' + (ev.length === 1 ? '' : 's') + ' today, first at ' + ev[0].start + '.' : 'No appointments today beyond your fixed blocks.');
-  var pay = []; R('bill').forEach(function (b) { if (G.dueBetween(b.data, t, t).length) pay.push(b.data.name); }); if (pay.length) l.push('Leaving today: ' + pay.join(', ') + '.');
+  var pay = []; if (G.on('household')) R('bill').forEach(function (b) { if (G.dueBetween(b.data, t, t).length) pay.push(b.data.name); }); if (pay.length) l.push('Leaving today: ' + pay.join(', ') + '.');
   if (D.tasks.length) l.push(D.tasks.length + ' action' + (D.tasks.length === 1 ? '' : 's') + ' to fit in.');
   if (al.length) l.push(al.length + ' alert' + (al.length === 1 ? '' : 's') + ': ' + al[0].t + '.');
-  var wk = G.weekTotal(); if (wk > 0) l.push('Savings to put in this week: ' + money(wk) + '.');
+  var wk = G.on('pots') ? G.weekTotal() : 0; if (wk > 0) l.push('Savings to put in this week: ' + money(wk) + '.');
   return '<div class="box-h"><h2>Daily briefing</h2></div><ul class="brief">' + l.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
 } });
 G.boxes.push({ key: 'alerts', need: 'reviews', col: 'r', html: function () { var a = alerts(); return '<div class="box-h"><h2>Alerts <span>' + a.length + '</span></h2><div class="r"><a class="btn ghost sm" href="#reviews">All</a></div></div>' + alertList(a, 5); } });
-G.boxes.push({ key: 'payments', col: 'l', html: function () {
+G.boxes.push({ key: 'payments', need: 'household', col: 'l', html: function () {
   var t = G.today(), end = G.addDays(t, 7), l = [];
   R('bill').forEach(function (b) { G.dueBetween(b.data, t, end).forEach(function (d) { l.push({ d: d, n: b.data.name, v: -b.data.amount }); }); });
   R('cf_line').forEach(function (r) { G.dueBetween(r.data, t, end).forEach(function (d) { if (!r.data.until || d <= r.data.until) l.push({ d: d, n: r.data.name, v: (r.data.dir === 'In' ? 1 : -1) * r.data.amount }); }); });

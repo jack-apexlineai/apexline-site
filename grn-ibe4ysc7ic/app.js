@@ -336,7 +336,7 @@ function bootIn() {
     GRN.bootLines.forEach(function (f) { try { var l = f(t); if (l) lines.push(l); } catch (e) { console.error(e); } });
     if (ON('weather')) lines.push(w && w.now ? [w.tone === 'warn' ? 'warn' : 'ok', '<span class="bt-n">' + w.now.temp + '°</span> ' + esc(w.now.text.toLowerCase()) + ' at the workshop, high ' + w.today.hi + '°. ' + esc(String(w.line).replace('Dry all day', 'Dry in working hours'))] : ['warn', 'Weather is not loading right now.']);
     lines.push([D.tasks.length ? 'warn' : 'ok', D.tasks.length ? '<span class="bt-n">' + D.tasks.length + '</span> action' + (D.tasks.length === 1 ? '' : 's') + ' to fit in, about ' + dur(mins) + '.' : 'Nothing waiting to fit in.']);
-    if (D.pots.length) lines.push([wk > 0 ? 'warn' : 'ok', wk > 0 ? 'Savings this week: <span class="bt-n">' + money(wk) + '</span> across your pots.' : 'Savings are on track this week.']);
+    if (ON('pots') && D.pots.length) lines.push([wk > 0 ? 'warn' : 'ok', wk > 0 ? 'Savings this week: <span class="bt-n">' + money(wk) + '</span> across your pots.' : 'Savings are on track this week.']);
     lines = lines.slice(0, 6);
     $('#btQuote').innerHTML = esc(q[0]) + '<small>' + esc(q[1]) + '</small>';
     $('#btLines').innerHTML = lines.map(function (l, i) { return '<li class="bt-line" data-s="' + l[0] + '"><span class="bt-ix">0' + (i + 1) + '</span><span>' + l[1] + '</span><i class="bt-dot"></i></li>'; }).join('');
@@ -414,7 +414,7 @@ function pToday(pg) {
   var doneN = bl.filter(function (b) { return b.done; }).length;
   var kp = '<div class="kpi hi"><small>Next up</small><b style="font-size:24px">' + (nx ? esc(nx.title) : 'All done') + '</b><em>' + (nx ? nx.start + ' to ' + nx.end : 'Nothing left on today') + '</em></div>' +
     '<div class="kpi"><small>Today</small><b>' + doneN + '<span> / ' + bl.length + '</span></b><em>blocks ticked off</em></div>' +
-    '<a class="kpi" href="#pots" style="text-decoration:none;color:inherit"><small>Savings this week</small><b>' + (D.pots.length ? money(wk) : '·') + '</b><em>' + (D.pots.length ? (wk > 0 ? 'to put in across your pots' : 'on track, nothing due') : 'Set up your pots') + '</em></a>' +
+    (ON('pots') ? '<a class="kpi" href="#pots" style="text-decoration:none;color:inherit"><small>Savings this week</small><b>' + (D.pots.length ? money(wk) : '·') + '</b><em>' + (D.pots.length ? (wk > 0 ? 'to put in across your pots' : 'on track, nothing due') : 'Set up your pots') + '</em></a>' : '') +
     '<a class="kpi" href="#calendar" style="text-decoration:none;color:inherit"><small>To fit in</small><b>' + D.tasks.length + '</b><em>' + (D.tasks.length ? 'about ' + dur(mins) + ' of actions' : 'nothing waiting') + '</em></a>' +
     GRN.kpis.map(function (f) { try { return f(); } catch (e) { console.error(e); return ''; } }).join('');
   var kn = (kp.match(/class="kpi[ "]/g) || []).length;
