@@ -171,17 +171,19 @@
     if (!F) return '<div class="acard"><div class="empty">' + ic('clock') + 'The report is on its way. Pull down to refresh.</div></div>';
     var wk = ui.per === 'week', mon = F.cur.long, rev = wk ? F.wk.rev : F.cur.s.rev, gp = wk ? F.wk.m : F.cur.s.margin, n = wk ? F.wk.n : F.cur.s.n;
     function tile(key, label, big, sub, extra) { return '<section class="prc" data-part="' + key + '"><small>' + label + '</small><b>' + big + '</b>' + (sub ? '<p>' + sub + '</p>' : '') + (extra || '') + '</section>'; }
+    /* a bar under each number, so the report reads at a glance (Jack, 16 Dec) */
+    function bar(pc, cls, cap) { pc = Math.max(0, Math.min(100, Math.round(pc || 0))); return '<i class="pbar' + (cls ? ' ' + cls : '') + '"><em style="width:' + pc + '%"></em></i>' + (cap ? '<span class="pbar-c">' + cap + '</span>' : ''); }
     function row(a, b, c) { return '<div class="prr"><span>' + a + '</span><b>' + b + '</b>' + (c ? '<em>' + c + '</em>' : '') + '</div>'; }
     return '<div class="prep-hd"><small>' + ic('trending-up') + '</small><b>Weekly report</b></div>' +
       '<div class="pseg" role="group" aria-label="Revenue period"><button data-act="pper" data-v="month" class="' + (wk ? '' : 'on') + '" aria-pressed="' + !wk + '">' + h(mon) + ' so far</button><button data-act="pper" data-v="week" class="' + (wk ? 'on' : '') + '" aria-pressed="' + wk + '">Last week</button></div>' +
       '<div class="prgrid">' +
-      tile('rev', 'Revenue, ' + (wk ? 'last week' : h(mon) + ' so far'), gbp(rev), wk ? n + ' orders, ' + dLabel(-7) + ' to ' + dLabel(-1) + '.' : n + ' orders. Month end at this pace <b>' + gbp(F.f.est) + '</b>, target ' + gbp(F.target) + '.') +
-      tile('gp', 'Gross profit', gbp(gp) + ' <i>' + pctOf(gp, rev) + '%</i>', wk ? 'Last week, on ' + gbp(rev) + ' of sales.' : h(mon) + ' so far, on ' + gbp(rev) + ' of sales.') +
+      tile('rev', 'Revenue, ' + (wk ? 'last week' : h(mon) + ' so far'), gbp(rev), wk ? n + ' orders, ' + dLabel(-7) + ' to ' + dLabel(-1) + '.' : n + ' orders. Month end at this pace <b>' + gbp(F.f.est) + '</b>, target ' + gbp(F.target) + '.', wk ? '' : bar(F.target ? rev / F.target * 100 : 0, '', Math.round(F.target ? rev / F.target * 100 : 0) + '% of target so far')) +
+      tile('gp', 'Gross profit', gbp(gp) + ' <i>' + pctOf(gp, rev) + '%</i>', wk ? 'Last week, on ' + gbp(rev) + ' of sales.' : h(mon) + ' so far, on ' + gbp(rev) + ' of sales.', bar(pctOf(gp, rev), '', pctOf(gp, rev) + 'p kept from every pound of sales')) +
       tile('jobs', 'Jobs booked this month', String(F.cur.s.n), F.cur.sf.n ? 'Plus ' + F.cur.sf.n + ' booked for later in ' + h(mon) + '.' : 'So far in ' + h(mon) + '.') +
-      tile('quotes', 'Quotes', F.quotes.length + ' waiting', gbp(F.qVal) + ' of work out. ' + F.win + '% won this month.') +
+      tile('quotes', 'Quotes', F.quotes.length + ' waiting', gbp(F.qVal) + ' of work out. ' + F.win + '% won this month.', bar(F.win, '', '')) +
       '</div>' +
       tile('overdue', 'Overdue', '<span class="' + (F.overdue ? 'bad' : '') + '">' + gbp(F.overdue) + '</span>', F.late + ' customer' + (F.late === 1 ? '' : 's') + ' late. ' + gbp(F.owed) + ' owed in all.',
-        '<div class="prl">' + F.lateL.slice(0, 3).map(function (d) { return row(h(d.c.name), gbp(d.over), d.worst + ' days late'); }).join('') + '</div>' + (F.late ? '<button class="btn sm" data-act="tab" data-v="money">' + ic('mail') + 'Late payers</button>' : '')) +
+        bar(F.owed ? F.overdue / F.owed * 100 : 0, 'red', Math.round(F.owed ? F.overdue / F.owed * 100 : 0) + '% of what you are owed is late') + '<div class="prl">' + F.lateL.slice(0, 3).map(function (d) { return row(h(d.c.name), gbp(d.over), d.worst + ' days late'); }).join('') + '</div>' + (F.late ? '<button class="btn sm" data-act="tab" data-v="money">' + ic('mail') + 'Late payers</button>' : '')) +
       tile('cust', 'Top customers', '', 'Gross profit over the last 90 days.', '<div class="prl">' + F.cl.slice(0, 5).map(function (r, i) { return row((i + 1) + '. ' + h(r.c.name), gbpK(r.m), r.n + ' orders'); }).join('') + '</div>');
   };
 

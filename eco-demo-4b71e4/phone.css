@@ -179,3 +179,4 @@ body.embed .psh-hd{padding:10px 12px 8px}
 .pd-qi{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:9px}
 .pd-qi span{display:flex;flex-direction:column;min-width:0}.pd-qi b{font-size:14.5px}.pd-qi small{font-size:12.5px;color:var(--muted)}
 .pd-qi .btn{min-height:40px;flex:none}
+.prc .pbar{margin-top:6px}.pbar-c{display:block;font-size:12px;color:var(--muted);margin-top:3px}
