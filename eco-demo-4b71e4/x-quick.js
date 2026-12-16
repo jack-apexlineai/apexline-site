@@ -177,7 +177,7 @@
     /* ---------- opening ---------- */
     function blank() {
       return { text: '', hits: [], hi: 0, drop: false, cust: '', site: 'other', pc: '', house: '', addr: '', town: '', item: null, sup: null,
-        name: '', phone: '', contact: 'same', cname: '', cphone: '', day: nextDay(), time: 'Any time', pay: 'link', repeat: false, mode: 'book', qsell: null, quote: null, kind: 'order' };
+        name: '', phone: '', contact: 'same', cname: '', cphone: '', day: nextDay(), time: 'Any time', pay: 'link', repeat: false, mode: 'book', qsell: null, quote: null, kind: 'order', mine: false };
     }
     function open(pre) {
       Q = blank();
@@ -191,7 +191,7 @@
       inp.addEventListener('keydown', key);
       var md = document.querySelector('#layer .modal.qo');
       wire(md);
-      if (pre && pre.cust && CS.cust(pre.cust)) pickCust(pre.cust, 0); else draw();
+      if (pre && pre.cust && CS.cust(pre.cust)) { pickCust(pre.cust, 0); Q.mine = true; } else draw();
       /* a quote started from the price book or Ask: the area and the size are already in */
       if (pre && (pre.svc || pre.pc)) {
         if (pre.svc === 'skip') Q.item = withMat({ svc: 'skip', size: Number(pre.size) || 8, qty: 1 });
@@ -210,6 +210,8 @@
       if (!Q) return;
       Q.text = v; Q.drop = !!tx(v);
       var fp = fullPc(v), c = known(), had = fullPc(pcOf());
+      /* 16 Dec, Jack: a new site can't know the customer. Only a customer the user picked in this order stays on it */
+      if (fp && c && !Q.mine) { Q.cust = ''; Q.hist = null; Q.repeat = false; Q.item = null; Q.site = 'other'; Q.pay = 'link'; Q.time = 'Any time'; c = null; draw(); var i0 = $('#qoQ'); if (i0 && i0.value !== v) i0.value = v; }
       if (fp) {
         if (c) { var at = -1; c.sites.forEach(function (s, i) { if (fullPc(s.pc) === fp) at = i; }); if (at >= 0) { Q.site = at; Q.drop = false; } else { Q.site = 'other'; Q.pc = fp; } }
         else Q.pc = fp;
@@ -229,7 +231,7 @@
       e.preventDefault(); e.stopPropagation();
       var t = tx(Q.text);
       if (Q.drop && t) {
-        if (Q.hi < Q.hits.length) { pickCust(Q.hits[Q.hi].c.id, Q.hits[Q.hi].site); return; }
+        if (Q.hi < Q.hits.length) { pickCust(Q.hits[Q.hi].c.id, Q.hits[Q.hi].site); Q.mine = e.isTrusted !== false; return; }
         if (fullPc(t)) { pcIn(); return; }
         if (pcLike(t)) { go('#qoQ'); note('Put the full postcode in, all of it, for example L37 4HN.'); return; }
         if (t.length >= 2) { newCust(); return; }
@@ -284,7 +286,7 @@
         return '<button type="button" class="qo-hit' + (i === Q.hi ? ' on' : '') + '" data-act="qoPick" data-id="' + cc.id + '" data-site="' + x.site + '"><b>' + h(cc.name) + '</b><small>' + h(cc.contact) + ' · ' + h(s.name) + ', ' + h(s.pc) + '</small>' + (i === Q.hi ? '<kbd>Enter</kbd>' : '') + '</button>';
       }).join('');
       var on = Q.hi >= Q.hits.length, fp = fullPc(t), pl = pcLike(t), ph = phoneLike(t), b, sm;
-      if (fp) { b = (c ? 'New address for ' + h(c.name) + ' at ' : 'New job at ') + h(fp); sm = 'Next, the full address'; }
+      if (fp) { b = (c ? 'New address for ' + h(c.name) + ' at ' : 'New job at ') + h(fp); sm = c ? 'Next, the full address' : 'Next, the full address, then who\'s the customer'; }
       else if (pl) { b = 'Postcode ' + h(pl) + '...'; sm = 'Put the full postcode in'; }
       else if (ph) { b = 'New customer on ' + h(ph); sm = 'Their number goes on the customer. Next, the postcode of the job'; }
       else { b = 'New customer: ' + h(t); sm = 'Their name goes on the customer. Next, the postcode of the job'; }
@@ -387,7 +389,8 @@
       var c = known(), body;
       var qn = Q.mode === 'quote' && !c && Q.kind !== 'quote' ? '<div class="note qo-need">' + ic('file-text') + '<span>Who is the quote for? Their name, and a number to follow it up on. Enter saves the quote.</span></div>' : '';
       if (c) body = '<div class="qo-who"><div><b>' + h(c.name) + '</b><small>' + h(c.contact) + ' · ' + h(c.phone) + ' · ' + h(c.terms) + '</small></div><button type="button" class="lnk" data-act="qoNotThem">Not them</button></div>';
-      else body = qn + '<div class="qo-nw"><div class="qo-f' + (!tx(Q.name) && (Q.mode === 'quote' || calc() && calc().pick) ? ' need' : '') + '"><label for="qoName">Customer name</label><input id="qoName" value="' + h(Q.name) + '" placeholder="Who is it for? Name or company" autocomplete="off"><div id="qoND"></div></div>' +
+      else body = qn + (Q.kind !== 'quote' ? '<div class="qo-whoq"><b>Who\'s the customer?</b><span>Type their name to find them, or</span>' + pk('qoNewC', '1', Q.cust === 'new', ic('plus') + 'New customer') + '</div>' : '') +
+        '<div class="qo-nw"><div class="qo-f' + (!tx(Q.name) && (Q.mode === 'quote' || calc() && calc().pick) ? ' need' : '') + '"><label for="qoName">' + (Q.kind !== 'quote' ? (Q.cust === 'new' ? 'New customer\'s name' : 'Customer name') : 'Customer name') + '</label><input id="qoName" value="' + h(Q.name) + '" placeholder="' + (Q.cust === 'new' ? 'Name or company' : 'Who is it for? Name or company') + '" autocomplete="off"><div id="qoND"></div></div>' +
         '<div class="qo-f"><label for="qoPh">Their phone</label><input id="qoPh" value="' + h(Q.phone) + '" inputmode="tel" placeholder="07..." autocomplete="off"></div></div>';
       var who = c ? c.first : (tx(Q.name) || 'The customer');
       var sc = '<div class="qo-o qo-sc"><label>Best number for this job</label><div class="chips">' + pk('qoCon', 'same', Q.contact !== 'other', h(who) + (c ? ', ' + h(c.phone) : tx(Q.phone) ? ', ' + h(tx(Q.phone)) : '')) + pk('qoCon', 'other', Q.contact === 'other', 'Someone else on site') + '</div></div>' +
@@ -644,7 +647,7 @@
       var q = CS.quote(qid); if (!q) return;
       var o = q.order || guess(q), c = q.cust ? CS.cust(q.cust) : null, l = q.lead ? CS.lead(q.lead) : null;
       open();
-      if (c) { Q.cust = c.id; Q.hist = history(c.id); Q.pay = payOf(c); } else { Q.cust = 'new'; Q.pay = 'link'; }
+      if (c) { Q.cust = c.id; Q.mine = true; Q.hist = history(c.id); Q.pay = payOf(c); } else { Q.cust = 'new'; Q.pay = 'link'; }
       ['site', 'pc', 'house', 'addr', 'town', 'name', 'phone', 'contact', 'cname', 'cphone', 'time', 'pay'].forEach(function (k) { if (o[k] != null && o[k] !== '') Q[k] = o[k]; });
       if (!c) { Q.site = 'other'; if (l) { if (!tx(Q.name)) Q.name = l.company; if (!tx(Q.phone)) Q.phone = l.phone || ''; } }
       if (c && Q.site !== 'other' && !c.sites[Q.site]) Q.site = 0;
@@ -671,7 +674,7 @@
     A.desk = function () { try { if (A.closeSide) A.closeSide(); } catch (e) {} open({ kind: 'quote' }); };
     if (window.ECOQ) window.ECOQ.open = function (pre) { try { if (A.closeSide) A.closeSide(); } catch (e) {} var p = { kind: 'quote' }; if (pre) Object.keys(pre).forEach(function (k) { p[k] = pre[k]; }); open(p); };
     A.newOrder = function (el) { try { if (A.closeSide) A.closeSide(); } catch (e) {} open(el && el.dataset ? { cust: el.dataset.cust } : null); };
-    A.qoPick = function (el) { arm(); pickCust(el.dataset.id, Number(el.dataset.site) || 0); };
+    A.qoPick = function (el) { arm(); pickCust(el.dataset.id, Number(el.dataset.site) || 0); if (Q) Q.mine = true; draw(); };
     A.qoNew = function () {
       if (!Q || !tx(Q.text)) return; var t = tx(Q.text);
       if (fullPc(t)) pcIn(); else if (pcLike(t)) go('#qoQ'); else newCust();
@@ -680,9 +683,10 @@
     A.qoUse = function (el) {
       var c = CS.cust(el.dataset.id); if (!c || !Q) return; arm();
       var pc = fullPc(pcOf()), at = -1; c.sites.forEach(function (s, i) { if (fullPc(s.pc) === pc) at = i; });
-      Q.cust = c.id; Q.hist = history(c.id); Q.site = at >= 0 ? at : 'other'; Q.pc = pc; Q.name = ''; Q.phone = ''; Q.pay = payOf(c); Q.sup = null; Q.repeat = false;
+      Q.cust = c.id; Q.mine = true; Q.hist = history(c.id); Q.site = at >= 0 ? at : 'other'; Q.pc = pc; Q.name = ''; Q.phone = ''; Q.pay = payOf(c); Q.sup = null; Q.repeat = false;
       draw(); go('#qoGo', true);
     };
+    A.qoNewC = function () { if (!Q) return; arm(); Q.cust = 'new'; Q.hist = null; Q.repeat = false; Q.pay = 'link'; draw(); go('#qoName', true); };
     A.qoNotThem = function () { if (!Q) return; var s = onSite(); if (s) { Q.pc = fullPc(s.pc); Q.addr = s.name; } Q.cust = 'new'; Q.site = 'other'; Q.hist = null; Q.repeat = false; Q.pay = 'link'; draw(); go('#qoName', true); };
     A.qoSite = function (el) {
       if (!Q) return; var v = el.dataset.v, c = known(); Q.sup = null; Q.qsell = null; Q.qcost = null; Q.repeat = false;
@@ -736,7 +740,12 @@
       /* Enter after a tap (the cursor is nowhere) still moves the call on */
       if (e.key === 'Enter' && Q && (document.activeElement === document.body || !document.activeElement) && $('#qoB')) { e.preventDefault(); enter(); }
     });
-    try { var sv = JSON.parse(sessionStorage.getItem('eco-qo') || 'null'); if (sv && sv.q && Date.now() - sv.at < 15 * 60000 && !document.querySelector('#layer .modal')) setTimeout(function () { open({ kind: sv.q.kind }); var keep = Q; Object.keys(sv.q).forEach(function (k) { keep[k] = sv.q[k]; }); keep.armed = false; keep.drop = false; var i = $('#qoQ'); if (i) i.value = keep.text || ''; draw(); addrLook(); }, 900); } catch (e) {}
+    try { var sv = JSON.parse(sessionStorage.getItem('eco-qo') || 'null'); if (sv && sv.q && (!sv.q.cust || sv.q.cust === 'new' || sv.q.mine) && Date.now() - sv.at < 15 * 60000 && !document.querySelector('#layer .modal')) setTimeout(function () { open({ kind: sv.q.kind }); var keep = Q; Object.keys(sv.q).forEach(function (k) { keep[k] = sv.q[k]; }); keep.armed = false; keep.drop = false; var i = $('#qoQ'); if (i) i.value = keep.text || ''; draw(); addrLook(); }, 900); } catch (e) {}
+
+    /* 16 Dec: Start fresh, and any run step other than the order, close a half-done order so the next New order opens clean */
+    function clean() { try { sessionStorage.removeItem('eco-qo'); } catch (e) {} if (Q && document.querySelector('#layer .modal.qo')) { try { A.close(); } catch (e) {} } Q = null; persist(); }
+    window.addEventListener('eco-fresh', clean);
+    window.addEventListener('eco-step', function (e) { if (!(e.detail && e.detail.id === 'neworder')) clean(); });
 
     /* the guide: the full form fill stays for the phone order, plus the 5 second order */
     var G = window.ECOG;

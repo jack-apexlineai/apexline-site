@@ -13,3 +13,6 @@
 .si-gur.pick{border-color:#2b8a3e;background:#ebf7ee}
 .si-guw{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:14px;color:#1f6f35}
 @media (max-width:760px){.si-gur{grid-template-columns:minmax(0,1fr) 60px}.si-gur span{grid-column:1;grid-row:2}.si-gur .num{grid-row:1;grid-column:2}}
+
+/* 16 Dec: New order with no customer picked asks who it is */
+.qo-whoq{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 10px}.qo-whoq b{font-size:16px}.qo-whoq span{color:var(--mut,#6B6488);font-size:13.5px}
