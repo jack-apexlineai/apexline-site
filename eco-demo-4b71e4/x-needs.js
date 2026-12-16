@@ -259,7 +259,7 @@
     /* "Megan confirmed the price and wants to book": top right, three choices (Jack, 16 Dec) */
     function pop(x) {
       if (!x || x.st !== 'confirm' || owner(x) !== me()) return;
-      var el = document.getElementById('ndBook'); if (el && el.getAttribute('data-id') === x.id && !el.classList.contains('ap')) return;
+      var el = document.getElementById('ndBook'); if (el && el.getAttribute('data-id') === x.id) return;   /* already up, or autopilot is part way through it */
       if (!el) { el = document.createElement('div'); el.id = 'ndBook'; el.className = 'nd-bk'; el.setAttribute('role', 'dialog'); document.body.appendChild(el); }
       el.setAttribute('data-id', x.id); el.classList.remove('ap');
       el.setAttribute('aria-label', x.wname + ' confirmed the price and wants to book');
@@ -270,7 +270,7 @@
         '<button class="btn" data-act="ndBk" data-v="auto" data-id="' + h(x.id) + '">' + ic('sparkles') + '<span>Hand to autopilot<small>Type the job in plain English</small></span></button></div>';
     }
     function popAll() { var p = me(); if (!p || !Q(p)) return; var x = Q(p).filter(function (y) { return y.st === 'confirm'; })[0], el = document.getElementById('ndBook'); if (x) pop(x); else if (el && !el.classList.contains('ap')) el.remove(); }
-    A.ndBookOpen = function (el) { var x = find(el.dataset.id); try { A.close(); } catch (e) {} if (x) { var b = document.getElementById('ndBook'); if (b) b.remove(); pop(x); } };
+    A.ndBookOpen = function (el) { var x = find(el.dataset.id); try { A.close(); } catch (e) {} if (x) { var b = document.getElementById('ndBook'); if (b && b.querySelector('#ndAp:disabled')) return; if (b) b.remove(); pop(x); } };
     A.ndBookX = function () { var el = document.getElementById('ndBook'); if (el) el.remove(); toast('<b>Left for later.</b> It stays on your list as "wants to book".', 'clock'); };
     function booked(x, did) { x.st = 'sent'; x.sentAt = hm(new Date()); x.did = did; CS.save(); redraw(); pill(); }
     A.ndBk = function (el) {

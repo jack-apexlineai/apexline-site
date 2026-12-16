@@ -31,3 +31,17 @@
 .sp-up.three{grid-template-columns:repeat(3,1fr)}
 .sp-need{display:flex;gap:10px;align-items:center;background:var(--amber-l,#fff4e0);border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:14px}.sp-need svg{width:20px;height:20px;color:var(--amber,#d98200);flex:none}
 @media (max-width:900px){.sp-up.three{grid-template-columns:1fr}}
+/* 16 Dec: Confirm booked on, Complete add ticket, and everything sent opens */
+.sp-cf{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;justify-content:flex-end}
+.sp-cf label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:var(--muted,#667)}
+.sp-cf input,.sp-cf select{font:inherit;font-size:15px;min-height:44px;padding:8px 10px;border:1px solid var(--line,#d6dae4);border-radius:10px;background:var(--card,#fff);color:inherit;box-sizing:border-box;max-width:170px}
+.sp-open{cursor:pointer}.sp-open:hover{background:rgba(0,0,0,.03)}
+.sp-view{display:inline-flex;gap:5px;align-items:center;font-size:13px;font-weight:700;color:#1c4fb8}
+.sp-view svg{width:14px;height:14px}
+.sp-doc{border:1px solid var(--line,#d6dae4);border-radius:12px;padding:14px 16px;margin:0 0 10px;background:var(--card,#fff)}
+.sp-doc h3{margin:0 0 10px;font-size:17px}
+.sp-dg{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+.sp-dx small{display:block;font-size:11.5px;color:var(--muted,#667);text-transform:uppercase;letter-spacing:.04em}
+.sp-dx b{font-size:14.5px}
+.sp-dt{width:100%;border-collapse:collapse;font-size:14px}.sp-dt th,.sp-dt td{text-align:left;padding:6px 4px;border-top:1px solid var(--line,#eceef4)}
+@media (max-width:760px){.sp-cf{justify-content:flex-start}}

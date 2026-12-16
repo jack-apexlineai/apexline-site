@@ -17,7 +17,7 @@
   function lc(off) { var s = dS(off); return /^(Today|Tomorrow|Yesterday)$/.test(s) ? s.toLowerCase() : s; }
   function dD(off) { var d = CS.dayDate(off); return d.getDate() + ' ' + MON[d.getMonth()]; }
   function toast(t, i) { var b = $('#toasts'), el = document.createElement('div'); el.className = 'toast'; el.innerHTML = ic(i || 'circle-check') + '<span>' + t + '</span>'; b.appendChild(el); setTimeout(function () { el.remove(); }, 5200); }
-  function mine() { return CS.S.jobs.filter(function (j) { return j.sup === sid && j.status !== 'cancelled'; }); }
+  function mine() { var L = CS.S.jobs.filter(function (j) { return j.sup === sid && j.status !== 'cancelled'; }), v = null; try { v = ppo(); } catch (e) {} return v ? L.concat([v]) : L; }
   function site(j) { var s = CS.jobSite(j); return s.name + (s.pc ? ', ' + s.pc : ''); }
   function SI() { try { return P.ECOSUPIN ? P.ECOSUPIN.si() : null; } catch (e) { return null; } }
   function poss(n) { return /s$/i.test(n) ? n + '\'' : n + '\'s'; }
@@ -28,8 +28,12 @@
     if (!D[sid]) {
       var J = CS.S.jobs.filter(function (j) { return j.sup === sid; }), dn = J.filter(function (j) { return j.status === 'done' || j.wtn === 'received'; }), c0 = dn[0] && CS.cust(dn[0].cust);
       var L = D[sid] = [];
-      L.push({ k: 'wtn', file: 'WTN-' + (dn[0] ? dn[0].id : 'ECO-29031') + '.pdf', day: -2, at: '08:51', st: 'Read and filed to ' + poss(c0 ? c0.name : 'the customer') + ' portal', ok: 1 });
-      L.push({ k: 'ticket', file: 'Tickets-week-49.pdf', day: -5, at: '17:40', st: Math.max(2, Math.min(4, dn.length)) + ' pages split into ' + Math.max(2, Math.min(4, dn.length)) + ' tickets, each matched to its order and weight filed', ok: 1 });
+      /* Jack, 16 Dec: every partner shows its own real items, and each one opens. A ticket and a transfer note per finished job. */
+      var HJ = dn.map(function (j) { return { id: j.id, cust: j.cust, desc: CS.jobDesc(j), site: site(j), day: Math.min(j.day, -1), t: j.t || Math.round((CS.tonnes(j) || 2.1) * 10) / 10 }; });
+      try { if (P.ECOV3 && P.ECOV3.all) P.ECOV3.all().filter(function (o) { return o.sup === sid && o.src === 'h' && o.status !== 'cancelled' && o.off < -1; }).sort(function (a, b) { return b.off - a.off; }).slice(0, 4).forEach(function (o) { if (HJ.length < 4) HJ.push({ id: o.id, cust: o.cust, desc: CS.jobDesc(o), site: (function () { try { return site(o); } catch (e) { return ''; } })(), day: o.off, t: Math.round((CS.tonnes(o) || 2.1) * 10) / 10 }); }); } catch (e) {}
+      HJ.slice(0, 4).forEach(function (x, i) { var cn = (CS.cust(x.cust) || {}).name || 'the customer';
+        L.push({ k: 'wtn', file: 'Transfer-note-' + x.id + '.pdf', day: x.day, at: ['08:51', '16:20', '09:35', '15:02'][i], st: 'Read and filed to ' + poss(cn) + ' portal', ok: 1, job: x });
+        L.push({ k: 'ticket', file: 'Ticket-' + x.id + '.pdf', day: x.day, at: ['08:50', '16:19', '09:34', '15:01'][i], st: 'Read ' + x.t + ' t, matched to ' + x.id + ', weight filed', ok: 1, job: x }); });
       L.push({ k: 'inv', file: (su.name.split(' ')[0].slice(0, 2).toUpperCase()) + '-' + (2270 + sid.length * 7 + (+sid.slice(1) || 1)) + '.pdf', day: -6, at: '16:02', st: 'Matched to its purchase orders, in Xero, paid on your terms', ok: 1 });
       L.push({ k: 'price', file: su.name.replace(/\W+/g, '-') + '-prices-Dec.xlsx', day: -12, at: '09:14', st: 'Read: ' + (su.areas.length * 5 + 6) + ' prices, 3 changes within 5% went straight in', ok: 1 });
       L.push({ k: 'inv', file: (su.name.split(' ')[0].slice(0, 2).toUpperCase()) + '-' + (2241 + (+sid.slice(1) || 1)) + '.pdf', day: -20, at: '11:30', st: 'Matched, paid ' + dD(-8), ok: 1 });
@@ -38,7 +42,28 @@
   }
   function logDoc(k, file, st) { docs().unshift({ k: k, file: file, day: 0, at: ('0' + new Date().getHours()).slice(-2) + ':' + ('0' + new Date().getMinutes()).slice(-2), st: st, ok: 1 }); }
   var DK = { price: ['list', 'Price list', 'brand'], inv: ['receipt', 'Invoice', 'mail'], ticket: ['receipt', 'Tickets', 'web'], wtn: ['certificate', 'Transfer note', 'ok'] };
-  function docRow(d) { var k = DK[d.k]; return '<div class="sp-row"><div class="sp-po"><small>' + k[1] + '</small><b>' + (d.day === 0 ? 'Today' : dS(d.day)) + '</b></div><div class="sp-bd"><b>' + h(d.file) + '</b><span>' + ic('sparkles') + h(d.st) + '</span></div><div class="sp-rt"><span class="tag ' + (d.reading ? 'amber' : k[2]) + '">' + (d.reading ? 'Being read' : d.at) + '</span></div></div>'; }
+  function docRow(d) { var k = DK[d.k], ix = docs().indexOf(d); return '<div class="sp-row sp-open" data-act="docOpen" data-i="' + ix + '" role="button" tabindex="0"><div class="sp-po"><small>' + k[1] + '</small><b>' + (d.day === 0 ? 'Today' : dS(d.day)) + '</b></div><div class="sp-bd"><b>' + h(d.file) + '</b><span>' + ic('sparkles') + h(d.st) + '</span></div><div class="sp-rt"><span class="tag ' + (d.reading ? 'amber' : k[2]) + '">' + (d.reading ? 'Being read' : d.at) + '</span><span class="sp-view">' + ic('eye') + 'Open</span></div></div>'; }
+  /* open what was sent: the ticket, the transfer note, the price list or the invoice, as Eco-Cycle read it */
+  function docView(d) {
+    var k = DK[d.k], x = d.job, bx = function (l, v) { return '<div class="sp-dx"><small>' + l + '</small><b>' + v + '</b></div>'; }, body;
+    if (d.k === 'ticket' && x) body = '<div class="sp-doc"><h3>Weighbridge ticket</h3><div class="sp-dg">' + bx('Order', h(x.id)) + bx('Date', dS(x.day)) + bx('Carrier', h(su.name)) + bx('Load', h(x.desc)) + bx('From', h(x.site)) + bx('Gross', (x.t + 9.6).toFixed(2) + ' t') + bx('Tare', '9.60 t') + bx('Net weight', x.t + ' t') + '</div></div>';
+    else if (d.k === 'wtn' && x) body = '<div class="sp-doc"><h3>Waste transfer note</h3><div class="sp-dg">' + bx('Order', h(x.id)) + bx('Date', dS(x.day)) + bx('Producer', h((CS.cust(x.cust) || {}).name || '')) + bx('Carrier', h(su.name) + (su.cbdu ? ', ' + h(su.cbdu) : '')) + bx('Collected from', h(x.site)) + bx('Waste', h(x.desc) + ', mixed construction (EWC 17 09 04)') + bx('Weight', x.t + ' t') + bx('Taken to', h(su.name) + (su.base ? ', ' + h(su.base) : '')) + '</div><p class="muted">Signed by the driver and the site contact. Filed to the customer\'s portal.</p></div>';
+    else if (d.k === 'price') { var R = (su.rates && su.rates.skip) || {}, zs = Object.keys(R); body = '<div class="sp-doc"><h3>Price list, ' + h(su.name) + '</h3><p class="muted">Covers ' + h(su.areas.join(', ')) + '. Prices + VAT.</p>' + (zs.length ? '<table class="sp-dt"><tr><th>Skip</th><th>Price</th></tr>' + zs.map(function (z) { return '<tr><td>' + z + ' yard</td><td>' + money(R[z]) + '</td></tr>'; }).join('') + '</table>' : '<p>' + h(d.st) + '</p>') + '</div>'; }
+    else { var J = mine().slice(0, 4); body = '<div class="sp-doc"><h3>Invoice ' + h(d.file.replace(/\.\w+$/, '')) + '</h3>' + (J.length ? '<table class="sp-dt"><tr><th>Order</th><th>Job</th><th>Net</th></tr>' + J.map(function (j) { return '<tr><td>' + h(j.id) + '</td><td>' + h(CS.jobDesc(j)) + '</td><td>' + money(j.cost) + '</td></tr>'; }).join('') + '</table>' : '') + '<p class="muted">' + h(d.st) + '</p></div>'; }
+    $('#layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-label="' + h(d.file) + '"><div class="mhd"><h2>' + ic(k[0]) + h(d.file) + '</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div><div class="mbd">' + body + '<p class="muted" style="font-size:13px">' + ic('sparkles') + ' ' + h(d.st) + '</p></div><div class="mft"><span class="sp"></span><button class="btn" data-act="close">Close</button></div></div>';
+  }
+  /* a new purchase order waiting for this partner when none of their live jobs needs confirming, so every partner has one to confirm */
+  function ppo() {
+    var D = CS.S.ppo || (CS.S.ppo = {});
+    if (D[sid] === undefined) {
+      D[sid] = null;
+      if (!CS.S.jobs.some(function (j) { return j.sup === sid && j.status === 'booked'; })) {
+        var o = null; try { o = P.ECOV3 && P.ECOV3.all ? P.ECOV3.all().filter(function (x) { return x.sup === sid && x.src === 'h' && x.status !== 'cancelled' && x.svc === 'skip'; })[0] : null; } catch (e) {}
+        if (o) D[sid] = { id: 'ECO-' + (29400 + (+sid.slice(1) || 1)), virt: 1, cust: o.cust, site: o.site, addr: o.addr, svc: o.svc, size: o.size, qty: o.qty || 1, sup: sid, cost: o.cost, sell: o.sell, status: 'booked', day: 2, log: [] };
+      }
+    }
+    return D[sid];
+  }
   function groups() {
     var L = mine();
     return {
@@ -55,24 +80,24 @@
   }
   function what(j) {
     if (j.status === 'booked') return ['New order, please confirm', 'amber'];
-    if (j.status === 'confirmed') return [(j.day <= 0 ? 'Deliver today' : 'Deliver ' + lc(j.day)) + (j.eta ? ', ' + j.eta : ''), 'brand'];
-    if (j.status === 'collection') return ['Collect ' + lc(j.colDay == null ? 0 : j.colDay), 'web'];
-    if (j.status === 'exchange') return ['Swap ' + lc(j.exDay == null ? 0 : j.exDay), 'mail'];
+    if (j.status === 'confirmed') return ['Delivery ' + lc(j.day <= 0 ? 0 : j.day) + (j.eta ? ', ' + CS.ampm(j.eta) : ''), 'brand'];
+    if (j.status === 'collection') return ['Collection ' + lc(j.colDay == null ? 0 : j.colDay), 'web'];
+    if (j.status === 'exchange') return ['Exchange ' + lc(j.exDay == null ? 0 : j.exDay), 'mail'];
     if (j.status === 'onhire') return ['On site since ' + lc(j.day), 'ok'];
     return ['Done' + (j.t ? ', ' + j.t + ' t on the ticket' : ''), ''];
   }
   function btns(j) {
-    if (j.status === 'booked') return '<button class="btn pri" data-act="confirm" data-id="' + j.id + '">' + ic('check') + 'Confirm</button>';
-    if (j.status === 'confirmed' && j.day <= 0) return '<button class="btn pri" data-act="delivered" data-id="' + j.id + '">' + ic('truck') + 'Delivered</button>';
-    if (j.status === 'collection') return '<button class="btn pri" data-act="collect" data-id="' + j.id + '">' + ic('receipt') + 'Collected, add the ticket</button>';
-    if (j.status === 'exchange') return '<button class="btn pri" data-act="swapped" data-id="' + j.id + '">' + ic('exchange') + 'Swapped, add the ticket</button>';
-    if (j.status === 'onhire') return '<button class="btn" data-act="collect" data-id="' + j.id + '">' + ic('receipt') + 'Collected early, add the ticket</button>';
+    /* Jack, 16 Dec: a new order is confirmed with the date and AM or PM it is booked for, and their own order number if they have one.
+       Every job type then ends the same way: Complete, add ticket. */
+    if (j.status === 'booked') { var d = CS.dayDate(Math.max(j.day, 0)), iso = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2), pm = /^PM/.test(CS.ampm(j.eta) || '');
+      return '<span class="sp-cf"><label>Confirm booked on<input type="date" id="cfD-' + j.id + '" value="' + iso + '"></label><label>Time<select id="cfT-' + j.id + '"><option' + (pm ? '' : ' selected') + '>AM (8 to 12)</option><option' + (pm ? ' selected' : '') + '>PM (12 to 4)</option></select></label><label>Add your order number<input id="cfR-' + j.id + '" placeholder="Optional" autocomplete="off"></label><button class="btn pri" data-act="confirm" data-id="' + j.id + '">' + ic('check') + 'Confirm booked on</button></span>'; }
+    if ((j.status === 'confirmed' && j.day <= 1) || j.status === 'collection' || j.status === 'exchange') return '<button class="btn pri" data-act="complete" data-id="' + j.id + '">' + ic('receipt') + 'Complete, add ticket</button>';
     return '';
   }
   function row(j) {
     var w = what(j), c = CS.cust(j.cust) || {};
     return '<div class="sp-row" id="po-' + j.id + '"><div class="sp-po"><small>Purchase order</small><b>' + h(j.id) + '</b></div><div class="sp-bd"><b>' + h(CS.jobDesc(j)) + '</b><span>' + ic('map-pin') + h(site(j)) + '</span>' +
-      (j.contact || c.contact ? '<span>' + ic('user') + 'Site contact ' + h(j.contact || c.contact) + (c.phone ? ', ' + h(c.phone) : '') + '</span>' : '') + (j.note ? '<span class="sp-note">' + ic('message') + h(j.note) + '</span>' : '') +
+      (j.contact || c.contact ? '<span>' + ic('user') + 'Site contact ' + h(j.contact || c.contact) + (c.phone ? ', ' + h(c.phone) : '') + '</span>' : '') + (j.note ? '<span class="sp-note">' + ic('message') + h(j.note) + '</span>' : '') + (j.supRef ? '<span>' + ic('link') + 'Your order number ' + h(j.supRef) + '</span>' : '') +
       '</div><div class="sp-rt"><span class="tag ' + w[1] + '">' + h(w[0]) + '</span><b class="num">' + money(j.cost) + '</b><span class="sp-acts">' + btns(j) + '</span></div></div>';
   }
   function sec(t, icn, L, none) { return '<div class="cp-sec">' + ic(icn) + t + ' <span class="sp-n">' + L.length + '</span></div><div class="cp-card">' + (L.length ? L.map(row).join('') : '<div class="cp-none">' + none + '</div>') + '</div>'; }
@@ -115,7 +140,7 @@
   }
   function vOrders() {
     var G = groups();
-    return '<div class="cp-h"><div class="bd"><h1>Your orders</h1><p>Every purchase order from Eco-Cycle. Confirm new ones, mark deliveries and add the ticket when you collect.</p></div></div>' +
+    return '<div class="cp-h"><div class="bd"><h1>Your orders</h1><p>Every purchase order from Eco-Cycle. Confirm new ones with the date you have booked them for. When a job is done, press Complete, add ticket.</p></div></div>' +
       (G.confirm.length ? sec('To confirm', 'alert', G.confirm, '') : '') + sec('Today and tomorrow', 'truck', G.today, 'Nothing due today or tomorrow.') + sec('Booked for later', 'calendar', G.later, 'Nothing booked further ahead.') + sec('On hire', 'skip', G.onhire, 'Nothing on hire.') + sec('Done', 'check', G.done.slice(0, 8), 'Nothing finished yet.');
   }
   function drop(kind) {
@@ -146,33 +171,44 @@
       set('#cview', view === 'orders' ? vOrders() : view === 'prices' ? vPrices() : view === 'money' ? vMoney() : view === 'docs' ? vDocs() : vHome());
     } catch (e) {}
   }
-  function job(id) { return CS.job(id); }
+  function job(id) { var v = null; try { v = ppo(); } catch (e) {} return v && v.id === id ? v : CS.job(id); }
+  function kindOf(j) { return j.status === 'exchange' ? 'Exchange' : j.status === 'collection' || j.status === 'onhire' ? 'Collection' : 'Delivery'; }
   function ticketForm(j, swap) {
     var c = CS.cust(j.cust) || {}, typ = CS.tonnes(j);
-    form = { id: j.id, swap: swap };
-    $('#layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-label="Add the ticket"><div class="mhd"><h2>' + ic('receipt') + (swap ? 'Swapped ' : 'Collected ') + h(j.id) + '</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div><div class="mbd">' +
+    var kd = kindOf(j), del = kd === 'Delivery'; form = { id: j.id, swap: swap, kd: kd };
+    $('#layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-label="Add the ticket"><div class="mhd"><h2>' + ic('receipt') + 'Complete ' + h(j.id) + ', ' + kd.toLowerCase() + '</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div><div class="mbd">' +
       '<p style="margin-top:0"><b>' + h(CS.jobDesc(j)) + '</b>, ' + h(site(j)) + '</p>' +
-      '<label class="drop sp-drop sm" for="spTk">' + ic('eye') + '<b>Photo of the weighbridge ticket</b><span id="spTkTxt">Take a photo or pick the file. The weight is read off it for you.</span><input type="file" id="spTk" accept="image/*,.pdf" hidden></label>' +
-      '<div class="field"><label for="spT">Net weight on the ticket, tonnes</label><input id="spT" inputmode="decimal" value="' + typ + '"></div>' +
-      '<p class="muted" style="font-size:13px">The transfer note is made from this and filed to ' + h(poss(c.name || 'the customer')) + ' portal with the ticket. Eco-Cycle invoices the job straight after.</p></div>' +
-      '<div class="mft"><button class="btn" data-act="close">Cancel</button><span class="sp"></span><button class="btn pri" data-act="tkGo">' + ic('send') + 'Send the ticket</button></div></div>';
+      '<label class="drop sp-drop sm" for="spTk">' + ic('eye') + '<b>' + (del ? 'Photo of the delivery ticket' : 'Photo of the weighbridge ticket') + '</b><span id="spTkTxt">' + (del ? 'Take a photo or pick the file. It is filed to the order.' : 'Take a photo or pick the file. The weight is read off it for you.') + '</span><input type="file" id="spTk" accept="image/*,.pdf" hidden></label>' +
+      (del ? '<p class="muted" style="font-size:13px">The customer is told it has arrived and the ticket is filed to ' + h(poss(c.name || 'the customer')) + ' portal.</p></div>' : '<div class="field"><label for="spT">Net weight on the ticket, tonnes</label><input id="spT" inputmode="decimal" value="' + typ + '"></div>' +
+      '<p class="muted" style="font-size:13px">The transfer note is made from this and filed to ' + h(poss(c.name || 'the customer')) + ' portal with the ticket. Eco-Cycle invoices the job straight after.</p></div>') +
+      '<div class="mft"><button class="btn" data-act="close">Cancel</button><span class="sp"></span><button class="btn pri" data-act="tkGo">' + ic('check') + 'Complete, add ticket</button></div></div>';
   }
   var A = {
     go: function (el) { view = el.dataset.v; render(); window.scrollTo(0, 0); },
     close: function () { $('#layer').innerHTML = ''; form = null; },
-    confirm: function (el) { var j = job(el.dataset.id); if (!j) return; j.status = 'confirmed'; CS.jobLog(j, 'Confirmed by ' + su.name + ' on the partner portal'); commit(su.name + ' confirmed ' + j.id + ' on the partner portal'); toast('Confirmed. ' + h(j.id) + ' is on the Eco-Cycle board as confirmed.', 'check'); },
-    delivered: function (el) { var j = job(el.dataset.id); if (!j) return; j.status = 'onhire'; j.day = Math.min(j.day, 0); CS.jobLog(j, 'Delivered, marked by ' + su.name + ' on the partner portal'); commit(su.name + ' delivered ' + j.id); toast('Marked delivered. The customer has been told.', 'truck'); },
-    collect: function (el) { var j = job(el.dataset.id); if (j) ticketForm(j, false); },
-    swapped: function (el) { var j = job(el.dataset.id); if (j) ticketForm(j, true); },
+    confirm: function (el) {
+      var j = job(el.dataset.id); if (!j) return; var dv = ($('#cfD-' + j.id) || {}).value, tv = ($('#cfT-' + j.id) || {}).value || 'AM (8 to 12)', rv = String(($('#cfR-' + j.id) || {}).value || '').trim();
+      if (dv) { var p = dv.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]), off = Math.round((d - CS.dayDate(0)) / 86400000); if (!isNaN(off) && off >= 0) j.day = off; }
+      j.status = 'confirmed'; j.eta = CS.ampm(tv); if (rv) j.supRef = rv;
+      var when = dS(j.day) + ' ' + j.eta; CS.jobLog(j, 'Confirmed by ' + su.name + ' on the partner portal: booked on ' + when + (rv ? ', their order number ' + rv : ''));
+      commit(su.name + ' confirmed ' + j.id + ' for ' + when + (rv ? ', their order number ' + rv : '')); toast('Confirmed booked on ' + h(when) + '. ' + h(j.id) + ' is on the Eco-Cycle board as confirmed.', 'check');
+    },
+    complete: function (el) { var j = job(el.dataset.id); if (j) ticketForm(j, j.status === 'exchange'); },
+    delivered: function (el) { A.complete(el); },
+    collect: function (el) { A.complete(el); },
+    swapped: function (el) { A.complete(el); },
+    docOpen: function (el) { var d = docs()[+el.dataset.i]; if (d && !d.reading) docView(d); },
     tkGo: function () {
-      var j = form && job(form.id); if (!j) return; var t = parseFloat(String(($('#spT') || {}).value || '').replace(',', '.'));
+      var j = form && job(form.id); if (!j) return;
+      if (form.kd === 'Delivery') { var c0 = CS.cust(j.cust) || {}; j.status = 'onhire'; j.day = Math.min(j.day, 0); CS.jobLog(j, 'Delivery complete, ticket added by ' + su.name + ' on the partner portal'); logDoc('ticket', 'Ticket-' + j.id + '.jpg', 'Delivery ticket filed to ' + poss(c0.name || 'the customer') + ' portal'); A.close(); commit(su.name + ' completed the delivery on ' + j.id + ', ticket added'); toast('Complete. Ticket added and the customer has been told.', 'receipt'); return; }
+      var t = parseFloat(String(($('#spT') || {}).value || '').replace(',', '.'));
       if (!(t > 0 && t < 40)) { toast('Put the net weight from the ticket in tonnes, for example 2.4.', 'alert'); return; }
       var c = CS.cust(j.cust) || {}, swap = form.swap; j.t = Math.round(t * 100) / 100; j.wtn = 'received'; j.tkBy = sid;
-      if (swap) { j.status = 'onhire'; j.exDay = null; CS.jobLog(j, 'Swapped by ' + su.name + ', ticket ' + j.t + ' t added on the partner portal'); }
-      else { j.status = 'done'; j.colDay = null; j.doneAt = Date.now(); CS.jobLog(j, 'Collected by ' + su.name + ', ticket ' + j.t + ' t and transfer note added on the partner portal'); }
+      if (swap) { j.status = 'onhire'; j.exDay = null; CS.jobLog(j, 'Exchange complete by ' + su.name + ', ticket ' + j.t + ' t added on the partner portal'); }
+      else { j.status = 'done'; j.colDay = null; j.doneAt = Date.now(); CS.jobLog(j, 'Collection complete by ' + su.name + ', ticket ' + j.t + ' t and transfer note added on the partner portal'); }
       logDoc('ticket', 'Ticket-' + j.id + '.jpg', 'Read ' + j.t + ' t, transfer note filed to ' + poss(c.name || 'the customer') + ' portal');
-      A.close(); commit(su.name + (swap ? ' swapped ' : ' collected ') + j.id + ', ticket ' + j.t + ' t, transfer note filed to ' + poss(c.name || 'the customer') + ' portal');
-      toast('Ticket sent, ' + j.t + ' t. The transfer note is on ' + h(poss(c.name || 'the customer')) + ' portal' + (swap ? '.' : ' and Eco-Cycle invoices the job now.'), 'receipt');
+      A.close(); commit(su.name + (swap ? ' completed the exchange on ' : ' completed the collection on ') + j.id + ', ticket ' + j.t + ' t, transfer note filed to ' + poss(c.name || 'the customer') + ' portal');
+      toast('Complete. Ticket added, ' + j.t + ' t. The transfer note is on ' + h(poss(c.name || 'the customer')) + ' portal' + (swap ? '.' : ' and Eco-Cycle invoices the job now.'), 'receipt');
     },
     send: function (el) { upload(el.dataset.kind, null); },
     docSend: function () { docPack(null); }
