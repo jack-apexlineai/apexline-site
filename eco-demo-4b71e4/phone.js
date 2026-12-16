@@ -39,13 +39,29 @@
   var V = {};
   /* gross profit this month: the same figure as Ben's Home and the report below, once the order history is loaded */
   function monthGp() { var f = null; try { f = PV3() && PV3().forecast && PV3().forecast(); } catch (e) { f = null; } return f ? { margin: f.cur.s.margin } : S.months[S.months.length - 1]; }
+  /* today's jobs: done of all, on the way, not confirmed (the office's live board when it is there) */
+  function jobNums() {
+    try { var B = (window.parent && window.parent !== window && window.parent.ECOBOARD) || window.ECOBOARD, d = B && B.data(); if (d && d.n && d.n.all) return { all: d.n.all, done: d.n.done || 0, way: d.n.way || 0, wait: d.n.wait || 0 }; } catch (e) {}
+    var T = S.jobs.filter(function (j) { return j.status !== 'cancelled' && (j.day === 0 || j.exDay === 0 || j.colDay === 0); });
+    return { all: T.length, done: T.filter(function (j) { return j.status === 'done' || (j.day === 0 && j.status === 'onhire'); }).length, way: 0, wait: T.filter(function (j) { return j.status === 'booked'; }).length };
+  }
+  /* Ben's own Needs you today, the same list as the computer (kept by the office in the shared data) */
+  function benNeeds() { var L = (CS.S.needs && CS.S.needs.ben) || []; return L.filter(function (x) { return x && x.id; }); }
+  /* Home (Jack, 16 Dec): clean dashboards to read at a glance, then what needs him today */
   V.home = function () {
-    var st = CS.stats(), mtd = monthGp(), rv = (S.reviews || []).filter(function (r) { return r.st === 'waiting'; }).length;
-    return '<div class="phello"><h2>' + greeting() + ', Ben</h2><p>Your business at a glance. The team runs the day from the office.</p></div>' +
-      '<div class="ptiles"><button class="ptile" data-act="tab" data-v="jobs"><small>Jobs today</small><b>' + jobsToday(st.today) + '</b></button><button class="ptile" data-act="tab" data-v="team"><small>Team</small><b>' + teamIn().length + ' in</b></button><button class="ptile hero" data-act="tab" data-v="money"><small>Margin, month</small><b>£' + (mtd.margin / 1000).toFixed(1) + 'k</b></button></div>' +
-      '<div class="psec">' + ic('trending-up') + 'Reports</div><div class="plist"><button class="pjob" data-act="tab" data-v="report"><span class="bd"><b>Weekly report</b><small>Revenue, gross profit, quotes, overdue, top customers</small></span>' + ic('chevron-right') + '</button><button class="pjob" data-act="tab" data-v="team"><span class="bd"><b>Team</b><small>Who\'s in, and what each person brings in</small></span>' + ic('chevron-right') + '</button><button class="pjob" data-act="pask"><span class="bd"><b>Ask</b><small>Anything about a customer, a partner, a job or the month</small></span>' + ic('chevron-right') + '</button></div>' +
-      (apWaiting().length ? '<button class="acard pap-go" data-act="tab" data-v="approve"><b>' + apWaiting().length + ' waiting for your OK</b><span class="muted" style="font-size:13px">' + h(apWaiting().map(function (r) { return WHO[r.from] || r.from; }).filter(function (n, i, a) { return a.indexOf(n) === i; }).join(', ')) + ' sent ' + (apWaiting().length === 1 ? 'it' : 'them') + '. Approve, decline or add a note.</span></button>' : '') +
-      '<div class="psec">' + ic('hourglass') + 'Done for you today</div><div class="acard"><b style="font-size:26px">' + Math.floor(S.saved.mins / 60) + 'h ' + (S.saved.mins % 60) + 'm</b><span class="muted" style="font-size:13px">of admin, ' + S.saved.actions + ' tasks. Estimate.</span></div>';
+    var st = CS.stats(), mtd = monthGp(), jn = jobNums(), pc = jn.all ? Math.round(jn.done / jn.all * 100) : 0, T = (S.cover && S.cover.team) || [], tin = teamIn().length;
+    var w = apWaiting(), N = benNeeds(), open = N.filter(function (x) { return x.st !== 'sent'; });
+    var k = function (v) { return '£' + (Math.abs(v) >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v)); };
+    return '<div class="phello"><h2>' + greeting() + ', Ben</h2><p>Your business at a glance.</p></div>' +
+      '<button class="pd-hero" data-act="tab" data-v="report"><small>Gross profit this month</small><b>' + k(mtd.margin) + '</b><span>Tap for the weekly report</span></button>' +
+      '<div class="pd-grid"><button class="pd-t" data-act="tab" data-v="jobs"><small>Jobs today</small><b>' + jn.done + ' of ' + jn.all + '</b><i class="pbar"><em style="width:' + pc + '%"></em></i><span>' + (jn.wait ? jn.wait + ' not confirmed' : 'On track') + '</span></button>' +
+      '<button class="pd-t" data-act="tab" data-v="team"><small>Team</small>' + (T.length ? '<b>' + tin + ' of ' + T.length + ' in</b><i class="pbar"><em style="width:' + Math.round(tin / T.length * 100) + '%"></em></i>' : '<b>Who\'s in</b>') + '<span>And what each person brings in</span></button>' +
+      '<button class="pd-t" data-act="tab" data-v="money"><small>Owed to you</small><b>' + k(st.owed) + '</b><i class="pbar red"><em style="width:' + (st.owed ? Math.min(100, Math.round(st.overdue / st.owed * 100)) : 0) + '%"></em></i><span>' + k(st.overdue) + ' overdue</span></button>' +
+      '<button class="pd-t" data-act="tab" data-v="approve"><small>Waiting for your OK</small><b>' + w.length + '</b><i class="pbar' + (w.length ? ' red' : '') + '"><em style="width:' + (w.length ? 100 : 0) + '%"></em></i><span>' + (w.length ? 'From ' + h(w.map(function (r) { return WHO[r.from] || r.from; }).filter(function (n, i, a) { return a.indexOf(n) === i; }).join(', ')) : 'Nothing waiting') + '</span></button></div>' +
+      '<div class="psec">' + ic('bell') + 'Needs you today</div>' +
+      (w.length || open.length ? '' : '<div class="acard"><span class="muted" style="font-size:14px">' + ic('circle-check') + ' Nothing needs you. The team has the day.</span></div>') +
+      w.map(function (r) { return '<button class="acard pd-n" data-act="apOpen" data-id="' + r.id + '"><span class="pap-h"><span class="tag">' + h(r.kind) + '</span><small>From ' + h(WHO[r.from] || r.from) + '</small></span><b>' + h(r.title) + '</b><span class="pap-w">' + h(r.why) + '</span></button>'; }).join('') +
+      (open.length ? '<div class="acard pd-q"><div class="pd-qh"><b>' + open.length + ' drafted for you</b><button class="btn pri" data-act="pdAll">' + ic('bolt') + 'Do it all now</button></div>' + open.map(function (x) { return '<div class="pd-qi"><span><b>' + h(x.to) + '</b><small>' + h(x.what) + '</small><small class="pd-at">Goes out at ' + h(x.at || '') + '</small></span><button class="btn" data-act="pdOne" data-id="' + h(x.id) + '">' + ic('send') + 'Send</button></div>'; }).join('') + '</div>' : '');
   };
   V.inbox = function () {
     return '<div class="plist">' + sorted().map(function (t) {
@@ -69,7 +85,7 @@
     function soonOf(j) { var d = j.day === 0 || j.day === 1 ? ['Delivery', j.day] : j.exDay === 0 || j.exDay === 1 ? ['Exchange', j.exDay] : j.colDay === 0 || j.colDay === 1 ? ['Collection', j.colDay] : null; return d && j.status !== 'done' && j.status !== 'cancelled' ? d : null; }
     var soon = S.jobs.filter(function (j) { return soonOf(j) && j.status !== 'booked'; }).sort(function (a, b) { return soonOf(a)[1] - soonOf(b)[1]; });
     function row(j, chase) { var c = CS.cust(j.cust), s = CS.jobSite(j), sd = !chase && soonOf(j); return '<div class="pjob"><span class="bd"><b>' + j.id + ', ' + h(CS.jobDesc(j)) + '</b><small>' + h(c.name) + ', ' + h(s.pc) + ' · ' + (sd ? sd[0] + ' ' + (sd[1] === 0 ? 'today' : 'tomorrow') : CS.fmtDay(j.day)) + ' · ' + h(CS.sup(j.sup).name) + '</small></span>' + (chase ? '<span class="tag amber">' + ic('bell') + 'Being chased</span>' : '<span class="tag ok">' + money(j.sell - j.cost) + '</span>') + '</div>'; }
-    var jn = (function () { try { var B = (window.parent && window.parent !== window && window.parent.ECOBOARD) || window.ECOBOARD, d = B && B.data(); if (d && d.n && d.n.all) return { all: d.n.all, done: d.n.done || 0, way: d.n.way || 0, wait: d.n.wait || 0 }; } catch (e) {} var T = S.jobs.filter(function (j) { return j.status !== 'cancelled' && (j.day === 0 || j.exDay === 0 || j.colDay === 0); }); return { all: T.length, done: T.filter(function (j) { return j.status === 'done' || (j.day === 0 && j.status === 'onhire'); }).length, way: 0, wait: T.filter(function (j) { return j.status === 'booked'; }).length }; })();
+    var jn = jobNums();
     var left = Math.max(0, jn.all - jn.done), pc = jn.all ? Math.round(jn.done / jn.all * 100) : 0, track = jn.wait === 0;
     var top = '<div class="acard pjn"><small>Today\'s jobs</small><b>' + jn.done + ' of ' + jn.all + ' done</b><i class="pbar"><em style="width:' + pc + '%"></em></i><span>' + left + ' left' + (jn.way ? ', ' + jn.way + ' on the way now' : '') + '. ' + (track ? '<b class="ok">On track.</b>' : '<b class="no">' + jn.wait + ' not confirmed by the supplier yet, being chased.</b>') + '</span></div>';
     return top + '<div class="psec">' + ic('clock') + 'Waiting on suppliers</div><div class="plist">' + (waiting.map(function (j) { return row(j, true); }).join('') || '<div class="empty">' + ic('circle-check') + 'All confirmed.</div>') + '</div>' +
@@ -376,6 +392,8 @@
       var r = apGet(el.dataset.id), t = String((document.getElementById('apTxt') || {}).value || '').trim(); if (!r) return; if (!t) { toast('Write the note first', 'alert'); return; }
       r.notes.push(['ben', t]); A.closeL(); CS.commit(); render(); toast('Note sent to ' + h(WHO[r.from] || r.from) + '. It stays waiting for your answer.', 'send');
     },
+    pdOne: function (el) { var x = benNeeds().filter(function (y) { return y.id === el.dataset.id; })[0]; if (!x || x.st === 'sent') return; x.st = 'sent'; x.sentAt = hmOf(Date.now()); CS.commit(); render(); toast('Sent to ' + h(String(x.to).split(' ')[0]) + ' at ' + x.sentAt + '.', 'send'); },
+    pdAll: function () { var L = benNeeds().filter(function (y) { return y.st !== 'sent'; }); if (!L.length) return; L.forEach(function (x) { x.st = 'sent'; x.sentAt = hmOf(Date.now()); x.doneBy = 1; }); CS.commit(); render(); toast('All ' + L.length + ' done, most important first.', 'circle-check'); },
     apPush: function () { var p = document.getElementById('ppush'); if (p) p.remove(); ui.tab = 'approve'; ui.thread = null; render(); window.scrollTo(0, 0); },
     pper: function (el) { ui.per = el.dataset.v === 'week' ? 'week' : 'month'; ssSet('eco-pper', ui.per); render(); },
     pask: function () {
