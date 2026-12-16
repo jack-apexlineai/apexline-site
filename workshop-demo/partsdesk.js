@@ -6,6 +6,18 @@
    list once nothing else is outstanding on it, and tells the office and the technician. Nothing is deleted. */
 (function () {
   var $ = WS.$, esc = WS.esc, O = WS.O, S = O.SCREENS, W = O.WIRE;
+  /* how long ago, as the workshop's own app says it (the demo had none, so a named part on the list stopped Parts and stock opening) */
+  if (!WS.agoText) WS.agoText = function (t) {
+    if (!t) return '';
+    var s = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 1000));
+    if (s < 60) return 'just now';
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + (m === 1 ? ' minute ago' : ' minutes ago');
+    var h = Math.floor(m / 60), r = m % 60;
+    if (h < 24) return h + (h === 1 ? ' hour' : ' hours') + (r ? ' ' + r + (r === 1 ? ' minute' : ' minutes') : '') + ' ago';
+    var d = Math.floor(h / 24);
+    return d + (d === 1 ? ' day ago' : ' days ago');
+  };
   function who() { var u = WS.me && WS.me(); return (u && (u.first ? u.first + (u.last ? ' ' + u.last : '') : u.name)) || 'Office'; }
   function uid() { return 'pw' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
   function open(j) { return j && j.status !== 'done' && j.status !== 'cancelled'; }
@@ -74,6 +86,49 @@
     out.sort(function (a, b) { return String(a.e ? a.e.at : '').localeCompare(String(b.e ? b.e.at : '')); });
     return out;
   };
+
+  /* Take a part off (16 Dec: a part asked for by mistake, ordered wrong or not needed could not be taken off). Remove on the Waiting on parts list and on the job card, for any part asked for, by the office
+     or a technician. Nothing is wiped: the part moves from j.partsWait to j.partsRemoved with who, when and why, and the
+     job's history says so. A part marked ordered: it says to cancel it with the supplier (no order is made here to undo). A
+     part marked arrived: only the line on the parts list goes; the part itself, on the job or the shelf, is left (Return on
+     the job card for that). Once nothing else is waited for, the job comes off Waiting on parts. A part asked for is never
+     billed, so no invoice or Xero changes. */
+  var WHY_RM = [['', 'Pick one'], ['Added by mistake', 'Added by mistake (wrong button)'], ['Not needed', 'Not needed now'], ['Wrong part', 'Wrong part asked for'], ['Already in stock', 'Already had it in stock'], ['Something else', 'Something else (say below)']];
+  WS.removePartsWait = function (j, eid, why, by) {
+    var list = (j && j.partsWait) || [], k = -1;
+    list.forEach(function (x, i) { if (x && x.id === eid) k = i; });
+    if (k < 0) return null;
+    var e = list[k], gone = Object.assign({}, e, { removedBy: by || 'Office', removedAt: WS.nowStamp(), removedWhy: String(why || '').slice(0, 200) });
+    j.partsWait = list.filter(function (x, i) { return i !== k; });
+    j.partsRemoved = (j.partsRemoved || []).concat([gone]).slice(-100);
+    WS.audit(j, gone.removedBy, 'Taken off the parts list: ' + e.qty + ' x ' + e.name + (e.partNo ? ' (' + e.partNo + ')' : '') +
+      (e.status === 'ordered' ? ', it was marked ordered' + (e.supplier ? ' from ' + e.supplier : '') : e.status === 'arrived' ? ', it was marked arrived' : '') + '. ' + gone.removedWhy);
+    if (release(j)) { var f = WS.fitter(j.fitterId); WS.audit(j, gone.removedBy, 'Nothing else waiting: back on ' + (f ? f.name + "'s" : 'the') + ' list'); }
+    return gone;
+  };
+  O.removePartsWait = function (j, e, done) {
+    var v = WS.vehicle(j.vehicleId), reg = v ? v.reg : j.no;
+    var warn = e.status === 'ordered' ? '<div class="flagbox" style="margin-bottom:10px;font-weight:700">It is marked ordered' + (e.supplier ? ' from ' + esc(e.supplier) : '') + '. Cancel it with the supplier too; if it turns up, send it back with Back to a supplier.</div>'
+      : e.status === 'arrived' ? '<div class="flagbox" style="margin-bottom:10px;font-weight:700">It is marked arrived. This only takes it off the parts list. If the part went on the job, use Return on the part on the job card.</div>' : '';
+    O.modal('Take off ' + reg + ': ' + e.name,
+      '<div style="font-size:17px;font-weight:800;margin-bottom:10px">' + esc(e.qty + ' x ' + e.name) + (e.partNo ? ' <span class="muted">' + esc(e.partNo) + '</span>' : '') + '</div>' +
+      '<div class="muted sm" style="margin-bottom:10px">Asked for by ' + esc(e.by || '') + ', ' + esc(WS.agoText ? WS.agoText(e.at) : e.at) + '. It comes off the parts list and the job; the job history keeps who took it off and why.</div>' + warn +
+      '<label class="f"><span class="lb">Why</span><select class="in" id="pwRmWhy">' + WHY_RM.map(function (o) { return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f"><span class="lb">Anything else (optional)</span><input class="in" id="pwRmNote" maxlength="150"></label>',
+      'Take it off', function () {
+        var w = $('pwRmWhy').value, n = $('pwRmNote').value.trim();
+        if (!w) { WS.toast('Say why: pick a reason.', 'bad'); return; }
+        if (w === 'Something else' && !n) { WS.toast('Say what happened in the box below the reason.', 'bad'); return; }
+        var jj = WS.job(j.id), still = jj && (jj.partsWait || []).filter(function (x) { return x.id === e.id; })[0];
+        if (!still) { WS.toast(e.name + ' is no longer on ' + reg + ' (changed on another device).', 'bad'); O.closeModal(); O.render(); return; }
+        var was = jj.status;
+        WS.removePartsWait(jj, e.id, w + (n ? ': ' + n : ''), who());
+        WS.save(); O.closeModal(); O.render();
+        WS.toast(e.name + ' taken off ' + reg + '.' + (was === 'waiting_parts' && jj.status !== 'waiting_parts' ? ' Nothing else waiting: the job is back on the list.' : ''), 'ok');
+        if (done) done();
+      });
+  };
+
   function waitedFor(t) { var a = t ? WS.agoText(t) : ''; return a && a !== 'just now' ? ' ' + a.replace(/ ago$/, '') : ''; }
 
   function deskHtml() {
@@ -90,7 +145,8 @@
         '<td class="num" style="white-space:nowrap">' +
           (e && e.status === 'waiting' ? '<button class="btn alt sm" data-pword="' + esc(j.id + '|' + e.id) + '">Ordered</button> ' : '') +
           (e ? '<button class="btn sm" data-pwarr="' + esc(j.id + '|' + e.id) + '">Arrived</button> ' : '<button class="btn alt sm" data-pwname="' + esc(j.id) + '">Name the part</button> ') +
-          '<button class="btn alt sm" data-pwjob="' + esc(j.id) + '">Job</button></td></tr>';
+          '<button class="btn alt sm" data-pwjob="' + esc(j.id) + '">Job</button>' +
+          (e ? ' <button class="btn alt sm" data-pwdel="' + esc(j.id + '|' + e.id) + '" style="color:var(--bad);font-weight:800">Remove</button>' : '') + '</td></tr>';
     }
     return '<div class="card" id="pwDesk"><div class="ch"><h2>Waiting on parts</h2><div class="sp">' +
       (wait.length ? O.chip(wait.length + ' waiting', 'warn') : O.chip('nothing waiting', 'ok')) + (ord.length ? ' ' + O.chip(ord.length + ' on order', 'go') : '') + '</div></div>' +
@@ -105,6 +161,7 @@
     document.querySelectorAll('[data-pwarr]').forEach(function (b) { b.onclick = function () { var x = find(b.dataset.pwarr); if (x.e) arrived(x.j, x.e); }; });
     document.querySelectorAll('[data-pwname]').forEach(function (b) { b.onclick = function () { var j = WS.job(b.dataset.pwname); if (j) O.askPartsWait(j, function () { O.render(); }); }; });
     document.querySelectorAll('[data-pwjob]').forEach(function (b) { b.onclick = function () { O.jobCard(b.dataset.pwjob); }; });
+    document.querySelectorAll('[data-pwdel]').forEach(function (b) { b.onclick = function () { var x = find(b.dataset.pwdel); if (x.e) O.removePartsWait(x.j, x.e); }; });
   }
 
   function install() {
@@ -123,10 +180,14 @@
         var j = WS.job(id), mb = document.querySelector('.modal .mb'), mf = document.querySelector('.modal .mf');
         if (j && mb && (j.partsWait || []).length && !$('jPw')) {
           var parts = mb.querySelector('#jParts');
-          var html = '<div id="jPw" class="note" style="margin:12px 0"><b>Parts for this job:</b> ' + j.partsWait.map(function (e) {
-            return esc(e.qty + ' x ' + e.name) + ' (' + (e.status === 'arrived' ? 'arrived' : e.status === 'ordered' ? 'ordered' + (e.supplier ? ' from ' + e.supplier : '') + (e.due ? ', due ' + WS.dayName(e.due) : '') : 'waiting') + ')';
-          }).join(', ') + '</div>';
+          var html = '<div id="jPw" class="note" style="margin:12px 0"><b>Parts for this job:</b>' + j.partsWait.map(function (e) {
+            return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span>' + esc(e.qty + ' x ' + e.name) + ' (' + (e.status === 'arrived' ? 'arrived' : e.status === 'ordered' ? 'ordered' + (e.supplier ? ' from ' + e.supplier : '') + (e.due ? ', due ' + WS.dayName(e.due) : '') : 'waiting') + ')</span>' +
+              '<button type="button" class="btn alt sm" data-jpwdel="' + esc(e.id) + '" style="color:var(--bad);font-weight:800">Remove</button></div>';
+          }).join('') + '</div>';
           if (parts) parts.insertAdjacentHTML('beforebegin', html); else mb.insertAdjacentHTML('afterbegin', html);
+          mb.querySelectorAll('[data-jpwdel]').forEach(function (b) {
+            b.onclick = function () { var e = (j.partsWait || []).filter(function (x) { return x.id === b.dataset.jpwdel; })[0]; if (!e) return; O.closeModal(); O.removePartsWait(j, e, function () { O.jobCard(j.id); }); };
+          });
         }
         if (j && mf && open(j) && j.status !== 'qc' && !$('jPwBtn')) {
           var ex = $('jExtra');
