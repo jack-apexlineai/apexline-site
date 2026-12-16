@@ -151,6 +151,13 @@
       else cta = '<span class="nd-ok">' + ic('circle-check') + (r && r.end ? NAME[p] + '\'s list done: ' + done + ' of ' + L.length + ', most important first.' : 'All checked. Nothing waiting.') + '</span>';
       var html = '<section class="nd-hero"><div><small>' + ic('sparkles') + 'Queued overnight for ' + NAME[p] + '</small><h1>Needs you today, ' + NAME[p] + '</h1><p>Everything that needs doing today, most important first. Check a reply, change the time it goes out, or press Do it all now: each one goes on the customer\'s own channel, and anything that needs a call stays here as a call for you.</p></div>' +
         '<div class="nd-cta">' + cta + '</div></section>';
+      /* on the way emails from the supplier inbox, matched to his jobs and pushed here (Jack, 16 Dec) */
+      var OW = []; try { OW = window.ECOSUPIN && window.ECOSUPIN.otw ? window.ECOSUPIN.otw(p) : []; } catch (e) {}
+      if (OW.length) html += '<section class="card nd-ow"><div class="hd"><h2>' + ic('truck') + 'Drivers on the way</h2><span class="tag">From the supplier inbox</span></div><ul>' + OW.map(function (m) {
+        var j = CS.job(m.job), c = j ? cust(j.cust) : {}, done = m.st === 'done';
+        return '<li class="' + (done ? 'sent' : '') + '"><span><b>' + h(m.job) + (c.name ? ', ' + h(c.name) : '') + '</b><small>The supplier emailed at ' + h(m.at) + ': the driver is on the way' + (j ? ' with the ' + h(CS.lcDesc(CS.jobDesc(j))) : '') + '.</small></span>' +
+          (done ? '<span class="nd-st sent">' + ic('check') + 'On the way, ' + h(c.first || first(c.contact)) + ' texted' + (m.by === 'Autopilot' ? ' by itself' : '') + '</span>' : '<button class="btn sm pri" data-act="ndOtw" data-id="' + h(m.id) + '">' + ic('truck') + 'Mark on the way and text ' + h(c.first || first(c.contact)) + '</button>') + '</li>';
+      }).join('') + '</ul></section>';
       var M = L.filter(function (x) { return x.sum; });
       if (M.length) html += '<section class="card nd-sum"><div class="hd"><h2>' + ic('mail') + M.length + ' messages received overnight</h2><span class="tag">5pm to 8am</span></div><ul>' + M.map(function (x) {
         return '<li class="' + x.st + '"><button data-act="ndOpen" data-id="' + h(x.id) + '"><span>' + h(x.sum) + '</span>' + (x.st === 'sent' ? '<em class="ok">' + ic('check') + (x.act === 'book' || x.act === 'price' ? 'Booked' : 'Answered') + '</em>' : x.st === 'confirm' ? '<em>' + ic('bell') + 'Wants to book</em>' : x.st === 'waiting' ? '<em>' + ic('clock') + 'Waiting for ' + h(x.wname) + '</em>' : '') + '</button></li>';
@@ -203,6 +210,7 @@
       toast('<b>' + NAME[p] + '\'s list is done.</b> ' + sent.length + ' sent, ' + wa + ' on WhatsApp and ' + (sent.length - wa) + ' by email, each on the customer\'s own channel.' + (cl.length ? ' ' + cl.map(function (x) { return 'Call ' + h(first(x.to)); }).join(', ') + ' left for you.' : '') + (cf.length ? ' ' + h(cf[0].wname) + ' wants to book.' : ''), 'circle-check');
     }
     A.ndNoop = function () {};
+    A.ndOtw = function (el) { try { window.ECOSUPIN.otwGo(el.dataset.id); } catch (e) {} redraw(); };
     A.ndSend = function (el) {
       var x = find(el.dataset.id); if (!x || x.st === 'sent' || x.st === 'waiting' || x.st === 'confirm' || isCall(x)) return; var r = doItem(x, false); CS.save(); try { A.close(); } catch (e) {} redraw();
       if (r === 'wait') toast('<b>Price sent to ' + h(x.wname) + ' ' + onCh(x.ch) + '.</b> When she says yes, you choose how it books.', 'send');

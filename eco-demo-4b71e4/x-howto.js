@@ -32,7 +32,7 @@
         { k: 'pack', t: 'Read your overnight report', s: [['#view .rn-pack || #view .rn', 'Built overnight. Tap any number to see the orders under it.']], who: 'ben' },
         { k: 'auto', t: 'Switch booking to fully automatic', s: [[V('rnMode', 'tap'), 'To start with, each order by message waits for one tap.'], [V('rnMode', 'auto'), 'Once you trust it, Fully automatic books it as soon as the customer says yes.']], who: 'tyler' }]],
       supin: ['Supplier inbox', [
-        { k: 'xero', t: 'Send clean supplier invoices to Xero', s: [[V('siOpen'), 'Each email is already read. Open one to see every line matched to its purchase order.'], [V('siCleanAll'), 'Send every clean invoice to Xero in one go. Anything that does not match stays here.'], [V('siTab', 'xero'), 'Xero, bills to pay: coded, with the PDF attached.']] },
+        { k: 'xero', t: 'Send clean supplier invoices to Xero', s: [[V('siOpen'), 'Each email is already read. Open one to see every line matched to its purchase order.'], [V('siDoAll'), 'Do all actions: clean invoices go to Xero, price lists are accepted. Only what needs a decision stays here.'], [V('siTab', 'xero'), 'Xero, bills to pay: coded, with the PDF attached.']] },
         { k: 'rule', t: 'Choose how close is close enough', s: [[V('siRule'), 'Pick how far an invoice can be off and still go through by itself.']] }]],
       supportal: ['Partner portal', [
         { k: 'see', t: 'See what a partner sees', s: [[V('spPick'), 'Pick a partner. This is their own login: confirm orders, upload tickets and transfer notes, send prices and invoices.']] }]],

@@ -60,7 +60,7 @@
       if (l.p) f.push(['price', money(l.p) + ' over the agreed ' + money(l.agreed)]);
       if (l.overT) f.push(['weight', 'Ticket ' + l.t + 't against ' + l.al + 't included, ' + money(Math.round(l.overT * OVER_T)) + ' overweight']);
       if (l.dup) f.push(['dup', 'Already billed on ' + h(l.dup) + ', paid once']);
-      if (l.ex) f.push(['extra', h(l.ex[0]) + ', ' + money(l.ex[1]) + ', not on the order']);
+      if (l.ex && !l.exd) f.push(['extra', h(l.ex[0]) + ', ' + money(l.ex[1]) + ', not on the order']);
       return f;
     }
     function invFlags(x) { return x.lines.reduce(function (a, l) { return a + flags(l).length; }, 0); }
@@ -80,6 +80,10 @@
         { id: 'm5', from: 's13', kind: 'price', subj: 'Price update for Stoke and Crewe', file: 'Brookvale-prices-Dec-2026.pdf', ft: 'PDF', day: -1, at: '11:47', body: 'Hi, updated prices attached for ST and CW, in from today. Gav', pl: priceList('s13', { 'ST:8': 10, 'ST:12': 10, 'CW:8': 10 }, [4, 6, 8, 10, 12, 14, 16]), st: 'done', by: 'Ben', doneAt: 'Mon 14:02' },
         { id: 'm6', from: 's3', kind: 'inv', subj: 'Invoice YW-6620', file: 'Yarebank-YW-6620.pdf', ft: 'PDF', day: -1, at: '10:31', body: 'Invoice attached, thank you', inv: invoice('s3', 'YW-6620', -14, -7, 5, {}), st: 'xero', by: 'Nicola', doneAt: 'Mon 10:40' }
       ];
+      /* Jack, 16 Dec: "on the way" emails from suppliers land in the same inbox, are matched to the job and pushed to its account manager */
+      var tj = CS.S.jobs.filter(function (j) { return j.day === 0 && j.status === 'confirmed' && /^(c1|c6|c10)$/.test(j.cust); })[0], sj = CS.S.jobs.filter(function (j) { return j.day === 0 && j.status === 'confirmed' && !/^(c1|c6|c10)$/.test(j.cust) && (!tj || j.id !== tj.id); })[0];
+      if (tj) M.unshift({ id: 'm7', from: tj.sup, kind: 'otw', subj: 'On the way: ' + tj.id, file: '', ft: 'email', day: 0, at: ago(12), body: 'Morning, driver has just left the yard for ' + tj.id + ', ' + CS.jobSite(tj).pc + '. ' + (CS.sup(tj.sup) || {}).contact, job: tj.id, am: 'tyler' });
+      if (sj) M.push({ id: 'm8', from: sj.sup, kind: 'otw', subj: 'On the way: ' + sj.id, file: '', ft: 'email', day: 0, at: ago(95), body: 'Driver on the way for ' + sj.id + '. ' + (CS.sup(sj.sup) || {}).contact, job: sj.id, am: 'sam', st: 'done', by: 'Sam', doneAt: 'today ' + ago(90) });
       M.forEach(function (m) { if (!m.st) m.st = 'new'; if (m.kind === 'price' && m.st === 'done') { m.pl.eff = 'Mon 7 Dec'; m.pl.rows.forEach(function (r) { r.ok = true; setArea(CS.sup(m.from), r); }); } });
       return { mails: M, q: 0, xero: [
         { sup: 'Yarebank Waste', ref: 'YW-6620', day: -1, due: 29, amt: 0, from: 'm6' },
@@ -95,7 +99,7 @@
       return s;
     }
     var cleaned = false;
-    function RU() { var s = SI(); if (!s.rules) { s.rules = { xero: true, price: true, pct: 5 }; CS.save(); } return s.rules; }
+    function RU() { var s = SI(); if (!s.rules) { s.rules = { xero: true, price: true, pct: 5, otw: false }; CS.save(); } return s.rules; }
     function pctOf(r) { return Math.abs(r.nw - r.old) / r.old * 100; }
     /* a price list or invoice sent from the partner portal, or a photo of one that came in the post */
     function fromPartner(supId, kind, name, q, dl) {
@@ -111,21 +115,26 @@
     function mail(id) { return SI().mails.filter(function (m) { return m.id === id; })[0]; }
     function status(m) {
       if (m.reading) return '<span class="tag si-rd">' + ic('sparkles') + 'Reading it</span>';
+      if (m.kind === 'otw') return m.st === 'done' ? '<span class="tag ok">' + ic('check') + 'On the way, customer texted' + (m.by === 'Autopilot' ? ' by itself' : ' by ' + h(m.by || '')) + '</span>' : '<span class="tag bad">' + ic('truck') + 'With ' + h(AMN[m.am] || 'the account manager') + ' to mark on the way</span>';
       if (m.kind === 'price') {
         if (m.st === 'done') return m.pl.rows.some(function (r) { return r.ok; }) ? '<span class="tag ok">' + ic('check') + (m.by === 'Autopilot' ? 'Prices filed by themselves' : 'Prices updated') + '</span>' : '<span class="tag">' + ic('check') + 'Kept the old prices</span>';
         var n = m.pl.rows.filter(function (r) { return r.ok == null; }).length;
-        return '<span class="tag si-act">' + n + ' price' + (n === 1 ? '' : 's') + ' changed, check them</span>';
+        return '<span class="tag bad si-act">' + n + ' price' + (n === 1 ? '' : 's') + ' changed, check them</span>';
       }
       if (m.st === 'xero') return '<span class="tag ok">' + ic('check') + (m.by === 'Autopilot' ? 'In Xero, by itself' : 'In Xero') + '</span>';
-      if (m.st === 'queried') return '<span class="tag amber">' + ic('send') + 'Queried with them</span>';
+      if (m.st === 'queried') return '<span class="tag bad">' + ic('send') + 'Queried with them</span>';
       var f = invFlags(m.inv);
       return f ? '<span class="tag bad">' + ic('alert') + f + ' to look at</span>' : '<span class="tag ok si-clean">' + ic('circle-check') + 'Matched, ready for Xero</span>';
     }
+    var AMN = { tyler: 'Tyler', sam: 'Sam', ben: 'Ben', ellie: 'Ellie' };
+    function otwJob(m) { return CS.job(m.job); }
+    function need(m) { if (m.reading) return false; if (m.kind === 'otw') return m.st !== 'done'; if (m.kind === 'price') return m.st !== 'done'; return m.st === 'queried' || (m.st === 'new' && invFlags(m.inv) > 0); }
     function what(m) {
+      if (m.kind === 'otw') { var oj = otwJob(m), oc = oj && CS.cust(oj.cust); return 'Matched to ' + h(m.job) + (oc ? ', ' + h(oc.name) : '') + '. Sent to ' + h(AMN[m.am] || 'the account manager') + '\'s screen'; }
       if (m.kind === 'price') return 'Price list, ' + (m.pl.rows.length + m.pl.same) + ' prices read';
       var t = invTotals(m.inv); return 'Invoice ' + h(m.inv.ref) + ', ' + m.inv.lines.length + ' lines, ' + money(t.net + t.vat, true);
     }
-    function waiting() { return SI().mails.filter(function (m) { return !m.reading && (m.kind === 'price' ? m.st !== 'done' : (m.st === 'new')); }); }
+    function waiting() { return SI().mails.filter(function (m) { return !m.reading && m.kind !== 'otw' && (m.kind === 'price' ? m.st !== 'done' : (m.st === 'new')); }); }
 
     var at = UI.VIEWS.map(function (v) { return v.k; }).indexOf('purchasing');
     UI.VIEWS.splice(at < 0 ? UI.VIEWS.length : at + 1, 0,
@@ -138,26 +147,28 @@
       function sw(k, on, b, s) { return '<button class="si-rule' + (on ? ' on' : '') + '" data-act="siRule" data-k="' + k + '" aria-pressed="' + on + '"><span class="rl-tg"></span><span><b>' + b + '</b><small>' + s + '</small></span></button>'; }
       return '<section class="si-rules"><span class="si-rh">' + ic('sparkles') + '<b>With nobody touching it</b></span>' +
         sw('xero', R.xero, 'Clean invoices go to Xero by themselves', 'Only invoices with a line to look at wait for you') +
-        sw('price', R.price, 'Small price changes go in by themselves', 'Within <span class="seg si-pct">' + [3, 5, 10].map(function (v) { return '<span role="button" tabindex="0" data-act="siRule" data-k="pct" data-v="' + v + '" class="' + (R.pct === v ? 'on' : '') + '">' + v + '%</span>'; }).join('') + '</span>, bigger ones wait for you') + '</section>';
+        sw('price', R.price, 'Small price changes go in by themselves', 'Within <span class="seg si-pct">' + [3, 5, 10].map(function (v) { return '<span role="button" tabindex="0" data-act="siRule" data-k="pct" data-v="' + v + '" class="' + (R.pct === v ? 'on' : '') + '">' + v + '%</span>'; }).join('') + '</span>, bigger ones wait for you') +
+        sw('otw', !!R.otw, 'On the way emails mark the job and text the customer', R.otw ? 'By themselves, the moment the supplier emails' : 'Off: the account manager marks it by hand') +
+        '<small class="si-who">' + ic('lock') + 'Invoices and statements come to Ben and Nicola only. Account managers and office staff never see them, only on the way messages for their own jobs.</small></section>';
     }
     function hero() {
       var w = waiting(), S0 = SI(), cl = S0.mails.filter(function (m) { return m.kind === 'inv' && m.st === 'new' && !m.reading && !invFlags(m.inv); }).length;
       return '<section class="si-hero"><div class="si-hl"><small>' + ic('mail') + 'One address for every partner</small><b class="si-addr">' + ADDR + '</b><span>Price lists and invoices land here. Each one is read the moment it arrives: prices by postcode and skip size, invoices line by line against the orders.</span></div>' +
         '<div class="si-hk"><div><b>' + w.length + '</b><span>waiting for you</span></div><div><b>' + cl + '</b><span>clean invoice' + (cl === 1 ? '' : 's') + ', one tap to Xero</span></div><div><b>' + S0.mails.filter(function (m) { return m.st === 'xero' || m.st === 'done'; }).length + '</b><span>done this week</span></div></div>' +
-        '<div class="si-drop" id="siDrop"><button class="btn pri si-recv" data-act="siRecv">' + ic('mail') + 'Receive an email</button><button class="btn si-post" data-act="siPost">' + ic('eye') + 'Photo of a posted invoice</button><small>or drop a price list or invoice here (PDF, CSV, Excel or a photo)</small></div></section>' + rulesBar();
+        '<div class="si-drop" id="siDrop"><button class="btn pri si-recv" data-act="siRecv">' + ic('mail') + 'Receive an email</button><button class="btn si-post" data-act="siPost">' + ic('eye') + 'Photo of a posted invoice</button><button class="btn si-post" data-act="siOtwRecv">' + ic('truck') + 'On the way email</button><small>or drop a price list or invoice here (PDF, CSV, Excel or a photo)</small></div></section>' + rulesBar();
     }
     UI.V.supin = function () {
       var tab = ui.siTab || 'in', S0 = SI();
       var L = S0.mails.slice().sort(function (a, b) { return (b.reading ? 1 : 0) - (a.reading ? 1 : 0) || b.day - a.day || (b.at < a.at ? -1 : 1); });
       var rows = L.map(function (m) {
         var su = CS.sup(m.from) || {};
-        return '<button class="si-row' + (m.reading ? ' si-new' : '') + (m.st === 'new' || (m.kind === 'price' && m.st !== 'done') ? ' si-open' : '') + '" data-act="siOpen" data-id="' + m.id + '"' + (m.reading ? ' disabled' : '') + '>' +
-          '<span class="si-ico ' + (m.kind === 'price' ? 'p' : 'i') + '">' + ic(m.kind === 'price' ? 'list' : 'receipt') + '</span>' +
-          '<span class="si-bd"><b>' + h(su.name) + '</b><span class="si-sj">' + h(m.subj) + '</span><small>' + ic('file-text') + h(m.file) + ' · ' + (m.reading ? 'Reading the ' + m.ft + '...' : what(m)) + '</small></span>' +
+        return '<button class="si-row' + (m.reading ? ' si-new' : need(m) ? ' si-need' : ' si-good') + (m.st === 'new' || (m.kind === 'price' && m.st !== 'done') ? ' si-open' : '') + '" data-act="siOpen" data-id="' + m.id + '"' + (m.reading ? ' disabled' : '') + '>' +
+          '<span class="si-ico ' + (m.kind === 'price' ? 'p' : 'i') + '">' + ic(m.kind === 'price' ? 'list' : m.kind === 'otw' ? 'truck' : 'receipt') + '</span>' +
+          '<span class="si-bd"><b>' + h(su.name) + '</b><span class="si-sj">' + h(m.subj) + '</span><small>' + (m.file ? ic('file-text') + h(m.file) + ' · ' : '') + (m.reading ? 'Reading the ' + m.ft + '...' : what(m)) + '</small></span>' +
           '<span class="si-rt"><small>' + (m.day === 0 ? 'Today' : dShort(m.day)) + ' ' + h(m.at) + '</small>' + status(m) + '</span></button>';
       }).join('');
       var tabs = '<div class="seg si-tabs" role="tablist">' + [['in', 'Inbox (' + S0.mails.length + ')'], ['xero', 'Xero, bills to pay (' + S0.xero.length + ')']].map(function (x) { return '<button data-act="siTab" data-v="' + x[0] + '" class="' + (tab === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
-      return hero() + '<section class="card si-card"><div class="hd">' + tabs + '<span class="sp"></span>' + (tab === 'in' ? '<button class="btn sm" data-act="siCleanAll"' + (S0.mails.some(function (m) { return m.kind === 'inv' && m.st === 'new' && !m.reading && !invFlags(m.inv); }) ? '' : ' disabled') + '>' + ic('send') + 'Send every clean invoice to Xero</button>' : '') + '</div>' +
+      return hero() + '<section class="card si-card"><div class="hd">' + tabs + '<span class="sp"></span>' + (tab === 'in' ? '<button class="btn pri" data-act="siDoAll"' + (doable().n ? '' : ' disabled') + '>' + ic('bolt') + 'Do all actions</button>' : '') + '</div>' +
         (tab === 'in' ? '<div class="si-list">' + rows + '</div>' : xeroView()) + '</section>';
     };
     function xeroView() {
@@ -168,6 +179,49 @@
         '</tbody></table></div><p class="muted si-xp">Each bill is coded to 5000 Cost of sales, partner work, with the invoice PDF attached and the order numbers in the reference.</p></div>';
     }
     A.siTab = function (el) { ui.siTab = el.dataset.v; UI.render(); };
+    /* Do all actions (Jack, 16 Dec): clean invoices to Xero, price lists accepted, on the way emails marked. Only what needs a decision is left. */
+    function doable() {
+      var M = SI().mails.filter(function (m) { return !m.reading; });
+      var inv = M.filter(function (m) { return m.kind === 'inv' && m.st === 'new' && !invFlags(m.inv); }), pl = M.filter(function (m) { return m.kind === 'price' && m.st !== 'done'; }), ow = M.filter(function (m) { return m.kind === 'otw' && m.st !== 'done'; });
+      return { inv: inv, pl: pl, ow: ow, n: inv.length + pl.length + ow.length };
+    }
+    A.siDoAll = function () {
+      var d = doable(); if (!d.n) return;
+      d.inv.forEach(function (m) { toXero(m); });
+      d.pl.forEach(function (m) { m.pl.rows.forEach(function (r) { if (r.ok == null) r.ok = true; }); applyPrices(m); });
+      d.ow.forEach(function (m) { otwDo(m, { ben: 'Ben', nicola: 'Nicola' }[me()] || 'Ben'); });
+      CS.commit(); UI.render();
+      var left = SI().mails.filter(need).length, bits = [];
+      if (d.inv.length) bits.push(d.inv.length + ' clean invoice' + (d.inv.length === 1 ? '' : 's') + ' to Xero');
+      if (d.pl.length) bits.push(d.pl.length + ' price list' + (d.pl.length === 1 ? '' : 's') + ' accepted');
+      if (d.ow.length) bits.push(d.ow.length + ' job' + (d.ow.length === 1 ? '' : 's') + ' marked on the way and the customer texted');
+      toast('<b>All done: ' + bits.join(', ') + '.</b> ' + (left ? left + ' left that need' + (left === 1 ? 's' : '') + ' a decision.' : 'Nothing left.'), 'circle-check');
+    };
+    /* an on the way email: the job is marked on the way and the customer is texted. The supplier is never named to the customer. */
+    function otwText(j) { var c = CS.cust(j.cust) || {}, s = CS.jobSite(j); return 'Hi ' + (c.first || 'there') + ', the driver is on the way to ' + ((s.name && s.name !== s.pc ? s.name + ', ' : '') + s.pc) + ' with your ' + CS.lcDesc(CS.jobDesc(j)) + '. Ref ' + j.id + '. Eco-Cycle Waste Management'; }
+    function otwDo(m, by) {
+      var j = otwJob(m); m.st = 'done'; m.by = by; m.doneAt = 'today ' + hm(); if (!j) return;
+      j.liveSt = 'On the way'; j.liveStWas = j.status; CS.jobLog(j, 'On the way, from the supplier\'s email. Customer texted' + (by === 'Autopilot' ? ' by itself' : ' by ' + by));
+      try { var th = CS.threadFor({ type: 'customer', id: j.cust }, 'wa'); CS.addMsg(th, 'out', otwText(j), { by: by }); th.done = true; th.unread = false; } catch (e) {}
+      CS.feed(j.id + ' on the way, ' + (CS.cust(j.cust) || {}).name + ' texted', 'truck');
+    }
+    function otwList(am) { return SI().mails.filter(function (m) { return m.kind === 'otw' && (!am || m.am === am); }); }
+    function openOtw(m) {
+      var j = otwJob(m), c = j ? CS.cust(j.cust) : {}, done = m.st === 'done';
+      layer((CS.sup(m.from) || {}).name + ', on the way', head(m) + '<div class="si-sum"><b>Matched to ' + h(m.job) + '</b>' + (j ? ', ' + h(CS.jobDesc(j)) + ' for ' + h(c.name) + ', ' + h(window.ECOV2.x.eta(j)) : '') + '. Sent to ' + h(AMN[m.am] || 'the account manager') + '\'s screen.</div>' +
+        (j ? '<p class="muted" style="margin:10px 0 4px">The text to ' + h(c.first || c.contact) + '</p><div class="note">' + ic('message') + '<span>' + h(otwText(j)) + '</span></div>' : '') +
+        (done ? '<div class="note nk-ok">' + ic('circle-check') + '<span><b>Job marked on the way and ' + h(c.first || 'the customer') + ' texted' + (m.by === 'Autopilot' ? ' by itself' : ' by ' + h(m.by || '')) + ', ' + h(m.doneAt || '') + '.</b></span></div>' : ''),
+        '<button class="btn" data-act="close">Close</button><span class="sp"></span>' + (done ? '' : '<button class="btn pri si-big" data-act="siOtwGo" data-id="' + m.id + '">' + ic('truck') + 'Mark on the way and text ' + h(c.first || 'the customer') + '</button>'), 'truck');
+    }
+    A.siOtwGo = function (el) {
+      var m = mail(el.dataset.id); if (!m || m.st === 'done') return; otwDo(m, AMN[me()] || { nicola: 'Nicola' }[me()] || 'Ben'); CS.commit(); shut(); UI.render();
+      var j = otwJob(m), c = j ? CS.cust(j.cust) : {}; toast('<b>' + h(m.job) + ' marked on the way.</b> ' + h(c.first || 'The customer') + ' texted: the driver is on the way.', 'truck');
+    };
+    A.siOtwRecv = function () {
+      var j = CS.S.jobs.filter(function (x) { return x.day === 0 && x.status === 'confirmed' && x.liveSt !== 'On the way' && !otwList().some(function (m) { return m.job === x.id; }); })[0]; if (!j) { toast('Every job today already has its on the way email.', 'truck'); return; }
+      var c = CS.cust(j.cust) || {}, am = /^(c1|c6|c10|c11|c12)$/.test(j.cust) ? 'tyler' : (c.owner === 'sam' ? 'sam' : 'tyler');
+      receive(null, { mail: { from: j.sup, kind: 'otw', subj: 'On the way: ' + j.id, file: '', ft: 'email', body: 'Driver has just left the yard for ' + j.id + ', ' + CS.jobSite(j).pc + '. ' + ((CS.sup(j.sup) || {}).contact || ''), job: j.id, am: am } });
+    };
 
     /* a new email lands: it shows as being read, then what was found */
     function receive(name, o) {
@@ -186,6 +240,11 @@
       setTimeout(function () {
         m = mail(mid) || m; m.reading = false;
         var su = CS.sup(m.from).name, R = RU(), msg;
+        if (m.kind === 'otw') {
+          if (R.otw) { otwDo(m, 'Autopilot'); CS.commit(); msg = '<b>' + h(su) + ' say the driver is on the way for ' + h(m.job) + '.</b> Job marked on the way and the customer texted, by itself.'; }
+          else { CS.save(); msg = '<b>' + h(su) + ' say the driver is on the way for ' + h(m.job) + '.</b> Matched to the job and sent to ' + h(AMN[m.am] || 'the account manager') + '\'s screen to mark.'; }
+          toast(msg, 'truck'); UI.render(); if (o.done) try { o.done(m); } catch (e) {} return;
+        }
         if (m.kind === 'price') {
           var auto = 0, wait = 0;
           if (R.price) m.pl.rows.forEach(function (r) { if (r.ok == null && pctOf(r) <= R.pct) { r.ok = true; r.auto = true; auto++; } });
@@ -206,13 +265,13 @@
     }
     A.siRecv = function () { receive(null); };
     A.siPost = function () { var P0 = ['s3', 's9', 's14'], s0 = P0[(SI().posted = (SI().posted || 0) + 1) % P0.length]; receive('Photo of posted invoice.jpg', { mail: fromPartner(CS.sup(s0) ? s0 : 's3', 'inv'), via: 'post' }); };
-    A.siRule = function (el) { var R = RU(), k = el.dataset.k; if (k === 'pct') R.pct = +el.dataset.v; else R[k] = !R[k]; CS.save(); UI.render(); toast(k === 'xero' ? (R.xero ? 'Clean invoices go to Xero by themselves.' : 'Clean invoices wait for one tap.') : k === 'price' ? (R.price ? 'Price changes within ' + R.pct + '% go in by themselves.' : 'Every price change waits for you.') : 'Changes within ' + R.pct + '% go in by themselves.', 'settings'); };
+    A.siRule = function (el) { var R = RU(), k = el.dataset.k; if (k === 'pct') R.pct = +el.dataset.v; else R[k] = !R[k]; if (k === 'otw' && R.otw) otwList().forEach(function (m) { if (m.st !== 'done') otwDo(m, 'Autopilot'); }); CS.save(); UI.render(); toast(k === 'otw' ? (R.otw ? 'On the way emails mark the job and text the customer by themselves.' : 'On the way emails go to the account manager to mark by hand.') : k === 'xero' ? (R.xero ? 'Clean invoices go to Xero by themselves.' : 'Clean invoices wait for one tap.') : k === 'price' ? (R.price ? 'Price changes within ' + R.pct + '% go in by themselves.' : 'Every price change waits for you.') : 'Changes within ' + R.pct + '% go in by themselves.', 'settings'); };
     document.addEventListener('dragover', function (e) { var d = e.target && e.target.closest && e.target.closest('#siDrop'); if (d || UI.ui.view === 'supin') e.preventDefault(); if (d) d.classList.add('on'); });
     document.addEventListener('dragleave', function (e) { var d = e.target && e.target.closest && e.target.closest('#siDrop'); if (d) d.classList.remove('on'); });
     document.addEventListener('drop', function (e) { var d = e.target && e.target.closest && e.target.closest('#siDrop'); if (!d && UI.ui.view !== 'supin') return; e.preventDefault(); if (d) d.classList.remove('on'); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; receive(f ? f.name : null); });
 
     /* ---------- open one ---------- */
-    A.siOpen = function (el) { var m = mail(el.dataset.id); if (!m || m.reading) return; if (m.kind === 'price') openPrice(m); else openInv(m); };
+    A.siOpen = function (el) { var m = mail(el.dataset.id); if (!m || m.reading) return; if (m.kind === 'price') openPrice(m); else if (m.kind === 'otw') openOtw(m); else openInv(m); };
     function head(m) { var su = CS.sup(m.from) || {}; return '<div class="si-mh"><div><b>' + h(su.name) + '</b> <span class="muted">to ' + ADDR + ' · ' + (m.day === 0 ? 'today' : dShort(m.day)) + ' ' + h(m.at) + '</span><p>' + h(m.body) + '</p></div><span class="si-file">' + ic('file-text') + '<span><b>' + h(m.file) + '</b><small>' + m.ft + ', read by Eco-Cycle AI</small></span></span></div>'; }
     function openPrice(m) {
       var su = CS.sup(m.from), P = m.pl, done = m.st === 'done', open = P.rows.filter(function (r) { return r.ok == null; }).length;
@@ -283,7 +342,9 @@
         X.lines.map(function (l) {
           var fl = flags(l);
           return '<tr class="' + (fl.length ? 'si-fl' : '') + '"><td>' + h(l.what) + '<small>' + dShort(l.day) + '</small></td><td><b>' + h(l.po) + '</b></td><td class="r num">' + money(l.agreed) + '</td><td class="r num"><b>' + money(l.billed + (l.ex ? l.ex[1] : 0)) + '</b></td><td class="r hide-sm">' + l.t + 't<small>' + l.al + 't included</small></td><td>' +
-            (fl.length ? fl.map(function (x) { return '<span class="si-flag">' + ic('alert') + x[1] + '</span>'; }).join('') : '<span class="si-okc">' + ic('circle-check') + 'Matches</span>') + '</td></tr>';
+            (fl.length ? fl.map(function (x) { return '<span class="si-flag">' + ic('alert') + x[1] + '</span>'; }).join('') : l.exd ? '' : '<span class="si-okc">' + ic('circle-check') + 'Matches</span>') + (l.exd ? '<span class="si-okc">' + ic('circle-check') + h(EXD[l.exd](l, su)) + '</span>' : '') + '</td></tr>' +
+            (l.ex && !l.exd && !done ? '<tr class="si-exr"><td colspan="6"><b>' + h(l.ex[0]) + ', ' + money(l.ex[1]) + ', not on the order.</b> What do you want to do?<span class="si-exb">' +
+              [['proof', 'Ask supplier for proof, then recharge', 'eye'], ['recharge', 'Recharge the customer', 'check'], ['dismiss', 'Dismiss', 'x'], ['later', 'Deal with later', 'clock']].map(function (b, bi) { return '<button class="btn sm' + (bi === 0 ? ' pri' : '') + '" data-act="siEx" data-id="' + m.id + '" data-po="' + h(l.po) + '" data-v="' + b[0] + '">' + ic(b[2]) + b[1] + '</button>'; }).join('') + '</span></td></tr>' : '');
         }).join('') +
         '<tr class="si-tot"><td colspan="3">Net ' + money(t.net, true) + ' + VAT ' + money(t.vat, true) + '</td><td class="r num"><b>' + money(t.net + t.vat, true) + '</b></td><td class="hide-sm"></td><td></td></tr></tbody></table></div>' +
         (done ? '<div class="note nk-ok">' + ic('circle-check') + '<span><b>In Xero as a bill' + (m.by ? ', sent by ' + h(m.by) : '') + (m.doneAt ? ' ' + h(m.doneAt) : '') + '.</b> Due ' + dShort(X.due) + '.' + (m.split && m.split.length ? ' Tickets and transfer notes filed to ' + h(m.split.slice(0, 3).join(', ')) + (m.split.length > 3 ? ' and ' + (m.split.length - 3) + ' more' : '') + '\'s portal' + (m.split.length > 1 ? 's' : '') + '.' : '') + '</span></div>' : '') +
@@ -293,6 +354,28 @@
         '<button class="btn pri si-big" data-act="siXero" data-id="' + m.id + '">' + ic('send') + (f && !q ? 'Approve anyway' : f ? 'Approve, query sorted' : 'Approve to Xero') + '</button>';
       layer(su.name + ', invoice ' + X.ref, body, foot, 'receipt');
     }
+    /* an extra on an invoice line (Jack, 16 Dec): the choice is made on the line, and it leaves a note on the job */
+    function exUp(l) { return Math.ceil(l.ex[1] * 1.25 / 5) * 5; }
+    var EXD = {
+      proof: function (l, su) { return 'Asked ' + (su.contact || 'the supplier') + ' for photos. The customer is recharged ' + money(exUp(l)) + ' when they arrive'; },
+      recharge: function (l) { return 'Recharged to the customer, ' + money(exUp(l)) + ' on their invoice'; },
+      dismiss: function () { return 'Extra dismissed, paid as billed'; },
+      later: function () { return 'Left for later. Note on the job: invoice the customer separately'; }
+    };
+    A.siEx = function (el) {
+      var m = mail(el.dataset.id); if (!m) return; var l = m.inv.lines.filter(function (x) { return x.po === el.dataset.po; })[0], v = el.dataset.v; if (!l || !l.ex || !EXD[v]) return;
+      var su = CS.sup(m.from) || {}, o = window.ECOV3.find ? window.ECOV3.find(l.po) : null, j = CS.job(l.po), cu = CS.cust((j || o || {}).cust) || {}, S0 = SI(), who = { ben: 'Ben', nicola: 'Nicola' }[me()] || 'Ben';
+      l.exd = v;
+      var note = v === 'proof' ? 'Extra on ' + m.inv.ref + ': ' + l.ex[0] + ', ' + money(l.ex[1]) + '. ' + who + ' asked ' + su.name + ' for photos, then recharge the customer ' + money(exUp(l))
+        : v === 'recharge' ? 'Extra on ' + m.inv.ref + ': ' + l.ex[0] + '. Recharged to the customer, ' + money(exUp(l)) + ' (' + who + ')'
+        : v === 'dismiss' ? 'Extra on ' + m.inv.ref + ': ' + l.ex[0] + ', ' + money(l.ex[1]) + '. Dismissed by ' + who + ', paid as billed'
+        : 'Invoice the customer separately: ' + l.ex[0] + ', ' + money(l.ex[1]) + ' on ' + m.inv.ref + ' (' + who + ')';
+      S0.jobNotes = S0.jobNotes || {}; (S0.jobNotes[l.po] = S0.jobNotes[l.po] || []).push(note); if (j) CS.jobLog(j, note);
+      if (v === 'proof') { try { var th = CS.threadFor({ type: 'supplier', id: m.from }, 'email'); CS.addMsg(th, 'out', 'Hi ' + (su.contact || '') + ', on ' + m.inv.ref + ' there is ' + l.ex[0] + ' (' + money(l.ex[1]) + ') against ' + l.po + ' that was not on the order. Can you send the photos so we can pass it on? Thanks, ' + who, { by: who }); th.done = true; th.unread = false; } catch (e) {} }
+      if (v === 'recharge') { if (j) { j.sell += exUp(l); var iv = CS.S.invoices.filter(function (y) { return (y.jobs || []).indexOf(j.id) >= 0; })[0]; if (iv) iv.amount += exUp(l); } S0.recharged = (S0.recharged || 0) + exUp(l); }
+      CS.feed(l.po + ': ' + EXD[v](l, su), 'receipt'); CS.commit(); openInv(m); UI.render();
+      toast('<b>' + h(EXD[v](l, su)) + '.</b> ' + (cu.name ? h(cu.name) + ', ' : '') + h(l.po) + '. Note left on the job.', v === 'later' ? 'clock' : 'check');
+    };
     function toXero(m, by) {
       var su = CS.sup(m.from), t = invTotals(m.inv), S0 = SI();
       m.st = 'xero'; m.by = by || { ben: 'Ben', nicola: 'Nicola', tyler: 'Tyler' }[me()] || 'Ben'; m.doneAt = 'today ' + hm();
@@ -411,7 +494,7 @@
     var home0 = UI.V.home;
     UI.V.home = function () { var out = home0.apply(this, arguments); if (me() !== 'ben') return out; var k = out.indexOf('<section class="card ap-today'); return k > 0 ? out.slice(0, k) + hoursCard() + out.slice(k) : hoursCard() + out; };
 
-    window.ECOSUPIN = { si: SI, hours: hours, receive: receive, ab: AB, rules: RU, rebase: rebase, fromPartner: fromPartner, toXero: toXero, flags: invFlags };
+    window.ECOSUPIN = { otw: otwList, otwGo: function (id) { A.siOtwGo({ dataset: { id: id } }); }, need: need, si: SI, hours: hours, receive: receive, ab: AB, rules: RU, rebase: rebase, fromPartner: fromPartner, toXero: toXero, flags: invFlags };
     try { UI.render(); } catch (e) {}
   }
   start(0);

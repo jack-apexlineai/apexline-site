@@ -163,3 +163,10 @@
 .ordpo{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:10px 12px}
 .ordpo summary{cursor:pointer;display:flex;gap:6px;align-items:center;font-weight:700;font-size:13.5px}.ordpo summary svg{width:15px;height:15px}
 .ordpo p{margin:8px 0 4px;font-size:13.5px;line-height:1.5}.ordpo small{color:var(--muted);font-size:12px}
+/* 16 Dec: two colours only. Red needs attention, green is good and matched */
+.si-row.si-need{border-left:4px solid #d92d20;background:#fff5f4}
+.si-row.si-good{border-left:4px solid #2b8a3e}
+.si-who{display:flex;gap:6px;align-items:center;flex-basis:100%;font-size:12.5px;color:var(--muted,#667)}
+.si-who svg{width:13px;height:13px;flex:none}
+.si-exr td{background:#fff5f4;font-size:14px}
+.si-exb{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
