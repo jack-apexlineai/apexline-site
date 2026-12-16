@@ -1,5 +1,5 @@
 /* Purchasing for Nicola (Master Chat 7 Dec): every invoice Eco-Cycle is sent, in one list.
-   Overheads (rent, phones, fuel cards, insurance, software) and partner invoices for jobs.
+   Overheads (rent, phones, insurance, software) and partner invoices for jobs.
    Each one is checked (VAT, duplicates, bank details, the job or order it belongs to), then sent to Xero.
    Separate from Bill check, which lines a partner's statement up against the jobs booked. */
 (function () {
@@ -17,11 +17,11 @@
     /* overheads: made-up suppliers. day = when it came in (working days back), due = days from today */
     var SEED = [
       { id: 'p1', sup: 'Mill Lane Properties', ref: 'ML-2026-12', day: -1, due: 6, net: 2400, vat: 480, acc: '7100 Rent', lines: [['Office and yard rent, December', 2400]], how: 'email' },
-      { id: 'p2', sup: 'Pennant Fuel Cards', ref: 'PFC-448120', day: -1, due: 13, net: 535.25, vat: 107.05, acc: '7300 Motor fuel', lines: [['Fuel, 4 cards, 23 to 30 Nov', 535.25]], how: 'email' },
+      { id: 'p2', sup: 'Brightwater Office Cleaning', ref: 'BOC-448120', day: -1, due: 13, net: 535.25, vat: 107.05, acc: '7505 Cleaning', lines: [['Office cleaning, November', 535.25]], how: 'email' },
       { id: 'p3', sup: 'Brightline Telecom', ref: 'BTL-90231', day: 0, due: 14, net: 155, vat: 31, acc: '7502 Telephone', lines: [['Mobiles x 5 and office line, December', 155]], how: 'email', dup: 'BTL-90217' },
       { id: 'p4', sup: 'Harbour Insurance Brokers', ref: 'HIB-7781', day: -3, due: 20, net: 1140, vat: 0, acc: '7700 Insurance', lines: [['Goods in transit and public liability, quarter', 1140]], how: 'post', note: 'No VAT on insurance. Insurance premium tax is in the price.' },
       { id: 'p5', sup: 'Calder Accountants', ref: 'CA-3315', day: -2, due: 28, net: 850, vat: 170, acc: '7600 Accountancy', lines: [['Management accounts, November', 850]], how: 'email' },
-      { id: 'p6', sup: 'Fleetway Van Leasing', ref: 'FVL-118842', day: 0, due: 10, net: 489, vat: 97.8, acc: '7350 Vehicle leasing', lines: [['Van lease, December', 489]], how: 'email', bank: true },
+      { id: 'p6', sup: 'Northline Office Equipment', ref: 'NOE-118842', day: 0, due: 10, net: 489, vat: 97.8, acc: '7400 Equipment leasing', lines: [['Copier and office equipment lease, December', 489]], how: 'email', bank: true },
       { id: 'p7', sup: 'Cloudworks Software', ref: 'CW-55102', day: -4, due: 0, net: 310, vat: 62, acc: '7550 Software', lines: [['Office software, 5 users, December', 310]], how: 'email', st: 'xero' },
       { id: 'p8', sup: 'Kestrel Office Supplies', ref: 'KOS-20981', day: -5, due: 25, net: 62.15, vat: 12.43, acc: '7500 Office costs', lines: [['Paper, toner, envelopes', 62.15]], how: 'email', st: 'checked' }
     ];
@@ -85,7 +85,7 @@
       layer('Add an invoice', '<p>Drop a PDF or photo of the invoice. It is read into supplier, number, date, lines and VAT, and you check it before it goes in.</p><button class="btn" data-act="puRead">' + ic('file-text') + 'Paper invoice, photographed</button><div id="puRead"></div>', '<button class="btn" data-act="close">Cancel</button>', 'file-text');
     };
     A.puRead = function () {
-      var x = { id: 'p' + Date.now().toString(36), sup: 'Roadside Tyres', ref: 'RT-4410', day: 0, due: 30, net: 386, vat: 77.2, acc: '7310 Vehicle repairs', lines: [['2 x tyres fitted, van 2', 386]], how: 'post', st: 'in' };
+      var x = { id: 'p' + Date.now().toString(36), sup: 'Mersey Print Co', ref: 'MPC-4410', day: 0, due: 30, net: 386, vat: 77.2, acc: '7500 Office costs', lines: [['Printed order pads and letterheads', 386]], how: 'post', st: 'in' };
       var b = document.getElementById('puRead'); if (!b) return;
       b.innerHTML = '<div class="note" style="margin-top:12px">' + ic('sparkles') + '<span>Read: <b>' + h(x.sup) + '</b>, ' + h(x.ref) + ', ' + h(x.lines[0][0]) + ', ' + money(x.net, true) + ' + ' + money(x.vat, true) + ' VAT. Coded to ' + h(x.acc) + '.</span></div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn pri" data-act="puAddGo">' + ic('check') + 'Add it</button></div>';
       ui.puNew = x;

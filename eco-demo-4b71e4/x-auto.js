@@ -27,7 +27,7 @@
       { k: 'chase', n: 'Where is it?', ic: 'clock', money: false, n0: [52, 0, 0], ex: 'Where\'s the grab? We\'re waiting' },
       { k: 'complaint', n: 'Complaint', ic: 'alert', money: false, lock: true, n0: [0, 0, 4], ex: 'Second time it\'s turned up late' },
       { k: 'supplier', n: 'Partner message', ic: 'users', money: false, n0: [26, 0, 0], ex: 'Delivered ECO-29061, ticket attached' },
-      { k: 'confirm', n: 'Booking confirmation', ic: 'check', money: false, n0: [18, 0, 0], ex: 'Booked: 8 yard skip, Thursday 7 to 8:30, ECO-29070' },
+      { k: 'confirm', n: 'Booking confirmation', ic: 'check', money: false, n0: [18, 0, 0], ex: 'Booked: 8 yard skip, Thursday AM (8 to 12), ECO-29070' },
       { k: 'invoice', n: 'Invoice query', ic: 'receipt', money: false, n0: [20, 0, 0], ex: 'Can you resend INV-52203' }
     ];
     var MODES = [['off', 'Off'], ['draft', 'Draft only'], ['tap', 'One-tap approve'], ['auto', 'Auto-send']];
@@ -51,17 +51,17 @@
       return [
         { id: 'ap1', t: 'order', who: 'Craig Whitlow', co: 'Whitlow Groundworks', to: 'Tyler', ch: 'WhatsApp', at: '09:41', conf: 97,
           msg: 'Morning, can I get another 8 yarder at Sankey Valley tomorrow first thing, same as last week. Cheers',
-          does: 'Book an 8 yard skip at Sankey Valley plots, WA5 3AB, tomorrow 7 to 8:30' + (b1 ? ' with ' + b1.sup.name + ', ' + money(b1.sell) + ' (' + money(b1.sell - b1.cost) + ' gross profit)' : '') + '. Tell Craig it\'s booked. On his account, so the invoice goes after the job.',
-          reply: 'Morning Craig, yes all booked: 8 yarder at Sankey Valley tomorrow, 7 to 8:30. Cheers, Tyler',
-          place: { cust: 'c1', site: 0, svc: 'skip', size: 8, time: '7 to 8:30', pay: 'account' }, val: b1 ? b1.sell : 0 },
+          does: 'Book an 8 yard skip at Sankey Valley plots, WA5 3AB, tomorrow AM (8 to 12)' + (b1 ? ' with ' + b1.sup.name + ', ' + money(b1.sell) + ' (' + money(b1.sell - b1.cost) + ' gross profit)' : '') + '. Tell Craig it\'s booked. On his account, so the invoice goes after the job.',
+          reply: 'Morning Craig, yes all booked: 8 yarder at Sankey Valley tomorrow, AM (8 to 12). Cheers, Tyler',
+          place: { cust: 'c1', site: 0, svc: 'skip', size: 8, time: 'AM (8 to 12)', pay: 'account' }, val: b1 ? b1.sell : 0 },
         { id: 'ap2', t: 'quote', who: 'Danielle Price', co: 'Price Interiors (new)', to: 'Sam', ch: 'Email', at: '09:33', conf: 92,
           msg: 'Hi, could you price 3 x 12 yard skips for a strip-out at LS9 7DF, middle of January? On site about a week each.',
           does: 'Quote 3 x 12 yard skips at LS9 7DF' + (b2 ? ', ' + money(b2.sell * 3) + ' + VAT, ' + b2.sup.name + ' (' + b2.sup.onTime + '% on time)' : '') + '. Follow up in 2 days if she doesn\'t answer.',
           reply: 'Hi Danielle, thanks for getting in touch. 3 x 12 yard skips at LS9 7DF in mid-January come to ' + (b2 ? money(b2.sell * 3) : 'the price below') + ' + VAT, a week on hire each. Want me to pencil the dates in? Sam, Eco-Cycle', val: b2 ? b2.sell * 3 : 0 },
         { id: 'ap3', t: 'order', who: 'Kate Morrow', co: 'Thornfield Homes', to: 'Ellie', ch: 'Email', at: '09:18', conf: 94,
           msg: 'Hi Ellie, two grab loads at Thorpe End on Thursday morning please. Usual drill.',
-          does: 'Book 2 grab loads at Thorpe End site, NR13 5BT, Thursday 8 to 12' + (b3 ? ' with ' + b3.sup.name + ', ' + money(b3.sell) : '') + '. Confirm to Kate.',
-          reply: 'Hi Kate, done: 2 grab loads at Thorpe End on Thursday morning, 8 to 12. Confirmation attached. Thanks, Ellie',
+          does: 'Book 2 grab loads at Thorpe End site, NR13 5BT, Thursday AM (8 to 12)' + (b3 ? ' with ' + b3.sup.name + ', ' + money(b3.sell) : '') + '. Confirm to Kate.',
+          reply: 'Hi Kate, done: 2 grab loads at Thorpe End on Thursday AM (8 to 12). Confirmation attached. Thanks, Ellie',
           place: { cust: 'c2', site: 0, svc: 'grab', qty: 2, time: '8 to 12', pay: 'account', thu: true }, val: b3 ? b3.sell : 0 }
       ];
     }

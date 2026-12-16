@@ -79,8 +79,8 @@
       var k = X2.hash ? X2.hash(j.id) : 7, by = window.ECOPROFIT.bookedBy({ id: j.id, cust: j.cust }), src = ['phone', 'phone', 'wa', 'email', 'wa', 'portal', 'phone'][k % 7];
       var bookOff = Math.min(j.day, 0) - 1 - (k % 3), hh = 8 + (k % 5), mm = (k * 7) % 60, L = [];
       if (j.id === 'ECO-29061') {
-        L.push({ at: at(-1, 9, 16), who: 'tyler', what: 'Booked', to: dLabel(0) + ', 7 to 8:30', src: 'phone', call: { at: at(-1, 9, 14), len: '3m 20s', said: ['Craig: Morning Tyler. I need a 12 yarder at Callands phase 2, tomorrow first thing, Tuesday, the groundworkers start at eight.', 'Tyler: No problem. Tuesday, 7 to half 8, on the hardstanding by the cabin.', 'Craig: Spot on. Tuesday, not Wednesday, we\'re pouring on Wednesday.'] } });
-        L.push({ at: at(-1, 9, 41), who: 'sys', what: 'Partner confirmed', note: 'Mersey Valley Skips: yes for ' + dLabel(0) + ', 7 to 8:30', src: 'wa' });
+        L.push({ at: at(-1, 9, 16), who: 'tyler', what: 'Booked', to: dLabel(0) + ', AM (8 to 12)', src: 'phone', call: { at: at(-1, 9, 14), len: '3m 20s', said: ['Craig: Morning Tyler. I need a 12 yarder at Callands phase 2, tomorrow first thing, Tuesday, the groundworkers start at eight.', 'Tyler: No problem. Tuesday, 7 to half 8, on the hardstanding by the cabin.', 'Craig: Spot on. Tuesday, not Wednesday, we\'re pouring on Wednesday.'] } });
+        L.push({ at: at(-1, 9, 41), who: 'sys', what: 'Partner confirmed', note: 'Mersey Valley Skips: yes for ' + dLabel(0) + ', AM (8 to 12)', src: 'wa' });
         L.push({ at: at(-1, 11, 2), who: 'ellie', what: 'Moved', from: dLabel(0), to: dLabel(1), src: 'planner', note: 'Mersey Valley\'s message at 10:58 asked to move ECO-29055 at Birkdale' });
       } else {
         var bk = { at: at(bookOff, hh, mm), who: by, what: 'Booked', to: dLabel(j.day) + (X2.eta(j) ? ', ' + X2.eta(j) : ''), src: src };
@@ -147,7 +147,7 @@
       L.push({ k: 'plan', g: 'Work', n: 'Week planner', ic: 'calendar', sub: 'Every job by day. Drag one to move it, the partner and the customer are told', hide: true });
       window.ECONAV.alias.plan = 'orders';
     })();
-    var WIN = ['7 to 8:30', '8 to 10', '10 to 12', '12 to 2', '1 to 3', '2 to 4', '3 to 5'];
+    var WIN = ['AM (8 to 12)', 'PM (12 to 4)'];
     function week() { var dow = (CS.dayDate(0).getDay() + 6) % 7, o = []; for (var i = 0; i < 6; i++) o.push(i - dow); return o; }
     function locked(m) { var j = m.j; if (m.d < 0) return 'It was on ' + dLabel(m.d) + ', already past'; if (m.what === 'Delivery' && /onhire|done|collection|exchange/.test(j.status)) return 'It has been delivered'; if (m.d === 0 && X2.track(j, 0, m.what)[2] >= 2) return 'The lorry is already on its way'; return ''; }
     function card(m) {

@@ -89,7 +89,7 @@
   function supName(s, id) { var x = (s.suppliers || []).filter(function (q) { return q.id === id; })[0]; return x ? x.name : 'supplier'; }
 
   var CLK = (window.ECOCLOCK && window.ECOCLOCK.shift) || 0;
-  var DV = '20261219';
+  var DV = '20261216r';
   CS.load = function () {
     var s = null;
     try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
@@ -99,7 +99,9 @@
     CS.S = s;
     return s;
   };
-  CS.save = function () { try { localStorage.setItem(KEY, JSON.stringify(CS.S)); } catch (e) {} };
+  /* suppliers give AM (8 to 12) or PM (12 to 4), never a 2 hour slot (Jack, 16 Dec): every job's time is kept that way */
+  CS.ampm = function (e) { if (!e) return e; e = String(e); if (/^(AM|PM) \(/.test(e) || /^any/i.test(e)) return e; if (/^am\b|morning/i.test(e)) return 'AM (8 to 12)'; if (/^pm\b|afternoon/i.test(e)) return 'PM (12 to 4)'; var m = /(\d+)/.exec(e); if (!m) return e; var n = +m[1]; return n >= 6 && n < 12 ? 'AM (8 to 12)' : 'PM (12 to 4)'; };
+  CS.save = function () { try { (CS.S && CS.S.jobs || []).forEach(function (j) { if (j && j.eta) j.eta = CS.ampm(j.eta); }); localStorage.setItem(KEY, JSON.stringify(CS.S)); } catch (e) {} };
   CS.reset = function () { CS.S = seed(); CS.S.clk = CLK; CS.S.dv = DV; CS.save(); CS.emit(); };
   CS.bde = function () { return (CS.S && CS.S.settings && CS.S.settings.bde) || 'Sam'; };
   /* quotes won and sent this month, per person: the one source for Team, Quotes, the control room and the reports (Master Chat 7 Dec) */

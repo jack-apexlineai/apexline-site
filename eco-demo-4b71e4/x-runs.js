@@ -105,7 +105,7 @@
       var c4 = CS.cust('c4'), c3 = CS.cust('c3'), c8 = CS.cust('c8');
       seedIn({ type: 'customer', id: 'c4' }, 'wa', 'Tyler can you send over the transfer notes for Birkdale and Marine Drive, the client\'s asking for them', 2, 16, 40, { owner: 'ellie' });
       var jm = CS.S.jobs.filter(function (j) { return j.status === 'confirmed' && j.day >= 1 && j.day <= 3 && j.sup === 's2'; })[0];
-      if (jm) { r.tyMove = jm.id; seedIn({ type: 'supplier', id: 's2' }, 'wa', 'cant do ' + (jm.eta || '8 to 10') + ' ' + dayWord(jm.day) + ' for ' + CS.cust(jm.cust).name + ' at ' + CS.jobSite(jm).pc + ', 12 to 2 ok?', 0, 9, 12, { unopened: true }); }
+      if (jm) { r.tyMove = jm.id; seedIn({ type: 'supplier', id: 's2' }, 'wa', 'cant do ' + (jm.eta || 'AM (8 to 12)') + ' ' + dayWord(jm.day) + ' for ' + CS.cust(jm.cust).name + ' at ' + CS.jobSite(jm).pc + ', PM ok?', 0, 9, 12, { unopened: true }); }
       var jc = CS.S.jobs.filter(function (j) { return j.status === 'onhire' && j.svc === 'skip' && j.cust === 'c3'; })[0] || CS.S.jobs.filter(function (j) { return j.status === 'onhire' && j.svc === 'skip' && j.day < -3; })[0];
       if (jc) { r.tyCol = jc.id; var cc = CS.cust(jc.cust); seedIn({ type: 'customer', id: cc.id }, 'email', 'Hi,\n\nJob\'s finished at ' + String(CS.jobSite(jc).name).split(',')[0] + '. Can you get the skip collected Friday please?\n\nThanks, ' + first(cc.contact), 5, 15, 5, { subject: 'Collection please', unopened: true, owner: 'ellie' }); }
       var lid = 'l' + (CS.S.counters.lead++); r.tyLead = lid; CS.S.leads.unshift({ id: lid, company: 'Ricky Doyle', contact: 'Ricky Doyle', area: 'Crosby L23', type: 'Homeowner', source: 'Website', stage: 'new', value: 530, next: 0, nextWhat: 'Send quote', last: -4, lastWhat: 'New enquiry', owner: 'tyler' });
@@ -127,12 +127,12 @@
       } });
       /* 2 a partner moving a delivery */
       var b = th(function (t) { return t.party.type === 'supplier' && t.party.id === 's2'; }), jm = r.tyMove && CS.job(r.tyMove);
-      if (b && jm) L.push({ ic: 'truck', who: 'Dean at Northway, on WhatsApp', n: 'Can\'t do ' + (jm.eta || '8 to 10') + ' ' + dayWord(jm.day) + ' for ' + CS.cust(jm.cust).name + ', asks for 12 to 2', src: 'Today 09:12, not opened', tid: b.id, run: function () {
-        var c = CS.cust(jm.cust), was = jm.eta; jm.eta = '12 to 2'; CS.jobLog(jm, 'Moved from ' + (was || 'AM') + ' to 12 to 2 at Northway\'s request, customer told');
-        out({ type: 'supplier', id: 's2' }, 'wa', SY.say('tyler', 'moveOk', { first: 'Dean', day: dayWord(jm.day), eta: '12 to 2' }));
-        var x = out({ type: 'customer', id: c.id }, 'wa', SY.say('tyler', 'moved', { first: c.first, desc: CS.lcDesc(CS.jobDesc(jm)), day: dayWord(jm.day), eta: '12 to 2' }));
-        b.done = true; CS.feed(jm.id + ' moved to 12 to 2, ' + c.name + ' told', 'truck');
-        return { r: jm.id + ' moved to 12 to 2. Dean told yes, ' + first(c.contact) + ' at ' + c.name + ' told, the live board updated.', msg: x.m.text, job: jm.id };
+      if (b && jm) L.push({ ic: 'truck', who: 'Dean at Northway, on WhatsApp', n: 'Can\'t do ' + (jm.eta || 'AM (8 to 12)') + ' ' + dayWord(jm.day) + ' for ' + CS.cust(jm.cust).name + ', asks for PM (12 to 4)', src: 'Today 09:12, not opened', tid: b.id, run: function () {
+        var c = CS.cust(jm.cust), was = jm.eta; jm.eta = 'PM (12 to 4)'; CS.jobLog(jm, 'Moved from ' + (was || 'AM') + ' to PM (12 to 4) at Northway\'s request, customer told');
+        out({ type: 'supplier', id: 's2' }, 'wa', SY.say('tyler', 'moveOk', { first: 'Dean', day: dayWord(jm.day), eta: 'PM (12 to 4)' }));
+        var x = out({ type: 'customer', id: c.id }, 'wa', SY.say('tyler', 'moved', { first: c.first, desc: CS.lcDesc(CS.jobDesc(jm)), day: dayWord(jm.day), eta: 'PM (12 to 4)' }));
+        b.done = true; CS.feed(jm.id + ' moved to PM (12 to 4), ' + c.name + ' told', 'truck');
+        return { r: jm.id + ' moved to PM (12 to 4). Dean told yes, ' + first(c.contact) + ' at ' + c.name + ' told, the live board updated.', msg: x.m.text, job: jm.id };
       } });
       /* 3 a collection asked for and never booked */
       var cl = th(function (t) { return t.subject === 'Collection please'; }), jc = r.tyCol && CS.job(r.tyCol);
@@ -174,10 +174,10 @@
         var su = CS.sup(je.sup), c = CS.cust(je.cust), site = String(CS.jobSite(je).name).split(',')[0];
         out({ type: 'supplier', id: su.id }, su.pref === 'wa' ? 'wa' : 'email', SY.say('tyler', 'etaAsk', { first: su.contact, id: je.id, site: site }).replace(' today', je.day ? ' ' + dayWord(je.day) : ' today'));
         setTimeout(function () {
-          var t = CS.threadFor({ type: 'supplier', id: su.id }, su.pref === 'wa' ? 'wa' : 'email'); CS.addMsg(t, 'in', 'Between 2 and 3 for ' + je.id + ', ' + su.contact); t.done = true;
-          je.eta = '2 to 3'; CS.jobLog(je, 'Arrival 2 to 3 from ' + su.name + ', customer told');
-          var x = out({ type: 'customer', id: c.id }, 'wa', SY.say('tyler', 'etaTell', { first: c.first, desc: CS.lcDesc(CS.jobDesc(je)), eta: '2 and 3' }).replace(' today', je.day ? ' ' + dayWord(je.day) : ' today'));
-          CS.commit(); done({ r: 'Asked ' + su.contact + '. Reply: between 2 and 3. ' + first(c.contact) + ' told and the board shows it.', msg: x.m.text, job: je.id });
+          var t = CS.threadFor({ type: 'supplier', id: su.id }, su.pref === 'wa' ? 'wa' : 'email'); CS.addMsg(t, 'in', 'PM (12 to 4) for ' + je.id + ', ' + su.contact); t.done = true;
+          je.eta = 'PM (12 to 4)'; CS.jobLog(je, 'Arrival PM (12 to 4) from ' + su.name + ', customer told');
+          var x = out({ type: 'customer', id: c.id }, 'wa', SY.say('tyler', 'etaTell', { first: c.first, desc: CS.lcDesc(CS.jobDesc(je)), eta: 'PM (12 to 4)' }).replace(' today', je.day ? ' ' + dayWord(je.day) : ' today'));
+          CS.commit(); done({ r: 'Asked ' + su.contact + '. Reply: PM (12 to 4). ' + first(c.contact) + ' told and the board shows it.', msg: x.m.text, job: je.id });
         }, 1500);
       } });
       /* 8 quotes with no reply */

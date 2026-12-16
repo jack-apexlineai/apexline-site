@@ -581,7 +581,7 @@
     /* Ben's live jobs today, in ETA order, the same list Tyler works from (Jack's walkthrough 7 Dec, B3) */
     function benLive(D) {
       var X = window.ECOV2 && window.ECOV2.x; if (!X) return '';
-      var st = function (m) { var a = /^(\d+)/.exec(X.eta(m.j) || ''), n = a ? +a[1] : 8; return n < 7 ? n + 12 : n; };
+      var st = function (m) { return /^PM/.test(X.eta(m.j) || '') ? 12 : 8; };
       var RK = { 'On the way': 0, 'In progress': 0, 'Waiting on supplier': 1, 'Confirmed': 2, 'Complete': 3 }, rk = function (m) { var x = RK[(m.tk || [])[0]]; return x == null ? 2 : x; };   /* what is moving first, then waiting, then booked, done last */
       var L = D.moves.slice().sort(function (a, b) { return rk(a) - rk(b) || st(a) - st(b) || (a.j.id < b.j.id ? -1 : 1); }), show = L.slice(0, 12);
       return '<section class="card rl-live"><div class="hd"><h2>' + ic('truck') + 'Live jobs today <span class="muted">' + L.length + '</span></h2><button class="btn sm" data-act="jobTab" data-v="live">All ' + L.length + ' live jobs' + ic('chevron-right') + '</button></div>' +

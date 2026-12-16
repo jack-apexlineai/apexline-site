@@ -85,7 +85,7 @@
   function textFor(j) {
     var ct = X.contact(j), s = CS.jobSite(j), what = moveOf(j), desc = CS.lcDesc(CS.jobDesc(j)), win = X.eta(j), place = (s.name && s.name !== s.pc ? s.name + ', ' : '') + s.pc;
     var doing = what === 'Collection' ? 'on the way to collect the ' + desc + ' from ' + place : what === 'Exchange' ? 'on the way to swap the ' + desc + ' at ' + place : 'on the way to ' + place + ' with your ' + desc;
-    return 'Hi ' + X.first(ct.name || 'there') + ', your driver is ' + doing + '.' + (/\d\s*to\s*\d/.test(win) ? ' They should be with you between ' + win.replace(/\s*to\s*/, ' and ') + '.' : '') + ' Any problems, call us on ' + PHONE + '. Ref ' + j.id + '. Eco-Cycle Waste Management';
+    return 'Hi ' + X.first(ct.name || 'there') + ', your driver is ' + doing + '.' + (/\d\s*to\s*\d/.test(win) ? ' They should be with you ' + win + '.' : '') + ' Any problems, call us on ' + PHONE + '. Ref ' + j.id + '. Eco-Cycle Waste Management';
   }
   var ADDON = ' <span class="tag ai xwaddon" title="The text message service is an optional extra">Add-on</span>';
   function askText(j) {

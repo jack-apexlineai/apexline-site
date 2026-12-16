@@ -42,8 +42,8 @@
           { id: 'k2', n: 'Office rent, second office', amt: 1250, how: 'monthly', on: 'all' },
           { id: 'k3', n: 'Software, phones and broadband', amt: 690, how: 'monthly', on: 'all' },
           { id: 'k4', n: 'Insurance', amt: 940, how: 'monthly', on: 'all' },
-          { id: 'k5', n: 'Van and fuel card', amt: 820, how: 'monthly', on: 'tyler' },
-          { id: 'k6', n: 'Fuel card', amt: 310, how: 'monthly', on: 'sam' },
+          { id: 'k5', n: 'Phone and laptop', amt: 120, how: 'monthly', on: 'tyler' },
+          { id: 'k6', n: 'Phone and laptop', amt: 120, how: 'monthly', on: 'sam' },
           { id: 'k7', n: 'Trade show stand', amt: 2400, how: 'oneoff', on: 'all', day: d3 }
         ];
       }
@@ -113,7 +113,7 @@
     A.pfDel = function (el) { CS.S.costs = costs().filter(function (c) { return c.id !== el.dataset.id; }); CS.save(); UI.render(); toast('Cost removed. Everyone\'s profit is worked out again.', 'check'); };
     A.pfAdd = function () {
       document.getElementById('layer').innerHTML = '<div class="scrim" data-act="close"></div><div class="modal" role="dialog" aria-label="Add a cost"><div class="mhd"><h2>' + ic('plus') + 'Add a cost</h2><button class="iconbtn" data-act="close" aria-label="Close">' + ic('x') + '</button></div><div class="mbd">' +
-        '<div class="field"><label for="pfN">What is it</label><input id="pfN" placeholder="Rent, software, a van, a fuel card, anything"></div>' +
+        '<div class="field"><label for="pfN">What is it</label><input id="pfN" placeholder="Rent, software, a phone, a trade show, anything"></div>' +
         '<div class="field"><label for="pfA">Amount, £</label><input id="pfA" inputmode="decimal" placeholder="450"></div>' +
         '<div class="field"><label>How often</label><div class="chips"><button class="pk on" data-act="pfHow" data-v="monthly">Monthly</button><button class="pk" data-act="pfHow" data-v="oneoff">One-off, today</button></div></div>' +
         '<div class="field"><label for="pfOn">Who carries it</label><select id="pfOn"><option value="all">Spread across the team</option>' + PEOPLE.filter(function (p) { return p.takes; }).map(function (p) { return '<option value="' + p.id + '">' + h(nm(p)) + '</option>'; }).join('') + '</select></div>' +

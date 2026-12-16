@@ -63,3 +63,28 @@
 .nd-tags .nd-lab{background:#f3e8ff;color:#6b21a8}
 .nd-note{display:block;font-size:12.5px;color:var(--muted,#6b6488)}
 .nd-m .nd-mn{margin:-4px 0 8px;font-size:13px;color:var(--muted,#6b6488)}
+/* 16 Dec: one plain context line, the drafted reply, calls, chased tags, and the booking pop-up top right */
+.nd-draft{display:flex;gap:5px;align-items:center;font-size:12.5px;color:#1c4fb8}
+.nd-draft svg{width:13px;height:13px;flex:none}
+.nd-tags .nd-ch{background:#fde2e1;color:#b42318}
+.nd-cl{display:flex;gap:5px;align-items:center;font-size:12.5px;color:var(--muted,#667)}
+.nd-i.call .nd-callb{background:#2b8a3e;border-color:#2b8a3e;color:#fff}
+.nd-k.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.nd-m .nd-ctx{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#f3f6fd;font-size:15px;line-height:1.4}
+.nd-bk{position:fixed;top:64px;right:16px;z-index:80;width:360px;max-width:calc(100vw - 20px);box-sizing:border-box;background:var(--card,#fff);color:inherit;border:1px solid var(--line,#d6dae4);border-left:5px solid #2b8a3e;border-radius:14px;padding:14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:6px;animation:ndin .25s ease-out}
+@keyframes ndin{from{transform:translateY(-8px);opacity:0}to{transform:none;opacity:1}}
+.nd-bk>small{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--muted,#667)}
+.nd-bk>small svg{width:14px;height:14px}
+.nd-bk>b{font-size:16px;line-height:1.3;padding-right:24px}
+.nd-bk q{font-size:14px;color:var(--muted,#556)}
+.nd-bk .x{position:absolute;top:8px;right:8px;background:none;border:0;cursor:pointer;color:inherit;padding:4px}
+.nd-bk3{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.nd-bk3 .btn{justify-content:flex-start;text-align:left;gap:10px;padding:9px 12px}
+.nd-bk3 .btn span{display:flex;flex-direction:column;line-height:1.25}
+.nd-bk3 .btn small{font-weight:400;font-size:12px;opacity:.8}
+.nd-bk textarea{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line,#d6dae4);border-radius:10px;resize:vertical;background:var(--card,#fff);color:inherit}
+.nd-aps{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.nd-aps li{display:grid;grid-template-columns:16px 1fr;column-gap:8px;font-size:13.5px;align-items:start}
+.nd-aps li small{grid-column:2;color:var(--muted,#667)}
+.nd-aps li.ok svg{color:#2b8a3e;width:16px;height:16px}
+@media (max-width:760px){.nd-k.five{grid-template-columns:repeat(2,minmax(0,1fr))}.nd-bk{top:60px;right:10px;left:10px;width:auto}}

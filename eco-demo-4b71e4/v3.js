@@ -91,7 +91,7 @@
     list.sort(function (p, q2) { return p.off - q2.off; });
     var base = 29021 - list.length, ib = 52200 - list.length;
     list.forEach(function (o, k) { o.id = 'ECO-' + String(base + k).padStart(4, '0'); o.inv = 'INV-' + (ib + k); o.pay = o.off + o.payDays <= -1 ? 'paid' : 'unpaid'; });   /* paid once their terms have run, so this month is not all paid already */
-    var BW = ['6 to 7', '6:30 to 8', '7 to 8:30', '7 to 8:30', '7 to 9', '8 to 10', '9 to 11', '10 to 12', '12 to 2', '1 to 3'];   /* most of the network's deliveries go out first thing */
+    var BW = ['AM (8 to 12)', 'AM (8 to 12)', 'AM (8 to 12)', 'PM (12 to 4)'];   /* most of the network's deliveries go out first thing */
     todayB.forEach(function (o, k) { o.id = 'ECO-' + (29300 + k); o.inv = null; o.pay = 'none'; o.status = 'confirmed'; o.eta = BW[(k * 7) % BW.length]; });
     list = list.concat(todayB);
     /* Marshside (s17) did a few of Tyler's skip jobs in the last fortnight: their notes are the ones still missing on Duty of care */

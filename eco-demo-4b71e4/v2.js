@@ -57,9 +57,11 @@
   }
 
   /* ---------- jobs: today, tomorrow, and what is sitting on site ---------- */
-  var WIN = ['7 to 8:30', '8 to 10', '9 to 11', '10 to 12', '12 to 2', '1 to 3'];
-  function eta(j) { return j.eta || WIN[hash(j.id) % WIN.length]; }
-  function etaStart(j) { var m = /^(\d+)/.exec(eta(j)); var n = m ? +m[1] : 8; return n < 7 ? n + 12 : n; }
+  /* suppliers give a morning or an afternoon, never a 2 hour slot (Jack, 16 Dec): AM is 8 to 12, PM is 12 to 4 */
+  var WIN = ['AM (8 to 12)', 'AM (8 to 12)', 'PM (12 to 4)'];
+  function ampm(e) { if (!e) return e; e = String(e); if (/^(AM|PM) \(/.test(e) || /^any/i.test(e)) return e; if (/^am\b|morning/i.test(e)) return 'AM (8 to 12)'; if (/^pm\b|afternoon/i.test(e)) return 'PM (12 to 4)'; var m = /(\d+)/.exec(e); if (!m) return e; var n = +m[1]; return n >= 6 && n < 12 ? 'AM (8 to 12)' : 'PM (12 to 4)'; }
+  function eta(j) { return ampm(j.eta) || WIN[hash(j.id) % WIN.length]; }
+  function etaStart(j) { return /^PM/.test(eta(j)) ? 12 : 8; }
   function etaEnd(j) { var m = /to\s*(\d+)(?::(\d+))?/.exec(eta(j)); if (!m) return etaStart(j) + 2; var n = +m[1] + (m[2] ? +m[2] / 60 : 0); return n < 7.5 ? n + 12 : n; }
   function contact(j) { var c = CS.cust(j.cust); return j.contact || { name: c.contact, phone: c.phone }; }
   function moveOn(j, d) { return j.exDay === d ? 'Exchange' : j.colDay === d ? 'Collection' : j.day === d ? 'Delivery' : null; }
@@ -136,7 +138,7 @@
   var SVCS = ['skip', 'grab', 'aggregates', 'concrete', 'welfare', 'container', 'toilet'];
   var SIZES = [4, 6, 8, 10, 12, 14, 16, 20, 30, 35, 40];
   var QTY = { grab: ['Loads', 1], muck: ['Loads', 1], aggregates: ['Loads', 1], bags: ['Bulk bags', 6], welfare: ['Weeks', 4], container: ['Weeks', 4], toilet: ['Weeks', 4], fencing: ['Panels', 40], sweeper: ['Hours', 4], concrete: ['Cubic metres', 6], plant: ['Weeks', 1] };
-  var TIMES = ['Any time', '7 to 8:30', '8 to 12', '12 to 4'];
+  var TIMES = ['Any time', 'AM (8 to 12)', 'PM (12 to 4)'];
   /* what goes in the skip. Soil, rubble or concrete in anything over 8 yards is too heavy to lift, so it warns */
   var MATS = ['Mixed general', 'Soil and stones', 'Concrete and rubble', 'Green waste', 'Wood', 'Plasterboard', 'Metal'], HEAVY = /soil|concrete|hardcore|rubble/i;
   var EWC = { 'Mixed general': '17 09 04', 'Soil and stones': '17 05 04', 'Concrete and rubble': '17 01 07', 'Green waste': '20 02 01', 'Wood': '17 02 01', 'Plasterboard': '17 08 02', 'Metal': '17 04 07' };
@@ -619,7 +621,7 @@
     return t.id;
   };
   W.onSite = onSite; W.warnings = warnings; W.todo = todo; W.order = function () { return O; }; W.calc = function () { return O ? ordCalc() : null; };
-  W.x = { hb: hb, docs: docs, onSite: onSite, eta: eta, contact: contact, track: track, movesOn: movesOn, warnings: warnings, dateOf: dateOf, weeks: weeks, inWords: inWords, hash: hash, first: first, cap: cap, D: D, itemOf: itemOf, descOf: descOf, raiseLater: raiseLater,
+  W.x = { hb: hb, docs: docs, onSite: onSite, eta: eta, ampm: ampm, contact: contact, track: track, movesOn: movesOn, warnings: warnings, dateOf: dateOf, weeks: weeks, inWords: inWords, hash: hash, first: first, cap: cap, D: D, itemOf: itemOf, descOf: descOf, raiseLater: raiseLater,
     order: function (pre) { H.A.closeSide(); freshOrder(pre); ordDraw(); } };
 
   /* ---------- wiring ---------- */
