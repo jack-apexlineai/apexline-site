@@ -183,18 +183,7 @@
     };
   };
 
-  /* ============================ on the screens ============================ */
-  var S = O.SCREENS, W = O.WIRE;
-  if (S && S.home) {
-    var home0 = S.home;
-    S.home = function () { var h = home0.apply(this, arguments), p = ''; try { p = R.homePrompt(); } catch (e) { p = ''; } return p + h; };
-  }
-  if (W && W.home) {
-    var wh0 = W.home;
-    W.home = function () {
-      var r = wh0.apply(this, arguments);
-      if ($('mrHomeGo')) $('mrHomeGo').onclick = function () { R.open(R.ymAdd(WS.day(0).slice(0, 7), -1)); if (O.setMoneyView) O.setMoneyView('report'); O.go('money'); };
-      return r;
-    };
-  }
+  /* 16 Dec: the office's screen is now the Money report (moneyreport.js); what the system did each month goes by email with
+     ApexLine's invoice (the server's report function), so nothing of this file is on Home or Money any more. Its page
+     style (R.css) and who may see money (R.canSee) are used by the Money report. */
 })();
