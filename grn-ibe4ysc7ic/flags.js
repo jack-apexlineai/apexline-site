@@ -6,5 +6,5 @@
    'delegate', 'vault', 'reviews', 'news', 'trends', 'property', 'social', 'business', 'drive'. */
 window.GRN_ON = [
   'today', 'calendar', 'journal', 'dump', 'projects',
-  'household', 'wealth', 'pots', 'settings'
+  'household', 'wealth', 'pots', 'settings', 'backup'
 ];
