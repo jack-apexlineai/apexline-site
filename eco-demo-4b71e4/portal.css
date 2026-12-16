@@ -339,3 +339,4 @@ button.cp-oact:hover{border-color:var(--brand)}
 .cp-split.lf .tr i{background:var(--muted)}
 .cp-split .v{text-align:right;font-weight:800;font-size:14px}
 @media (max-width:600px){.cp-split{grid-template-columns:minmax(0,1fr) 56px}.cp-split .tr{grid-column:1 / -1;order:3}}
+.cp-oq{margin:10px 0;display:flex}.cp-oq input{flex:1;min-width:0}

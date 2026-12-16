@@ -99,7 +99,7 @@
         '<b class="rv-t">' + h(r.title) + '</b><p class="rv-w">' + h(r.why) + '</p><div class="rv-n">' + r.nums.map(function (n) { return '<span><small>' + h(n[0]) + '</small><b>' + h(n[1]) + '</b></span>'; }).join('') + '</div>' +
         (r.notes.length ? '<div class="rv-c">' + r.notes.map(function (n) { return '<p><b>' + h(NAMES[n[0]] || n[0]) + ':</b> ' + h(n[1]) + '</p>'; }).join('') + '</div>' : '') +
         (!done && isMD() ? '<div class="rv-b"><button class="btn sm ok" data-act="rvDo" data-id="' + r.id + '" data-v="approved">' + ic('check') + 'Approve</button><button class="btn sm" data-act="rvDo" data-id="' + r.id + '" data-v="declined">' + ic('x') + 'Decline</button><button class="btn sm" data-act="rvNote" data-id="' + r.id + '">' + ic('message') + 'Comment</button><button class="btn sm ghost" data-act="rvSee" data-id="' + r.id + '">See it</button></div>'
-          : !done ? '<small class="rv-wait">' + ic('clock') + 'Waiting for Ben</small>' : '') + '</div>';
+          : !done ? '<small class="rv-wait">' + ic(r.seen ? 'eye' : 'clock') + (r.seen ? 'Seen by Ben ' + ('0' + new Date(r.seen).getHours()).slice(-2) + ':' + ('0' + new Date(r.seen).getMinutes()).slice(-2) + ', not answered yet' : 'Waiting for Ben') + '</small>' : '') + '</div>';
     }
     A.rvDo = function (el) {
       var r = R().filter(function (x) { return x.id === el.dataset.id; })[0]; if (!r) return;

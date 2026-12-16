@@ -13,7 +13,7 @@
   var asked = {};
   var VIEWS = ['home', 'book', 'orders', 'docs', 'green'];
   var view = (location.hash || '').replace('#', '') || params.get('v') || ''; if (view === 'documents') view = 'docs'; if (VIEWS.indexOf(view) < 0) view = 'home';
-  var docTab = 'ord', docQ = '', ordF = 'all', B = null;
+  var docTab = 'ord', docQ = '', ordF = 'all', ordQ = '', B = null;
   var NM = (function () { if (params.get('nm') === '1') return true; try { var P = window.parent !== window && window.parent.ECOSTAFF; return !!(P && P.as() === 'tyler'); } catch (e) { return false; } })();
   var gP = 'all', gFrom = '', gTo = '', gS = 'all';   /* gS: one site, or all (Jack, 8 Dec: their report by site) */
   function gL() { return gLoads().filter(function (l) { return gS === 'all' || l.site === gS; }); }   /* Waste and carbon: the period picked */
@@ -352,10 +352,18 @@
     if (!F.some(function (f) { return f[0] === ordF && f[2]; })) ordF = 'all';
     var list = js.filter(function (j) { return ordF === 'all' || (ordF === 'site' && onSite(j)) || (ordF === 'coming' && coming(j)) || (ordF === 'past' && past(j)); });
     if (ordF === 'all') { var rk = function (j) { return coming(j) ? 2 : onSite(j) ? 1 : 0; }; list.sort(function (a, b) { return rk(a) - rk(b) || byNew(a, b); }); }
+    ordL = list;
     return '<div class="cp-h"><div class="bd"><h1>Your orders</h1><p>Everything booked with Eco-Cycle, live and past. Tap one to see the order.</p></div></div>' +
       (w ? '<div class="cp-sec">' + ic('clock') + 'Waiting for Eco-Cycle to confirm</div><div class="cp-card cp-wait">' + w + '</div>' : '') +
       '<div class="cp-seg">' + F.filter(function (f) { return f[0] === 'all' || f[2]; }).map(function (f) { return '<button data-act="ordF" data-f="' + f[0] + '" class="' + (ordF === f[0] ? 'on' : '') + '">' + f[1] + ' ' + f[2] + '</button>'; }).join('') + '</div>' +
-      '<div class="cp-card">' + (list.map(orderRow).join('') || '<div class="cp-none">No orders yet. Book your first job and it will show here.</div>') + '</div>';
+      '<label class="cp-search cp-oq">' + ic('search') + '<input id="ordQ" data-bind="ordQ" type="search" autocomplete="off" placeholder="Search order number, PO number, postcode or service" aria-label="Search orders" value="' + h(ordQ) + '"></label>' +
+      '<div class="cp-card" id="ordList">' + ordRows() + '</div>';
+  }
+  /* search the orders by order number, PO number, postcode or service (Jack, 16 Dec) */
+  var ordL = [];
+  function ordRows() {
+    var q = ordQ.toLowerCase().replace(/\s+/g, ' ').trim(), L = !q ? ordL : ordL.filter(function (j) { var s = CS.jobSite(j) || {}, hay = [j.id, j.po || '', CS.jobDesc(j), j.svc || '', s.name || '', s.pc || ''].join(' ').toLowerCase(); return q.split(' ').every(function (w) { return hay.indexOf(w) >= 0 || hay.replace(/\s/g, '').indexOf(w) >= 0; }); });
+    return L.map(orderRow).join('') || '<div class="cp-none">' + (q ? 'Nothing matches "' + h(ordQ) + '". Try an order number, a PO number, a postcode or a service.' : 'No orders yet. Book your first job and it will show here.') + '</div>';
   }
 
   /* ---------- documents ---------- */
@@ -702,6 +710,7 @@
   document.addEventListener('click', function (e) { var el = e.target.closest('[data-act]'); if (!el) return; var a = el.getAttribute('data-act'); if (A[a]) { e.preventDefault(); A[a](el); } });
   function bind(e) {
     var el = e.target, k = el && el.getAttribute && el.getAttribute('data-bind'); if (!k) return;
+    if (k === 'ordQ') { ordQ = el.value; var ol = $('#ordList'); if (ol) ol.innerHTML = ordRows(); }
     if (k === 'docQ') { docQ = el.value; var l = $('#docList'); if (l) l.innerHTML = docList(); }
     else if (k === 'gFrom' || k === 'gTo') { if (fromIso(el.value) == null) return; if (k === 'gFrom') gFrom = el.value; else gTo = el.value; gSave(); gRedraw(); }
     else if (B) B[k] = el.value;
