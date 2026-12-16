@@ -606,6 +606,140 @@ body.pdragging,body.pdragging *{cursor:grabbing!important}
   .th-readq{font-size:24px}
   .th-hero button{width:100%}
 }
+
+/* ---------- LEVEL UP (gamified personal side, 17 Dec 2026) ---------- */
+:root{--gold:#F5C451;--gold2:#FFB020;--xp:#F5C451}
+.gstrip{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,rgba(245,196,81,.14),rgba(17,26,42,.9) 55%);border:1px solid rgba(245,196,81,.35);border-radius:var(--r);padding:14px 16px;margin-bottom:16px;text-decoration:none;color:var(--text)}
+.gstrip .glv{flex:none;width:58px;height:58px;border-radius:16px;background:#0B1322;border:2px solid var(--gold);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.gstrip .glv small{font-size:10px;letter-spacing:1.5px;color:var(--gold);font-family:var(--mono)}
+.gstrip .glv b{font-family:var(--head);font-size:26px;font-weight:800;color:#fff}
+.gstrip .gmid{flex:1;min-width:0}
+.gstrip .gtop{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.gstrip .gtop b{font-family:var(--head);font-size:18px}
+.gstrip .gtop span{color:var(--gold);font-weight:800;font-family:var(--head);font-size:18px}
+.gstrip .gcall{margin-top:6px;font-weight:700;font-size:14px;color:var(--bad)}
+.gstrip .gcall.good{color:var(--good)}
+.gstrip .gfire{flex:none;text-align:center;font-family:var(--head);font-weight:800;font-size:22px;line-height:1}
+.gstrip .gfire small{display:block;font-size:10px;color:var(--muted);font-family:var(--mono);letter-spacing:1px;margin-top:4px}
+.xpbar{height:12px;border-radius:99px;background:#0B1322;border:1px solid var(--line);overflow:hidden;margin-top:8px}
+.xpbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--gold2),var(--gold));box-shadow:0 0 14px rgba(245,196,81,.55);transition:width .5s ease}
+.xpbar.hp i{background:linear-gradient(90deg,#B91C1C,#F87171);box-shadow:0 0 14px rgba(248,113,113,.5)}
+.xpbar.go i{background:linear-gradient(90deg,#059669,#34D399);box-shadow:0 0 14px rgba(52,211,153,.45)}
+.xpbar.big{height:18px}
+
+.ghero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;background:radial-gradient(500px 220px at 0% 0%,rgba(245,196,81,.18),transparent 70%),var(--card);border:1px solid rgba(245,196,81,.35)}
+.ghero .lvbig{width:112px;height:112px;border-radius:28px;border:3px solid var(--gold);background:#0B1322;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 0 30px rgba(245,196,81,.25)}
+.ghero .lvbig small{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--gold)}
+.ghero .lvbig b{font-family:var(--head);font-size:54px;font-weight:800;line-height:1}
+.ghero .rank{font-family:var(--head);font-size:28px;font-weight:800;letter-spacing:-.4px;line-height:1.1}
+.ghero .xpline{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--muted);margin-top:4px;flex-wrap:wrap}
+.ghero .xpline b{color:var(--gold)}
+.gchips{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}
+.gchip{display:flex;align-items:center;gap:6px;background:#0B1322;border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-weight:700;font-size:14px}
+.gchip.hot{border-color:rgba(251,146,60,.6);color:#FDBA74}
+.gchip .k{color:var(--muted);font-weight:500}
+
+.gcalls{display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
+.gcallout{border-radius:var(--r);padding:16px 18px;font-family:var(--head);font-weight:800;font-size:20px;line-height:1.25;background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.5);color:#FECACA}
+.gcallout small{display:block;font-family:Inter,system-ui,sans-serif;font-weight:500;font-size:14px;color:#FCA5A5;margin-top:4px}
+.gcallout.good{background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.45);color:#A7F3D0}
+.gcallout.good small{color:#6EE7B7}
+
+.gday{display:flex;gap:6px}
+.gday button{padding:8px 14px}
+.gday button.on{background:var(--gold);color:#1A1203}
+.gday button:not(.on){background:transparent;border:1px solid var(--line);color:var(--text);font-weight:600}
+.ggrp{font-family:var(--mono);font-size:12px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin:16px 0 8px}
+.ggrp:first-child{margin-top:0}
+.gtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.gtile{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:#0B1322;border:2px solid var(--line);border-radius:14px;padding:14px;min-height:96px;color:var(--text);font-weight:600;cursor:pointer}
+.gtile .ic{font-size:26px;line-height:1}
+.gtile .t{font-family:var(--head);font-size:17px;font-weight:800;line-height:1.15}
+.gtile .s{font-size:12px;color:var(--muted);font-weight:500}
+.gtile .x{position:absolute;top:10px;right:10px;font-family:var(--mono);font-size:12px;font-weight:700;color:var(--gold);opacity:.8}
+.gtile.on{border-color:var(--gold);background:linear-gradient(160deg,rgba(245,196,81,.2),#0B1322 70%)}
+.gtile.on .x{opacity:1}
+.gtile.on::after{content:"✓";position:absolute;bottom:10px;right:12px;font-size:20px;font-weight:800;color:var(--gold)}
+.gtile.bad{border-color:var(--bad);background:linear-gradient(160deg,rgba(248,113,113,.2),#0B1322 70%)}
+.gtile.bad .x{color:var(--bad)}
+.gtile.bad::after{content:"✕";position:absolute;bottom:10px;right:12px;font-size:20px;font-weight:800;color:var(--bad)}
+.gtile.wide{grid-column:1/-1;min-height:0}
+.gtile.wide::after{display:none}
+.gseg{display:flex;gap:6px;margin-top:6px;width:100%;flex-wrap:wrap}
+.gseg button{flex:1;padding:10px 8px;font-size:14px;background:transparent;border:1px solid var(--line);color:var(--text);font-weight:700;min-width:84px}
+.gseg button.on{background:var(--gold);color:#1A1203;border-color:var(--gold)}
+.gseg button.on.neg{background:var(--bad);border-color:var(--bad);color:#2A0606}
+.gstep{display:flex;align-items:center;gap:10px;margin-top:6px}
+.gstep button{width:46px;height:46px;padding:0;font-size:22px;background:transparent;border:1px solid var(--line);color:var(--text)}
+.gstep b{font-family:var(--head);font-size:28px;min-width:54px;text-align:center}
+.gin{display:flex;gap:8px;margin-top:6px;width:100%}
+.gin input{flex:1;font-size:18px;font-weight:700}
+.gtotal{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.gtotal b{font-family:var(--head);font-size:30px;color:var(--gold)}
+
+.gwork li .xp{font-family:var(--mono);font-weight:700;color:var(--gold)}
+.gwork li .xp.neg{color:var(--bad)}
+
+.gboss .bname{font-family:var(--head);font-size:24px;font-weight:800;line-height:1.1}
+.gboss .bsub{color:var(--muted);font-size:14px;margin-top:2px}
+.gtargets{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:12px}
+.gtargets li .gtl{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.gtargets li .gtl b{font-variant-numeric:tabular-nums}
+.gtargets li .xpbar{height:8px;margin-top:5px}
+.gtargets li.hit .gtl b{color:var(--good)}
+.gfocus{margin-top:14px;padding:12px 14px;border-radius:12px;background:#0B1322;border:1px dashed rgba(245,196,81,.5);font-weight:600}
+.gfocus small{display:block;font-family:var(--mono);font-size:11px;letter-spacing:1.5px;color:var(--gold);margin-bottom:4px}
+.ggrade{font-family:var(--head);font-weight:800;font-size:44px;line-height:1;color:var(--gold)}
+
+.gquest{margin-top:14px}
+.gquest:first-of-type{margin-top:0}
+.gquest .ql{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.gquest .ql b{font-family:var(--head);font-size:17px}
+.gquest .ql span{font-variant-numeric:tabular-nums;font-weight:700}
+.gpips{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin-top:8px}
+.gpips i{height:16px;border-radius:5px;background:#0B1322;border:1px solid var(--line)}
+.gpips i.on{background:var(--gold);border-color:var(--gold);box-shadow:0 0 8px rgba(245,196,81,.5)}
+
+.gphotos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.gphotos figure{margin:0;position:relative;border-radius:12px;overflow:hidden;background:#0B1322;aspect-ratio:3/4}
+.gphotos img{width:100%;height:100%;object-fit:cover;display:block}
+.gphotos figcaption{position:absolute;left:0;right:0;bottom:0;padding:4px 6px;font-size:11px;font-weight:700;background:linear-gradient(transparent,rgba(0,0,0,.8))}
+.gspark{width:100%;height:70px;margin-top:10px;display:block}
+
+.gbadges{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.gbadge{text-align:center;padding:12px 6px;border-radius:14px;background:#0B1322;border:1px solid var(--line)}
+.gbadge .ic{font-size:30px;line-height:1;filter:grayscale(1);opacity:.35}
+.gbadge b{display:block;font-size:13px;margin-top:6px;line-height:1.2}
+.gbadge small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.gbadge.on{border-color:rgba(245,196,81,.6);background:linear-gradient(160deg,rgba(245,196,81,.16),#0B1322 70%)}
+.gbadge.on .ic{filter:none;opacity:1}
+
+#gSheet{position:fixed;inset:0;z-index:120;background:rgba(3,6,12,.7);display:flex;align-items:flex-end;justify-content:center}
+#gSheet .gs{background:var(--card);border:1px solid var(--line);border-radius:20px 20px 0 0;width:min(560px,100%);max-height:92vh;overflow:auto;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+#gSheet h2{font-family:var(--head);margin:0 0 4px;font-size:22px}
+#gSheet label.f{display:flex;flex-direction:column;gap:6px;margin-top:14px;font-weight:600;font-size:14px}
+#gSheet label.f input,#gSheet label.f textarea{font-size:17px;width:100%}
+#gSheet .gsum{display:flex;align-items:center;gap:16px;margin-top:12px;padding:14px;border-radius:14px;background:#0B1322}
+#gSheet .row.end{justify-content:flex-end;margin-top:18px}
+@media (min-width:701px){#gSheet{align-items:center}#gSheet .gs{border-radius:20px}}
+@keyframes gpop{0%{transform:scale(.6);opacity:0}40%{transform:scale(1.15);opacity:1}100%{transform:translateY(-40px);opacity:0}}
+.gxp{position:fixed;left:50%;top:40%;z-index:130;transform:translateX(-50%);pointer-events:none;font-family:var(--head);font-weight:800;font-size:40px;color:var(--gold);text-shadow:0 0 24px rgba(245,196,81,.7)}
+.gxp span{display:block;animation:gpop 1s ease forwards}
+.gxp.neg{color:var(--bad);text-shadow:0 0 24px rgba(248,113,113,.7)}
+@media (prefers-reduced-motion: reduce){.gxp span{animation:none;opacity:0}.xpbar i{transition:none}}
+@media (max-width:520px){
+  .ghero{gap:12px 14px}
+  .ghero .lvbig{width:84px;height:84px;border-radius:22px}
+  .ghero .lvbig b{font-size:40px}
+  .ghero .lvbig small{font-size:10px}
+  .ghero .rank{font-size:24px}
+  .ghero .xpline{font-size:13px}
+  .gchip{font-size:13px;padding:5px 10px}
+  .gtiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gstrip{gap:10px;padding:12px}
+  .gstrip .glv{width:52px;height:52px}
+  .gcallout{font-size:19px}
+}
 </style>
 </head>
 <body>
@@ -721,6 +855,7 @@ body.pdragging,body.pdragging *{cursor:grabbing!important}
   <aside class="side" id="side">
     <div class="brand"><svg><use href="#jsmark"/></svg><div><b>HQ</b><small id="hdrSub"></small></div></div>
     <a class="nav" href="#today" data-nav="today"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Today<span class="badge" id="navToday"></span></a>
+    <a class="nav" href="#game" data-nav="game"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>Level up<span class="badge" id="navGame"></span></a>
     <a class="nav" href="#calendar" data-nav="calendar"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3M13 14h3M8 17h3"/></svg>Calendar</a>
     <a class="nav" href="#tasks" data-nav="tasks"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>Tasks<span class="badge" id="navTasks"></span></a>
     <a class="nav" href="#pipeline" data-nav="pipeline"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="11" rx="1.5"/><rect x="16" y="4" width="5" height="7" rx="1.5"/></svg>Pipeline<span class="badge" id="navPipe"></span></a>
@@ -789,7 +924,7 @@ function show(id){ ["login","lock","boot","app"].forEach(x => $("#" + x).classLi
 
 /* ---------- state ---------- */
 let ME = null, appStarted = false, hiddenAt = 0;
-const S = { tasks: [], notes: [], touches: [], calls: [], assets: [], li: [], deals: [], invoices: [], cash: [], debts: [], plan: [], outreach: [], costs: [], expected: [], payMissing: false, settings: { target: 25000, deadline: "2026-12-31", title: "Road to £25k" } };
+const S = { game: [], gameMissing: false, tasks: [], notes: [], touches: [], calls: [], assets: [], li: [], deals: [], invoices: [], cash: [], debts: [], plan: [], outreach: [], costs: [], expected: [], payMissing: false, settings: { target: 25000, deadline: "2026-12-31", title: "Road to £25k" } };
 /* payments tables (hq_costs, hq_expected) load softly: until migration hq_v34_payments is applied the rest of HQ still works */
 async function qSoft(p, flag){ const { data, error } = await p; if (error) { S[flag] = true; return []; } return data || []; }
 async function loadAll(){
@@ -800,6 +935,12 @@ async function loadAll(){
     qSoft(sb.from("hq_expected").select("*").order("expected_on"), "payMissing"),
   ]);
   Object.assign(S, { costs, expected });
+  S.gameMissing = false;
+  const [gLog, gPics] = await Promise.all([
+    qSoft(sb.from("hq_game_log").select("id,day,key,n,note").neq("key", "photo").order("day"), "gameMissing"),
+    qSoft(sb.from("hq_game_log").select("id,day,key,n").eq("key", "photo").order("day"), "gameMissing"),
+  ]);
+  S.game = [...gLog, ...gPics];
   const [tasks, notes, deals, invoices, cash, debts, plan, outreach, st, touches, calls, assets, li] = await Promise.all([
     q(sb.from("hq_tasks").select("*").order("sort")),
     q(sb.from("hq_task_notes").select("*").order("created_at")),
@@ -1242,7 +1383,7 @@ $("#boot").addEventListener("click", () => BOOT.done && BOOT.done());
 document.addEventListener("keydown", () => { if (!$("#boot").classList.contains("hide") && BOOT.done) BOOT.done(); });
 
 /* ---------- app shell ---------- */
-const PAGES = { today: renderToday, calendar: renderCalendar, tasks: renderTasks, pipeline: renderPipeline, clients: renderClients, systems: renderSystems, crm: renderCRM, calls: renderCalls, money: renderMoney, payments: renderPayments, outreach: renderOutreach, notes: renderNotes, training: renderHealth, think: renderThink };
+const PAGES = { today: renderToday, calendar: renderCalendar, tasks: renderTasks, pipeline: renderPipeline, clients: renderClients, systems: renderSystems, crm: renderCRM, calls: renderCalls, money: renderMoney, payments: renderPayments, outreach: renderOutreach, notes: renderNotes, training: renderHealth, think: renderThink, game: renderGame };
 const curTab = () => { let t = (location.hash || "#today").slice(1).split("/")[0]; return PAGES[t] ? t : "today"; };
 function route(){
   const tab = curTab();
@@ -1250,7 +1391,7 @@ function route(){
   document.body.classList.remove("menu");
   PAGES[tab]($("#page"));
 }
-function rerender(){ const tab = curTab(); if (["today","calendar","clients","tasks","money","payments","crm","calls"].includes(tab)) { const y = scrollY; PAGES[tab]($("#page")); scrollTo(0, y); } navBadges(); }
+function rerender(){ const tab = curTab(); if (["today","calendar","clients","tasks","money","payments","crm","calls","game"].includes(tab)) { const y = scrollY; PAGES[tab]($("#page")); scrollTo(0, y); } navBadges(); }
 function startApp(){
   show("app");
   if (!appStarted) {
@@ -1585,7 +1726,7 @@ function renderToday(el){
   const perDay = days.map(x => S.outreach.filter(r => r.day === x).reduce((a, r) => a + Number(r.sent || 0), 0));
   const mx = Math.max(1, ...perDay), sent14 = perDay.reduce((a, b) => a + b, 0);
   const dl = S.settings.deadline || "2026-12-31", daysLeft = Math.max(1, Math.ceil((new Date(dl + "T23:59:59") - new Date()) / 864e5));
-  el.innerHTML = phead(longDate(), `Good ${greet().toLowerCase()}, Jack`, `<button id="hAdd">+ Task</button>`) +
+  el.innerHTML = phead(longDate(), `Good ${greet().toLowerCase()}, Jack`, `<button id="hAdd">+ Task</button>`) + gStrip() +
   `<div class="kpis" id="tStats">
     ${kpi(gbp(HUD_FIXED.mrr != null ? HUD_FIXED.mrr : m.mrr), "MRR", m.nextLive && !m.liveMrr ? `${m.customers} customer, starts ${fmtDay(m.nextLive)}` : `${m.customers} ${m.customers === 1 ? "customer" : "customers"}`, { hi: true, k: "tmrr" })}
     ${kpi(gbp(HUD_FIXED.cash != null ? HUD_FIXED.cash : m.cashMonth), "Cash this month", HUD_FIXED.cash != null ? "collected" : cashSub(m), { warn: HUD_FIXED.cash == null && !!m.unpaid, k: "tcash" })}
@@ -3166,6 +3307,346 @@ function thRead(el, id){
 }
 
 window.HQ = { money, todayTasks, todayCounts, liStats, followUps, parseCSV, S, payItems, payMonth, payWeek, validCost, validExpected, PV };
+
+/* ---------- LEVEL UP (Jack, 17 Dec 2026: "Gamify it") ----------
+   XP for the daily inputs from the Bangkok goals, streaks, levels, a weekly boss (the Sunday scoreboard),
+   the money quests (£25k banked, then £100k liquid, 20 closes in 2027) and a weekly physique photo.
+   Stored in one table, hq_game_log (owner, day, key, n, note), one row per input per day; unique (owner, day, key).
+   Work XP is read from HQ's own data (tasks done, calls, LinkedIn, cash banked, deals won), so it is never typed twice.
+   If the table is missing the page says so and the rest of HQ carries on (qSoft). */
+const G_START = "2026-12-14";            // first Monday after the Bangkok input goals were set (12 Dec)
+const G = { day: 0, photos: null, sheet: false, busy: false };
+const gDayN = d => new Date(d + "T12:00:00").getDay();          // 0 Sun .. 6 Sat, local (Jack's phone is on Thai time)
+const gWeekday = d => { const n = gDayN(d); return n >= 1 && n <= 5; };
+const gMon = d => addDays(d, -((gDayN(d) + 6) % 7));
+const gSun = d => addDays(gMon(d), 6);
+const gRow = (d, k, s = S) => (s.game || []).find(r => r.day === d && r.key === k) || null;
+const gv = (d, k, s = S) => { const r = gRow(d, k, s); return r ? Number(r.n) : null; };
+const GI = [
+  { k: "mt",    grp: "Train",      ic: "🥊", t: "Muay Thai",          s: "Session done",                 xp: 30 },
+  { k: "bjj",   grp: "Train",      ic: "🥋", t: "BJJ",                s: "Session done",                 xp: 25 },
+  { k: "sc",    grp: "Train",      ic: "🏋️", t: "Kettlebell S&C",     s: "Session A or B",               xp: 20 },
+  { k: "food",  grp: "Eat",        ic: "🍚", t: "Food",               s: "3 meals, high protein, deficit", type: "food" },
+  { k: "water", grp: "Eat",        ic: "💧", t: "3 litres water",     s: "Plus electrolytes",            xp: 5 },
+  { k: "pages", grp: "Mind",       ic: "📖", t: "Pages read",         s: "Target 20 a day",              type: "pages" },
+  { k: "study", grp: "Mind",       ic: "🎯", t: "Sales study",        s: "1 hour",                       xp: 15 },
+  { k: "mind",  grp: "Mind",       ic: "🧠", t: "Psycho-Cybernetics", s: "10 min after the gym",         xp: 10 },
+  { k: "noscroll", grp: "Discipline", ic: "📵", t: "No scroll",       s: "Before the gym, first hour of work", xp: 10 },
+  { k: "phone", grp: "Discipline", ic: "🌙", t: "Phone down",         s: "By midnight",                  xp: 10 },
+  { k: "sleep", grp: "Discipline", ic: "😴", t: "8 hours sleep",      s: "Last night",                   xp: 10 },
+  { k: "drink", grp: "Discipline", ic: "🍺", t: "Drink",              s: "Only when Ben drinks, with Ben", type: "drink" },
+  { k: "spend", grp: "Money",      ic: "💷", t: "Spent today",        s: "Against your daily cap",       type: "spend" },
+];
+const G_GRPS = ["Train", "Eat", "Mind", "Discipline", "Money"];
+const gPagesXp = n => Math.round(Math.min(Number(n) || 0, 40) * 0.75);
+const gCap = (s = S) => { const r = (s.game || []).filter(x => x.key === "cap").sort((a, b) => b.day.localeCompare(a.day))[0]; return r ? Number(r.n) : null; };
+function gInputXp(i, n, s = S){
+  if (n == null) return 0;
+  if (i.type === "food") return n > 0 ? 25 : n < 0 ? -25 : 0;
+  if (i.type === "pages") return gPagesXp(n);
+  if (i.type === "drink") return n === 0 ? 5 : n === 2 ? -40 : 0;
+  if (i.type === "spend") { const cap = gCap(s); return cap == null ? 0 : n <= cap ? 10 : -10; }
+  return n ? i.xp : 0;
+}
+const gTrained = (d, s = S) => !!(gv(d, "mt", s) || gv(d, "bjj", s) || gv(d, "sc", s));
+function gPerfect(d, s = S){
+  return (gWeekday(d) ? gTrained(d, s) : true) && gv(d, "food", s) === 1 && (gv(d, "pages", s) || 0) >= 20 && !!gv(d, "study", s) && !!gv(d, "phone", s) && gv(d, "drink", s) !== 2;
+}
+const gDone = (t, d) => t.status === "done" && !isPost(t) && (t.done_at ? iso(t.done_at) === d : t.due === d);
+function gWork(d, s = S){
+  const L = [];
+  const done = s.tasks.filter(t => gDone(t, d));
+  const meets = done.filter(isMeet).length, other = done.length - meets;
+  if (other) L.push({ lab: `${other} ${other === 1 ? "task" : "tasks"} done`, xp: Math.min(50, other * 5) });
+  if (meets) L.push({ lab: `${meets} ${meets === 1 ? "call or demo" : "calls and demos"} done`, xp: meets * 25 });
+  const li = s.outreach.filter(r => r.day === d).reduce((a, r) => a + Number(r.sent || 0), 0);
+  if (li) L.push({ lab: `${li} outreach messages sent`, xp: Math.min(30, Math.round(li / 2)) });
+  const cash = sum(s.cash.filter(c => c.counts && String(c.date).slice(0, 10) === d), "amount");
+  if (cash > 0) L.push({ lab: `${gbp(cash)} banked`, xp: Math.round(cash / 10) });
+  const won = s.deals.filter(x => x.won_on === d && dealStatus(x) === "Won").length;
+  if (won) L.push({ lab: `${won} ${won === 1 ? "deal" : "deals"} closed`, xp: won * 500 });
+  return L;
+}
+function gDay(d, s = S){
+  const L = [];
+  GI.forEach(i => { const x = gInputXp(i, gv(d, i.k, s), s); if (x) L.push({ lab: i.t, xp: x }); });
+  const w = gv(d, "weight", s); if (w && gDayN(d) === 1) L.push({ lab: "Monday weigh-in", xp: 10 });
+  if (gRow(d, "photo", s) && !(s.game || []).some(r => r.key === "photo" && r.day < d && r.day >= gMon(d))) L.push({ lab: "Physique photo", xp: 25 });
+  const work = gWork(d, s);
+  if (gPerfect(d, s)) L.push({ lab: "Perfect day bonus", xp: 30 });
+  const mine = L.reduce((a, x) => a + x.xp, 0), wx = work.reduce((a, x) => a + x.xp, 0);
+  return { list: L, work, mine, wx, total: mine + wx };
+}
+function gTotal(s = S, d = today()){
+  let xp = 0;
+  for (let x = G_START; x <= d; x = addDays(x, 1)) xp += gDay(x, s).total;
+  (s.game || []).filter(r => r.key === "boss").forEach(r => { xp += 50 + (Number(r.n) >= 80 ? 300 : 0); });
+  // anything banked or won before the game started still counts once, so the level reflects the work already done
+  const pre = s.cash.filter(c => c.counts && String(c.date).slice(0, 10) < G_START);
+  xp += Math.round(sum(pre, "amount") / 10) + 500 * s.deals.filter(x => dealStatus(x) === "Won" && x.won_on && x.won_on < G_START && x.won_on >= "2026-01-01").length;
+  return Math.max(0, xp);
+}
+const G_RANKS = [[1, "Rookie"], [3, "Novice"], [5, "Prospect"], [8, "Contender"], [12, "Fighter"], [16, "Champion"], [20, "Legend"], [30, "Enough"]];
+function gLevel(xp){
+  const L = Math.floor(Math.sqrt(Math.max(0, xp) / 50)) + 1;
+  const from = 50 * (L - 1) ** 2, to = 50 * L ** 2;
+  const rank = G_RANKS.filter(r => L >= r[0]).pop()[1];
+  return { L, from, to, rank, pct: Math.round(100 * (xp - from) / (to - from)) };
+}
+function gStreak(test, d = today(), opts = {}){
+  // counts back from today; today only counts once it is done (an unfinished today never breaks it)
+  let n = 0, x = d;
+  if (!test(x)) x = addDays(x, -1);
+  for (let i = 0; i < 400 && x >= G_START; i++, x = addDays(x, -1)) {
+    if (test(x)) { n++; continue; }
+    if (opts.weekdays && !gWeekday(x)) continue;   // weekends never break the training streak
+    break;
+  }
+  return n;
+}
+function gStreaks(s = S, d = today()){
+  return {
+    train: gStreak(x => gTrained(x, s), d, { weekdays: true }),
+    food: gStreak(x => gv(x, "food", s) === 1, d),
+    read: gStreak(x => (gv(x, "pages", s) || 0) >= 20, d),
+    perfect: gStreak(x => gPerfect(x, s), d),
+  };
+}
+/* Blunt call-outs, food and training only (Jack asked for this, 4 Dec). Honest: only what the log shows. */
+function gCallouts(s = S, d = today(), now = new Date()){
+  const out = [], h = now.getHours(), y = addDays(d, -1);
+  if (d === today()) {
+    if (gWeekday(d) && !gTrained(d, s) && h >= 19) out.push({ t: "No Muay Thai today. Do you want to get fat again?", s: "Nothing logged for training. Log it if you went. If not, tomorrow is not optional." });
+    else if (gWeekday(d) && !gTrained(d, s) && h >= 14) out.push({ t: "Not trained yet today. Clock's ticking.", s: "Muay Thai finishes before 17:00 on call days. Get it done." });
+  }
+  if (gWeekday(y) && y >= G_START && !gTrained(y, s) && !gTrained(d, s)) out.push({ t: "Skipped training yesterday. Don't make it two.", s: "Two days off is how the July 2025 shape goes." });
+  if (gv(d, "food", s) === -1) out.push({ t: "Junk logged. Do you want to get fat again?", s: "No fried chicken, burgers or pizza. July 2025 is the target." });
+  if (gv(d, "drink", s) === 2) out.push({ t: "Drink without Ben. That's not the rule.", s: "Only when Ben drinks, with Ben. Water, black coffee, zero drinks." });
+  const ws = (s.game || []).filter(r => r.key === "weight" && r.day <= d).sort((a, b) => b.day.localeCompare(a.day));
+  if (ws.length >= 2 && ws[0].day >= addDays(d, -6) && Number(ws[0].n) > Number(ws[1].n)) out.push({ t: `Up ${(Number(ws[0].n) - Number(ws[1].n)).toFixed(1)} kg on the last weigh-in.`, s: "Tighten the food. Deficit around training, protein at every meal." });
+  if (!out.length && gPerfect(d, s)) out.push({ good: true, t: "Perfect day. That's the July 2025 version of you.", s: "+30 XP bonus banked." });
+  return out;
+}
+/* The weekly boss = the Sunday scoreboard. Every target hit is damage. 80% or more beats it (+300 XP). */
+const G_BOSSES = ["The Couch", "Fried Chicken King", "The Snooze Button", "Doom Scroll", "Mr Excuses", "The Comfort Zone", "Fat Jack", "The Pint Without Ben"];
+function gBoss(mon, s = S){
+  const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
+  const cnt = f => days.filter(f).length;
+  const calls = s.tasks.filter(t => t.due && t.due >= mon && t.due <= days[6] && !isPost(t) && isMeet(t) && t.status !== "cancelled").length;
+  const liRows = s.li.filter(r => r.sent_on >= mon && r.sent_on <= days[6]).length;
+  const liOut = s.outreach.filter(r => r.day >= mon && r.day <= days[6] && /linkedin/i.test(r.channel || "")).reduce((a, r) => a + Number(r.sent || 0), 0);
+  const T = [
+    { lab: "Muay Thai sessions", got: cnt(x => gv(x, "mt", s)), need: 5 },
+    { lab: "Kettlebell S&C", got: cnt(x => gv(x, "sc", s)), need: 2 },
+    { lab: "Clean food days", got: cnt(x => gv(x, "food", s) === 1), need: 7 },
+    { lab: "Pages read", got: days.reduce((a, x) => a + (gv(x, "pages", s) || 0), 0), need: 140 },
+    { lab: "Sales study hours", got: cnt(x => gv(x, "study", s)), need: 6 },
+    { lab: "Phone down by midnight", got: cnt(x => gv(x, "phone", s)), need: 7 },
+    { lab: "Calls booked", got: calls, need: 5 },
+    { lab: "LinkedIn sent", got: Math.max(liRows, liOut), need: 100 },
+    { lab: "Drink rule held", got: cnt(x => gv(x, "drink", s) !== 2 && x <= today()), need: 7 },
+  ];
+  T.forEach(t => { t.pct = Math.min(100, Math.round(100 * t.got / t.need)); t.hit = t.got >= t.need; });
+  const score = Math.round(T.reduce((a, t) => a + t.pct, 0) / T.length);
+  const wk = Math.round((new Date(mon + "T12:00:00") - new Date("2026-12-14T12:00:00")) / (7 * 864e5));
+  const name = G_BOSSES[((wk % G_BOSSES.length) + G_BOSSES.length) % G_BOSSES.length];
+  const grade = score >= 90 ? "A" : score >= 75 ? "B" : score >= 60 ? "C" : score >= 45 ? "D" : "F";
+  const row = gRow(days[6], "boss", s);
+  let saved = null; if (row) { try { saved = JSON.parse(row.note || "{}"); } catch { saved = {}; } }
+  const cash = sum(s.cash.filter(c => c.counts && String(c.date).slice(0, 10) >= mon && String(c.date).slice(0, 10) <= days[6]), "amount");
+  return { mon, sun: days[6], T, score, hp: 100 - score, name, grade, row, saved, cash, beaten: score >= 80 };
+}
+function gLastFocus(mon, s = S){
+  const r = (s.game || []).filter(x => x.key === "boss" && x.day < mon).sort((a, b) => b.day.localeCompare(a.day))[0];
+  if (!r) return null;
+  try { return JSON.parse(r.note || "{}").focus || null; } catch { return null; }
+}
+function gLiquid(s = S){
+  const r = (s.game || []).filter(x => x.key === "boss").sort((a, b) => b.day.localeCompare(a.day)).find(x => { try { return JSON.parse(x.note || "{}").liquid != null; } catch { return false; } });
+  if (!r) return null; const v = JSON.parse(r.note).liquid; return { v: Number(v), day: r.day };
+}
+function gFight(s = S){
+  const r = (s.game || []).filter(x => x.key === "boss").sort((a, b) => b.day.localeCompare(a.day)).find(x => { try { return "fight" in JSON.parse(x.note || "{}"); } catch { return false; } });
+  if (!r) return null; const f = JSON.parse(r.note).fight; return f || null;
+}
+function gBadges(s = S, d = today()){
+  const st = gStreaks(s, d), xp = gTotal(s, d), lv = gLevel(xp).L, m = money(s, d);
+  const pages = (s.game || []).filter(r => r.key === "pages").reduce((a, r) => a + Number(r.n || 0), 0);
+  const bosses = (s.game || []).filter(r => r.key === "boss" && Number(r.n) >= 80).length;
+  let fiveWeek = false; for (let x = gMon(G_START); x <= d; x = addDays(x, 7)) if (Array.from({ length: 7 }, (_, i) => addDays(x, i)).filter(y => gv(y, "mt", s)).length >= 5) fiveWeek = true;
+  let bestFood = 0, run = 0; for (let x = G_START; x <= d; x = addDays(x, 1)) { run = gv(x, "food", s) === 1 ? run + 1 : 0; bestFood = Math.max(bestFood, run); }
+  const closes27 = s.deals.filter(x => dealStatus(x) === "Won" && String(x.won_on || "").startsWith("2027")).length;
+  return [
+    { ic: "🔥", t: "First blood", sub: "First day logged", on: (s.game || []).some(r => r.key !== "cap") },
+    { ic: "🥊", t: "Five from five", sub: "5 Muay Thai in a week", on: fiveWeek },
+    { ic: "🥗", t: "Clean seven", sub: "7 clean days in a row", on: bestFood >= 7 },
+    { ic: "📚", t: "Bookworm", sub: "500 pages read", on: pages >= 500 },
+    { ic: "👹", t: "Boss slayer", sub: "Beat a weekly boss", on: bosses >= 1 },
+    { ic: "⭐", t: "Locked in", sub: "3 perfect days running", on: st.perfect >= 3 },
+    { ic: "💰", t: "£25k banked", sub: "Road to £25k done", on: m.cashTotal >= 25000 },
+    { ic: "🤝", t: "First close of 2027", sub: "1 of 20", on: closes27 >= 1 },
+    { ic: "🏆", t: "Level 10", sub: "Contender and up", on: lv >= 10 },
+  ];
+}
+function gStrip(){
+  if (S.gameMissing) return "";
+  const xp = gTotal(), lv = gLevel(xp), st = gStreaks(), td = gDay(today()), co = gCallouts()[0];
+  return `<a class="gstrip" href="#game" id="gStrip"><div class="glv"><small>LVL</small><b>${lv.L}</b></div>
+    <div class="gmid"><div class="gtop"><b>${esc(lv.rank)}</b><span>+${td.total} XP today</span></div>
+      <div class="xpbar"><i style="width:${lv.pct}%"></i></div>
+      ${co ? `<div class="gcall ${co.good ? "good" : ""}">${esc(co.t)}</div>` : `<div class="gcall good" style="color:var(--muted)">${(lv.to - xp).toLocaleString("en-GB")} XP to level ${lv.L + 1}. Tap to log today.</div>`}</div>
+    <div class="gfire">🔥${st.train}<small>TRAIN</small></div></a>`;
+}
+function gPop(xp){
+  if (!xp) return;
+  const el = document.createElement("div"); el.className = "gxp" + (xp < 0 ? " neg" : ""); el.innerHTML = `<span>${xp > 0 ? "+" : ""}${xp} XP</span>`;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1100);
+}
+async function gSet(d, k, n, note){
+  const before = gDay(d).total;
+  const list = S.game || (S.game = []);
+  const ex = gRow(d, k);
+  if (n === null) {
+    if (!ex) return;
+    S.game = list.filter(r => r !== ex);
+    try { await q(sb.from("hq_game_log").delete().match({ day: d, key: k })); }
+    catch (e) { S.game.push(ex); renderGame($("#page")); return; }
+  } else {
+    const row = { owner: ME.id, day: d, key: k, n, note: note ?? (ex ? ex.note : null) };
+    if (ex) Object.assign(ex, row); else list.push(row);
+    try { const r = await q(sb.from("hq_game_log").upsert(row, { onConflict: "owner,day,key" }).select()); if (r && r[0]) Object.assign(ex || list[list.length - 1], r[0]); }
+    catch (e) { if (ex) { /* reload the truth */ await loadAll().catch(() => {}); } else S.game = S.game.filter(r => r !== row); renderGame($("#page")); return; }
+  }
+  gPop(gDay(d).total - before);
+  if (curTab() === "game") { const y = scrollY; renderGame($("#page")); scrollTo(0, y); }
+}
+function gTile(i, d){
+  const n = gv(d, i.k), x = gInputXp(i, n);
+  if (i.type === "food") return `<div class="gtile wide ${n === 1 ? "on" : n === -1 ? "bad" : ""}" data-gk="food"><span class="ic">${i.ic}</span><span class="t">${i.t}</span><span class="s">${i.s}</span>${n != null ? `<span class="x">${x > 0 ? "+" : ""}${x} XP</span>` : `<span class="x">±25 XP</span>`}
+    <div class="gseg"><button data-gv="1" class="${n === 1 ? "on" : ""}">Ate clean</button><button data-gv="-1" class="${n === -1 ? "on neg" : ""}">Ate junk</button></div></div>`;
+  if (i.type === "drink") return `<div class="gtile wide ${n === 0 || n === 1 ? "on" : n === 2 ? "bad" : ""}" data-gk="drink"><span class="ic">${i.ic}</span><span class="t">${i.t}</span><span class="s">${i.s}</span>${n != null ? `<span class="x">${x > 0 ? "+" : ""}${x} XP</span>` : ""}
+    <div class="gseg"><button data-gv="0" class="${n === 0 ? "on" : ""}">None</button><button data-gv="1" class="${n === 1 ? "on" : ""}">With Ben</button><button data-gv="2" class="${n === 2 ? "on neg" : ""}">Without Ben</button></div></div>`;
+  if (i.type === "pages") return `<div class="gtile wide ${n >= 20 ? "on" : ""}" data-gk="pages" style="cursor:default"><span class="ic">${i.ic}</span><span class="t">${i.t}</span><span class="s">${i.s}</span><span class="x">+${gPagesXp(n || 0)} XP</span>
+    <div class="gstep"><button data-gp="-10" aria-label="Ten fewer pages">−</button><b id="gPages">${n || 0}</b><button data-gp="10" aria-label="Ten more pages">+</button></div></div>`;
+  if (i.type === "spend") { const cap = gCap(); return `<div class="gtile wide ${n != null && cap != null ? (n <= cap ? "on" : "bad") : ""}" data-gk="spend" style="cursor:default"><span class="ic">${i.ic}</span><span class="t">${i.t}</span><span class="s">${cap == null ? "Set your daily cap first" : `Cap ${gbp(cap)} a day while the debts clear`}</span>${n != null && cap != null ? `<span class="x">${x > 0 ? "+" : ""}${x} XP</span>` : ""}
+    <div class="gin"><input id="gSpend" type="number" inputmode="decimal" min="0" step="1" placeholder="£ spent" value="${n ?? ""}" aria-label="Spent today in pounds"><button class="ghost" id="gSpendSave">Save</button></div>
+    <div class="gin"><input id="gCap" type="number" inputmode="decimal" min="0" step="1" placeholder="Daily cap £" value="${cap ?? ""}" aria-label="Daily spend cap in pounds"><button class="ghost" id="gCapSave">Set cap</button></div></div>`; }
+  return `<button class="gtile ${n ? "on" : ""}" data-gk="${i.k}" aria-pressed="${n ? "true" : "false"}"><span class="ic">${i.ic}</span><span class="t">${i.t}</span><span class="s">${i.s}</span><span class="x">+${i.xp} XP</span></button>`;
+}
+function gSpark(ws){
+  if (ws.length < 2) return "";
+  const v = ws.map(r => Number(r.n)), mn = Math.min(...v) - .5, mx = Math.max(...v) + .5, W = 300, H = 70;
+  const pts = v.map((y, i) => `${(i * W / (v.length - 1)).toFixed(1)},${(H - 8 - (y - mn) / (mx - mn) * (H - 16)).toFixed(1)}`).join(" ");
+  return `<svg class="gspark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Weight trend"><polyline points="${pts}" fill="none" stroke="var(--gold)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function renderGame(el){
+  if (S.gameMissing) { el.innerHTML = phead("Level up", "Level up") + `<div class="card"><div class="empty">Level up needs its table in the database (hq_game_log). It is ready to switch on: one migration, run with Jack's yes.</div></div>`; return; }
+  const td = today(), d = addDays(td, -G.day);
+  const xp = gTotal(), lv = gLevel(xp), st = gStreaks(), day = gDay(d), calls = gCallouts(S, d);
+  const bossMon = gDayN(td) === 1 && !gRow(addDays(td, -1), "boss") && G.day === 0 ? gMon(addDays(td, -1)) : gMon(td);
+  const B = gBoss(bossMon), focus = gLastFocus(bossMon), m = money();
+  const liquid = gLiquid(), closes27 = S.deals.filter(x => dealStatus(x) === "Won" && String(x.won_on || "").startsWith("2027")).length;
+  const fight = gFight();
+  const ws = (S.game || []).filter(r => r.key === "weight").sort((a, b) => a.day.localeCompare(b.day)).slice(-12);
+  const lastW = ws[ws.length - 1];
+  const canScore = gDayN(td) === 0 || (gDayN(td) === 1 && bossMon < gMon(td)) || !!B.row;
+  el.innerHTML = phead(longDate(), "Level up", `<div class="gday"><button data-gd="0" class="${G.day === 0 ? "on" : ""}">Today</button><button data-gd="1" class="${G.day === 1 ? "on" : ""}">Yesterday</button></div>`) +
+  `<div class="card ghero" style="margin-bottom:16px"><div class="lvbig"><small>LEVEL</small><b>${lv.L}</b></div>
+    <div style="min-width:0;width:100%"><div class="rank">${esc(lv.rank)}</div>
+      <div class="xpbar big"><i style="width:${lv.pct}%"></i></div>
+      <div class="xpline"><span><b>${xp.toLocaleString("en-GB")} XP</b> total</span><span>${(lv.to - xp).toLocaleString("en-GB")} to level ${lv.L + 1}</span></div>
+    </div>
+      <div class="gchips"><span class="gchip ${st.train >= 3 ? "hot" : ""}">🔥 ${st.train} <span class="k">training</span></span><span class="gchip ${st.food >= 3 ? "hot" : ""}">🥗 ${st.food} <span class="k">clean food</span></span><span class="gchip ${st.read >= 3 ? "hot" : ""}">📖 ${st.read} <span class="k">reading</span></span><span class="gchip ${st.perfect >= 2 ? "hot" : ""}">⭐ ${st.perfect} <span class="k">perfect</span></span>${fight ? `<span class="gchip hot">🥊 Fight ${esc(fmtDay(fight))}</span>` : ""}</div>
+    </div>
+  ${calls.length ? `<div class="gcalls">${calls.map(c => `<div class="gcallout ${c.good ? "good" : ""}">${esc(c.t)}<small>${esc(c.s)}</small></div>`).join("")}</div>` : ""}
+  <div class="dash"><div class="col">
+    <div class="card" id="gLog"><div class="card-h"><h2>${G.day ? "Yesterday" : "Today"}, ${esc(fmtDay(d))}</h2><span class="cnt" id="gDayXp">+${day.mine} XP</span></div>
+      ${G_GRPS.map(g => `<div class="ggrp">${g}</div><div class="gtiles">${GI.filter(i => i.grp === g).map(i => gTile(i, d)).join("")}</div>`).join("")}
+      <div class="gtotal"><span class="muted">Your inputs${gPerfect(d) ? ", perfect day" : ""}</span><b>+${day.mine} XP</b></div>
+    </div>
+    <div class="card"><div class="card-h"><h2>Work XP</h2><span class="cnt">+${day.wx} XP, from HQ</span></div>
+      <ul class="lines gwork">${day.work.length ? day.work.map(w => `<li><span class="grow">${esc(w.lab)}</span><span class="xp">+${w.xp}</span></li>`).join("") : `<li class="muted small">Nothing yet. Tasks done, calls, LinkedIn, cash banked and closes all score here by themselves.</li>`}</ul>
+      <div class="small muted" style="margin-top:8px">Task +5 (max 50), call or demo +25, 2 messages +1, £10 banked +1, close +500.</div></div>
+  </div><div class="col">
+    <div class="card gboss" id="gBoss"><div class="card-h"><h2>Weekly boss</h2><span class="cnt">${esc(fmtDay(B.mon))} to ${esc(fmtDay(B.sun))}</span></div>
+      <div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><div><div class="bname">👹 ${esc(B.name)}</div><div class="bsub">${B.row ? (B.saved && Number(B.row.n) >= 80 ? "Beaten. +300 XP" : "Scoreboard filed") : `HP ${B.hp}%. Beat it with 80% of the week's targets.`}</div></div><div class="ggrade" title="Grade so far">${B.row ? esc((B.saved && B.saved.grade) || B.grade) : B.grade}</div></div>
+      <div class="xpbar hp big" aria-label="Boss health ${B.hp}%"><i style="width:${B.hp}%"></i></div>
+      <ul class="gtargets">${B.T.map(t => `<li class="${t.hit ? "hit" : ""}"><div class="gtl"><span>${esc(t.lab)}</span><b>${t.got} of ${t.need}</b></div><div class="xpbar ${t.hit ? "go" : ""}"><i style="width:${t.pct}%"></i></div></li>`).join("")}</ul>
+      ${focus ? `<div class="gfocus"><small>THIS WEEK'S FOCUS</small>${esc(focus)}</div>` : ""}
+      <button id="gScore" style="width:100%;margin-top:14px;padding:14px;font-size:16px" ${canScore ? "" : "disabled"}>${B.row ? "Open this week's scoreboard" : canScore ? "Sunday scoreboard: fight the boss" : "Sunday scoreboard opens on Sunday"}</button></div>
+    <div class="card"><div class="card-h"><h2>Money quests</h2><a href="#money">Money</a></div>
+      <div class="gquest"><div class="ql"><b>Road to £25k banked</b><span>${gbp(m.cashTotal)} of ${gbp(m.target)}</span></div><div class="xpbar go big"><i style="width:${m.pct}%"></i></div><div class="small muted" style="margin-top:4px">${m.cashTotal >= m.target ? "Done. Quest complete." : `${gbp(m.target - m.cashTotal)} to go by ${esc(fmtDay(S.settings.deadline || "2026-12-31"))}`}</div></div>
+      <div class="gquest"><div class="ql"><b>£100k liquid, 2027</b><span>${liquid ? gbp(liquid.v) : "not logged"}</span></div><div class="xpbar go big"><i style="width:${liquid ? Math.min(100, Math.round(liquid.v / 1000)) : 0}%"></i></div><div class="small muted" style="margin-top:4px">${liquid ? `As of ${esc(fmtDay(liquid.day))}. Updated every Sunday.` : "Log what's liquid in the Sunday scoreboard."}</div></div>
+      <div class="gquest"><div class="ql"><b>20 closes in 2027</b><span>${closes27} of 20</span></div><div class="gpips">${Array.from({ length: 20 }, (_, i) => `<i class="${i < closes27 ? "on" : ""}"></i>`).join("")}</div><div class="small muted" style="margin-top:4px">Each close is +500 XP. 5 booked calls a week gets you there.</div></div></div>
+    <div class="card" id="gBody"><div class="card-h"><h2>Physique</h2><span class="cnt">${lastW ? `${Number(lastW.n).toFixed(1)} kg, ${esc(fmtDay(lastW.day))}` : "no weigh-in yet"}</span></div>
+      <div class="small muted">Weekly photo against July 2025 (+25 XP a week). Weigh in Monday morning (+10 XP).</div>
+      <div class="gin"><input id="gW" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="Weight kg" value="${gv(d, "weight") ?? ""}" aria-label="Weight in kg"><button class="ghost" id="gWSave">Save weight</button></div>
+      <label class="ghost" style="display:block;text-align:center;margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:12px;font-weight:700;cursor:pointer">📸 ${gRow(d, "photo") ? "Replace this week's photo" : "Add this week's photo"}<input id="gPhoto" type="file" accept="image/*" class="hide"></label>
+      ${gSpark(ws)}
+      <div class="gphotos" id="gPhotos">${G.photos ? G.photos.map(p => `<figure><img src="${esc(p.note)}" alt="Physique ${esc(fmtDay(p.day))}"><figcaption>${esc(fmtDay(p.day))}</figcaption></figure>`).join("") : '<div class="muted small">Loading photos…</div>'}</div></div>
+  </div></div>
+  <div class="card" style="margin-top:16px"><div class="card-h"><h2>Badges</h2><span class="cnt">${gBadges().filter(b => b.on).length} of ${gBadges().length}</span></div>
+    <div class="gbadges">${gBadges().map(b => `<div class="gbadge ${b.on ? "on" : ""}"><div class="ic">${b.ic}</div><b>${esc(b.t)}</b><small>${esc(b.sub)}</small></div>`).join("")}</div></div>
+  <details class="card" style="margin-top:16px"><summary style="cursor:pointer;font-weight:700">How XP works</summary><div class="small muted" style="margin-top:10px;line-height:1.6">
+    Muay Thai +30, BJJ +25, S&C +20. Clean food +25, junk −25. Water +5. Pages: 20 = +15 (up to +30). Sales study +15, Psycho-Cybernetics +10. No scroll +10, phone down +10, 8 hours +10.
+    No drink +5, with Ben 0, without Ben −40. Under the spend cap +10, over −10. Perfect day (train on weekdays, clean food, 20 pages, study, phone down, drink rule) +30.
+    Weekly boss: file the Sunday scoreboard +50, beat it (80%) +300. Level n needs 50 × (n−1)² XP. Streaks: training skips weekends, everything else is every day; today never breaks a streak until it's over.</div></details>`;
+  el.querySelectorAll("[data-gd]").forEach(b => b.onclick = () => { G.day = Number(b.dataset.gd); renderGame(el); });
+  el.querySelectorAll("button.gtile[data-gk]").forEach(b => b.onclick = () => { const k = b.dataset.gk; gSet(d, k, gv(d, k) ? null : 1); });
+  el.querySelectorAll(".gtile[data-gk] .gseg button").forEach(b => b.onclick = () => { const k = b.closest("[data-gk]").dataset.gk, v = Number(b.dataset.gv); gSet(d, k, gv(d, k) === v ? null : v); });
+  el.querySelectorAll("[data-gp]").forEach(b => b.onclick = () => { const n = Math.max(0, (gv(d, "pages") || 0) + Number(b.dataset.gp)); gSet(d, "pages", n ? n : null); });
+  const num = id => { const v = $(id).value.trim(); return v === "" ? null : Number(v); };
+  $("#gSpendSave").onclick = () => { const v = num("#gSpend"); if (v != null && !(v >= 0)) return toast("Enter what you spent in pounds"); gSet(d, "spend", v); toast(v == null ? "Cleared" : "Saved " + gbp(v)); };
+  $("#gCapSave").onclick = () => { const v = num("#gCap"); if (!(v > 0)) return toast("Enter a daily cap in pounds"); gSet(td, "cap", v); toast("Daily cap " + gbp(v)); };
+  $("#gWSave").onclick = () => { const v = num("#gW"); if (v != null && !(v >= 30 && v <= 250)) return toast("Enter your weight in kg"); gSet(d, "weight", v == null ? null : Math.round(v * 10) / 10); toast(v == null ? "Cleared" : "Saved " + v + " kg"); };
+  $("#gPhoto").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const url = await gShrink(f); await gSet(d, "photo", 1, url); G.photos = null; gPhotos(); toast("Photo saved"); } catch (err) { toast("That photo didn't save. Try again."); } };
+  $("#gScore").onclick = () => gOpenSheet(B);
+  if (!G.photos) gPhotos();
+}
+async function gPhotos(){
+  try { const r = await q(sb.from("hq_game_log").select("day,note").eq("key", "photo").order("day", { ascending: false }).limit(9)); G.photos = r || []; }
+  catch { G.photos = []; }
+  const box = $("#gPhotos"); if (box) box.innerHTML = G.photos.length ? G.photos.map(p => `<figure><img src="${esc(p.note)}" alt="Physique ${esc(fmtDay(p.day))}"><figcaption>${esc(fmtDay(p.day))}</figcaption></figure>`).join("") : '<div class="muted small" style="grid-column:1/-1">No photos yet. First one is the baseline.</div>';
+}
+function gShrink(file){
+  // a phone photo becomes a ~40 KB JPEG (max 600 px tall), so it stores in the row and loads fast
+  return new Promise((res, rej) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => { const sc = Math.min(1, 600 / img.height, 450 / img.width), c = document.createElement("canvas"); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg", 0.7)); };
+    img.onerror = () => { URL.revokeObjectURL(u); rej(new Error("bad image")); };
+    img.src = u;
+  });
+}
+function gOpenSheet(B){
+  const sv = B.saved || {}, lastW = (S.game || []).filter(r => r.key === "weight" && r.day <= B.sun).sort((a, b) => b.day.localeCompare(a.day))[0];
+  const wrap = document.createElement("div"); wrap.id = "gSheet"; wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-modal", "true"); wrap.setAttribute("aria-label", "Sunday scoreboard");
+  wrap.innerHTML = `<div class="gs"><h2>Sunday scoreboard</h2><div class="muted small">${esc(fmtDay(B.mon))} to ${esc(fmtDay(B.sun))}. 30 minutes, honest numbers.</div>
+    <div class="gsum"><div class="ggrade">${esc(B.grade)}</div><div><b>${B.score}% of targets</b><div class="small muted">${B.beaten ? `${esc(B.name)} is beaten: +300 XP` : `${esc(B.name)} survives. 80% beats it.`}</div><div class="small muted">Money in this week: ${gbp(B.cash)}</div></div></div>
+    <label class="f">Weight this week (kg)<input id="gsW" type="number" inputmode="decimal" step="0.1" value="${sv.weight ?? (lastW ? lastW.n : "")}"></label>
+    <label class="f">Liquid right now (£)<input id="gsL" type="number" inputmode="decimal" step="1" value="${sv.liquid ?? ""}" placeholder="Cash you could move today"></label>
+    <label class="f">One focus for next week<textarea id="gsF" rows="2" placeholder="The one thing that moves the week">${esc(sv.focus || "")}</textarea></label>
+    <label class="f">Fight date (optional, when the time is right)<input id="gsFight" type="date" value="${esc(sv.fight || "")}"></label>
+    <div class="row end"><button class="ghost" id="gsX">Close</button><button id="gsSave">${B.row ? "Update scoreboard" : "File it"}</button></div></div>`;
+  document.body.appendChild(wrap);
+  const close = () => wrap.remove();
+  wrap.onclick = e => { if (e.target === wrap) close(); };
+  $("#gsX").onclick = close;
+  $("#gsSave").onclick = async () => {
+    const w = $("#gsW").value.trim(), l = $("#gsL").value.trim();
+    if (w && !(Number(w) >= 30 && Number(w) <= 250)) return toast("Weight in kg, please");
+    if (l && !(Number(l) >= 0)) return toast("Liquid in pounds, please");
+    const note = JSON.stringify({ grade: B.grade, weight: w ? Number(w) : null, liquid: l ? Number(l) : null, focus: $("#gsF").value.trim() || null, fight: $("#gsFight").value || null, cash: B.cash, targets: B.T.map(t => [t.lab, t.got, t.need]) });
+    $("#gsSave").disabled = true;
+    const first = !B.row;
+    await gSet(B.sun, "boss", B.score, note);
+    if (w && gv(B.sun, "weight") !== Math.round(Number(w) * 10) / 10) await gSet(B.sun, "weight", Math.round(Number(w) * 10) / 10);
+    close();
+    if (first) { gPop(50 + (B.beaten ? 300 : 0)); toast(B.beaten ? `${B.name} beaten. Grade ${B.grade}.` : `Filed. Grade ${B.grade}.`); }
+    else toast("Scoreboard updated");
+    if (curTab() === "game") renderGame($("#page"));
+  };
+}
+
 init();
 </script>
 </body>
