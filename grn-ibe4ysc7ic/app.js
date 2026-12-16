@@ -290,7 +290,7 @@ function renderUnlock(st) {
 }
 function renderSetup() {
   $('#siBody').innerHTML = '<p class="si-hello">Welcome, George</p>' +
-    '<span class="si-lb">Setup code from Jack</span><input class="si-in" id="suCode" autocomplete="off" autocapitalize="characters" placeholder="e.g. GRN-XXXX-XXXX">' +
+    '<span class="si-lb">Setup code</span><input class="si-in" id="suCode" autocomplete="off" autocapitalize="characters" placeholder="e.g. GRN-XXXX-XXXX">' +
     '<span class="si-lb">Choose a 6 digit PIN</span><input class="si-in" id="suPin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">' +
     '<span class="si-lb">Type it again</span><input class="si-in" id="suPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">' +
     '<div class="si-err" id="siErr"></div><button class="si-go" id="suGo">Open my HQ</button>' +
