@@ -254,3 +254,43 @@ input[type=file]{font-size:13px;color:var(--soft)}
 .bt-quote small{display:block;margin-top:8px;font:500 10.5px var(--mono);font-style:normal;letter-spacing:.18em;text-transform:uppercase;color:var(--bt-mute)}
 .bt-quote:empty{display:none}
 @media(max-width:980px){.bt-quote{margin-top:18px;font-size:15px}}
+
+/* ---------- dartboard menu (dart.js) ---------- */
+.dartfab{position:fixed;right:22px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:60;width:52px;height:52px;border-radius:50%;padding:3px;display:grid;place-items:center;background:radial-gradient(circle at 30% 30%,#F8DB86,#B5841E);box-shadow:0 12px 30px -8px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.15);transition:transform .2s cubic-bezier(.3,1.4,.5,1)}
+.dartfab svg{width:100%;height:100%;display:block;border-radius:50%}
+.dartfab:hover{transform:rotate(-18deg) scale(1.05)}
+.dartfab.open{transform:rotate(45deg) scale(.92)}
+.dartfab:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+.dartfab .db-wire{stroke-width:2.4}
+.dboard{position:fixed;inset:0;z-index:140;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+.db-veil{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(6,32,22,.86),rgba(2,12,8,.96));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.db-cap,.db-board,.db-hint{position:relative}
+.db-cap{text-align:center;min-height:58px}
+.db-t{font-family:var(--serif);font-size:30px;font-weight:600;color:#fff;letter-spacing:-.01em;line-height:1.1}
+.db-l{font-size:14px;color:var(--gold2);margin-top:5px;min-height:18px}
+.db-hint{font-size:12.5px;color:var(--mute);text-align:center}
+.db-board{touch-action:none;filter:drop-shadow(0 30px 60px rgba(0,0,0,.6))}
+.db-board svg{width:100%;height:100%;display:block;overflow:visible}
+.db-rim{fill:#031009;stroke:var(--gold);stroke-width:2.5}
+.db-base{fill:#06251A}
+.db-seg{cursor:pointer;outline:none}
+.db-seg.a .s1{fill:#0B3B28}.db-seg.b .s1{fill:#E9DCB8}
+.db-seg.a .s3{fill:#DDB24A}.db-seg.b .s3{fill:#1F7A4F}
+.db-seg .s1,.db-seg .s3{transition:filter .15s}
+.db-wire{fill:none;stroke:#D9DCE2;stroke-opacity:.75;stroke-width:1.1;pointer-events:none}
+.db-bull{cursor:pointer;outline:none}
+.db-bull .ob{fill:#1F7A4F}.db-bull .ib{fill:#DDB24A;stroke:#D9DCE2;stroke-opacity:.75;stroke-width:1.1}
+.db-ic{fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.db-seg.a .db-ic{stroke:#F6DC8E}.db-seg.b .db-ic{stroke:#0B3B28}
+.db-lb{font:700 14px/1 var(--sans);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.db-seg.a .db-lb{fill:#F6F0E2}.db-seg.b .db-lb{fill:#0A2E1F}
+.db-no{font:700 11px/1 var(--mono,monospace);fill:var(--gold2);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.db-hl{fill:none;stroke:none;pointer-events:none}
+.db-seg.hi .s1,.db-seg.hi .s3{filter:brightness(1.22)}
+.db-seg.hi .db-hl,.db-bull.hi .db-hl{stroke:#FFF3C4;stroke-width:3.5}
+.db-seg.cur .db-hl{stroke:var(--gold2);stroke-width:2;stroke-dasharray:6 5}
+.db-seg.cur.hi .db-hl{stroke:#FFF3C4;stroke-width:3.5;stroke-dasharray:none}
+body.db-open{overflow:hidden}
+body.db-open .micfab{visibility:hidden}
+@media (prefers-reduced-motion: reduce){.dartfab,.dartfab:hover,.dartfab.open{transition:none}.db-seg .s1,.db-seg .s3{transition:none}}
+.dartfab.open{z-index:145}
