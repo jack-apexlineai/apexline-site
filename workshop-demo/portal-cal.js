@@ -29,6 +29,7 @@
   function nice(s) { return parse(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
   var DAYL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   function longDate(s) { var d = parse(s); return DAYL[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear(); }   // Tuesday 20 October 2026, same in every browser
+  function wk(s) { var l = root.isoWeekLabel ? root.isoWeekLabel(String(s || '').slice(0, 10)) : ''; return l ? ', ' + l : ''; }   // ", Wk 51": the ISO week an inspection was done in (17 Dec)
   function dayShort(s) { return parse(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }); }
   function monthName(m) { var p = m.split('-'); return MON[+p[1] - 1] + ' ' + p[0]; }
   function arr(x) { return Array.isArray(x) ? x : []; }
@@ -99,7 +100,7 @@
     });
     arr(o.sheets).forEach(function (s) {
       var v = byId[s.vehicleId]; if (!v || !ok(s.date)) return;
-      out.push({ date: String(s.date).slice(0, 10), vid: v.id, reg: v.reg, kind: 'sheet', cat: s.step ? 'mot' : cat(s.form || 'inspection'), short: 'Done', label: (s.form || 'Safety inspection') + (s.step ? ', MOT step ' + s.step : '') + ', signed off' +
+      out.push({ date: String(s.date).slice(0, 10), vid: v.id, reg: v.reg, kind: 'sheet', cat: s.step ? 'mot' : cat(s.form || 'inspection'), short: 'Done', label: (s.form || 'Safety inspection') + (s.step ? ', MOT step ' + s.step : '') + ', signed off' + wk(s.date) +
         (s.notRoadworthy ? ', not roadworthy' : s.defects ? ', ' + s.defects + ' defect' + (s.defects > 1 ? 's' : '') : ', no defects'), state: 'done', jobId: s.jobId, key: s.key || 0, no: s.no });
     });
     arr(o.docs).forEach(function (d) {
@@ -233,7 +234,7 @@
     arr(o.sheets).forEach(function (s) {
       if (s.vehicleId !== v.id || !ok(s.date)) return; withSheet[s.jobId] = 1;
       out.push({ date: s.date.slice(0, 10), cat: s.step ? 'mot' : cat(s.form || 'inspection'), title: (s.form || 'Safety inspection') + (s.step ? ', MOT step ' + s.step : ''), tap: ' data-pcs="' + esc(s.jobId) + '" data-pckey="' + esc(s.key || 0) + '"',
-        sub: 'Signed off, ' + (s.notRoadworthy ? 'not roadworthy' : s.defects ? s.defects + ' defect' + (s.defects > 1 ? 's' : '') : 'no defects') + (s.no ? ', job ' + s.no : '') });
+        sub: 'Signed off' + wk(s.date) + ', ' + (s.notRoadworthy ? 'not roadworthy' : s.defects ? s.defects + ' defect' + (s.defects > 1 ? 's' : '') : 'no defects') + (s.no ? ', job ' + s.no : '') });
     });
     arr(o.docs).forEach(function (d) {
       if (d.vehicleId !== v.id || !ok(d.date) || !d.path) return;
@@ -274,7 +275,7 @@
       ['First registered', d(v.firstReg)], ['VIN (chassis number)', v.vin], ['Fuel', v.fuel], ['Euro status', v.euroStatus],
       ['Gross weight', +v.weightKg ? (+v.weightKg).toLocaleString('en-GB') + ' kg' : ''], ['Colour', v.colour],
       ['On the road', v.vor ? 'No, off the road' : 'Yes'],
-      ['Safety inspections', v.noPmi ? 'None set' : 'Every ' + (+v.pmiWeeks || 6) + ' weeks'], ['Last safety inspection', d(v.lastPmi)], ['Next safety inspection', v.noPmi ? '' : d(v.nextPmi)],
+      ['Safety inspections', v.noPmi ? 'None set' : 'Every ' + (+v.pmiWeeks || 6) + ' weeks'], ['Last safety inspection', d(v.lastPmi) + (d(v.lastPmi) ? wk(v.lastPmi) : '')], ['Next safety inspection', v.noPmi ? '' : d(v.nextPmi)],
       ['MOT due', d(v.annualTest)], ['Laden brake test due', d(v.brakeTest)], ['Tacho calibration due', d(v.tacho)], ['LOLER due', d(v.loler)]];
     return '<dl class="pcd-l">' + rows.filter(function (r) { return r[1] !== undefined && r[1] !== null && String(r[1]).trim() !== ''; }).map(function (r) {
       return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>' +

@@ -171,7 +171,7 @@
       list.sort(function (a, b) { return hd(b).localeCompare(hd(a)) || (b.step || 0) - (a.step || 0); });
       mb.insertAdjacentHTML('beforeend', '<h3 style="margin:16px 0 8px">Inspection reports</h3>' + (list.length ? '<div class="tablewrap"><table class="tbl"><tbody>' + list.map(function (x) {
         var j = x.j, c = WS.reportControlOf(j, x.ins);
-        return '<tr><td class="b">' + esc(x.ins.formName || 'Safety inspection') + (x.step ? ' <span class="muted">(MOT step ' + x.step + ')</span>' : '') + '<div class="muted sm">' + esc(WS.dateUK(hd(x))) + ' · ' + esc(j.no) + '</div></td>' +
+        return '<tr><td class="b">' + esc(x.ins.formName || 'Safety inspection') + (x.step ? ' <span class="muted">(MOT step ' + x.step + ')</span>' : '') + '<div class="muted sm">' + esc(WS.dateUK(hd(x))) + (window.isoWeekLabel && isoWeekLabel(hd(x)) ? ' · ' + esc(isoWeekLabel(hd(x))) : '') + ' · ' + esc(j.no) + '</div></td>' +
           '<td>' + O.pill(c ? 'signed off twice' : 'waiting for the control room', c ? 'ok' : 'warn') + '</td>' +
           '<td class="num"><button class="btn alt sm" data-rsopen="' + j.id + '"' + (x.step ? ' data-rsstep="' + x.step + '"' : '') + '>Open</button></td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="hint">No signed inspection reports for this vehicle yet.</div>'));

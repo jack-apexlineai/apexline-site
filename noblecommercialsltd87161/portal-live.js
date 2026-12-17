@@ -324,7 +324,7 @@
       var pills = (s.notRoadworthy ? '<span class="pill bad">Not roadworthy</span>' : s.defects ? '<span class="pill warn">' + s.defects + ' defect' + (s.defects > 1 ? 's' : '') + '</span>' : '<span class="pill ok">No defects</span>') +
         (s.advisories ? '<span class="pill">' + s.advisories + ' advisor' + (s.advisories > 1 ? 'ies' : 'y') + '</span>' : '');
       return '<button type="button" class="psrow" data-psjob="' + esc(s.jobId) + '" data-pskey="' + esc(s.key) + '"><span class="reg">' + esc(s.reg || '') + '</span><div class="m"><b>' + esc(s.form) + (s.step ? ', MOT step ' + esc(s.step) + ' of 3' : '') + '</b>' +
-        '<div>' + esc(dateUK(s.date)) + ' · ' + esc(s.no || '') + (s.inspector ? ' · ' + esc(s.inspector) : '') + '</div></div><div class="pills">' + pills + '</div><span class="go" aria-hidden="true">›</span></button>';
+        '<div>' + esc(dateUK(s.date)) + (window.isoWeekLabel && isoWeekLabel(s.date) ? ' · ' + esc(isoWeekLabel(s.date)) : '') + ' · ' + esc(s.no || '') + (s.inspector ? ' · ' + esc(s.inspector) : '') + '</div></div><div class="pills">' + pills + '</div><span class="go" aria-hidden="true">›</span></button>';
     }).join('');
   }
   function reportsHtml() {

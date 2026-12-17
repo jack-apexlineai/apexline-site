@@ -2571,7 +2571,7 @@
       '<div class="sep" style="margin:12px 0"></div>' +
       '<div class="row">' +
       '<label class="f"><span class="lb">Operator</span><input class="in" id="iOp" value="' + esc(i.header.operator) + '"' + (locked ? ' disabled' : '') + '></label>' +
-      '<label class="f"><span class="lb">Date</span><input class="in" type="date" id="iDate" value="' + esc(i.header.date) + '"' + (locked ? ' disabled' : '') + '></label>' +
+      '<label class="f"><span class="lb">Date <b id="iWk" class="wk">' + esc(window.isoWeekLabel ? isoWeekLabel(i.header.date) : '') + '</b></span><input class="in" type="date" id="iDate" value="' + esc(i.header.date) + '"' + (locked ? ' disabled' : '') + '></label>' +
       '</div><div class="row">' +
       '<label class="f"><span class="lb">Odometer (km)' + (+v.odometer && !locked ? ' <span class="muted">last: ' + (+v.odometer).toLocaleString('en-GB') + '</span>' : '') + '</span><input class="in" type="number" inputmode="numeric" id="iOdo" value="' + esc(i.header.odometer || '') + '" placeholder="' + (trailerSheet(i) ? 'Not needed on a trailer' : 'Off the dash') + '"' + (locked ? ' disabled' : '') + '></label>' +
       '<label class="f"><span class="lb">Inspector</span><input class="in" id="iInsp" value="' + esc(i.header.inspector) + '"' + (locked ? ' disabled' : '') + '></label>' +
@@ -2655,7 +2655,8 @@
     $('iOp').onchange = function () { i.header.operator = this.value; save('Inspection header updated'); };
     $('iDate').onchange = function () {
       if (!validDate(this.value) || this.value > WS.day(0)) { WS.toast('The inspection date is needed (today or before).', 'bad'); this.value = i.header.date || WS.day(0); return; }
-      i.header.date = this.value; save('Inspection header updated');
+      i.header.date = this.value; if ($('iWk')) $('iWk').textContent = window.isoWeekLabel ? isoWeekLabel(i.header.date) : '';   // the ISO week follows the date (17 Dec)
+      save('Inspection header updated');
     };
     $('iOdo').onchange = function () {
       var raw = String(this.value).trim(), n = Number(raw), was = +((WS.vehicle(j.vehicleId) || {}).odometer) || 0;

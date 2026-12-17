@@ -150,7 +150,7 @@
       cell('Vehicle', '<span class="reg">' + esc(v.reg || '') + '</span><div class="muted sm" style="font-weight:400">' + esc(((v.make || '') + ' ' + (v.model || '')).trim() || v.type || '') + '</div>') +
       cell('Mileage', h.odometer ? esc((+h.odometer).toLocaleString('en-GB')) + ' km' : 'Not recorded') +
       (lean ? '' : cell('Tacho calibration', esc(tacho))) +
-      cell('Inspection date', esc(h.date ? dateUK(h.date) : 'Not recorded')) +
+      cell('Inspection date', esc(h.date ? dateUK(h.date) : 'Not recorded') + (root.isoWeekLabel && root.isoWeekLabel(h.date) ? ' <span class="wk">· ' + esc(root.isoWeekLabel(h.date)) + '</span>' : '')) +   // the ISO week the ministry goes by (17 Dec)
       cell('Job number', esc(j.no || '') + (R.step ? '<div class="muted sm" style="font-weight:400">MOT step ' + R.step + ' of 3</div>' : '')) +
       '</div></div>' +
       (nr
