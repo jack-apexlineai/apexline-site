@@ -9,6 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>HQ</title>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="48x48" href="img/favicon-48.png">
+<link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@400;600&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
 <style>
@@ -274,7 +276,7 @@ button.chip{cursor:pointer}
 .gate{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px 16px}
 .gate .card{width:100%;max-width:360px;display:flex;flex-direction:column;gap:10px}
 #lock .card{align-items:center;text-align:center;background:transparent;border:0}
-#lock .logo{width:72px;height:72px;color:var(--hud)}
+#lock .logo{width:96px;height:96px;display:block;margin:0 auto 4px;object-fit:contain}
 #pinTitle{font-family:var(--head);font-size:20px;margin:8px 0 0}
 .dots{display:flex;gap:14px;margin:14px 0 6px}
 .dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--hud);display:block}
@@ -912,6 +914,14 @@ body{background:radial-gradient(1000px 480px at 80% -10%,rgba(212,175,55,.10) 0%
   .plan li .ptag{grid-column:3;justify-self:start}
 }
 
+/* JS monogram (Jack, 17 Dec): one logo file, circular, transparent outside the ring, so no box on black */
+.jslogo{width:120px;height:120px;display:block;margin:0 auto 6px;object-fit:contain}
+.tbhome img.tblogo{width:34px;height:34px;border-radius:50%;object-fit:contain;display:block}
+#boot img.mono{width:clamp(110px,26vw,170px);height:auto;aspect-ratio:1;object-fit:contain;opacity:0;transform:scale(.92)}
+#boot.go img.mono{animation:logoIn .8s .1s ease-out forwards}
+#boot.still img.mono{opacity:1;transform:none;animation:none}
+@keyframes logoIn{to{opacity:1;transform:none}}
+
 </style>
 </head>
 <body>
@@ -927,6 +937,7 @@ body{background:radial-gradient(1000px 480px at 80% -10%,rgba(212,175,55,.10) 0%
 
 <section id="login" class="gate hide">
   <div class="card">
+    <img class="jslogo" src="img/js-logo-400.webp" width="400" height="400" alt="JS">
     <h2 style="font-family:var(--head);margin:0">HQ</h2>
     <p class="muted small" style="margin:0">Private. Sign in once on this device, then your PIN opens it.</p>
     <input id="lEmail" type="email" placeholder="Email" autocomplete="username">
@@ -938,7 +949,7 @@ body{background:radial-gradient(1000px 480px at 80% -10%,rgba(212,175,55,.10) 0%
 
 <section id="lock" class="gate hide">
   <div class="card">
-    <svg class="logo"><use href="#jsmark"/></svg>
+    <img class="logo" src="img/js-logo-400.webp" width="400" height="400" alt="JS">
     <h2 id="pinTitle">Enter PIN</h2>
     <div class="dots" id="pinDots"><i></i><i></i><i></i><i></i></div>
     <p id="pinMsg" class="small muted" style="min-height:20px;margin:0"></p>
@@ -948,24 +959,7 @@ body{background:radial-gradient(1000px 480px at 80% -10%,rgba(212,175,55,.10) 0%
 </section>
 
 <section id="boot" class="hide" aria-label="HQ starting. Tap to skip.">
-  <svg class="mono" viewBox="0 0 200 200" aria-hidden="true">
-    <defs>
-      <linearGradient id="sweepG" x1="0" x2="1" y1="0" y2="0">
-        <stop offset="0" stop-color="#fff" stop-opacity="0"/>
-        <stop offset=".5" stop-color="#fff" stop-opacity=".9"/>
-        <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-      </linearGradient>
-      <clipPath id="monoClip"><circle cx="100" cy="100" r="86"/></clipPath>
-    </defs>
-    <circle class="ring" cx="100" cy="100" r="88" pathLength="1" transform="rotate(-90 100 100)"/>
-    <circle class="ring2" cx="100" cy="100" r="80"/>
-    <text class="sig" x="100" y="128" text-anchor="middle" font-family="'Cormorant Garamond', Garamond, 'Times New Roman', serif" font-style="italic" font-weight="600" font-size="96" letter-spacing="-8">JS</text>
-    <g clip-path="url(#monoClip)">
-      <g transform="rotate(18 100 100)">
-        <rect class="sweep" x="-150" y="-40" width="70" height="280" fill="url(#sweepG)" style="mix-blend-mode:screen"/>
-      </g>
-    </g>
-  </svg>
+  <img class="mono" src="img/js-logo-400.webp" width="400" height="400" alt="" aria-hidden="true">
   <p class="hello" id="bootHello">Systems online</p>
   <!-- 911 GT-style side profile in studio rim light, drawn for HQ (own artwork, after Jack's reference look) -->
   <svg class="car" viewBox="0 0 600 200" aria-hidden="true">
@@ -1026,7 +1020,7 @@ body{background:radial-gradient(1000px 480px at 80% -10%,rgba(212,175,55,.10) 0%
 <div id="app" class="hide">
   <header class="tb" id="tb">
     <div class="tb1">
-      <a class="tbhome" id="tbHome" href="#home" aria-label="Home"><svg><use href="#jsmark"/></svg><svg class="hic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><b class="tbname">HQ</b></a>
+      <a class="tbhome" id="tbHome" href="#home" aria-label="Home"><img class="tblogo" src="img/js-logo-128.webp" width="128" height="128" alt=""><svg class="hic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><b class="tbname">HQ</b></a>
       <small id="hdrSub"></small><span class="sp"></span>
       <a class="tblv" id="tbLv" href="#game" aria-label="Overall level"></a>
       <button class="ghost sm" id="topAdd" aria-label="Add task">+ Task</button>
