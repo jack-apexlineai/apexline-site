@@ -60,7 +60,7 @@
         '<img class="xs-logo" src="brand/kestrel-logo.svg" alt="Kestrel Skips"><div class="xs-cap">Office system</div><h1 class="xs-h">' + (window.DSGBRAND && DSGBRAND.first ? 'Welcome, ' + DSGBRAND.first : 'Sign in') + '</h1>' +
         '<label class="xs-f"><span>Username</span><input id="xsUser" value="' + USER + '" autocapitalize="none" autocorrect="off" spellcheck="false"></label>' +
         '<label class="xs-f"><span>PIN</span><span class="xs-pin"><input id="xsPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN"><span class="xs-cells" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span></label>' +
-        '<div class="xs-err" id="xsErr" role="alert"></div><button class="xs-go" type="submit">Sign in</button></form><div class="xs-foot">Kestrel Skips · sample data</div>';
+        '<div class="xs-err" id="xsErr" role="alert"></div><button class="xs-go" type="submit">Sign in</button></form><div class="xs-foot">Kestrel Skips</div>';
       document.body.appendChild(w);
       document.documentElement.classList.remove('xb-pre');
       var pin = w.querySelector('#xsPin'), user = w.querySelector('#xsUser'), err = w.querySelector('#xsErr'), cells = w.querySelectorAll('.xs-cells i'), done = false;

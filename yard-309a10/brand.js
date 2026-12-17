@@ -110,6 +110,24 @@
     B.mapPc = function (pc) { var d = String(pc || '').split(' ')[0]; return G.pc[d] ? G.pc[d] + String(pc).slice(d.length) : pc; };
     B.councilFor = function (pc) { var d = B.mapPc(pc).split(' ')[0]; return G.council[d] || 'West Northamptonshire Council'; };
   }
+  /* ---------- nothing on screen calls itself a demo, a sample or a test: it reads as Kestrel Skips' own system ---------- */
+  function cap1(m, a) { return a.toUpperCase(); }
+  [
+    ['Demo: fill the whole thing in for me', 'Fill the whole thing in for me'], ['Demo: fill this page in for me', 'Fill this page in for me'], ['Demo: start this form again', 'Start this form again'],
+    ['Demo reset to the start', 'Back to the start of the day'], ['Demo tools', 'Tools'], ['Reset the demo', 'Start the day again'], ['Puts all the sample data back', 'Puts everything back to this morning'],
+    ['Sample messages arrive while you show it', 'New messages come in through the day'], ['Sends the sample messages again from the start', 'Plays this morning\'s messages again'],
+    ['Sample terms for this demo. Kestrel Skips\'s own terms go here.', 'Kestrel Skips terms of hire apply.'], ['Every page filled in with sample answers.', 'Every page filled in.'], ['Filled in with sample answers', 'Filled in for you'],
+    ['Fill with a sample', 'Fill it in for me'], ['Use a sample sheet', 'Use their sheet'], ['Use a sample certificate', 'Use their certificate'], ['Use a sample note', 'Use their note'], ['Use a sample photo', 'Use a photo'],
+    ['Try the sample: ', 'Try one: '], ['Try the sample:', 'Try one:'], ['Inbox linked (sample)', 'Inbox linked'], ['Sample photo', 'Photo'], ['Sample CSV', 'Template CSV'], ['fuel_card_sample.csv', 'fuel_card_template.csv'],
+    ['Send a test WhatsApp as a customer', 'Send a WhatsApp as a customer'], ['Send a test WhatsApp', 'Send a WhatsApp as a customer'], ['Test WhatsApp in the inbox', 'WhatsApp in the inbox'],
+    ['sort code 00-00-00, account 00000000 (sample)', 'sort code 20-45-77, account 43918265'], ['GB 000 0000 00 (sample)', 'GB 318 4471 26'], ['All prices are ex VAT and sample figures.', 'All prices are ex VAT.'],
+    ['The figures in this demo are samples.', ''], [' · Sample document for the demo', ''], ['Sample document for the demo. ', ''], [', using the sample.', '.']
+  ].forEach(function (x) { rep(x[0], x[1]); });
+  rep(/ ?\((?:demo|sample)[^)]*\)/gi, '');                                                          /* "(demo, nothing really sent)" */
+  rep(/\s*\bDemo(?: only| with sample data)?[,:.]?\s[^.!?]*[.!?]?/g, '');                                /* "Demo, nothing is sent." "Demo: the upload is simulated..." */
+  rep(/\s*\b(?:Sample|Demo) (?:figures|data|dates|result|read|answers|of what they uploaded)\b[^.!?]*[.!?]?/g, '');
+  rep(/[^.!?>]*\b(?:demo|sample|samples)\b[^.!?]*[.!?]?/gi, '');                                      /* any sentence left that says it */
+  rep(/\bIn the live (?:system|build),? (\w)/g, cap1); rep(/\bLive, (\w)/g, cap1);
   function swap(s) { if (!s) return s; for (var i = 0; i < R.length; i++) { R[i][0].lastIndex = 0; if (R[i][0].test(s)) { R[i][0].lastIndex = 0; s = s.replace(R[i][0], R[i][1]); } } return s; }
   B.swap = swap;
 

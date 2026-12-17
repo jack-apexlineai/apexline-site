@@ -63,10 +63,10 @@
 
   /* ---------- Defra: the line Barrie can repeat ---------- */
   var df0 = V.defra;
-  V.defra = function () { return '<div class="ycr ok ykdefra" id="ksDefra">' + ic('shield-check') + '<span><b>Set up to send records straight into Defra\'s system, and passing all 14 of their tests.</b> Every load in and out is ready to go the day digital waste tracking starts.</span></div>' + df0.apply(this, arguments); };
+  V.defra = function () { return '<div class="ycr ok ykdefra" id="ksDefra">' + ic('shield-check') + '<span><b>We\'re set up with Defra to send records straight into their system, and pass all 14 of their tests.</b> Every load in and out is ready to go the day digital waste tracking starts.</span></div>' + df0.apply(this, arguments); };
 
   /* ---------- PARTNER: referred yards, stage, commission ---------- */
-  var STAGES = ['Intro made', 'Demo booked', 'Demo done', 'Building', 'Live'];
+  var STAGES = ['Intro made', 'Call booked', 'Shown the system', 'Building', 'Live'];
   function rate(build) { return build > 15000 ? 0.175 : build > 10000 ? 0.15 : 0.10; }
   function seedP(y) {
     if (y.ksPartner) return y.ksPartner;
@@ -88,7 +88,7 @@
       '<div class="card kpi"><small>' + ic('calendar') + 'Coming in each month</small><b>' + money(monthNow, true) + '</b><span class="d">your share of their monthly, first 12 months</span></div>' +
       '<div class="card kpi"><small>' + ic('trending-up') + 'On its way</small><b>' + money(pipe) + '</b><span class="d">yards being built now, build and 12 months</span></div>' +
       '<div class="card kpi"><small>' + ic('users') + 'Yards sent</small><b>' + L.length + '</b><span class="d">' + live + ' live, ' + (L.length - live) + ' on their way</span></div></div>' +
-      '<section class="card ykp-yards"><div class="yh-rh"><h3>' + ic('users') + 'Your yards</h3><small class="muted">Where each one is. Made-up names for the demo</small></div><div class="tw"><table class="t ytab ykp-t"><thead><tr><th>Yard</th><th>Stage</th><th class="r">Build fee</th><th class="r">Rate</th><th class="r">On the build</th><th class="r">Each month</th><th class="r">Paid to you</th></tr></thead><tbody>' +
+      '<section class="card ykp-yards"><div class="yh-rh"><h3>' + ic('users') + 'Your yards</h3><small class="muted">Where each one is, and what it has paid you</small></div><div class="tw"><table class="t ytab ykp-t"><thead><tr><th>Yard</th><th>Stage</th><th class="r">Build fee</th><th class="r">Rate</th><th class="r">On the build</th><th class="r">Each month</th><th class="r">Paid to you</th></tr></thead><tbody>' +
       L.map(function (r, i) { var c = C[i]; return '<tr><td><b>' + h(r.n) + '</b><small class="muted">' + h(r.town) + '</small></td><td><span class="ykp-st">' + STAGES.map(function (s0, k) { return '<i class="' + (k <= r.stage ? 'on' : '') + '" title="' + s0 + '"></i>'; }).join('') + '</span><small>' + STAGES[r.stage] + (r.when ? ', ' + h(r.when) : '') + (r.stage === 4 ? ', month ' + r.live + ' of 12' : '') + '</small></td>' +
         '<td class="r num">' + (r.build ? money(r.build) : '<span class="muted">To quote</span>') + '</td><td class="r num">' + (r.build ? pct(c.p) : '') + '</td><td class="r num">' + (r.build ? money(c.bc) + (r.stage === 4 ? '' : '<small class="muted">when live</small>') : '') + '</td><td class="r num">' + (r.month ? money(c.mc, true) : '') + '</td><td class="r num"><b>' + (c.paid ? money(c.paid, true) : '') + '</b></td></tr>'; }).join('') + '</tbody></table></div></section>' +
       '<div class="ykp-two"><section class="card"><div class="yh-rh"><h3>' + ic('pound') + 'How you are paid</h3></div>' +

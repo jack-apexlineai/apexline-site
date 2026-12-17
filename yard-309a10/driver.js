@@ -41,8 +41,8 @@
     else if (c) o += card(c);
     else o += '<section class="dv-card dv-done-all">' + ic('circle-check') + '<h2>All done for today</h2><p>Every job has its photo and signature. Head back to the yard.</p></section>';
     var rest = L.filter(function (j) { return j.status !== 'done' && (j !== c || tp); });
-    if (rest.length) o += '<h3 class="dv-h">Still to do</h3>' + rest.map(function (j, i) { return '<div class="dv-mini"><span class="dv-n">' + (i + 2) + '</span><span><b>' + YC.hhmm(j.win[0]) + ' · ' + h(YC.whatShort(j)) + '</b><small>' + h(j.site.name) + (j.type === 'wait' ? ' · ' + YC.waitTerms(j, Y()).incl + ' min on site' : '') + '</small>' + (YC.isCash(j) ? '<em class="dv-cmini">Cash ' + h(YC.gbp(YC.cashAmt(j).gross)) + '</em>' : '') + '</span></div>'; }).join('');
-    if (done.length) o += '<h3 class="dv-h">Done today</h3>' + done.map(function (j) { return '<div class="dv-mini done">' + ic('check') + '<span><b>' + h(YC.whatShort(j)) + '</b><small>' + h(j.site.name) + ' · ' + CS.clock(j.at.done) + '</small>' + (YC.isCash(j) ? '<em class="dv-cmini ' + YC.cashState(j) + '">' + (YC.cashState(j) === 'collected' ? 'Cash collected ' + h(YC.gbp(YC.cashAmt(j).gross)) : 'Cash NOT collected') + '</em>' : '') + '</span></div>'; }).join('');
+    if (rest.length) o += '<h3 class="dv-h">Still to do</h3>' + rest.map(function (j, i) { return '<div class="dv-mini"><span class="dv-n">' + (i + 2) + '</span><span><b>' + YC.hhmm(j.win[0]) + ' · ' + h(YC.whatShort(j)) + '</b><small>' + h(j.site.name) + (j.type === 'wait' ? ' · ' + YC.waitTerms(j, Y()).incl + ' min on site' : '') + '</small>' + (YC.isCash(j) ? '<em class="dv-cmini">Cash job</em>' : '') + '</span></div>'; }).join('');
+    if (done.length) o += '<h3 class="dv-h">Done today</h3>' + done.map(function (j) { return '<div class="dv-mini done">' + ic('check') + '<span><b>' + h(YC.whatShort(j)) + '</b><small>' + h(j.site.name) + ' · ' + CS.clock(j.at.done) + '</small>' + (YC.isCash(j) ? '<em class="dv-cmini ' + YC.cashState(j) + '">' + (YC.cashState(j) === 'collected' ? 'Cash collected' : 'Cash NOT collected') + '</em>' : '') + '</span></div>'; }).join('');
     o += '<button class="dv-link dv-switch" data-a="switch">' + ic('truck') + 'Not ' + h(lo().reg) + '? Change lorry</button>';
     $('#main').innerHTML = o;
   }
@@ -72,7 +72,7 @@
     var sv = YC.STREAMS[j.stream], nm = YC.custName(S(), j.cust), ph = since(j, 'photo'), sg = since(j, 'sig');
     var o = '<section class="dv-card cur"><div class="dv-ct"><span class="dv-tag ' + j.status + '">' + (j.status === 'onsite' ? 'On site' : 'Now') + '</span><span class="dv-win">' + h(YC.winBand(j)) + '</span></div>' +
       '<h2>' + h(YC.what(j)) + '</h2><p class="dv-who"><b>' + h(nm) + '</b><br>' + h(j.site.name) + ', ' + h(j.site.pc) + '</p>' +
-      (YC.isCash(j) ? '<div class="dv-cash" id="dvCash">' + ic('pound') + '<span><b>CASH: collect ' + h(YC.gbp(YC.cashAmt(j).gross)) + '</b><small>' + h(YC.gbp(YC.cashAmt(j).net)) + ' + VAT. Ask for it before you leave site</small></span></div>' : '') +
+      (YC.isCash(j) ? '<div class="dv-cash" id="dvCash">' + ic('pound') + '<span><b>CASH: collect the payment</b><small>The customer has the amount on their booking text. Ask for it before you leave site</small></span></div>' : '') +
       (j.type === 'wait' ? '<div class="dv-wait" id="dvWait">' + ic('clock') + '<span><b>WAIT AND LOAD: ' + YC.waitTerms(j, Y()).incl + ' min on site</b><small>Drop it, wait while they load, then bring it straight back. After ' + YC.waitTerms(j, Y()).incl + ' min the waiting is charged, so note the time you arrive</small></span></div>' : '') +
       '<div class="dv-facts"><span>' + ic('certificate') + h(sv.n) + ' · EWC ' + sv.ewc + '</span>' + (j.permit ? '<span class="warn">' + ic('alert') + 'On the road. Lights and cones. Permit ' + h(j.permit.ref) + '</span>' : '') + (j.notes ? '<span>' + ic('pencil') + h(j.notes) + '</span>' : '') + '</div>' +
       '<div class="dv-acts"><a class="dv-btn" href="' + mapsUrl(j) + '" target="_blank" rel="noopener">' + ic('route') + 'Navigate</a>' + (custPhone(j) ? '<a class="dv-btn" href="tel:' + h(String(custPhone(j)).replace(/\s/g, '')) + '">' + ic('phone') + 'Ring</a>' : '') + '</div>' +
@@ -98,7 +98,7 @@
     var c = cur(); if (!c || tipOf() || c.status === 'planned') return; start(c);
     if (what === 'send') {
       if (YC.cashState(c) === 'due' && !(data && data.cash)) { cashPop(c); return; }
-      var cashT = YC.isCash(c) ? (data.cash.ok ? '. Cash ' + h(YC.gbp(YC.cashAmt(c).gross)) + ' collected' : '. Cash not collected, the office will chase it') : '';
+      var cashT = YC.isCash(c) ? (data.cash.ok ? '. Cash collected' : '. Cash not collected, the office will chase it') : '';
       YC.act(S(), Y(), c.id, 'done', { cash: data && data.cash });
       var nx = cur(), y = Y();
       var back = c.type === 'wait' || c.id === 'DSG-3194';   /* Wayne's exchange brings the full skip back to tip */
@@ -152,7 +152,7 @@
   /* the cash question, asked after the photo and signature and before the job goes to the office */
   function cashPop(c, no) {
     if (!c) return; var a = YC.cashAmt(c);
-    var head = '<div class="dv-scrim" data-a="cashClose"></div><div class="dv-sheet dv-cashq" role="dialog" aria-label="Cash collected?"><h2>Cash collected?</h2><div class="dv-camt"><b>' + h(YC.gbp(a.gross)) + '</b><small>(' + h(YC.gbp(a.net)) + ' + VAT)</small></div><p>' + h(YC.custName(S(), c.cust)) + ', ' + h(YC.whatShort(c)) + ' at ' + h(c.site.name) + '</p>';
+    var head = '<div class="dv-scrim" data-a="cashClose"></div><div class="dv-sheet dv-cashq" role="dialog" aria-label="Cash collected?"><h2>Cash collected?</h2><div class="dv-camt"><b>Cash job</b><small>The amount on their booking text</small></div><p>' + h(YC.custName(S(), c.cust)) + ', ' + h(YC.whatShort(c)) + ' at ' + h(c.site.name) + '</p>';
     if (!no) { $('#sheet').innerHTML = head + '<div class="dv-acts dv-cashb"><button class="dv-btn" data-a="cashNo" id="cashNo">' + ic('x') + 'Not collected</button><button class="dv-btn ok" data-a="cashYes" id="cashYes">' + ic('check') + 'Yes, collected</button></div></div>'; return; }
     $('#sheet').innerHTML = head + '<label class="dv-nm">Why not?<textarea id="cashWhy" rows="2" placeholder="Nobody in, will pay by card tonight"></textarea></label>' +
       '<div class="dv-chips">' + ['Nobody in', 'Says they will pay by card', 'Says it is on account', 'Refused to pay'].map(function (x) { return '<button class="dv-chip" data-a="cashWhy" data-v="' + h(x) + '">' + h(x) + '</button>'; }).join('') + '</div>' +

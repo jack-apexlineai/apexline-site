@@ -123,6 +123,15 @@
     function refreshCalc() { var c = calcHTML(), n = q('#wiNet'), k = q('#wiCalc'), b = q('#wiSave'); if (n) n.innerHTML = c.net; if (k) k.innerHTML = c.calc; if (b) b.disabled = !c.ok; }
     /* ---------- BACK TO TIP: the headline. The driver finished the job on his app; the office types his reg and the whole order comes through ---------- */
     function tipList() { var y = Y(); return YC.LORRIES.filter(function (l) { return y.tip && y.tip[l.id]; }).map(function (l) { var tp = y.tip[l.id], j = y.jobs.filter(function (x) { return x.id === tp.job; })[0]; return { l: l, j: j, at: tp.at }; }).filter(function (x) { return x.j; }); }
+    /* the weighed-in ticket goes on the Tickets and WTNs list too: the driver's estimate becomes the real weight, under one roof */
+    function tipToTickets() {
+      var o = ui.wiDone, y = Y(); if (!o || !o.job || !y.tickets) return;
+      var j = y.jobs.filter(function (x) { return x.id === o.job; })[0], net = +((o.net || 0) / 1000).toFixed(2);
+      var tk = y.tickets.filter(function (t) { return t.job === o.job; })[0];
+      if (!tk) { tk = { id: o.no, day: 0, site: 'yard', lorry: j ? j.lorry : '', stream: (y.tickets[0] || {}).stream || 'mixed', cust: j ? j.cust : '', job: o.job }; y.tickets.unshift(tk); }
+      tk.time = YC.nowMin(); tk.net = net; tk.est = false; tk.matched = true; tk.read = 'Weighed in at the yard, ' + o.no;
+      y.v++; save();
+    }
     function clk(t) { var d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
     function tipBody() {
       var f = F(), y = Y(), L = tipList(), j = f.job && f.own ? y.jobs.filter(function (x) { return x.id === f.job; })[0] : null;
@@ -151,7 +160,7 @@
       clearTimeout(ui.wiTT); ui.wiTT = setTimeout(function () { var f2 = F(); if (regKey(f2.reg).length >= 5) { if (!own(f2.reg)) { fresh(); F().reg = v; } lookup(); } redrawTip(); }, 300);
     });
     A.wiTipPick = function (el) { var i = q('#wiTipReg'); fresh(); ui.wiDone = null; ui.wiTipDone = false; ui.wiTipReg = el.dataset.reg; F().reg = el.dataset.reg; if (i) i.value = el.dataset.reg; lookup(); redrawTip(); };
-    A.wiTipFile = function () { ui.wiTipDone = true; A.wiSave(); ui.wiTipReg = ''; var i = q('#wiTipReg'); if (i) i.value = ''; var t = q('#wiTip'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+    A.wiTipFile = function () { ui.wiTipDone = true; A.wiSave(); tipToTickets(); ui.wiTipReg = ''; var i = q('#wiTipReg'); if (i) i.value = ''; var t = q('#wiTip'); if (t && t.scrollIntoView) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
     A.wiTipNext = function () { ui.wiTipDone = false; ui.wiDone = null; fresh(); ui.wiTipReg = ''; UI.render(); var i = q('#wiTipReg'); if (i) i.focus(); };
     A.wiTipOther = function () { var f = F(), L = ui.wiOthers || [], k = L.indexOf(f.job), nx = L[(k + 1) % L.length]; if (nx) A.wiJob({ dataset: { id: nx } }); redrawTip(); };
     function redrawForm() { var el = q('#wiForm'); if (!el) return; var ae = document.activeElement && document.activeElement.id, ss = document.activeElement && document.activeElement.selectionStart; el.outerHTML = formHTML(); redrawTip(); if (ae && q('#' + ae)) { var x = q('#' + ae); x.focus(); try { x.setSelectionRange(ss, ss); } catch (e) {} } }
