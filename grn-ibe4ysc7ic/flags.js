@@ -5,5 +5,5 @@
    Next drops, in order: 'weather' (Met Office key), 'ai' (AI key), 'focus', 'growth', 'health',
    'delegate', 'vault', 'reviews', 'news', 'trends', 'property', 'social', 'business', 'drive'. */
 window.GRN_ON = [
-  'today', 'calendar', 'dump', 'settings', 'backup'
+  'today', 'calendar', 'journal', 'dump', 'projects', 'growth', 'health', 'settings', 'backup'
 ];
