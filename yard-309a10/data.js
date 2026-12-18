@@ -136,6 +136,8 @@
     job('DSG-1048', 'c1', 1, 'grab', null, 1, 's2', 275, 340, 'booked', 3, 'pending', { bookedMins: 95 }),
     /* a full day today and the next working day, so the live jobs sheet looks like a real Monday */
     job('DSG-1022', 'c1', 1, 'skip', 6, 1, 's1', 180, 240, 'collection', -9, 'received', { colDay: 0, eta: '3 to 5' }),
+    /* a second skip on hire at Ferncroft Road, so the customer portal has a site to close */
+    job('DSG-1021', 'c1', 1, 'skip', 12, 1, 's1', 265, 350, 'onhire', -12, 'received'),
     job('DSG-1024', 'c2', 1, 'skip', 8, 1, 's3', 210, 280, 'exchange', -6, 'received', { exDay: 0, eta: '3 to 5' }),
     job('DSG-1049', 'c1', 0, 'skip', 8, 1, 's1', 205, 275, 'onhire', 0, 'pending', { eta: '7 to 8:30', note: 'Drop by the site cabin' }),
     job('DSG-1050', 'c2', 0, 'grab', null, 1, 's2', 275, 340, 'confirmed', 0, 'pending', { eta: '2 to 4' }),

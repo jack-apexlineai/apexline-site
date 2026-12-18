@@ -148,7 +148,7 @@
     /* ======================================================================
        INBOX: every channel in one list
        ====================================================================== */
-    var CH = { wa: ['WhatsApp', 'whatsapp', 'wa'], email: ['Email', 'mail', 'mail'], web: ['Website enquiry', 'world', 'web'] };
+    var CH = { wa: ['WhatsApp', 'whatsapp', 'wa'], email: ['Email', 'mail', 'mail'], web: ['Website enquiry', 'world', 'web'], portal: ['Customer portal', 'link', 'brand'] };
     function seedInbox() {
       var y = Y(); if (y.inboxV === 2) return; if (y.inboxV === 1) { (y.inbox || []).forEach(fixCh); y.inboxV = 2; save(); return; } y.inboxV = 2; var now = Date.now(); y.inbox = y.inbox || [];
 
@@ -198,7 +198,9 @@
       else if (m.kind === 'quote') card = '<div class="card yin-a"><b class="yin-t">' + ic('sparkles') + 'Wants a price</b><dl class="kv"><dt>Skip</dt><dd>' + m.size + ' yard, on the drive</dd><dt>Site</dt><dd>' + h(s.name + ', ' + s.pc) + '</dd><dt>Price</dt><dd>' + money(YC.priceFor(Y(), { type: 'deliver', size: m.size })) + ' + VAT, from your price list</dd><dt>Soonest</dt><dd>' + h(K.dayLong(so)) + '</dd></dl>' +
         '<div class="field"><label for="yMsgDraft">Reply, with the quote</label><textarea id="yMsgDraft" rows="4">' + h(m.draft != null ? m.draft : mQuote(m)) + '</textarea></div><div class="yin-acts"><button class="btn pri lg" data-act="y4Quote" data-id="' + m.id + '" id="yMsgApprove">' + ic('check') + ACT.quote + '</button></div></div>';
       else if (m.kind === 'book' && m.booked) card = '<div class="card yin-a"><b class="yin-t">' + ic('circle-check') + 'Booked in as ' + h(m.job || '') + '</b><div class="field"><label for="yMsgDraft">Send this to ' + h(K.msgFirst(m)) + '</label><textarea id="yMsgDraft" rows="3">' + h(m.draft || '') + '</textarea></div><div class="yin-acts"><button class="btn pri lg" data-act="y4SendBk" data-id="' + m.id + '" id="yMsgSendBk">' + ic('send') + 'Send to ' + h(K.msgFirst(m)) + '</button></div></div>';
-      else if (m.kind === 'book') card = '<div class="card yin-a"><b class="yin-t">' + ic('sparkles') + 'Wants to book</b><dl class="kv"><dt>Job</dt><dd>' + h(mJob(m)) + '</dd><dt>Site</dt><dd>' + h(s.name + ', ' + s.pc) + '</dd><dt>When</dt><dd>' + h(mWhen(m, so)) + '</dd><dt>Price</dt><dd>' + money(YC.priceFor(Y(), { type: m.type || (m.svc === 'grab' || m.svc === 'muck' ? m.svc : 'deliver'), size: m.size, loads: m.loads })) + ' + VAT</dd></dl>' +
+      else if (m.kind === 'book' && m.items && m.items.length) card = '<div class="card yin-a"><b class="yin-t">' + ic('sparkles') + 'Close the site: ' + plural(m.items.length, 'collection') + '</b><dl class="kv"><dt>Collect</dt><dd>' + m.items.map(function (x) { return h((x.size >= 20 ? x.size + ' yard RoRo' : x.size + ' yard skip') + (x.job ? ' (' + x.job + ')' : '')); }).join('<br>') + '</dd><dt>Site</dt><dd>' + h(s.name + ', ' + s.pc) + '</dd><dt>When</dt><dd>' + h(mWhen(m, so)) + '</dd>' + (m.po ? '<dt>PO</dt><dd>' + h(m.po) + '</dd>' : '') + '</dl>' +
+        '<div class="yin-acts"><button class="btn pri lg" data-act="y4BookAll" data-id="' + m.id + '" id="yMsgBookAll">' + ic('calendar') + 'Book all ' + m.items.length + ' collections</button></div></div>';
+      else if (m.kind === 'book') card = '<div class="card yin-a"><b class="yin-t">' + ic('sparkles') + 'Wants to book</b><dl class="kv"><dt>Job</dt><dd>' + h(mJob(m)) + '</dd><dt>Site</dt><dd>' + h(s.name + ', ' + s.pc) + '</dd><dt>When</dt><dd>' + h(mWhen(m, so)) + '</dd>' + (m.po ? '<dt>PO</dt><dd>' + h(m.po) + '</dd>' : '') + '<dt>Price</dt><dd>' + money(YC.priceFor(Y(), { type: m.type || (m.svc === 'grab' || m.svc === 'muck' ? m.svc : 'deliver'), size: m.size, loads: m.loads })) + ' + VAT</dd></dl>' +
         '<div class="yin-acts"><button class="btn pri lg" data-act="yMsgBook" data-id="' + m.id + '" id="yMsgBook">' + ic('calendar') + ACT.book + '</button></div></div>';
       else if (m.kind === 'reply') card = '<div class="card yin-a"><b class="yin-t">' + ic('sparkles') + 'Reply drafted</b><div class="field"><label for="yMsgDraft">Your reply</label><textarea id="yMsgDraft" rows="4">' + h(m.draft || '') + '</textarea></div><div class="yin-acts"><button class="btn pri lg" data-act="y4Reply" data-id="' + m.id + '">' + ic('send') + ACT.reply + '</button></div></div>';
       else if (m.kind === 'call') card = '<div class="card yin-a"><b class="yin-t">' + ic('phone') + 'Missed call</b><p style="margin:0 0 10px">Ring ' + h(w.name) + ' back on ' + h(w.phone || '') + '.</p><div class="yin-acts"><a class="btn pri lg" href="tel:' + h(String(w.phone || '').replace(/\s/g, '')) + '" data-act="y4Call" data-id="' + m.id + '">' + ic('phone') + ACT.call + '</a></div></div>';
@@ -220,6 +222,21 @@
       doneMsg(m, text); toast('Sent to ' + h(mWho(m).name) + ' on ' + h((CH[m.ch] || CH.wa)[0].replace('Website enquiry', 'email')) + '. It stays here in the inbox. Demo, nothing is sent', 'send');
     };
     A.y4Reply = function (el) { var m = msgBy(el.dataset.id); if (!m || m.done) return; var ta = q('#yMsgDraft'); doneMsg(m, (ta && ta.value.trim()) || m.draft); toast('Reply sent to ' + h(mWho(m).name) + '. Demo, nothing is sent', 'send'); };
+    /* a customer closing a site from the portal: one message, every skip and RoRo on it collected on the same day */
+    A.y4BookAll = function (el) {
+      var m = msgBy(el.dataset.id); if (!m || m.done || m.booked || !m.items) return;
+      var y = Y(), c = CS.cust(m.cust), st = c && (c.sites[m.site || 0] || c.sites[0]); if (!st) return;
+      var site = { name: st.name, pc: st.pc }, p = YC.pos(site.pc), off = m.day != null && m.day > 0 ? m.day : YC.soonest(y, 1, true), win = m.time === 'pm' ? [720, 960] : [480, 720], ids = [];
+      m.items.forEach(function (x) {
+        var id = 'DSG-' + (y.counters.job++), J0 = { type: 'collect', size: x.size };
+        y.jobs.push({ id: id, day: off, lorry: null, win: win.slice(), type: 'collect', cust: m.cust, site: site, lat: p.lat, lng: p.lng, size: x.size, loads: null, price: YC.priceFor(y, J0), incl: YC.inclFor(y, J0), stream: 'mixed', place: 'drive', permit: null,
+          status: 'planned', at: {}, photos: [], sig: null, ticket: null, wtn: null, eta: null, notes: (m.po ? (/^po/i.test(m.po) ? m.po : 'PO ' + m.po) + '. ' : '') + 'Close the site' + (x.job ? ', their ' + x.job : ''), pay: 'invoice', log: [{ at: Date.now(), t: 'Booked from a customer portal request: close the site' }], isNew: true });
+        ids.push(id);
+      });
+      m.booked = true; m.job = ids.join(', ');
+      m.draft = 'Hi ' + K.msgFirst(m) + ', all ' + m.items.length + ' collections at ' + site.name.split(',')[0] + ' are booked for ' + K.dayName(off) + ', ' + (m.time === 'pm' ? '12 to 4' : '8 to 12') + '. Cheers, Dave';
+      y.v++; save(); UI.render(); toast('Booked ' + plural(ids.length, 'collection') + ' for ' + h(K.dayName(off)) + '. Give them a lorry on the day plan', 'calendar');
+    };
     A.y4Call = function (el) { var m = msgBy(el.dataset.id); if (!m || m.done) return; doneMsg(m, 'Rang back, spoke to ' + mWho(m).name.split(' ')[0] + '.'); toast('Calling ' + h(mWho(m).name) + '. Marked as called back', 'phone'); };
 
     /* ======================================================================
