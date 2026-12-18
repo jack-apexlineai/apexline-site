@@ -368,7 +368,6 @@
     var idx = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(function (i) { return i !== small && i < lines.length; });
     flag(small, 'Wrong size', 60, 'Charged as a 12 yard. You booked ' + (lines[small] ? lines[small].desc.toLowerCase().replace(/^(\d+)/, 'a $1').replace('a 8', 'an 8') : 'an 8 yard skip') + ', and the waste transfer note says the same.');
     flag(idx[1], 'Extra hire', 25, 'A week of extra hire charged. It was collected on day 12, inside ' + first(su.name) + '\'s ' + X2.weeks(su.hireDays || 14) + ' hire period.');
-    flag(idx[3], 'Overweight, no ticket', 45, 'Overweight charge with no weighbridge ticket sent. The waste transfer note on file is inside the weight limit.');
     if (lines[idx[5]]) flag(idx[5], 'Above the price sheet', 15, 'Charged ' + money(lines[idx[5]].booked + 15) + '. The price sheet you agreed with them says ' + money(lines[idx[5]].booked) + '.');
     var dup = lines.filter(function (l) { return !l.type && l.size === 8; })[0] || lines[idx[2]], di = lines.indexOf(dup); if (dup) lines.splice(di + 1, 0, { ref: dup.ref, off: dup.off, desc: dup.desc, size: dup.size, booked: 0, billed: dup.booked, type: 'Charged twice', why: 'This job is on the statement twice. It was one delivery.', over: dup.booked, st: 'open' });
     return { sup: sid, ref: 'ST-' + (4100 + X2.hash(sid) % 800), lines: lines, status: 'checked', at: Date.now() };
@@ -387,7 +386,7 @@
     var up = '<div class="card pad" id="billUp"><h2>' + ic('receipt') + 'Check a supplier statement or invoice</h2><p style="margin:8px 0 12px;font-size:13.5px;max-width:720px">Upload what the supplier sent. Every line is lined up against the order it belongs to: the size you booked, the price on their sheet, the hire period, the weight on the waste transfer note. Anything that does not match is flagged before you pay it.</p>' +
       (H.ui.billRead ? '<div class="note">' + ic('clock') + '<span>Reading the statement and lining up each job...</span></div>'
         : '<div class="row" style="flex-wrap:wrap;gap:10px"><label class="btn pri" for="billFile">' + ic('download') + 'Choose the statement</label><input type="file" id="billFile" class="vh" accept=".pdf,.csv,.xlsx,.xls,image/*"><button class="btn" data-act="billSample">' + ic('play') + 'Use a sample statement</button></div>') +
-      '<div class="catch"><span>' + ic('check') + 'Wrong size charged</span><span>' + ic('check') + 'Extra hire days</span><span>' + ic('check') + 'Overweight with no ticket</span><span>' + ic('check') + 'Job charged twice</span><span>' + ic('check') + 'Price above the agreed sheet</span></div></div>';
+      '<div class="catch"><span>' + ic('check') + 'Wrong size charged</span><span>' + ic('check') + 'Extra hire days</span><span>' + ic('check') + 'Job charged twice</span><span>' + ic('check') + 'Price above the agreed sheet</span></div></div>';
     var st = '';
     if (b) {
       var su = CS.sup(b.sup), x = X2.hb(su), tot = b.lines.reduce(function (a, l) { return a + l.billed; }, 0);

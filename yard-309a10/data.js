@@ -192,7 +192,7 @@
   ];
 
   var BILLS = [
-    { id: 'DL-88412', sup: 's7', job: 'DSG-1036', expected: 320, billed: 355, status: 'query', note: 'Overweight, 4.1 tonnes. Recharge Calder Fit-Out?' },
+    { id: 'DL-88412', sup: 's7', job: 'DSG-1036', expected: 320, billed: 320, status: 'matched', note: 'Matches the order.' },
     { id: 'SS-2291', sup: 's1', job: 'DSG-1041', expected: 205, billed: 205, status: 'matched' },
     { id: 'FR-1180', sup: 's2', job: 'DSG-1035', expected: 320, billed: 320, status: 'matched' },
     { id: 'BW-7734', sup: 's3', job: 'DSG-1031', expected: 210, billed: 210, status: 'matched' },
@@ -239,8 +239,8 @@
       msgs: [m('in', 'Hi Dave,\n\nThe client\'s QS wants every waste transfer note for Plot 4 for the last month before they sign off the valuation. Can you send them over today?\n\nCheers, Lee', 110)] },
     { id: 't9', party: { type: 'customer', id: 'c8' }, ch: 'wa', unread: false, scn: { kind: 'parse', owner: 'sam' },
       msgs: [m('in', 'how much for muck away GU22 8QN, 3 loads Monday', 150)] },
-    { id: 't10', party: { type: 'supplier', id: 's7' }, ch: 'email', unread: false, subject: 'Invoice DL-88412 for DSG-1036', scn: { kind: 'bill', bill: 'DL-88412' },
-      msgs: [m('in', 'Invoice attached for the E14 8 yard (your ref DSG-1036). Includes £35.00 overweight, came in at 4.1t.\n\nRay, Docklight Skips', 180, { att: [{ n: 'DL-88412.pdf', t: 'doc' }, { n: 'weighbridge-ticket.jpg', t: 'photo' }] })] },
+    { id: 't10', party: { type: 'supplier', id: 's7' }, ch: 'email', unread: false, subject: 'Invoice DL-88412 for DSG-1036',
+      msgs: [m('in', 'Invoice attached for the E14 8 yard (your ref DSG-1036).\n\nRay, Docklight Skips', 180, { att: [{ n: 'DL-88412.pdf', t: 'doc' }, { n: 'weighbridge-ticket.jpg', t: 'photo' }] })] },
     { id: 't11', party: { type: 'customer', id: 'c9' }, ch: 'wa', unread: false, scn: { kind: 'none', job: 'DSG-1044' },
       msgs: [m('out', 'Hi Tom, Moorvale are dropping your 8 yarder at Ottershaw this morning. Cheers, {BDE} (Kestrel Skips)', 300, { by: '{BDE}' }),
              m('in', 'cheers mate skips arrived', 220)] },
@@ -268,7 +268,6 @@
 
   /* Extras the suppliers billed, or that built up, and nobody has recharged yet. */
   var LEAKS = [
-    { id: 'L1', type: 'Overweight', job: 'DSG-1036', cost: 35, recharge: 45, bill: 'DL-88412', note: 'Came in at 4.1 tonnes. On Docklight\'s bill, not on the customer invoice.' },
     { id: 'L2', type: 'Permit', job: 'DSG-1036', cost: 62, recharge: 85, note: 'Council permit paid through Docklight. Not on the customer invoice.' },
     { id: 'L3', type: 'Waiting time', job: 'DSG-1032', cost: 30, recharge: 40, note: 'Grab kept waiting 35 minutes at Plot 4. First 15 are free.' },
     { id: 'L4', type: 'Wasted journey', job: 'DSG-1031', cost: 60, recharge: 75, note: 'Skip blocked in by a van, driver turned away.' },

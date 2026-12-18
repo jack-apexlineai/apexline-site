@@ -67,7 +67,7 @@
   YC.inclFor = function (Y, j) { var P = YC.prices(Y); return YC.isRoro(j) ? (P.roro[j.size >= 30 ? 40 : 20]).incl : null; };
   /* a RoRo ticket over its allowance: what is owed for the extra weight */
   YC.overCheck = function (Y, t, j) {
-    if (!t || !j || t.over || !(YC.isRoro(j) || j.incl != null)) return null;   /* RoRos, and any job booked with a weight allowance */
+    if (!t || !j || t.over || !YC.isRoro(j)) return null;   /* RoRos only: skips are all-in, the weight is in the price */
     var incl = j.incl != null ? j.incl : YC.inclFor(Y, j), rate = YC.prices(Y).overRate;
     if (!(t.net > incl)) return null;
     var over = Math.round((t.net - incl) * 100) / 100, amt = Math.round(over * rate * 100) / 100;
