@@ -225,8 +225,10 @@
     function normPc(pc) { pc = String(pc || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return pc.length > 4 ? pc.slice(0, -3) + ' ' + pc.slice(-3) : pc; }
     function knownSites(pc) {
       var k = normPc(pc).replace(/\s/g, ''), out = []; if (k.length < 5) return out;
-      S().customers.forEach(function (c) { c.sites.forEach(function (s, i) { if (String(s.pc).replace(/\s/g, '') === k) out.push({ key: c.id + ':' + i, cust: c.id, site: i, name: c.name, addr: s.name, pc: s.pc, stop: c.stop }); }); });
-      ['o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7', 'o8'].forEach(function (id) { var o = YC.oneoff(id); if (o && String(o.pc).replace(/\s/g, '') === k) out.push({ key: id, cust: id, oneoff: true, name: o.name, addr: o.site, pc: o.pc, phone: o.phone }); });
+      /* the postcode as it is shown on screen (a personal link can move the sample patch) matches as well as the stored one */
+      function same(x) { var B = window.DSGBRAND, r = String(x || '').replace(/\s/g, '').toUpperCase(); return r === k || !!(B && B.mapPc && String(B.mapPc(x)).replace(/\s/g, '').toUpperCase() === k); }
+      S().customers.forEach(function (c) { c.sites.forEach(function (s, i) { if (same(s.pc)) out.push({ key: c.id + ':' + i, cust: c.id, site: i, name: c.name, addr: s.name, pc: s.pc, stop: c.stop }); }); });
+      ['o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7', 'o8'].forEach(function (id) { var o = YC.oneoff(id); if (o && same(o.pc)) out.push({ key: id, cust: id, oneoff: true, name: o.name, addr: o.site, pc: o.pc, phone: o.phone }); });
       return out;
     }
     function owedFor(cust) {
@@ -294,7 +296,7 @@
           (b.pmode === 'custom' ? '<div class="yprice" style="margin-bottom:8px"><span>£</span><input id="y3PriceIn" data-y3t="price" inputmode="decimal" value="' + h(b.price != null ? b.price : stdPrice(b)) + '"><span class="muted">+ VAT</span></div>' : '') +
           '<label>Payment</label>' + chips('pay', b.pay, [['invoice', 'Invoice'], ['cash', 'Cash'], ['card', 'Card (now)']]) +
           '<small class="muted" id="y3Price">' + h(priceLine(b)) + '</small></div></div>';
-        o += '<details class="y3more"' + (b.more ? ' open' : '') + '><summary>Waste type and a note for the driver</summary><div class="field"><label for="y3Stream">Waste</label><select id="y3Stream" data-y3="stream">' + Object.keys(YC.STREAMS).map(function (k) { return '<option value="' + k + '"' + (k === b.stream ? ' selected' : '') + '>' + h(YC.STREAMS[k].n) + '</option>'; }).join('') + '</select></div><div class="field"><label for="y3Notes">Note for the driver</label><input id="y3Notes" data-y3t="notes" value="' + h(b.notes) + '" placeholder="Gate code, where to put it, no access before 9"></div></details>';
+        o += '<details class="y3more"' + (b.more ? ' open' : '') + '><summary>Waste type, PO number and a note for the driver</summary><div class="field"><label for="y3Stream">Waste</label><select id="y3Stream" data-y3="stream">' + Object.keys(YC.STREAMS).map(function (k) { return '<option value="' + k + '"' + (k === b.stream ? ' selected' : '') + '>' + h(YC.STREAMS[k].n) + '</option>'; }).join('') + '</select></div><div class="field"><label for="y3Po">PO number (optional)</label><input id="y3Po" data-y3t="po" value="' + h(b.po || '') + '" placeholder="Their order number" autocomplete="off"></div><div class="field"><label for="y3Notes">Note for the driver</label><input id="y3Notes" data-y3t="notes" value="' + h(b.notes) + '" placeholder="Gate code, where to put it, no access before 9"></div></details>';
       }
       var ow = (b.type === 'exchange' || b.type === 'collect') && siteObj(b) && !b.owAck ? owedFor(b.pick === 'new' ? b.cust : b.cust || b.oneoff) : null;
       if (ow) o += '<div class="y3pop" role="alertdialog" aria-label="Cash owed"><div class="y3pop-c">' + ic('alert') + '<b>' + money(ow.amt, ow.amt % 1 !== 0) + ' cash owed from the last job</b><p>Collect before or on this job. ' + h(ow.L.map(function (x) { return (x.job ? x.job.id : x.ref) + ', ' + x.what + ': ' + (x.cash.why || ''); }).join('; ')) + '</p><div class="y3pop-b"><button type="button" class="btn pri" data-act="y3Owed" data-v="add">Add it to this job</button><button type="button" class="btn" data-act="y3Owed" data-v="skip">Book without it</button></div></div></div>';
@@ -371,13 +373,13 @@
       var cid = c ? c.id : b.oneoff || 'new:' + id, cn = c || b.oneoff ? null : String(b.nname).trim();
       var j = { id: id, day: off, lorry: null, win: win, type: J0.type, cust: cid, cname: cn, site: site, lat: p.lat, lng: p.lng, size: J0.size, loads: J0.loads,
         price: price(b), priceMode: b.pmode, incl: YC.inclFor(y, J0), stream: b.stream, place: perm || (b.place === 'road' && J0.type === 'deliver') ? 'road' : 'drive',
-        permit: perm ? YC.permitFor(site.pc, id, off, off + 14) : null, status: 'planned', at: {}, photos: [], sig: null, ticket: null, wtn: null, eta: null, notes: b.notes || '', pay: b.pay === 'cash' ? 'cash' : b.pay === 'card' ? 'card' : 'invoice',
+        permit: perm ? YC.permitFor(site.pc, id, off, off + 14) : null, status: 'planned', at: {}, photos: [], sig: null, ticket: null, wtn: null, eta: null, notes: b.notes || '', po: String(b.po || '').trim() || null, pay: b.pay === 'cash' ? 'cash' : b.pay === 'card' ? 'card' : 'invoice',
         log: [{ at: Date.now(), t: 'Booked by ' + K.uName(K.meU()).split(' ')[0] + (b.pay === 'cash' ? ', cash on the day' : b.pay === 'card' ? ', paid by card when booked' : '') + (b.pmode === 'custom' ? ', custom price' : '') }], isNew: true, bookedIn: Math.round((Date.now() - b.t0) / 1000) };
       if (j.type === 'wait') { j.wait = waitOf(b); j.log.push({ at: Date.now(), t: 'Wait and load: ' + YC.waitLine(j, y) }); }
       if (ow && b.owAck === 'add') { j.owed = ow.amt; j.notes = ('Collect ' + money(ow.amt, ow.amt % 1 !== 0) + ' cash owed from the last job. ' + j.notes).trim(); j.log.push({ at: Date.now(), t: 'Driver told to collect ' + money(ow.amt) + ' cash owed from the last job' }); }
       if (c && b.pick === 'new' && !c.sites.some(function (s) { return s.pc === site.pc && s.name === site.name; })) c.sites.push({ name: site.name, pc: site.pc });
       y.jobs.push(j);
-      var stN = null; if ((j.type === 'deliver' || j.type === 'exchange') && j.size) { stN = YC.stockNote(y, j.size, h, site.name); if (j.type === 'deliver') { var stk = YC.stock(y)[j.size]; if (stk && stk.yard > 0) stk.yard--; } }
+      var stN = null; if ((j.type === 'deliver' || j.type === 'exchange') && j.size) { if (j.type === 'deliver') { var stk = YC.stock(y)[j.size]; if (stk && stk.yard > 0) stk.yard--; } stN = YC.stockNote(y, j.size, h, site.name); }
       if (perm) { y.permits = y.permits || []; y.permits.unshift({ id: 'PM-' + (600 + y.permits.length), job: id, cust: j.cust, addr: site.name, pc: site.pc, council: YC.councilFor(site.pc), status: 'apply', paidBy: null, price: YC.prices(y).permit, ref: j.permit.ref, from: off, to: off + 14, createdAt: Date.now(), log: [] }); }
       if (b.fromMsg) { var m = (y.inbox || []).filter(function (x) { return x.id === b.fromMsg; })[0]; if (m) { m.booked = true; m.job = id; m.draft = 'Hi ' + K.msgFirst(m) + ', booked in for ' + K.dayName(off) + ', ' + bwinLbl(b.time) + ', ' + YC.whatShort(j) + (j.type === 'wait' ? ' (' + YC.waitLine(j, y) + ')' : '') + ' at ' + site.name.split(',')[0] + '. Cheers, Dave'; } }
       y.v++; K.save();
@@ -400,7 +402,14 @@
       if (c) { var s = c.sites[m.site || 0] || c.sites[0]; b.pc = s.pc; b.looked = true; pickKey(b, c.id + ':' + c.sites.indexOf(s)); }
       else { var full = /^[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}$/i.test(String(m.pc || '').trim()); b.pc = m.pc || ''; b.looked = full; b.pick = full ? 'new' : null; b.cust = full ? 'new' : ''; b.who = full ? 'new' : '';   /* a message from someone new is a new customer */ b.npc = normPc(m.pc); b.nname = m.test ? '' : m.who || ''; b.nphone = m.test ? '' : m.phone || ''; }
       b.svc = m.svc || (m.size >= 20 ? 'roro' : 'skip'); b.type = m.type || (b.svc === 'grab' || b.svc === 'muck' ? b.svc : 'deliver'); if (m.size) { if (m.size >= 20) b.rsize = m.size >= 30 ? 40 : 20; else b.size = m.size; } if (m.loads) b.loads = m.loads; if (b.svc === 'grab' || b.svc === 'muck') b.stream = 'soil';
-      if (m.day != null && m.day > 0) b.day = m.day; if (m.time) b.time = m.time; b.place = 'site'; b.fromMsg = m.id; b.notes = m.note || ''; draw3();
+      if (m.day != null && m.day > 0) b.day = m.day; if (m.time) b.time = m.time; b.place = 'site'; b.fromMsg = m.id; b.notes = m.note || ''; b.po = m.po || ''; if (m.po || m.note) b.more = true; draw3();
+    };
+    /* book from a customer's own page: their site picked, and the job type and size filled in when it is for a skip already there */
+    A.yBookFor = function (el) {
+      var d = el.dataset, c = CS.cust(d.c); if (!c) return; var si = Math.max(0, Math.min(c.sites.length - 1, +d.site || 0)), s = c.sites[si];
+      A.yBook(); var b = st3(); b.pc = s.pc; b.looked = true; pickKey(b, c.id + ':' + si);
+      if (d.type) { var z = +d.size || 8; b.svc = z >= 20 ? 'roro' : 'skip'; b.type = d.type; if (z >= 20) b.rsize = z >= 30 ? 40 : 20; else b.size = z; }
+      draw3();
     };
     window.DSGY3 = { addrs: addrs, suggest: suggest, col: col, street: street, owedFor: owedFor, knownSites: knownSites };
     if (ui.view === 'tracking' || ui.view === 'plan') UI.render();

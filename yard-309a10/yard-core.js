@@ -279,7 +279,14 @@
   YC.isSat = function (off) { return YC.dayDate(off).getDay() === 6; };
   YC.isSun = function (off) { return YC.dayDate(off).getDay() === 0; };
   /* count working days from tomorrow: Saturdays count only if the yard works them */
-  YC.workDays = function (from, n, sat) { var o = [], d = from; while (o.length < n && d < from + 60) { var w = YC.dayDate(d).getDay(); if (w !== 0 && (sat || w !== 6)) o.push(d); d++; } return o; };
+  /* bank holidays the yard is shut: New Year's Day, Christmas Day and Boxing Day, moved to the next weekday when they fall at a weekend */
+  YC.isHol = function (off) {
+    var d = YC.dayDate(off), y = d.getFullYear(), out = [];
+    [new Date(y, 0, 1), new Date(y, 11, 25), new Date(y, 11, 26)].forEach(function (x) { x = new Date(x); while (x.getDay() === 0 || x.getDay() === 6 || out.indexOf(x.toDateString()) >= 0) x.setDate(x.getDate() + 1); out.push(x.toDateString()); });
+    var dec = [new Date(y, 11, 25).toDateString(), new Date(y, 11, 26).toDateString()];
+    return out.indexOf(d.toDateString()) >= 0 || dec.indexOf(d.toDateString()) >= 0;
+  };
+  YC.workDays = function (from, n, sat) { var o = [], d = from; while (o.length < n && d < from + 60) { var w = YC.dayDate(d).getDay(); if (w !== 0 && (sat || w !== 6) && !YC.isHol(d)) o.push(d); d++; } return o; };
   YC.nthWorkDay = function (n) { return YC.workDays(1, n, false)[n - 1]; };   /* Monday to Friday, for council permits */
   YC.cap = function (off) { return YC.isSat(off) ? YC.CAP.sat : YC.CAP.day; };
   YC.booked = function (Y, off) { return Y.jobs.filter(function (j) { return j.day === off; }).length; };
@@ -463,6 +470,8 @@
   YC.complete = function (S, Y, j, data, when) {
     data = data || {}; when = when || Date.now();
     if (YC.cashState(j) === 'due') YC.cashSet(Y, j, data.cash ? !!data.cash.ok : true, data.cash && data.cash.why, when);
+    /* a collection booked in the office brings its skip back: one more empty in the yard once it is tipped (deliveries take one out when booked) */
+    if (j.isNew && j.type === 'collect' && j.size && j.status !== 'done' && !j.stockBack) { var sk = YC.stock(Y)[j.size]; if (sk && sk.yard < sk.tot) sk.yard++; j.stockBack = true; }
     j.status = 'done'; j.at.done = when; if (!j.at.arrived) j.at.arrived = when - 600000; if (!j.at.onway) j.at.onway = j.at.arrived - 1500000;
     if (!j.photos.length) j.photos.push({ k: j.type === 'deliver' ? 'drop' : 'collect', sample: true, at: when });
     if (!j.sig) j.sig = { name: YC.custFirst(S, j.cust) + (YC.oneoff(j.cust) ? '' : ' (site)'), sample: true, at: when };

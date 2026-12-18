@@ -477,22 +477,81 @@
     function jobById(id) { return Y().jobs.filter(function (j) { return j.id === id; })[0]; }
     A.yJob = function (el) {
       var j = jobById(el.dataset.id); if (!j) return; var s = S(), lo = YC.lorry(j.lorry), st = YC.STREAMS[j.stream], t = j.ticket ? Y().tickets.filter(function (x) { return x.id === j.ticket; })[0] : null;
-      var steps = [['Booked', true, j.log[0] && j.log[0].at], ['On the way', !!j.at.onway, j.at.onway], ['On site', !!j.at.arrived, j.at.arrived], ['Done', j.status === 'done', j.at.done]];
+      var bk = j.log[0] && j.log[0].at; if (bk && j.at.onway && bk > j.at.onway) bk = null;   /* no booked time that comes after the lorry set off */
+      var steps = [['Booked', true, bk], ['On the way', !!j.at.onway, j.at.onway], ['On site', !!j.at.arrived, j.at.arrived], ['Done', j.status === 'done', j.at.done]];
       var body = '<div class="ytl">' + steps.map(function (x) { return '<div class="' + (x[1] ? 'on' : '') + '"><i></i><b>' + x[0] + '</b><small>' + (x[1] && x[2] ? CS.clock(x[2]) : '') + '</small></div>'; }).join('') + '</div>' +
-        '<dl class="kv"><dt>Customer</dt><dd>' + h(YC.custName(s, j.cust)) + '</dd><dt>Site</dt><dd>' + h(j.site.name + ', ' + j.site.pc) + '</dd><dt>When</dt><dd>' + h(dayName(j.day)) + ', ' + h(YC.winBand(j)) + '</dd>' +
+        '<dl class="kv"><dt>Customer</dt><dd>' + h(YC.custName(s, j.cust)) + '</dd><dt>Site</dt><dd>' + h(j.site.name + ', ' + j.site.pc) + '</dd><dt>When</dt><dd>' + h(dLbl(j.day)) + ', ' + h(YC.winBand(j)) + '</dd>' +
         '<dt>Lorry</dt><dd>' + (lo ? h(lo.reg + ', ' + lo.driver) : 'Not given a lorry yet') + '</dd><dt>Waste</dt><dd>' + h(st.n) + '</dd><dt>EWC code</dt><dd>' + st.ewc + '</dd>' +
         (j.permit ? '<dt>Road permit</dt><dd>' + h(j.permit.council) + ', ref ' + h(j.permit.ref) + ', until ' + h(dayName(j.permit.to)) + '</dd>' : '') +
         (t ? '<dt>Tip ticket</dt><dd>' + h(t.id) + ', ' + t.net.toFixed(2) + ' t net at ' + h(YC.TIPS[t.site].n) + '</dd>' : '') +
         (j.price ? '<dt>Price</dt><dd>' + money(j.price) + ' + VAT</dd>' : '') + (j.incl != null && YC.isRoro(j) ? '<dt>Tonnage included</dt><dd>' + j.incl + ' t, then ' + money(YC.prices(Y()).overRate) + ' a tonne</dd>' : '') +
         (t && t.over ? '<dt>Extra weight</dt><dd>' + t.over.over.toFixed(2) + ' t over, ' + money(t.over.amount, true) + ' + VAT, ' + (t.over.status === 'sent' ? 'invoiced on ' + h(t.over.inv) : 'waiting on the weighbridge screen') + '</dd>' : '') +
-        (j.notes ? '<dt>Driver note</dt><dd>' + h(j.notes) + '</dd>' : '') + cashRows(j) + '</dl>' +
+        (j.po ? '<dt>PO number</dt><dd>' + h(j.po) + '</dd>' : '') + (j.notes ? '<dt>Driver note</dt><dd>' + h(j.notes) + '</dd>' : '') + cashRows(j) + '</dl>' +
         (j.eta && j.eta.text ? '<div class="ytext">' + ic('message') + '<span><b>Text to the customer, ' + CS.clock(j.eta.at) + '</b>' + h(j.eta.text) + '</span></div>' : '') +
         (j.photos.length || j.sig ? '<div class="yproof">' + j.photos.map(function (p) { return '<figure><img src="' + h(p.src || YC.samplePhoto(p.k, j.size)) + '" alt="Photo on ' + (p.k === 'drop' ? 'drop' : 'collection') + '"><figcaption>' + (p.k === 'drop' ? 'On drop' : 'On collection') + ', ' + CS.clock(p.at) + '</figcaption></figure>'; }).join('') +
           (j.sig ? '<figure class="sig"><img src="' + h(j.sig.src || YC.sampleSig()) + '" alt="Customer signature"><figcaption>' + (j.sig.none ? 'Customer not there, photo taken' : 'Signed by ' + h(j.sig.name || 'the customer')) + '</figcaption></figure>' : '') + '</div>' : '');
       var foot = '<button class="btn" data-act="close">Close</button><span class="sp"></span>' + (j.wtn ? '<button class="btn" data-act="yWtn" data-id="' + j.id + '">' + ic('certificate') + 'Waste transfer note</button>' : '') +
         (j.status !== 'done' && j.day === 0 && j.lorry ? '<button class="btn pri" data-act="yTrackJob" data-id="' + j.id + '">' + ic('map-pin') + 'See it on the map</button>' : '') +
+        (function () {   /* a skip that is out on site: book its exchange or collection from the job itself */
+          var c = CS.cust(j.cust), si = c ? c.sites.map(function (x) { return x.pc + '|' + x.name; }).indexOf(j.site.pc + '|' + j.site.name) : -1;
+          if (j.status !== 'done' || (j.type !== 'deliver' && j.type !== 'exchange') || !j.size || si < 0) return '';
+          return '<button class="btn" data-act="yBookFor" data-c="' + c.id + '" data-site="' + si + '" data-type="exchange" data-size="' + j.size + '">' + ic('exchange') + 'Exchange</button><button class="btn" data-act="yBookFor" data-c="' + c.id + '" data-site="' + si + '" data-type="collect" data-size="' + j.size + '">' + ic('truck') + 'Collection</button>';
+        })() +
+        (j.status === 'planned' ? '<button class="btn" data-act="yJobCancel" data-id="' + j.id + '">' + ic('x') + 'Cancel booking</button><button class="btn" data-act="yJobEdit" data-id="' + j.id + '">' + ic('pencil') + 'Change day or lorry</button>' : '') +
         (!j.lorry ? '<button class="btn pri" data-act="yToPlan" data-id="' + j.id + '">' + ic('route') + 'Give it a lorry</button>' : '');
       drawer(h(j.id) + ' · ' + h(YC.what(j)), stTag(j) + ' ' + (j.permit ? '<span class="tag amber">Road permit</span>' : '') + (YC.isCash(j) ? ' ' + YC.cashTag(j) : ''), body, foot);
+    };
+    function dLbl(off) { if (off === 0) return 'Today'; if (off === 1) return 'Tomorrow'; return YC.dayDate(off).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); }
+    /* change a booking that has not started: the day, the time window and the lorry. Cancel it, with Undo. */
+    var WINS = [['early', '7 to 9', [420, 540]], ['am', '8 to 12', [480, 720]], ['pm', '12 to 4', [720, 960]]];
+    function fits(l, j) { if (j.type === 'grab' || j.type === 'muck') return l.kind === 'grab'; return l.kind === (YC.isRoro(j) ? 'roro' : 'skip'); }
+    function editHTML(j, e) {
+      var y = Y(), first = j.permit && j.type === 'deliver' ? YC.nthWorkDay(5) : 1, days = YC.workDays(first, 6, y.sat !== false); if (days.indexOf(j.day) < 0 && j.day > 0) days.unshift(j.day);   /* a road delivery waits for its permit */
+      return '<div class="field"><label>Day</label><div class="ydays">' + days.map(function (o) { var n = YC.booked(y, o), cap = YC.cap(o), full = n >= cap && o !== j.day;
+        return '<button type="button" data-act="yJE" data-k="day" data-v="' + o + '" class="' + (o === e.day ? 'on' : '') + (full ? ' full' : '') + '"' + (full ? ' disabled' : '') + '><b>' + h(dLbl(o)) + '</b><small>' + (full ? 'Full' : n + ' of ' + cap + ' booked') + '</small></button>'; }).join('') + '</div></div>' +
+        '<div class="field"><label>Time window</label><div class="seg yseg" role="group">' + WINS.map(function (w) { return '<button type="button" data-act="yJE" data-k="win" data-v="' + w[0] + '" class="' + (e.win === w[0] ? 'on' : '') + '">' + w[1] + '</button>'; }).join('') + '</div></div>' +
+        '<div class="field"><label for="yJELorry">Lorry</label><select id="yJELorry"><option value="">Not given a lorry yet</option>' + YC.LORRIES.filter(function (l) { return fits(l, j); }).map(function (l) { return '<option value="' + l.id + '"' + (l.id === e.lorry ? ' selected' : '') + '>' + h(l.reg + ', ' + l.driver) + '</option>'; }).join('') + '</select></div>';
+    }
+    function winKey(j) { var a = j.win && j.win[0]; return a < 480 ? 'early' : a < 720 ? 'am' : 'pm'; }
+    A.yJobEdit = function (el) {
+      var j = jobById(el.dataset.id); if (!j || j.status !== 'planned') return;
+      ui.yJE = { id: j.id, day: j.day, win: winKey(j), lorry: j.lorry || '' };
+      modal(ic('pencil') + ' Change ' + h(j.id), editHTML(j, ui.yJE), '<button class="btn" data-act="close">Cancel</button><span class="sp"></span><button class="btn pri lg" data-act="yJESave">' + ic('check') + 'Save changes</button>', 'yjem');
+    };
+    A.yJE = function (el) { var e = ui.yJE, j = e && jobById(e.id); if (!j) return; var sel = q('#yJELorry'); if (sel) e.lorry = sel.value; e[el.dataset.k] = el.dataset.k === 'day' ? +el.dataset.v : el.dataset.v; q('#layer .modal .mbd').innerHTML = editHTML(j, e); };
+    A.yJESave = function () {
+      var e = ui.yJE, j = e && jobById(e.id); if (!j) return; var sel = q('#yJELorry'); if (sel) e.lorry = sel.value;
+      var was = dLbl(j.day) + ' ' + (WINS.filter(function (w) { return w[0] === winKey(j); })[0] || WINS[1])[1] + (j.lorry ? ', ' + YC.lorry(j.lorry).reg : '');
+      var w = (WINS.filter(function (x) { return x[0] === e.win; })[0] || WINS[1])[2];
+      if (e.day !== j.day || e.win !== winKey(j)) { j.day = e.day; j.win = w.slice(); j.seq = null; if (j.permit && j.type === 'deliver') { j.permit.from = j.day; j.permit.to = j.day + 14; } }
+      if ((e.lorry || null) !== (j.lorry || null)) { j.lorry = e.lorry || null; j.seq = null; }
+      j.log.push({ at: Date.now(), t: 'Changed from ' + was + ' to ' + dLbl(j.day) + ' ' + (WINS.filter(function (x) { return x[0] === e.win; })[0] || WINS[1])[1] + (j.lorry ? ', ' + YC.lorry(j.lorry).reg : ', no lorry yet') });
+      (Y().onsite || []).forEach(function (o) { if (o.bookedJob === j.id) o.booked = (j.type === 'exchange' ? 'Exchange ' : 'Collection ') + (j.day === 1 ? 'tomorrow' : dLbl(j.day)); });
+      ui.yJE = null; Y().v++; save(); A.close(); UI.render();
+      toast(h(j.id) + ' moved to ' + h(dLbl(j.day)) + ', ' + h((WINS.filter(function (x) { return x[0] === e.win; })[0] || WINS[1])[1]) + (j.lorry ? ' on ' + h(YC.lorry(j.lorry).first) + '\'s lorry' : ''), 'calendar');
+    };
+    A.yJobCancel = function (el) {
+      var j = jobById(el.dataset.id); if (!j || j.status !== 'planned') return;
+      modal(ic('x') + ' Cancel ' + h(j.id) + '?', '<p style="margin:0 0 6px"><b>' + h(YC.what(j)) + '</b> for ' + h(YC.custName(S(), j.cust)) + ', ' + h(dLbl(j.day)) + '.</p><p class="muted" style="margin:0">It comes off the day plan and the driver\'s list. You can undo it straight after.</p>',
+        '<button class="btn" data-act="close">Keep it</button><span class="sp"></span><button class="btn bad lg" data-act="yJobCancelGo" data-id="' + j.id + '">' + ic('x') + 'Yes, cancel it</button>', 'yjem');
+    };
+    A.yJobCancelGo = function (el) {
+      var y = Y(), i = y.jobs.map(function (x) { return x.id; }).indexOf(el.dataset.id); if (i < 0) return; var j = y.jobs[i];
+      var undo = { job: j, i: i, stock: false, permits: (y.permits || []).filter(function (p) { return p.job === j.id; }), onsite: (y.onsite || []).filter(function (o) { return o.bookedJob === j.id; }).map(function (o) { return [o, o.booked]; }) };
+      y.jobs.splice(i, 1);
+      if (j.isNew && j.type === 'deliver' && j.size) { var sk = YC.stock(y)[j.size]; if (sk && sk.yard < sk.tot) { sk.yard++; undo.stock = true; } }
+      y.permits = (y.permits || []).filter(function (p) { return p.job !== j.id; });
+      undo.onsite.forEach(function (x) { x[0].booked = null; x[0].bookedJob = null; });
+      ui.yUndo = undo; y.v++; save(); A.close(); UI.render();
+      var box = q('#toasts'); if (box) { var t = document.createElement('div'); t.className = 'toast'; t.innerHTML = ic('x') + '<span>' + h(j.id) + ' cancelled.</span><button class="btn sm" data-act="yUndoCancel">Undo</button>'; box.appendChild(t); setTimeout(function () { t.style.transition = 'opacity .4s'; t.style.opacity = '0'; setTimeout(function () { t.remove(); }, 400); }, 8000); }
+    };
+    A.yUndoCancel = function (el) {
+      var u = ui.yUndo, y = Y(); if (!u) return; ui.yUndo = null;
+      if (!y.jobs.some(function (x) { return x.id === u.job.id; })) y.jobs.splice(Math.min(u.i, y.jobs.length), 0, u.job);
+      if (u.stock) { var sk = YC.stock(y)[u.job.size]; if (sk && sk.yard > 0) sk.yard--; }
+      y.permits = (y.permits || []).concat(u.permits);
+      u.onsite.forEach(function (x) { x[0].booked = x[1]; x[0].bookedJob = u.job.id; });
+      y.v++; save(); UI.render(); var tt = el && el.closest && el.closest('.toast'); if (tt) tt.remove(); toast(h(u.job.id) + ' is back on', 'check');
     };
     function cashRows(j) {
       if (!YC.isCash(j)) return '<dt>Payment</dt><dd>Invoice</dd>';
@@ -584,18 +643,19 @@
           return '<div class="ysk' + (od ? ' od' : '') + (o.booked ? ' bk' : '') + '"><span class="ysk-n"><b>' + h(o.id) + '</b><small>' + o.size + (o.size >= 20 ? ' yd RoRo' : ' yard') + '</small></span>' +
             '<span class="ysk-m"><b>' + h(YC.custName(s, o.cust)) + '</b><small>' + h(o.site.name + ', ' + o.site.pc) + '</small></span>' +
             '<span class="ysk-h"><span class="yh-bar"><i style="width:' + pct + '%"></i></span><small>' + (od ? '<b class="bad">' + (days - o.hire) + ' day' + (days - o.hire === 1 ? '' : 's') + ' over</b> · ' : due ? '<b class="amber">Due back today</b> · ' : '') + days + ' of ' + o.hire + ' days</small>' + (o.permit ? '<small>' + ic('certificate') + 'Permit until ' + h(dayName(o.permit.to)) + '</small>' : '') + '</span>' +
-            '<span class="ysk-a">' + (o.booked ? '<span class="tag ok">' + ic('check') + h(o.booked) + '</span>' : '<button class="btn sm" data-act="ySkip" data-k="exchange" data-id="' + o.id + '">' + ic('exchange') + 'Exchange</button><button class="btn sm" data-act="ySkip" data-k="collect" data-id="' + o.id + '">' + ic('truck') + 'Collection</button>') + '</span></div>';
+            '<span class="ysk-a">' + (o.booked ? (o.bookedJob ? '<button class="tag ok" data-act="yJob" data-id="' + h(o.bookedJob) + '" title="Open the booking">' + ic('check') + h(o.booked) + '</button>' : '<span class="tag ok">' + ic('check') + h(o.booked) + '</span>') : '<button class="btn sm" data-act="ySkip" data-k="exchange" data-id="' + o.id + '">' + ic('exchange') + 'Exchange</button><button class="btn sm" data-act="ySkip" data-k="collect" data-id="' + o.id + '">' + ic('truck') + 'Collection</button>') + '</span></div>';
         }).join('') + '</div><p class="muted yfoot">Hire runs from the day it was dropped. Anything past its hire period shows in red here and on Home, so the extra hire is charged or the skip comes back.</p>';
     };
     A.ySkF = function (el) { ui.ySkF = el.dataset.v; UI.render(); };
     A.ySkip = function (el) {
       var y = Y(), o = y.onsite.filter(function (x) { return x.id === el.dataset.id; })[0]; if (!o || o.booked) return;
-      var k = el.dataset.k, day = CS.wd(1), J0 = { type: k, size: o.size }, lo = suggest(J0, day), last = YC.forLorry(y, lo.id, day).pop(), w0 = last ? Math.min(960, last.win[1]) : 450;
+      var k = el.dataset.k, day = YC.soonest(y, 1, y.sat !== false), J0 = { type: k, size: o.size }, lo = suggest(J0, day), last = YC.forLorry(y, lo.id, day).pop(), w0 = last ? Math.min(960, last.win[1]) : 450;
       var id = 'DSG-' + (y.counters.job++), j = { id: id, day: day, lorry: lo.id, win: [w0, w0 + 60], type: k, cust: o.cust, site: o.site, lat: o.lat, lng: o.lng, size: o.size, loads: null, price: YC.priceFor(y, { type: k, size: o.size }), incl: YC.inclFor(y, { type: k, size: o.size }), stream: o.stream, place: o.place, permit: o.permit || null, status: 'planned', at: {}, photos: [], sig: null, ticket: null, wtn: null, eta: null, notes: 'Skip ' + o.id, log: [{ at: Date.now(), t: (k === 'exchange' ? 'Exchange' : 'Collection') + ' booked from skips on site' }], isNew: true };
-      y.jobs.push(j); o.booked = (k === 'exchange' ? 'Exchange ' : 'Collection ') + dayName(day).toLowerCase(); y.v++;
-      y.texts.unshift({ at: Date.now(), job: id, to: YC.custName(S(), o.cust), text: 'Your ' + o.size + ' yard skip is booked for ' + (k === 'exchange' ? 'an exchange' : 'collection') + ' ' + dayName(day).toLowerCase() + ', ' + YC.hhmm(j.win[0]) + ' to ' + YC.hhmm(j.win[1]) + '.' });
+      var dl = day === 1 ? 'tomorrow' : dLbl(day);   /* tomorrow, or Mon 21 Dec */
+      y.jobs.push(j); o.booked = (k === 'exchange' ? 'Exchange ' : 'Collection ') + dl; o.bookedJob = id; y.v++;
+      y.texts.unshift({ at: Date.now(), job: id, to: YC.custName(S(), o.cust), text: 'Your ' + o.size + ' yard skip is booked for ' + (k === 'exchange' ? 'an exchange' : 'collection') + ' ' + (day === 1 ? 'tomorrow' : 'on ' + dLbl(day)) + ', ' + YC.hhmm(j.win[0]) + ' to ' + YC.hhmm(j.win[1]) + '.' });
       save(); UI.render();
-      toast((k === 'exchange' ? 'Exchange' : 'Collection') + ' booked for ' + h(dayName(day).toLowerCase()) + ' on ' + h(lo.first) + '\'s lorry. Customer texted', k === 'exchange' ? 'exchange' : 'truck');
+      toast((k === 'exchange' ? 'Exchange' : 'Collection') + ' booked for ' + h(dl) + ' on ' + h(lo.first) + '\'s lorry. Tap it to change the day. Customer texted', k === 'exchange' ? 'exchange' : 'truck');
     };
 
     /* ======================================================================
@@ -1324,7 +1384,7 @@
             '<b class="yjc-w">' + h(YC.custName(S(), o.cust)) + '</b><small>' + h(o.site.name + ', ' + o.site.pc) + '</small><span class="yh-bar"><i style="width:' + pct + '%"></i></span><small>' + days + ' of ' + o.hire + ' days' + (o.permit ? ' · permit until ' + h(dayLabel(o.permit.to)) : '') + '</small>' +
             (o.mail ? '<small class="ysc-mail">' + ic('mail') + h(mailWhen(o)) + '</small>' : '') +
             (k === 'over' && (o.chased || o.rental) ? '<small class="ysc-mail">' + (o.chased ? ic('message') + 'Chased ' + plural(o.chased, 'time') + (o.rental ? ' · ' : '') : '') + (o.rental ? ic('pound') + 'Rental on, ' + money(o.rental.rate) + ' a week from ' + h(o.rental.from) : '') + '</small>' : '') +
-            '<span class="ysk-a">' + (o.booked ? '<span class="tag ok">' + ic('check') + h(o.booked) + '</span>' : '<button class="btn sm" data-act="ySkip" data-k="exchange" data-id="' + o.id + '">' + ic('exchange') + 'Exchange</button><button class="btn sm" data-act="ySkip" data-k="collect" data-id="' + o.id + '">' + ic('truck') + 'Collection</button>' +
+            '<span class="ysk-a">' + (o.booked ? (o.bookedJob ? '<button class="tag ok" data-act="yJob" data-id="' + h(o.bookedJob) + '" title="Open the booking">' + ic('check') + h(o.booked) + '</button>' : '<span class="tag ok">' + ic('check') + h(o.booked) + '</span>') : '<button class="btn sm" data-act="ySkip" data-k="exchange" data-id="' + o.id + '">' + ic('exchange') + 'Exchange</button><button class="btn sm" data-act="ySkip" data-k="collect" data-id="' + o.id + '">' + ic('truck') + 'Collection</button>' +
               (k === 'over' ? '<button class="btn sm" data-act="ykChase" data-id="' + o.id + '">' + ic('message') + 'Chase</button>' + (o.rental ? '' : '<button class="btn sm pri" data-act="ykRent" data-id="' + o.id + '">' + ic('pound') + 'Start charging rental</button>') : '')) + '</span></div>';
         }).join('') + '</div>';
       }
