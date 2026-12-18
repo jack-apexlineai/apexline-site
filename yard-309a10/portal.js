@@ -238,7 +238,7 @@
     var pts = ms.filter(function (o) { return o.p != null; }); if (!pts.length) return '<div class="cp-none">No loads in this period.</div>';
     var lo = Math.max(0, Math.min(80, Math.floor((Math.min.apply(null, pts.map(function (o) { return o.p; })) - 4) / 10) * 10)), W = 600, H = 190, n = ms.length;
     function X(i) { return n === 1 ? W / 2 : 24 + i * (W - 48) / (n - 1); }
-    function Yp(p) { return 14 + (100 - p) / (100 - lo) * (H - 34); }
+    function Yp(p) { return 26 + (100 - p) / (100 - lo) * (H - 46); }
     var path = [], dots = '';
     ms.forEach(function (o, i) { if (o.p == null) return; path.push((path.length ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Yp(o.p).toFixed(1)); dots += '<g data-act="drill" data-k="m" data-v="' + o.key + '" class="pt"><circle cx="' + X(i).toFixed(1) + '" cy="' + Yp(o.p).toFixed(1) + '" r="13" fill="transparent"/><circle cx="' + X(i).toFixed(1) + '" cy="' + Yp(o.p).toFixed(1) + '" r="5"/><text x="' + X(i).toFixed(1) + '" y="' + (Yp(o.p) - 11).toFixed(1) + '" text-anchor="middle">' + o.p + '%</text></g>'; });
     var grid = [lo, Math.round((lo + 100) / 2), 100].map(function (g) { return '<line x1="0" x2="' + W + '" y1="' + Yp(g) + '" y2="' + Yp(g) + '"/><text class="ax" x="2" y="' + (Yp(g) - 3) + '">' + g + '%</text>'; }).join('');

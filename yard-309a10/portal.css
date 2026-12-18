@@ -369,6 +369,7 @@ body:not(.cp) .pmain{padding-bottom:28px}
 .cp-k span{font-size:12px;color:var(--muted)}
 .cp-k.hero{background:var(--brand);border-color:var(--brand);color:#fff}
 .cp-k.hero small,.cp-k.hero small .ic,.cp-k.hero span{color:rgba(255,255,255,.85)}
+:root[data-theme="dark"] .cp-k.hero,:root[data-theme="dark"] .cp-k.hero small,:root[data-theme="dark"] .cp-k.hero small .ic,:root[data-theme="dark"] .cp-k.hero span{color:#062016}
 .cp-g2{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .cp-ch>.hd b{display:flex;align-items:center;gap:7px}
 .cp-ch>.hd .ic{color:var(--brand-ink)}
@@ -420,7 +421,7 @@ button.cp-sb:hover{background:var(--panel2)}
 .cp-rk div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
 .cp-rk small{display:block;font-size:11.5px;color:var(--muted);font-weight:700}
 .cp-rk b{font-size:22px;font-weight:800;letter-spacing:-.02em}
-.cp-rk em{font-style:normal;font-size:11.5px;color:var(--muted);margin-left:4px}
+.cp-rk em{display:block;font-style:normal;font-size:11px;color:var(--muted)}
 .cp-rep h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px}
 .cp-rt{font-size:13px}
 .cp-rt td,.cp-rt th{padding:8px 10px}
