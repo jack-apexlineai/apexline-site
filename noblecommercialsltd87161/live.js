@@ -135,7 +135,7 @@
     if (id === '_' && PER.indexOf(c) >= 0) return false;   // a list is never saved as one record   // only the server writes the override log and what it reads from Xero
     /* team tasks: the office team only (never a technician, driver or the wall screen); what you have read is yours alone.
        Who is on which board the database decides (noble_team_tasks.sql) */
-    if (TASK_C.indexOf(c) >= 0) return !(u.role === 'Fitter' || u.role === 'Driver' || u.role === 'Screen' || p.fitterOnly || p.driverOnly || p.screenOnly) && (c !== 'taskSeen' || id === u.id);
+    if (TASK_C.indexOf(c) >= 0) return !(u.role === 'Fitter' || u.role === 'Driver' || u.role === 'Screen' || u.role === 'Workshop Hub' || p.fitterOnly || p.driverOnly || p.screenOnly || p.hubOnly) && (c !== 'taskSeen' || id === u.id);
     if (MONEY_C.indexOf(c) >= 0) return own || !!p.money;
     if (OWNER_PAY.indexOf(c) >= 0) return own;
     if (PAY_C.indexOf(c) >= 0) return own || !!p.pay || !!p.money;
