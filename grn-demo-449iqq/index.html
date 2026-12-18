@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../grn-ibe4ysc7ic/base.css">
-<link rel="stylesheet" href="../grn-ibe4ysc7ic/app.css?v=p1d10">
+<link rel="stylesheet" href="../grn-ibe4ysc7ic/app.css?v=p1d11">
 </head>
 <body>
 <div style="position:fixed;z-index:9999;top:8px;right:8px;padding:4px 10px;border-radius:999px;background:rgba(212,175,55,.18);color:#F8DB86;font:600 11px Inter,sans-serif;letter-spacing:.08em;pointer-events:none">DEMO · SAMPLE DATA</div>
@@ -73,16 +73,17 @@
 <div class="drawer" id="drawer" hidden></div>
 <div class="toast" id="toast"></div>
 
-<script src="../grn-ibe4ysc7ic/flags.js?v=p1d10"></script>
+<script src="../grn-ibe4ysc7ic/flags.js?v=p1d11"></script>
 <script>window.__grnRealFetch = window.fetch;</script>
-<script src="demo.js?v=5"></script>
+<script src="demo.js?v=6"></script>
 <script>/* safety: if the demo layer did not load, never let this page reach George's real project */
 if (window.fetch === window.__grnRealFetch) { var rf = window.__grnRealFetch.bind(window); window.fetch = function (i, o) { var u = typeof i === 'string' ? i : i.url; if (u.indexOf('supabase.co') > -1) return Promise.reject(new Error('Demo did not load. Refresh the page.')); return rf(i, o); }; }</script>
 <script>if (!/[?&]phase=1/.test(location.search)) window.GRN_ON = null;</script>
-<script src="../grn-ibe4ysc7ic/app.js?v=p1d10"></script>
-<script src="../grn-ibe4ysc7ic/app2.js?v=p1d10"></script>
-<script src="../grn-ibe4ysc7ic/app3.js?v=p1d10"></script>
-<script src="../grn-ibe4ysc7ic/app4.js?v=p1d10"></script>
-<script src="../grn-ibe4ysc7ic/dart.js?v=p1d10"></script>
+<script src="../grn-ibe4ysc7ic/app.js?v=p1d11"></script>
+<script src="../grn-ibe4ysc7ic/app2.js?v=p1d11"></script>
+<script src="../grn-ibe4ysc7ic/app3.js?v=p1d11"></script>
+<script src="../grn-ibe4ysc7ic/app4.js?v=p1d11"></script>
+<script src="../grn-ibe4ysc7ic/jobs.js?v=p1d11"></script>
+<script src="../grn-ibe4ysc7ic/dart.js?v=p1d11"></script>
 </body>
 </html>

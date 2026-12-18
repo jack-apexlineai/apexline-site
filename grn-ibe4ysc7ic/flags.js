@@ -3,10 +3,11 @@
    18 Dec (George's feedback): 'diary' (Next day diary), 'reset' (19:00 | Reset & Reload), 'mindset', 'pots' (Savings) 'weather' (7 days, Open-Meteo until the Met Office key) and 'ical' (iPhone calendar feed, one way) on. 'caldav' is the two-way Apple link: on only after the real iCloud test. 'ventures' would bring back money on Projects: leave it off.
    18 Dec 5pm batch: only George's own 17 Dec asks (Jack). 'newsbox' = the short news box on Today he asked for; the full News page ('news') stays off with Delegated, Vault, Reviews and Trends.
    'caldav' (Apple Calendar both ways, safe start) is its own commit, so it can be pushed or held. It needs the Vault part of tools/golive_caldav_on.sql before George can link.
+   'jobcards': any Projects item opens as a job card (photos, steps, materials, people, references) and Achievements shows finished jobs (George, 18 Dec).
    Anything not on the list is hidden completely: no menu link, no box, no link to it.
    'backup' shows the Backups card in Settings: add it only once the nightly backup is switched on.
    Next drops, in order: 'weather' (Met Office key), 'ai' (AI key), 'focus', 'growth', 'health',
    'delegate', 'vault', 'reviews', 'news', 'trends', 'property', 'social', 'business', 'drive'. */
 window.GRN_ON = [
-  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'settings', 'backup'
+  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'settings', 'backup'
 ];

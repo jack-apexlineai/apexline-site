@@ -48,7 +48,7 @@ function itemRow(it, opt) {
   return '<div class="pit' + (d.st === 'Done' ? ' done' : '') + '"><button class="pck" data-pdone="' + it.id + '" aria-pressed="' + (d.st === 'Done' ? 'true' : 'false') + '" aria-label="' + (d.st === 'Done' ? 'Mark not done: ' : 'Mark done: ') + esc(d.t) + '"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-11"/></svg></button>' +
     '<div class="pmain"><button class="pt" data-pit="' + it.id + '">' + esc(d.t) + '</button><div class="pmeta">' + (g ? '<span class="pg" style="--c:' + gColor(g, groups().indexOf(g)) + '">' + esc(g.data.name) + '</span>' : '') +
     sel('pri', PRI, d.pri, 'Priority') + (d.st === 'Done' ? '<span class="pchip st-done">Done' + (d.done_at ? ' ' + short(d.done_at) : '') + '</span>' : sel('st', STS, d.st, 'Status')) +
-    '<span class="pdate' + (late ? ' late' : '') + '">' + (d.date ? short(d.date) : '') + '</span></div></div></div>';
+    '<span class="pdate' + (late ? ' late' : '') + '">' + (d.date ? short(d.date) : '') + '</span>' + (G.jobMeta ? G.jobMeta(d) : '') + '</div></div></div>';
 }
 function board(body) {
   var gs = groups(), all = R('ptask'), open = all.filter(function (x) { return x.data.st !== 'Done'; });
@@ -79,13 +79,13 @@ function board(body) {
   $$('[data-padd]', body).forEach(function (f) { f.addEventListener('submit', function (e) { e.preventDefault(); var inp = $('input', f), v = inp.value.trim(); if (!v) return; var n = R('ptask', f.dataset.padd).length; saveRec('ptask', { t: v, pri: null, st: null, date: null, sort: n }, { parent: f.dataset.padd }).then(function () { G.render(); var again = $('[data-padd="' + f.dataset.padd + '"] input'); if (again) again.focus(); }).catch(G.fail); }); });
   $$('[data-pset]', body).forEach(function (s) { s.addEventListener('change', function () { var it = byId(s.dataset.pid), p = {}; p[s.dataset.pset] = s.value || null; if (p.st === 'Done') p.done_at = G.today(); saveRec('ptask', Object.assign({}, it.data, p), { id: it.id, parent: it.parent }).then(function () { if (p.st === 'Done') G.toast('Moved to Completed'); G.render(); }).catch(G.fail); }); });
   $$('[data-pdone]', body).forEach(function (b) { b.addEventListener('click', function () { var it = byId(b.dataset.pdone), was = it.data.st === 'Done'; saveRec('ptask', Object.assign({}, it.data, { st: was ? null : 'Done', done_at: was ? null : G.today() }), { id: it.id, parent: it.parent }).then(function () { G.toast(was ? 'Back in ' + byId(it.parent).data.name : 'Moved to Completed'); G.render(); }).catch(G.fail); }); });
-  $$('[data-pit]', body).forEach(function (b) { b.addEventListener('click', function () { itemDrawer(byId(b.dataset.pit)); }); });
+  $$('[data-pit]', body).forEach(function (b) { b.addEventListener('click', function () { if (G.on('jobcards')) location.hash = '#projects/job/' + b.dataset.pit; else itemDrawer(byId(b.dataset.pit)); }); });
 }
 function groupDrawer(g) {
   G.openDrawer('<h3>' + (g ? 'Group' : 'New group') + '</h3><label class="fl"><span>Name</span><input class="in" id="gN" maxlength="60" value="' + esc(g ? g.data.name : '') + '"></label><div class="btns"><button class="btn" id="gS">Save</button>' + (g ? '<a class="btn ghost" href="#projects/' + g.id + '" id="gF">Open its file</a><button class="btn bad" id="gD">Delete</button>' : '') + '</div>', function (dr) {
     $('#gN', dr).focus();
     $('#gS', dr).addEventListener('click', function () { var v = $('#gN', dr).value.trim(); if (!v) return G.toast('Give it a name'); saveRec('project', Object.assign({ status: 'Active', sort: R('project').length }, g ? g.data : {}, { name: v }), { id: g && g.id }).then(function () { G.closeDrawer(); G.toast('Saved'); G.render(); }).catch(G.fail); });
-    if (g) { $('#gF', dr).addEventListener('click', G.closeDrawer); $('#gD', dr).addEventListener('click', function () { var n = R('ptask', g.id).length; if (!confirm('Delete ' + g.data.name + (n ? ' and its ' + n + ' item' + (n === 1 ? '' : 's') : '') + '? This cannot be undone.')) return; delRec(g.id).then(function () { G.closeDrawer(); G.toast('Deleted'); G.render(); }).catch(G.fail); }); }
+    if (g) { $('#gF', dr).addEventListener('click', G.closeDrawer); $('#gD', dr).addEventListener('click', function () { var n = R('ptask', g.id).length; if (!confirm('Delete ' + g.data.name + (n ? ' and its ' + n + ' item' + (n === 1 ? '' : 's') : '') + '? This cannot be undone.')) return; (G.dropPhotos ? G.dropPhotos(R('ptask', g.id)) : Promise.resolve()).then(function () { return delRec(g.id); }).then(function () { G.closeDrawer(); G.toast('Deleted'); G.render(); }).catch(G.fail); }); }
   });
 }
 function itemDrawer(it) {
@@ -100,18 +100,22 @@ function itemDrawer(it) {
       nd.done_at = st === 'Done' ? (d.done_at || G.today()) : null;
       saveRec('ptask', nd, { id: it.id, parent: $('#iG', dr).value }).then(function () { G.closeDrawer(); G.toast('Saved'); G.render(); }).catch(G.fail);
     });
-    $('#iDl', dr).addEventListener('click', function () { if (!confirm('Delete this item?')) return; delRec(it.id).then(function () { G.closeDrawer(); G.render(); }).catch(G.fail); });
+    $('#iDl', dr).addEventListener('click', function () { if (!confirm('Delete this item?' + ((it.data.photos || []).length ? ' Its photos are removed too.' : ''))) return; (G.dropPhotos ? G.dropPhotos([it]) : Promise.resolve()).then(function () { return delRec(it.id); }).then(function () { G.closeDrawer(); G.render(); }).catch(G.fail); });
   });
 }
 function pProjects(pg) {
-  var sub = (location.hash.split('/')[1] || '');
+  var parts = location.hash.split('/'), sub = (parts[1] || '');
+  if (sub === 'job' && G.on('jobcards') && G.jobPage) { var j = byId(parts[2]); if (j) return G.jobPage(pg, j); }
   if (sub) { var p = byId(sub); if (p) return projectPage(pg, p); }
-  var vent = G.on('ventures'); if (!vent) projState.tab = 'work';
+  var vent = G.on('ventures'), ach = G.on('jobcards') && G.achievements;
+  if ((!vent && projState.tab === 'vent') || (!ach && projState.tab === 'ach')) projState.tab = 'work';
+  var tl = [['work', 'Board']].concat(ach ? [['ach', 'Achievements']] : [], vent ? [['vent', 'Ventures']] : []);
   G.head('Groups, priorities and what is done', 'Projects');
-  pg.innerHTML = (vent ? G.tabs('pTabs', [['work', 'Board'], ['vent', 'Ventures']], projState.tab) : '') + '<div id="pBody" style="margin-top:' + (vent ? 16 : 0) + 'px"></div>';
-  if (vent) G.wireTabs(pg, projState, 'tab');
+  pg.innerHTML = (tl.length > 1 ? G.tabs('pTabs', tl, projState.tab) : '') + '<div id="pBody" style="margin-top:' + (tl.length > 1 ? 16 : 0) + 'px"></div>';
+  if (tl.length > 1) G.wireTabs(pg, projState, 'tab');
   var body = $('#pBody');
   if (projState.tab === 'work') return board(body);
+  if (projState.tab === 'ach') return G.achievements(body);
   {
     var vs = R('venture');
     body.innerHTML = '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="vAdd">+ Venture</button><span class="note">' + (G.on('ai') ? 'AI challenges the numbers and flags gaps.' : 'Gaps in the numbers are flagged.') + '</span></div><div class="kan">' + STAGES.map(function (st) { var l = vs.filter(function (v) { return (v.data.stage || 'Idea') === st; }); return '<div class="kcol"><h4>' + st + ' <span>' + l.length + '</span></h4>' + l.map(function (v) { var d = v.data, pay = d.cost && d.profit > 0 ? Math.round(d.cost / d.profit * 12) : null, flags = []; if (!d.risks) flags.push('No risks written'); if (!d.next) flags.push('No next step'); if (pay && pay > 36) flags.push('Pays back in ' + pay + ' months'); if (d.cost && !d.profit) flags.push('No profit figure'); return '<div class="vcard" data-v="' + v.id + '"><b>' + esc(d.name) + '</b><div class="asof">' + (d.cost ? 'Cost ' + money(d.cost) : 'Cost not set') + (d.profit ? ' · ' + money(d.profit) + ' a year' : '') + (pay ? ' · payback ' + pay + ' mo' : '') + '</div>' + (d.next ? '<div class="nx2">Next: ' + esc(d.next) + (d.next_date ? ' by ' + short(d.next_date) : '') + '</div>' : '') + flags.map(function (f) { return '<span class="chip warnc">' + f + '</span>'; }).join(' ') + '</div>'; }).join('') + '</div>'; }).join('') + '</div>';
@@ -131,6 +135,7 @@ function projectPage(pg, p) {
   $('#pMd').addEventListener('click', function () { G.download(p.data.name.replace(/[^a-z0-9]+/gi, '_') + '.md', mdFor(p), 'text/markdown'); saveRec('project', Object.assign({}, p.data, { exported: G.today() }), { id: p.id }).catch(G.fail); });
   $$('[data-e]', pg).forEach(function (el) { el.addEventListener('click', function (ev) { if (ev.target.closest('a')) return; editRec('pentry', 'item', entSpecNow(), byId(el.dataset.e)); }); });
 }
+G.proj = { groups: function () { return groups(); }, gColor: gColor, itemDrawer: function (it) { itemDrawer(it); }, PRI: PRI, STS: STS };
 G.page('projects', 'Projects', '<path d="M3 7h6l2 2h10v10H3z"/>', pProjects, 'Work');
 
 /* ================= PROPERTY (15) ================= */
@@ -316,6 +321,7 @@ G.page('delegate', 'Delegated', '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3
 /* ================= DOCUMENT VAULT (22) ================= */
 var DOC_C = ['Property', 'Insurance', 'Contract', 'Statement', 'Vehicle', 'Tax', 'Personal', 'Other'];
 var docSpec = [{ k: 'title', l: 'Document', req: true, max: 120 }, { k: 'cat', l: 'Type', t: 'select', o: DOC_C, half: 1 }, { k: 'renewal', l: 'Renewal or expiry', t: 'date', half: 1 }, { k: 'notes', l: 'Notes', t: 'textarea', h: 60 }];
+G.storage = function (m, p, b, t) { return storage(m, p, b, t); };
 function storage(method, path, body, type) { return G.token().then(function (tk) { return fetch(G.SB + '/storage/v1/' + path, { method: method, headers: Object.assign({ apikey: G.KEY, Authorization: 'Bearer ' + tk }, type ? { 'content-type': type } : {}), body: body }); }).then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error('Upload failed: ' + t.slice(0, 80)); }); return r; }); }
 var vState = { cat: 'All' };
 function pVault(pg) {
@@ -529,7 +535,7 @@ document.addEventListener('click', function (e) {
 /* ================= SETTINGS: export, backups, uptime (25) ================= */
 G.settingsExtra = function () {
   return '<div class="box"><div class="box-h"><h2>Your data</h2></div><p class="note" style="margin-bottom:12px">Download everything in your HQ as one file, any time.' + (G.on('vault') ? ' Documents in the vault download from the Vault page.' : '') + '</p><button class="btn ghost" id="expAll">Download all my data</button></div>' +
-    (!G.on('backup') ? '' : '<div class="box"><div class="box-h"><h2>Backups</h2><div class="r"><span class="chip real">On</span></div></div><ul class="lines"><li><span class="grow">A full copy of your HQ is taken every night and kept for 30 days</span></li>' + (G.on('drive') ? '<li><span class="grow">A copy also goes to your own Google Drive</span></li>' : '') + '</ul><p class="note" style="margin-top:10px">Nothing is sent outside your HQ without asking you first.</p></div>');
+    (!G.on('backup') ? '' : '<div class="box"><div class="box-h"><h2>Backups</h2><div class="r"><span class="chip real">On</span></div></div><ul class="lines"><li><span class="grow">A full copy of your HQ is taken every night. Each nightly copy is kept 30 days. Your own jobs, notes and entries never close or disappear by themselves.</span></li>' + (G.on('drive') ? '<li><span class="grow">A copy also goes to your own Google Drive</span></li>' : '') + '</ul><p class="note" style="margin-top:10px">Nothing is sent outside your HQ without asking you first.</p></div>');
 };
 G.settingsWire = function (pg) {
   var b = $('#expAll', pg); if (!b) return;

@@ -414,3 +414,28 @@ button.rs-c:not([disabled]):hover{filter:brightness(1.25)}
 .cd-cal .chip{flex:1;min-width:150px}
 .cd-push{font-size:12.5px;color:var(--soft);display:flex;align-items:center;gap:6px}
 .cd-ok{margin-bottom:10px}
+
+/* ---------- 18 Dec: job cards and Achievements ---------- */
+.jc-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px}
+.jc-box{margin-bottom:14px}
+.jc-list{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.jc-row{display:flex;gap:6px;align-items:center}.jc-row .dy-t{flex:1}
+.jc-ref{flex:1;font-size:14.5px;overflow-wrap:anywhere;padding:8px 0}
+.jc-photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.jc-ph{position:relative;border-radius:10px;overflow:hidden;aspect-ratio:1;background:rgba(255,255,255,.04);padding:0}
+.jc-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.jc-ph small{position:absolute;left:6px;bottom:5px;font-size:10.5px;color:#fff;text-shadow:0 1px 3px #000}
+.jc-up{display:inline-flex;cursor:pointer}
+.jc-pform{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.jc-pform #jPo{grid-column:1 / 3}.jc-pform .btn{grid-column:1 / 3;justify-self:start}
+.jc-done{margin:6px 0 24px}.jc-big{font-size:17px;padding:14px 22px}
+.jc-big-ph{width:100%;border-radius:12px;margin-bottom:12px;display:block}
+.ach-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.ach-count{display:flex;align-items:baseline;gap:10px}.ach-count b{font-size:40px;font-weight:800;color:var(--gold2)}.ach-count span{color:var(--soft);font-size:15px}
+.ach-m{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin:16px 0 8px}.ach-m span{color:var(--mute)}
+.ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.ach-card{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:14px;background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px var(--line);text-decoration:none;color:inherit}
+.ach-pics{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ach-pics>div{position:relative;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.04);display:grid;place-items:center}
+.ach-pics img{width:100%;height:100%;object-fit:cover}
+.ach-pics small{position:absolute;left:6px;top:5px;font-size:10.5px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000;z-index:1}
+.ach-none{font-size:11.5px;color:var(--mute)}
