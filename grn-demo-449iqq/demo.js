@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 var SB = 'https://ygmsaurgraxbnpirbpyd.supabase.co';
-var STORE = 'grn.demo.v2', PIN = '151226';
+var STORE = 'grn.demo.v3', PIN = '151226';
 var realFetch = window.fetch.bind(window);
 var FILES = {};
 
@@ -20,7 +20,7 @@ function uuid() { return crypto.randomUUID(); }
 
 /* ---------- sample data ---------- */
 function seed() {
-  var t = ukDay(), m = monday(t), db = { v: 2, auth: { pin: PIN }, settings: [], routines: [], events: [], tasks: [], notes: [], ticks: [], days: [], pots: [], pot_entries: [], records: [] };
+  var t = ukDay(), m = monday(t), db = { v: 3, auth: { pin: PIN }, settings: [], routines: [], events: [], tasks: [], notes: [], ticks: [], days: [], pots: [], pot_entries: [], records: [] };
   var at = function (dd) { return fromUK(dd, '09:00').toISOString(); };
   db.settings.push({ id: 1, name: 'George', place: 'Colnbrook SL3 9PE', lat: 51.4846, lon: -0.5233, motto: 'One life, one system, total vision.', updated_at: nowIso() });
   [['Morning routine', 'Personal', [1, 2, 3, 4, 5, 6, 7], '04:00', '05:00', ['Supplements', '1 litre of water', 'Shower', 'Coffee', 'Gratitude list', 'Prayers', 'Goal for the day']],
@@ -35,6 +35,7 @@ function seed() {
   ev(addDays(t, 3), '11:00', '12:00', 'Pension review', 'Money');
   /* 18 Dec: what the Apple link brings in, as samples: an all-day event and a monthly bill that repeats */
   db.events.push({ id: uuid(), title: 'Christmas Eve (sample, all day)', area: 'Personal', start_at: fromUK(addDays(t, 1), '00:00').toISOString(), end_at: fromUK(addDays(t, 2), '00:00').toISOString(), notes: null, done: false, source: 'apple', task_id: null, all_day: true, external: true, ical_uid: 'demo-ad', created_at: nowIso(), updated_at: nowIso() });
+  db.events.push({ id: uuid(), title: 'Dentist (from Apple, sample)', area: 'Personal', start_at: fromUK(addDays(t, 1), '14:00').toISOString(), end_at: fromUK(addDays(t, 1), '15:00').toISOString(), notes: null, done: false, source: 'apple', task_id: null, external: true, ical_uid: 'demo-dent', href: 'x', created_at: nowIso(), updated_at: nowIso() });
   db.events.push({ id: uuid(), title: 'Insurance payment (sample)', area: 'Other', start_at: fromUK(addDays(t, 2), '09:00').toISOString(), end_at: fromUK(addDays(t, 2), '09:30').toISOString(), notes: 'Repeats every month', done: false, source: 'apple', task_id: null, rrule: 'FREQ=MONTHLY', external: true, ical_uid: 'demo-bill', recur_id: 'x', created_at: nowIso(), updated_at: nowIso() }); ev(addDays(t, 6), '09:30', '10:30', 'Skip permit renewal call', 'LEG');
   [['Call the insurance broker about the van cover', 'Personal', 20], ['Order brake pads for workshop stock', 'Workshop', 15], ['Chase the skip permit renewal', 'LEG', 30]].forEach(function (x, i) { db.tasks.push({ id: uuid(), title: x[0], area: x[1], minutes: x[2], notes: null, status: 'open', note_id: null, created_at: new Date(Date.now() - (i + 1) * 3600000).toISOString(), updated_at: nowIso(), done_at: null }); });
   db.notes.push({ id: uuid(), body: 'Call the insurance broker about the van cover. Order brake pads for workshop stock. Chase the skip permit renewal.', source: 'typed', processed: true, actions: { by: 'simple', items: [] }, created_at: new Date(Date.now() - 3600000).toISOString() });
@@ -135,7 +136,7 @@ function save() { try { localStorage.setItem(STORE, JSON.stringify(db)); } catch
 function load() {
   if (/[?&]reset=1/.test(location.search)) { localStorage.removeItem(STORE); sessionStorage.removeItem('grn.s'); history.replaceState(null, '', location.pathname + location.search.replace(/[?&]reset=1/, '').replace(/^&/, '?') + location.hash); }
   try { db = JSON.parse(localStorage.getItem(STORE)); } catch (e) { db = null; }
-  if (!db || db.v !== 2) { db = seed(); save(); }
+  if (!db || db.v !== 3) { db = seed(); save(); }
 }
 load();
 
@@ -246,16 +247,18 @@ function fnCall(name, b) {
   if (name === 'hq-caldav') {
     var cd = db.caldav = db.caldav || { linked: false, calendars: [], push_cal: null, log: [] };
     var CALS = [{ url: 'https://caldav.example.invalid/home/', name: 'Home', color: '#1BADF8', write: true }, { url: 'https://caldav.example.invalid/work/', name: 'Work', color: '#CC73E1', write: true }, { url: 'https://caldav.example.invalid/family/', name: 'Family (shared)', color: '#63DA38', write: false }];
-    if (b.action === 'status') return [200, { linked: cd.linked, email: cd.email || null, calendars: cd.calendars, push_cal: cd.push_cal, last_ok: cd.last_ok || null, last_error: null, waiting: 0, log: cd.log, secure_store: true }];
+    if (b.action === 'status') return [200, { linked: cd.linked, email: cd.email || null, calendars: cd.calendars, push_cal: cd.push_cal, safe: true, last_ok: cd.last_ok || null, last_error: null, waiting: 0, 'in': cd.linked ? db.events.filter(function (e) { return e.external; }).length : 0, out: 0, log: cd.log, secure_store: true }];
     if (b.action === 'test' || b.action === 'link') {
-      if (!/@/.test(b.email || '') || String(b.password || '').length < 16) return [400, { error: 'Type your Apple ID email and the 16-letter app-specific password.' }];
-      if (b.password !== 'abcd-efgh-ijkl-mnop') return [401, { error: 'Apple did not accept the email or app-specific password.' }];
+      if (!/@/.test(b.email || '') || String(b.password || '').replace(/-/g, '').length < 16) return [400, { error: 'Type your Apple ID email and the app-specific password (it looks like abcd-efgh-ijkl-mnop).' }];
+      if (b.password !== 'abcd-efgh-ijkl-mnop') return [401, { error: "Apple didn't accept that. Check the app-specific password (it looks like abcd-efgh-ijkl-mnop) and your Apple ID email." }];
       if (b.action === 'test') return [200, { calendars: CALS }];
-      cd.linked = true; cd.email = b.email; cd.calendars = CALS.map(function (c) { var n = (b.calendars || []).filter(function (x) { return x.url === c.url; })[0] || {}; return Object.assign({}, c, { on: !!n.on, area: n.area || 'Personal' }); }); cd.push_cal = b.push_cal; cd.last_ok = nowIso(); cd.log = [{ dir: 'run', action: 'link', title: null }]; save();
+      cd.linked = true; cd.email = b.email; cd.push_cal = 'https://caldav.example.invalid/grn-hq/';
+      cd.calendars = CALS.map(function (c) { var n = (b.calendars || []).filter(function (x) { return x.url === c.url; })[0] || {}; return Object.assign({}, c, { on: !!n.on, area: n.area || 'Personal' }); }).concat([{ url: cd.push_cal, name: 'GRN HQ', write: true, on: true, area: 'Personal' }]);
+      cd.last_ok = nowIso(); cd.log = [{ dir: 'run', action: 'link', title: null }]; save();
       return [200, { ok: true, first: { pulled: 0 } }];
     }
-    if (b.action === 'save') { cd.calendars = cd.calendars.map(function (c) { var n = (b.calendars || []).filter(function (x) { return x.url === c.url; })[0]; return n ? Object.assign({}, c, { on: !!n.on, area: n.area }) : c; }); cd.push_cal = b.push_cal; save(); return [200, { ok: true }]; }
-    if (b.action === 'sync') { cd.last_ok = nowIso(); save(); return [200, { pulled: 0, updated: 0 }]; }
+    if (b.action === 'save') { cd.calendars = cd.calendars.map(function (c) { var n = (b.calendars || []).filter(function (x) { return x.url === c.url; })[0]; return n ? Object.assign({}, c, { on: !!n.on, area: n.area }) : c; }); save(); return [200, { ok: true }]; }
+    if (b.action === 'sync') { if (!cd.linked) return [200, { skipped: 'not linked' }]; cd.last_ok = nowIso(); save(); return [200, { pulled: 0, updated: 0 }]; }
     if (b.action === 'unlink') { cd.linked = false; cd.calendars = []; save(); return [200, { ok: true }]; }
   }
   if (name === 'hq-ical') {

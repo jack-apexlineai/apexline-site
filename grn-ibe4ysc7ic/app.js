@@ -592,7 +592,7 @@ function dragStart(e) {
   if (e.button && e.button !== 0) return;
   if (e.target.closest('button')) return;
   var el = e.currentTarget, r = el.getBoundingClientRect();
-  if (el.dataset.drag === 'event') { var ev0 = D.events.filter(function (x) { return x.id === el.dataset.id; })[0]; if (ev0 && ev0.rrule) { editEvent(ev0); return; } }
+  if (el.dataset.drag === 'event') { var ev0 = D.events.filter(function (x) { return x.id === el.dataset.id; })[0]; if (ev0 && (ev0.rrule || ev0.external)) { editEvent(ev0); return; } }
   drag = { el: el, kind: el.dataset.drag, id: el.dataset.id, min: +el.dataset.min, x: e.clientX, y: e.clientY, dy: el.dataset.drag === 'event' ? e.clientY - r.top : 10, w: Math.min(r.width, 200), on: false };
   document.addEventListener('pointermove', dragMove);
   document.addEventListener('pointerup', dragEnd);
@@ -677,11 +677,11 @@ function newEvent(day, hm) {
 }
 function editEvent(ev) {
   if (!ev) return;
-  // Repeating and all-day Apple events are read only in HQ for now: they are changed in Apple Calendar.
-  if (ev.rrule || ev.all_day) {
+  // Events from Apple Calendar are read only in HQ (safe start): they are changed in Apple Calendar.
+  if (ev.rrule || ev.all_day || ev.external) {
     var a = L(new Date(ev.start_at)), b = L(new Date(new Date(ev.end_at).getTime() - (ev.all_day ? 1 : 0)));
     return openDrawer('<h3>' + esc(ev.title) + '</h3><p class="note" style="margin-bottom:10px">' + (ev.all_day ? 'All day, ' + dname(a.day) + (b.day !== a.day ? ' to ' + dname(b.day) : '') : dname(a.day) + ', ' + a.hm + ' to ' + b.hm) + '</p>' + (ev.notes ? '<p style="white-space:pre-wrap;margin-bottom:10px">' + esc(ev.notes) + '</p>' : '') +
-      '<p class="note" style="margin-bottom:14px">' + (ev.rrule ? 'This repeats in Apple Calendar.' : 'This is an all-day event from Apple Calendar.') + ' Change or delete it there and HQ updates within 5 minutes.</p><div class="btns"><button class="btn ghost" id="evDone">' + (ev.done ? 'Not done' : 'Mark done') + '</button><button class="btn" id="evOk">Close</button></div>', function (dr) {
+      '<p class="note" style="margin-bottom:14px">' + (ev.rrule ? 'This repeats in Apple Calendar.' : ev.all_day ? 'This is an all-day event from Apple Calendar.' : 'This came from your Apple Calendar.') + ' Change or delete it there and HQ updates when you next open it.</p><div class="btns"><button class="btn ghost" id="evDone">' + (ev.done ? 'Not done' : 'Mark done') + '</button><button class="btn" id="evOk">Close</button></div>', function (dr) {
       $('#evOk', dr).addEventListener('click', closeDrawer);
       $('#evDone', dr).addEventListener('click', function () { patch('events?id=eq.' + ev.id, { done: !ev.done }).then(function (r) { Object.assign(ev, r[0]); closeDrawer(); render(); }).catch(fail); });
     });

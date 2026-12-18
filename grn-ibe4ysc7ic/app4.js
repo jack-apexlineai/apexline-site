@@ -315,42 +315,49 @@ function icLoad(fresh) {
   }).catch(function () { b.innerHTML = '<div class="empty sm">Not loading right now. Try again in a minute.</div>'; });
 }
 
-/* Two-way link (flag 'caldav'). Apple wins a clash; repeating Apple events are read only in HQ. */
+/* Two-way link (flag 'caldav'), in safe start: his Apple events come in read only; HQ blocks go only to a calendar the
+   link makes called "GRN HQ"; HQ never changes or deletes his own Apple events; no check removes more than 5 events. */
 var CD = { found: null, st: null };
 var CD_AREAS = ['Personal', 'Workshop', 'LEG', 'Other'];
-function cdCals(list, cur, push) {
-  return '<div class="cd-cals">' + list.map(function (c) { var on = cur ? !!(cur.filter(function (x) { return x.url === c.url; })[0] || {}).on : c.write; var area = cur ? ((cur.filter(function (x) { return x.url === c.url; })[0] || {}).area || 'Personal') : 'Personal';
-    return '<div class="cd-cal" data-url="' + esc(c.url) + '"><label class="chip"><input type="checkbox" data-on' + (on ? ' checked' : '') + '> <b>' + esc(c.name) + '</b>' + (c.write ? '' : ' <span class="note">(read only)</span>') + '</label><select class="sel mini" data-area aria-label="Area for ' + esc(c.name) + '">' + CD_AREAS.map(function (a) { return '<option' + (a === area ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select>' +
-      (c.write ? '<label class="cd-push"><input type="radio" name="cdPush" value="' + esc(c.url) + '"' + (push === c.url || (!push && c.name === 'Home') ? ' checked' : '') + '> New HQ blocks go here</label>' : '') + '</div>'; }).join('') + '</div>';
+function cdCals(list, cur) {
+  return '<div class="cd-cals">' + list.filter(function (c) { return c.name !== 'GRN HQ'; }).map(function (c) { var m = cur ? cur.filter(function (x) { return x.url === c.url; })[0] || {} : null, on = m ? !!m.on : true, area = m ? m.area || 'Personal' : 'Personal';
+    return '<div class="cd-cal" data-url="' + esc(c.url) + '"><label class="chip"><input type="checkbox" data-on' + (on ? ' checked' : '') + '> <b>' + esc(c.name) + '</b></label><select class="sel mini" data-area aria-label="Area for ' + esc(c.name) + '">' + CD_AREAS.map(function (a) { return '<option' + (a === area ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></div>'; }).join('') + '</div>';
 }
-function cdRead(root) { var push = $('input[name=cdPush]:checked', root); return { calendars: $$('.cd-cal', root).map(function (el) { return { url: el.dataset.url, on: $('[data-on]', el).checked, area: $('[data-area]', el).value }; }), push_cal: push ? push.value : null }; }
-function cdTime(iso) { if (!iso) return 'never'; var l = G.L(new Date(iso)); return (l.day === G.today() ? 'today' : G.dname(l.day, { day: 'numeric', month: 'short' })) + ' ' + l.hm; }
+function cdRead(root) { return { calendars: $$('.cd-cal', root).map(function (el) { return { url: el.dataset.url, on: $('[data-on]', el).checked, area: $('[data-area]', el).value }; }) }; }
+function cdTime(iso) { if (!iso) return 'not yet'; var l = G.L(new Date(iso)); return (l.day === G.today() ? '' : G.dname(l.day, { day: 'numeric', month: 'short' }) + ' ') + l.hm; }
+G.cdStatusLine = function (st) { return 'Linked · last synced ' + cdTime(st.last_ok) + ' · ' + (st['in'] || 0) + ' event' + (st['in'] === 1 ? '' : 's') + ' in · ' + (st.out || 0) + ' out'; };
 function cdDraw() {
   var b = $('#cdBox'); if (!b) return; var st = CD.st;
   if (!st) { b.innerHTML = '<div class="empty sm">Loading...</div>'; return; }
   if (st.linked) {
-    b.innerHTML = '<p class="cd-ok"><b>Linked both ways</b> to ' + esc(st.email) + '. Last checked ' + cdTime(st.last_ok) + (st.waiting ? ', ' + st.waiting + ' change' + (st.waiting === 1 ? '' : 's') + ' waiting' : '') + '.</p>' + (st.last_error ? '<p class="note badc" style="margin-bottom:8px">Last problem: ' + esc(st.last_error) + '</p>' : '') +
-      cdCals(st.calendars, st.calendars, st.push_cal) + '<div class="btns" style="margin-top:10px"><button class="btn sm" id="cdSave">Save</button><button class="btn ghost sm" id="cdNow">Check now</button><button class="btn bad sm" id="cdOff" style="margin-left:auto">Unlink</button></div>' +
-      (st.log && st.log.length ? '<p class="note" style="margin-top:12px">Recent: ' + st.log.slice(0, 5).map(function (l) { return esc((l.dir === 'out' ? 'to Apple: ' : l.dir === 'in' ? 'from Apple: ' : '') + l.action + (l.title ? ' ' + l.title : '')); }).join(' · ') + '</p>' : '') +
-      '<p class="note" style="margin-top:8px">Apple changes show here within 5 minutes; HQ changes reach your iPhone within 5 minutes. Repeating Apple events (like your bills) are changed in Apple Calendar.</p>';
+    b.innerHTML = '<p class="cd-ok" id="cdLine"><b>' + esc(G.cdStatusLine(st)) + '</b></p>' + (st.last_error ? '<p class="note warnc" style="margin-bottom:8px">' + esc(/^Stopped/.test(st.last_error) ? st.last_error + ' Jack has been told.' : 'Last check had a problem: ' + st.last_error) + '</p>' : '') +
+      '<p class="note" style="margin-bottom:10px">Your Apple events show in HQ to look at; change them in Apple Calendar. Blocks you make in HQ go into a calendar called <b>GRN HQ</b> on your iPhone. HQ never changes or deletes your own Apple events.</p>' +
+      cdCals(st.calendars, st.calendars) + '<div class="btns" style="margin-top:10px"><button class="btn sm" id="cdSave">Save</button><button class="btn ghost sm" id="cdNow">Check now</button><button class="btn bad sm" id="cdOff" style="margin-left:auto">Unlink</button></div>';
     $('#cdSave').addEventListener('click', function () { G.fn('hq-caldav', Object.assign({ action: 'save' }, cdRead(b))).then(function () { G.toast('Saved'); cdLoad(); }).catch(G.fail); });
-    $('#cdNow').addEventListener('click', function () { this.disabled = true; G.fn('hq-caldav', { action: 'sync' }).then(function (r) { G.toast(r.error ? r.error : 'Checked with Apple'); return G.loadEvents ? G.loadEvents() : null; }).then(cdLoad).catch(G.fail); });
-    $('#cdOff').addEventListener('click', function () { if (!confirm('Unlink Apple Calendar? HQ keeps every event it has, and nothing is deleted in Apple.')) return; G.fn('hq-caldav', { action: 'unlink' }).then(function () { G.toast('Unlinked'); CD.found = null; cdLoad(); }).catch(G.fail); });
+    $('#cdNow').addEventListener('click', function () { this.disabled = true; G.fn('hq-caldav', { action: 'sync' }).then(function (r) { G.toast(r.error ? r.error : 'Checked with Apple'); return G.loadEvents(); }).then(cdLoad).catch(G.fail); });
+    $('#cdOff').addEventListener('click', function () { if (!confirm('Unlink Apple Calendar? HQ keeps the events it has, and nothing is deleted in Apple.')) return; G.fn('hq-caldav', { action: 'unlink' }).then(function () { G.toast('Unlinked'); CD.found = null; cdLoad(); }).catch(G.fail); });
     return;
   }
-  b.innerHTML = '<p class="note" style="margin-bottom:10px"><b>Both ways:</b> your Apple Calendar events show in HQ, and blocks you make here go into Apple Calendar. You need an app-specific password from Apple (your normal Apple password never goes in here).</p>' +
-    '<ol class="steps"><li>On your iPhone or laptop go to <b>account.apple.com</b> and sign in.</li><li>Tap <b>Sign-In and Security</b>, then <b>App-Specific Passwords</b>.</li><li>Tap <b>+</b>, name it <b>GRN HQ</b>, and copy the password Apple shows (like abcd-efgh-ijkl-mnop).</li><li>Type your Apple ID email and paste the password below.</li></ol>' +
-    (st.secure_store ? '' : '<p class="note warnc" style="margin:8px 0">Almost ready: Jack is switching on the secure password store. You can check your details now.</p>') +
+  b.innerHTML = '<p class="note" style="margin-bottom:10px">See your Apple Calendar events in HQ, and send HQ blocks to your iPhone. You need an app-specific password from Apple (your normal Apple password never goes in here).</p>' +
+    '<ol class="steps"><li>Go to <b>account.apple.com</b> and sign in.</li><li>Tap <b>Sign-In and Security</b>, then <b>App-Specific Passwords</b>.</li><li>Tap <b>+</b>, call it <b>GRN HQ</b>, and copy the password Apple shows (like abcd-efgh-ijkl-mnop).</li><li>Type your Apple ID email and paste the password below.</li></ol>' +
+    (st.secure_store ? '' : '<p class="note warnc" style="margin:8px 0">Almost ready: Jack is switching on the secure store for the password. You can check your details now.</p>') +
     '<div class="row2"><label class="fl"><span>Apple ID email</span><input class="in" id="cdE" type="email" autocomplete="username" value="' + esc(CD.email || '') + '"></label><label class="fl"><span>App-specific password</span><input class="in" id="cdP" type="password" autocomplete="off" placeholder="abcd-efgh-ijkl-mnop"></label></div>' +
-    (CD.found ? '<p class="note" style="margin:6px 0 8px">Pick which calendars to show in HQ, the area for each, and where new HQ blocks go.</p>' + cdCals(CD.found, null, null) : '') +
-    '<div class="btns" style="margin-top:10px">' + (CD.found ? '<button class="btn" id="cdLink"' + (st.secure_store ? '' : ' disabled') + '>Link Apple Calendar</button>' : '<button class="btn" id="cdTest">Check my details</button>') + '</div>';
-  var creds = function () { return { email: $('#cdE').value.trim(), password: $('#cdP').value.replace(/\s/g, '') }; };
-  if ($('#cdTest')) $('#cdTest').addEventListener('click', function () { var c = creds(), btn = this; if (!c.email || c.password.length < 16) return G.toast('Type the email and the 16-letter password'); btn.disabled = true; G.fn('hq-caldav', Object.assign({ action: 'test' }, c)).then(function (r) { CD.found = r.calendars; CD.email = c.email; CD.pw = c.password; cdDraw(); $('#cdP').value = c.password; }).catch(function (e) { btn.disabled = false; G.fail(e); }); });
-  if ($('#cdLink')) $('#cdLink').addEventListener('click', function () { var c = creds(), btn = this; if (!c.password) c.password = CD.pw || ''; btn.disabled = true; G.fn('hq-caldav', Object.assign({ action: 'link' }, c, cdRead(b))).then(function () { CD.pw = null; G.toast('Linked. Your Apple events are coming in.'); cdLoad(); }).catch(function (e) { btn.disabled = false; G.fail(e); }); });
+    (CD.found ? '<p class="note" style="margin:6px 0 8px">Tick the calendars to show in HQ and pick an area for each. HQ makes its own calendar called <b>GRN HQ</b> for blocks you make here, and never changes or deletes your own events.</p>' + cdCals(CD.found, null) : '') +
+    '<div class="btns" style="margin-top:10px">' + (CD.found ? '<button class="btn" id="cdLink"' + (st.secure_store ? '' : ' disabled') + '>Link Apple Calendar</button>' : '<button class="btn" id="cdTest">Check my details</button>') + '</div><p class="note badc" id="cdErr" role="alert" style="margin-top:8px"></p>';
+  var creds = function () { return { email: $('#cdE').value.trim(), password: $('#cdP').value.replace(/\s/g, '') || CD.pw || '' }; };
+  var err = function (e) { var m = e && e.message ? e.message : 'Something went wrong. Try again.'; $('#cdErr').textContent = m; };
+  if ($('#cdTest')) $('#cdTest').addEventListener('click', function () { var c = creds(), btn = this; $('#cdErr').textContent = ''; if (!c.email || c.password.replace(/-/g, '').length < 16) return err({ message: 'Type your Apple ID email and the app-specific password (it looks like abcd-efgh-ijkl-mnop).' }); btn.disabled = true; G.fn('hq-caldav', Object.assign({ action: 'test' }, c)).then(function (r) { CD.found = r.calendars; CD.email = c.email; CD.pw = c.password; cdDraw(); }).catch(function (e) { btn.disabled = false; err(e); }); });
+  if ($('#cdLink')) $('#cdLink').addEventListener('click', function () { var c = creds(), btn = this; $('#cdErr').textContent = ''; btn.disabled = true; btn.textContent = 'Linking...'; G.fn('hq-caldav', Object.assign({ action: 'link' }, c, cdRead(b))).then(function () { CD.pw = null; G.toast('Linked. Your Apple events are coming in.'); return G.loadEvents(); }).then(cdLoad).catch(function (e) { btn.disabled = false; btn.textContent = 'Link Apple Calendar'; err(e); }); });
 }
 function cdLoad() { G.fn('hq-caldav', { action: 'status' }).then(function (st) { CD.st = st; cdDraw(); }).catch(function () { var b = $('#cdBox'); if (b) b.innerHTML = '<div class="empty sm">Not loading right now.</div>'; }); }
 G.caldavBox = function () { return '<h3 class="cd-h">Link both ways</h3><div id="cdBox"><div class="empty sm">Loading...</div></div>'; };
 G.caldavWire = function () { cdLoad(); };
+// Each time HQ opens, check Apple (the server allows it at most once a minute), then show anything new.
+G.onLoad.push(function () {
+  if (!G.on('caldav')) return Promise.resolve();
+  G.fn('hq-caldav', { action: 'sync', auto: true }).then(function (r) { if (r && (r.pulled || r.updated || r.removed)) return G.loadEvents().then(G.render); }).catch(function () {});
+  return Promise.resolve();
+});
 var _se = G.settingsExtra, _sw = G.settingsWire;
 G.settingsExtra = function () {
   var h = _se ? _se() : '';
