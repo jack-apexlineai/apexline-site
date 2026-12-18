@@ -53,7 +53,8 @@
   /* a vehicle by its reg or fleet number, on any customer's fleet */
   WS.vehicleByReg = function (reg) {
     var k = regKey(reg); if (!k) return null;
-    return (WS.state.vehicles || []).filter(function (v) { return regKey(v.reg) === k || (v.fleetNo && regKey(v.fleetNo) === k); })[0] || null;
+    var hit = (WS.state.vehicles || []).filter(function (v) { return regKey(v.reg) === k || (v.fleetNo && regKey(v.fleetNo) === k); });
+    return hit.filter(function (v) { return !WS.isSold(v); })[0] || hit[0] || null;   // one still ours first
   };
   /* a reg written in the technician's note ("Exhaust replacement mk75jzp"): the first word that is a vehicle we have */
   WS.regInNote = function (note) {
@@ -267,7 +268,7 @@
       back ? '<button class="btn alt" id="mjBack" style="margin-right:auto">Back</button>' : '');
     var looked = null;   // the DVLA answer for a reg not on any fleet, so a new vehicle gets its make and model
     function fillVeh(keep) {
-      var op = $('mjOp').value, list = (WS.state.vehicles || []).filter(function (v) { return v.operatorId === op; }).sort(function (a, b) { return String(a.reg).localeCompare(String(b.reg)); });
+      var op = $('mjOp').value, list = WS.liveVehicles().filter(function (v) { return v.operatorId === op; }).sort(function (a, b) { return String(a.reg).localeCompare(String(b.reg)); });
       var reg = regKey($('mjReg').value), hit = list.filter(function (v) { return regKey(v.reg) === reg; })[0];
       $('mjVeh').innerHTML = (op ? '<option value="">' + (list.length ? 'Pick the vehicle' : 'No vehicles on their fleet') + '</option>' : '<option value="">Pick the customer first</option>') +
         list.map(function (v) { return '<option value="' + esc(v.id) + '"' + ((keep && keep === v.id) || (hit && hit.id === v.id) ? ' selected' : '') + '>' + esc(v.reg + (v.make ? ' · ' + v.make : '')) + '</option>'; }).join('') +

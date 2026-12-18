@@ -545,7 +545,7 @@
       if (String(j.no || '').toLowerCase().indexOf(q) >= 0 || (reg && reg.toLowerCase().replace(/\s+/g, '').indexOf(nq) >= 0 && j.status !== 'done'))
         out.push({ k: 'job', id: j.id, t: (j.no || 'Job') + (reg ? ' ' + reg : '') + (j.type ? ', ' + j.type : '') });
     });
-    (WS.state.vehicles || []).forEach(function (v) { if (out.length < 10 && String(v.reg || '').toLowerCase().replace(/\s+/g, '').indexOf(nq) >= 0) out.push({ k: 'vehicle', id: v.id, t: v.reg + (v.make ? ', ' + v.make + ' ' + (v.model || '') : '') }); });
+    WS.liveVehicles().forEach(function (v) { if (out.length < 10 && String(v.reg || '').toLowerCase().replace(/\s+/g, '').indexOf(nq) >= 0) out.push({ k: 'vehicle', id: v.id, t: v.reg + (v.make ? ', ' + v.make + ' ' + (v.model || '') : '') }); });
     (WS.state.operators || []).forEach(function (o) { if (out.length < 14 && String(o.name || '').toLowerCase().indexOf(q) >= 0) out.push({ k: 'customer', id: o.id, t: o.name }); });
     el.innerHTML = out.length ? out.map(function (r, i) { return '<button type="button" class="tt-lr" data-ttl="' + i + '"><span class="chip">' + esc(r.k) + '</span> ' + esc(r.t) + '</button>'; }).join('') : '<div class="muted sm">Nothing on the system matches that.</div>';
     el.querySelectorAll('[data-ttl]').forEach(function (bt) {

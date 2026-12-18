@@ -130,7 +130,7 @@
       case 'bookin': return 'Book a vehicle in';
       case 'approvals': return n ? n + ' waiting on the customer' : 'Nothing waiting';
       case 'checks': return n ? n + ' ' + pl('defect') + ' with no job card' : 'All dealt with';
-      case 'vehicles': return (WS.state.vehicles || []).length + ' on file';
+      case 'vehicles': return WS.liveVehicles().length + ' on file';
       case 'money': return n ? n + ' ready to invoice' : 'All invoiced';
       case 'stock': return n ? n + ' low on stock' : 'Stock levels fine';
       case 'timesheets': return 'Hours off the clock';

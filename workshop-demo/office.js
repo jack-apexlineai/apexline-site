@@ -32,8 +32,8 @@
     var waiting = st.jobs.filter(function (j) { return j.status === 'waiting_parts'; }).length;
     var readyJobs = st.jobs.filter(function (j) { return j.status === 'done' && !j.invoiceId; }), ready = readyJobs.length;
     var readyVal = readyJobs.reduce(function (s2, j) { return s2 + (WS.quoteJob(j).net || 0); }, 0);
-    var overduePmi = st.vehicles.filter(function (v) { var d = WS.dueState(v.nextPmi); return d && d.days <= 7; }).length;
-    var vor = st.vehicles.filter(function (v) { return v.vor; }).length;
+    var overduePmi = WS.liveVehicles().filter(function (v) { if (WS.isOldVeh(v)) return false; var d = WS.dueState(v.nextPmi); return d && d.days <= 7; }).length;
+    var vor = WS.liveVehicles().filter(function (v) { return v.vor; }).length;
     var auth = st.approvals.filter(function (a) { return a.status === 'Sent'; }).length;
 
     var mStart = new Date(); mStart.setDate(1); mStart.setHours(0, 0, 0, 0);
@@ -937,8 +937,9 @@
 
   /* ============================ vehicles ============================ */
   S.vehicles = function () {
-    var st = WS.state, f = O.vehFilter;
-    var list = st.vehicles.filter(function (v) {
+    var st = WS.state, f = O.vehFilter, live = WS.liveVehicles(), nSold = st.vehicles.length - live.length;
+    if (f.vor === 's' && !nSold) f.vor = '';
+    var list = (f.vor === 's' ? st.vehicles.filter(function (x) { return WS.isSold(x); }) : live).filter(function (v) {
       if (f.op && v.operatorId !== f.op) return false;
       if (f.type && v.type !== f.type) return false;
       if (f.vor === 'y' && !v.vor) return false;
@@ -957,7 +958,7 @@
     else if (f.sort === 'own') list.sort(function (a, b) { var fa = WS.fleetNo(a), fb = WS.fleetNo(b); if (!!fa !== !!fb) return fa ? -1 : 1; return fa ? nat(fa, fb) : nat(a.reg || '', b.reg || ''); });
     var types = st.vehicles.map(function (v) { return v.type; }).filter(function (t, i, a) { return a.indexOf(t) === i; });
 
-    return head('Vehicles', list.length + ' of ' + st.vehicles.length + ' vehicles',
+    return head('Vehicles', f.vor === 's' ? list.length + ' sold or no longer ours' : list.length + ' of ' + live.length + ' vehicles' + (nSold ? ' (' + nSold + ' sold, not counted)' : ''),
       '<button class="btn sm" id="vAdd">Add a vehicle</button><button class="btn alt sm" id="vExp">Export CSV</button>') +
       '<div class="card tight" style="margin-bottom:14px"><div class="row">' +
       '<input class="in" id="vQ" placeholder="Search reg, their number, make or model" value="' + esc(f.q) + '">' +
@@ -965,13 +966,14 @@
       '<select class="in" id="vType"><option value="">Every type</option>' + O.opts(types, f.type) + '</select>' +
       '<select class="in" id="vVor"><option value="">Everything</option>' +
       '<option value="y"' + (f.vor === 'y' ? ' selected' : '') + '>Off the road</option>' +
-      '<option value="d"' + (f.vor === 'd' ? ' selected' : '') + '>PMI due or overdue</option></select>' +
+      '<option value="d"' + (f.vor === 'd' ? ' selected' : '') + '>PMI due or overdue</option>' +
+      (nSold ? '<option value="s"' + (f.vor === 's' ? ' selected' : '') + '>Sold / removed (' + nSold + ')</option>' : '') + '</select>' +
       '<select class="in" id="vSort" aria-label="Sort"><option value="">As added</option><option value="reg"' + (f.sort === 'reg' ? ' selected' : '') + '>Sort by reg</option><option value="own"' + (f.sort === 'own' ? ' selected' : '') + '>Sort by their number</option></select>' +
       '</div></div>' +
       (list.length ? '<div class="vcards">' + list.map(function (v) {
         var o = WS.operator(v.operatorId), p = WS.dueState(v.nextPmi), a = WS.dueState(v.annualTest);
         return '<button type="button" class="vcard' + (v.vor ? ' vor' : '') + '" data-veh="' + v.id + '">' +
-          '<div class="vc-top">' + WS.fleetLead(v) + '<span class="rl-plate">' + esc(v.reg) + '</span>' + WS.fleetTag(v) + (v.vor ? chip('Off the road', 'bad') : '') + '</div>' +
+          '<div class="vc-top">' + WS.fleetLead(v) + '<span class="rl-plate">' + esc(v.reg) + '</span>' + WS.fleetTag(v) + (WS.isSold(v) ? chip('Sold ' + WS.dateShort(v.sold.date || String(v.sold.at).slice(0, 10)), 'bad') : v.vor ? chip('Off the road', 'bad') : '') + '</div>' +
           '<div class="vc-mk">' + esc((v.make + ' ' + v.model).trim() || 'Details to check') + '</div>' +
           '<div class="muted sm">' + esc(v.type) + (o ? ' · ' + esc(o.name) : '') + '</div>' +
           '<div class="vc-due"><div><span class="muted sm">Next PMI</span><b>' + (v.nextPmi ? WS.dateShort(v.nextPmi) : v.noPmi ? 'Not inspected here' : '-') + '</b>' + (p ? pill(p.short, p.cls) : '') + '</div>' +
@@ -998,7 +1000,7 @@
     if ($('vAddQ')) $('vAddQ').onclick = function () { O.addVehicleAsk(this.dataset.q); };
     $('vExp').onclick = function () {
       var rows = [['Reg', 'Make', 'Model', 'Type', 'Operator', 'Odometer', 'Next PMI', 'Annual test', 'Brake test', 'Tacho', 'LOLER', 'VOR']];
-      WS.state.vehicles.forEach(function (v) {
+      WS.liveVehicles().forEach(function (v) {
         var o = WS.operator(v.operatorId);
         rows.push([v.reg, v.make, v.model, v.type, o ? o.name : '', v.odometer, v.nextPmi, v.annualTest, v.brakeTest, v.tacho, v.loler, v.vor ? 'Yes' : 'No']);
       });

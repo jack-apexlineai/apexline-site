@@ -1755,7 +1755,7 @@
       var box = $('fjList'); if (!box) return;
       var typed = String($('fjReg').value || '').trim().toUpperCase(), k = regKey(typed);
       if (k.length < 3) { box.innerHTML = '<div class="fj-hint">Type 3 or more letters or numbers of the reg.</div>'; return; }
-      var vs = WS.state.vehicles.filter(function (v) { return v && regKey(v.reg).indexOf(k) >= 0; })
+      var vs = WS.state.vehicles.filter(function (v) { return v && regKey(v.reg).indexOf(k) >= 0 && (!WS.isSold || !WS.isSold(v) || openJobsOn(v.id).length); })
         .sort(function (a, b) { return (regKey(a.reg) === k ? 0 : 1) - (regKey(b.reg) === k ? 0 : 1); });
       var groups = vs.map(function (v) { return { v: v, jobs: openJobsOn(v.id) }; }).filter(function (g) { return g.jobs.length; }).slice(0, 6);
       var add = WS.jobFromEntry ? '<button type="button" class="btn fj-add" id="fjAdd">+ Add a job' + (groups.length ? ' instead' : '') + '</button>' : '';

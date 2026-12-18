@@ -20,7 +20,7 @@
   WS.autoReminders = function (from, to) {
     var out = [];
     WS.state.vehicles.forEach(function (v) {
-      if (!WS.remindOn(v)) return;
+      if (!WS.remindOn(v) || WS.isSold(v)) return;   // sold: no reminder emails
       var op = WS.operator(v.operatorId);
       if (!op) return;
       WS.pmiSchedule(v, 4).forEach(function (s) {

@@ -740,7 +740,7 @@
     return head('Campaigns and recalls', 'Jobs that apply to a group of vehicles, tracked until every one is done',
       '<button class="btn alt sm" data-go="library">Technical library</button><button class="btn" id="cNew">New campaign</button>') +
       st.campaigns.map(function (c) {
-        var hits = st.vehicles.filter(function (v) {
+        var hits = WS.liveVehicles().filter(function (v) {
           return (c.applies.make && c.applies.make === v.make) || (c.applies.type && c.applies.type === v.type);
         });
         var done = hits.filter(function (v) { return c.done.indexOf(v.id) >= 0; });

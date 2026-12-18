@@ -45,7 +45,7 @@
     return ({ booked: ['Booked in', 'go'], in_bay: ['In the workshop', 'go'], in_progress: ['Being worked on', 'go'], waiting_parts: ['Waiting on parts', 'warn'],
       waiting_auth: ['Waiting on your OK', 'bad'], qc: ['Finished, final checks', 'ok'], done: ['Done', 'ok'] })[j.status] || [j.status || '', ''];
   }
-  function veh(id) { return (D.vehicles || []).filter(function (v) { return v.id === id; })[0] || {}; }
+  function veh(id) { return (D.allVehicles || D.vehicles || []).filter(function (v) { return v.id === id; })[0] || {}; }
   function brand(w) {
     var c = /^#[0-9a-f]{6}$/i.test(w.brand || '') ? w.brand : '#B3262B', r = document.documentElement.style;
     r.setProperty('--brand', c); r.setProperty('--brand-fill-l', c); r.setProperty('--brand-on-l', '#fff'); r.setProperty('--brand-ink-l', c); r.setProperty('--brand-l', c + '1A');
@@ -153,6 +153,7 @@
         return;
       }
       D = d; brand(d.workshop || {});
+      d.allVehicles = d.vehicles || []; d.vehicles = d.allVehicles.filter(function (v) { return !v.sold; });   // sold: off their lists, its invoices still show the reg
       try { if (d.me && d.me.username && d.firm && d.firm.name) localStorage.setItem('noble:portal:firm', JSON.stringify({ u: String(d.me.username).toLowerCase(), n: d.firm.name })); } catch (e) { }
       var a = document.activeElement;
       if (quiet && a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;   // never under someone typing

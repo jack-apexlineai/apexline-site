@@ -95,7 +95,13 @@ WS.check = function (id) { return find(WS.state.checks, id); };
 WS.stockItem = function (id) { return find(WS.state.stock, id); };
 WS.stockByName = function (nm) { return WS.state.stock.filter(function (s) { return s.name === nm; })[0] || null; };
 WS.jobsOn = function (day) { return WS.state.jobs.filter(function (j) { return j.date === day; }); };
-WS.vehiclesOf = function (opId) { return WS.state.vehicles.filter(function (v) { return v.operatorId === opId; }); };
+/* Sold / no longer ours (18 Dec, the office: "it's been sold, we don't look after that anymore ... take this whole vehicle off
+   this system"): v.sold = { at, by, date, note }. Never deleted: its jobs, sheets and invoices stay for the records. It comes
+   off every working list (vehicles, due dates, reminders, the calendar, the iPads, the customer's portal) and shows under
+   Vehicles, Sold / removed, with Put it back (sold.js). */
+WS.isSold = function (v) { return !!(v && v.sold && v.sold.at); };
+WS.liveVehicles = function () { return (WS.state.vehicles || []).filter(function (v) { return v && !WS.isSold(v); }); };
+WS.vehiclesOf = function (opId, withSold) { return WS.state.vehicles.filter(function (v) { return v.operatorId === opId && (withSold || !WS.isSold(v)); }); };
 
 WS.STATUS = {
   booked: { label: 'Booked in', cls: '' },
@@ -424,7 +430,7 @@ WS.dueState = function (dateStr) {
    and history are all kept; they are left out of the booking pickers, the Customers list (unless Show old customers is on),
    reminders, the calendar's due items and the Compliance planner. Back as a customer undoes it. */
 WS.isOldOp = function (o) { o = typeof o === 'string' ? WS.operator(o) : o; return !!(o && o.oldCustomer); };
-WS.isOldVeh = function (v) { return !!(v && v.operatorId && WS.isOldOp(v.operatorId)); };
+WS.isOldVeh = function (v) { return !!(v && (WS.isSold(v) || (v.operatorId && WS.isOldOp(v.operatorId)))); };   // sold counts the same: nothing due to chase
 WS.pickOps = function (keep) { return (WS.state.operators || []).filter(function (o) { return !o.oldCustomer || (keep && o.id === keep); }); };
 WS.dueItems = function (withinDays) {
   var out = [];
@@ -447,7 +453,7 @@ WS.erStats = function () {
   var S = WS.state, T = WS.day(0);
   var pmis = S.jobs.filter(function (j) { return j.type === 'PMI' && j.status === 'done' && WS.daysBetween(j.date, T) <= 90; });
   // a vehicle whose safety inspection has run past its due date was not done on time
-  var withPmi = S.vehicles.filter(function (v) { return !!v.nextPmi; });
+  var withPmi = S.vehicles.filter(function (v) { return !!v.nextPmi && !WS.isSold(v); });
   var late = withPmi.filter(function (v) { return WS.daysBetween(T, v.nextPmi) < 0; }).length;
   var pmiOnTime = withPmi.length ? Math.round((withPmi.length - late) / withPmi.length * 100) : 100;
   var defects = pmis.reduce(function (s, j) { return s + (j.defects || []).length; }, 0);

@@ -147,7 +147,7 @@
     }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
     L.yard = groups(hereAll);
     (WS.state.vehicles || []).forEach(function (v) {   // parked with no job: joins the vehicle's row, or is a row of its own
-      if (!vHere(v)) return;
+      if (!vHere(v) || WS.isSold(v)) return;
       var g = L.yard.filter(function (x) { return x.u === v.id; })[0];
       if (g) g.park = v; else L.yard.push({ u: v.id, jobs: [], park: v });
     });
@@ -323,7 +323,7 @@
   function matches() {
     var q = norm(O.crQ);
     if (q.length < 2) return [];
-    return WS.state.vehicles.filter(function (v) { return norm(v.reg).indexOf(q) >= 0 || (v.fleetNo && norm(v.fleetNo).indexOf(q) >= 0); })
+    return WS.liveVehicles().filter(function (v) { return norm(v.reg).indexOf(q) >= 0 || (v.fleetNo && norm(v.fleetNo).indexOf(q) >= 0); })
       .sort(function (a, b) {
         var ra = norm(a.reg), rb = norm(b.reg);
         return ((rb === q) - (ra === q)) || ((rb.indexOf(q) === 0) - (ra.indexOf(q) === 0)) || ra.localeCompare(rb);

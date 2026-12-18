@@ -171,6 +171,7 @@
   WS.dueSoonUnactioned = function () {
     var st = WS.state, T = WS.day(0), rem = st.reminders || {}, out = [];
     st.vehicles.forEach(function (v) {
+      if (WS.isSold(v)) return;   // sold: nothing due
       WS.DUE_KINDS.forEach(function (k) {
         var d = v[k.key];
         if (!d) return;
@@ -189,7 +190,7 @@
     var clocked = st.settings.fitters.filter(function (f) {
       return WS.dayPlan(f.id, T).some(function (j) { return (j.clockOns || []).some(function (c) { return !c.end; }); });
     }).length;
-    var vor = st.vehicles.filter(function (v) { return v.vor; }).length;
+    var vor = WS.liveVehicles().filter(function (v) { return v.vor; }).length;
     var overdue = WS.dueItems(-1).length;
     var sent = st.approvals.filter(function (a) { return a.status === 'Sent'; });
     var ops = {};

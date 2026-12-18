@@ -497,7 +497,7 @@
     var items = all.filter(function (i) { return !i.vehicle.vor && !WS.compSkipped(i); });
     var linked = all.filter(function (i) { var s = !i.vehicle.vor && WS.compSkipped(i); return s && s.job; });   // already booked in on a job: shown, never counted
     var hidden = all.filter(function (i) { var s = !i.vehicle.vor && WS.compSkipped(i); return s && !s.job; });
-    var vorVeh = WS.state.vehicles.filter(function (v) { return v.vor; });
+    var vorVeh = WS.liveVehicles().filter(function (v) { return v.vor && !WS.isOldVeh(v); });
     var over = items.filter(function (i) { return i.st.days < 0; });
     var soon = items.filter(function (i) { return i.st.days >= 0 && i.st.days <= 14; });
     var toSun = (7 - WS.parse(WS.day(0)).getDay()) % 7, week = items.filter(function (i) { return i.st.days >= 0 && i.st.days <= toSun; });   // today to Sunday (15 Dec: "what we've actually got due this week")
@@ -519,7 +519,7 @@
       stat('Overdue now', over.length, over.length ? 'deal with these today' : 'nothing overdue', over.length ? 'bad' : 'ok') +
       stat('Due this week', week.length, 'today to Sunday', week.length ? 'warn' : 'ok') +
       stat('Due in 14 days', soon.length, 'book them in', soon.length ? 'warn' : 'ok') +
-      stat('Due in 6 months', items.length, 'across ' + (WS.state.vehicles.length - vorVeh.length) + ' vehicles on the road') +
+      stat('Due in 6 months', items.length, 'across ' + (WS.liveVehicles().length - vorVeh.length) + ' vehicles on the road') +
       stat('Vehicles off the road', vorVeh.length, vorVeh.length ? 'left off this list' : 'all running', vorVeh.length ? 'bad' : 'ok') +
       '</div>' +
       '<div class="card"><div class="ch"><h2>The next six months</h2></div>' +
@@ -845,11 +845,11 @@
       '<div class="card"><div class="ch"><h2>Four week submission</h2></div>' +
       '<div class="hint">This is the file the scheme asks for. It pulls straight out of the job cards, so nobody has to build it by hand at month end.</div>' +
       '<div class="tablewrap" style="margin-top:12px"><table class="tbl"><tbody>' +
-      '<tr><td>Vehicles on the licence</td><td class="num b">' + WS.state.vehicles.length + '</td></tr>' +
+      '<tr><td>Vehicles on the licence</td><td class="num b">' + WS.liveVehicles().length + '</td></tr>' +
       '<tr><td>Safety inspections in the period</td><td class="num b">' + e.pmiCount + '</td></tr>' +
       '<tr><td>Inspections on time</td><td class="num b">' + e.pmiOnTime + '%</td></tr>' +
       '<tr><td>Driver defect reports</td><td class="num b">' + WS.state.checks.filter(function (c) { return c.defects.length; }).length + '</td></tr>' +
-      '<tr><td>Vehicles off the road now</td><td class="num b">' + WS.state.vehicles.filter(function (v) { return v.vor; }).length + '</td></tr>' +
+      '<tr><td>Vehicles off the road now</td><td class="num b">' + WS.liveVehicles().filter(function (v) { return v.vor; }).length + '</td></tr>' +
       '</tbody></table></div></div></div>';
   };
 
@@ -863,7 +863,7 @@
         ['MOT first time pass %', e.motFirstTime, WS.state.settings.erTargets.motFirstTime],
         ['Driver checks completed %', e.driverChecks, WS.state.settings.erTargets.driverChecks],
         [], ['Vehicle', 'Operator', 'Last PMI', 'Next PMI', 'Annual test', 'Status']];
-      WS.state.vehicles.forEach(function (v) {
+      WS.liveVehicles().forEach(function (v) {
         rows.push([v.reg, (WS.operator(v.operatorId) || {}).name || '', v.lastPmi, v.nextPmi, v.annualTest, v.vor ? 'VOR' : 'In service']);
       });
       WS.download('earned-recognition-' + WS.day(0) + '.csv', WS.csv(rows));

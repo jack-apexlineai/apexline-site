@@ -25,7 +25,7 @@
     return s.slice(i) === l.slice(i + 1);
   }
   WS.regOneOff = function (a, b) { return oneOff(key(a), key(b)); };
-  function fleet() { return (WS.state.vehicles || []).filter(function (v) { return v && v.reg && !v.archived; }); }
+  function fleet() { return (WS.state.vehicles || []).filter(function (v) { return v && v.reg && !v.archived && !(WS.isSold && WS.isSold(v)); }); }
   /* the vehicle the reg was most likely meant to be: the customer's own first, then anyone's; none when the reg is on a fleet */
   WS.regNear = function (reg, opId) {
     var k = key(reg), V = fleet();
