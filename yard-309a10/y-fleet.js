@@ -213,7 +213,7 @@
     V.money = function () {
       var s = S(), L = doneThisMonth(), rev = L.reduce(function (a, o) { return a + (o.price || 0) + overAmt(o); }, 0), ag = K.aged(), R = profit(), pr = R.reduce(function (a, r) { return a + r.profit; }, 0);
       var cash = YC.cashItems(s, Y()).filter(function (x) { return x.state === 'collected' && sameMonth(x.day); }).reduce(function (a, x) { return a + x.cash.gross; }, 0);
-      var todo = Y().jobs.filter(function (j) { return j.day === 0 && j.status === 'done' && !YC.isCash(j) && !j.invoiced; });
+      var todo = Y().jobs.filter(function (j) { return j.day === 0 && j.status === 'done' && !YC.isCash(j) && !j.invoiced && (j.price || 0) > 0; });
       var over = window.DSGBRIDGE ? window.DSGBRIDGE() : '';
       return '<div class="ykpis"><button class="card kpi hero" data-act="y5Drill" data-k="rev"><small>' + ic('pound') + 'Sales, ' + h(monthName()) + '</small><b>' + money(rev) + '</b><span class="d">' + plural(L.length, 'job') + ' done, tap for the list</span></button><button class="card kpi" data-act="go" data-v="credit"><small>' + ic('receipt') + 'Owed to you</small><b>' + money(ag.total) + '</b><span class="d">' + money(ag.over) + ' overdue</span></button>' +
         '<button class="card kpi" data-act="go" data-v="cash"><small>' + ic('pound') + 'Cash this month</small><b>' + money(cash) + '</b><span class="d">paid cash sales, in your accounts</span></button><button class="card kpi" data-act="go" data-v="lorryprofit"><small>' + ic('truck') + 'Profit, all lorries</small><b class="' + (pr < 0 ? 'bad' : 'ok') + '">' + money(pr) + '</b><span class="d">open Profit per lorry</span></button></div>' + over +
@@ -224,7 +224,7 @@
         '<p class="muted yfoot">Every sale goes to your accounts package with its VAT: invoices when they are raised, cash jobs as paid cash sales when the driver answers. Payments come back to credit control.</p>';
     };
     A.y5InvAll = function () {
-      var s = S(), n = 0; Y().jobs.filter(function (j) { return j.day === 0 && j.status === 'done' && !YC.isCash(j) && !j.invoiced; }).forEach(function (j) { var c = CS.cust(j.cust), id = O.invNo(j), ov = overAmt(j); j.invoiced = id; if (c && !s.invoices.some(function (i) { return i.id === id; })) { s.invoices.unshift({ id: id, cust: j.cust, amount: (j.price || 0) + ov, issued: 0, due: c.limit ? 30 : 7, status: 'unpaid', jobs: [j.id], what: YC.whatShort(j) + ', ' + j.site.name.split(',')[0], over: ov || null }); n++; } });
+      var s = S(), n = 0; Y().jobs.filter(function (j) { return j.day === 0 && j.status === 'done' && !YC.isCash(j) && !j.invoiced && (j.price || 0) > 0; }).forEach(function (j) { var c = CS.cust(j.cust), id = O.invNo(j), ov = overAmt(j); j.invoiced = id; if (c && !s.invoices.some(function (i) { return i.id === id; })) { s.invoices.unshift({ id: id, cust: j.cust, amount: (j.price || 0) + ov, issued: 0, due: c.limit ? 30 : 7, status: 'unpaid', jobs: [j.id], what: YC.whatShort(j) + ', ' + j.site.name.split(',')[0], over: ov || null }); n++; } });
       Y().v++; save(); UI.render(); toast(plural(n, 'invoice') + ' raised and sent to your accounts package. Demo, nothing is sent', 'receipt');
     };
 

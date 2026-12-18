@@ -133,10 +133,31 @@
           return '<div class="rowline"><div class="bd"><b>' + h(CS.jobDesc(j)) + '</b><small>' + j.id + (yard ? '' : ' · ' + h(CS.sup(j.sup).name)) + (j.status === 'onhire' && j.svc === 'skip' ? ' · ' + (-j.day) + ' days on site' : ' · ' + CS.fmtDay(j.day)) + '</small>' + (coll ? '<span style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-act="yBookFor" data-c="' + id + '" data-site="' + i + '" data-type="exchange" data-size="' + (j.size || 8) + '">' + ic('exchange') + 'Exchange</button><button class="btn sm" data-act="yBookFor" data-c="' + id + '" data-site="' + i + '" data-type="collect" data-size="' + (j.size || 8) + '">' + ic('truck') + 'Collection</button></span>' : '') + '</div>' +
               (coll ? H.stTag(j.status) : (yard && j.status === 'booked' ? '<span class="tag amber">Booked</span>' : H.stTag(j.status))) + '</div>'; }).join('') || '<div class="muted" style="font-size:12.5px;padding:6px 0 2px">Nothing live here.</div>') + '</div>';
     }).join('');
+    var kpis = '<div class="grid g3"><div class="card kpi"><small>Jobs</small><b>' + js.length + '</b></div><div class="card kpi"><small>Margin</small><b>' + money(m) + '</b></div><div class="card kpi"><small>Owes</small><b>' + money(cr.owed) + '</b></div></div>';
+    var YD = window.DSGYC && S().yard ? window.DSGYC.ensure(S(), CS) : null;
+    if (YD) {   /* the yard's own lorries: the skips on each site and the jobs booked, from the yard itself */
+      var YC = window.DSGYC, same = function (a, b) { return a && b && a.pc === b.pc && a.name === b.name; };
+      var dl = function (off) { return off === 0 ? 'Today' : off === 1 ? 'Tomorrow' : YC.dayDate(off).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); };
+      var ons = (YD.onsite || []).filter(function (o) { return o.cust === id; }), jb = (YD.jobs || []).filter(function (j) { return j.cust === id && j.status !== 'done' && j.day >= 0; }).sort(function (a, b) { return a.day - b.day || a.win[0] - b.win[0]; });
+      var JST = { planned: ['Booked', ''], onway: ['On the way', 'brand'], onsite: ['On site', 'mail'] };
+      kpis = '<div class="grid g3"><div class="card kpi"><small>Skips on site</small><b>' + ons.length + '</b></div><div class="card kpi"><small>Jobs booked</small><b>' + jb.length + '</b></div><div class="card kpi"><small>Owes</small><b>' + money(cr.owed) + '</b></div></div>';
+      sites = c.sites.map(function (st, i) {
+        var so = ons.filter(function (o) { return same(o.site, st); }), sj = jb.filter(function (j) { return same(j.site, st); });
+        return '<div class="ycu-site"><div class="ycu-sh">' + ic('map-pin') + '<b>' + h(st.name) + '</b><span class="muted">' + h(st.pc) + '</span></div>' +
+          so.map(function (o) {
+            var d = -o.since, over = d > o.hire;
+            return '<div class="ycu-r"><div class="bd"><b>' + o.size + ' yard skip on site</b><small>' + h(o.id) + ' · ' + d + ' of ' + o.hire + ' days' + (over ? ', over its hire' : '') + ' · ' + h((YC.STREAMS[o.stream] || {}).n || '') + '</small></div>' +
+              (o.booked ? (o.bookedJob ? '<button class="tag ok" data-act="yJob" data-id="' + h(o.bookedJob) + '">' + ic('check') + h(o.booked) + '</button>' : '<span class="tag ok">' + ic('check') + h(o.booked) + '</span>')
+                : '<span class="ycu-a"><button class="btn sm" data-act="yBookFor" data-c="' + id + '" data-site="' + i + '" data-type="exchange" data-size="' + o.size + '" data-skip="' + h(o.id) + '">' + ic('exchange') + 'Exchange</button><button class="btn sm" data-act="yBookFor" data-c="' + id + '" data-site="' + i + '" data-type="collect" data-size="' + o.size + '" data-skip="' + h(o.id) + '">' + ic('truck') + 'Collection</button></span>') + '</div>';
+          }).join('') +
+          sj.map(function (j) { var t = JST[j.status] || JST.planned; return '<button class="ycu-r ycu-j" data-act="yJob" data-id="' + h(j.id) + '"><div class="bd"><b>' + h(YC.what(j)) + '</b><small>' + h(j.id) + ' · ' + h(dl(j.day)) + ', ' + h(YC.winBand(j)) + '</small></div><span class="tag ' + t[1] + '">' + t[0] + '</span></button>'; }).join('') +
+          (so.length || sj.length ? '' : '<div class="muted ycu-none">Nothing on this site.</div>') + '</div>';
+      }).join('');
+    }
     H.drawer(h(c.name) + ' ' + creditTag(cr), h(c.contact) + ' · ' + h(c.type) + ' · ' + h(c.terms),
-      '<div class="grid g3"><div class="card kpi"><small>Jobs</small><b>' + js.length + '</b></div><div class="card kpi"><small>Margin</small><b>' + money(m) + '</b></div><div class="card kpi"><small>Owes</small><b>' + money(cr.owed) + '</b></div></div>' +
+      kpis +
       (cr.card ? '' : '<div class="sec"><h3>Credit</h3>' + creditBar(cr) + (cr.why ? '<div class="note" style="margin-top:8px;background:var(--bad-l)">' + ic('lock') + '<span>' + h(cr.why) + ' New bookings are held until it is paid, unless you say otherwise.</span></div>' : (cr.overdue ? '<div class="note" style="margin-top:8px">' + ic('alert') + '<span>' + money(cr.overdue, true) + ' is ' + cr.worst + ' days late. Reminders are going out.</span></div>' : '')) + '</div>') +
-      '<div class="sec"><h3>Sites and what is on them</h3>' + sites + (c.swapDays ? '<div class="note" style="margin-top:8px">' + ic('sparkles') + '<span>' + h(c.first) + ' has swapped skips about every ' + c.swapDays + ' days at ' + h(c.sites[0].name) + '. You get a nudge when one is due.</span></div>' : '') + '</div>' +
+      (YD ? '<div class="ycu"><h3>Sites, skips on hire and jobs booked</h3>' + sites + '</div>' : '<div class="sec"><h3>Sites and what is on them</h3>' + sites + (c.swapDays ? '<div class="note" style="margin-top:8px">' + ic('sparkles') + '<span>' + h(c.first) + ' has swapped skips about every ' + c.swapDays + ' days at ' + h(c.sites[0].name) + '. You get a nudge when one is due.</span></div>' : '') + '</div>') +
       '<div class="sec"><h3>Contact</h3><dl class="kv"><dt>Phone</dt><dd>' + h(c.phone) + '</dd><dt>Email</dt><dd>' + h(c.email) + '</dd><dt>Looked after by</dt><dd>' + (c.owner === 'sam' ? h(CS.bde()) : 'Dave') + '</dd></dl></div>',
       (S().yard ? '<button class="btn pri" data-act="yBookFor" data-c="' + c.id + '" data-site="0">' + ic('plus') + 'New booking</button>' : '') +
       '<button class="' + (S().yard ? 'btn' : 'btn pri') + '" data-act="msgParty" data-type="customer" data-id="' + c.id + '">' + ic('whatsapp') + 'Message ' + h(c.first) + '</button>' +

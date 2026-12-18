@@ -59,6 +59,7 @@
   YC.isRoro = function (j) { return (j.size || 0) >= 20 && j.type !== 'grab' && j.type !== 'muck'; };
   YC.priceFor = function (Y, j) {
     var P = YC.prices(Y);
+    if (j.type === 'collect') return 0;   /* a collection is part of the hire: skips are all-in */
     if (j.type === 'grab') return P.grab * (j.loads || 1);
     if (j.type === 'muck') return P.muck * (j.loads || 1);
     if (YC.isRoro(j)) return (P.roro[j.size >= 30 ? 40 : 20]).price;
@@ -141,7 +142,7 @@
   YC.win = function (j) { return YC.hhmm(j.win[0]) + ' to ' + YC.hhmm(j.win[1]); };
   /* the day plan's time windows: 7 to 9, 8 to 12, 12 to 4 (the day plan also moves a job for an access note) */
   YC.winBand = function (j) { var K = window.DSGY && window.DSGY.kit; if (K && K.planWin) return K.planWin(j); return j.win[0] < 480 ? '7 to 9' : j.win[0] < 720 ? '8 to 12' : '12 to 4'; };
-  YC.DATAV = 7;   /* sample data version: a saved day from before round 4 is rebuilt */
+  YC.DATAV = 8;   /* 8: collections are included in the hire, so the day is rebuilt with them at no charge */
   YC.TRAVEL = 150000; YC.DWELL = 70000;   /* demo time: a leg takes two and a half minutes, a stop a little over one */
 
   /* ---------- building the day ---------- */
@@ -628,7 +629,7 @@
       '<path d="M120 150 L276 150 L258 206 L138 206 Z" fill="' + col + '"/><path d="M120 150 L276 150 L273 160 L123 160 Z" fill="#08402F33"/>' +
       (kind === 'collect' ? '<path d="M136 150 Q170 120 200 140 Q230 118 262 150 Z" fill="#8C7B65"/>' : '') +
       '<text x="198" y="190" font-family="Arial" font-weight="700" font-size="16" fill="#fff" text-anchor="middle">' + (size ? size + ' YD' : 'GRAB') + '</text>' +
-      '<rect x="8" y="8" width="104" height="22" rx="11" fill="#08402FAA"/><text x="60" y="23" font-family="Arial" font-size="11" fill="#fff" text-anchor="middle">Sample photo</text></svg>';
+      '</svg>';
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   };
   YC.sampleSig = function (name) {

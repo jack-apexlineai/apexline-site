@@ -259,3 +259,24 @@ body.y2drag #yPlan .ycol.y2ok:not(.none){box-shadow:0 0 0 2px var(--brand);backg
 .y5trip .ic{width:15px;height:15px}
 .y3un-top{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
 .y3sugg{font-size:15px}
+
+/* room at the foot of every screen, so Skipper and the wheel button never sit over the last buttons */
+.main .view{padding-bottom:110px}
+/* a customer's page in the yard: each site, the skips on hire there and the jobs booked */
+.ycu{margin:16px 0 8px}
+.ycu h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:800;margin:0 0 8px}
+.ycu-site{border:1px solid var(--line);border-radius:14px;background:var(--panel);margin-bottom:10px;overflow:hidden}
+.ycu-sh{display:flex;align-items:center;gap:8px;padding:11px 14px;background:var(--panel2);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ycu-sh .ic{color:var(--brand-ink)}
+.ycu-sh b{font-size:14.5px}
+.ycu-r{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line);width:100%;text-align:left;flex-wrap:wrap}
+.ycu-r:last-child{border-bottom:0}
+.ycu-r .bd{flex:1 1 200px;min-width:0}
+.ycu-r .bd b{display:block;font-size:14px}
+.ycu-r .bd small{display:block;color:var(--muted);font-size:12.5px}
+button.ycu-j:hover{background:var(--panel2)}
+.ycu-a{display:flex;gap:6px;flex-wrap:wrap}
+.ycu-a .btn{height:40px}
+.ycu-r .tag{flex:0 0 auto}
+button.tag{cursor:pointer}
+.ycu-none{padding:11px 14px;font-size:13px}

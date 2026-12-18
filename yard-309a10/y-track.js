@@ -284,7 +284,7 @@
       } else if (b.pick) o += '<div class="y3-s"><span class="y3-n">2</span><div class="field">' + (b.oneoff ? '<div class="ycr ok">' + ic('user') + '<span><b>' + h(YC.oneoff(b.oneoff).name) + '</b>, ' + h(YC.oneoff(b.oneoff).phone) + '. Filled in from their last job.</span></div>' : K.creditBox(b.cust)) + '</div></div>';
       if (siteObj(b)) {
         o += '<div class="y3-s"><span class="y3-n">3</span><div class="field"><label>Service</label>' + chips('svc', b.svc, [['skip', 'Skip'], ['grab', 'Grab'], ['muck', 'Muckaway']]) +
-          (skipish ? chips('type', b.type, TYPE_CH) + '<label>Size</label>' + (b.svc === 'skip' ? chips('size', b.size, YC.SIZES.map(function (z) { return [z, z + ' yd']; })) + stockBox(b) : chips('rsize', b.rsize, YC.RORO_SIZES.map(function (z) { return [z, z + ' yd, ' + P.roro[z].incl + ' t incl']; })))
+          (skipish ? chips('type', b.type, TYPE_CH) + '<label>Size</label>' + (b.svc === 'skip' ? chips('size', b.size, YC.SIZES.map(function (z) { return [z, z + ' yd']; })) + stockBox(b) + skipBox(b) : chips('rsize', b.rsize, YC.RORO_SIZES.map(function (z) { return [z, z + ' yd, ' + P.roro[z].incl + ' t incl']; })))
             : chips('loads', b.loads, [[1, '1 load'], [2, '2 loads'], [3, '3 loads'], [4, '4 loads']])) + '</div></div>';
         if (skipish && b.type === 'wait') o += waitFields(b);
         if (skipish && b.type === 'deliver') o += '<div class="y3-s"><span class="y3-n">' + ic('certificate') + '</span><div class="field"><label>Where does it go?</label>' + chips('place', b.place, [['site', 'On the drive or site'], ['road', 'On the road']]) +
@@ -292,7 +292,8 @@
         var days = K.b2Days(b), day = K.b2Day(b);
         o += '<div class="y3-s"><span class="y3-n">4</span><div class="field"><label>Date</label><div class="ydays">' + days.map(function (d) { var n = YC.booked(y, d), cap = YC.cap(d), full = n >= cap; return '<button type="button" data-act="y3Set" data-k="day" data-v="' + d + '" class="' + (d === day ? 'on' : '') + (full ? ' full' : '') + '"' + (full ? ' disabled' : '') + '><b>' + h(K.dayLabel(d)) + '</b><small>' + (full ? 'Full' : n + ' of ' + cap) + '</small><i style="width:' + Math.min(100, Math.round(n / cap * 100)) + '%"></i></button>'; }).join('') + '</div>' +
           '<label>Time window</label>' + chips('time', b.time, (YC.isSat(day) ? BWIN.slice(0, 2) : BWIN).map(function (w) { return [w[0], w[1]]; })) + '</div></div>';
-        o += '<div class="y3-s"><span class="y3-n">' + ic('pound') + '</span><div class="field"><label>Price</label>' + chips('pmode', b.pmode, [['std', 'Standard price ' + money(stdPrice(b))], ['custom', 'Custom price']]) +
+        if (K.b2Job(b).type === 'collect') { b.pmode = 'std'; b.pay = 'invoice'; o += '<div class="y3-s"><span class="y3-n">' + ic('pound') + '</span><div class="field"><label>Price</label><div class="ycr ok" id="y3Incl">' + ic('check') + '<span><b>Included in the hire.</b> Skips are all-in, so the collection is not charged.</span></div></div></div>'; }
+        else o += '<div class="y3-s"><span class="y3-n">' + ic('pound') + '</span><div class="field"><label>Price</label>' + chips('pmode', b.pmode, [['std', 'Standard price ' + money(stdPrice(b))], ['custom', 'Custom price']]) +
           (b.pmode === 'custom' ? '<div class="yprice" style="margin-bottom:8px"><span>£</span><input id="y3PriceIn" data-y3t="price" inputmode="decimal" value="' + h(b.price != null ? b.price : stdPrice(b)) + '"><span class="muted">+ VAT</span></div>' : '') +
           '<label>Payment</label>' + chips('pay', b.pay, [['invoice', 'Invoice'], ['cash', 'Cash'], ['card', 'Card (now)']]) +
           '<small class="muted" id="y3Price">' + h(priceLine(b)) + '</small></div></div>';
@@ -303,6 +304,19 @@
       return o + '</div>';
     }
     function foot3() { var b = st3(); return '<span class="y3tm" id="y3Tm"></span><span class="sp"></span><button class="btn" data-act="close">Cancel</button><button class="btn pri lg" data-act="y3Go" id="yBkGo"' + (ready(b) ? '' : ' disabled') + '>' + ic('check') + 'Book it</button>'; }
+    /* an exchange or collection is for a skip already on the site: show which one, and stop a second booking for a skip that already has one */
+    function lc1(x) { x = String(x || ''); return x.charAt(0).toLowerCase() + x.slice(1); }
+    function siteSkips(b) {
+      var c = b.cust && CS.cust(b.cust), st = siteObj(b); if (!c || !st || (b.type !== 'collect' && b.type !== 'exchange') || b.svc !== 'skip') return null;
+      var L = (Y().onsite || []).filter(function (o) { return o.cust === c.id && o.site.pc === st.pc && o.site.name === st.name && +o.size === +b.size; });
+      return { all: L, free: L.filter(function (o) { return !o.booked; }), pick: L.filter(function (o) { return o.id === b.skip && !o.booked; })[0] || L.filter(function (o) { return !o.booked; })[0] || null };
+    }
+    function skipBox(b) {
+      var r = siteSkips(b); if (!r) return '';
+      if (r.pick) return '<div class="ycr ok" id="y3Skip">' + ic('skip') + '<span>For skip <b>' + h(r.pick.id) + '</b>, on site ' + (-r.pick.since) + ' days.</span></div>';
+      if (r.all.length) { var o = r.all[0]; return '<div class="ycr amber" id="y3Skip">' + ic('alert') + '<span><b>' + h(o.id) + ' already has ' + h(lc1(o.booked)) + ' booked.</b> ' + (o.bookedJob ? '<button type="button" class="btn sm" data-act="yJob" data-id="' + h(o.bookedJob) + '">Open it</button>' : '') + '</span></div>'; }
+      return '<div class="ycr amber" id="y3Skip">' + ic('alert') + '<span>No ' + b.size + ' yard skip of theirs is on this site. Check the size.</span></div>';
+    }
     function draw3() { var m = q('#layer .y3m'); if (!m) return; var bd = m.querySelector('.mbd'), sc = bd.scrollTop; bd.innerHTML = html3(); m.querySelector('.mft').innerHTML = foot3(); bd.scrollTop = sc; tick3(); }
     function tick3() { var t = q('#y3Tm'), b = ui.y3; if (!t || !b) return; var s = Math.floor((Date.now() - b.t0) / 1000); t.innerHTML = ic('clock') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
     setInterval(tick3, 1000);
@@ -378,6 +392,9 @@
       if (j.type === 'wait') { j.wait = waitOf(b); j.log.push({ at: Date.now(), t: 'Wait and load: ' + YC.waitLine(j, y) }); }
       if (ow && b.owAck === 'add') { j.owed = ow.amt; j.notes = ('Collect ' + money(ow.amt, ow.amt % 1 !== 0) + ' cash owed from the last job. ' + j.notes).trim(); j.log.push({ at: Date.now(), t: 'Driver told to collect ' + money(ow.amt) + ' cash owed from the last job' }); }
       if (c && b.pick === 'new' && !c.sites.some(function (s) { return s.pc === site.pc && s.name === site.name; })) c.sites.push({ name: site.name, pc: site.pc });
+      var sk = siteSkips(b);
+      if (sk && !sk.pick && sk.all.length) { toast(h(sk.all[0].id) + ' already has ' + h(lc1(sk.all[0].booked)) + ' booked. Open that booking to change it', 'alert'); y.counters.job--; return; }
+      if (sk && sk.pick) { sk.pick.booked = (j.type === 'exchange' ? 'Exchange ' : 'Collection ') + (off === 1 ? 'tomorrow' : YC.dayDate(off).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })); sk.pick.bookedJob = id; j.notes = ('Skip ' + sk.pick.id + '. ' + j.notes).trim(); }
       y.jobs.push(j);
       var stN = null; if ((j.type === 'deliver' || j.type === 'exchange') && j.size) { if (j.type === 'deliver') { var stk = YC.stock(y)[j.size]; if (stk && stk.yard > 0) stk.yard--; } stN = YC.stockNote(y, j.size, h, site.name); }
       if (perm) { y.permits = y.permits || []; y.permits.unshift({ id: 'PM-' + (600 + y.permits.length), job: id, cust: j.cust, addr: site.name, pc: site.pc, council: YC.councilFor(site.pc), status: 'apply', paidBy: null, price: YC.prices(y).permit, ref: j.permit.ref, from: off, to: off + 14, createdAt: Date.now(), log: [] }); }
@@ -408,7 +425,7 @@
     A.yBookFor = function (el) {
       var d = el.dataset, c = CS.cust(d.c); if (!c) return; var si = Math.max(0, Math.min(c.sites.length - 1, +d.site || 0)), s = c.sites[si];
       A.yBook(); var b = st3(); b.pc = s.pc; b.looked = true; pickKey(b, c.id + ':' + si);
-      if (d.type) { var z = +d.size || 8; b.svc = z >= 20 ? 'roro' : 'skip'; b.type = d.type; if (z >= 20) b.rsize = z >= 30 ? 40 : 20; else b.size = z; }
+      b.skip = d.skip || null; if (d.type) { var z = +d.size || 8; b.svc = z >= 20 ? 'roro' : 'skip'; b.type = d.type; if (z >= 20) b.rsize = z >= 30 ? 40 : 20; else b.size = z; }
       draw3();
     };
     window.DSGY3 = { addrs: addrs, suggest: suggest, col: col, street: street, owedFor: owedFor, knownSites: knownSites };

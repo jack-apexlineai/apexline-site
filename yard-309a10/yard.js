@@ -484,7 +484,7 @@
         '<dt>Lorry</dt><dd>' + (lo ? h(lo.reg + ', ' + lo.driver) : 'Not given a lorry yet') + '</dd><dt>Waste</dt><dd>' + h(st.n) + '</dd><dt>EWC code</dt><dd>' + st.ewc + '</dd>' +
         (j.permit ? '<dt>Road permit</dt><dd>' + h(j.permit.council) + ', ref ' + h(j.permit.ref) + ', until ' + h(dayName(j.permit.to)) + '</dd>' : '') +
         (t ? '<dt>Tip ticket</dt><dd>' + h(t.id) + ', ' + t.net.toFixed(2) + ' t net at ' + h(YC.TIPS[t.site].n) + '</dd>' : '') +
-        (j.price ? '<dt>Price</dt><dd>' + money(j.price) + ' + VAT</dd>' : '') + (j.incl != null && YC.isRoro(j) ? '<dt>Tonnage included</dt><dd>' + j.incl + ' t, then ' + money(YC.prices(Y()).overRate) + ' a tonne</dd>' : '') +
+        (j.type === 'collect' ? '<dt>Price</dt><dd>Included in the hire</dd>' : j.price ? '<dt>Price</dt><dd>' + money(j.price) + ' + VAT</dd>' : '') + (j.incl != null && YC.isRoro(j) ? '<dt>Tonnage included</dt><dd>' + j.incl + ' t, then ' + money(YC.prices(Y()).overRate) + ' a tonne</dd>' : '') +
         (t && t.over ? '<dt>Extra weight</dt><dd>' + t.over.over.toFixed(2) + ' t over, ' + money(t.over.amount, true) + ' + VAT, ' + (t.over.status === 'sent' ? 'invoiced on ' + h(t.over.inv) : 'waiting on the weighbridge screen') + '</dd>' : '') +
         (j.po ? '<dt>PO number</dt><dd>' + h(j.po) + '</dd>' : '') + (j.notes ? '<dt>Driver note</dt><dd>' + h(j.notes) + '</dd>' : '') + cashRows(j) + '</dl>' +
         (j.eta && j.eta.text ? '<div class="ytext">' + ic('message') + '<span><b>Text to the customer, ' + CS.clock(j.eta.at) + '</b>' + h(j.eta.text) + '</span></div>' : '') +
