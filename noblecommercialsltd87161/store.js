@@ -452,7 +452,8 @@ WS.DUE_KINDS = [
   { key: 'annualTest', label: 'Annual test' },
   { key: 'brakeTest', label: 'Laden brake test' },
   { key: 'tacho', label: 'Tacho calibration' },
-  { key: 'loler', label: 'LOLER' }
+  { key: 'loler', label: 'LOLER' },
+  { key: 'serviceDue', label: 'Service' }   // a job on repeat, like an engine service once a year (18 Dec, vehedit.js)
 ];
 WS.dueState = function (dateStr) {
   if (!dateStr) return null;

@@ -55,7 +55,7 @@
      - cleanslate.js: when the office has set "Start from" (compFrom), nothing due before that day;
      - vcal.js bookedFor / calOk: an open job of the matching type (not done, on hold or cancelled) means it is booked in: the
        due card is not shown twice, and the booking date is given. Overdue = before today, as WS.urgency. */
-  var DUE_JOB = { nextPmi: 'PMI', annualTest: 'MOT', brakeTest: 'PMI', tacho: 'Service', loler: 'LOLER' };
+  var DUE_JOB = { nextPmi: 'PMI', annualTest: 'MOT', brakeTest: 'PMI', tacho: 'Service', loler: 'LOLER', serviceDue: 'Service' };
   function skipDate(v, key) { var x = v.compSkip && v.compSkip[key]; return x && typeof x === 'object' ? x.date : x || ''; }
   function bookedJob(v, key, jobs) {
     var ty = DUE_JOB[key];

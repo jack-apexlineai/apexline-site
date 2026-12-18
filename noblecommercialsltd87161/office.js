@@ -695,9 +695,11 @@
       '<div class="row">' +
       '<label class="f"><span class="lb">Booking</span><select class="in" id="bRep">' +
       '<option value="once"' + (d.rep === 'sched' ? '' : ' selected') + '>One-off job</option>' +
-      '<option value="sched"' + (d.rep === 'sched' ? ' selected' : '') + '>On a schedule (repeat inspections)</option></select></label>' +
+      '<option value="sched"' + (d.rep === 'sched' ? ' selected' : '') + '>On a schedule (it repeats)</option></select></label>' +
       '<label class="f" id="bRepWL"' + (d.rep === 'sched' ? '' : ' hidden') + '><span class="lb">Repeat every</span><select class="in" id="bRepW">' +
-      [6, 8, 10, 12].map(function (w) { return '<option value="' + w + '"' + (+d.repW === w ? ' selected' : '') + '>' + w + ' weeks</option>'; }).join('') + '</select></label>' +
+      [6, 8, 10, 12].map(function (w) { return '<option value="' + w + '"' + (+d.repW === w ? ' selected' : '') + '>' + w + ' weeks</option>'; }).join('') + '</select>' +
+      /* 18 Dec, Lily: a service is not an inspection, "it needs to be on repeat once a year": any other job type repeats in months */
+      '<select class="in" id="bRepM" hidden>' + [1, 2, 3, 4, 6, 12, 18, 24].map(function (m) { return '<option value="' + m + '"' + ((+d.repM || 12) === m ? ' selected' : '') + '>' + (m === 12 ? '12 months (once a year)' : m === 24 ? '24 months' : m + ' month' + (m === 1 ? '' : 's')) + '</option>'; }).join('') + '</select></label>' +
       '</div>' +
       '<div class="hint" id="bRepHint"' + (d.rep === 'sched' ? '' : ' hidden') + ' style="margin:-4px 0 12px"></div>' +
       '<label class="f"><span class="lb">Notes for the fitter</span><textarea class="in" id="bNotes" placeholder="What the driver reported, what to look at">' + esc(d.notes || '') + '</textarea></label>' +
@@ -847,18 +849,24 @@
     if (O.bookinDraft.looked && O.bookinDraft.looked === O.bookinDraft.reg) { var again = WS.regLookup(O.bookinDraft.reg); if (again) showLook(again); }
 
     /* one-off, or on a schedule: the inspection comes round every so many weeks from this date */
-    var rep = $('bRep'), repW = $('bRepW');
+    var rep = $('bRep'), repW = $('bRepW'), repM = $('bRepM');
+    function repInsp() { return realType(type.value) === 'PMI'; }   // an inspection repeats in weeks; any other job in months
     function repHint() {
-      var on = rep.value === 'sched';
-      $('bRepWL').hidden = !on; $('bRepHint').hidden = !on;
-      O.bookinDraft.rep = rep.value; O.bookinDraft.repW = +repW.value;
+      var on = rep.value === 'sched', insp = repInsp();
+      $('bRepWL').hidden = !on; $('bRepHint').hidden = !on; repW.hidden = !insp; repM.hidden = insp;
+      O.bookinDraft.rep = rep.value; O.bookinDraft.repW = +repW.value; O.bookinDraft.repM = +repM.value;
       if (!on) return;
-      if (realType(type.value) !== 'PMI') { type.value = 'PMI'; est.value = WS.stdTime('PMI'); }
       var d0 = $('bDate').value || WS.day(0), nx = WS.parse(d0);
-      nx.setDate(nx.getDate() + (+repW.value) * 7);
-      $('bRepHint').innerHTML = 'Inspection every <b>' + (+repW.value) + ' weeks</b> from ' + esc(WS.dateShort(d0)) + '. The one after this is <b>' + esc(WS.dateShort(WS.iso(nx))) + '</b>, and they all go on the vehicle calendar.';
+      if (insp) {
+        nx.setDate(nx.getDate() + (+repW.value) * 7);
+        $('bRepHint').innerHTML = 'Inspection every <b>' + (+repW.value) + ' weeks</b> from ' + esc(WS.dateShort(d0)) + '. The one after this is <b>' + esc(WS.dateShort(WS.iso(nx))) + '</b>, and they all go on the vehicle calendar.';
+      } else {
+        var nm = WS.compNextDue ? WS.compNextDue({ serviceEvery: +repM.value }, 'serviceDue', d0) : '';
+        $('bRepHint').innerHTML = esc(realType(type.value) || 'This job') + ' every <b>' + (+repM.value) + ' month' + (+repM.value === 1 ? '' : 's') + '</b> from ' + esc(WS.dateShort(d0)) + '. The one after this is <b>' + esc(nm ? WS.dateShort(nm) : '') + '</b>, on the vehicle calendar, the due dates and the Compliance planner as Service.';
+      }
     }
-    rep.onchange = repHint; repW.onchange = repHint; $('bDate').onchange = repHint;
+    rep.onchange = repHint; repW.onchange = repHint; repM.onchange = repHint; $('bDate').onchange = repHint;
+    var tch0 = type.onchange; type.onchange = function () { if (tch0) tch0.apply(this, arguments); repHint(); };
     repHint();
     look.onclick = doLook;
     regIn.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); doLook(); } };
@@ -899,7 +907,17 @@
       }
       WS.state.jobs.push(j);
       var more = '';
-      if ($('bRep').value === 'sched' && v) {
+      if ($('bRep').value === 'sched' && v && t !== 'PMI') {
+        // any other job on a schedule (18 Dec): kept as the vehicle's Service due date, every so many months, and this job is
+        // linked to it, so when it is done the next one moves on by itself (office3.js, compLinkSweep)
+        v.serviceEvery = +$('bRepM').value || 12; v.serviceDue = date; v.serviceType = t;
+        v.compSkip = v.compSkip || {};
+        v.compSkip.serviceDue = { date: date, reason: 'Already booked in', note: j.no, job: j.id, jobNo: j.no, by: 'Office', at: new Date().toISOString() };
+        var nm2 = WS.compNextDue ? WS.compNextDue(v, 'serviceDue', date) : '';
+        more = ' Repeats every ' + v.serviceEvery + ' month' + (v.serviceEvery === 1 ? '' : 's') + (nm2 ? ', next one ' + WS.dateShort(nm2) : '') + '.';
+        WS.audit(j, 'Office', 'Booked on a schedule: ' + t + ' every ' + v.serviceEvery + ' month' + (v.serviceEvery === 1 ? '' : 's'));
+        WS.audit(v, 'Office', t + ' on repeat every ' + v.serviceEvery + ' month' + (v.serviceEvery === 1 ? '' : 's') + ', first ' + WS.dateUK(date) + ' (' + j.no + ')');
+      } else if ($('bRep').value === 'sched' && v) {
         // on a schedule: this date is the first inspection and it comes round every so many weeks
         v.pmiWeeks = +$('bRepW').value || 6; v.nextPmi = date; v.pmiMoves = {};
         var nx = WS.parse(date); nx.setDate(nx.getDate() + v.pmiWeeks * 7);

@@ -173,8 +173,9 @@
         b.disabled = false; b.textContent = 'Check again';
         var box = $('dvlaRes'); if (!box) return;
         box.innerHTML = '<div class="reglook" style="margin-top:10px">' + WS.dvlaHtml(res, v) + MOTNOTE + '</div>' +
-          (res.ok ? '<button type="button" class="btn sm" id="dvlaSave" style="margin-top:8px">Save the DVLA details on ' + esc(v.reg) + '</button>' +
-            '<div class="hint" style="margin-top:4px">Fills in what is missing (make, colour, fuel, year, weight) and keeps the road tax and Euro status. Your own model and dates stay.</div>' : '');
+          (res.ok ? '<button type="button" class="btn sm" id="dvlaSave" style="margin-top:8px">' + (O.vehicleDvlaTake ? 'Use the DVLA details' : 'Save the DVLA details on ' + esc(v.reg)) + '</button>' +
+            '<div class="hint" style="margin-top:4px">' + (O.vehicleDvlaTake ? 'Shows where the DVLA differs, to take. The DVLA never gives the model or type: change those with Edit details at the top.' : 'Fills in what is missing (make, colour, fuel, year, weight) and keeps the road tax and Euro status. Your own model and dates stay.') + '</div>' : '');
+        if (res.ok && O.vehicleDvlaTake) { $('dvlaSave').onclick = function () { O.vehicleDvlaTake(v.id, res); }; return; }   // 18 Dec (vehedit.js)
         if (res.ok) $('dvlaSave').onclick = function () {
           var f = WS.dvlaFields(res.vehicle), cur = WS.vehicle(v.id); if (!cur) return;
           ['make', 'colour', 'fuel', 'year', 'firstReg', 'weightKg'].forEach(function (k) { if (f[k] && !cur[k]) cur[k] = f[k]; });

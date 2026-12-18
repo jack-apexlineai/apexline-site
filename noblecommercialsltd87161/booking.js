@@ -4,10 +4,10 @@
   var WS = window.WS;
 
   /* the compliance dates each vehicle carries, with the short name used on the calendar */
-  WS.DUE_SHORT = { nextPmi: 'PMI', annualTest: 'MOT', brakeTest: 'Brake test', tacho: 'Tacho', loler: 'LOLER' };
-  WS.DUE_LONG = { nextPmi: 'PMI', annualTest: 'annual test (MOT)', brakeTest: 'laden brake test', tacho: 'tacho calibration', loler: 'LOLER inspection' };
+  WS.DUE_SHORT = { nextPmi: 'PMI', annualTest: 'MOT', brakeTest: 'Brake test', tacho: 'Tacho', loler: 'LOLER', serviceDue: 'Service' };
+  WS.DUE_LONG = { nextPmi: 'PMI', annualTest: 'annual test (MOT)', brakeTest: 'laden brake test', tacho: 'tacho calibration', loler: 'LOLER inspection', serviceDue: 'service' };
   /* the job a due item books in as */
-  WS.DUE_JOB = { nextPmi: 'PMI', annualTest: 'MOT', brakeTest: 'PMI', tacho: 'Service', loler: 'LOLER' };   // an MOT is one job (8 Dec)
+  WS.DUE_JOB = { nextPmi: 'PMI', annualTest: 'MOT', brakeTest: 'PMI', tacho: 'Service', loler: 'LOLER', serviceDue: 'Service' };   // an MOT is one job (8 Dec)
   WS.JOB_FOR = { 'PMI': 'PMI', 'MOT': 'annual test (MOT)', 'MOT prep': 'annual test (MOT)', 'LOLER': 'LOLER inspection', 'Service': 'service', 'Repair': 'repair', 'Tyres': 'tyres', 'Defect': 'defect' };
 
   WS.urgency = function (date) {
