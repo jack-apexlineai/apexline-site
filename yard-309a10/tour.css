@@ -1,0 +1,32 @@
+/* Steps (tour.js): the welcome card with the list of what was shown, and the Steps button in the top bar */
+.kt-btn{height:38px;gap:6px;padding:0 12px;border-radius:10px;font-weight:700}
+.kt-btn .ic{color:var(--brand-ink,#0B5D44)}
+@media (max-width:560px){.kt-btn span{display:none}.kt-btn{width:38px;padding:0}}
+
+.kt-wel{position:fixed;inset:0;z-index:300;background:rgba(10,10,12,.55);display:flex;align-items:center;justify-content:center;padding:16px;animation:ktfade .2s}
+.kt-wcard{background:var(--panel,#fff);color:var(--ink,#1a1a1a);border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.35);width:min(640px,100%);max-height:calc(100vh - 32px);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:22px 22px 18px;display:flex;flex-direction:column;gap:10px}
+.kt-wh{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.kt-wh img{height:42px}
+.kt-x{height:44px;padding:0 14px;border-radius:10px;font-size:14px;font-weight:700;color:var(--ink2,#333);background:var(--sunk,#f1f1f1)}
+.kt-wcard h2{margin:4px 0 0;font-size:24px;letter-spacing:-.02em}
+.kt-wcard p{margin:0;font-size:15.5px;line-height:1.5;color:var(--ink2,#333)}
+.kt-wcard p.kt-sub{font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:800;color:var(--muted,#666);margin-top:6px}
+.kt-list{flex:0 0 auto;list-style:none;margin:0;padding:0;border:1px solid var(--line,#e5e5e5);border-radius:14px;overflow:hidden}
+.kt-list li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line,#e5e5e5)}
+.kt-list li:last-child{border-bottom:0}
+.kt-no{width:30px;height:30px;border-radius:50%;background:var(--brand-l,rgba(11,93,68,.09));color:var(--brand-ink,#0B5D44);display:grid;place-items:center;font-weight:800;font-size:14px;flex:0 0 auto}
+.kt-bd{flex:1;min-width:0;display:flex;flex-direction:column}
+.kt-bd b{font-size:15px}
+.kt-bd small{font-size:13px;color:var(--muted,#666);line-height:1.4}
+.kt-list .btn{height:44px;flex:0 0 auto;padding:0 14px;border-radius:11px}
+.kt-wb{display:flex;margin-top:4px}
+.kt-wb .btn{height:50px;font-size:15.5px;border-radius:13px;width:100%}
+.kt-foot{font-size:12.5px;color:var(--muted,#666);text-align:center}
+@media (max-width:560px){
+  .kt-wel{padding:8px;align-items:flex-end}
+  .kt-wcard{padding:16px 14px 14px;max-height:calc(100vh - 16px)}
+  .kt-list li{flex-wrap:wrap;row-gap:8px}
+  .kt-list .btn{width:100%;margin-left:42px;width:calc(100% - 42px)}
+}
+@keyframes ktfade{from{opacity:0}}
+@media print{.kt-wel,.kt-btn{display:none!important}}

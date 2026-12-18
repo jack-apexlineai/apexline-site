@@ -144,7 +144,7 @@
   /* ---------- apply to the page as it is drawn ---------- */
   var ATTR = ['alt', 'title', 'aria-label', 'placeholder'];
   function fixEl(el) {
-    if (el.nodeType !== 1) return;
+    if (el.nodeType !== 1 || keep(el)) return;
     if (el.tagName === 'IMG') {
       var src = el.getAttribute('src') || '';
       if (/brand\/logo-inverted\.svg/.test(src) && LOGOI) el.setAttribute('src', LOGOI);
@@ -160,15 +160,18 @@
     }
     if (full && el.classList && el.classList.contains('av') && el.textContent === 'DA') el.textContent = pIni;
   }
-  function fixText(n) { var v = n.nodeValue; if (!v || v.length < 2) return;
+  /* anything inside data-nobrand (the guided tour's own words) is left exactly as written */
+  function keep(el) { return !!(el && el.closest && el.closest('[data-nobrand]')); }
+  function fixText(n) { var v = n.nodeValue; if (!v || v.length < 2) return; if (keep(n.parentNode)) return;
     if (full && v === 'DA' && n.parentNode && n.parentNode.classList && n.parentNode.classList.contains('av')) { n.nodeValue = pIni; return; } var nv = swap(v); if (nv !== v) n.nodeValue = nv; }
   function walk(root) {
     if (root.nodeType === 3) { fixText(root); return; }
     if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
-    if (root.nodeType === 1) { if (root.tagName === 'SCRIPT' || root.tagName === 'STYLE') return; fixEl(root); }
+    if (root.nodeType === 1) { if (root.tagName === 'SCRIPT' || root.tagName === 'STYLE' || keep(root)) return; fixEl(root); }
     var tw2 = document.createTreeWalker(root, 5, null), n;   /* elements and text */
     while ((n = tw2.nextNode())) {
       if (n.nodeType === 3) { var pe = n.parentNode; if (pe && (pe.tagName === 'SCRIPT' || pe.tagName === 'STYLE')) continue; fixText(n); }
+      else if (keep(n)) continue;
       else fixEl(n);
     }
   }
