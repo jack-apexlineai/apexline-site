@@ -1,10 +1,11 @@
 /* GRN Personal HQ: which parts George can see.
    Phase 1 went live 16 Dec 2026. Cut to the simple start 17 Dec (Jack): login, Today, Calendar, Brain dump. Money, journal and projects come back in the drops. To land the next drop, add its name to the list and push.
    18 Dec (George's feedback): 'diary' (Next day diary), 'reset' (19:00 | Reset & Reload), 'mindset', 'pots' (Savings) 'weather' (7 days, Open-Meteo until the Met Office key) and 'ical' (iPhone calendar feed, one way) on. 'caldav' is the two-way Apple link: on only after the real iCloud test. 'ventures' would bring back money on Projects: leave it off.
+   18 Dec 5pm batch: only George's own 17 Dec asks (Jack). 'newsbox' = the short news box on Today he asked for; the full News page ('news') stays off with Delegated, Vault, Reviews and Trends.
    Anything not on the list is hidden completely: no menu link, no box, no link to it.
    'backup' shows the Backups card in Settings: add it only once the nightly backup is switched on.
    Next drops, in order: 'weather' (Met Office key), 'ai' (AI key), 'focus', 'growth', 'health',
    'delegate', 'vault', 'reviews', 'news', 'trends', 'property', 'social', 'business', 'drive'. */
 window.GRN_ON = [
-  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'settings', 'backup'
+  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'settings', 'backup'
 ];

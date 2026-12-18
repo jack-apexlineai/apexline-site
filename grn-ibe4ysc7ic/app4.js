@@ -290,8 +290,9 @@ function newsRows() {
   var l = topNews(NEWS.data.items || []);
   return l.length ? l.map(function (i) { return '<li><span class="grow"><a href="' + esc(i.link) + '" target="_blank" rel="noopener">' + esc(i.t) + '</a><br><span class="asof">' + esc(i.topic) + ' · ' + esc(i.src) + '</span></span></li>'; }).join('') : '<li class="empty sm">No headlines right now.</li>';
 }
-G.boxes.push({ key: 'news', need: 'news', col: 'r', html: function () {
-  return '<div class="box-h"><h2>Latest news <span>top 5</span></h2><div class="r"><a class="btn ghost sm" href="#news">All news</a></div></div><ul class="lines news" id="tdNews">' + newsRows() + '</ul>';
+// 'newsbox' is the short box George asked for on 17 Dec; the full News page is its own flag ('news').
+G.boxes.push({ key: 'news', need: 'newsbox', col: 'r', html: function () {
+  return '<div class="box-h"><h2>Latest news <span>top 5</span></h2>' + (G.on('news') ? '<div class="r"><a class="btn ghost sm" href="#news">All news</a></div>' : '') + '</div><ul class="lines news" id="tdNews">' + newsRows() + '</ul>';
 }, wire: function (box) {
   if (NEWS.data && Date.now() - NEWS.at < 30 * 60000) return;
   G.fn('hq-feed', { action: 'news' }).then(function (d) { NEWS.data = d; NEWS.at = Date.now(); var ul = $('#tdNews'); if (ul) ul.innerHTML = newsRows(); }).catch(function () { var ul = $('#tdNews'); if (ul) ul.innerHTML = '<li class="empty sm">The news is not loading right now.</li>'; });
