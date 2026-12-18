@@ -122,7 +122,7 @@
     job('DSG-1034', 'c6', 1, 'skip', 16, 1, 's3', 305, 405, 'onhire', -10, 'received'),
     job('DSG-1035', 'c6', 0, 'muck', null, 1, 's2', 320, 390, 'done', -5, 'received'),
     job('DSG-1036', 'c5', 0, 'skip', 8, 1, 's7', 320, 425, 'done', -6, 'received', { t: 4.1, permit: true }),
-    job('DSG-1037', 'c3', 0, 'skip', 20, 1, 's13', 410, 545, 'onhire', -4, 'missing'),
+    job('DSG-1037', 'c3', 0, 'skip', 16, 1, 's13', 340, 460, 'onhire', -4, 'missing'),
     job('DSG-1038', 'c4', 0, 'skip', 6, 1, 's1', 180, 240, 'collection', -2, 'received', { colDay: 1 }),
     job('DSG-1039', 'c2', 0, 'skip', 8, 1, 's3', 210, 280, 'onhire', -6, 'missing'),
     job('DSG-1040', 'c7', 0, 'skip', 6, 1, 's1', 180, 240, 'onhire', -14, 'received'),
@@ -154,7 +154,7 @@
   JOBS.forEach(function (j) { if (j.cust === 'c7' || j.cust === 'c8' || j.cust === 'c9' || j.cust === 'c10') j.owner = 'sam'; });
 
   var QUOTES = [
-    { id: 'Q-2218', cust: 'c3', desc: '20 yard RoRo, Byfleet Road', sell: 545, cost: 410, status: 'won', day: -6, job: 'DSG-1037', owner: 'dave' },
+    { id: 'Q-2218', cust: 'c3', desc: '16 yard skip, Byfleet Road', sell: 460, cost: 340, status: 'won', day: -6, job: 'DSG-1037', owner: 'dave' },
     { id: 'Q-2221', cust: 'c8', desc: 'Muck away, 4 loads, Pyrford', sell: 1700, cost: 1380, status: 'sent', day: -3, owner: 'sam' },
     { id: 'Q-2223', lead: 'l2', desc: '2 x 8 yard skips, monthly account', sell: 560, cost: 410, status: 'lost', day: -5, owner: 'sam', lostWhy: 'Went with their usual firm' },
     { id: 'Q-2224', cust: 'c6', desc: '16 yard skips, Chobham, 4 swaps', sell: 1475, cost: 1093, status: 'lost', day: -7, owner: 'dave', lostWhy: 'Job put back to the spring' },
@@ -198,7 +198,7 @@
     { id: 'SS-2291', sup: 's1', job: 'DSG-1041', expected: 205, billed: 205, status: 'matched' },
     { id: 'FR-1180', sup: 's2', job: 'DSG-1035', expected: 320, billed: 320, status: 'matched' },
     { id: 'BW-7734', sup: 's3', job: 'DSG-1031', expected: 210, billed: 210, status: 'matched' },
-    { id: 'RM-0417', sup: 's13', job: 'DSG-1037', expected: 410, billed: 410, status: 'matched' }
+    { id: 'RM-0417', sup: 's13', job: 'DSG-1037', expected: 340, billed: 340, status: 'matched' }
   ];
 
   var LEADS = [

@@ -51,7 +51,7 @@
       });
       YC.LORRIES.forEach(function (l) { runOrder(y, l.id, l.id === 'L1' ? 'DSG-3194' : null); });
       /* Wayne's wait and load at GU22 8LT carries a weight allowance: the weighbridge reads it over */
-      var wl = K.jobById('DSG-3194'); if (wl) { wl.incl = 2; wl.bridgeNet = 2.64; wl.log.push({ at: wl.log[0] ? wl.log[0].at : now, t: '2 t included on the quote, then ' + CS.money(YC.prices(y).overRate) + ' a tonne' }); }
+      var wl = K.jobById('DSG-3194'); if (wl) { wl.bridgeNet = 2.64; }
       /* skips on site: 3 overdue for collection, 1 due soon */
       var os = y.onsite.filter(function (o) { return !o.booked; }), od = os.filter(function (o) { return -o.since > o.hire; });
       od.slice(3).forEach(function (o) { o.since = -(o.hire - 4); });
