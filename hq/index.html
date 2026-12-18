@@ -9,6 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>HQ</title>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="48x48" href="img/favicon-48.png">
+<link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@400;600&family=Cormorant+Garamond:ital,wght@1,600&display=swap" rel="stylesheet">
 <style>
@@ -66,11 +68,6 @@ button:disabled{opacity:.5}
 
 .dash{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:16px;align-items:start}
 .col{display:flex;flex-direction:column;gap:16px;min-width:0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;min-width:0}
-.card-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
-.card-h h2{font-family:var(--head);font-size:17px;margin:0;font-weight:700}
-.card-h a,.card-h .lnk{color:var(--accent);font-weight:600;font-size:14px;text-decoration:none;background:none;padding:0;border:0;cursor:pointer}
-.card-h .cnt{color:var(--muted);font-size:13px;font-family:var(--mono)}
 .grid-auto{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start}
 .lines{list-style:none;margin:0;padding:0}
 .lines li{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);min-width:0}
@@ -116,7 +113,6 @@ th:first-child,td:first-child{text-align:left}
 .quick input{flex:1}
 .empty{color:var(--muted);font-size:14px;padding:10px 2px}
 /* day plan */
-.dp .card-h{flex-wrap:wrap}
 .dp-date{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--muted);margin-left:6px;letter-spacing:.5px}
 .dp-tog button{padding:6px 12px}
 .dp-status{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-bottom:12px}
@@ -272,9 +268,7 @@ button.chip{cursor:pointer}
 
 /* login + lock */
 .gate{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px 16px}
-.gate .card{width:100%;max-width:360px;display:flex;flex-direction:column;gap:10px}
-#lock .card{align-items:center;text-align:center;background:transparent;border:0}
-#lock .logo{width:72px;height:72px;color:var(--hud)}
+#lock .logo{width:96px;height:96px;display:block;margin:0 auto 4px;object-fit:contain}
 #pinTitle{font-family:var(--head);font-size:20px;margin:8px 0 0}
 .dots{display:flex;gap:14px;margin:14px 0 6px}
 .dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--hud);display:block}
@@ -292,47 +286,15 @@ button.chip{cursor:pointer}
 #boot.out{opacity:0;pointer-events:none}
 #boot::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(232,196,104,.035) 0 1px,transparent 1px 4px);pointer-events:none}
 #boot .mono{width:clamp(96px,22vw,150px);height:auto;overflow:visible}
-#boot .car{width:min(560px,92vw);height:auto;overflow:visible}
 .mono .ring{fill:none;stroke:var(--hud);stroke-width:2.5;stroke-dasharray:1;stroke-dashoffset:1;filter:drop-shadow(0 0 6px rgba(232,196,104,.7))}
 .mono .ring2{fill:none;stroke:rgba(232,196,104,.35);stroke-width:1;opacity:0}
 .mono .sig{fill:#FFF4D6;fill-opacity:0;stroke:#FFF4D6;stroke-width:1.1;stroke-dasharray:420;stroke-dashoffset:420;filter:drop-shadow(0 0 5px rgba(160,230,255,.45))}
 .mono .sweep{opacity:0}
-.car .shell{fill:url(#bodyFill);stroke:rgba(246,231,184,.10);stroke-width:1;vector-effect:non-scaling-stroke}
-.car .wingshell{stroke:rgba(246,231,184,.14)}
-.car .tyre{fill:#020409;stroke:rgba(246,231,184,.05);stroke-width:1;vector-effect:non-scaling-stroke}
-.car .arch{fill:none;stroke:rgba(246,231,184,.14);stroke-width:1;vector-effect:non-scaling-stroke}
-.car .hubring{fill:none;stroke:rgba(246,231,184,.05);stroke-width:1;vector-effect:non-scaling-stroke}
-.car .neck{fill:none;stroke:rgba(246,231,184,.22);stroke-width:1.2;vector-effect:non-scaling-stroke}
-.car .rim{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;stroke-dasharray:1;stroke-dashoffset:1}
-.car .rimRoof{stroke:url(#gRoof);stroke-width:2.4;filter:url(#rimGlow)}
-.car .rimNose{stroke:url(#gNose);stroke-width:2;filter:url(#rimGlow)}
-.car .rimWing{stroke:url(#gWing);stroke-width:1.6;filter:url(#rimGlow)}
-.car .rimLamp{stroke:rgba(246,222,152,.55);stroke-width:1.4}
-.car .rimMirror{stroke:rgba(246,222,152,.45);stroke-width:1.3}
-.car .rimDlo{stroke:rgba(246,231,184,.16);stroke-width:1}
-.car .rimDoor{stroke:rgba(246,231,184,.10);stroke-width:1}
-.car .rimHaunch{stroke:rgba(255,255,255,.35);stroke-width:6}
-.car .rimTrace{stroke:#F6DE98;stroke-width:1.15;filter:url(#rimGlow)}
-.car .rimMain{stroke:#F6DE98;stroke-width:1.6}
-#boot.go .car .rimTrace{animation:draw .8s var(--d,1.6s) ease-out forwards}
-#boot.go .car .rimMain{animation:draw 1.6s 1.3s cubic-bezier(.45,.05,.3,1) forwards}
-.car .glint{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke-dasharray:.05 2;stroke-dashoffset:.05;opacity:0;filter:url(#rimGlow)}
-.car .shell,.car .tyre,.car .arch,.car .hubring,.car .neck,.car .floor{opacity:0}
 #boot.go .mono .ring{animation:draw .6s ease-out forwards}
 #boot.go .mono .ring2{animation:fade .5s .35s forwards}
 #boot.go .mono .sig{animation:draw .8s .2s ease-in-out forwards,sigfill .45s .8s ease-out forwards}
 @keyframes sigfill{to{fill-opacity:1}}
 #boot.go .mono .sweep{animation:sweep .7s .95s ease-in-out forwards}
-#boot.go .car .shell,#boot.go .car .tyre,#boot.go .car .arch,#boot.go .car .hubring,#boot.go .car .neck{animation:fade .8s 1.2s ease-out forwards}
-#boot.go .car .floor{animation:fade 1s 1.6s forwards}
-#boot.go .car .rimRoof{animation:draw 1.3s 1.35s cubic-bezier(.45,.05,.3,1) forwards}
-#boot.go .car .rimNose{animation:draw .9s 1.6s ease-out forwards}
-#boot.go .car .rimDlo,#boot.go .car .rimDoor{animation:draw .7s 2s ease-out forwards}
-#boot.go .car .rimLamp,#boot.go .car .rimMirror{animation:draw .45s 2.15s ease-out forwards}
-#boot.go .car .rimWing{animation:draw .55s 2.25s ease-out forwards}
-#boot.go .car .rimHaunch{animation:draw .8s 2.3s ease-out forwards}
-#boot.go .car .glint{animation:glint 1.4s 1.5s cubic-bezier(.4,0,.2,1) forwards}
-@keyframes glint{0%{opacity:0;stroke-dashoffset:.05}15%{opacity:1}85%{opacity:1}100%{opacity:0;stroke-dashoffset:-1}}
 #boot.go .hudrow > div{animation:rise .5s ease-out forwards}
 #boot.go .hudrow > div:nth-child(1){animation-delay:1.25s}
 #boot.go .hudrow > div:nth-child(2){animation-delay:1.35s}
@@ -351,11 +313,10 @@ button.chip{cursor:pointer}
 #boot .hello{font-family:var(--mono);font-size:12px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin:0;opacity:0;text-align:center}
 #boot.go .hello{animation:fade .5s .6s forwards}
 #boot.still *{animation:none!important}
-#boot.still .mono .ring,#boot.still .mono .sig,#boot.still .car .rim,.mono .sig{stroke-dashoffset:0}.mono .sig{fill-opacity:1}
+#boot.still .mono .ring,#boot.still .mono .sig,.mono .sig{stroke-dashoffset:0}.mono .sig{fill-opacity:1}
 #boot.still .mono .sig{fill-opacity:1}
-#boot.still .mono .ring2,#boot.still .car .shell,#boot.still .car .tyre,#boot.still .car .arch,#boot.still .car .hubring,#boot.still .car .neck,#boot.still .car .floor,#boot.still .hello,#boot.still .hudrow > div{opacity:1}
-#boot.still .car .glint{opacity:0}
-@media (prefers-reduced-motion: reduce){#boot *{animation:none!important;transition:none!important}.car .rim{stroke-dashoffset:0}.chip.run .stdot,.dp-stats .stdot{animation:none}}
+#boot.still .mono .ring2,#boot.still .hello,#boot.still .hudrow > div{opacity:1}
+@media (prefers-reduced-motion: reduce){#boot *{animation:none!important;transition:none!important}.chip.run .stdot,.dp-stats .stdot{animation:none}}
 
 /* calendar and clients pages (24 Nov) */
 .pc.cal-meet,.arow.cal-meet{background:rgba(167,139,250,.22);color:#DDD6FE;border-color:rgba(167,139,250,.55)}.arow.cal-meet{--c:#A78BFA}
@@ -530,7 +491,6 @@ body.pdragging,body.pdragging *{cursor:grabbing!important}
   .quick{flex-wrap:wrap}
   .quick input{flex:1 1 100%}
   .quick select{flex:1;max-width:none!important}
-  .card{padding:16px}
   .dpr{grid-template-columns:44px minmax(0,1fr);gap:10px;padding:12px}
   .dp-time{font-size:14px}
   .dp-stats{gap:8px}
@@ -912,6 +872,45 @@ body{background:radial-gradient(1000px 480px at 80% -10%,rgba(212,175,55,.10) 0%
   .plan li .ptag{grid-column:3;justify-self:start}
 }
 
+/* JS monogram (Jack, 17 Dec): one logo file, circular, transparent outside the ring, so no box on black */
+.jslogo{width:120px;height:120px;display:block;margin:0 auto 6px;object-fit:contain}
+.tbhome img.tblogo{width:34px;height:34px;border-radius:50%;object-fit:contain;display:block}
+#boot img.mono{width:clamp(110px,26vw,170px);height:auto;aspect-ratio:1;object-fit:contain;opacity:0;transform:scale(.92)}
+#boot.go img.mono{animation:logoIn .8s .1s ease-out forwards}
+#boot.still img.mono{opacity:1;transform:none;animation:none}
+@keyframes logoIn{to{opacity:1;transform:none}}
+
+/* chess load-in (Jack, 17 Dec): board fades in front to back, the king rises on e1, d1 glows and waits */
+#boot .chess{width:min(560px,94vw);height:auto;overflow:visible}
+.chess .sq{opacity:0;stroke:rgba(232,196,104,.22);stroke-width:.6}
+.chess .sq.d{fill:#070604}
+.chess .sq.l{fill:#2A2112}
+.chess .frame{fill:none;stroke:rgba(232,196,104,.55);stroke-width:1.2;opacity:0}
+.chess .qsq{fill:url(#qGlow);opacity:0}
+.chess .qbeam{fill:url(#qBeam);opacity:0}
+.chess .king{opacity:0}
+.chess .kshadow{fill:rgba(0,0,0,.7)}
+.chess .kbody{fill:url(#kGold);stroke:#F6DE98;stroke-opacity:.55;stroke-width:.8;filter:drop-shadow(0 0 10px rgba(232,196,104,.35))}
+.chess .kshade{fill:rgba(0,0,0,.16)}
+.chess .kline{fill:none;stroke:rgba(70,50,12,.55);stroke-width:1}
+.chess .kglint{fill:url(#kGlintG);opacity:0}
+#boot.go .chess .sq{animation:fade .5s var(--d) ease-out forwards}
+#boot.go .chess .frame{animation:fade .6s .8s ease-out forwards}
+#boot.go .chess .king{animation:kingUp .8s 1s cubic-bezier(.2,.7,.2,1) forwards}
+#boot.go .chess .qsq{animation:qIn .6s 1.5s ease-out forwards,qWait 2.6s 2.1s ease-in-out infinite}
+#boot.go .chess .qbeam{animation:qIn .8s 1.7s ease-out forwards,qWait 2.6s 2.5s ease-in-out infinite}
+#boot.go .chess .kglint{animation:kGlint 1.1s 1.9s ease-in-out forwards}
+@keyframes kingUp{from{opacity:0;translate:0 14px}to{opacity:1;translate:0 0}}
+@keyframes qIn{from{opacity:0}to{opacity:1}}
+@keyframes qWait{0%,100%{opacity:1}50%{opacity:.6}}
+@keyframes kGlint{0%{opacity:0;transform:translateX(-10px) skewX(-18deg)}30%{opacity:1}100%{opacity:0;transform:translateX(90px) skewX(-18deg)}}
+#boot.still .chess .sq,#boot.still .chess .frame,#boot.still .chess .king{opacity:1}
+#boot.still .chess .qsq,#boot.still .chess .qbeam{opacity:.9}
+@media (prefers-reduced-motion: reduce){#boot .chess .sq,#boot .chess .frame,#boot .chess .king{opacity:1}#boot .chess .qsq,#boot .chess .qbeam{opacity:.9}}
+/* light chess touches: king by the level, a faint board under Home's doors */
+.tblv .kg{width:16px;height:20px;flex:none;fill:var(--gold)}
+.door{background:repeating-conic-gradient(rgba(232,196,104,.035) 0 25%,transparent 0 50%) 0 0/36px 36px,linear-gradient(160deg,#15120B,#0B0A08 60%)}
+
 </style>
 </head>
 <body>
@@ -927,6 +926,7 @@ body{background:radial-gradient(1000px 480px at 80% -10%,rgba(212,175,55,.10) 0%
 
 <section id="login" class="gate hide">
   <div class="card">
+    <img class="jslogo" src="img/js-logo-400.webp" width="400" height="400" alt="JS">
     <h2 style="font-family:var(--head);margin:0">HQ</h2>
     <p class="muted small" style="margin:0">Private. Sign in once on this device, then your PIN opens it.</p>
     <input id="lEmail" type="email" placeholder="Email" autocomplete="username">
@@ -938,7 +938,7 @@ body{background:radial-gradient(1000px 480px at 80% -10%,rgba(212,175,55,.10) 0%
 
 <section id="lock" class="gate hide">
   <div class="card">
-    <svg class="logo"><use href="#jsmark"/></svg>
+    <img class="logo" src="img/js-logo-400.webp" width="400" height="400" alt="JS">
     <h2 id="pinTitle">Enter PIN</h2>
     <div class="dots" id="pinDots"><i></i><i></i><i></i><i></i></div>
     <p id="pinMsg" class="small muted" style="min-height:20px;margin:0"></p>
@@ -948,77 +948,27 @@ body{background:radial-gradient(1000px 480px at 80% -10%,rgba(212,175,55,.10) 0%
 </section>
 
 <section id="boot" class="hide" aria-label="HQ starting. Tap to skip.">
-  <svg class="mono" viewBox="0 0 200 200" aria-hidden="true">
+  <img class="mono" src="img/js-logo-400.webp" width="400" height="400" alt="" aria-hidden="true">
+  <p class="hello" id="bootHello">Systems online</p>
+<!-- Chess load-in (Jack, 17 Dec 2026): black and gold board, the king on e1, the queen's square d1 empty and glowing. Own drawing. -->
+  <svg class="chess" viewBox="0 0 600 240" aria-hidden="true">
     <defs>
-      <linearGradient id="sweepG" x1="0" x2="1" y1="0" y2="0">
-        <stop offset="0" stop-color="#fff" stop-opacity="0"/>
-        <stop offset=".5" stop-color="#fff" stop-opacity=".9"/>
-        <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-      </linearGradient>
-      <clipPath id="monoClip"><circle cx="100" cy="100" r="86"/></clipPath>
+      <linearGradient id="kGold" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#8A6620"/><stop offset=".35" stop-color="#F6DE98"/><stop offset=".55" stop-color="#E8C468"/><stop offset="1" stop-color="#7A5A1C"/></linearGradient>
+      <radialGradient id="qGlow" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#F6DE98" stop-opacity=".85"/><stop offset=".6" stop-color="#E8C468" stop-opacity=".25"/><stop offset="1" stop-color="#E8C468" stop-opacity="0"/></radialGradient>
+      <linearGradient id="qBeam" x1="0" x2="0" y1="1" y2="0"><stop offset="0" stop-color="#F6DE98" stop-opacity=".5"/><stop offset="1" stop-color="#F6DE98" stop-opacity="0"/></linearGradient>
+      <linearGradient id="kGlintG" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#FFF4D6" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <clipPath id="kClip"><path d="M0 0 L31 0 Q34 0 34 -3 L34 -6 Q34 -9 30 -10 L26 -11 Q29 -13 29 -16 Q29 -20 23 -21 L19 -22 Q14 -40 13 -62 Q12 -76 14 -84 L19 -86 Q23 -87 23 -90 Q23 -93 18 -94 L14 -95 Q23 -101 25 -110 Q26 -117 19 -119 L15 -120 Q17 -122 17 -124 Q17 -127 12 -127 L4 -126 L4 -130 L11 -130 L11 -136 L4 -136 L4 -144 L0 -144 L-4 -144 L-4 -136 L-11 -136 L-11 -130 L-4 -130 L-4 -126 L-12 -127 Q-17 -127 -17 -124 Q-17 -122 -15 -120 L-19 -119 Q-26 -117 -25 -110 Q-23 -101 -14 -95 L-18 -94 Q-23 -93 -23 -90 Q-23 -87 -19 -86 L-14 -84 Q-12 -76 -13 -62 Q-14 -40 -19 -22 L-23 -21 Q-29 -20 -29 -16 Q-29 -13 -26 -11 L-30 -10 Q-34 -9 -34 -6 L-34 -3 Q-34 0 -31 0 L0 0 Z"/></clipPath>
     </defs>
-    <circle class="ring" cx="100" cy="100" r="88" pathLength="1" transform="rotate(-90 100 100)"/>
-    <circle class="ring2" cx="100" cy="100" r="80"/>
-    <text class="sig" x="100" y="128" text-anchor="middle" font-family="'Cormorant Garamond', Garamond, 'Times New Roman', serif" font-style="italic" font-weight="600" font-size="96" letter-spacing="-8">JS</text>
-    <g clip-path="url(#monoClip)">
-      <g transform="rotate(18 100 100)">
-        <rect class="sweep" x="-150" y="-40" width="70" height="280" fill="url(#sweepG)" style="mix-blend-mode:screen"/>
-      </g>
+    <g class="board"><polygon class="sq d" style="--d:0.24s" points="52.0,232.0 114.0,232.0 130.9,206.5 74.5,206.5"/><polygon class="sq l" style="--d:0.21s" points="114.0,232.0 176.0,232.0 187.3,206.5 130.9,206.5"/><polygon class="sq d" style="--d:0.19s" points="176.0,232.0 238.0,232.0 243.6,206.5 187.3,206.5"/><polygon class="sq l" style="--d:0.16s" points="238.0,232.0 300.0,232.0 300.0,206.5 243.6,206.5"/><polygon class="sq d" style="--d:0.16s" points="300.0,232.0 362.0,232.0 356.4,206.5 300.0,206.5"/><polygon class="sq l" style="--d:0.19s" points="362.0,232.0 424.0,232.0 412.7,206.5 356.4,206.5"/><polygon class="sq d" style="--d:0.21s" points="424.0,232.0 486.0,232.0 469.1,206.5 412.7,206.5"/><polygon class="sq l" style="--d:0.24s" points="486.0,232.0 548.0,232.0 525.5,206.5 469.1,206.5"/><polygon class="sq l" style="--d:0.30s" points="74.5,206.5 130.9,206.5 145.0,185.3 93.3,185.3"/><polygon class="sq d" style="--d:0.27s" points="130.9,206.5 187.3,206.5 196.7,185.3 145.0,185.3"/><polygon class="sq l" style="--d:0.25s" points="187.3,206.5 243.6,206.5 248.3,185.3 196.7,185.3"/><polygon class="sq d" style="--d:0.22s" points="243.6,206.5 300.0,206.5 300.0,185.3 248.3,185.3"/><polygon class="sq l" style="--d:0.22s" points="300.0,206.5 356.4,206.5 351.7,185.3 300.0,185.3"/><polygon class="sq d" style="--d:0.25s" points="356.4,206.5 412.7,206.5 403.3,185.3 351.7,185.3"/><polygon class="sq l" style="--d:0.27s" points="412.7,206.5 469.1,206.5 455.0,185.3 403.3,185.3"/><polygon class="sq d" style="--d:0.30s" points="469.1,206.5 525.5,206.5 506.7,185.3 455.0,185.3"/><polygon class="sq d" style="--d:0.36s" points="93.3,185.3 145.0,185.3 156.9,167.4 109.2,167.4"/><polygon class="sq l" style="--d:0.33s" points="145.0,185.3 196.7,185.3 204.6,167.4 156.9,167.4"/><polygon class="sq d" style="--d:0.31s" points="196.7,185.3 248.3,185.3 252.3,167.4 204.6,167.4"/><polygon class="sq l" style="--d:0.28s" points="248.3,185.3 300.0,185.3 300.0,167.4 252.3,167.4"/><polygon class="sq d" style="--d:0.28s" points="300.0,185.3 351.7,185.3 347.7,167.4 300.0,167.4"/><polygon class="sq l" style="--d:0.31s" points="351.7,185.3 403.3,185.3 395.4,167.4 347.7,167.4"/><polygon class="sq d" style="--d:0.33s" points="403.3,185.3 455.0,185.3 443.1,167.4 395.4,167.4"/><polygon class="sq l" style="--d:0.36s" points="455.0,185.3 506.7,185.3 490.8,167.4 443.1,167.4"/><polygon class="sq l" style="--d:0.42s" points="109.2,167.4 156.9,167.4 167.1,152.0 122.9,152.0"/><polygon class="sq d" style="--d:0.39s" points="156.9,167.4 204.6,167.4 211.4,152.0 167.1,152.0"/><polygon class="sq l" style="--d:0.37s" points="204.6,167.4 252.3,167.4 255.7,152.0 211.4,152.0"/><polygon class="sq d" style="--d:0.34s" points="252.3,167.4 300.0,167.4 300.0,152.0 255.7,152.0"/><polygon class="sq l" style="--d:0.34s" points="300.0,167.4 347.7,167.4 344.3,152.0 300.0,152.0"/><polygon class="sq d" style="--d:0.37s" points="347.7,167.4 395.4,167.4 388.6,152.0 344.3,152.0"/><polygon class="sq l" style="--d:0.39s" points="395.4,167.4 443.1,167.4 432.9,152.0 388.6,152.0"/><polygon class="sq d" style="--d:0.42s" points="443.1,167.4 490.8,167.4 477.1,152.0 432.9,152.0"/><polygon class="sq d" style="--d:0.48s" points="122.9,152.0 167.1,152.0 176.0,138.7 134.7,138.7"/><polygon class="sq l" style="--d:0.45s" points="167.1,152.0 211.4,152.0 217.3,138.7 176.0,138.7"/><polygon class="sq d" style="--d:0.43s" points="211.4,152.0 255.7,152.0 258.7,138.7 217.3,138.7"/><polygon class="sq l" style="--d:0.40s" points="255.7,152.0 300.0,152.0 300.0,138.7 258.7,138.7"/><polygon class="sq d" style="--d:0.40s" points="300.0,152.0 344.3,152.0 341.3,138.7 300.0,138.7"/><polygon class="sq l" style="--d:0.43s" points="344.3,152.0 388.6,152.0 382.7,138.7 341.3,138.7"/><polygon class="sq d" style="--d:0.45s" points="388.6,152.0 432.9,152.0 424.0,138.7 382.7,138.7"/><polygon class="sq l" style="--d:0.48s" points="432.9,152.0 477.1,152.0 465.3,138.7 424.0,138.7"/><polygon class="sq l" style="--d:0.54s" points="134.7,138.7 176.0,138.7 183.8,127.0 145.0,127.0"/><polygon class="sq d" style="--d:0.51s" points="176.0,138.7 217.3,138.7 222.5,127.0 183.8,127.0"/><polygon class="sq l" style="--d:0.49s" points="217.3,138.7 258.7,138.7 261.2,127.0 222.5,127.0"/><polygon class="sq d" style="--d:0.46s" points="258.7,138.7 300.0,138.7 300.0,127.0 261.2,127.0"/><polygon class="sq l" style="--d:0.46s" points="300.0,138.7 341.3,138.7 338.8,127.0 300.0,127.0"/><polygon class="sq d" style="--d:0.49s" points="341.3,138.7 382.7,138.7 377.5,127.0 338.8,127.0"/><polygon class="sq l" style="--d:0.51s" points="382.7,138.7 424.0,138.7 416.2,127.0 377.5,127.0"/><polygon class="sq d" style="--d:0.54s" points="424.0,138.7 465.3,138.7 455.0,127.0 416.2,127.0"/><polygon class="sq d" style="--d:0.60s" points="145.0,127.0 183.8,127.0 190.6,116.7 154.1,116.7"/><polygon class="sq l" style="--d:0.57s" points="183.8,127.0 222.5,127.0 227.1,116.7 190.6,116.7"/><polygon class="sq d" style="--d:0.55s" points="222.5,127.0 261.2,127.0 263.5,116.7 227.1,116.7"/><polygon class="sq l" style="--d:0.52s" points="261.2,127.0 300.0,127.0 300.0,116.7 263.5,116.7"/><polygon class="sq d" style="--d:0.52s" points="300.0,127.0 338.8,127.0 336.5,116.7 300.0,116.7"/><polygon class="sq l" style="--d:0.55s" points="338.8,127.0 377.5,127.0 372.9,116.7 336.5,116.7"/><polygon class="sq d" style="--d:0.57s" points="377.5,127.0 416.2,127.0 409.4,116.7 372.9,116.7"/><polygon class="sq l" style="--d:0.60s" points="416.2,127.0 455.0,127.0 445.9,116.7 409.4,116.7"/><polygon class="sq l" style="--d:0.66s" points="154.1,116.7 190.6,116.7 196.7,107.6 162.2,107.6"/><polygon class="sq d" style="--d:0.63s" points="190.6,116.7 227.1,116.7 231.1,107.6 196.7,107.6"/><polygon class="sq l" style="--d:0.61s" points="227.1,116.7 263.5,116.7 265.6,107.6 231.1,107.6"/><polygon class="sq d" style="--d:0.58s" points="263.5,116.7 300.0,116.7 300.0,107.6 265.6,107.6"/><polygon class="sq l" style="--d:0.58s" points="300.0,116.7 336.5,116.7 334.4,107.6 300.0,107.6"/><polygon class="sq d" style="--d:0.61s" points="336.5,116.7 372.9,116.7 368.9,107.6 334.4,107.6"/><polygon class="sq l" style="--d:0.63s" points="372.9,116.7 409.4,116.7 403.3,107.6 368.9,107.6"/><polygon class="sq d" style="--d:0.66s" points="409.4,116.7 445.9,116.7 437.8,107.6 403.3,107.6"/><polygon class="frame" points="52.0,232.0 548.0,232.0 437.8,107.6 162.2,107.6"/></g>
+    <g class="queen"><polygon class="qsq" points="238.0,232.0 300.0,232.0 300.0,206.5 243.6,206.5"/><path class="qbeam" d="M244.5 218.7 L254.5 98.7 L286.5 98.7 L296.5 218.7 Z"/></g>
+    <g class="king" transform="translate(329.5 218.7) scale(0.914)">
+      <ellipse class="kshadow" cx="2" cy="1" rx="40" ry="7"/>
+      <path class="kbody" d="M0 0 L31 0 Q34 0 34 -3 L34 -6 Q34 -9 30 -10 L26 -11 Q29 -13 29 -16 Q29 -20 23 -21 L19 -22 Q14 -40 13 -62 Q12 -76 14 -84 L19 -86 Q23 -87 23 -90 Q23 -93 18 -94 L14 -95 Q23 -101 25 -110 Q26 -117 19 -119 L15 -120 Q17 -122 17 -124 Q17 -127 12 -127 L4 -126 L4 -130 L11 -130 L11 -136 L4 -136 L4 -144 L0 -144 L-4 -144 L-4 -136 L-11 -136 L-11 -130 L-4 -130 L-4 -126 L-12 -127 Q-17 -127 -17 -124 Q-17 -122 -15 -120 L-19 -119 Q-26 -117 -25 -110 Q-23 -101 -14 -95 L-18 -94 Q-23 -93 -23 -90 Q-23 -87 -19 -86 L-14 -84 Q-12 -76 -13 -62 Q-14 -40 -19 -22 L-23 -21 Q-29 -20 -29 -16 Q-29 -13 -26 -11 L-30 -10 Q-34 -9 -34 -6 L-34 -3 Q-34 0 -31 0 L0 0 Z"/>
+      <path class="kshade" d="M0 -22 L19 -22 Q14 -40 13 -62 Q12 -76 14 -84 L0 -84 Z M0 -95 L14 -95 Q23 -101 25 -110 Q26 -117 19 -119 L0 -119 Z"/>
+      <path class="kline" d="M-26 -11 L26 -11 M-19 -22 L19 -22 M-19 -86 L19 -86 M-14 -95 L14 -95 M-15 -120 L15 -120"/>
+      <rect class="kglint" clip-path="url(#kClip)" x="-40" y="-150" width="14" height="160" transform="skewX(-18)"/>
     </g>
   </svg>
-  <p class="hello" id="bootHello">Systems online</p>
-  <!-- 911 GT-style side profile in studio rim light, drawn for HQ (own artwork, after Jack's reference look) -->
-  <svg class="car" viewBox="0 0 600 200" aria-hidden="true">
-  <defs>
-    <linearGradient id="gTrace" gradientUnits="userSpaceOnUse" x1="262" y1="0" x2="1760" y2="0">
-      <stop offset="0" stop-color="#F6E7B8" stop-opacity=".35"/><stop offset=".25" stop-color="#F6DE98" stop-opacity=".95"/>
-      <stop offset=".6" stop-color="#F6DE98" stop-opacity="1"/><stop offset="1" stop-color="#F6E7B8" stop-opacity=".45"/>
-    </linearGradient>
-    <linearGradient id="gRoof" gradientUnits="userSpaceOnUse" x1="700" y1="0" x2="1600" y2="0">
-      <stop offset="0" stop-color="#F6E7B8" stop-opacity="0"/><stop offset=".18" stop-color="#F6E7B8" stop-opacity=".55"/>
-      <stop offset=".32" stop-color="#F6DE98" stop-opacity="1"/><stop offset=".62" stop-color="#F6DE98" stop-opacity=".9"/>
-      <stop offset=".9" stop-color="#F6E7B8" stop-opacity=".25"/><stop offset="1" stop-color="#F6E7B8" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="gNose" gradientUnits="userSpaceOnUse" x1="262" y1="0" x2="720" y2="0">
-      <stop offset="0" stop-color="#F6E7B8" stop-opacity=".15"/><stop offset=".28" stop-color="#F6DE98" stop-opacity=".95"/>
-      <stop offset=".55" stop-color="#F6DE98" stop-opacity=".7"/><stop offset="1" stop-color="#F6E7B8" stop-opacity="0"/>
-    </linearGradient>
-    <linearGradient id="gWing" gradientUnits="userSpaceOnUse" x1="1500" y1="0" x2="1760" y2="0">
-      <stop offset="0" stop-color="#F6E7B8" stop-opacity=".1"/><stop offset=".5" stop-color="#F6DE98" stop-opacity=".85"/><stop offset="1" stop-color="#F6E7B8" stop-opacity=".5"/>
-    </linearGradient>
-    <linearGradient id="bodyFill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#17130A"/><stop offset=".55" stop-color="#0A0805"/><stop offset="1" stop-color="#050403"/>
-    </linearGradient>
-    <radialGradient id="floorGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#F0C860" stop-opacity=".16"/><stop offset="1" stop-color="#F0C860" stop-opacity="0"/></radialGradient>
-    <filter id="rimGlow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-    <filter id="soft" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
-  </defs>
-  
-  <g transform="scale(.38) translate(-250 -400)">
-    <path class="rim rimTrace rimMain" pathLength="1" d="M860 524 C866 520 882 510 894 503 C906 495 920 486 930 480 C939 473 944 468 950 464 C957 460 962 458 971 456 C980 454 994 451 1008 449 C1021 447 1039 446 1054 445 C1070 444 1087 444 1098 444 C1110 445 1115 445 1124 446 C1134 446 1139 446 1154 448 C1168 450 1186 451 1210 456 C1233 460 1262 466 1292 473 C1323 480 1362 491 1390 499 C1418 506 1444 514 1460 519 C1476 524 1480 526 1488 528 C1497 531 1502 534 1510 537 C1517 540 1527 543 1532 545 C1538 548 1541 549 1544 551 C1546 553 1545 556 1546 558 C1546 562 1547 566 1546 569 C1546 571 1547 573 1545 574 C1543 576 1541 576 1534 576 C1528 576 1519 575 1509 575 C1499 575 1487 574 1477 573 C1467 572 1458 572 1452 572 C1445 571 1442 570 1439 569 C1436 568 1436 566 1433 565 C1430 564 1426 563 1419 562 C1412 562 1393 562 1388 562"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:1.55s" d="M268 742 C268 739 267 730 268 724 C270 719 274 715 278 711 C283 707 290 704 296 700 C302 697 308 694 314 691 C319 688 325 685 329 682 C334 678 337 675 340 672 C343 669 345 666 350 662 C354 659 361 654 368 648 C376 642 387 634 395 628 C403 622 411 616 418 612 C424 608 425 607 432 605 C439 603 447 602 458 600 C470 599 489 597 500 597 C510 596 519 596 524 597 C529 598 528 599 528 600 C529 602 528 603 527 605 C526 607 523 611 522 612"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:1.73s" d="M558 598 C561 597 572 595 578 594 C584 592 590 590 597 588 C604 586 616 583 620 582"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:1.77s" d="M622 582 C627 582 643 581 652 580 C660 579 665 579 673 578 C681 578 694 578 698 578"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:1.83s" d="M780 580 C774 580 750 579 742 579 C733 578 729 578 727 577 C724 576 725 575 726 574 C726 573 724 573 727 570 C731 567 733 565 748 556 C763 548 791 533 817 520 C843 507 881 487 902 478 C922 468 932 463 940 460 C947 458 944 460 945 460 C946 461 948 462 948 462"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:1.90s" d="M840 560 C843 558 852 553 858 550 C864 547 872 544 878 542 C884 541 889 540 894 539 C899 539 906 540 908 540"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:2.18s" d="M1312 578 C1314 578 1321 577 1326 576 C1331 574 1338 569 1340 568"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:2.19s" d="M1330 578 C1332 578 1336 579 1340 580 C1346 580 1357 580 1360 580"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:2.30s" d="M1506 518 C1506 514 1506 500 1506 494 C1507 488 1507 485 1509 482 C1511 480 1513 479 1518 478 C1522 477 1531 476 1534 476"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:2.31s" d="M1524 488 C1528 487 1542 482 1550 480 C1559 477 1569 474 1575 473 C1581 472 1584 473 1586 473 C1587 473 1586 476 1586 476"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:2.31s" d="M1528 522 L1568 522"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:2.35s" d="M1588 470 C1593 468 1608 462 1616 459 C1623 456 1629 454 1634 452 C1638 450 1638 448 1640 445 C1642 443 1642 439 1643 436 C1644 434 1643 431 1648 430 C1653 429 1658 429 1674 428 C1688 428 1727 428 1738 428"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:2.35s" d="M1600 546 C1602 545 1606 544 1610 542 C1613 540 1617 538 1621 536 C1625 533 1628 532 1631 530 C1633 527 1635 525 1637 521 C1639 517 1640 512 1641 508 C1642 503 1642 499 1642 495 C1643 491 1644 488 1644 486"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:2.36s" d="M1608 486 C1610 485 1618 483 1622 481 C1627 479 1632 477 1634 474 C1637 472 1639 469 1640 466 C1640 462 1640 454 1640 452"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:2.38s" d="M1650 604 C1651 604 1654 603 1658 602 C1661 601 1665 600 1668 600 C1672 599 1677 600 1679 600 C1682 600 1684 601 1684 602 C1685 604 1686 605 1685 606 C1684 608 1682 609 1680 610 C1677 612 1672 613 1668 613 C1665 614 1658 614 1656 614"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:2.39s" d="M1658 640 C1661 640 1671 639 1676 638 C1680 637 1684 634 1686 632 C1689 630 1690 627 1691 624 C1691 621 1691 619 1691 617 C1690 615 1690 613 1689 612 C1688 611 1688 611 1687 611 C1686 611 1684 612 1684 612"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:2.39s" d="M1658 632 C1660 632 1665 632 1669 632 C1673 632 1677 632 1680 632 C1684 631 1688 629 1690 628"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:2.41s" d="M1694 628 C1695 629 1698 632 1700 634 C1703 636 1707 640 1710 642 C1714 645 1720 648 1723 650 C1727 652 1730 654 1732 656 C1734 659 1734 662 1735 666 C1735 670 1734 678 1734 680"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:2.42s" d="M1712 486 L1750 486"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:2.43s" d="M1724 688 C1725 695 1728 722 1729 732 C1730 743 1732 746 1733 750 C1734 753 1737 752 1738 752"/>
-    <path class="rim rimTrace" pathLength="1" style="--d:2.44s" d="M1742 428 C1744 428 1749 427 1752 429 C1754 431 1755 434 1756 442 C1758 451 1758 472 1758 478"/>
-    <path class="glint" pathLength="1" d="M860 524 C866 520 882 510 894 503 C906 495 920 486 930 480 C939 473 944 468 950 464 C957 460 962 458 971 456 C980 454 994 451 1008 449 C1021 447 1039 446 1054 445 C1070 444 1087 444 1098 444 C1110 445 1115 445 1124 446 C1134 446 1139 446 1154 448 C1168 450 1186 451 1210 456 C1233 460 1262 466 1292 473 C1323 480 1362 491 1390 499 C1418 506 1444 514 1460 519 C1476 524 1480 526 1488 528 C1497 531 1502 534 1510 537 C1517 540 1527 543 1532 545 C1538 548 1541 549 1544 551 C1546 553 1545 556 1546 558 C1546 562 1547 566 1546 569 C1546 571 1547 573 1545 574 C1543 576 1541 576 1534 576 C1528 576 1519 575 1509 575 C1499 575 1487 574 1477 573 C1467 572 1458 572 1452 572 C1445 571 1442 570 1439 569 C1436 568 1436 566 1433 565 C1430 564 1426 563 1419 562 C1412 562 1393 562 1388 562"/>
-  </g>
-</svg>
   <div class="hudrow" id="bootHud"></div>
   <p class="skip">Tap to skip</p>
 </section>
@@ -1026,7 +976,7 @@ body{background:radial-gradient(1000px 480px at 80% -10%,rgba(212,175,55,.10) 0%
 <div id="app" class="hide">
   <header class="tb" id="tb">
     <div class="tb1">
-      <a class="tbhome" id="tbHome" href="#home" aria-label="Home"><svg><use href="#jsmark"/></svg><svg class="hic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><b class="tbname">HQ</b></a>
+      <a class="tbhome" id="tbHome" href="#home" aria-label="Home"><img class="tblogo" src="img/js-logo-128.webp" width="128" height="128" alt=""><svg class="hic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><b class="tbname">HQ</b></a>
       <small id="hdrSub"></small><span class="sp"></span>
       <a class="tblv" id="tbLv" href="#game" aria-label="Overall level"></a>
       <button class="ghost sm" id="topAdd" aria-label="Add task">+ Task</button>
@@ -1505,7 +1455,7 @@ function hudTiles(s){
     { v: HUD_FIXED.mrr != null ? HUD_FIXED.mrr : m.mrr, label: "MRR", sub: m.nextLive && !m.liveMrr ? "starts " + fmtDay(m.nextLive) : m.customers + (m.customers === 1 ? " customer" : " customers") },
     { v: HUD_FIXED.cash != null ? HUD_FIXED.cash : m.cashMonth, label: "Cash this month", sub: HUD_FIXED.cash != null ? "collected" : (m.unpaid ? gbp(m.unpaid) + " not paid yet" : "collected") },
     { v: m.pipeline, label: "Pipeline", sub: "open, not yet won" },
-    { v: c.open, label: "Today", sub: c.open + " tasks, " + c.calls + (c.calls === 1 ? " call" : " calls"), plain: true },
+    s.gameMissing ? { v: c.open, label: "Today", sub: c.open + " tasks, " + c.calls + (c.calls === 1 ? " call" : " calls"), plain: true } : (() => { const lv = gLevel(pAll(pTotals(s))); return { v: lv.L, label: "Level", sub: lv.rank, plain: true }; })(),
   ];
 }
 function drawHud(tiles, frac){
@@ -3811,6 +3761,7 @@ function gOpenSheet(B){
      Competency: appr, conv, girl_win, edu_hrs, book_done, improve. Body: skill_up. Business: tide, taxpot, draw, dubai_step.
      Lists (Dubai plan, skills, books, courses, scripts, life improvements) are one JSON row each on day 2000-01-01, key doc_*.
    XP: each project has its own XP and level; the overall level is all four added up (same curve as Level up). */
+const KING_D = "M0 0 L31 0 Q34 0 34 -3 L34 -6 Q34 -9 30 -10 L26 -11 Q29 -13 29 -16 Q29 -20 23 -21 L19 -22 Q14 -40 13 -62 Q12 -76 14 -84 L19 -86 Q23 -87 23 -90 Q23 -93 18 -94 L14 -95 Q23 -101 25 -110 Q26 -117 19 -119 L15 -120 Q17 -122 17 -124 Q17 -127 12 -127 L4 -126 L4 -130 L11 -130 L11 -136 L4 -136 L4 -144 L0 -144 L-4 -144 L-4 -136 L-11 -136 L-11 -130 L-4 -130 L-4 -126 L-12 -127 Q-17 -127 -17 -124 Q-17 -122 -15 -120 L-19 -119 Q-26 -117 -25 -110 Q-23 -101 -14 -95 L-18 -94 Q-23 -93 -23 -90 Q-23 -87 -19 -86 L-14 -84 Q-12 -76 -13 -62 Q-14 -40 -19 -22 L-23 -21 Q-29 -20 -29 -16 Q-29 -13 -26 -11 L-30 -10 Q-34 -9 -34 -6 L-34 -3 Q-34 0 -31 0 L0 0 Z";
 const P_ORDER = ["business", "body", "content", "competency"];
 const P_NAME = { home: "Home", business: "Business", body: "Body", content: "Content", competency: "Competency" };
 const NAV = {
@@ -3927,7 +3878,7 @@ function drawLevels(){
   if (S.gameMissing) { $("#tbLv").classList.add("hide"); return; }
   const T = pTotals(), xp = pAll(T), lv = gLevel(xp);
   $("#tbLv").classList.remove("hide");
-  $("#tbLv").innerHTML = `<i>${lv.L}</i><span>LEVEL<b>${esc(lv.rank)}</b></span>`;
+  $("#tbLv").innerHTML = `<svg class="kg" viewBox="-24 -150 48 152" aria-hidden="true"><path d="${KING_D}"/></svg><i>${lv.L}</i><span>LEVEL<b>${esc(lv.rank)}</b></span>`;
   $("#tbLv").setAttribute("aria-label", `Overall level ${lv.L}, ${lv.rank}`);
   P_ORDER.forEach(p => { const e = document.querySelector(`.tbtab[data-p="${p}"] em`); if (e) e.textContent = "LV " + gLevel(T[p]).L; });
 }
