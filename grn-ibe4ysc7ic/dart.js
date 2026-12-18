@@ -13,6 +13,7 @@
     health: 'Body, sleep and checkups', settings: 'Your HQ, your way', household: 'Bills and the house',
     wealth: 'Everything you own and owe', pots: 'Savings, week by week', focus: 'Focus and cash flow',
     delegate: 'What others are doing for you', vault: 'Your important papers', news: 'What matters today',
+    reset: 'Tick off the night, every night', diary: 'Plan tomorrow hour by hour', mindset: 'Be better than yesterday',
     reviews: 'Reviews and alerts', trends: 'How things are moving', property: 'Places worth a look',
     social: 'Your pages and posts', business: 'The businesses at a glance'
   };

@@ -15,9 +15,13 @@ var entSpec = [{ k: 'type', l: 'Type', t: 'select', o: ['Note', 'Link', 'Decisio
 var STAGES = ['Idea', 'Researching', 'Numbers', 'Go', 'Parked'];
 var ventSpec = [{ k: 'name', l: 'Venture', req: true, max: 80 }, { k: 'stage', l: 'Stage', t: 'select', o: STAGES, half: 1 }, { k: 'cost', l: 'Cost to start', t: 'money', min: 0, half: 1 }, { k: 'profit', l: 'Profit a year once running', t: 'money', half: 1 }, { k: 'months', l: 'Months to get running', t: 'number', min: 0, maxv: 120, half: 1 }, { k: 'risks', l: 'Risks', t: 'textarea', h: 70 }, { k: 'next', l: 'Next step', max: 160, half: 1 }, { k: 'next_date', l: 'By', t: 'date', half: 1 }];
 var projState = { tab: 'work' };
+// Money stays off Projects unless the ventures drop is switched on.
+function entSpecNow() { return G.on('ventures') ? entSpec : entSpec.filter(function (f) { return f.k !== 'amount'; }).map(function (f) { return f.k === 'type' ? Object.assign({}, f, { o: f.o.filter(function (o) { return o !== 'Cost'; }) }) : f; }); }
 function mdFor(p) {
   var ents = R('pentry', p.id).sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; });
   var md = '# ' + p.data.name + '\n\nExported from GRN Personal HQ on ' + G.today() + '\n\n**Status:** ' + (p.data.status || 'Active') + '\n\n## Objective\n\n' + (p.data.objective || 'Not set yet.') + '\n';
+  var its = R('ptask', p.id);
+  if (its.length) md += '\n## Items\n' + its.map(function (x) { var d = x.data; return '\n- ' + (d.st === 'Done' ? '[x] ' : '[ ] ') + d.t + [d.pri, d.st, d.date].filter(Boolean).map(function (v) { return ' (' + v + ')'; }).join(''); }).join('') + '\n';
   ['Decision', 'Note', 'Cost', 'Link', 'Document', 'Location'].forEach(function (t) {
     var l = ents.filter(function (e) { return e.data.type === t; }); if (!l.length) return;
     md += '\n## ' + t + (t === 'Cost' ? 's' : 's') + '\n';
@@ -27,20 +31,88 @@ function mdFor(p) {
   if (notes.length) md += '\n## Voice notes that mention it\n' + notes.map(function (n) { return '\n- ' + n.created_at.slice(0, 10) + ': ' + n.body.replace(/\n/g, ' '); }).join('');
   return md + '\n';
 }
+/* Board like his Monday.com (18 Dec): named groups he adds, renames and reorders; items with priority, status and date;
+   HIGH PRIORITY across every group at the top and COMPLETED at the bottom. A group is a workspace, so its file and the ChatGPT export stay. */
+var PRI = ['Critical', 'High', 'Medium', 'Low'], STS = ['Working on it', 'Stuck', 'Done'];
+var MONDAY_GROUPS = ['Noble Commercials', 'Business Development', 'Jeff Gosling - Business Coaching', 'New Contracts', 'Personal', 'Brain dump', 'Things to buy', 'Social Media', 'Branding', 'London Environmental Group', 'Noble Truck Rental', 'ROSE COTTAGE', 'Tool box Talk', 'Workshop maintenance and upgrades'];
+var GCOL = ['#E2B34A', '#3FA56B', '#C9772E', '#5B8DEF', '#A06CD5', '#D9534F', '#2BB3A3', '#E07AB0', '#8FA33A', '#F0C419', '#6C7AE0', '#D98B5F'];
+var pCol = (function () { try { return JSON.parse(localStorage.getItem('grn.pcol') || '{}'); } catch (e) { return {}; } })();
+if (pCol._done === undefined) pCol._done = 1;
+function setCol(k, v) { pCol[k] = v ? 1 : 0; try { localStorage.setItem('grn.pcol', JSON.stringify(pCol)); } catch (e) {} }
+function groups() { return R('project').sort(function (a, b) { return (a.data.sort || 0) - (b.data.sort || 0) || (a.created_at < b.created_at ? -1 : 1); }); }
+function gColor(g, i) { return g.data.color || GCOL[i % GCOL.length]; }
+function priRank(p) { var i = PRI.indexOf(p); return i < 0 ? 9 : i; }
+function itemRow(it, opt) {
+  var d = it.data, t = G.today(), late = d.date && d.date < t && d.st !== 'Done', g = opt.g ? byId(it.parent) : null;
+  var sel = function (k, list, v, lbl) { return '<select class="pchip ' + k + '-' + String(v || 'none').toLowerCase().replace(/[^a-z]+/g, '') + '" data-pset="' + k + '" data-pid="' + it.id + '" aria-label="' + lbl + '"><option value="">' + lbl + '</option>' + list.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>'; };
+  return '<div class="pit' + (d.st === 'Done' ? ' done' : '') + '"><button class="pck" data-pdone="' + it.id + '" aria-pressed="' + (d.st === 'Done' ? 'true' : 'false') + '" aria-label="' + (d.st === 'Done' ? 'Mark not done: ' : 'Mark done: ') + esc(d.t) + '"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-11"/></svg></button>' +
+    '<div class="pmain"><button class="pt" data-pit="' + it.id + '">' + esc(d.t) + '</button><div class="pmeta">' + (g ? '<span class="pg" style="--c:' + gColor(g, groups().indexOf(g)) + '">' + esc(g.data.name) + '</span>' : '') +
+    sel('pri', PRI, d.pri, 'Priority') + (d.st === 'Done' ? '<span class="pchip st-done">Done' + (d.done_at ? ' ' + short(d.done_at) : '') + '</span>' : sel('st', STS, d.st, 'Status')) +
+    '<span class="pdate' + (late ? ' late' : '') + '">' + (d.date ? short(d.date) : '') + '</span></div></div></div>';
+}
+function board(body) {
+  var gs = groups(), all = R('ptask'), open = all.filter(function (x) { return x.data.st !== 'Done'; });
+  var hi = open.filter(function (x) { return x.data.pri === 'Critical' || x.data.pri === 'High'; }).sort(function (a, b) { return priRank(a.data.pri) - priRank(b.data.pri) || ((a.data.date || '9') < (b.data.date || '9') ? -1 : 1); });
+  var done = all.filter(function (x) { return x.data.st === 'Done'; }).sort(function (a, b) { return (a.data.done_at || '') < (b.data.done_at || '') ? 1 : -1; });
+  var have = gs.map(function (g) { return g.data.name.toLowerCase(); }), missing = MONDAY_GROUPS.filter(function (n) { return have.indexOf(n.toLowerCase()) < 0; });
+  var sec = function (key, title, col, items, extra, opt) {
+    var shut = pCol[key];
+    return '<section class="pgrp" style="--c:' + col + '"><div class="pgh"><button class="pgt" data-pcol="' + key + '" aria-expanded="' + (shut ? 'false' : 'true') + '"><span class="car">' + (shut ? '›' : '⌄') + '</span><b>' + title + '</b><small>' + items.length + ' item' + (items.length === 1 ? '' : 's') + '</small></button>' + (extra || '') + '</div>' +
+      (shut ? '' : '<div class="pits">' + items.map(function (it) { return itemRow(it, opt || {}); }).join('') + (opt && opt.add ? '<form class="padd" data-padd="' + opt.add + '"><input class="in" maxlength="140" placeholder="+ Add item" aria-label="Add an item to ' + esc(opt.name) + '"><button class="btn sm">Add</button></form>' : '') + (!items.length && !(opt && opt.add) ? '<div class="empty sm">' + (opt && opt.none) + '</div>' : '') + '</div>') + '</section>';
+  };
+  body.innerHTML = '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="pgAdd">+ New group</button>' + (missing.length ? '<button class="btn ghost sm" id="pgMon">Add my Monday groups (' + missing.length + ')</button>' : '') + '<button class="btn ghost sm" id="pExp">Export all for ChatGPT</button></div>' +
+    sec('_hi', 'HIGH PRIORITY', '#E5484D', hi, '', { g: 1, none: 'Nothing Critical or High right now. Set an item\'s priority and it shows here.' }) +
+    gs.map(function (g, i) {
+      var its = open.filter(function (x) { return x.parent === g.id; }).sort(function (a, b) { return (a.data.sort || 0) - (b.data.sort || 0) || (a.created_at < b.created_at ? -1 : 1); });
+      return sec(g.id, esc(g.data.name), gColor(g, i), its, '<div class="pgx"><button class="btn ghost sm" data-gup="' + g.id + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move ' + esc(g.data.name) + ' up">↑</button><button class="btn ghost sm" data-gdn="' + g.id + '"' + (i === gs.length - 1 ? ' disabled' : '') + ' aria-label="Move ' + esc(g.data.name) + ' down">↓</button><button class="btn ghost sm" data-gmenu="' + g.id + '" aria-label="More for ' + esc(g.data.name) + '">⋯</button></div>', { add: g.id, name: g.data.name });
+    }).join('') +
+    sec('_done', 'COMPLETED', '#3FA56B', done, '', { g: 1, none: 'Tick an item and it moves here.' }) +
+    (gs.length ? '' : '<div class="box">' + empty('No groups yet. Add your own, or tap Add my Monday groups.') + '</div>');
+  $('#pgAdd').addEventListener('click', function () { groupDrawer(null); });
+  if ($('#pgMon')) $('#pgMon').addEventListener('click', function () { var b = gs.length; G.post('records', missing.map(function (n, i) { return { kind: 'project', data: { name: n, status: 'Active', sort: b + i } }; })).then(function (rs) { D.rec = D.rec.concat(rs); G.toast(rs.length + ' groups added. Nothing inside them yet.'); G.render(); }).catch(G.fail); });
+  $('#pExp').addEventListener('click', function () { var t = G.today(); gs.forEach(function (p, i) { setTimeout(function () { G.download(p.data.name.replace(/[^a-z0-9]+/gi, '_') + '.md', mdFor(p), 'text/markdown'); }, i * 400); }); Promise.all(gs.map(function (p) { return saveRec('project', Object.assign({}, p.data, { exported: t }), { id: p.id }); })).then(function () { G.toast(gs.length + ' files exported'); G.render(); }).catch(G.fail); });
+  $$('[data-pcol]', body).forEach(function (b) { b.addEventListener('click', function () { setCol(b.dataset.pcol, !pCol[b.dataset.pcol]); G.render(); }); });
+  var move = function (id, by) { var l = groups(), i = l.findIndex(function (g) { return g.id === id; }), j = i + by; if (j < 0 || j >= l.length) return; var t2 = l[i]; l[i] = l[j]; l[j] = t2; Promise.all(l.map(function (g, k) { return (g.data.sort === k ? null : saveRec('project', Object.assign({}, g.data, { sort: k }), { id: g.id })); }).filter(Boolean)).then(G.render).catch(G.fail); };
+  $$('[data-gup]', body).forEach(function (b) { b.addEventListener('click', function () { move(b.dataset.gup, -1); }); });
+  $$('[data-gdn]', body).forEach(function (b) { b.addEventListener('click', function () { move(b.dataset.gdn, 1); }); });
+  $$('[data-gmenu]', body).forEach(function (b) { b.addEventListener('click', function () { groupDrawer(byId(b.dataset.gmenu)); }); });
+  $$('[data-padd]', body).forEach(function (f) { f.addEventListener('submit', function (e) { e.preventDefault(); var inp = $('input', f), v = inp.value.trim(); if (!v) return; var n = R('ptask', f.dataset.padd).length; saveRec('ptask', { t: v, pri: null, st: null, date: null, sort: n }, { parent: f.dataset.padd }).then(function () { G.render(); var again = $('[data-padd="' + f.dataset.padd + '"] input'); if (again) again.focus(); }).catch(G.fail); }); });
+  $$('[data-pset]', body).forEach(function (s) { s.addEventListener('change', function () { var it = byId(s.dataset.pid), p = {}; p[s.dataset.pset] = s.value || null; if (p.st === 'Done') p.done_at = G.today(); saveRec('ptask', Object.assign({}, it.data, p), { id: it.id, parent: it.parent }).then(function () { if (p.st === 'Done') G.toast('Moved to Completed'); G.render(); }).catch(G.fail); }); });
+  $$('[data-pdone]', body).forEach(function (b) { b.addEventListener('click', function () { var it = byId(b.dataset.pdone), was = it.data.st === 'Done'; saveRec('ptask', Object.assign({}, it.data, { st: was ? null : 'Done', done_at: was ? null : G.today() }), { id: it.id, parent: it.parent }).then(function () { G.toast(was ? 'Back in ' + byId(it.parent).data.name : 'Moved to Completed'); G.render(); }).catch(G.fail); }); });
+  $$('[data-pit]', body).forEach(function (b) { b.addEventListener('click', function () { itemDrawer(byId(b.dataset.pit)); }); });
+}
+function groupDrawer(g) {
+  G.openDrawer('<h3>' + (g ? 'Group' : 'New group') + '</h3><label class="fl"><span>Name</span><input class="in" id="gN" maxlength="60" value="' + esc(g ? g.data.name : '') + '"></label><div class="btns"><button class="btn" id="gS">Save</button>' + (g ? '<a class="btn ghost" href="#projects/' + g.id + '" id="gF">Open its file</a><button class="btn bad" id="gD">Delete</button>' : '') + '</div>', function (dr) {
+    $('#gN', dr).focus();
+    $('#gS', dr).addEventListener('click', function () { var v = $('#gN', dr).value.trim(); if (!v) return G.toast('Give it a name'); saveRec('project', Object.assign({ status: 'Active', sort: R('project').length }, g ? g.data : {}, { name: v }), { id: g && g.id }).then(function () { G.closeDrawer(); G.toast('Saved'); G.render(); }).catch(G.fail); });
+    if (g) { $('#gF', dr).addEventListener('click', G.closeDrawer); $('#gD', dr).addEventListener('click', function () { var n = R('ptask', g.id).length; if (!confirm('Delete ' + g.data.name + (n ? ' and its ' + n + ' item' + (n === 1 ? '' : 's') : '') + '? This cannot be undone.')) return; delRec(g.id).then(function () { G.closeDrawer(); G.toast('Deleted'); G.render(); }).catch(G.fail); }); }
+  });
+}
+function itemDrawer(it) {
+  var d = it.data, opt = function (list, v, none) { return '<option value="">' + none + '</option>' + list.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>'; }).join(''); };
+  G.openDrawer('<h3>Item</h3><label class="fl"><span>Item</span><input class="in" id="iT" maxlength="140" value="' + esc(d.t) + '"></label>' +
+    '<div class="row2"><label class="fl"><span>Priority</span><select class="sel" id="iP">' + opt(PRI, d.pri, 'Not set') + '</select></label><label class="fl"><span>Status</span><select class="sel" id="iS">' + opt(STS, d.st, 'Not started') + '</select></label></div>' +
+    '<div class="row2"><label class="fl"><span>Date</span><input class="in" type="date" id="iD" value="' + esc(d.date || '') + '"></label><label class="fl"><span>Group</span><select class="sel" id="iG">' + groups().map(function (g) { return '<option value="' + g.id + '"' + (g.id === it.parent ? ' selected' : '') + '>' + esc(g.data.name) + '</option>'; }).join('') + '</select></label></div>' +
+    '<label class="fl"><span>Notes</span><textarea class="ta" id="iN" style="min-height:80px">' + esc(d.notes || '') + '</textarea></label><div class="btns"><button class="btn" id="iSv">Save</button><button class="btn bad" id="iDl">Delete</button></div>', function (dr) {
+    $('#iSv', dr).addEventListener('click', function () {
+      var t = $('#iT', dr).value.trim(); if (!t) return G.toast('The item needs a name');
+      var st = $('#iS', dr).value || null, nd = Object.assign({}, d, { t: t, pri: $('#iP', dr).value || null, st: st, date: $('#iD', dr).value || null, notes: $('#iN', dr).value.trim() || null });
+      nd.done_at = st === 'Done' ? (d.done_at || G.today()) : null;
+      saveRec('ptask', nd, { id: it.id, parent: $('#iG', dr).value }).then(function () { G.closeDrawer(); G.toast('Saved'); G.render(); }).catch(G.fail);
+    });
+    $('#iDl', dr).addEventListener('click', function () { if (!confirm('Delete this item?')) return; delRec(it.id).then(function () { G.closeDrawer(); G.render(); }).catch(G.fail); });
+  });
+}
 function pProjects(pg) {
   var sub = (location.hash.split('/')[1] || '');
   if (sub) { var p = byId(sub); if (p) return projectPage(pg, p); }
-  G.head('Workspaces and the venture pipeline', 'Projects');
-  pg.innerHTML = G.tabs('pTabs', [['work', 'Workspaces'], ['vent', 'Ventures']], projState.tab) + '<div id="pBody" style="margin-top:16px"></div>';
-  G.wireTabs(pg, projState, 'tab');
+  var vent = G.on('ventures'); if (!vent) projState.tab = 'work';
+  G.head('Groups, priorities and what is done', 'Projects');
+  pg.innerHTML = (vent ? G.tabs('pTabs', [['work', 'Board'], ['vent', 'Ventures']], projState.tab) : '') + '<div id="pBody" style="margin-top:' + (vent ? 16 : 0) + 'px"></div>';
+  if (vent) G.wireTabs(pg, projState, 'tab');
   var body = $('#pBody');
-  if (projState.tab === 'work') {
-    var ps = R('project').sort(function (a, b) { return (a.data.sort || 0) - (b.data.sort || 0); });
-    body.innerHTML = '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="pAdd">+ Workspace</button><button class="btn ghost sm" id="pExp">Export all for ChatGPT</button><span class="note">One file per workspace, to drop into the matching ChatGPT project each week.</span></div><div class="grid3">' +
-      (ps.length ? ps.map(function (p) { var n = R('pentry', p.id).length; return '<a class="box card" href="#projects/' + p.id + '"><div class="box-h"><h2>' + esc(p.data.name) + '</h2><div class="r"><span class="chip">' + esc(p.data.status || 'Active') + '</span></div></div><p class="note">' + (p.data.objective ? esc(p.data.objective).slice(0, 140) : 'No objective yet.') + '</p><p class="asof" style="margin-top:10px">' + n + ' item' + (n === 1 ? '' : 's') + (p.data.exported ? ' · exported ' + short(p.data.exported) : '') + '</p></a>'; }).join('') : empty('No workspaces yet.')) + '</div>';
-    $('#pAdd').addEventListener('click', function () { editRec('project', 'workspace', projSpec, null, { def: { status: 'Active' }, before: function (d) { d.sort = R('project').length; return d; } }); });
-    $('#pExp').addEventListener('click', function () { var t = G.today(); ps.forEach(function (p, i) { setTimeout(function () { G.download(p.data.name.replace(/[^a-z0-9]+/gi, '_') + '.md', mdFor(p), 'text/markdown'); }, i * 400); }); Promise.all(ps.map(function (p) { return saveRec('project', Object.assign({}, p.data, { exported: t }), { id: p.id }); })).then(function () { G.toast(ps.length + ' files exported'); G.render(); }).catch(G.fail); });
-  } else {
+  if (projState.tab === 'work') return board(body);
+  {
     var vs = R('venture');
     body.innerHTML = '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="vAdd">+ Venture</button><span class="note">' + (G.on('ai') ? 'AI challenges the numbers and flags gaps.' : 'Gaps in the numbers are flagged.') + '</span></div><div class="kan">' + STAGES.map(function (st) { var l = vs.filter(function (v) { return (v.data.stage || 'Idea') === st; }); return '<div class="kcol"><h4>' + st + ' <span>' + l.length + '</span></h4>' + l.map(function (v) { var d = v.data, pay = d.cost && d.profit > 0 ? Math.round(d.cost / d.profit * 12) : null, flags = []; if (!d.risks) flags.push('No risks written'); if (!d.next) flags.push('No next step'); if (pay && pay > 36) flags.push('Pays back in ' + pay + ' months'); if (d.cost && !d.profit) flags.push('No profit figure'); return '<div class="vcard" data-v="' + v.id + '"><b>' + esc(d.name) + '</b><div class="asof">' + (d.cost ? 'Cost ' + money(d.cost) : 'Cost not set') + (d.profit ? ' · ' + money(d.profit) + ' a year' : '') + (pay ? ' · payback ' + pay + ' mo' : '') + '</div>' + (d.next ? '<div class="nx2">Next: ' + esc(d.next) + (d.next_date ? ' by ' + short(d.next_date) : '') + '</div>' : '') + flags.map(function (f) { return '<span class="chip warnc">' + f + '</span>'; }).join(' ') + '</div>'; }).join('') + '</div>'; }).join('') + '</div>';
     $('#vAdd').addEventListener('click', function () { editRec('venture', 'venture', ventSpec, null, { def: { stage: 'Idea' } }); });
@@ -49,15 +121,15 @@ function pProjects(pg) {
 }
 function projectPage(pg, p) {
   var ents = R('pentry', p.id).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
-  G.head('Workspace', esc(p.data.name));
-  pg.innerHTML = '<div class="btns" style="margin-bottom:14px"><a class="btn ghost sm" href="#projects">‹ All workspaces</a><button class="btn sm" id="eAdd">+ Add</button><button class="btn ghost sm" id="pEdit">Edit</button><button class="btn ghost sm" id="pMd">Export for ChatGPT</button></div>' +
-    '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>Everything gathered <span>' + ents.length + '</span></h2></div>' + (ents.length ? ents.map(function (e) { return '<div class="nt clk" data-e="' + e.id + '"><div class="mt" style="margin:0 0 6px"><span class="chip gold">' + esc(e.data.type) + '</span><b>' + esc(e.data.title) + '</b>' + (e.data.amount ? '<span class="chip">' + money(e.data.amount) + '</span>' : '') + '<span class="asof">' + short(e.created_at.slice(0, 10)) + '</span></div>' + (e.data.url ? '<a class="linkb" href="' + esc(/^https?:\/\//.test(e.data.url) ? e.data.url : 'https://' + e.data.url) + '" target="_blank" rel="noopener">' + esc(e.data.url).slice(0, 70) + '</a>' : '') + (e.data.body ? '<p>' + esc(e.data.body) + '</p>' : '') + '</div>'; }).join('') : empty('Add notes, links, decisions, costs and locations as you look into it.')) + '</div></div>' +
+  G.head('Group file', esc(p.data.name));
+  pg.innerHTML = '<div class="btns" style="margin-bottom:14px"><a class="btn ghost sm" href="#projects">‹ Board</a><button class="btn sm" id="eAdd">+ Add</button><button class="btn ghost sm" id="pEdit">Edit</button><button class="btn ghost sm" id="pMd">Export for ChatGPT</button></div>' +
+    '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>Everything gathered <span>' + ents.length + '</span></h2></div>' + (ents.length ? ents.map(function (e) { return '<div class="nt clk" data-e="' + e.id + '"><div class="mt" style="margin:0 0 6px"><span class="chip gold">' + esc(e.data.type) + '</span><b>' + esc(e.data.title) + '</b>' + (e.data.amount && G.on('ventures') ? '<span class="chip">' + money(e.data.amount) + '</span>' : '') + '<span class="asof">' + short(e.created_at.slice(0, 10)) + '</span></div>' + (e.data.url ? '<a class="linkb" href="' + esc(/^https?:\/\//.test(e.data.url) ? e.data.url : 'https://' + e.data.url) + '" target="_blank" rel="noopener">' + esc(e.data.url).slice(0, 70) + '</a>' : '') + (e.data.body ? '<p>' + esc(e.data.body) + '</p>' : '') + '</div>'; }).join('') : empty('Add notes, links, decisions, costs and locations as you look into it.')) + '</div></div>' +
     '<div class="col"><div class="box"><div class="box-h"><h2>Objective</h2><div class="r"><span class="chip">' + esc(p.data.status || 'Active') + '</span></div></div><p class="quote" style="font-size:16px">' + (p.data.objective ? esc(p.data.objective) : 'Not set yet.') + '</p></div>' +
-    '<div class="box"><div class="box-h"><h2>Costs so far</h2></div><div class="big num" style="font-size:30px;font-weight:800">' + money(ents.reduce(function (s, e) { return s + (+e.data.amount || 0); }, 0)) + '</div></div></div></div>';
-  $('#eAdd').addEventListener('click', function () { editRec('pentry', 'item', entSpec, null, { parent: p.id, def: { type: 'Note' } }); });
+    (G.on('ventures') ? '<div class="box"><div class="box-h"><h2>Costs so far</h2></div><div class="big num" style="font-size:30px;font-weight:800">' + money(ents.reduce(function (s, e) { return s + (+e.data.amount || 0); }, 0)) + '</div></div>' : '') + '</div></div>';
+  $('#eAdd').addEventListener('click', function () { editRec('pentry', 'item', entSpecNow(), null, { parent: p.id, def: { type: 'Note' } }); });
   $('#pEdit').addEventListener('click', function () { editRec('project', 'workspace', projSpec, p, { afterDel: function () { history.replaceState(null, '', '#projects'); } }); });
   $('#pMd').addEventListener('click', function () { G.download(p.data.name.replace(/[^a-z0-9]+/gi, '_') + '.md', mdFor(p), 'text/markdown'); saveRec('project', Object.assign({}, p.data, { exported: G.today() }), { id: p.id }).catch(G.fail); });
-  $$('[data-e]', pg).forEach(function (el) { el.addEventListener('click', function (ev) { if (ev.target.closest('a')) return; editRec('pentry', 'item', entSpec, byId(el.dataset.e)); }); });
+  $$('[data-e]', pg).forEach(function (el) { el.addEventListener('click', function (ev) { if (ev.target.closest('a')) return; editRec('pentry', 'item', entSpecNow(), byId(el.dataset.e)); }); });
 }
 G.page('projects', 'Projects', '<path d="M3 7h6l2 2h10v10H3z"/>', pProjects, 'Work');
 
@@ -171,10 +243,16 @@ function pJournal(pg) {
   var nhits = q ? D.notes.filter(function (n) { return n.body.toLowerCase().indexOf(q) >= 0; }) : [];
   pg.innerHTML = '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>' + G.dname(t) + '</h2>' + (cur ? '<div class="r"><span class="asof">saved ' + G.L(new Date(cur.updated_at)).hm + '</span></div>' : '') + '</div><textarea class="ta" id="jT" style="min-height:220px" placeholder="How today went, what you are thinking, what you are grateful for">' + esc(cur ? cur.data.text : '') + '</textarea><div class="btns" style="margin-top:10px"><button class="btn" id="jSave">Save</button></div></div></div>' +
     '<div class="col"><div class="box"><div class="box-h"><h2>Search</h2></div><input class="in" id="jQ" placeholder="Search your journal and voice notes" value="' + esc(jState.q) + '"></div><div class="box"><div class="box-h"><h2>' + (q ? hits.length + nhits.length + ' found' : 'Past entries') + '</h2></div>' +
-    (hits.length || nhits.length ? hits.map(function (r) { return '<div class="nt clk" data-j="' + r.id + '"><b>' + G.dname(r.day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + '</b><p>' + esc((r.data.text || '').slice(0, 220)) + (r.data.text.length > 220 ? '...' : '') + '</p></div>'; }).join('') + nhits.map(function (n) { return '<div class="nt"><b>Voice note, ' + short(n.created_at.slice(0, 10)) + '</b><p>' + esc(n.body.slice(0, 220)) + '</p></div>'; }).join('') : '<div class="empty sm">' + (q ? 'Nothing matches.' : 'Your entries show here.') + '</div>') + '</div></div></div>';
+    (hits.length || nhits.length ? hits.map(function (r) { return '<div class="nt clk" data-j="' + r.id + '"><b>' + G.dname(r.day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + '</b><p>' + esc((r.data.text || '').slice(0, 220)) + (r.data.text.length > 220 ? '...' : '') + '</p></div>'; }).join('') + nhits.map(function (n) { return '<div class="nt"><b>Voice note, ' + short(n.created_at.slice(0, 10)) + '</b><p>' + esc(n.body.slice(0, 220)) + '</p></div>'; }).join('') : '<div class="empty sm">' + (q ? 'Nothing matches.' : 'Your entries show here.') + '</div>') + '</div>' + reflections(q) + '</div></div>';
   $('#jSave').addEventListener('click', function () { var v = $('#jT').value.trim(); if (!v) return G.toast('Write something first'); saveRec('journal', { text: v }, { id: cur && cur.id, day: t }).then(function () { G.toast('Saved'); G.render(); }).catch(G.fail); });
   var qT; $('#jQ').addEventListener('input', function () { var v = this.value; clearTimeout(qT); qT = setTimeout(function () { jState.q = v; G.render(); var el = $('#jQ'); el.focus(); el.setSelectionRange(v.length, v.length); }, 250); });
   $$('[data-j]', pg).forEach(function (el) { el.addEventListener('click', function () { var r = byId(el.dataset.j); G.openDrawer('<h3>' + G.dname(r.day) + '</h3><textarea class="ta" id="jE" style="min-height:260px">' + esc(r.data.text) + '</textarea><div class="btns"><button class="btn" id="jEs">Save</button><button class="btn bad" id="jEd">Delete</button></div>', function (dr) { $('#jEs', dr).addEventListener('click', function () { saveRec('journal', { text: $('#jE', dr).value.trim() }, { id: r.id, day: r.day }).then(function () { G.closeDrawer(); G.toast('Saved'); G.render(); }).catch(G.fail); }); $('#jEd', dr).addEventListener('click', function () { if (!confirm('Delete this entry?')) return; delRec(r.id).then(function () { G.closeDrawer(); G.render(); }).catch(G.fail); }); }); }); });
+}
+// Evening answers from the Mindset page, so his reflections sit with his journal (18 Dec).
+function reflections(q) {
+  var l = (G.mindsetEvenings ? G.mindsetEvenings() : []).filter(function (r) { var a = r.data; return !q || [a.e1, a.e2].join(' ').toLowerCase().indexOf(q) >= 0; }).sort(function (a, b) { return a.day < b.day ? 1 : -1; }).slice(0, 14);
+  if (!l.length) return '';
+  return '<div class="box"><div class="box-h"><h2>Evening reflections <span>from Mindset</span></h2><div class="r"><a class="btn ghost sm" href="#mindset">Mindset</a></div></div>' + l.map(function (r) { var a = r.data; return '<div class="nt"><b>' + G.dname(r.day, { weekday: 'short', day: 'numeric', month: 'short' }) + (a.e3 ? ' <span class="chip' + (a.e3 === 'Yes' ? ' real' : '') + '">Closer to goals: ' + esc(a.e3) + '</span>' : '') + '</b>' + (a.e1 ? '<p><span class="asof">Went well:</span> ' + esc(a.e1) + '</p>' : '') + (a.e2 ? '<p><span class="asof">Improve tomorrow:</span> ' + esc(a.e2) + '</p>' : '') + '</div>'; }).join('') + '</div>';
 }
 G.page('journal', 'Journal', '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 8h6M9 12h6"/>', pJournal, 'Life');
 
@@ -286,7 +364,7 @@ function alertCfg() { return Object.assign({}, ADEF, G.pref('alerts') || {}); }
 function alerts() {
   var c = alertCfg(), t = G.today(), out = [];
   var f = G.forecast(90); if (f && f.low.v < c.low_cash) out.push({ lv: 'bad', t: 'Low cash: ' + money(f.low.v) + ' by ' + short(f.low.d), go: '#focus' });
-  if (c.savings) D.pots.forEach(function (p) { var pc = G.potCalc(p); if (pc.short > 0 && !pc.done) out.push({ lv: 'warn', t: p.name + ' is ' + money(pc.short) + ' behind plan', go: '#pots' }); });
+  if (c.savings) D.pots.forEach(function (p) { var pc = G.potCalc(p); if (pc.short > 0 && !pc.done) out.push({ lv: 'warn', t: p.name + ' is behind plan', go: '#pots' }); });
   R('bill').forEach(function (b) { if (b.data.renewal && b.data.renewal >= t && G.diffDays(t, b.data.renewal) <= c.renew_days) out.push({ lv: 'warn', t: b.data.name + ' renews ' + short(b.data.renewal), go: '#household' }); if (c.bills && (b.data.history || []).length && +b.data.amount > +b.data.history[b.data.history.length - 1].amount) out.push({ lv: 'warn', t: b.data.name + ' went up to ' + money(b.data.amount, 1), go: '#household' }); });
   R('doc').forEach(function (d) { if (d.data.renewal && d.data.renewal >= t && G.diffDays(t, d.data.renewal) <= c.renew_days) out.push({ lv: 'warn', t: d.data.title + ' renews ' + short(d.data.renewal), go: '#vault' }); });
   R('checkup').forEach(function (k) { if (k.data.due <= G.addDays(t, 7)) out.push({ lv: k.data.due < t ? 'bad' : 'warn', t: k.data.name + (k.data.due < t ? ' overdue' : ' due ' + short(k.data.due)), go: '#health' }); });
@@ -318,7 +396,7 @@ function pReviews(pg) {
   if (type === 'daily') { var bl = G.blocksFor(t); facts.push(bl.filter(function (b) { return b.done; }).length + ' of ' + bl.length + ' blocks done'); var g = (D.days[t] || {}).goal; if (g) facts.push('Goal: ' + g); var tm = G.blocksFor(G.addDays(t, 1))[0]; if (tm) facts.push('Tomorrow starts: ' + tm.title + ' at ' + tm.start); }
   var hs = R('habit').filter(function (h) { return !h.data.archived; }), span = G.diffDays(from, t) + 1, hp = hs.length ? Math.round(R('habit_tick').filter(function (x) { return x.day >= from; }).length / (hs.length * span) * 100) : null;
   if (hp != null) facts.push('Habits: ' + hp + '% kept');
-  var saved = D.entries.filter(function (e) { return e.week_start >= G.monday(from); }).reduce(function (s, e) { return s + +e.amount; }, 0); if (D.pots.length) facts.push('Saved into pots: ' + money(saved));
+  var saved = D.entries.filter(function (e) { return e.week_start >= G.monday(from); }).reduce(function (s, e) { return s + +e.amount; }, 0); if (D.pots.length) facts.push('Savings: ' + D.entries.filter(function (e) { return e.week_start >= G.monday(from); }).length + ' top-ups logged');
   var sp = R('txn').filter(function (r) { return r.day >= from && r.data.amount < 0 && r.data.cat !== 'Transfers'; }).reduce(function (s, r) { return s - r.data.amount; }, 0); if (R('txn').length) facts.push('Spent: ' + money(sp));
   var snaps = R('nw_snap').filter(function (s) { return s.day >= from; }).sort(function (a, b) { return a.day < b.day ? -1 : 1; }); if (snaps.length > 1) facts.push('Net worth moved ' + money(snaps[snaps.length - 1].data.net - snaps[0].data.net));
   var dl = R('deleg').filter(function (r) { return r.data.status === 'Done' && r.data.done >= from; }).length; if (dl) facts.push(dl + ' delegated tasks finished');
@@ -362,7 +440,7 @@ G.boxes.push({ key: 'briefing', col: 'l', html: function () {
   var pay = []; if (G.on('household')) R('bill').forEach(function (b) { if (G.dueBetween(b.data, t, t).length) pay.push(b.data.name); }); if (pay.length) l.push('Leaving today: ' + pay.join(', ') + '.');
   if (D.tasks.length) l.push(D.tasks.length + ' action' + (D.tasks.length === 1 ? '' : 's') + ' to fit in.');
   if (al.length) l.push(al.length + ' alert' + (al.length === 1 ? '' : 's') + ': ' + al[0].t + '.');
-  var wk = G.on('pots') ? G.weekTotal() : 0; if (wk > 0) l.push('Savings to put in this week: ' + money(wk) + '.');
+  var pd = G.on('pots') ? G.potsDue() : 0; if (pd) l.push(pd + ' savings pot' + (pd === 1 ? '' : 's') + ' to top up this week.');
   return '<div class="box-h"><h2>Daily briefing</h2></div><ul class="brief">' + l.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
 } });
 G.boxes.push({ key: 'alerts', need: 'reviews', col: 'r', html: function () { var a = alerts(); return '<div class="box-h"><h2>Alerts <span>' + a.length + '</span></h2><div class="r"><a class="btn ghost sm" href="#reviews">All</a></div></div>' + alertList(a, 5); } });

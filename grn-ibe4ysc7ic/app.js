@@ -177,6 +177,7 @@ function blocksFor(day) {
     out.push({ kind: 'routine', id: r.id, r: r, title: r.title, area: r.area, start: r.start_time.slice(0, 5), end: r.end_time.slice(0, 5), items: items, ticked: ticked, done: done });
   });
   D.events.forEach(function (e) {
+    if (e.all_day) return; // all-day ones show as chips, see allDayFor
     var s = L(new Date(e.start_at)), en = L(new Date(e.end_at));
     if (s.day !== day) return;
     out.push({ kind: 'event', id: e.id, e: e, title: e.title, area: e.area, start: s.hm, end: en.day === day ? en.hm : '23:59', done: e.done });
@@ -188,6 +189,10 @@ function nextBlock(day, list) {
   for (var i = 0; i < list.length; i++) if (!list[i].done && list[i].end > n) return list[i];
   return null;
 }
+// All-day events (from Apple Calendar) on a day: shown as chips above the day, never as a block.
+function allDayFor(day) { return D.events.filter(function (e) { if (!e.all_day) return false; var a = L(new Date(e.start_at)).day, b = L(new Date(new Date(e.end_at).getTime() - 1)).day; return a <= day && day <= b; }); }
+function allDayChips(day) { var l = allDayFor(day); return l.length ? '<div class="ad-chips">' + l.map(function (e) { return '<button class="ad-chip" data-adev="' + e.id + '" style="--c:' + (AC[e.area] || AC.Other) + '">' + esc(e.title) + '</button>'; }).join('') + '</div>' : ''; }
+function wireAllDay(root) { $$('[data-adev]', root).forEach(function (b) { b.addEventListener('click', function (ev) { ev.stopPropagation(); editEvent(D.events.filter(function (x) { return x.id === b.dataset.adev; })[0]); }); }); }
 function tickKey(ref, day, key) { return 'routine|' + ref + '|' + day + '|' + key; }
 function toggleTick(ref, day, key) {
   var k = tickKey(ref, day, key);
@@ -336,7 +341,7 @@ function bootIn() {
     GRN.bootLines.forEach(function (f) { try { var l = f(t); if (l) lines.push(l); } catch (e) { console.error(e); } });
     if (ON('weather')) lines.push(w && w.now ? [w.tone === 'warn' ? 'warn' : 'ok', '<span class="bt-n">' + w.now.temp + '°</span> ' + esc(w.now.text.toLowerCase()) + ' at the workshop, high ' + w.today.hi + '°. ' + esc(String(w.line).replace('Dry all day', 'Dry in working hours'))] : ['warn', 'Weather is not loading right now.']);
     lines.push([D.tasks.length ? 'warn' : 'ok', D.tasks.length ? '<span class="bt-n">' + D.tasks.length + '</span> action' + (D.tasks.length === 1 ? '' : 's') + ' to fit in, about ' + dur(mins) + '.' : 'Nothing waiting to fit in.']);
-    if (ON('pots') && D.pots.length) lines.push([wk > 0 ? 'warn' : 'ok', wk > 0 ? 'Savings this week: <span class="bt-n">' + money(wk) + '</span> across your pots.' : 'Savings are on track this week.']);
+    if (ON('pots') && D.pots.length) { var pd = potsDue(); lines.push([pd ? 'warn' : 'ok', pd ? 'Savings: <span class="bt-n">' + pd + '</span> pot' + (pd === 1 ? '' : 's') + ' to top up this week.' : 'Savings are on track this week.']); }
     lines = lines.slice(0, 6);
     $('#btQuote').innerHTML = esc(q[0]) + '<small>' + esc(q[1]) + '</small>';
     $('#btLines').innerHTML = lines.map(function (l, i) { return '<li class="bt-line" data-s="' + l[0] + '"><span class="bt-ix">0' + (i + 1) + '</span><span>' + l[1] + '</span><i class="bt-dot"></i></li>'; }).join('');
@@ -365,7 +370,7 @@ function page(key, title, icon, f, group) { if (!ON(key)) return; if (!PG[key]) 
 page('today', 'Today', '<path d="M3 12h4l3-8 4 16 3-8h4"/>', pToday, '');
 page('calendar', 'Calendar', '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', pCal, '');
 page('dump', 'Brain dump', '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', pDump, '');
-page('pots', 'Savings pots', '<path d="M5 10a7 6 0 0 1 14 0v4a7 6 0 0 1-14 0zM12 4V2M9 12h6"/>', pPots, 'Money');
+page('pots', 'Savings', '<path d="M5 10a7 6 0 0 1 14 0v4a7 6 0 0 1-14 0zM12 4V2M9 12h6"/>', pPots, 'Money');
 page('business', 'Business', '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', pBiz, 'Work');
 page('settings', 'Settings', '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>', pSet, 'System');
 function route() { var h = (location.hash || '#today').slice(1).split('/')[0]; return PG[h] ? h : 'today'; }
@@ -414,13 +419,13 @@ function pToday(pg) {
   var doneN = bl.filter(function (b) { return b.done; }).length;
   var kp = '<div class="kpi hi"><small>Next up</small><b style="font-size:24px">' + (nx ? esc(nx.title) : 'All done') + '</b><em>' + (nx ? nx.start + ' to ' + nx.end : 'Nothing left on today') + '</em></div>' +
     '<div class="kpi"><small>Today</small><b>' + doneN + '<span> / ' + bl.length + '</span></b><em>blocks ticked off</em></div>' +
-    (ON('pots') ? '<a class="kpi" href="#pots" style="text-decoration:none;color:inherit"><small>Savings this week</small><b>' + (D.pots.length ? money(wk) : '·') + '</b><em>' + (D.pots.length ? (wk > 0 ? 'to put in across your pots' : 'on track, nothing due') : 'Set up your pots') + '</em></a>' : '') +
+    (ON('pots') ? '<a class="kpi" href="#pots" style="text-decoration:none;color:inherit"><small>Savings this week</small><b>' + (D.pots.length ? potsDue() + '<span> / ' + D.pots.length + '</span>' : '·') + '</b><em>' + (D.pots.length ? (potsDue() ? 'pots to top up' : 'on track, nothing due') : 'Set up your pots') + '</em></a>' : '') +
     '<a class="kpi" href="#calendar" style="text-decoration:none;color:inherit"><small>To fit in</small><b>' + D.tasks.length + '</b><em>' + (D.tasks.length ? 'about ' + dur(mins) + ' of actions' : 'nothing waiting') + '</em></a>' +
     GRN.kpis.map(function (f) { try { return f(); } catch (e) { console.error(e); return ''; } }).join('');
   var kn = (kp.match(/class="kpi[ "]/g) || []).length;
   var B = {
     goal: { col: 'l', h: '<div class="box-h"><h2>Goal for the day</h2></div><div class="goal"><input class="in" id="goalIn" maxlength="200" placeholder="The one thing that makes today a win" value="' + esc(dd.goal || '') + '"><button class="btn" id="goalSave">Save</button></div>' },
-    plan: { col: 'l', h: '<div class="box-h"><h2>Day plan <span>' + bl.length + ' blocks</span></h2><div class="r"><a class="btn ghost sm" href="#calendar">Calendar</a></div></div><div class="dp-list" id="dpList" data-at="' + nowHm().slice(0, 4) + '">' + (bl.length ? bl.map(function (b) { return dpRow(b, t, nx); }).join('') : '<div class="empty">Nothing planned yet. Open the calendar to add blocks.</div>') + '</div>' },
+    plan: { col: 'l', h: '<div class="box-h"><h2>Day plan <span>' + bl.length + ' blocks</span></h2><div class="r"><a class="btn ghost sm" href="#calendar">Calendar</a></div></div>' + allDayChips(t) + '<div class="dp-list" id="dpList" data-at="' + nowHm().slice(0, 4) + '">' + (bl.length ? bl.map(function (b) { return dpRow(b, t, nx); }).join('') : '<div class="empty">Nothing planned yet. Open the calendar to add blocks.</div>') + '</div>' },
     weather: !ON('weather') ? null : { col: 'r', h: '<div class="box-h"><h2>Weather <span>' + esc(w ? w.place : 'Colnbrook SL3 9PE') + '</span></h2></div>' + wxBox(w) },
     move: { col: 'r', h: '<div class="box-h"><h2>Move for an hour</h2>' + (dd.move_kind ? '<div class="r"><span class="chip real">Done</span></div>' : '') + '</div><div class="moves">' + ['Gym', 'Swim', 'Sauna', 'Walk'].map(function (k) { return '<button data-move="' + k + '" class="' + (dd.move_kind === k ? 'on' : '') + '">' + k + '</button>'; }).join('') + '</div><p class="note" style="margin-top:10px">Any of these counts. Tap again to undo.</p>' },
     quote: { col: 'r', h: '<div class="quote">' + esc(q[0]) + '<small>' + esc(q[1]) + '</small></div>' }
@@ -430,7 +435,7 @@ function pToday(pg) {
   var lay = GRN.layout ? GRN.layout() : null;
   var cols = { l: [], r: [] };
   if (lay) ['l', 'r'].forEach(function (c) { (lay[c] || []).forEach(function (k) { if (B[k] && cols.l.indexOf(k) < 0 && cols.r.indexOf(k) < 0) cols[c].push(k); }); });
-  var def = ['briefing', 'goal', 'plan', 'payments', 'alerts', 'weather', 'move', 'networth', 'habits', 'quote'];
+  var def = ['briefing', 'diary', 'goal', 'plan', 'reset', 'payments', 'alerts', 'weather', 'news', 'mindset', 'move', 'networth', 'habits', 'quote'];
   def.concat(Object.keys(B)).forEach(function (k) { if (B[k] && cols.l.indexOf(k) < 0 && cols.r.indexOf(k) < 0) cols[B[k].col].push(k); });
   var boxHtml = function (k, c, i, n) {
     var ctl = arrange ? '<div class="arr"><button data-mv="' + k + '" data-d="-1"' + (i === 0 ? ' disabled' : '') + '>↑</button><button data-mv="' + k + '" data-d="1"' + (i === n - 1 ? ' disabled' : '') + '>↓</button><button data-sw="' + k + '">' + (c === 'l' ? '→' : '←') + '</button></div>' : '';
@@ -452,13 +457,21 @@ function pToday(pg) {
       upsert('days?on_conflict=day', { day: t, move_kind: k, move_minutes: k ? 60 : null }).then(function (r) { D.days[t] = r[0]; render(); toast(k ? k + ' logged' : 'Removed'); }).catch(fail);
     });
   });
-  wireDayPlan(pg, t);
+  wireDayPlan(pg, t); wireAllDay(pg);
   Object.keys(B).forEach(function (k) { if (B[k].wire && $('[data-box="' + k + '"]', pg)) try { B[k].wire($('[data-box="' + k + '"]', pg)); } catch (e) { console.error(e); } });
 }
 function wxBox(w) {
   if (!w || !w.now) return '<div class="empty">Weather is not loading right now.</div>';
   return '<div class="wx"><div class="t">' + w.now.temp + '°</div><div class="d"><b>' + esc(w.now.text) + '</b><br>High ' + w.today.hi + '°, low ' + w.today.lo + '° · rain ' + w.today.rain + '% · wind ' + w.today.wind + ' mph</div>' +
-    '<div class="ln' + (w.tone === 'warn' ? ' warn' : '') + '">' + esc(String(w.line).replace('Dry all day', 'Dry in working hours')) + '</div></div>';
+    '<div class="ln' + (w.tone === 'warn' ? ' warn' : '') + '">' + esc(String(w.line).replace('Dry all day', 'Dry in working hours')) + '</div></div>' + wxWeek(w);
+}
+// The next 7 days, one small tile each (18 Dec, George's ask). Shows only once the weather service sends days.
+function wxWeek(w) {
+  if (!w.days || !w.days.length) return '';
+  var t = today();
+  return '<div class="wx7" role="list" aria-label="Next 7 days">' + w.days.slice(0, 7).map(function (d) {
+    return '<div class="wxd' + (d.rain >= 60 ? ' wet' : '') + '" role="listitem"><b>' + (d.d === t ? 'Today' : dname(d.d, { weekday: 'short' })) + '</b><span class="tx">' + esc(d.text) + '</span><span class="hl num">' + d.hi + '° <i>' + d.lo + '°</i></span><span class="rn">' + d.rain + '% rain</span></div>';
+  }).join('') + '</div>';
 }
 function dpRow(b, day, nx) {
   var isNext = nx && nx.kind === b.kind && nx.id === b.id;
@@ -524,7 +537,7 @@ function lanes(list) {
 }
 function drawCal(pg, days, t) {
   var ph = 52, hrs = H1 - H0;
-  var hdr = '<div class="cal-hd corner"></div>' + days.map(function (d) { return '<div class="cal-hd' + (d === t ? ' today' : '') + '"><small>' + dname(d, { weekday: 'short' }) + '</small><b>' + Number(d.slice(8)) + '</b></div>'; }).join('');
+  var hdr = '<div class="cal-hd corner"></div>' + days.map(function (d) { return '<div class="cal-hd' + (d === t ? ' today' : '') + '"><small>' + dname(d, { weekday: 'short' }) + '</small><b>' + Number(d.slice(8)) + '</b>' + allDayChips(d) + '</div>'; }).join('');
   var times = '<div class="cal-times" style="height:' + hrs * ph + 'px">' + Array.from({ length: hrs }, function (_, i) { return '<span style="top:' + i * ph + 'px">' + String(H0 + i).padStart(2, '0') + ':00</span>'; }).join('') + '</div>';
   var cols = days.map(function (d) {
     var bl = blocksFor(d).filter(function (b) { return toMin(b.end) > H0 * 60; }); lanes(bl);
@@ -570,7 +583,7 @@ function drawCal(pg, days, t) {
     });
   });
   $$('[data-rt]', pg).forEach(function (b) { b.addEventListener('click', function () { routineDrawer(b.dataset.rt, b.closest('.cal-day').dataset.day); }); });
-  $$('[data-drag]', pg).forEach(function (b) { b.addEventListener('pointerdown', dragStart); });
+  $$('[data-drag]', pg).forEach(function (b) { b.addEventListener('pointerdown', dragStart); }); wireAllDay(pg);
 }
 
 /* drag and drop with mouse or finger */
@@ -579,6 +592,7 @@ function dragStart(e) {
   if (e.button && e.button !== 0) return;
   if (e.target.closest('button')) return;
   var el = e.currentTarget, r = el.getBoundingClientRect();
+  if (el.dataset.drag === 'event') { var ev0 = D.events.filter(function (x) { return x.id === el.dataset.id; })[0]; if (ev0 && ev0.rrule) { editEvent(ev0); return; } }
   drag = { el: el, kind: el.dataset.drag, id: el.dataset.id, min: +el.dataset.min, x: e.clientX, y: e.clientY, dy: el.dataset.drag === 'event' ? e.clientY - r.top : 10, w: Math.min(r.width, 200), on: false };
   document.addEventListener('pointermove', dragMove);
   document.addEventListener('pointerup', dragEnd);
@@ -663,6 +677,15 @@ function newEvent(day, hm) {
 }
 function editEvent(ev) {
   if (!ev) return;
+  // Repeating and all-day Apple events are read only in HQ for now: they are changed in Apple Calendar.
+  if (ev.rrule || ev.all_day) {
+    var a = L(new Date(ev.start_at)), b = L(new Date(new Date(ev.end_at).getTime() - (ev.all_day ? 1 : 0)));
+    return openDrawer('<h3>' + esc(ev.title) + '</h3><p class="note" style="margin-bottom:10px">' + (ev.all_day ? 'All day, ' + dname(a.day) + (b.day !== a.day ? ' to ' + dname(b.day) : '') : dname(a.day) + ', ' + a.hm + ' to ' + b.hm) + '</p>' + (ev.notes ? '<p style="white-space:pre-wrap;margin-bottom:10px">' + esc(ev.notes) + '</p>' : '') +
+      '<p class="note" style="margin-bottom:14px">' + (ev.rrule ? 'This repeats in Apple Calendar.' : 'This is an all-day event from Apple Calendar.') + ' Change or delete it there and HQ updates within 5 minutes.</p><div class="btns"><button class="btn ghost" id="evDone">' + (ev.done ? 'Not done' : 'Mark done') + '</button><button class="btn" id="evOk">Close</button></div>', function (dr) {
+      $('#evOk', dr).addEventListener('click', closeDrawer);
+      $('#evDone', dr).addEventListener('click', function () { patch('events?id=eq.' + ev.id, { done: !ev.done }).then(function (r) { Object.assign(ev, r[0]); closeDrawer(); render(); }).catch(fail); });
+    });
+  }
   openDrawer('<h3>Edit block</h3>' + eventForm(ev) + '<div class="btns"><button class="btn" id="evGo">Save</button><button class="btn ghost" id="evDone">' + (ev.done ? 'Not done' : 'Mark done') + '</button>' + (ev.task_id ? '<button class="btn ghost" id="evBack">Back to To fit in</button>' : '') + '<button class="btn bad" id="evDel">Delete</button></div>', function (dr) {
     wireAreas(dr);
     $('#evGo', dr).addEventListener('click', function () { var b = readEvent(dr); if (!b) return; var btn = this; btn.disabled = true; patch('events?id=eq.' + ev.id, b).then(function (r) { Object.assign(ev, r[0]); closeDrawer(); toast('Saved'); render(); }).catch(function (e) { btn.disabled = false; fail(e); }); });
@@ -734,7 +757,7 @@ $('#micFab').addEventListener('click', function () { if (route() !== 'dump') { l
 /* ---------- SAVINGS POTS ---------- */
 function pPots(pg) {
   var wk = weekTotal();
-  head('One tap a week keeps you on track', 'Savings pots');
+  head('One tap a week keeps you on track', 'Savings');
   pg.innerHTML = '<div class="kpis"><div class="kpi hi"><small>This week</small><b>' + money(wk) + '</b><em>' + (wk > 0 ? 'to put in across your pots' : 'nothing due') + '</em></div>' +
     '<div class="kpi"><small>Saved so far</small><b>' + money(D.pots.reduce(function (s, p) { return s + +p.balance; }, 0)) + '</b><em>across ' + D.pots.length + ' pot' + (D.pots.length === 1 ? '' : 's') + '</em></div>' +
     '<div class="kpi"><small>Still to save</small><b>' + money(D.pots.reduce(function (s, p) { return s + potCalc(p).left; }, 0)) + '</b><em>to hit every target</em></div>' +
@@ -771,6 +794,8 @@ function potCard(p) {
     '<div class="sub"><span>Pace ' + money(c.pace) + ' a week · ' + money(c.monthly) + ' a month</span><span>' + c.weeksLeft + ' weeks left</span></div>' + wkBox +
     (c.history.length ? '<div class="hist">Last entries: ' + c.history.slice(0, 6).map(function (e) { return '<span>w/c ' + dname(e.week_start, { day: 'numeric', month: 'short' }) + ': ' + money(e.amount, +e.amount % 1) + '</span>'; }).join('') + '</div>' : '') + '</div>';
 }
+// Money stays on the Savings page only: everywhere else says how many pots need a top-up, never the amount.
+function potsDue() { return D.pots.filter(function (p) { var c = potCalc(p); return !c.done && !c.passed && c.num - c.thisWk > 0; }).length; }
 function eom() { var t = today(); var d = new Date(t.slice(0, 7) + '-01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return d.toISOString().slice(0, 10); }
 function eoy() { return today().slice(0, 4) + '-12-31'; }
 function potForm(p) {
@@ -883,7 +908,7 @@ function offerFace() {
 }
 
 /* ---------- start ---------- */
-Object.assign(GRN, { sections: function () { var o = []; GROUPS.forEach(function (g) { NAV.forEach(function (k) { if (PG[k].g === g) o.push({ k: k, t: PG[k].t, i: PG[k].i }); }); }); return o; }, route: route, on: ON, D: D, get: get, post: post, upsert: upsert, patch: patch, del: del, fn: fn, token: token, SB: SB, KEY: KEY, esc: esc, $: $, $$: $$, L: L, fromL: fromL, addDays: addDays, today: today, nowHm: nowHm, dname: dname, monday: monday, dow: dow, diffDays: diffDays, toMin: toMin, toHm: toHm, money: money, dur: dur, tag: tag, toast: toast, fail: fail, openDrawer: openDrawer, closeDrawer: closeDrawer, areaPicker: areaPicker, wireAreas: wireAreas, pickedArea: pickedArea, head: head, render: render, page: page, AREAS: AREAS, AC: AC, potCalc: potCalc, weekTotal: weekTotal, blocksFor: blocksFor, cal: cal, loadRecords: loadRecords, loadTasks: loadTasks, loadNotes: loadNotes, loadPots: loadPots, deviceName: deviceName, lock: lock });
+Object.assign(GRN, { sections: function () { var o = []; GROUPS.forEach(function (g) { NAV.forEach(function (k) { if (PG[k].g === g) o.push({ k: k, t: PG[k].t, i: PG[k].i }); }); }); return o; }, route: route, on: ON, D: D, get: get, post: post, upsert: upsert, patch: patch, del: del, fn: fn, token: token, SB: SB, KEY: KEY, esc: esc, $: $, $$: $$, L: L, fromL: fromL, addDays: addDays, today: today, nowHm: nowHm, dname: dname, monday: monday, dow: dow, diffDays: diffDays, toMin: toMin, toHm: toHm, money: money, dur: dur, tag: tag, toast: toast, fail: fail, openDrawer: openDrawer, closeDrawer: closeDrawer, areaPicker: areaPicker, wireAreas: wireAreas, pickedArea: pickedArea, head: head, render: render, page: page, AREAS: AREAS, AC: AC, potCalc: potCalc, weekTotal: weekTotal, potsDue: potsDue, wxWeek: wxWeek, loadEvents: function () { var t = today(); D.evRange = null; D.events = []; return loadEvents(addDays(monday(t), -7), addDays(monday(t), 21)); }, allDayFor: allDayFor, wireAllDay: wireAllDay, blocksFor: blocksFor, cal: cal, loadRecords: loadRecords, loadTasks: loadTasks, loadNotes: loadNotes, loadPots: loadPots, deviceName: deviceName, lock: lock });
 function start() {
   if (S) { loadAll().then(function () { $('#app').hidden = false; $('#micFab').hidden = false; $('#app').classList.add('show'); if (!location.hash) history.replaceState(null, '', '#today'); render(); }).catch(function () { lock(); }); }
   else showSignin();

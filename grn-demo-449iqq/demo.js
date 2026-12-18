@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 var SB = 'https://ygmsaurgraxbnpirbpyd.supabase.co';
-var STORE = 'grn.demo.v1', PIN = '151226';
+var STORE = 'grn.demo.v2', PIN = '151226';
 var realFetch = window.fetch.bind(window);
 var FILES = {};
 
@@ -20,7 +20,7 @@ function uuid() { return crypto.randomUUID(); }
 
 /* ---------- sample data ---------- */
 function seed() {
-  var t = ukDay(), m = monday(t), db = { v: 1, auth: { pin: PIN }, settings: [], routines: [], events: [], tasks: [], notes: [], ticks: [], days: [], pots: [], pot_entries: [], records: [] };
+  var t = ukDay(), m = monday(t), db = { v: 2, auth: { pin: PIN }, settings: [], routines: [], events: [], tasks: [], notes: [], ticks: [], days: [], pots: [], pot_entries: [], records: [] };
   var at = function (dd) { return fromUK(dd, '09:00').toISOString(); };
   db.settings.push({ id: 1, name: 'George', place: 'Colnbrook SL3 9PE', lat: 51.4846, lon: -0.5233, motto: 'One life, one system, total vision.', updated_at: nowIso() });
   [['Morning routine', 'Personal', [1, 2, 3, 4, 5, 6, 7], '04:00', '05:00', ['Supplements', '1 litre of water', 'Shower', 'Coffee', 'Gratitude list', 'Prayers', 'Goal for the day']],
@@ -32,7 +32,10 @@ function seed() {
   ev(m, '08:00', '09:00', 'Weekly ops meeting', 'LEG'); ev(addDays(m, 1), '13:00', '14:00', 'Lunch with the accountant', 'Money');
   ev(t, '12:30', '13:30', 'Gym', 'Personal'); ev(t, '15:00', '16:00', 'Viewing: 5 acre smallholding (sample)', 'Personal');
   ev(addDays(t, 1), '10:00', '11:30', 'Site visit: new unit (sample)', 'Workshop'); ev(addDays(t, 2), '18:30', '21:00', 'Family dinner', 'Family');
-  ev(addDays(t, 3), '11:00', '12:00', 'Pension review', 'Money'); ev(addDays(t, 6), '09:30', '10:30', 'Skip permit renewal call', 'LEG');
+  ev(addDays(t, 3), '11:00', '12:00', 'Pension review', 'Money');
+  /* 18 Dec: what the Apple link brings in, as samples: an all-day event and a monthly bill that repeats */
+  db.events.push({ id: uuid(), title: 'Christmas Eve (sample, all day)', area: 'Personal', start_at: fromUK(addDays(t, 1), '00:00').toISOString(), end_at: fromUK(addDays(t, 2), '00:00').toISOString(), notes: null, done: false, source: 'apple', task_id: null, all_day: true, external: true, ical_uid: 'demo-ad', created_at: nowIso(), updated_at: nowIso() });
+  db.events.push({ id: uuid(), title: 'Insurance payment (sample)', area: 'Other', start_at: fromUK(addDays(t, 2), '09:00').toISOString(), end_at: fromUK(addDays(t, 2), '09:30').toISOString(), notes: 'Repeats every month', done: false, source: 'apple', task_id: null, rrule: 'FREQ=MONTHLY', external: true, ical_uid: 'demo-bill', recur_id: 'x', created_at: nowIso(), updated_at: nowIso() }); ev(addDays(t, 6), '09:30', '10:30', 'Skip permit renewal call', 'LEG');
   [['Call the insurance broker about the van cover', 'Personal', 20], ['Order brake pads for workshop stock', 'Workshop', 15], ['Chase the skip permit renewal', 'LEG', 30]].forEach(function (x, i) { db.tasks.push({ id: uuid(), title: x[0], area: x[1], minutes: x[2], notes: null, status: 'open', note_id: null, created_at: new Date(Date.now() - (i + 1) * 3600000).toISOString(), updated_at: nowIso(), done_at: null }); });
   db.notes.push({ id: uuid(), body: 'Call the insurance broker about the van cover. Order brake pads for workshop stock. Chase the skip permit renewal.', source: 'typed', processed: true, actions: { by: 'simple', items: [] }, created_at: new Date(Date.now() - 3600000).toISOString() });
   db.days.push({ day: t, goal: 'Agree the lease terms on the new unit', move_kind: null, move_minutes: null, updated_at: nowIso() });
@@ -67,16 +70,28 @@ function seed() {
   rec('txn', { desc: 'SALARY', amount: 9000, cat: 'Income', h: 'demo-sal' }, addDays(t, -18));
   /* focus and cash flow */
   rec('focus', { goals: ['Sign 2 new fleet accounts', 'Agree the lease on the new unit', 'Gym 5 times'], learnings: 'Book the hard calls first thing.', reading: 'The Psychology of Money' }, m);
-  rec('plan90', { text: 'Open the second unit, hire 2 fitters, get the tax pot to £25k.' });
+  rec('plan90', { text: 'Open the second unit, hire 2 fitters, fill the tax pot.' });
   rec('cf_open', { amount: 38000, as_of: t });
   rec('cf_line', { name: 'Tax bill', dir: 'Out', amount: 18000, freq: 'Once', date: addDays(t, 45) });
   rec('cf_line', { name: 'Dividend', dir: 'In', amount: 12000, freq: 'Quarterly', date: addDays(t, 40) });
   /* projects and ventures */
   var P = ['New workshop', 'Home improvements and developments', 'Steak and jazz', 'Property', 'New ventures', 'Personal development', 'Financial planning'].map(function (n, i) { return rec('project', { name: n, status: 'Active', sort: i, objective: i === 0 ? 'A second unit near Heathrow, running by summer.' : '' }); });
-  rec('pentry', { type: 'Cost', title: 'Unit viewing (sample)', amount: 1200, body: 'Rent asked about £48k a year. Needs a 3 phase supply.' }, null, P[0].id);
+  rec('pentry', { type: 'Cost', title: 'Unit viewing (sample)', amount: 1200, body: 'Rent asked is fair for the area. Needs a 3 phase supply.' }, null, P[0].id);
   rec('pentry', { type: 'Decision', title: 'Go for 2 ramps, not 3', body: 'Space is tight; add the third in year 2.' }, null, P[0].id);
   rec('pentry', { type: 'Note', title: 'Kitchen quote', body: 'Two quotes in, third due next week.' }, null, P[1].id);
   rec('pentry', { type: 'Link', title: 'Jazz club ideas', url: 'https://example.com', body: 'Look and feel for the bar.' }, null, P[2].id);
+  /* 18 Dec: project items, 19:00 Reset & Reload history, today's diary, mindset days (all sample) */
+  [[0, 'Sign the unit lease (sample)', 'Critical', 'Working on it', 2], [0, 'Get 3 phase supply quotes (sample)', 'High', null, 6], [0, 'Measure up for the ramps (sample)', 'Medium', 'Done', -2], [1, 'Pick the kitchen worktops (sample)', 'High', 'Stuck', -1], [1, 'Book the decorator (sample)', 'Low', null, 12], [3, 'Second viewing at the smallholding (sample)', 'Medium', 'Working on it', 4]].forEach(function (x, i) {
+    rec('ptask', { t: x[1], pri: x[2], st: x[3], date: addDays(t, x[4]), sort: i, done_at: x[3] === 'Done' ? addDays(t, -2) : null }, null, P[x[0]].id);
+  });
+  var RS = ['Complete Next day diary', 'Set Alarms', 'Update Todo list', 'Answer ALL unread WhatsApp messages', 'Read Reflect', 'Review goals', 'Meal prep', 'Supplements', 'Gym bag packed', 'Work clothes ready', 'Take crohn\'s medication', 'Meditation'];
+  rec('reset_cfg', { items: RS.map(function (x, i) { return { id: 'r' + (i + 1), t: x, from: addDays(t, -24) }; }) });
+  for (var nn = 24; nn >= 1; nn--) { var nd = addDays(t, -nn), got = nn === 10 ? 0 : nn % 7 === 3 ? 8 : 12; for (var k = 1; k <= got; k++) db.ticks.push({ kind: 'reset', ref: 'r' + k, day: nd, key: 'done', created_at: nowIso() }); }
+  rec('diary', { anchors: [{ id: 'a1', at: '04:00', t: 'Wake up', items: [{ id: 'i1', t: 'Shower' }, { id: 'i2', t: 'Coffee' }, { id: 'i3', t: 'Supplements' }, { id: 'i4', t: 'Pray' }] }, { id: 'a2', at: '05:00', t: 'Leave house', items: [] }, { id: 'a3', at: '05:30', t: 'Arrive at the workshop', items: [] }, { id: 'a4', at: '12:30', t: 'Lunch', items: [] }, { id: 'a5', at: '15:00', t: 'Leave the workshop', items: [] }, { id: 'a6', at: '16:00', t: 'Travel home', items: [] }, { id: 'a7', at: '17:00', t: 'Gym', items: [] }],
+    priority: 'Send out all invoices (sample)', list: [{ id: 'l1', t: 'Text the supplier about the parts order (sample)' }, { id: 'l2', t: 'Credit control meeting' }, { id: 'l3', t: 'Workshop prep' }], notes: '' }, t);
+  ['a1', 'i1', 'i2', 'i3'].forEach(function (k) { db.ticks.push({ kind: 'diary', ref: k, day: t, key: 'done', created_at: nowIso() }); });
+  rec('mindset', { m1: 'My family and my health (sample)', m2: 'Get the lease signed (sample)', m3: 'Calm, Disciplined', m_at: nowIso(), e1: 'Good morning in the workshop (sample)', e2: 'Start the paperwork earlier (sample)', e3: 'Yes', e_at: nowIso() }, addDays(t, -1));
+  rec('mindset', { m1: 'The team (sample)', m2: 'Clear the invoices (sample)', m3: 'Professional', m_at: nowIso(), e1: 'Invoices out on time (sample)', e2: 'Less time on the phone (sample)', e3: 'Partly', e_at: nowIso() }, addDays(t, -2));
   rec('venture', { name: 'Steak and jazz bar', stage: 'Numbers', cost: 250000, profit: 60000, months: 9, risks: '', next: '' });
   rec('venture', { name: 'Truck rental expansion', stage: 'Researching', cost: 90000, profit: 40000, months: 4, risks: 'Utilisation in winter', next: 'Price 5 more units', next_date: addDays(t, 10) });
   rec('venture', { name: 'Container storage', stage: 'Idea', cost: 30000, profit: 0, months: 3, risks: '', next: 'Find a yard corner' });
@@ -85,12 +100,12 @@ function seed() {
   rec('listing', { title: 'Workshop unit, 6,000 sq ft (sample)', url: 'https://example.com', type: 'Workshop or unit', deal: 'Rent', price: 48000, size: '6,000 sq ft', location: 'Heathrow', status: 'Saved' });
   rec('listing', { title: 'Paddock and barn (sample)', url: 'https://example.com', type: 'Land', deal: 'Buy', price: 425000, size: '3 acres', location: 'Ewhurst', status: 'Saved' });
   /* growth */
-  rec('goal', { title: '£100k in the tax and house pots', horizon: 'Year', due: addDays(t, 300), area: 'Money', progress: 40, measure: 'Pot balances' });
+  rec('goal', { title: 'Fill the tax and house pots', horizon: 'Year', due: addDays(t, 300), area: 'Money', progress: 40, measure: 'Pot balances' });
   rec('goal', { title: 'Second workshop open', horizon: 'Year', due: addDays(t, 200), area: 'Workshop', progress: 25, measure: 'Doors open' });
   rec('goal', { title: 'Down to 92 kg', horizon: 'Quarter', due: addDays(t, 80), area: 'Personal', progress: 55, measure: 'Weekly weigh-in' });
   rec('goal', { title: 'Two date nights a month', horizon: 'Month', due: addDays(t, 20), area: 'Family', progress: 50, measure: 'Calendar' });
   rec('milestone', { title: 'Lease signed on the new unit', date: addDays(t, 30), done: false });
-  rec('milestone', { title: 'Tax pot over £10k', date: addDays(t, -10), done: true });
+  rec('milestone', { title: 'Tax pot halfway', date: addDays(t, -10), done: true });
   var H = ['Gym or swim', 'Read 20 pages', 'No phone after 21:00', '3 litres of water'].map(function (n) { return rec('habit', { name: n }); });
   for (var d = 1; d <= 14; d++) H.forEach(function (h, j) { if ((d + j) % 3) rec('habit_tick', { h: h.id }, addDays(t, -d)); });
   [['1', 'Second workshop open and profitable. Tax pot full by January.'], ['3', 'Smallholding bought. Three businesses running without me day to day.'], ['5', 'Property portfolio of 5. Steak and jazz bar open.'], ['10', 'Financially free. Time with the family first.']].forEach(function (x) { rec('lifeplan', { h: x[0], text: x[1] }); });
@@ -120,7 +135,7 @@ function save() { try { localStorage.setItem(STORE, JSON.stringify(db)); } catch
 function load() {
   if (/[?&]reset=1/.test(location.search)) { localStorage.removeItem(STORE); sessionStorage.removeItem('grn.s'); history.replaceState(null, '', location.pathname + location.search.replace(/[?&]reset=1/, '').replace(/^&/, '?') + location.hash); }
   try { db = JSON.parse(localStorage.getItem(STORE)); } catch (e) { db = null; }
-  if (!db || db.v !== 1) { db = seed(); save(); }
+  if (!db || db.v !== 2) { db = seed(); save(); }
 }
 load();
 
@@ -223,10 +238,31 @@ function fnCall(name, b) {
     if (b.action === 'token-list') return [200, { tokens: [] }];
     return [400, { error: 'The iPhone shortcut is not part of the demo.' }];
   }
-  if (name === 'hq-weather') return [200, { source: 'Sample', place: 'Colnbrook SL3 9PE', now: { temp: 7, text: 'Cloudy', wind: 9 }, today: { hi: 9, lo: 4, rain: 20, wind: 14, text: 'Cloudy' }, hours: [], line: 'Dry in working hours. Light wind.', tone: 'ok', at: nowIso() }];
+  if (name === 'hq-weather') return [200, { source: 'Sample', place: 'Colnbrook SL3 9PE', now: { temp: 7, text: 'Cloudy', wind: 9 }, today: { hi: 9, lo: 4, rain: 20, wind: 14, text: 'Cloudy' }, hours: [], days: [['Cloudy', 9, 4, 20], ['Light rain', 8, 5, 70], ['Partly cloudy', 10, 6, 30], ['Sunny', 11, 3, 5], ['Light showers', 9, 5, 55], ['Overcast', 8, 4, 25], ['Clear', 7, 1, 5]].map(function (x, i) { return { d: addDays(ukDay(), i), text: x[0], hi: x[1], lo: x[2], rain: x[3], wind: 10 + i }; }), line: 'Dry in working hours. Light wind.', tone: 'ok', at: nowIso() }];
   if (name === 'hq-feed') {
     if (b.action === 'news') return [200, { items: NEWS.map(function (x, i) { return { topic: x[0], t: x[1], src: 'Demo', link: '#', at: new Date(Date.now() - i * 3600000).toISOString() }; }), failed: [], fetched_at: nowIso() }];
     return [200, { ok: true, db_ms: 1, at: nowIso() }];
+  }
+  if (name === 'hq-caldav') {
+    var cd = db.caldav = db.caldav || { linked: false, calendars: [], push_cal: null, log: [] };
+    var CALS = [{ url: 'https://caldav.example.invalid/home/', name: 'Home', color: '#1BADF8', write: true }, { url: 'https://caldav.example.invalid/work/', name: 'Work', color: '#CC73E1', write: true }, { url: 'https://caldav.example.invalid/family/', name: 'Family (shared)', color: '#63DA38', write: false }];
+    if (b.action === 'status') return [200, { linked: cd.linked, email: cd.email || null, calendars: cd.calendars, push_cal: cd.push_cal, last_ok: cd.last_ok || null, last_error: null, waiting: 0, log: cd.log, secure_store: true }];
+    if (b.action === 'test' || b.action === 'link') {
+      if (!/@/.test(b.email || '') || String(b.password || '').length < 16) return [400, { error: 'Type your Apple ID email and the 16-letter app-specific password.' }];
+      if (b.password !== 'abcd-efgh-ijkl-mnop') return [401, { error: 'Apple did not accept the email or app-specific password.' }];
+      if (b.action === 'test') return [200, { calendars: CALS }];
+      cd.linked = true; cd.email = b.email; cd.calendars = CALS.map(function (c) { var n = (b.calendars || []).filter(function (x) { return x.url === c.url; })[0] || {}; return Object.assign({}, c, { on: !!n.on, area: n.area || 'Personal' }); }); cd.push_cal = b.push_cal; cd.last_ok = nowIso(); cd.log = [{ dir: 'run', action: 'link', title: null }]; save();
+      return [200, { ok: true, first: { pulled: 0 } }];
+    }
+    if (b.action === 'save') { cd.calendars = cd.calendars.map(function (c) { var n = (b.calendars || []).filter(function (x) { return x.url === c.url; })[0]; return n ? Object.assign({}, c, { on: !!n.on, area: n.area }) : c; }); cd.push_cal = b.push_cal; save(); return [200, { ok: true }]; }
+    if (b.action === 'sync') { cd.last_ok = nowIso(); save(); return [200, { pulled: 0, updated: 0 }]; }
+    if (b.action === 'unlink') { cd.linked = false; cd.calendars = []; save(); return [200, { ok: true }]; }
+  }
+  if (name === 'hq-ical') {
+    db.feeds = db.feeds || [];
+    if (b.action === 'feed-list') return [200, { feeds: db.feeds.filter(function (f) { return !f.revoked; }) }];
+    if (b.action === 'feed-create') { db.feeds.push({ id: uuid(), name: b.name || 'iPhone', created_at: nowIso(), last_used_at: null }); save(); return [200, { url: 'https://example.invalid/grn-hq-demo.ics', webcal: 'webcal://example.invalid/grn-hq-demo.ics' }]; }
+    if (b.action === 'feed-revoke') { db.feeds.forEach(function (f) { if (f.id === b.id) f.revoked = true; }); save(); return [200, { ok: true }]; }
   }
   return [404, { error: 'Not in the demo' }];
 }
