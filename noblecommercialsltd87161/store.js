@@ -150,8 +150,43 @@ WS.hoursOn = function (job, upToNow) { return WS.hoursTaken(job, upToNow); };
    technician's minutes are billed once and a clock mended longer counts. Pay, Timesheets, My hours, the day screen, the
    sign-off and efficiency use the real time. */
 WS.feBook = function (job) { var fe = job && job.finishEarly; return +(job && job.estHours) > 0 ? +job.estHours : fe && +fe.book > 0 ? +fe.book : 0; };
+/* Amend the time counted on a job (18 Dec, George, voice note: "a job that's worth five hours and one of the technicians does
+   it in three ... I can charge the customer five hours because that's the book time ... if Danielle was to amend the time card
+   to five hours then we need it to go to five hours actually on the job card and ... on the boys' time card").
+   j.timeAdj = { fitterId: { h, was, by, at, why } }: the hours counted for that technician on the job, set in the office
+   (timeadj.js). His clocks stay exactly as clocked, so his day, idle time, Live view and pay (clock on to clock off) never
+   count the same hours twice when he started his next job after 3. The bill (WS.hoursBilled: the job card, Pass QC, the
+   invoice), his Sold on Timesheets, efficiency and profit per technician use the counted hours. Only the office writes
+   timeAdj; the iPad never sends it, so an iPad syncing late never undoes it. An amendment for a technician with no clock on
+   the job any more counts for nothing. */
+WS.clockedBy = function (job, fid, upToNow) {
+  var t = 0, now = Date.now();
+  (job && job.clockOns || []).forEach(function (c) {
+    if (!c || c.fitterId !== fid || !c.start) return;
+    var s = new Date(c.start).getTime(), e = c.end ? new Date(c.end).getTime() : (upToNow === false ? s : now);
+    if (e > s) t += (e - s) / 3600000;
+  });
+  return t;
+};
+WS.timeAdjOf = function (job, fid) {
+  var a = job && job.timeAdj && job.timeAdj[fid];
+  if (!a || !(+a.h > 0)) return null;
+  return (job.clockOns || []).some(function (c) { return c && c.fitterId === fid && c.start; }) ? a : null;
+};
+WS.hasTimeAdj = function (job) { return !!(job && job.timeAdj && Object.keys(job.timeAdj).some(function (f) { return WS.timeAdjOf(job, f); })); };
+WS.hoursCounted = function (job, upToNow) {
+  var t = WS.hoursTaken(job, upToNow);
+  if (!WS.hasTimeAdj(job)) return t;
+  Object.keys(job.timeAdj).forEach(function (fid) { var a = WS.timeAdjOf(job, fid); if (a) t += +a.h - WS.clockedBy(job, fid, upToNow); });
+  return Math.max(0, t);
+};
+/* a clock's share of what is counted for its technician on the job: 1 unless the office amended his time */
+WS.creditScale = function (job, fid) {
+  var a = WS.timeAdjOf(job, fid); if (!a) return 1;
+  var c = WS.clockedBy(job, fid, false); return c > 0 ? +a.h / c : 1;
+};
 WS.hoursBilled = function (job, upToNow) {
-  var t = WS.hoursTaken(job, upToNow), fe = job && job.finishEarly;
+  var t = WS.hoursCounted(job, upToNow), fe = job && job.finishEarly;   // the time counted (an office amendment), else as clocked
   return fe && fe.ans === 'yes' ? Math.max(t, WS.feBook(job)) : t;
 };
 /* One way to show a length of time on screen: hours and minutes, "1h 30m", "1h 36m", "6m", "2h".
@@ -794,7 +829,7 @@ WS.payroll = function (weekOffset) {
     S.jobs.forEach(function (j) {
       (j.clockOns || []).forEach(function (c) {
         if (c.fitterId !== f.id || !c.end || days.indexOf(String(c.start).slice(0, 10)) < 0) return;
-        sold += (new Date(c.end) - new Date(c.start)) / 3600000;
+        sold += (new Date(c.end) - new Date(c.start)) / 3600000 * WS.creditScale(j, f.id);   // the time counted on the job (an office amendment)
       });
     });
     var rc = S.settings.labourRate;

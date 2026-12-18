@@ -228,7 +228,7 @@
         if (ht > 0) hParts = Object.keys(la).sort().map(function (k) { return [k, (ha[k] || 0) / ht]; });
       } else if (j) {
         var by = {}, tot = 0;
-        (j.clockOns || []).forEach(function (c) { var h = clockSpan(c); if (h > 0 && c.fitterId) { by[c.fitterId] = (by[c.fitterId] || 0) + h; tot += h; } });
+        (j.clockOns || []).forEach(function (c) { var h = clockSpan(c) * (c.fitterId && WS.creditScale ? WS.creditScale(j, c.fitterId) : 1); if (h > 0 && c.fitterId) { by[c.fitterId] = (by[c.fitterId] || 0) + h; tot += h; } });   // by the time counted (an office amendment)
         if (tot > 0) parts = Object.keys(by).sort().map(function (k) { return [k, by[k] / tot]; });
         else if (j.fitterId) parts = [[j.fitterId, 1]];
       }

@@ -392,7 +392,7 @@
        time is still billed: the Workshop labour line carries what is not already on a sheet line with its own time */
     if (noSvc && !dl.some(function (d) { return d.on && d.key !== 'notes' && !d.keep; })) {
       var onSheet = r2(dl.reduce(function (a, d) { return a + (d.keep && d.on ? +d.hours || 0 : 0); }, 0)), rest = r2(Math.max(0, clocked - onSheet));
-      if (rest > 0 || !dl.some(function (d) { return d.key !== 'notes'; })) dl = dl.filter(function (d) { return d.key !== 'notes'; }), dl.unshift({ key: 'clock', desc: WS.labourDesc(j), hours: rest, on: true, note: 'clocked on the job ' + WS.hrsDec(clocked) + 'h' + (onSheet ? ', less ' + WS.hrsDec(onSheet) + 'h on the sheet lines' : '') });
+      if (rest > 0 || !dl.some(function (d) { return d.key !== 'notes'; })) dl = dl.filter(function (d) { return d.key !== 'notes'; }), dl.unshift({ key: 'clock', desc: WS.labourDesc(j), hours: rest, on: true, note: (WS.hasTimeAdj && WS.hasTimeAdj(j) ? 'counted on the job (time amended in the office, clocked ' + WS.hrsDec(WS.hoursTaken(j, false)) + 'h) ' : 'clocked on the job ') + WS.hrsDec(clocked) + 'h' + (onSheet ? ', less ' + WS.hrsDec(onSheet) + 'h on the sheet lines' : '') });
     }
     // no service on the job and one defect with no hours: the time clocked on the job is the time on that defect
     var onNoHrs = dl.filter(function (d) { return d.on && !d.hours && d.key !== 'notes' && !d.keep; });

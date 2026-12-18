@@ -46,11 +46,11 @@
     F.forEach(function (f) { rows[f.id] = { f: f, atWork: 0, onJobs: 0, billed: 0, std: 0, tookOnDone: 0, done: {}, jobs: {} }; });
     st.jobs.forEach(function (j) {
       if (j.clinic) return;   // a clinic invoice's job: its hours come from the clinic time below
-      var cl = j.clockOns || [], tot = cl.reduce(function (s, c) { return s + span(c); }, 0), sold = null;
+      var cl = j.clockOns || [], cs = function (c) { return span(c) * (WS.creditScale ? WS.creditScale(j, c.fitterId) : 1); }, tot = cl.reduce(function (s, c) { return s + cs(c); }, 0), sold = null;   // shared by the time counted (an office amendment)
       var fin = j.status === 'done' || j.status === 'qc';
       if (tot > 0) cl.forEach(function (c) {
         var d = String(c.start).slice(0, 10), r = rows[c.fitterId]; if (!r || d < p.from || d > p.to) return;
-        var h = span(c), share = h / tot;
+        var h = span(c), share = cs(c) / tot;
         if (sold === null) sold = soldHours(j);
         r.billed += sold * share; r.jobs[j.id] = 1;
         if (fin) { r.done[j.id] = 1; r.std += stdOf(j) * share; r.tookOnDone += h; }

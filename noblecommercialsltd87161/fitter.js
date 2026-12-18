@@ -369,7 +369,7 @@
         var j = x.job, v = WS.vehicle(j.vehicleId) || {}, std = j.estHours || WS.stdTime(j.type), h = Math.round(x.h * 100) / 100;
         var state = fin.indexOf(j) >= 0 ? '<span class="pill ok">Finished</span>' : x.running ? '<span class="pill go">On it now</span>' : '<span class="pill ' + WS.statusCls(j.status) + '">' + esc(WS.statusLabel(j.status)) + '</span>';
         return '<tr data-hjob="' + esc(j.id) + '"><td><span class="rg">' + WS.fleetLead(v) + esc(v.reg || '') + WS.fleetTag(v) + '</span><div class="muted sm">' + esc(j.type) + ' · job ' + esc(j.no) + '</div></td>' +
-          '<td class="num mono b">' + WS.hrs(h) + (x.assist ? '<div class="muted sm">assisting</div>' : '') + '</td><td class="num mono">' + WS.hrs(std) + '</td><td class="num">' + state + '</td></tr>';
+          '<td class="num mono b">' + WS.hrs(h) + (x.assist ? '<div class="muted sm">assisting</div>' : '') + (WS.timeAdjOf && WS.timeAdjOf(j, me.id) ? '<div class="sm" style="color:var(--ok);font-weight:800" data-hadj="' + esc(j.id) + '">Counted on the job: ' + WS.hrs(WS.timeAdjOf(j, me.id).h) + '</div>' : '') + '</td><td class="num mono">' + WS.hrs(std) + '</td><td class="num">' + state + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="empty">No time on jobs ' + (hoursBack ? 'that day' : 'yet today') + '.</div>') + '</div>';
   }
   function wireHours() {
