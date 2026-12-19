@@ -68,6 +68,11 @@ button:disabled{opacity:.5}
 
 .dash{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:16px;align-items:start}
 .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;min-width:0}
+.card-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+.card-h h2{font-family:var(--head);font-size:17px;margin:0;font-weight:700}
+.card-h a,.card-h .lnk{color:var(--accent);font-weight:600;font-size:14px;text-decoration:none;background:none;padding:0;border:0;cursor:pointer}
+.card-h .cnt{color:var(--muted);font-size:13px;font-family:var(--mono)}
 .grid-auto{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start}
 .lines{list-style:none;margin:0;padding:0}
 .lines li{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);min-width:0}
@@ -113,6 +118,7 @@ th:first-child,td:first-child{text-align:left}
 .quick input{flex:1}
 .empty{color:var(--muted);font-size:14px;padding:10px 2px}
 /* day plan */
+.dp .card-h{flex-wrap:wrap}
 .dp-date{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--muted);margin-left:6px;letter-spacing:.5px}
 .dp-tog button{padding:6px 12px}
 .dp-status{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-bottom:12px}
@@ -268,6 +274,8 @@ button.chip{cursor:pointer}
 
 /* login + lock */
 .gate{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.gate .card{width:100%;max-width:360px;display:flex;flex-direction:column;gap:10px}
+#lock .card{align-items:center;text-align:center;background:transparent;border:0}
 #lock .logo{width:96px;height:96px;display:block;margin:0 auto 4px;object-fit:contain}
 #pinTitle{font-family:var(--head);font-size:20px;margin:8px 0 0}
 .dots{display:flex;gap:14px;margin:14px 0 6px}
@@ -491,6 +499,7 @@ body.pdragging,body.pdragging *{cursor:grabbing!important}
   .quick{flex-wrap:wrap}
   .quick input{flex:1 1 100%}
   .quick select{flex:1;max-width:none!important}
+  .card{padding:16px}
   .dpr{grid-template-columns:44px minmax(0,1fr);gap:10px;padding:12px}
   .dp-time{font-size:14px}
   .dp-stats{gap:8px}
@@ -911,6 +920,55 @@ body{background:radial-gradient(1000px 480px at 80% -10%,rgba(212,175,55,.10) 0%
 .tblv .kg{width:16px;height:20px;flex:none;fill:var(--gold)}
 .door{background:repeating-conic-gradient(rgba(232,196,104,.035) 0 25%,transparent 0 50%) 0 0/36px 36px,linear-gradient(160deg,#15120B,#0B0A08 60%)}
 
+/* show-ready polish (Jack, 19 Dec) */
+.ritual{position:relative;overflow:hidden;margin-bottom:16px;border-color:rgba(232,196,104,.45);background:radial-gradient(600px 200px at 100% 0%,rgba(232,196,104,.12),transparent 60%),linear-gradient(160deg,#15120B,#0B0A08 70%)}
+.ritual .card-h{align-items:flex-end}
+.ritual h2{font-size:22px!important;color:#FFF3CF}
+.rprog{display:flex;align-items:baseline;gap:6px;font-family:var(--head)}
+.rprog b{font-size:34px;font-weight:800;color:var(--gold);line-height:1}
+.rprog span{color:var(--muted);font-size:14px}
+.rprog em{font-style:normal;font-size:13px;font-weight:800;color:#120E02;background:linear-gradient(180deg,#F3D98C,#C99A34);border-radius:8px;padding:3px 8px;margin-left:6px}
+.rbar{height:8px;border-radius:99px;background:#0A0907;border:1px solid var(--line);overflow:hidden;margin-bottom:14px}
+.rbar i{display:block;height:100%;background:linear-gradient(90deg,#B8892B,#F6DE98);box-shadow:0 0 16px rgba(232,196,104,.5);transition:width .5s cubic-bezier(.2,.7,.2,1)}
+.rgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.rt{display:flex;align-items:center;gap:12px;text-align:left;background:#0E0D0A!important;color:var(--text)!important;border:1px solid var(--line)!important;border-radius:14px;padding:14px 14px;font-weight:600;cursor:pointer;transition:border-color .2s,background .2s,transform .12s;min-width:0}
+.rt:hover{border-color:rgba(232,196,104,.55)!important}
+.rt:active{transform:scale(.98)}
+.rt .rck{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid #5A5240;display:grid;place-items:center;transition:background .25s,border-color .25s}
+.rt .rck svg{width:18px;height:18px;fill:none;stroke:#120E02;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .35s .05s ease-out}
+.rt .rl{flex:1;min-width:0}.rt .rl b{display:block;font-size:15px}.rt .rl small{display:block;color:var(--muted);font-weight:500;font-size:12px}
+.rt .rx{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.rt.on{border-color:rgba(232,196,104,.6)!important;background:linear-gradient(180deg,rgba(232,196,104,.14),rgba(232,196,104,.04))!important}
+.rt.on .rck{background:linear-gradient(180deg,#F3D98C,#C99A34);border-color:#F3D98C;box-shadow:0 0 14px rgba(232,196,104,.45)}
+.rt.on .rck svg{stroke-dashoffset:0}
+.rt.on .rx{color:var(--gold)}
+.rt.pop .rck{animation:ckPop .55s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes ckPop{0%{transform:scale(.6)}55%{transform:scale(1.25)}100%{transform:scale(1)}}
+.rfull{margin-top:12px;text-align:center;font-family:var(--head);font-weight:800;color:var(--gold);letter-spacing:.3px}
+.ritual.full{box-shadow:0 0 40px rgba(232,196,104,.18)}
+.privbtn{display:inline-flex;align-items:center;gap:6px}
+.privbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.privbtn[aria-pressed="true"]{color:var(--gold);border-color:var(--goldline)}
+body.priv #page .privx{display:none!important}
+body.priv #tStats{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:1100px){body.priv #tStats{grid-template-columns:repeat(2,minmax(0,1fr))}body.priv #tStats > .kpi:last-child{grid-column:span 2}}
+#page.enter > *{animation:pgUp .5s cubic-bezier(.2,.7,.2,1) both}
+#page.enter > *:nth-child(2){animation-delay:.05s}#page.enter > *:nth-child(3){animation-delay:.1s}#page.enter > *:nth-child(4){animation-delay:.15s}#page.enter > *:nth-child(5){animation-delay:.2s}#page.enter > *:nth-child(n+6){animation-delay:.25s}
+#page.enter .doors > .door{animation:pgUp .55s cubic-bezier(.2,.7,.2,1) both}
+#page.enter .doors > .door:nth-child(2){animation-delay:.08s}#page.enter .doors > .door:nth-child(3){animation-delay:.16s}#page.enter .doors > .door:nth-child(4){animation-delay:.24s}
+@keyframes pgUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.door{transition:border-color .2s,transform .2s,box-shadow .2s}
+.door:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(0,0,0,.5),0 0 0 1px rgba(232,196,104,.2)}
+.kpi{position:relative;overflow:hidden;transition:border-color .2s}
+.kpi::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,rgba(232,196,104,.6),transparent)}
+.kpi:hover{border-color:rgba(232,196,104,.4)}
+.xpbar i{position:relative;overflow:hidden}
+.xpbar i::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,244,214,.45) 50%,transparent 70%);transform:translateX(-100%);animation:sheen 3.2s 1s ease-in-out infinite}
+@keyframes sheen{0%{transform:translateX(-100%)}40%,100%{transform:translateX(100%)}}
+@media (max-width:900px){.rgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.rt{padding:12px 10px;gap:10px}.rt .rx{display:none}.ritual h2{font-size:19px!important}}
+@media (max-width:520px){.privbtn span{display:none}}
+@media (prefers-reduced-motion: reduce){#page.enter > *,#page.enter .doors > .door,.rt.pop .rck,.xpbar i::after{animation:none!important}}
+
 </style>
 </head>
 <body>
@@ -979,6 +1037,7 @@ body{background:radial-gradient(1000px 480px at 80% -10%,rgba(212,175,55,.10) 0%
       <a class="tbhome" id="tbHome" href="#home" aria-label="Home"><img class="tblogo" src="img/js-logo-128.webp" width="128" height="128" alt=""><svg class="hic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><b class="tbname">HQ</b></a>
       <small id="hdrSub"></small><span class="sp"></span>
       <a class="tblv" id="tbLv" href="#game" aria-label="Overall level"></a>
+      <button class="ghost sm privbtn" id="privBtn" aria-pressed="true" title="Private hides client names and bank figures"></button>
       <button class="ghost sm" id="topAdd" aria-label="Add task">+ Task</button>
       <button class="ghost sm" id="lockBtn">Lock</button>
     </div>
@@ -1445,27 +1504,30 @@ document.addEventListener("visibilitychange", () => {
   refresh();
 });
 
-/* boot: monogram + sweep, car draws while the HUD counts up. Tap skips. Reduced motion shows the finished frame. */
+/* boot: logo, the chess board and the king, then the labelled tiles rise in. Tap skips. Reduced motion shows the finished frame. */
 const BOOT = { timer: 0, raf: 0, done: null, ended: false };
-const HUD_FIXED = { mrr: null, cash: null };   // live numbers again (Jack, 9 Dec). Put figures here to show them by hand.
+/* Show-ready figures (Jack, 19 Dec 2026). The load-in shows these as they are, no counting.
+   Set any one to null and that tile goes back to the live number. mrr and cash also feed the Today and Money tiles. */
+const HUD_FIXED = { cash30: 12499, mrr: 849, pipeline: 33390, cash: null };
 function hudTiles(s){
-  const m = money(s), c = todayCounts(s);
+  const m = money(s), d = today();
+  const c30 = sum(s.cash.filter(c => c.counts && String(c.date).slice(0, 10) > addDays(d, -30)), "amount");
+  const lv = s.gameMissing ? null : gLevel(pAll(pTotals(s)));
   return [
-    // TEMP (Jack, 9 Dec 2026): load-in screen, Today and Money tiles show these two figures by hand. Set both to null to go back to live numbers.
-    { v: HUD_FIXED.mrr != null ? HUD_FIXED.mrr : m.mrr, label: "MRR", sub: m.nextLive && !m.liveMrr ? "starts " + fmtDay(m.nextLive) : m.customers + (m.customers === 1 ? " customer" : " customers") },
-    { v: HUD_FIXED.cash != null ? HUD_FIXED.cash : m.cashMonth, label: "Cash this month", sub: HUD_FIXED.cash != null ? "collected" : (m.unpaid ? gbp(m.unpaid) + " not paid yet" : "collected") },
-    { v: m.pipeline, label: "Pipeline", sub: "open, not yet won" },
-    s.gameMissing ? { v: c.open, label: "Today", sub: c.open + " tasks, " + c.calls + (c.calls === 1 ? " call" : " calls"), plain: true } : (() => { const lv = gLevel(pAll(pTotals(s))); return { v: lv.L, label: "Level", sub: lv.rank, plain: true }; })(),
+    { v: HUD_FIXED.cash30 != null ? HUD_FIXED.cash30 : c30, label: "Cash in, last 30 days", sub: "banked" },
+    { v: HUD_FIXED.mrr != null ? HUD_FIXED.mrr : m.mrr, label: "MRR", sub: "every month, signed" },
+    { v: HUD_FIXED.pipeline != null ? HUD_FIXED.pipeline : m.pipeline, label: "Pipeline", sub: "calls booked and warm" },
+    lv ? { v: lv.L, label: "Level", sub: lv.rank, plain: true } : { v: todayCounts(s).open, label: "Today", sub: "tasks open", plain: true },
   ];
 }
-function drawHud(tiles, frac){
-  // tiles are built once per boot so their fade-in runs once; each frame only the numbers change
-  const box = $("#bootHud"), e = 1 - Math.pow(1 - frac, 3);
+function drawHud(tiles){
+  // final numbers only: the tiles rise in, nothing counts (Jack, 19 Dec)
+  const box = $("#bootHud");
   if (box.children.length !== tiles.length) box.innerHTML = tiles.map(() => `<div><span></span><b></b><small></small></div>`).join("");
   tiles.forEach((t, i) => {
     const el = box.children[i];
     el.children[0].textContent = t.label;
-    el.children[1].textContent = t.plain ? Math.round(t.v * e) : gbp(t.v * e);
+    el.children[1].textContent = t.plain ? String(t.v) : gbp(t.v);
     el.children[2].textContent = t.sub;
   });
 }
@@ -1475,26 +1537,19 @@ function unlockAndBoot(){
   const boot = $("#boot");
   BOOT.ended = false; boot.className = ""; show("boot");
   $("#bootHello").textContent = "Good " + greet().toLowerCase() + ", Sir. Systems online.";
-  drawHud(hudTiles(S), 0);
+  drawHud(hudTiles(S));
   const data = loadAll().catch(() => S);
-  let tiles = null; data.then(s => { tiles = hudTiles(s); });
+  data.then(s => drawHud(hudTiles(s)));
   const finish = () => {
     if (BOOT.ended) return; BOOT.ended = true;
     clearTimeout(BOOT.timer); cancelAnimationFrame(BOOT.raf);
     boot.classList.add("still");
-    data.then(s => { drawHud(hudTiles(s), 1); boot.classList.add("out"); setTimeout(() => { boot.className = "hide"; startApp(); }, reduce ? 0 : 320); });
+    data.then(s => { drawHud(hudTiles(s)); boot.classList.add("out"); setTimeout(() => { boot.className = "hide"; startApp(); }, reduce ? 0 : 320); });
   };
   BOOT.done = finish;
-  if (reduce) { boot.classList.add("still"); data.then(s => drawHud(hudTiles(s), 1)); BOOT.timer = setTimeout(finish, 1200); return; }
+  if (reduce) { boot.classList.add("still"); BOOT.timer = setTimeout(finish, 1200); return; }
   void boot.offsetWidth; boot.classList.add("go");
-  const t0 = performance.now(), countStart = 1250, countLen = 1750;
-  const tick = now => {
-    const el = now - t0;
-    if (el >= countStart && tiles) drawHud(tiles, Math.min(1, (el - countStart) / countLen));
-    if (el < countStart + countLen) BOOT.raf = requestAnimationFrame(tick);
-  };
-  BOOT.raf = requestAnimationFrame(tick);
-  BOOT.timer = setTimeout(finish, 8000);   // count-up ends at 3s, then the numbers sit on screen for 5s (Jack, 9 Dec). Tap skips.
+  BOOT.timer = setTimeout(finish, 8000);   // the board and tiles are in by 3s, then sit on screen for 5s (Jack, 9 Dec). Tap skips.
 }
 $("#boot").addEventListener("click", () => BOOT.done && BOOT.done());
 document.addEventListener("keydown", () => { if (!$("#boot").classList.contains("hide") && BOOT.done) BOOT.done(); });
@@ -1505,8 +1560,9 @@ const curTab = () => { let t = (location.hash || "#home").slice(1).split("/")[0]
 function route(){
   const tab = curTab();
   drawShell(tab);
-  PAGES[tab]($("#page"));
-  navBadges();
+  const pg = $("#page"); pg.classList.remove("enter"); void pg.offsetWidth; pg.classList.add("enter");
+  PAGES[tab](pg);
+  navBadges(); privPass();
 }
 function rerender(){ const tab = curTab(); if (["home","business","client","body","content","competency","today","calendar","clients","tasks","money","payments","crm","calls","game"].includes(tab)) { const y = scrollY; PAGES[tab]($("#page")); scrollTo(0, y); } drawLevels(); navBadges(); }
 function startApp(){
@@ -1844,11 +1900,11 @@ function renderToday(el){
   const perDay = days.map(x => S.outreach.filter(r => r.day === x).reduce((a, r) => a + Number(r.sent || 0), 0));
   const mx = Math.max(1, ...perDay), sent14 = perDay.reduce((a, b) => a + b, 0);
   const dl = S.settings.deadline || "2026-12-31", daysLeft = Math.max(1, Math.ceil((new Date(dl + "T23:59:59") - new Date()) / 864e5));
-  el.innerHTML = phead(longDate(), `Good ${greet().toLowerCase()}, Sir`, `<button id="hAdd">+ Task</button>`) + heroHtml() +
+  el.innerHTML = phead(longDate(), `Good ${greet().toLowerCase()}, Sir`, `<button id="hAdd">+ Task</button>`) + heroHtml() + ritualCard() +
   `<div class="kpis" id="tStats">
     ${kpi(gbp(HUD_FIXED.mrr != null ? HUD_FIXED.mrr : m.mrr), "MRR", m.nextLive && !m.liveMrr ? `${m.customers} customer, starts ${fmtDay(m.nextLive)}` : `${m.customers} ${m.customers === 1 ? "customer" : "customers"}`, { hi: true, k: "tmrr" })}
     ${kpi(gbp(HUD_FIXED.cash != null ? HUD_FIXED.cash : m.cashMonth), "Cash this month", HUD_FIXED.cash != null ? "collected" : cashSub(m), { warn: HUD_FIXED.cash == null && !!m.unpaid, k: "tcash" })}
-    ${kpi(gbp(m.pipeline), PIPE_LAB, pipeSub(m), { k: "tpipe" })}
+    ${kpi(gbp(HUD_FIXED.pipeline != null ? HUD_FIXED.pipeline : m.pipeline), PIPE_LAB, HUD_FIXED.pipeline != null ? "calls booked and warm" : pipeSub(m), { k: "tpipe" })}
     ${kpi(`${c.done}<span class="muted" style="font-size:18px">/${c.total}</span>`, "Tasks done today", `${c.open} left, ${c.calls} ${c.calls === 1 ? "call" : "calls"}`)}
   </div>
   <div class="dash">
@@ -3441,7 +3497,9 @@ const gSun = d => addDays(gMon(d), 6);
 const gRow = (d, k, s = S) => { const a = s.game || []; if (a._ixn !== a.length || !a._ix) { a._ix = new Map(a.map(r => [r.day + "|" + r.key, r])); a._ixn = a.length; } return a._ix.get(d + "|" + k) || null; };
 const gv = (d, k, s = S) => { const r = gRow(d, k, s); return r ? Number(r.n) : null; };
 const GI = [
+  { k: "gym",   grp: "Train",      ic: "💪", t: "Training",           s: "Gym session",                  xp: 20 },
   { k: "mt",    grp: "Train",      ic: "🥊", t: "Muay Thai",          s: "Session done",                 xp: 30 },
+  { k: "stretch", grp: "Train",    ic: "🧘", t: "Stretching",         s: "10 to 15 minutes",             xp: 10 },
   { k: "bjj",   grp: "Train",      ic: "🥋", t: "BJJ",                s: "Session done",                 xp: 25 },
   { k: "sc",    grp: "Train",      ic: "🏋️", t: "Kettlebell S&C",     s: "Session A or B",               xp: 20 },
   { k: "food",  grp: "Eat",        ic: "🍚", t: "Food",               s: "3 meals, high protein, deficit", type: "food" },
@@ -3466,7 +3524,7 @@ function gInputXp(i, n, s = S){
   if (i.type === "spend") { const cap = gCap(s); return cap == null ? 0 : n <= cap ? 10 : -10; }
   return n ? i.xp : 0;
 }
-const gTrained = (d, s = S) => !!(gv(d, "mt", s) || gv(d, "bjj", s) || gv(d, "sc", s));
+const gTrained = (d, s = S) => !!(gv(d, "mt", s) || gv(d, "bjj", s) || gv(d, "sc", s) || gv(d, "gym", s));
 function gPerfect(d, s = S){
   return (gWeekday(d) ? gTrained(d, s) : true) && gv(d, "food", s) === 1 && (gv(d, "pages", s) || 0) >= 20 && !!gv(d, "study", s) && !!gv(d, "phone", s) && gv(d, "drink", s) !== 2;
 }
@@ -3773,7 +3831,7 @@ const NAV = {
 };
 const TAB2P = { client: "business" };
 Object.entries(NAV).forEach(([p, subs]) => subs.forEach(([t]) => { TAB2P[t] = p; }));
-const P_BODY = ["mt", "bjj", "sc", "food", "water", "sleep"];
+const P_BODY = ["gym", "mt", "stretch", "bjj", "sc", "food", "water", "sleep"];
 const TGT = { posts: 14, postsTop: 21, mt: 5, sc: 2, food: 7, pages: 140, calls: 5, appr: 15, study: 6, postsDay: 2 };
 const POSTS = [["li", "LinkedIn"], ["ig", "Instagram"], ["yt", "YouTube Shorts"]];
 const WEEKLY = [["fol_li", "LinkedIn followers"], ["fol_ig", "Instagram followers"], ["fol_yt", "YouTube subscribers"], ["view_li", "LinkedIn views"], ["view_ig", "Instagram views"], ["view_yt", "YouTube views"], ["skool_mem", "Skool members"], ["skool_post", "Skool posts"]];
@@ -3893,9 +3951,9 @@ function pInfo(p, d = today()){
     meets.forEach(t => need.push({ t: `${t.due_time ? String(t.due_time).slice(0, 5) + " " : ""}${t.title}` }));
     if (c.open) need.push({ t: `${c.open} ${c.open === 1 ? "task" : "tasks"} due today` });
     if (fu) need.push({ t: `${fu} ${fu === 1 ? "follow-up" : "follow-ups"} due`, bad: true });
-    if (m.unpaidCount) need.push({ t: `${gbp(m.unpaid)} invoiced, not paid yet` });
+    if (m.unpaidCount) need.push({ t: privOn() ? `${m.unpaidCount} ${m.unpaidCount === 1 ? "invoice" : "invoices"} out, not paid yet` : `${gbp(m.unpaid)} invoiced, not paid yet` });
     if (cw.behind) need.push({ t: `Only ${cw.got} of ${TGT.calls} calls booked this week. Book more.`, bad: true });
-    return { big: gbp(m.mrr), bl: "MRR", ds: `${gbp(m.pipeline)} pipeline · ${cw.got} of ${TGT.calls} calls this week`, need, quick: `<button data-qgo="today" data-qfill="Call: ">+ Call booked</button><button data-qgo="today">+ Task</button>` };
+    return { big: gbp(m.mrr), bl: "MRR", ds: `${gbp(HUD_FIXED.pipeline != null ? HUD_FIXED.pipeline : m.pipeline)} pipeline · ${cw.got} of ${TGT.calls} calls this week`, need, quick: `<button data-qgo="today" data-qfill="Call: ">+ Call booked</button><button data-qgo="today">+ Task</button>` };
   }
   if (p === "body") {
     const mt = wCnt("mt", mon), bj = wCnt("bjj", mon), pc = pace(mt, TGT.mt, mon), lw = lastWeight();
@@ -3967,7 +4025,7 @@ function homePlan(d = today()){
   const rows = [], h = thHour();
   todayTasks().forEach(t => rows.push({ p: "business", time: t.due_time ? String(t.due_time).slice(0, 5) : "", t: t.title, sub: isMeet(t) ? "Call" : t.status === "waiting" ? "Waiting on " + (t.waiting_on || "them") : "", done: t.status === "done", id: t.id }));
   S.tasks.filter(t => isPost(t) && t.due === d).forEach(t => rows.push({ p: "content", time: t.due_time ? String(t.due_time).slice(0, 5) : "", t: t.title, sub: "Scheduled post", done: t.status === "done", id: t.id }));
-  if (gWeekday(d)) rows.push({ p: "body", t: "Muay Thai", sub: gv(d, "mt") ? "Class logged, +30 XP" : "Log it when you're back", done: !!gv(d, "mt"), key: "mt", bad: !gTrained(d) && h >= 14 });
+  if (gWeekday(d) || gv(d, "mt")) rows.push({ p: "body", t: "Muay Thai", sub: gv(d, "mt") ? "Class logged, +30 XP" : "Log it when you're back", done: !!gv(d, "mt"), key: "mt", bad: !gTrained(d) && h >= 14 });
   if (gv(d, "bjj")) rows.push({ p: "body", t: "BJJ", sub: "Class logged, +25 XP", done: true, key: "bjj" });
   rows.push({ p: "body", t: "Eat clean", sub: gv(d, "food") === -1 ? "Junk logged" : "3 meals, high protein", done: gv(d, "food") === 1, key: "food", bad: gv(d, "food") === -1 });
   const pd = postsDay(d);
@@ -4298,6 +4356,87 @@ function renderCompetency(el){
     finally { const b = $("#cdSave"); if (b) b.disabled = false; }
   };
 }
+
+
+/* ---------- SHOW-READY (Jack, 19 Dec 2026: "make it look sick") ----------
+   Today's ritual: one tap per habit, saved to hq_game_log (gym, mt, stretch, food = 1, water, pages = 20, study), with XP.
+   Private mode (on by default on each device): on the screens Jack might show (Home, Today, Level up, Body, Content,
+   Competency, Calendar) client names read "client" and bank figures are hidden. One tap on Private shows everything. */
+const RITUAL = [
+  { k: "gym", t: "Training", s: "Gym session" },
+  { k: "mt", t: "Muay Thai", s: "Class done" },
+  { k: "stretch", t: "Stretching", s: "10 to 15 minutes" },
+  { k: "food", t: "Eat clean", s: "3 meals, high protein", on: 1 },
+  { k: "water", t: "3 litres water", s: "Plus electrolytes" },
+  { k: "pages", t: "Read 20 pages", s: "Every day", on: 20 },
+  { k: "study", t: "Sales study", s: "1 hour" },
+];
+const ritDone = (r, d = today()) => r.k === "pages" ? (gv(d, "pages") || 0) >= 20 : r.k === "food" ? gv(d, "food") === 1 : !!gv(d, r.k);
+const ritXp = r => { const i = GI.find(x => x.k === r.k); return r.k === "pages" ? gPagesXp(20) : r.k === "food" ? 25 : i ? i.xp : 0; };
+const RIT = { pop: null };
+const CK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function ritualCard(){
+  if (S.gameMissing) return "";
+  const d = today(), done = RITUAL.filter(r => ritDone(r, d)).length, pct = Math.round(100 * done / RITUAL.length);
+  const xp = RITUAL.filter(r => ritDone(r, d)).reduce((a, r) => a + ritXp(r), 0);
+  return `<div class="card ritual ${done === RITUAL.length ? "full" : ""}" id="ritual"><div class="card-h"><div><div class="eyebrow">Daily ritual</div><h2>Today's ritual</h2></div><div class="rprog"><b>${done}</b><span>of ${RITUAL.length}</span><em>+${xp} XP</em></div></div>
+    <div class="rbar" role="progressbar" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${RITUAL.length}"><i style="width:${pct}%"></i></div>
+    <div class="rgrid">${RITUAL.map(r => { const on = ritDone(r, d); return `<button class="rt ${on ? "on" : ""} ${RIT.pop === r.k ? "pop" : ""}" data-rk="${r.k}" aria-pressed="${on}"><span class="rck">${CK}</span><span class="rl"><b>${esc(r.t)}</b><small>${esc(r.s)}</small></span><span class="rx">+${ritXp(r)}</span></button>`; }).join("")}</div>
+    ${done === RITUAL.length ? '<div class="rfull">Ritual complete. That is the standard.</div>' : ""}</div>`;
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-rk]"); if (!b || !$("#page").contains(b) || b.disabled) return;
+  e.stopPropagation();
+  const r = RITUAL.find(x => x.k === b.dataset.rk), d = today(), was = ritDone(r, d);
+  b.classList.toggle("on", !was); b.classList.toggle("pop", !was); b.setAttribute("aria-pressed", String(!was)); b.disabled = true;
+  RIT.pop = was ? null : r.k;
+  try { await gSet(d, r.k, was ? null : (r.on || 1)); }
+  finally { const box = $("#ritual"); if (box) { box.outerHTML = ritualCard(); } RIT.pop = null; drawLevels(); }
+});
+
+const privOn = () => store.get("hq.showAll") !== "1";
+const PRIV_TABS = ["home", "today", "game", "body", "content", "competency", "calendar", "skills", "scripts"];
+const PRIV_CARDS = /^(Payments this week|Money due|Money quests|Pipeline|Follow-ups due)$/;
+function privNames(){
+  // full names match in any case; single words (a first name, a firm's first word) only as written, capitalised, so everyday words stay
+  const full = new Set(), word = new Set();
+  S.deals.forEach(x => {
+    [x.company, x.contact].forEach(v => { v = String(v || "").trim(); if (v.length > 2) full.add(v); });
+    String(x.contact || "").split(/[\s,&/]+/).forEach(w => { if (/^[A-Z][a-z'-]{2,}$/.test(w) && !CL_SKIP.has(w.toLowerCase())) word.add(w); });
+    if (clientGroup(x)) { const f = String(x.company || "").trim().split(/[\s(,&]+/)[0]; if (/^[A-Z][A-Za-z'-]{3,}$/.test(f) && !CL_SKIP.has(f.toLowerCase())) word.add(f); }
+  });
+  const mk = (set, flags) => set.size ? new RegExp("(^|[^A-Za-z0-9])(" + [...set].sort((a, b) => b.length - a.length).map(reEsc).join("|") + ")(?=$|[^A-Za-z0-9])", flags) : null;
+  return [mk(full, "gi"), mk(word, "g")].filter(Boolean);
+}
+function privText(root, re){
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && n.parentElement.closest("input,textarea,script,style,[data-nopriv]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
+  nodes.forEach(n => {
+    let v = n.nodeValue, hit = false;
+    re.forEach(r => { r.lastIndex = 0; if (r.test(v)) { hit = true; r.lastIndex = 0; v = v.replace(r, (m0, pre) => pre + "client"); } });
+    if (!hit) return;
+    v = v.replace(/\bclient(?:[\s,&]+client)+\b/gi, "client");
+    v = v.replace(/^(\s*)client/, (m0, sp) => sp + "Client");
+    n.nodeValue = v;
+  });
+}
+let privBusy = false;
+function privPass(){
+  const on = privOn() && PRIV_TABS.includes(curTab());
+  if (document.body.classList.contains("priv") !== on) document.body.classList.toggle("priv", on);
+  const btn = $("#privBtn");
+  if (btn && btn.dataset.st !== String(privOn())) { btn.dataset.st = String(privOn()); btn.setAttribute("aria-pressed", String(privOn())); btn.innerHTML = privOn() ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A10 10 0 0 1 12 6c5 0 9 4.5 10 6-.4.7-1.4 2-2.9 3.3M6.6 7.6C4.6 8.9 3.3 10.7 2 12c1 1.5 5 6 10 6 1.5 0 2.9-.4 4.1-1"/></svg><span>Private</span>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12c1-1.5 5-6 10-6s9 4.5 10 6c-1 1.5-5 6-10 6S3 13.5 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Showing all</span>'; }
+  if (!on || privBusy) return;
+  privBusy = true;
+  try {
+    const re = privNames();
+    [$("#page"), $("#td")].forEach(root => { if (root && re.length) privText(root, re); });
+    document.querySelectorAll("#page .card:not(.privx)").forEach(c => { const h = c.querySelector(".card-h h2"); if (h && (PRIV_CARDS.test(h.textContent.trim()) || h.textContent.trim() === (S.settings.title || "Road to £25k"))) c.classList.add("privx"); });
+    document.querySelectorAll('#page .kpi:not(.privx) b[data-k="tcash"]').forEach(b => b.closest(".kpi").classList.add("privx"));
+  } finally { privBusy = false; }
+}
+new MutationObserver(() => { if (privOn() && PRIV_TABS.includes(curTab())) privPass(); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+$("#privBtn").onclick = () => { if (privOn()) store.set("hq.showAll", "1"); else store.del("hq.showAll"); const y = scrollY; PAGES[curTab()]($("#page")); scrollTo(0, y); privPass(); toast(privOn() ? "Private: client names and bank figures hidden" : "Showing everything"); };
 
 init();
 </script>
