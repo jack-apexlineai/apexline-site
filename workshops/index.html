@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HGV workshop system built round your workshop | ApexLine</title>
+<meta name="description" content="A live board on your wall, job cards on your fitters' phones and every hour carried through to the invoice. Built round how your HGV workshop already runs.">
+<meta name="theme-color" content="#04060A">
+<meta property="og:title" content="HGV workshop system built round your workshop | ApexLine">
+<meta property="og:description" content="A live board on your wall, job cards on your fitters' phones and every hour carried through to the invoice. Built round how your HGV workshop already runs.">
+<meta property="og:image" content="https://apexlineai.com/workshop-lander/img/og.jpg">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2304060A'/%3E%3Cpath d='M6 26 L16 6 L26 26 M10.5 19 L21.5 19' stroke='%234FB4F0' stroke-width='2.5' stroke-linecap='square' fill='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://api.fontshare.com">
+<link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="/workshops/img/brief.webp" fetchpriority="high">
+<link rel="stylesheet" href="/lander/l.css?v=1">
+<link rel="stylesheet" href="/enquire.css?v=4">
+<style>.fitters{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:14px}
+.fit{background:var(--bg);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;transition:border-color .3s,box-shadow .3s}
+.fit.on{border-color:rgba(77,168,255,.4);box-shadow:0 0 0 4px rgba(77,168,255,.06)}
+.fit-h{display:flex;align-items:center;gap:10px}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--bg3)}
+.fit.on .av{background:rgba(77,168,255,.18);color:var(--accent2)}
+.fit-h b{display:block;font-size:15px}
+.fit-h small{display:block;font-size:12.5px;color:var(--muted)}
+.fit-h .clock{margin-left:auto;font-family:var(--mono);font-size:15px}
+.job{border:1px solid var(--line);border-radius:12px;padding:12px}
+.job .r1{display:flex;align-items:center;gap:8px}
+.reg{font-weight:700;font-size:15px;background:#F5C518;color:#111;border-radius:4px;padding:1px 7px}
+.job .type{font-size:12.5px;color:var(--muted)}
+.job .st2{margin-left:auto;font-size:12px;font-weight:700}
+.st2.ok{color:var(--ok)}.st2.am{color:var(--amber)}.st2.rd{color:var(--red)}.st2.mu{color:var(--muted)}
+.job .meta{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin:8px 0 6px}
+.prog{height:6px;border-radius:3px;background:rgba(255,255,255,.07);position:relative;overflow:hidden}
+.prog i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--ok);transition:width .2s linear,background .3s}
+.prog i.am{background:var(--amber)}.prog i.rd{background:var(--red)}
+.fit-a{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.mini{min-height:42px;border-radius:999px;border:0;background:rgba(255,255,255,.07);font-weight:700;font-size:13px;cursor:pointer;transition:background .2s,color .2s,transform .2s var(--spring);touch-action:manipulation}
+.mini:hover{background:rgba(255,255,255,.12)}
+.mini:active{transform:scale(.95)}
+.mini.on{background:var(--ink);color:#000}
+.mini:disabled{opacity:.35;cursor:default}
+.bill{border-top:1px solid var(--line);padding:16px 18px 18px}
+.bill h3{font-family:var(--mono);font-weight:500;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;display:flex;justify-content:space-between}
+.bill ul{list-style:none;display:grid;gap:8px}
+.bill li{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;font-size:14px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:8px 8px 8px 12px;animation:slideIn .5s var(--ease)}
+.bill li .v{font-weight:700}
+@keyframes slideIn{from{opacity:0;transform:translateY(-8px) scale(.98)}}
+.inv{position:relative;overflow:hidden;min-width:120px;min-height:40px;border-radius:999px;border:0;background:var(--accent);color:#03111F;font-weight:700;font-size:13px;cursor:pointer;transition:background .3s,color .3s}
+.inv .fill{position:absolute;inset:0;transform:scaleX(0);transform-origin:left}
+.inv span{position:relative}
+.inv.busy{background:rgba(77,168,255,.2);color:var(--ink);cursor:default}
+.inv.busy .fill{transition:transform 1.1s cubic-bezier(.4,0,.2,1);transform:scaleX(1);background:var(--accent)}
+.inv.done{background:rgba(50,215,160,.14);color:var(--ok);cursor:default}
+
+@media(max-width:900px){.fitters{grid-template-columns:1fr}}
+@media(max-width:520px){.bill li{grid-template-columns:auto 1fr auto}.bill li .cx{display:none}.fitters{padding:10px}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav" id="nav"><div class="wrap">
+  <a class="logo" href="/" aria-label="ApexLine home"><img src="/img/apex-logo.webp" alt="" width="28" height="28"><span translate="no">ApexLine</span><small>Workshops</small></a>
+  <nav class="links" aria-label="Page"><a href="#problem">The problem</a><a href="#story">The system</a><a href="#try">Try it</a><a href="#proof">Proof</a></nav>
+  <div class="prod" id="prod">
+    <button class="prod-btn" type="button" aria-expanded="false" aria-controls="prodMenu">Systems <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="prod-menu" id="prodMenu">
+      <a href="/workshops/"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg></span><span><b>HGV workshops</b><span>Live board, fitter app, every hour billed.</span></span></a>
+      <a href="/yards/"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18l-2 10H5z"/><path d="M7 9V5h10v4"/></svg></span><span><b>Skip and waste yards</b><span>Skips on hire, who owes you, profit per lorry.</span></span></a>
+      <a href="/wasteline/"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h4"/></svg></span><span><b>WasteLine</b><span>The yard system for skip hire firms.</span></span></a>
+      <a href="/custom/"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h6"/><circle cx="18" cy="16" r="3"/></svg></span><span><b>Custom builds</b><span>Anything else your business runs on.</span></span></a>
+    </div>
+  </div>
+  <a class="btn btn-p magnetic" href="#book" data-track="nav_book"><span class="lbl">Book a call</span></a>
+</div></header>
+<main id="main">
+<section class="hero atmo"><div class="sky tone-hero" aria-hidden="true"><i class="grid"></i><i class="beam"></i><i class="glow g1"></i><i class="glow g2"></i></div>
+  <div class="wrap">
+    <div class="pre rv"><i></i>For independent HGV and commercial vehicle workshops</div>
+    <h1 class="rv d1">You built a workshop people trust. <span class="blue">Your system should be just as good.</span></h1>
+    <p class="sub rv d2">Every bay, every fitter and every job, live on one screen on your wall, built round how your workshop already runs.</p>
+    <div class="ctas rv d3">
+      <a class="btn btn-p magnetic" href="#book" data-track="hero_book"><span class="lbl">Book a 20-minute call <span class="arr" aria-hidden="true">→</span></span></a>
+      <a class="btn btn-s" href="#try" data-track="hero_demo"><span class="lbl">Try the live board</span></a>
+    </div>
+    <p class="cta-note rv d3">Pick a time that suits. Before we speak, I build your workshop into the demo with your logo on it.</p>
+  </div>
+  <div class="stage" id="stage">
+    <div class="screen" id="scr"><span class="tag-demo">DEMO DATA</span><img src="/workshops/img/brief.webp" alt="The workshop system's morning briefing: vehicles off the road, compliance overdue, defects with no job card, jobs on today and work ready to invoice" width="1800" height="1125" fetchpriority="high"><i class="refl" aria-hidden="true"></i></div>
+    <div class="phone" id="ph"><img src="/workshops/img/fitter.webp" alt="The fitter's phone: the job he's on with a running clock and the rest of his day" width="721" height="1560" loading="lazy" decoding="async"></div>
+  </div>
+  <div class="stage-fade" aria-hidden="true"></div>
+  <div class="wrap"><div class="vrow rv">
+      <button class="vtile" id="vplay" type="button" data-hls="/workshop-lander/hls/vsl.m3u8" data-mp4="/workshop-lander/vsl.mp4" aria-label="Play the video: Watch this first"><img src="/workshop-lander/vsl-poster.jpg" alt="" width="720" height="1280" loading="lazy" decoding="async"><span class="play"><i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></i></span></button>
+      <div><b>Watch this first</b><p>What a workshop owner said when he first saw his own system. Captions on, so sound off works.</p><span class="len">2 minutes</span></div>
+    </div></div>
+</section>
+<div class="marq-wrap" aria-label="What owners said on their first demo"><div class="marq"><figure><blockquote>“I'm taking all the whiteboards down and I'm bolting plasmas to the wall.”</blockquote><figcaption>Owner, HGV repair workshop</figcaption></figure><figure><blockquote>“Never seen anything like it.”</blockquote><figcaption>Owner, HGV repair workshop</figcaption></figure><figure><blockquote>“It looks a whole lot better than the other ones we've had, and we're only halfway through.”</blockquote><figcaption>Owner, HGV repair workshop</figcaption></figure><figure><blockquote>“He just keeps giving.”</blockquote><figcaption>Owner, HGV repair workshop</figcaption></figure><figure aria-hidden="true"><blockquote>“I'm taking all the whiteboards down and I'm bolting plasmas to the wall.”</blockquote><figcaption>Owner, HGV repair workshop</figcaption></figure><figure aria-hidden="true"><blockquote>“Never seen anything like it.”</blockquote><figcaption>Owner, HGV repair workshop</figcaption></figure><figure aria-hidden="true"><blockquote>“It looks a whole lot better than the other ones we've had, and we're only halfway through.”</blockquote><figcaption>Owner, HGV repair workshop</figcaption></figure><figure aria-hidden="true"><blockquote>“He just keeps giving.”</blockquote><figcaption>Owner, HGV repair workshop</figcaption></figure></div></div>
+<section class="statement atmo" id="problem"><div class="sky tone-warm" aria-hidden="true"><i class="glow g1"></i><i class="glow g2"></i></div>
+  <div class="wrap">
+    <p class="big" id="big">You've spent years building a workshop customers trust with their lorries. Then the whiteboard's out of date by ten, the clock cards get typed into a spreadsheet, and hours your lads worked <span data-hot>never reach an invoice.</span> And every system you've tried wants you to learn its way.</p>
+    <div class="said"><figure class="rv"><blockquote>“Three years. Trying one, then on to another.”</blockquote><figcaption>Owner, HGV and commercial vehicle repair workshop, on the systems he tried</figcaption></figure><figure class="rv"><blockquote>“You sit down, you have to learn it. We spent two months trying to learn a system.”</blockquote><figcaption>The same owner</figcaption></figure></div>
+  </div>
+</section>
+<section id="story" class="atmo"><div class="sky tone-deep" aria-hidden="true"><i class="glow g1"></i><i class="glow g2"></i></div>
+  <div class="wrap c story-head"><h2 class="rv">One system.<br><span class="blue">Every job in the building.</span></h2><p class="sub rv d1" style="margin-top:24px">From the screen on your wall to the phone in your fitter's pocket. Built in your words, with your logo, for the way you already work.</p></div>
+  <div class="wrap">
+    <div class="rail">
+      <div class="steps"><div class="st on" data-i="0"><span class="n">First thing</span><h3>What needs you, before the kettle's boiled.</h3><p>Vehicles off the road, overdue inspections, defects with no job card and work ready to bill, all on one screen when you sign in.</p><div class="mshot"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/workshops/img/brief.webp" alt="" width="1800" height="1125" loading="lazy" decoding="async"></div></div></div><div class="st" data-i="1"><span class="n">On the wall</span><h3>Every bay at a glance.</h3><p>What's waiting to go in, what's in each bay and who's on it. Drag a vehicle into a bay and the board moves with it.</p><div class="mshot"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/workshops/img/board.webp" alt="" width="1800" height="1125" loading="lazy" decoding="async"></div></div></div><div class="st" data-i="2"><span class="n">As it happens</span><h3>Who's on time. Who's running over.</h3><p>Every fitter's day against the standard time for each job, moving as they clock on and off.</p><div class="mshot"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/workshops/img/live.webp" alt="" width="1800" height="1125" loading="lazy" decoding="async"></div></div></div><div class="st" data-i="3"><span class="n">In the fitter's hand</span><h3>Their whole day, on their phone.</h3><p>Clock on, photos, parts and signed inspection sheets, all on the job. Waiting on parts? The office sees it straight away.</p><div class="mshot"><div class="dev ph"><span class="tag-demo">DEMO DATA</span><img src="/workshops/img/fitter.webp" alt="" width="721" height="1560" loading="lazy" decoding="async"></div></div></div><div class="st" data-i="4"><span class="n">Extra work</span><h3>Found on a PMI. Approved from the customer's phone.</h3><p>The fitter finds it, the customer gets the reason and the price, and says yes from their phone. No more work sat waiting on a call back.</p><div class="mshot"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/workshops/img/approvals.webp" alt="" width="1800" height="1125" loading="lazy" decoding="async"></div></div></div><div class="st" data-i="5"><span class="n">Tomorrow</span><h3>Planned before you go home.</h3><p>Standard times for every job type, the hours every fitter has free, and what's still waiting to be planned.</p><div class="mshot"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/workshops/img/planner.webp" alt="" width="1800" height="1125" loading="lazy" decoding="async"></div></div></div></div>
+      <div class="sticky" aria-hidden="true"><div class="frames"><div class="fr on"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/workshops/img/brief.webp" alt="" width="1800" height="1125" loading="lazy" decoding="async"></div></div><div class="fr"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/workshops/img/board.webp" alt="" width="1800" height="1125" loading="lazy" decoding="async"></div></div><div class="fr"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/workshops/img/live.webp" alt="" width="1800" height="1125" loading="lazy" decoding="async"></div></div><div class="fr"><div class="dev ph"><span class="tag-demo">DEMO DATA</span><img src="/workshops/img/fitter.webp" alt="" width="721" height="1560" loading="lazy" decoding="async"></div></div><div class="fr"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/workshops/img/approvals.webp" alt="" width="1800" height="1125" loading="lazy" decoding="async"></div></div><div class="fr"><div class="dev pan"><span class="tag-demo">DEMO DATA</span><div class="win"><img src="/workshops/img/planner.webp" alt="" width="1800" height="1125" loading="lazy" decoding="async"></div></div></div><div class="dots"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+    </div>
+  </div>
+</section>
+<section class="pad atmo" id="try"><div class="sky tone-lift" aria-hidden="true"><i class="grid"></i><i class="glow g1"></i><i class="glow g2"></i></div>
+  <div class="wrap">
+    <div class="c">
+      <h2 class="rv">Try the live board.</h2>
+      <p class="sub rv d1" style="margin-top:24px">Clock a fitter on, flag a job waiting on parts, finish it and bill it. Sample data, with the clock sped up so you can see it move.</p>
+    </div>
+    <div class="demo rv" id="demo">
+      <div class="demo-bar"><span class="dts" aria-hidden="true"><i></i><i></i><i></i></span><span class="t">Workshop board · Today</span><span class="tag-demo">DEMO DATA</span></div>
+      <div class="demo-kpis" aria-live="polite">
+        <div><span>Clocked on now</span><b class="num" id="kOn">1 of 3</b></div>
+        <div><span>Hours clocked</span><b class="num" id="kHrs">0h 00m</b></div>
+        <div><span>Jobs finished</span><b class="num" id="kDone">0</b></div>
+        <div><span>Billed today</span><b class="num" id="kBill">£0</b></div>
+      </div>
+      <div class="fitters" id="fitters"></div>
+      <div class="bill"><h3><span>Finished, ready to bill</span><span id="kReady">0 waiting</span></h3><ul id="billList"></ul></div>
+    </div>
+    <div class="demo-note"><span>Every name, reg and figure on this board is made up for the demo.</span><span>One second here is one minute in the workshop.</span></div>
+    <ul class="chips rv" aria-label="Also in the system"><li>Reg in, vehicle filled in</li><li>Inspection sheets signed and locked</li><li>Driver defect checks</li><li>Compliance planned six months ahead</li><li>Holidays and sickness</li><li>Customer portal</li><li>Built-in AI assistant</li></ul>
+  </div>
+</section>
+<section class="pad" id="how">
+  <div class="wrap c"><h2 class="rv">Your business first.<br><span class="grad">Software second.</span></h2></div>
+  <div class="wrap"><div class="trio"><div class="rv"><h3>First, you see your own system.</h3><p>Book a call. Before we speak, I build your workshop into the demo, so you're looking at your own name and logo, not a generic tour.</p></div><div class="rv"><h3>Then I build it the way you work.</h3><p>Your job types, your inspection sheets, your order of doing things. Your customers and vehicles come across from a spreadsheet, so day one isn't a blank screen.</p></div><div class="rv"><h3>Then it goes on the wall and the phones.</h3><p>Tested on real jobs from your workshop first. You sign it off only when it does everything we agreed.</p></div></div><div class="terms rv"><span>Half to start, the rest when it works</span><span>No lock-in, one month's notice</span><span>Your data is always yours</span></div></div>
+</section>
+<section class="pad atmo" id="proof" style="padding-top:60px"><div class="sky tone-lift" aria-hidden="true"><i class="grid"></i><i class="glow g1"></i><i class="glow g2"></i></div>
+  <div class="wrap">
+    <div class="c"><h2 class="rv">Said the first time<br><span class="grad">they saw theirs.</span></h2></div>
+    <div class="proof-grid">
+      <figure class="q rv"><blockquote>“It's just so in-depth, so clever the way you've thought about things.”</blockquote><figcaption>Owner, HGV and commercial vehicle repair workshop</figcaption></figure>
+      <figure class="q rv d1"><blockquote>“I'm taking all the whiteboards down and I'm bolting plasmas to the wall. I'm blown away.”</blockquote><figcaption>Owner, HGV and commercial vehicle repair workshop</figcaption></figure>
+      <div class="founder rv">
+        <div>
+          <h3>Built by someone who grew up on paper.</h3>
+          <p>I'm Jack Simpson. I spent years at my dad's transfer station, where everything ran on paper. Then I built my own skip hire brokerage and the system it ran on, <b>coded myself, one man, to £600k in its first 16 months.</b> The person you speak to on the call is the person who builds your workshop's system.</p>
+          <a class="tlink" href="/case-study.html" style="margin-top:20px">Read the case study <span class="arr" aria-hidden="true">→</span></a>
+        </div>
+        <div class="fstats">
+          <div><b class="num">£600k</b><span>through Jack's skip brokerage in its first 16 months</span></div>
+          <div><b class="num">2,500</b><span>orders run through the system he built for it</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="quiet rv">In one week, one workshop found £16,356 of finished work that had never been billed, once every job was on one system.</p>
+  </div>
+</section>
+<section style="padding:0 0 40px"><div class="wrap"><div class="cross rv"><div><b>Run a yard as well?</b><p>The yard system and the workshop system work together, so every repair lands on the right lorry.</p></div><a class="tlink" href="/yards/">See the yard system <span class="arr" aria-hidden="true">→</span></a></div></div></section>
+<section class="pad book" id="book" style="padding-top:40px">
+  <div class="wrap">
+    <div class="box c rv">
+      <h2>Twenty minutes.<br><span class="blue">Your workshop, on screen.</span></h2>
+      <ol class="five" aria-label="How booking works"><li><b>What to do</b>Pick a slot below and pop your name and email in.</li><li><b>Why bother</b>You see your own workshop on screen, and find out if it fits before you spend a penny.</li><li><b>When</b>Whenever suits you. Booking takes under a minute.</li><li><b>How easy</b>A video call from your desk or the workshop. Nothing to install or prepare.</li><li><b>What happens next</b>I build your demo with your logo before we speak. Twenty minutes, then you decide.</li></ol>
+      <div style="text-align:left">
+<div class="enq-opts" role="tablist" aria-label="How would you like to get in touch?">
+        <button class="enq-opt" type="button" role="tab" id="tabCall" aria-controls="book-pane" aria-selected="true"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span class="tx"><b>Book a call</b><span>Pick a time with Jack</span></span></button>
+        <button class="enq-opt" type="button" role="tab" id="tabForm" aria-controls="enquiry" aria-selected="false" tabindex="-1"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H7l-3 3z"/></svg></span><span class="tx"><b>Send the details</b><span>Not one for calls</span></span></button>
+      </div>
+      <div class="enq-box">
+        <div class="enq-pane" id="book-pane" role="tabpanel" aria-labelledby="tabCall">
+          <div class="calendly-inline-widget" id="cal" data-url="https://calendly.com/jack-waste-hub/30min?hide_gdpr_banner=1&amp;utm_source=apexline&amp;utm_campaign=workshops&amp;background_color=0a0e15&amp;text_color=eef1f5&amp;primary_color=4da8ff" style="min-width:300px;height:700px"></div>
+          <p class="alt">Calendar not loading? <a href="https://calendly.com/jack-waste-hub/30min" target="_blank" rel="noopener">Book here</a> or <a href="https://wa.me/447949088642" target="_blank" rel="noopener">WhatsApp me</a>.</p>
+        </div>
+        <div class="enq-pane" id="enquiry" role="tabpanel" aria-labelledby="tabForm" hidden>
+          <p class="enq-intro">Tell me how the business runs and what's doing your head in. I'll come back to you.</p>
+          <form class="f" id="enqForm" novalidate>
+            <div class="row">
+              <div><label for="eqName">Name</label><input id="eqName" name="name" type="text" autocomplete="name" required maxlength="120"></div>
+              <div><label for="eqEmail">Email</label><input id="eqEmail" name="email" type="email" autocomplete="email" inputmode="email" spellcheck="false" required maxlength="200"></div>
+            </div>
+            <div><label for="eqCompany">Company <small>(optional)</small></label><input id="eqCompany" name="company" type="text" autocomplete="organization" maxlength="160"></div>
+            <div><label for="eqWhat">What do you want sorted?</label><textarea id="eqWhat" name="what" required maxlength="5000" placeholder="How you run things today, who'd use it, and what's costing you the most…"></textarea></div>
+            <div class="row">
+              <div><label for="eqTimeline">Timeline</label><select id="eqTimeline" name="timeline"><option value="">Choose one</option><option>As soon as possible</option><option>In the next 3 months</option><option>In 3 to 6 months</option><option>No fixed date</option><option>Just exploring</option></select></div>
+              <div><label for="eqBudget">Budget range <small>(optional)</small></label><input id="eqBudget" name="budget" type="text" maxlength="120" placeholder="A rough range, if you have one"></div>
+            </div>
+            <div class="hp" aria-hidden="true"><label for="eqSite">Website</label><input id="eqSite" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+            <button class="btn btn-p" type="submit">Send it over →</button>
+            <div class="status" role="status" aria-live="polite"></div>
+            <p class="note">I only use your details to reply to you.</p>
+          </form>
+        </div>
+      
+        </div>
+      </div>
+      <div class="contact-row"><span>Rather not book?</span><a href="https://wa.me/447949088642" target="_blank" rel="noopener">WhatsApp me a time</a><a href="mailto:jack@apexlineai.com">jack@apexlineai.com</a></div>
+    </div>
+  </div>
+</section>
+<section class="pad" id="faq-page" style="padding-top:40px">
+  <div class="wrap">
+    <div class="c" style="margin-bottom:48px"><h2 class="rv" style="font-size:clamp(34px,4.4vw,58px)">Questions owners ask.</h2></div>
+    <div class="faq"><details class="rv"><summary>How much does it cost?</summary><p>Every system is built round your business, so it's priced to the job. You'll get a straight number on the call, before anything is built.</p></details><details class="rv"><summary>Do I have to change how we work?</summary><p>No. That's the point. You tell me how the place runs and the system is built round it, in your words and your order of doing things.</p></details><details class="rv"><summary>Will my fitters actually use it?</summary><p>It's built for a phone in a dirty hand. Big buttons, plain words, nothing to learn. If they can send a text, they can clock on.</p></details><details class="rv"><summary>What about everything we've got on file now?</summary><p>Your customers and vehicles come across from a spreadsheet, so you start with your own data in it, not a blank screen.</p></details><details class="rv"><summary>Am I tied in?</summary><p>No lock-in. Month to month with one month's notice, and your data is always yours to take with you.</p></details><details class="rv"><summary>Who do I deal with?</summary><p>Me, Jack. The person on the call is the person who builds it.</p></details></div>
+  </div>
+</section>
+</main>
+<footer><div class="wrap">
+  <a class="logo" href="/" style="font-size:15px"><img src="/img/apex-logo.webp" alt="" width="22" height="22" style="width:22px;height:22px" loading="lazy"><span translate="no">ApexLine</span></a>
+  <span>Jack Simpson, ApexLine. © 2026</span>
+  <div class="r"><a href="/workshops/">Workshops</a><a href="/yards/">Yards</a><a href="/wasteline/">WasteLine</a><a href="/custom/">Custom builds</a><a href="mailto:jack@apexlineai.com">jack@apexlineai.com</a><a href="https://wa.me/447949088642" target="_blank" rel="noopener">+44 7949 088642</a></div>
+</div></footer>
+<div class="mcta" id="mcta"><a class="btn btn-p" href="#book" data-track="sticky_book"><span class="lbl">Book a 20-minute call <span class="arr" aria-hidden="true">→</span></span></a></div>
+<div class="vmodal" id="vmodal" hidden role="dialog" aria-modal="true" aria-label="The video">
+  <button class="vclose" id="vclose" type="button" aria-label="Close the video">&times;</button>
+  <div class="vbox"><video preload="none" playsinline width="720" height="1280"></video></div>
+</div>
+<script src="/lander/l.js?v=1"></script>
+<script>
+/* ---------- The live board demo. Sample data only. One real second = one workshop minute. ---------- */
+(function(){
+  var RATE = 95; // demo labour rate, sample data
+  var F = [
+    { n:'Dave M', i:'DM', on:true,  parts:false, jobs:[{ reg:'YJ18 WRA', t:'PMI', est:90, run:58 }, { reg:'SN17 LEB', t:'Service', est:120, run:0 }, { reg:'KX21 TSN', t:'Brakes', est:75, run:0 }] },
+    { n:'Marek N', i:'MN', on:false, parts:true, jobs:[{ reg:'FD19 BOO', t:'Repair', est:120, run:34 }, { reg:'WP17 BNL', t:'PMI', est:90, run:0 }, { reg:'LV19 WYK', t:'LOLER', est:60, run:0 }] },
+    { n:'Lee B', i:'LB', on:false, parts:false, jobs:[{ reg:'KX18 VTG', t:'MOT prep', est:120, run:0 }, { reg:'C666211', t:'Service', est:120, run:0 }, { reg:'FD22 GJW', t:'Defect', est:60, run:0 }] }
+  ];
+  var billed = 0, done = 0, mins = 0, ready = [];
+  var box = document.getElementById('fitters'), list = document.getElementById('billList');
+  function hm(m){ m = Math.floor(m); return Math.floor(m / 60) + 'h ' + ('0' + m % 60).slice(-2) + 'm'; }
+  function clock(m){ var s = Math.floor(m * 60); return Math.floor(s / 3600) + ':' + ('0' + Math.floor(s / 60) % 60).slice(-2) + ':' + ('0' + s % 60).slice(-2); }
+  function money(v){ return '£' + Math.round(v).toLocaleString('en-GB'); }
+  function render(){
+    box.innerHTML = F.map(function(f, k){
+      var j = f.jobs[0];
+      if (!j) return '<div class="fit"><div class="fit-h"><span class="av">' + f.i + '</span><div><b>' + f.n + '</b><small>All jobs done today</small></div></div><div class="job"><span class="st2 ok">Board clear</span></div></div>';
+      var pct = Math.min(100, j.run / j.est * 100), cls = j.run > j.est ? 'rd' : j.run > j.est * .8 ? 'am' : '';
+      var st = f.parts ? '<span class="st2 am">Waiting on parts</span>' : f.on ? (cls === 'rd' ? '<span class="st2 rd">Over the estimate</span>' : cls === 'am' ? '<span class="st2 am">Nearly out of time</span>' : '<span class="st2 ok">On time</span>') : '<span class="st2 mu">Not clocked on</span>';
+      return '<div class="fit' + (f.on ? ' on' : '') + '"><div class="fit-h"><span class="av">' + f.i + '</span><div><b>' + f.n + '</b><small>' + (f.on ? 'On ' + j.reg + ' · ' + j.t : f.parts ? 'Paused, parts on order' : 'Not clocked on') + '</small></div><span class="clock num" data-c="' + k + '">' + clock(j.run) + '</span></div>' +
+        '<div class="job"><div class="r1"><span class="reg">' + j.reg + '</span><span class="type">' + j.t + '</span>' + st + '</div><div class="meta"><span>est ' + hm(j.est) + '</span><span class="num" data-r="' + k + '">run ' + hm(j.run) + '</span></div><div class="prog"><i class="' + cls + '" data-p="' + k + '" style="width:' + pct + '%"></i></div></div>' +
+        '<div class="fit-a"><button class="mini' + (f.on ? ' on' : '') + '" type="button" data-a="clock" data-k="' + k + '" aria-pressed="' + f.on + '">' + (f.on ? 'Clock off' : 'Clock on') + '</button>' +
+        '<button class="mini' + (f.parts ? ' on' : '') + '" type="button" data-a="parts" data-k="' + k + '" aria-pressed="' + f.parts + '">Parts</button>' +
+        '<button class="mini" type="button" data-a="done" data-k="' + k + '"' + (j.run < 1 ? ' disabled' : '') + '>Finish</button></div>' +
+        '<small style="color:var(--muted);font-size:12px">Next: ' + (f.jobs[1] ? f.jobs[1].reg + ' · ' + f.jobs[1].t : 'nothing booked') + '</small></div>';
+    }).join('');
+    kpis();
+  }
+  function kpis(){
+    document.getElementById('kOn').textContent = F.filter(function(f){ return f.on; }).length + ' of 3';
+    document.getElementById('kHrs').textContent = hm(mins);
+    document.getElementById('kDone').textContent = done;
+    document.getElementById('kBill').textContent = money(billed);
+    document.getElementById('kReady').textContent = ready.length + ' waiting';
+  }
+  function renderBill(){
+    if (!ready.length && !list.querySelector('[data-b]')) { list.innerHTML = '<li class="empty" style="animation:none;border:0;background:none;padding:6px 0;display:block">Finish a job and it lands here, priced from the hours on it.</li>'; return; }
+    var e = list.querySelector('.empty'); if (e) e.remove();
+  }
+  function addBill(f, j){
+    renderBill(); var e = list.querySelector('.empty'); if (e) e.remove();
+    var v = Math.max(j.run, 30) / 60 * RATE, li = document.createElement('li'); li.setAttribute('data-b', 1);
+    li.innerHTML = '<span class="reg">' + j.reg + '</span><span class="cx" style="color:var(--muted)">' + j.t + ' · ' + f.n + ' · ' + hm(j.run) + '</span><span class="v num">' + money(v) + '</span><button class="inv" type="button"><span class="fill"></span><span class="t">Invoice it</span></button>';
+    list.prepend(li); ready.push(li); kpis();
+    var b = li.querySelector('.inv');
+    b.addEventListener('click', function(){
+      if (b.classList.contains('busy') || b.classList.contains('done')) return;
+      b.classList.add('busy'); b.querySelector('.t').textContent = 'Sending…'; b.setAttribute('aria-busy', 'true');
+      setTimeout(function(){ b.classList.remove('busy'); b.classList.add('done'); b.removeAttribute('aria-busy'); b.querySelector('.t').textContent = 'Invoiced ✓'; billed += v; ready.splice(ready.indexOf(li), 1); kpis(); }, document.documentElement.dataset.calm ? 0 : 1150);
+    });
+  }
+  box.addEventListener('click', function(e){
+    var b = e.target.closest('button[data-a]'); if (!b) return;
+    var f = F[+b.dataset.k], a = b.dataset.a;
+    if (a === 'clock') { f.on = !f.on; if (f.on) f.parts = false; }
+    if (a === 'parts') { f.parts = !f.parts; if (f.parts) f.on = false; }
+    if (a === 'done') { var j = f.jobs.shift(); done++; addBill(f, j); f.parts = false; }
+    render();
+    var again = box.querySelector('button[data-a="' + a + '"][data-k="' + b.dataset.k + '"]'); if (again && !again.disabled) again.focus();
+  });
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.dataset.calm = 1;
+  render();
+  /* tick every 100ms (a tenth of a workshop minute), only while the board is on screen */
+  var vis = true;
+  if ('IntersectionObserver' in window) new IntersectionObserver(function(es){ vis = es[0].isIntersecting; }).observe(document.getElementById('demo'));
+  setInterval(function(){
+    if (!vis || document.hidden) return;
+    F.forEach(function(f, k){
+      var j = f.jobs[0]; if (!f.on || !j) return; j.run += .1; mins += .1;
+      var c = box.querySelector('[data-c="' + k + '"]'), r = box.querySelector('[data-r="' + k + '"]'), p = box.querySelector('[data-p="' + k + '"]');
+      if (c) c.textContent = clock(j.run); if (r) r.textContent = 'run ' + hm(j.run);
+      if (p) { p.style.width = Math.min(100, j.run / j.est * 100) + '%'; var cls = j.run > j.est ? 'rd' : j.run > j.est * .8 ? 'am' : ''; if (p.className !== cls) render(); }
+      if (j.run >= 1 && j.run < 1.1) { var fin = box.querySelector('button[data-a="done"][data-k="' + k + '"]'); if (fin) fin.disabled = false; }
+    });
+    kpis();
+  }, 100);
+})();
+
+</script>
+<script src="/enquire.js?v=3"></script>
+</body>
+</html>
