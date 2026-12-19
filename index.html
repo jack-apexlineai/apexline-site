@@ -109,8 +109,8 @@ section{position:relative}
 .ctas{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:36px}
 .cta-note{margin:18px auto 0;font-size:15px;color:var(--muted);max-width:520px}
 .stage{position:relative;margin:84px auto 0;max-width:1140px;padding:0 28px;perspective:1600px}
-.stage:before{content:"";position:absolute;left:50%;top:-12%;width:120%;height:90%;transform:translateX(-50%);background:radial-gradient(50% 50% at 50% 45%,rgba(120,170,255,.22),rgba(77,168,255,.06) 45%,transparent 70%);filter:blur(10px);pointer-events:none}
-.screen{position:relative;border-radius:22px;padding:10px;background:linear-gradient(180deg,#2A2D33,#121418);box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 60px 140px -30px rgba(0,0,0,.9),0 30px 60px -30px rgba(77,168,255,.25);transform-origin:50% 100%;will-change:transform}
+.stage:before{content:"";position:absolute;left:50%;top:-12%;width:120%;height:90%;transform:translateX(-50%);background:radial-gradient(50% 50% at 50% 40%,rgba(255,255,255,.07),transparent 70%);pointer-events:none}
+.screen{position:relative;border-radius:22px;padding:10px;background:linear-gradient(180deg,#2A2D33,#121418);box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 60px 140px -30px rgba(0,0,0,.9);transform-origin:50% 100%;will-change:transform}
 .screen img{border-radius:14px;width:100%;background:#EEF1F5}
 .screen .tag-demo{position:absolute;top:22px;right:22px}
 .phone{position:absolute;right:5%;bottom:-8%;width:21%;min-width:150px;border-radius:34px;padding:8px;background:linear-gradient(180deg,#2E3138,#121418);box-shadow:0 0 0 1px rgba(255,255,255,.1) inset,0 50px 100px -20px rgba(0,0,0,.95);will-change:transform}
@@ -147,7 +147,7 @@ section{position:relative}
 .steps{padding:16vh 0 30vh}
 .st{min-height:72vh;display:flex;flex-direction:column;justify-content:center;opacity:.25;transition:opacity .5s var(--ease)}
 .st.on{opacity:1}
-.st .n{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--accent);text-transform:uppercase}
+.st .n{font-size:16px;font-weight:700;color:var(--accent)}
 .st h3{font-weight:900;font-size:clamp(32px,3.6vw,48px);letter-spacing:-.04em;line-height:1.02;margin:16px 0 16px}
 .st p{color:var(--silver);font-size:18.5px;line-height:1.5;max-width:440px}
 .st .mshot{display:none}
@@ -160,7 +160,7 @@ section{position:relative}
 .fr .dev.ph{border-radius:40px;padding:9px;width:min(320px,64%)}
 .fr .dev.ph img{border-radius:32px}
 .fr .dev .tag-demo{position:absolute;top:-10px;left:22px}
-.fr:before{content:"";position:absolute;inset:10%;background:radial-gradient(closest-side,rgba(77,168,255,.18),transparent);filter:blur(30px);z-index:-1}
+
 .dots{position:absolute;right:-28px;top:50%;transform:translateY(-50%);display:grid;gap:10px}
 .dots i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.2);transition:height .4s var(--ease),background .3s}
 .dots i.on{height:22px;background:var(--ink)}
@@ -175,18 +175,17 @@ section{position:relative}
 
 /* how: three plain steps */
 .how{border-top:1px solid var(--line)}
-.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:26px;overflow:hidden;margin-top:72px}
-.trio>div{background:var(--bg);padding:40px 34px 38px}
-.trio .n{font-family:var(--mono);font-size:12px;color:var(--muted);letter-spacing:.12em}
-.trio h3{margin:56px 0 12px;font-size:26px}
-.trio p{color:var(--silver);font-size:16.5px}
+.trio{max-width:980px;margin:64px auto 0;border-top:1px solid var(--line)}
+.trio>div{display:grid;grid-template-columns:1fr 1.1fr;gap:40px;padding:36px 0;border-bottom:1px solid var(--line)}
+.trio h3{font-weight:900;font-size:clamp(26px,2.8vw,36px);letter-spacing:-.035em;line-height:1.05}
+.trio p{color:var(--silver);font-size:18px}
+@media(max-width:760px){.trio>div{grid-template-columns:1fr;gap:12px;padding:28px 0}}
 .terms{display:flex;flex-wrap:wrap;gap:12px 40px;justify-content:center;margin-top:44px;color:var(--silver);font-size:16px}
 .terms span{display:flex;align-items:center;gap:10px}
 .terms span:before{content:"";width:16px;height:9px;border-left:2px solid var(--ok);border-bottom:2px solid var(--ok);transform:rotate(-45deg) translateY(-3px)}
-@media(max-width:860px){.trio{grid-template-columns:1fr}.trio h3{margin-top:28px}}
 
 /* try it: the live board */
-.try{background:radial-gradient(60% 40% at 50% 0%,rgba(77,168,255,.1),transparent 70%)}
+
 .demo{margin-top:64px;border-radius:26px;background:var(--bg2);box-shadow:0 0 0 1px var(--line2) inset,0 60px 140px -50px rgba(0,0,0,.95);overflow:hidden}
 .demo-bar{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .demo-bar .dts{display:flex;gap:6px}.demo-bar .dts i{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.13)}
@@ -255,23 +254,22 @@ section{position:relative}
 .quiet{margin-top:26px;text-align:center;color:var(--muted);font-size:15px}
 @media(max-width:860px){.proof-grid,.founder{grid-template-columns:1fr}.founder{padding:32px 26px}.q{padding:30px 26px;min-height:0}}
 
-/* lanes */
-.lanes{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:14px;margin-top:72px}
-.lane{position:relative;border-radius:26px;background:var(--bg2);padding:36px 32px 32px;display:flex;flex-direction:column;min-height:360px;overflow:hidden;transition:transform .5s var(--ease),background .3s}
-.lane:hover{transform:translateY(-4px);background:#101318}
-.lane.main{background:linear-gradient(160deg,#10243F,#0C0E12 65%)}
-.lane .k{font-size:14px;font-weight:700;color:var(--accent)}
-.lane h3{font-weight:900;font-size:36px;letter-spacing:-.04em;margin:12px 0 12px}
-.lane p{color:var(--silver);font-size:16.5px}
-.lane .go{margin-top:auto;padding-top:28px;font-weight:700;display:inline-flex;align-items:center;gap:6px;min-height:44px}
+/* lanes: three rows */
+.lanes{max-width:1100px;margin:56px auto 0;border-top:1px solid var(--line)}
+.lane{position:relative;display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr) 240px;gap:32px;align-items:center;padding:34px 8px;border-bottom:1px solid var(--line);transition:background .3s}
+.lane:hover{background:rgba(255,255,255,.025)}
+.lane .k{display:block;font-size:15px;font-weight:500;color:var(--muted);margin-bottom:4px}
+.lane h3{font-weight:900;font-size:clamp(34px,4vw,52px);letter-spacing:-.045em;line-height:1}
+.lane.main h3{color:var(--ink)}
+.lane p{color:var(--silver);font-size:17px}
+.lane .go{justify-self:end;font-weight:700;display:inline-flex;align-items:center;gap:6px;min-height:44px;white-space:nowrap;color:var(--accent)}
 .lane .go:after{content:"";position:absolute;inset:0}
-@media(max-width:960px){.lanes{grid-template-columns:1fr}.lane{min-height:0}}
-
+@media(max-width:860px){.lane{grid-template-columns:1fr;gap:12px;padding:28px 4px}.lane .go{justify-self:start}}
 /* book */
-.book .box{border-radius:32px;background:radial-gradient(70% 55% at 50% 0%,rgba(77,168,255,.16),transparent 70%),var(--bg2);padding:96px 56px 56px}
+.book .box{border-radius:32px;background:var(--bg2);padding:96px 56px 56px}
 .five{list-style:none;display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--line);border-radius:20px;overflow:hidden;margin:56px 0 48px;text-align:left}
 .five li{background:var(--bg);padding:22px 20px;font-size:15px;color:var(--silver)}
-.five li b{display:block;font-family:var(--mono);font-weight:500;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+.five li b{display:block;font-weight:700;font-size:15px;color:var(--ink);margin-bottom:6px}
 .contact-row{display:flex;flex-wrap:wrap;gap:4px 26px;justify-content:center;margin-top:24px;font-size:15px;color:var(--muted)}
 .contact-row a{display:inline-flex;align-items:center;min-height:44px;color:var(--silver);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:4px}
 .contact-row a:hover{color:var(--ink)}
@@ -337,9 +335,9 @@ footer a:hover{color:var(--ink)}
 
 <section class="hero">
   <div class="wrap">
-    <div class="pre rv"><i></i>Custom systems for HGV workshops and yards</div>
+    <div class="pre rv">Custom systems for HGV workshops and yards</div>
     <h1 class="rv d1">Your workshop.<span class="l2">Your system.</span></h1>
-    <p class="sub rv d2">Built round how you already run, not bent round software made for the masses. Every bay, every fitter and every job, live on your wall.</p>
+    <p class="sub rv d2">Every bay, every fitter and every job, live on your wall. Built round how you already run, not bent round software made for the masses.</p>
     <div class="ctas rv d3">
       <a class="btn btn-p magnetic" href="#book" data-track="hero_book"><span class="lbl">Book a 20-minute call <span class="arr" aria-hidden="true">→</span></span></a>
       <a class="btn btn-s" href="#try" data-track="hero_demo"><span class="lbl">Try the live board</span></a>
@@ -368,8 +366,7 @@ footer a:hover{color:var(--ink)}
 
 <section class="statement" id="problem">
   <div class="wrap">
-    <p class="kicker rv">Ring any bells?</p>
-    <p class="big" id="big" style="margin-top:22px">The whiteboard's out of date by ten o'clock. Job cards are still in the cab. Your fitters work hours that <span data-hot>never get billed.</span> And the software you paid for wants you to work its way, not yours.</p>
+    <p class="big" id="big">The whiteboard's out of date by ten o'clock. Job cards are still in the cab. Your fitters work hours that <span data-hot>never get billed.</span> And the software you paid for wants you to work its way, not yours.</p>
     <figure class="quote-solo rv"><blockquote>“I'm sick of paper. I'm sick of whiteboards.”</blockquote><figcaption>Owner, HGV and commercial vehicle repair workshop</figcaption></figure>
     <p class="yardline rv"><b>Run a yard?</b><span>Skips left out past the hire, extra charges nobody chases, and lorries that cost more than they bring in. Same problem, same fix.</span></p>
   </div>
@@ -377,17 +374,16 @@ footer a:hover{color:var(--ink)}
 
 <section id="story">
   <div class="wrap c story-head">
-    <p class="kicker rv">The system</p>
-    <h2 class="rv d1" style="margin-top:14px">One system.<br><span class="grad">Every job.</span></h2>
+    <h2 class="rv d1">One system.<br><span class="grad">Every job.</span></h2>
     <p class="sub rv d2" style="margin-top:24px">From the wall in the workshop to the phone in your fitter's pocket. Built in your words, with your logo, for the way you already work.</p>
   </div>
   <div class="wrap story">
     <div class="rail">
       <div class="steps" id="steps">
-        <div class="st on" data-i="0"><span class="n">01 · The wall</span><h3>Every bay, every fitter, every job. Live.</h3><p>See who's on time and who's running over as it happens. The whiteboard comes down and a screen goes up.</p><div class="mshot"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/workshop-lander/img/live.webp" alt="" width="1100" height="502" loading="lazy" decoding="async"></div></div></div>
-        <div class="st" data-i="1"><span class="n">02 · The fitter</span><h3>Their whole day, on their phone.</h3><p>Clock on, photos, parts and signed sheets, all on the job. Waiting on parts? The office sees it straight away.</p><div class="mshot"><div class="dev ph"><span class="tag-demo">DEMO DATA</span><img src="/workshop-lander/img/fitter.webp" alt="" width="540" height="983" loading="lazy" decoding="async"></div></div></div>
-        <div class="st" data-i="2"><span class="n">03 · The driver</span><h3>The yard's day, in order.</h3><p>Every job lined up. He taps On my way and the customer gets a text. Photos and a signature at the job.</p><div class="mshot"><div class="dev ph"><span class="tag-demo">DEMO DATA</span><img src="/yards/img/driver.webp" alt="" width="390" height="844" loading="lazy" decoding="async"></div></div></div>
-        <div class="st" data-i="3"><span class="n">04 · The numbers</span><h3>See which lorries earn.</h3><p>Fuel, driver, tipping and repairs, taken off what each lorry brings in. The number most yards have never seen.</p><div class="mshot"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/yards/img/profit.webp" alt="" width="1100" height="872" loading="lazy" decoding="async"></div></div></div>
+        <div class="st on" data-i="0"><span class="n">On the wall</span><h3>Every bay, every fitter, every job. Live.</h3><p>See who's on time and who's running over as it happens. The whiteboard comes down and a screen goes up.</p><div class="mshot"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/workshop-lander/img/live.webp" alt="" width="1100" height="502" loading="lazy" decoding="async"></div></div></div>
+        <div class="st" data-i="1"><span class="n">In the fitter's hand</span><h3>Their whole day, on their phone.</h3><p>Clock on, photos, parts and signed sheets, all on the job. Waiting on parts? The office sees it straight away.</p><div class="mshot"><div class="dev ph"><span class="tag-demo">DEMO DATA</span><img src="/workshop-lander/img/fitter.webp" alt="" width="540" height="983" loading="lazy" decoding="async"></div></div></div>
+        <div class="st" data-i="2"><span class="n">In the cab</span><h3>The yard's day, in order.</h3><p>Every job lined up. He taps On my way and the customer gets a text. Photos and a signature at the job.</p><div class="mshot"><div class="dev ph"><span class="tag-demo">DEMO DATA</span><img src="/yards/img/driver.webp" alt="" width="390" height="844" loading="lazy" decoding="async"></div></div></div>
+        <div class="st" data-i="3"><span class="n">In the office</span><h3>See which lorries earn.</h3><p>Fuel, driver, tipping and repairs, taken off what each lorry brings in. The number most yards have never seen.</p><div class="mshot"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/yards/img/profit.webp" alt="" width="1100" height="872" loading="lazy" decoding="async"></div></div></div>
       </div>
       <div class="sticky" aria-hidden="true">
         <div class="frames" id="frames">
@@ -404,14 +400,13 @@ footer a:hover{color:var(--ink)}
 
 <section class="pad how" id="how">
   <div class="wrap c">
-    <p class="kicker rv">How it gets built</p>
-    <h2 class="rv d1" style="margin-top:14px">Your business first.<br><span class="grad">Software second.</span></h2>
+    <h2 class="rv d1">Your business first.<br><span class="grad">Software second.</span></h2>
   </div>
   <div class="wrap">
     <div class="trio">
-      <div class="rv"><span class="n">01 · 20 MINUTES</span><h3>You see your own system.</h3><p>Book a call. Before we speak, I build your business into the demo, so you're looking at your own name and logo, not a generic tour.</p></div>
-      <div class="rv d1"><span class="n">02 · BUILT ROUND YOU</span><h3>I build it the way you work.</h3><p>Your job types, your sheets, your order of doing things. Your customers and vehicles come across from a spreadsheet, so day one isn't a blank screen.</p></div>
-      <div class="rv d2"><span class="n">03 · LIVE</span><h3>On the wall and the phones.</h3><p>Tested on real jobs from your business first. You sign it off only when it does everything we agreed.</p></div>
+      <div class="rv"><h3>First, you see your own system.</h3><p>Book a call. Before we speak, I build your business into the demo, so you're looking at your own name and logo, not a generic tour.</p></div>
+      <div class="rv d1"><h3>Then I build it the way you work.</h3><p>Your job types, your sheets, your order of doing things. Your customers and vehicles come across from a spreadsheet, so day one isn't a blank screen.</p></div>
+      <div class="rv d2"><h3>Then it goes on the wall and the phones.</h3><p>Tested on real jobs from your business first. You sign it off only when it does everything we agreed.</p></div>
     </div>
     <div class="terms rv"><span>Half to start, the rest when it works</span><span>No lock-in, one month's notice</span><span>Your data is always yours</span></div>
   </div>
@@ -420,8 +415,7 @@ footer a:hover{color:var(--ink)}
 <section class="pad try" id="try">
   <div class="wrap">
     <div class="c">
-      <p class="kicker rv">Try it</p>
-      <h2 class="rv d1" style="margin-top:14px">Go on.<br><span class="grad">Press the buttons.</span></h2>
+      <h2 class="rv d1">Try the live board.</h2>
       <p class="sub rv d2" style="margin-top:24px">Clock a fitter on, flag a job waiting on parts, finish it and bill it. Sample data, with the clock sped up so you can see it move.</p>
     </div>
     <div class="demo rv" id="demo">
@@ -442,14 +436,13 @@ footer a:hover{color:var(--ink)}
 
 <section class="pad" id="proof" style="padding-top:60px">
   <div class="wrap">
-    <div class="c"><p class="kicker rv">Proof</p><h2 class="rv d1" style="margin-top:14px">Said the first time<br><span class="grad">they saw theirs.</span></h2></div>
+    <div class="c"><h2 class="rv d1">Said the first time<br><span class="grad">they saw theirs.</span></h2></div>
     <div class="proof-grid">
       <figure class="q rv"><blockquote>“It's just so in-depth, so clever the way you've thought about things.”</blockquote><figcaption>Owner, HGV and commercial vehicle repair workshop</figcaption></figure>
       <figure class="q rv d1"><blockquote>“This is absolutely worth it. This is fantastic. That's a no brainer.”</blockquote><figcaption>Managing Director, waste brokerage</figcaption></figure>
       <div class="founder rv">
         <div>
-          <p class="kicker">Who builds it</p>
-          <h3 style="margin-top:12px">I grew up on paper tickets.</h3>
+          <h3>I grew up on paper tickets.</h3>
           <p>I'm Jack Simpson. I spent years at my dad's transfer station, where everything ran on paper. Then I built my own skip hire brokerage and the system it ran on, <b>coded myself, one man, to £600k in its first 16 months.</b> The person you speak to on the call is the person who builds yours.</p>
           <a class="tlink" href="/case-study.html" style="margin-top:20px">Read the case study <span class="arr" aria-hidden="true">→</span></a>
         </div>
@@ -465,11 +458,11 @@ footer a:hover{color:var(--ink)}
 
 <section class="pad" id="lanes" style="padding-top:40px">
   <div class="wrap">
-    <div class="c"><p class="kicker rv">Pick your lane</p><h2 class="rv d1" style="margin-top:14px">Three ways in.</h2></div>
+    <div class="c"><h2 class="rv d1">Three ways in.</h2></div>
     <div class="lanes">
-      <article class="lane main rv"><span class="k">HGV and commercial vehicle</span><h3>Workshops</h3><p>For independent workshops still on whiteboards and paper, even after paying for software. Live board, fitter app, every hour on an invoice.</p><a class="go" href="/workshop-lander/">See the workshop system <span class="arr" aria-hidden="true">→</span></a></article>
-      <article class="lane rv d1"><span class="k">Skip, grab and waste</span><h3>Yards</h3><p>Every skip on hire and how long, who owes you with one tap to chase, and profit per lorry.</p><a class="go" href="/yards/">See the yard system <span class="arr" aria-hidden="true">→</span></a></article>
-      <article class="lane rv d2"><span class="k">Any business</span><h3>Custom</h3><p>Something else your business needs to run on. If it can be built properly, I'll tell you straight on the call.</p><a class="go" href="/custom/">See custom builds <span class="arr" aria-hidden="true">→</span></a></article>
+      <article class="lane main rv"><div><span class="k">HGV and commercial vehicle</span><h3>Workshops</h3></div><p>For independent workshops still on whiteboards and paper, even after paying for software. Live board, fitter app, every hour on an invoice.</p><a class="go" href="/workshop-lander/">See the workshop system <span class="arr" aria-hidden="true">→</span></a></article>
+      <article class="lane rv d1"><div><span class="k">Skip, grab and waste</span><h3>Yards</h3></div><p>Every skip on hire and how long, who owes you with one tap to chase, and profit per lorry.</p><a class="go" href="/yards/">See the yard system <span class="arr" aria-hidden="true">→</span></a></article>
+      <article class="lane rv d2"><div><span class="k">Any business</span><h3>Custom</h3></div><p>Something else your business needs to run on. If it can be built properly, I'll tell you straight on the call.</p><a class="go" href="/custom/">See custom builds <span class="arr" aria-hidden="true">→</span></a></article>
     </div>
   </div>
 </section>
@@ -477,14 +470,13 @@ footer a:hover{color:var(--ink)}
 <section class="pad book" id="book" style="padding-top:40px">
   <div class="wrap">
     <div class="box c rv">
-      <p class="kicker">Your next step</p>
-      <h2 style="margin-top:14px">Twenty minutes.<br><span class="grad">Your business, on screen.</span></h2>
+      <h2>Twenty minutes.<br><span class="grad">Your business, on screen.</span></h2>
       <ol class="five" aria-label="How booking works">
-        <li><b>What</b>Pick a slot below and pop your name and email in.</li>
-        <li><b>Why</b>You see your own business on screen, and find out if it fits before you spend a penny.</li>
+        <li><b>What to do</b>Pick a slot below and pop your name and email in.</li>
+        <li><b>Why bother</b>You see your own business on screen, and find out if it fits before you spend a penny.</li>
         <li><b>When</b>Whenever suits you. Booking takes under a minute.</li>
         <li><b>How easy</b>A video call from your desk or the workshop. Nothing to install or prepare.</li>
-        <li><b>Then</b>I build your demo with your logo before we speak. Twenty minutes, then you decide.</li>
+        <li><b>What happens next</b>I build your demo with your logo before we speak. Twenty minutes, then you decide.</li>
       </ol>
       <div style="text-align:left">
 <div class="enq-opts" role="tablist" aria-label="How would you like to get in touch?">
