@@ -2,7 +2,10 @@
    Any Projects item opens as a job card: before and after photos, next steps, materials to order, people to speak to,
    references and notes. It stays open until he marks it complete; nothing closes it by date.
    Completed jobs show in Achievements by year and month, before and after side by side.
-   Photos are private: his own storage, owner only, shrunk on the phone before upload. */
+   Photos are private: his own storage, owner only, shrunk on the phone before upload.
+   19 Dec (his garage voice note): at the top "Now" and "The goal" side by side (one photo each, the goal is a target
+   picture, not the after photo), then what to order and what to do, then numbered phases he can tick and reorder.
+   Cards with no phases or goal picture still show as before. */
 (function () {
 'use strict';
 var G = window.GRN, esc = G.esc, $ = G.$, $$ = G.$$, R = G.R, byId = G.byId, saveRec = G.saveRec;
@@ -59,18 +62,119 @@ function photoBox(it, kind, label, hint) {
     (ps.length ? '<div class="jc-photos">' + ps.map(function (p) { return '<button class="jc-ph" data-pv="' + esc(p.path) + '" aria-label="Open photo"><img data-ph="' + esc(p.path) + '" alt="' + label + ' photo"><small>' + short(p.at.slice(0, 10)) + '</small></button>'; }).join('') + '</div>' : '<p class="note">' + hint + '</p>') +
     '<label class="btn ghost jc-up"><input type="file" accept="image/*" multiple data-up="' + kind + '" hidden>+ Add ' + label.toLowerCase() + ' photo</label></div>';
 }
+/* ---------- Now and The goal ---------- */
+function heroSlot(it, kind, label, hint) {
+  var p = (it.data.photos || []).filter(function (q) { return q.kind === kind; }).pop();
+  var pick = function (cls, inner) { return '<label class="' + cls + '"><input type="file" accept="image/*" data-one="' + kind + '" hidden>' + inner + '</label>'; };
+  return '<div class="jc-hs" data-hero="' + kind + '"><b class="jc-hl">' + label + '</b>' +
+    (p ? '<button class="jc-hp" data-pv="' + esc(p.path) + '" aria-label="Open ' + label + ' photo"><img data-ph="' + esc(p.path) + '" alt="' + label + '"></button>' + pick('btn ghost sm jc-hch', 'Change')
+       : pick('jc-hp jc-hempty', '<span>+ ' + hint + '</span>')) + '</div>';
+}
+function hero(it) {
+  return '<div class="jc-hero">' + heroSlot(it, 'now', 'Now', 'Photo of how it looks today') + heroSlot(it, 'goal', 'The goal', 'Picture of how you want it finished') + '</div>';
+}
+
+/* ---------- Phases ---------- */
+// A phase with items is done when every item is ticked; a phase with no items is ticked as a whole.
+function pDone(p) { var l = p.items || []; return l.length ? l.every(function (x) { return x.done; }) : !!p.done; }
+function phaseStats(d) {
+  var ps = d.phases || [], tot = 0, dn = 0, cur = -1;
+  ps.forEach(function (p, i) {
+    var l = p.items || [];
+    if (l.length) { tot += l.length; dn += l.filter(function (x) { return x.done; }).length; } else { tot += 1; if (p.done) dn += 1; }
+    if (cur < 0 && !pDone(p)) cur = i;
+  });
+  return { n: ps.length, done: ps.filter(pDone).length, pct: tot ? Math.round(dn * 100 / tot) : 0, cur: cur };
+}
+G.jobPhaseStats = phaseStats;
+function bar(pct, cls) { return '<div class="jc-bar' + (cls ? ' ' + cls : '') + '" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>'; }
+function phasesBox(it) {
+  var ps = it.data.phases || [], s = phaseStats(it.data);
+  return '<div class="box jc-box jc-phases"><div class="box-h"><h2>Phases' + (ps.length ? ' <span>' + s.done + ' / ' + s.n + ' done</span>' : '') + '</h2></div>' +
+    (ps.length ? '<div class="jc-all">' + bar(s.pct) + '<b id="jPct">' + s.pct + '%</b><span>overall</span></div>' +
+      (s.cur < 0 ? '<p class="rs-banner">Every phase done. Tap Mark complete when you are happy with it.</p>' : '')
+      : '<p class="note">Break the job into phases, in the order you will do them. Each phase gets its own list to tick off.</p>') +
+    ps.map(function (p, i) {
+      var l = p.items || [], dn = l.filter(function (x) { return x.done; }).length, ok = pDone(p), n = i + 1;
+      return '<div class="jc-pz' + (ok ? ' done' : '') + (i === s.cur ? ' cur' : '') + '" data-phase="' + p.id + '">' +
+        '<div class="jc-pz-h"><button class="jc-pz-tick' + (ok ? ' on' : '') + '" data-pk="' + p.id + '" aria-pressed="' + ok + '" aria-label="Phase ' + n + ' ' + (ok ? 'done, tap to undo' : 'tap when done') + '"><i aria-hidden="true"></i></button>' +
+        '<div class="grow"><small>Phase ' + n + (ok ? ' · done' : i === s.cur ? ' · now' : '') + '</small><b>' + esc(p.t) + '</b></div>' +
+        '<button class="btn ghost sm jc-mv" data-pu="' + p.id + '" aria-label="Move phase ' + n + ' up"' + (i ? '' : ' disabled') + '>↑</button>' +
+        '<button class="btn ghost sm jc-mv" data-pd="' + p.id + '" aria-label="Move phase ' + n + ' down"' + (i < ps.length - 1 ? '' : ' disabled') + '>↓</button>' +
+        '<button class="btn ghost sm" data-pe="' + p.id + '" aria-label="Rename or remove phase ' + n + '">Edit</button></div>' +
+        (l.length ? bar(Math.round(dn * 100 / l.length), 'sm') + '<div class="jc-list">' + l.map(function (x) { return '<div class="jc-row"><button class="dy-t' + (x.done ? ' on' : '') + '" data-pi="' + p.id + '|' + x.id + '" aria-pressed="' + (x.done ? 'true' : 'false') + '"><i aria-hidden="true"></i><span>' + linkify(x.t) + '</span></button><button class="btn ghost sm" data-pix="' + p.id + '|' + x.id + '" aria-label="Remove ' + esc(x.t) + '">✕</button></div>'; }).join('') + '</div>' : '') +
+        '<form class="padd" data-pa="' + p.id + '"><input class="in" maxlength="160" placeholder="Add to phase ' + n + '" aria-label="Add to phase ' + n + '"><button class="btn sm">Add</button></form></div>';
+    }).join('') +
+    '<form class="padd" id="jPhA"><input class="in" maxlength="80" placeholder="Name the next phase" aria-label="New phase"><button class="btn sm">Add phase</button></form></div>';
+}
+// Every phase change reads the latest record first, so two quick taps never undo each other.
+function setPhases(it, fn, msg) {
+  var cur = byId(it.id), ps = (cur.data.phases || []).map(function (p) { return Object.assign({}, p, { items: (p.items || []).slice() }); });
+  return save(cur, { phases: fn(ps) }, msg);
+}
+function wirePhases(pg, it) {
+  var find = function (ps, id) { for (var i = 0; i < ps.length; i++) if (ps[i].id === id) return i; return -1; };
+  $('#jPhA').addEventListener('submit', function (e) { e.preventDefault(); var v = $('input', this).value.trim(); if (!v) return;
+    setPhases(it, function (ps) { return ps.concat([{ id: uid('f'), t: v, items: [] }]); }, 'Phase added').then(function () { var n = $('#jPhA input'); if (n) n.focus(); }); });
+  $$('[data-pa]', pg).forEach(function (f) { f.addEventListener('submit', function (e) { e.preventDefault(); var v = $('input', f).value.trim(), pid = f.dataset.pa; if (!v) return;
+    setPhases(it, function (ps) { var i = find(ps, pid); if (i >= 0) ps[i].items.push({ id: uid('i'), t: v, done: false }); return ps; }).then(function () { var n = $('[data-pa="' + pid + '"] input'); if (n) n.focus(); }); }); });
+  $$('[data-pi]', pg).forEach(function (b) { b.addEventListener('click', function () { var k = b.dataset.pi.split('|');
+    setPhases(it, function (ps) { var i = find(ps, k[0]); if (i >= 0) ps[i].items = ps[i].items.map(function (x) { return x.id === k[1] ? Object.assign({}, x, { done: !x.done }) : x; }); return ps; }); }); });
+  $$('[data-pix]', pg).forEach(function (b) { b.addEventListener('click', function () { var k = b.dataset.pix.split('|');
+    setPhases(it, function (ps) { var i = find(ps, k[0]); if (i >= 0) ps[i].items = ps[i].items.filter(function (x) { return x.id !== k[1]; }); return ps; }); }); });
+  $$('[data-pk]', pg).forEach(function (b) { b.addEventListener('click', function () { var pid = b.dataset.pk;
+    setPhases(it, function (ps) { var i = find(ps, pid); if (i < 0) return ps; var p = ps[i], to = !pDone(p);
+      if (p.items.length) p.items = p.items.map(function (x) { return Object.assign({}, x, { done: to }); }); p.done = to; return ps; }, null); }); });
+  var move = function (pid, by) { setPhases(it, function (ps) { var i = find(ps, pid), j = i + by; if (i < 0 || j < 0 || j >= ps.length) return ps; var t = ps[i]; ps[i] = ps[j]; ps[j] = t; return ps; }); };
+  $$('[data-pu]', pg).forEach(function (b) { b.addEventListener('click', function () { move(b.dataset.pu, -1); }); });
+  $$('[data-pd]', pg).forEach(function (b) { b.addEventListener('click', function () { move(b.dataset.pd, 1); }); });
+  $$('[data-pe]', pg).forEach(function (b) { b.addEventListener('click', function () {
+    var pid = b.dataset.pe, ps = byId(it.id).data.phases || [], i = find(ps, pid); if (i < 0) return; var p = ps[i];
+    G.openDrawer('<h2 style="margin:0 0 12px">Phase ' + (i + 1) + '</h2><label class="fl"><span>Name</span><input class="in" id="pzN" maxlength="80" value="' + esc(p.t) + '"></label>' +
+      '<div class="btns"><button class="btn" id="pzS">Save</button><button class="btn bad" id="pzD">Remove phase</button></div>' +
+      ((p.items || []).length ? '<p class="note">Removing it also removes its ' + p.items.length + ' item' + (p.items.length === 1 ? '' : 's') + '.</p>' : ''), function (dr) {
+      $('#pzS', dr).addEventListener('click', function () { var v = $('#pzN', dr).value.trim(); if (!v) return G.toast('Give the phase a name');
+        setPhases(it, function (all) { var k = find(all, pid); if (k >= 0) all[k].t = v; return all; }, 'Saved').then(G.closeDrawer); });
+      $('#pzD', dr).addEventListener('click', function () { if (!confirm('Remove phase ' + (i + 1) + ', ' + p.t + '?')) return;
+        setPhases(it, function (all) { return all.filter(function (x) { return x.id !== pid; }); }, 'Phase removed').then(G.closeDrawer); });
+    });
+  }); });
+}
+
+/* ---------- uploads ---------- */
+// one = a single photo for that slot (Now, The goal): the new one replaces the old, and the old file goes after the save.
+function upload(it, files, kind, one) {
+  if (!files.length) return;
+  if (files.some(function (f) { return f.size > MAX_RAW; })) return G.toast('A photo is over 20 MB. Try a smaller one.');
+  if (one) files = files.slice(0, 1);
+  G.toast('Saving ' + files.length + ' photo' + (files.length === 1 ? '' : 's') + '...');
+  var added = [];
+  var keep = function (msg) {
+    var cur = byId(it.id), all = cur.data.photos || [], old = one ? all.filter(function (p) { return p.kind === kind; }) : [];
+    return save(cur, { photos: all.filter(function (p) { return old.indexOf(p) < 0; }).concat(added) }, msg).then(function () {
+      return Promise.all(old.map(function (p) { return G.storage('DELETE', 'object/vault/' + p.path).catch(function () {}); }));
+    });
+  };
+  files.reduce(function (pr, f) { return pr.then(function () { return shrink(f).then(function (b) { var path = 'jobs/' + it.id + '/' + uid('') + '.jpg'; return G.storage('POST', 'object/vault/' + path, b, b.type || 'image/jpeg').then(function () { added.push({ path: path, kind: kind, at: new Date().toISOString(), size: b.size }); }); }); }); }, Promise.resolve())
+    .then(function () { return keep(added.length + ' photo' + (added.length === 1 ? '' : 's') + ' saved'); })
+    .catch(function (e) { if (added.length) keep(); G.fail(e); });
+}
+
 G.jobPage = function (pg, it) {
   var d = it.data, g = byId(it.parent), done = d.st === 'Done', P = G.proj, people = d.people || [], refs = d.refs || [];
   G.head(done ? 'Done ' + short(d.done_at || G.today()) + '. In your Achievements.' : 'Stays open until you mark it complete', esc(d.t));
   pg.innerHTML = '<div class="btns" style="margin-bottom:12px"><a class="btn ghost sm" href="#projects">‹ Board</a><button class="btn ghost sm" id="jEdit">Edit</button></div>' +
     '<div class="jc-meta">' + (g ? '<span class="pg" style="--c:' + P.gColor(g, P.groups().indexOf(g)) + '">' + esc(g.data.name) + '</span>' : '') + (d.pri ? '<span class="pchip pri-' + d.pri.toLowerCase() + '">' + esc(d.pri) + '</span>' : '') + '<span class="pchip st-' + String(d.st || 'none').toLowerCase().replace(/[^a-z]/g, '') + '">' + esc(d.st || 'Open') + '</span>' + (d.date ? '<span class="pdate">' + short(d.date) + '</span>' : '') + '</div>' +
-    '<div class="dash"><div class="col">' + photoBox(it, 'before', 'Before', 'Take a photo of how it looks now.') +
-    tickList(it, 'steps', 'Next steps', 'What needs doing to get to the next stage?', 'Add a step') +
-    tickList(it, 'materials', 'Materials to order', 'Tick each one once it is ordered.', 'Add a material') + '</div>' +
-    '<div class="col"><div class="box jc-box"><div class="box-h"><h2>People to speak to' + (people.length ? ' <span>' + people.length + '</span>' : '') + '</h2></div>' +
+    hero(it) +
+    '<div class="dash"><div class="col">' +
+    tickList(it, 'materials', 'To order', 'Anything to buy. Tick each one once it is ordered.', 'Add something to order') +
+    tickList(it, 'steps', 'To do', 'The jobs to get done.', 'Add a job to do') + '</div>' +
+    '<div class="col">' + phasesBox(it) + '</div></div>' +
+    '<div class="dash"><div class="col">' + photoBox(it, 'before', 'Before', 'Photos of the work before it starts.') +
+    '<div class="box jc-box"><div class="box-h"><h2>People to speak to' + (people.length ? ' <span>' + people.length + '</span>' : '') + '</h2></div>' +
     (people.length ? '<ul class="lines">' + people.map(function (p) { return '<li><span class="grow"><b>' + esc(p.name) + '</b>' + (p.note ? '<br><span class="asof">' + esc(p.note) + '</span>' : '') + '</span>' + (p.phone ? '<a class="btn sm ghost" href="tel:' + esc(p.phone.replace(/[^\d+]/g, '')) + '">Call ' + esc(p.phone) + '</a>' : '') + '<button class="btn ghost sm" data-jp="' + p.id + '" aria-label="Remove ' + esc(p.name) + '">✕</button></li>'; }).join('') + '</ul>' : '<p class="note">Builders, suppliers, anyone you need to speak to.</p>') +
-    '<form class="jc-pform" id="jPf"><input class="in" id="jPn" maxlength="60" placeholder="Name" aria-label="Name"><input class="in" id="jPp" maxlength="24" inputmode="tel" placeholder="Number" aria-label="Number"><input class="in" id="jPo" maxlength="80" placeholder="What about (optional)" aria-label="What about"><button class="btn sm">Add</button></form></div>' +
-    '<div class="box jc-box"><div class="box-h"><h2>References and notes</h2></div>' + (refs.length ? '<div class="jc-list">' + refs.map(function (x) { return '<div class="jc-row"><span class="jc-ref">' + linkify(x.t) + '</span><button class="btn ghost sm" data-jr="' + x.id + '" aria-label="Remove">✕</button></div>'; }).join('') + '</div>' : '') +
+    '<form class="jc-pform" id="jPf"><input class="in" id="jPn" maxlength="60" placeholder="Name" aria-label="Name"><input class="in" id="jPp" maxlength="24" inputmode="tel" placeholder="Number" aria-label="Number"><input class="in" id="jPo" maxlength="80" placeholder="What about (optional)" aria-label="What about"><button class="btn sm">Add</button></form></div></div>' +
+    '<div class="col"><div class="box jc-box"><div class="box-h"><h2>References and notes</h2></div>' + (refs.length ? '<div class="jc-list">' + refs.map(function (x) { return '<div class="jc-row"><span class="jc-ref">' + linkify(x.t) + '</span><button class="btn ghost sm" data-jr="' + x.id + '" aria-label="Remove">✕</button></div>'; }).join('') + '</div>' : '') +
     '<form class="padd" id="jRf"><input class="in" maxlength="300" placeholder="Paste a link, a reference or a note" aria-label="Reference"><button class="btn sm">Add</button></form>' +
     '<label class="fl" style="margin-top:10px"><span>Notes</span><textarea class="ta" id="jN" style="min-height:80px">' + esc(d.notes || '') + '</textarea></label><button class="btn ghost sm" id="jNs">Save notes</button></div>' +
     photoBox(it, 'after', 'After', 'Add a photo once it is done.') + '</div></div>' +
@@ -87,15 +191,9 @@ G.jobPage = function (pg, it) {
   $('#jNs').addEventListener('click', function () { save(it, { notes: $('#jN').value.trim() || null }, 'Notes saved'); });
   if ($('#jDone')) $('#jDone').addEventListener('click', function () { save(it, { st: 'Done', done_at: G.today() }, 'Well done. It is in your Achievements.'); });
   if ($('#jOpen')) $('#jOpen').addEventListener('click', function () { save(it, { st: 'Working on it', done_at: null }, 'Open again'); });
-  $$('input[data-up]', pg).forEach(function (inp) { inp.addEventListener('change', function () {
-    var files = Array.prototype.slice.call(inp.files || []), kind = inp.dataset.up; if (!files.length) return;
-    if (files.some(function (f) { return f.size > MAX_RAW; })) return G.toast('A photo is over 20 MB. Try a smaller one.');
-    G.toast('Saving ' + files.length + ' photo' + (files.length === 1 ? '' : 's') + '...');
-    var added = [];
-    files.reduce(function (pr, f) { return pr.then(function () { return shrink(f).then(function (b) { var path = 'jobs/' + it.id + '/' + uid('') + '.jpg'; return G.storage('POST', 'object/vault/' + path, b, b.type || 'image/jpeg').then(function () { added.push({ path: path, kind: kind, at: new Date().toISOString(), size: b.size }); }); }); }); }, Promise.resolve())
-      .then(function () { var cur = byId(it.id); return save(cur, { photos: (cur.data.photos || []).concat(added) }, added.length + ' photo' + (added.length === 1 ? '' : 's') + ' saved'); })
-      .catch(function (e) { if (added.length) { var cur = byId(it.id); save(cur, { photos: (cur.data.photos || []).concat(added) }); } G.fail(e); });
-  }); });
+  $$('input[data-up]', pg).forEach(function (inp) { inp.addEventListener('change', function () { upload(it, Array.prototype.slice.call(inp.files || []), inp.dataset.up, false); }); });
+  $$('input[data-one]', pg).forEach(function (inp) { inp.addEventListener('change', function () { upload(it, Array.prototype.slice.call(inp.files || []), inp.dataset.one, true); }); });
+  wirePhases(pg, it);
   $$('[data-pv]', pg).forEach(function (b) { b.addEventListener('click', function () { var path = b.dataset.pv; photoUrl(path).then(function (u) {
     G.openDrawer('<img class="jc-big-ph" src="' + esc(u) + '" alt="Photo"><div class="btns"><a class="btn ghost" href="' + esc(u) + '" target="_blank" rel="noopener">Open full size</a><button class="btn bad" id="phDel">Delete photo</button></div>', function (dr) {
       $('#phDel', dr).addEventListener('click', function () { if (!confirm('Delete this photo?')) return; var cur = byId(it.id); G.storage('DELETE', 'object/vault/' + path).catch(function () {}).then(function () { return save(cur, { photos: (cur.data.photos || []).filter(function (p) { return p.path !== path; }) }, 'Photo deleted'); }).then(G.closeDrawer); });
@@ -106,6 +204,7 @@ G.jobPage = function (pg, it) {
 G.jobMeta = function (d) {
   if (!G.on('jobcards')) return '';
   var ph = (d.photos || []).length, st = d.steps || [], m = [];
+  if ((d.phases || []).length) { var s = phaseStats(d); m.push(s.cur < 0 ? 'All ' + s.n + ' phases done' : 'Phase ' + (s.cur + 1) + ' of ' + s.n + ' · ' + s.pct + '%'); }
   if (st.length) m.push(st.filter(function (x) { return x.done; }).length + '/' + st.length + ' steps');
   if (ph) m.push(ph + ' photo' + (ph === 1 ? '' : 's'));
   return m.length ? '<span class="pdate">' + m.join(' · ') + '</span>' : '';
@@ -118,7 +217,8 @@ G.achievements = function (body) {
   var years = all.map(function (x) { return x.day.slice(0, 4); }).concat([G.today().slice(0, 4)]).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort().reverse();
   var y = aState.year && years.indexOf(aState.year) >= 0 ? aState.year : years[0], list = all.filter(function (x) { return x.day.slice(0, 4) === y; }).sort(function (a, b) { return a.day < b.day ? 1 : -1; });
   var months = {}; list.forEach(function (x) { var m = x.day.slice(0, 7); (months[m] = months[m] || []).push(x); });
-  var pic = function (it, kind) { var p = (it.data.photos || []).filter(function (q) { return q.kind === kind; })[0]; return p ? '<img data-ph="' + esc(p.path) + '" alt="' + kind + '">' : '<span class="ach-none">No ' + kind + ' photo</span>'; };
+  // No before photo? The "Now" photo is how it looked before, so it stands in.
+  var pic = function (it, kind) { var f = function (k) { return (it.data.photos || []).filter(function (q) { return q.kind === k; })[0]; }, p = f(kind) || (kind === 'before' ? f('now') : null); return p ? '<img data-ph="' + esc(p.path) + '" alt="' + kind + '">' : '<span class="ach-none">No ' + kind + ' photo</span>'; };
   body.innerHTML = '<div class="ach-top"><div class="ach-count"><b class="num">' + list.length + '</b><span>' + y + ': job' + (list.length === 1 ? '' : 's') + ' done</span></div>' +
     (years.length > 1 ? '<select class="sel" id="achY" aria-label="Year">' + years.map(function (v) { return '<option' + (v === y ? ' selected' : '') + '>' + v + '</option>'; }).join('') + '</select>' : '') + '</div>' +
     (list.length ? Object.keys(months).sort().reverse().map(function (m) { return '<h3 class="ach-m">' + G.dname(m + '-01', { month: 'long', year: 'numeric' }) + ' <span>' + months[m].length + '</span></h3><div class="ach-grid">' + months[m].map(function (x) { var it = x.it, g = byId(it.parent);

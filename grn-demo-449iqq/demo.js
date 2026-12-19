@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 var SB = 'https://ygmsaurgraxbnpirbpyd.supabase.co';
-var STORE = 'grn.demo.v4', PIN = '151226';
+var STORE = 'grn.demo.v5', PIN = '151226';
 var realFetch = window.fetch.bind(window);
 var FILES = {};
 
@@ -20,7 +20,7 @@ function uuid() { return crypto.randomUUID(); }
 
 /* ---------- sample data ---------- */
 function seed() {
-  var t = ukDay(), m = monday(t), db = { v: 4, auth: { pin: PIN }, settings: [], routines: [], events: [], tasks: [], notes: [], ticks: [], days: [], pots: [], pot_entries: [], records: [] };
+  var t = ukDay(), m = monday(t), db = { v: 5, auth: { pin: PIN }, settings: [], routines: [], events: [], tasks: [], notes: [], ticks: [], days: [], pots: [], pot_entries: [], records: [] };
   var at = function (dd) { return fromUK(dd, '09:00').toISOString(); };
   db.settings.push({ id: 1, name: 'George', place: 'Colnbrook SL3 9PE', lat: 51.4846, lon: -0.5233, motto: 'One life, one system, total vision.', updated_at: nowIso() });
   [['Morning routine', 'Personal', [1, 2, 3, 4, 5, 6, 7], '04:00', '05:00', ['Supplements', '1 litre of water', 'Shower', 'Coffee', 'Gratitude list', 'Prayers', 'Goal for the day']],
@@ -88,6 +88,8 @@ function seed() {
   /* job cards: one open home job, one done last month (sample, no real names) */
   rec('ptask', { t: 'Rear extension elevation (sample)', pri: 'High', st: 'Working on it', date: addDays(t, 14), sort: 9, steps: [{ id: 's1', t: 'Get the drawings signed off', done: true }, { id: 's2', t: 'Book the groundworks', done: false }], materials: [{ id: 'm1', t: 'Bifold doors, 4 m', done: false }, { id: 'm2', t: 'Steels', done: true }], people: [{ id: 'p1', name: 'The architect (sample)', phone: '07000 000000', note: 'Elevation drawings' }], refs: [{ id: 'r1', t: 'https://example.com/bifold-guide' }], photos: [] }, null, P[1].id);
   rec('ptask', { t: 'New garden fence (sample)', pri: 'Medium', st: 'Done', done_at: addDays(t, -25), sort: 10, steps: [{ id: 's1', t: 'Posts in', done: true }, { id: 's2', t: 'Panels on', done: true }], photos: [] }, null, P[1].id);
+  /* 19 Dec: a phased home job laid out like his voice note (sample text, no photos of his) */
+  rec('ptask', { t: 'Garage renovation (sample)', pri: 'High', st: 'Working on it', date: addDays(t, 60), sort: 11, materials: [{ id: 'm1', t: 'LED batten lights x 6', done: true }, { id: 'm2', t: 'New up and over door', done: false }, { id: 'm3', t: 'Ready mix concrete for the base', done: false }], steps: [{ id: 's1', t: 'Clear out the garage', done: true }, { id: 's2', t: 'Book the electrician', done: false }], phases: [{ id: 'f1', t: 'Put the base down', items: [{ id: 'i1', t: 'Dig out and level', done: true }, { id: 'i2', t: 'Shutter and pour the concrete', done: false }] }, { id: 'f2', t: 'Knock the wall through', items: [{ id: 'i3', t: 'Lintel in', done: false }, { id: 'i4', t: 'Make good the brickwork', done: false }] }, { id: 'f3', t: 'Lights and electrics in', items: [{ id: 'i5', t: 'First fix wiring', done: false }, { id: 'i6', t: 'Fit the lights', done: false }] }], photos: [] }, null, P[1].id);
   var RS = ['Complete Next day diary', 'Set Alarms', 'Update Todo list', 'Answer ALL unread WhatsApp messages', 'Read Reflect', 'Review goals', 'Meal prep', 'Supplements', 'Gym bag packed', 'Work clothes ready', 'Take crohn\'s medication', 'Meditation'];
   rec('reset_cfg', { items: RS.map(function (x, i) { return { id: 'r' + (i + 1), t: x, from: addDays(t, -24) }; }) });
   for (var nn = 24; nn >= 1; nn--) { var nd = addDays(t, -nn), got = nn === 10 ? 0 : nn % 7 === 3 ? 8 : 12; for (var k = 1; k <= got; k++) db.ticks.push({ kind: 'reset', ref: 'r' + k, day: nd, key: 'done', created_at: nowIso() }); }
@@ -139,7 +141,7 @@ function save() { try { localStorage.setItem(STORE, JSON.stringify(db)); } catch
 function load() {
   if (/[?&]reset=1/.test(location.search)) { localStorage.removeItem(STORE); sessionStorage.removeItem('grn.s'); history.replaceState(null, '', location.pathname + location.search.replace(/[?&]reset=1/, '').replace(/^&/, '?') + location.hash); }
   try { db = JSON.parse(localStorage.getItem(STORE)); } catch (e) { db = null; }
-  if (!db || db.v !== 4) { db = seed(); save(); }
+  if (!db || db.v !== 5) { db = seed(); save(); }
 }
 load();
 
