@@ -5,7 +5,10 @@
    Photos are private: his own storage, owner only, shrunk on the phone before upload.
    19 Dec (his garage voice note): at the top "Now" and "The goal" side by side (one photo each, the goal is a target
    picture, not the after photo), then what to order and what to do, then numbered phases he can tick and reorder.
-   Cards with no phases or goal picture still show as before. */
+   Cards with no phases or goal picture still show as before.
+   19 Dec (his garden photos, "follow projects through"): a progress timeline. Dated progress photos, each one
+   optionally tagged to a phase, line up oldest to newest under the phases. Tap one for a full screen story you can
+   swipe through: Now, the progress photos, then the finished result. Achievements shows the same journey. */
 (function () {
 'use strict';
 var G = window.GRN, esc = G.esc, $ = G.$, $$ = G.$$, R = G.R, byId = G.byId, saveRec = G.saveRec;
@@ -141,9 +144,86 @@ function wirePhases(pg, it) {
   }); });
 }
 
+/* ---------- Progress timeline ---------- */
+// Progress photos carry the day they were taken (he can back-date old ones) and, if he picks one, a phase id.
+function pday(p) { return p.day || p.at.slice(0, 10); }
+function progList(d) { return (d.photos || []).filter(function (p) { return p.kind === 'progress'; }).sort(function (a, b) { var x = pday(a) + a.at, y = pday(b) + b.at; return x < y ? -1 : x > y ? 1 : 0; }); }
+function phaseLabel(d, pid) { var ps = d.phases || []; for (var i = 0; i < ps.length; i++) if (ps[i].id === pid) return 'Phase ' + (i + 1) + ' · ' + ps[i].t; return ''; }
+function phaseSelect(d, id, sel) {
+  var ps = d.phases || []; if (!ps.length) return '';
+  return '<label class="fl"><span>Phase</span><select class="sel" id="' + id + '"><option value="">No phase</option>' + ps.map(function (p, i) { return '<option value="' + esc(p.id) + '"' + (p.id === sel ? ' selected' : '') + '>Phase ' + (i + 1) + ' · ' + esc(p.t) + '</option>'; }).join('') + '</select></label>';
+}
+function progBox(it) {
+  var d = it.data, l = progList(d), off = storyOffset(it), st = phaseStats(d), cur = st.cur >= 0 ? (d.phases || [])[st.cur].id : '';
+  return '<div class="box jc-box jc-prog"><div class="box-h"><h2>Progress <span>' + l.length + '</span></h2>' + (l.length ? '<button class="btn ghost sm" id="jStory">▶ Watch it come together</button>' : '') + '</div>' +
+    (l.length ? '<div class="jc-strip">' + l.map(function (p, i) { var ph = phaseLabel(d, p.phase);
+      return '<button class="jc-st" data-story="' + (off + i) + '" aria-label="Progress photo ' + (i + 1) + ', ' + short(pday(p)) + '"><span><img data-ph="' + esc(p.path) + '" alt=""><i>' + (i + 1) + '</i></span><small>' + short(pday(p)) + '</small>' + (ph ? '<em>' + esc(ph) + '</em>' : '') + '</button>'; }).join('') + '</div>'
+      : '<p class="note">Add a photo every time it moves on. They line up oldest to newest, so you can watch the job go from start to finish.</p>') +
+    '<div class="jc-padd"><label class="fl"><span>Day taken</span><input type="date" class="in" id="jPgD" value="' + G.today() + '" max="' + G.today() + '"></label>' + phaseSelect(d, 'jPgP', cur) +
+    '<label class="btn jc-up"><input type="file" accept="image/*" multiple data-prog hidden>+ Add progress photos</label></div></div>';
+}
+// The story: Now, then every progress photo oldest first, then the after photos. A finished job with no after
+// photo ends on its last progress photo, labelled Finished.
+function storyOffset(it) { return (it.data.photos || []).some(function (q) { return q.kind === 'now'; }) ? 1 : 0; }
+function slides(it) {
+  var d = it.data, ph = d.photos || [], s = [], now = ph.filter(function (q) { return q.kind === 'now'; }).pop();
+  if (now) s.push({ p: now, lab: 'Now', sub: 'How it looked at the start' });
+  progList(d).forEach(function (p) { s.push({ p: p, lab: G.dname(pday(p), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), sub: phaseLabel(d, p.phase), prog: true }); });
+  var aft = ph.filter(function (q) { return q.kind === 'after'; });
+  aft.forEach(function (p) { s.push({ p: p, lab: 'Finished', sub: short(p.at.slice(0, 10)) }); });
+  if (!aft.length && d.st === 'Done' && s.length > 1 && s[s.length - 1].prog) { var z = s[s.length - 1]; z.sub = z.lab + (z.sub ? ' · ' + z.sub : ''); z.lab = 'Finished'; }
+  return s;
+}
+G.jobStory = function (it, at) {
+  var s = slides(it); if (!s.length) return;
+  var i = Math.max(0, Math.min(at || 0, s.length - 1)), old = $('#jcStory'); if (old) old.remove();
+  var el = document.createElement('div'); el.id = 'jcStory'; el.className = 'jc-story'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Project story');
+  el.innerHTML = '<div class="jc-sbar">' + s.map(function () { return '<i></i>'; }).join('') + '</div>' +
+    '<div class="jc-stop"><b>' + esc(it.data.t) + '</b><button class="jc-sx" aria-label="Close">×</button></div>' +
+    '<div class="jc-sview"><img alt=""><span class="ach-none" hidden>Photo not loading</span><button class="jc-snav prev" aria-label="Previous photo">‹</button><button class="jc-snav next" aria-label="Next photo">›</button></div>' +
+    '<div class="jc-scap"><b></b><span></span><small></small><button class="btn ghost sm" data-sedit hidden>Change day or phase</button></div>';
+  document.body.appendChild(el);
+  var img = $('img', el), miss = $('.jc-sview .ach-none', el), prevFocus = document.activeElement;
+  var show = function (n) {
+    i = Math.max(0, Math.min(n, s.length - 1)); var c = s[i];
+    $$('.jc-sbar i', el).forEach(function (b, k) { b.className = k <= i ? 'on' : ''; });
+    $('.jc-scap b', el).textContent = c.lab; $('.jc-scap span', el).textContent = c.sub || ''; $('.jc-scap small', el).textContent = (i + 1) + ' of ' + s.length;
+    $('.prev', el).disabled = i === 0; $('.next', el).disabled = i === s.length - 1; $('[data-sedit]', el).hidden = !c.prog;
+    img.hidden = false; miss.hidden = true; img.removeAttribute('src'); img.alt = c.lab;
+    photoUrl(c.p.path).then(function (u) { if (s[i] === c) img.src = u; }).catch(function () { img.hidden = true; miss.hidden = false; });
+    [i - 1, i + 1].forEach(function (k) { if (s[k]) photoUrl(s[k].p.path).catch(function () {}); });
+  };
+  img.onerror = function () { img.hidden = true; miss.hidden = false; };
+  var close = function () { document.removeEventListener('keydown', key); el.remove(); if (prevFocus && prevFocus.focus) prevFocus.focus(); };
+  var key = function (e) { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') show(i + 1); else if (e.key === 'ArrowLeft') show(i - 1); };
+  document.addEventListener('keydown', key);
+  $('.jc-sx', el).addEventListener('click', close);
+  $('.prev', el).addEventListener('click', function () { show(i - 1); });
+  $('.next', el).addEventListener('click', function () { show(i + 1); });
+  var x0 = null, y0 = null, v = $('.jc-sview', el);
+  v.addEventListener('touchstart', function (e) { var t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+  v.addEventListener('touchend', function (e) { if (x0 === null) return; var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) show(i + (dx < 0 ? 1 : -1)); else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) close(); });
+  $('[data-sedit]', el).addEventListener('click', function () { var p = s[i].p; close(); progEdit(byId(it.id), p.path); });
+  show(i); $('.jc-sx', el).focus();
+};
+function progEdit(it, path) {
+  var d = it.data, p = (d.photos || []).filter(function (q) { return q.path === path; })[0]; if (!p) return;
+  G.openDrawer('<h3>Progress photo</h3><img class="jc-big-ph" data-ph="' + esc(path) + '" alt="Progress photo">' +
+    '<label class="fl"><span>Day taken</span><input type="date" class="in" id="pgD" value="' + esc(pday(p)) + '" max="' + G.today() + '"></label>' + phaseSelect(d, 'pgP', p.phase || '') +
+    '<div class="btns"><button class="btn" id="pgS">Save</button><button class="btn bad" id="pgX">Delete photo</button></div>', function (dr) {
+    fillPhotos(dr);
+    $('#pgS', dr).addEventListener('click', function () { var day = $('#pgD', dr).value; if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return G.toast('Pick the day it was taken');
+      var cur = byId(it.id), sel = $('#pgP', dr);
+      save(cur, { photos: (cur.data.photos || []).map(function (q) { return q.path === path ? Object.assign({}, q, { day: day, phase: sel && sel.value || null }) : q; }) }, 'Saved').then(G.closeDrawer); });
+    $('#pgX', dr).addEventListener('click', function () { if (!confirm('Delete this progress photo?')) return; var cur = byId(it.id);
+      G.storage('DELETE', 'object/vault/' + path).catch(function () {}).then(function () { return save(cur, { photos: (cur.data.photos || []).filter(function (q) { return q.path !== path; }) }, 'Photo deleted'); }).then(G.closeDrawer); });
+  });
+}
+
 /* ---------- uploads ---------- */
 // one = a single photo for that slot (Now, The goal): the new one replaces the old, and the old file goes after the save.
-function upload(it, files, kind, one) {
+function upload(it, files, kind, one, extra) {
   if (!files.length) return;
   if (files.some(function (f) { return f.size > MAX_RAW; })) return G.toast('A photo is over 20 MB. Try a smaller one.');
   if (one) files = files.slice(0, 1);
@@ -155,7 +235,7 @@ function upload(it, files, kind, one) {
       return Promise.all(old.map(function (p) { return G.storage('DELETE', 'object/vault/' + p.path).catch(function () {}); }));
     });
   };
-  files.reduce(function (pr, f) { return pr.then(function () { return shrink(f).then(function (b) { var path = 'jobs/' + it.id + '/' + uid('') + '.jpg'; return G.storage('POST', 'object/vault/' + path, b, b.type || 'image/jpeg').then(function () { added.push({ path: path, kind: kind, at: new Date().toISOString(), size: b.size }); }); }); }); }, Promise.resolve())
+  files.reduce(function (pr, f) { return pr.then(function () { return shrink(f).then(function (b) { var path = 'jobs/' + it.id + '/' + uid('') + '.jpg'; return G.storage('POST', 'object/vault/' + path, b, b.type || 'image/jpeg').then(function () { added.push(Object.assign({ path: path, kind: kind, at: new Date().toISOString(), size: b.size }, extra || {})); }); }); }); }, Promise.resolve())
     .then(function () { return keep(added.length + ' photo' + (added.length === 1 ? '' : 's') + ' saved'); })
     .catch(function (e) { if (added.length) keep(); G.fail(e); });
 }
@@ -170,6 +250,7 @@ G.jobPage = function (pg, it) {
     tickList(it, 'materials', 'To order', 'Anything to buy. Tick each one once it is ordered.', 'Add something to order') +
     tickList(it, 'steps', 'To do', 'The jobs to get done.', 'Add a job to do') + '</div>' +
     '<div class="col">' + phasesBox(it) + '</div></div>' +
+    progBox(it) +
     '<div class="dash"><div class="col">' + photoBox(it, 'before', 'Before', 'Photos of the work before it starts.') +
     '<div class="box jc-box"><div class="box-h"><h2>People to speak to' + (people.length ? ' <span>' + people.length + '</span>' : '') + '</h2></div>' +
     (people.length ? '<ul class="lines">' + people.map(function (p) { return '<li><span class="grow"><b>' + esc(p.name) + '</b>' + (p.note ? '<br><span class="asof">' + esc(p.note) + '</span>' : '') + '</span>' + (p.phone ? '<a class="btn sm ghost" href="tel:' + esc(p.phone.replace(/[^\d+]/g, '')) + '">Call ' + esc(p.phone) + '</a>' : '') + '<button class="btn ghost sm" data-jp="' + p.id + '" aria-label="Remove ' + esc(p.name) + '">✕</button></li>'; }).join('') + '</ul>' : '<p class="note">Builders, suppliers, anyone you need to speak to.</p>') +
@@ -194,6 +275,11 @@ G.jobPage = function (pg, it) {
   $$('input[data-up]', pg).forEach(function (inp) { inp.addEventListener('change', function () { upload(it, Array.prototype.slice.call(inp.files || []), inp.dataset.up, false); }); });
   $$('input[data-one]', pg).forEach(function (inp) { inp.addEventListener('change', function () { upload(it, Array.prototype.slice.call(inp.files || []), inp.dataset.one, true); }); });
   wirePhases(pg, it);
+  $$('input[data-prog]', pg).forEach(function (inp) { inp.addEventListener('change', function () {
+    var day = $('#jPgD').value, sel = $('#jPgP');
+    upload(it, Array.prototype.slice.call(inp.files || []), 'progress', false, { day: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : G.today(), phase: sel && sel.value || null }); }); });
+  $$('[data-story]', pg).forEach(function (b) { b.addEventListener('click', function () { G.jobStory(byId(it.id), +b.dataset.story); }); });
+  if ($('#jStory')) $('#jStory').addEventListener('click', function () { G.jobStory(byId(it.id), 0); });
   $$('[data-pv]', pg).forEach(function (b) { b.addEventListener('click', function () { var path = b.dataset.pv; photoUrl(path).then(function (u) {
     G.openDrawer('<img class="jc-big-ph" src="' + esc(u) + '" alt="Photo"><div class="btns"><a class="btn ghost" href="' + esc(u) + '" target="_blank" rel="noopener">Open full size</a><button class="btn bad" id="phDel">Delete photo</button></div>', function (dr) {
       $('#phDel', dr).addEventListener('click', function () { if (!confirm('Delete this photo?')) return; var cur = byId(it.id); G.storage('DELETE', 'object/vault/' + path).catch(function () {}).then(function () { return save(cur, { photos: (cur.data.photos || []).filter(function (p) { return p.path !== path; }) }, 'Photo deleted'); }).then(G.closeDrawer); });
@@ -218,13 +304,19 @@ G.achievements = function (body) {
   var y = aState.year && years.indexOf(aState.year) >= 0 ? aState.year : years[0], list = all.filter(function (x) { return x.day.slice(0, 4) === y; }).sort(function (a, b) { return a.day < b.day ? 1 : -1; });
   var months = {}; list.forEach(function (x) { var m = x.day.slice(0, 7); (months[m] = months[m] || []).push(x); });
   // No before photo? The "Now" photo is how it looked before, so it stands in.
-  var pic = function (it, kind) { var f = function (k) { return (it.data.photos || []).filter(function (q) { return q.kind === k; })[0]; }, p = f(kind) || (kind === 'before' ? f('now') : null); return p ? '<img data-ph="' + esc(p.path) + '" alt="' + kind + '">' : '<span class="ach-none">No ' + kind + ' photo</span>'; };
+  // No after photo? The last progress photo is the finished result.
+  var pic = function (it, kind) { var f = function (k) { return (it.data.photos || []).filter(function (q) { return q.kind === k; })[0]; }, pl = progList(it.data), p = f(kind) || (kind === 'before' ? f('now') : pl[pl.length - 1]); return p ? '<img data-ph="' + esc(p.path) + '" alt="' + kind + '">' : '<span class="ach-none">No ' + kind + ' photo</span>'; };
+  var journey = function (it) { var pl = progList(it.data), hasAfter = (it.data.photos || []).some(function (q) { return q.kind === 'after'; }), mid = hasAfter ? pl : pl.slice(0, -1);
+    return mid.length ? '<div class="ach-jr" aria-label="' + mid.length + ' progress photo' + (mid.length === 1 ? '' : 's') + '">' + mid.slice(0, 8).map(function (p) { return '<span><img data-ph="' + esc(p.path) + '" alt=""></span>'; }).join('') + (mid.length > 8 ? '<span class="more">+' + (mid.length - 8) + '</span>' : '') + '</div>' : ''; };
   body.innerHTML = '<div class="ach-top"><div class="ach-count"><b class="num">' + list.length + '</b><span>' + y + ': job' + (list.length === 1 ? '' : 's') + ' done</span></div>' +
     (years.length > 1 ? '<select class="sel" id="achY" aria-label="Year">' + years.map(function (v) { return '<option' + (v === y ? ' selected' : '') + '>' + v + '</option>'; }).join('') + '</select>' : '') + '</div>' +
     (list.length ? Object.keys(months).sort().reverse().map(function (m) { return '<h3 class="ach-m">' + G.dname(m + '-01', { month: 'long', year: 'numeric' }) + ' <span>' + months[m].length + '</span></h3><div class="ach-grid">' + months[m].map(function (x) { var it = x.it, g = byId(it.parent);
-      return '<a class="ach-card" href="#projects/job/' + it.id + '"><div class="ach-pics"><div><small>Before</small>' + pic(it, 'before') + '</div><div><small>After</small>' + pic(it, 'after') + '</div></div><b>' + esc(it.data.t) + '</b><span class="asof">' + (g ? esc(g.data.name) + ' · ' : '') + 'done ' + short(x.day) + '</span></a>'; }).join('') + '</div>'; }).join('')
+      var n = slides(it).length;
+      return '<div class="ach-card"><a class="ach-link" href="#projects/job/' + it.id + '"><div class="ach-pics"><div><small>Before</small>' + pic(it, 'before') + '</div><div><small>After</small>' + pic(it, 'after') + '</div></div>' + journey(it) + '<b>' + esc(it.data.t) + '</b><span class="asof">' + (g ? esc(g.data.name) + ' · ' : '') + 'done ' + short(x.day) + '</span></a>' +
+        (n > 1 ? '<button class="btn ghost sm ach-play" data-story="' + it.id + '">▶ Watch the journey · ' + n + ' photos</button>' : '') + '</div>'; }).join('') + '</div>'; }).join('')
       : '<div class="box"><div class="empty">Nothing marked complete in ' + y + ' yet. Finish a job and tap Mark complete: it lands here with its before and after photos.</div></div>');
   fillPhotos(body);
+  $$('[data-story]', body).forEach(function (b) { b.addEventListener('click', function () { G.jobStory(byId(b.dataset.story), 0); }); });
   if ($('#achY')) $('#achY').addEventListener('change', function () { aState.year = this.value; G.render(); });
 };
 })();
