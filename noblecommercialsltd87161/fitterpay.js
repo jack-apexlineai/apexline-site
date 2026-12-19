@@ -289,19 +289,22 @@
         bankH = r2(bankH); bankPay = pay.type === 'day' ? r2(bankDays * pay.rate * R.bankRate) : r2(bankH * hourly * R.bankRate);
       }
       var otPay = r2(otHours * otRate), extra = x && !x.none ? r2(x.extra) : 0;
+      /* pay amended on jobs (19 Dec): the hours paid less the hours clocked, at the basic hourly rate, as its own line */
+      var pa = WS.payAdjDays ? WS.payAdjDays(f.id, from, to) : { total: 0, jobs: [] }, paH = r2(pa.total), paPay = pay.owner || pay.missing ? 0 : r2(paH * hourly);
       return {
         fitter: f, pay: pay, missing: pay.missing, days: r2(worked + wkDays + bankDays), open: open, hours: hours, labour: labour, basicHours: basicHours, over: R ? 0 : over,
         otRateSuggest: WS.otRateOf(f, hourly), otAfter: otF, basic: basic, otHours: otHours, otRate: otRate, otPay: otPay,
         auto: !!R, rules: R, noOt: noOt, weekendHours: satH, weekendPay: satPay, bankHours: bankH, bankPay: bankPay, holidayHours: holH, holidayPay: holPay, sickHours: sickH, otherOffHours: offH, collegeHours: r2(colH), byDay: byDay,
         extra: extra, note: x && !x.none ? (x.note || '') : '', answered: !!x || !!R,
-        total: r2(basic + otPay + satPay + bankPay + holPay + extra)
+        payAdjH: paH, payAdjPay: paPay, payAdjJobs: pa.jobs,
+        total: r2(basic + otPay + satPay + bankPay + holPay + extra + paPay)
       };
     });
     var sum = function (k) { return r2(rows.reduce(function (s, r) { return s + r[k]; }, 0)); };
     return {
       from: from, to: to, key: key, days: days, rows: rows, ot: ot, otx: otx, byPeriod: !!byPeriod, want: want,
       totals: { days: sum('days'), hours: sum('hours'), labour: sum('labour'), basicHours: sum('basicHours'), basic: sum('basic'),
-        otHours: sum('otHours'), otPay: sum('otPay'), extra: sum('extra'), total: sum('total'), over: sum('over'),
+        otHours: sum('otHours'), otPay: sum('otPay'), extra: sum('extra'), payAdjH: sum('payAdjH'), payAdjPay: sum('payAdjPay'), total: sum('total'), over: sum('over'),
         weekendHours: sum('weekendHours'), weekendPay: sum('weekendPay'), bankHours: sum('bankHours'), bankPay: sum('bankPay'), holidayHours: sum('holidayHours'), holidayPay: sum('holidayPay'), sickHours: sum('sickHours'), collegeHours: sum('collegeHours') }
     };
   };
@@ -315,15 +318,15 @@
         'Overtime, hours (decimal)', 'Overtime rate', 'Overtime pay', 'Weekend, hours (decimal)', 'Weekend pay', 'Holiday, hours (decimal)', 'Holiday pay', 'Sick, hours (decimal)',
         'College, hours (decimal)', 'Extras', 'Extras note', 'Total pay',
         // new columns go on the end, so an accountant importing by position still finds every older column where it was
-        'Bank holiday worked, hours (decimal)', 'Bank holiday pay']];
+        'Bank holiday worked, hours (decimal)', 'Bank holiday pay', 'Pay amended on jobs, hours (decimal)', 'Pay amended on jobs']];
     p.rows.forEach(function (r) {
       rows.push([r.fitter.name, r.fitter.role, r.pay.owner ? 'Owner' : r.pay.type === 'day' ? 'Day rate' : 'Hourly', r.pay.owner ? 'Owner, not paid' : r.missing ? 'No pay rate' : r2(r.pay.rate), r.days, r.hours,
-        r.basicHours, r.basic, r.otHours, r.otRate, r.otPay, r.weekendHours || 0, r.weekendPay || 0, r.holidayHours || 0, r.holidayPay || 0, r.sickHours || 0, r.collegeHours || 0, r.extra, r.note, r.total, r.bankHours || 0, r.bankPay || 0]);
+        r.basicHours, r.basic, r.otHours, r.otRate, r.otPay, r.weekendHours || 0, r.weekendPay || 0, r.holidayHours || 0, r.holidayPay || 0, r.sickHours || 0, r.collegeHours || 0, r.extra, r.note, r.total, r.bankHours || 0, r.bankPay || 0, r.payAdjH || 0, r.payAdjPay || 0]);
     });
-    rows.push(['Total', '', '', '', t.days, t.hours, t.basicHours, t.basic, t.otHours, '', t.otPay, t.weekendHours || 0, t.weekendPay || 0, t.holidayHours || 0, t.holidayPay || 0, t.sickHours || 0, t.collegeHours || 0, t.extra, '', t.total, t.bankHours || 0, t.bankPay || 0]);
+    rows.push(['Total', '', '', '', t.days, t.hours, t.basicHours, t.basic, t.otHours, '', t.otPay, t.weekendHours || 0, t.weekendPay || 0, t.holidayHours || 0, t.holidayPay || 0, t.sickHours || 0, t.collegeHours || 0, t.extra, '', t.total, t.bankHours || 0, t.bankPay || 0, t.payAdjH || 0, t.payAdjPay || 0]);
     return rows;
   };
-  var MONEY_COLS = [3, 7, 9, 10, 12, 14, 17, 19, 21];
+  var MONEY_COLS = [3, 7, 9, 10, 12, 14, 17, 19, 21, 23];
   /* the hours by day, one row per technician per day, for the accountant (and the daily sign-off) */
   WS.payDayRows = function (p) {
     var set = WS.state.settings;
@@ -449,7 +452,8 @@
           '<td class="num hide-sm">' + (r.pay.owner ? '<span class="muted sm">Owner, not paid</span>' : r.missing ? '<button class="btn alt sm" data-fprate="1">Add pay rate</button>' : WS.money(r.pay.rate) + '<div class="muted sm">' + (r.pay.type === 'day' ? 'a day' : 'an hour') + '</div>') + '</td>' +
           '<td class="num hide-sm">' + money(r.basic) + '</td>' +
           '<td class="num hide-sm">' + otCell + '</td>' +
-          '<td class="num hide-sm">' + money(r.extra) + (r.note ? '<div class="muted sm">' + esc(r.note) + '</div>' : '') + '</td>' +
+          '<td class="num hide-sm">' + money(r.extra) + (r.note ? '<div class="muted sm">' + esc(r.note) + '</div>' : '') +
+            (r.payAdjH ? '<div class="sm b" data-fppa="' + r.fitter.id + '">' + (r.payAdjH > 0 ? '+' : '') + WS.hrs(Math.abs(r.payAdjH)).replace(/^/, r.payAdjH < 0 ? '-' : '') + ' pay amended on ' + r.payAdjJobs.map(function (x) { return esc(x.job.no); }).join(', ') + ' · ' + WS.payV(WS.money(r.payAdjPay)) + '</div>' : '') + '</td>' +
           '<td class="num b">' + WS.money(r.total) +
           (r.otPay || r.extra ? '<div class="muted sm only-sm">' + (r.otPay + r.extra >= 0 ? '+' : '') + WS.money(r.otPay + r.extra) + ' added</div>' : '') + '</td>' +
           '<td class="num hide-sm">' + btn(r.answered ? 'Change' : 'Add extras') + '</td></tr>';

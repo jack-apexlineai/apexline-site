@@ -185,6 +185,42 @@ WS.creditScale = function (job, fid) {
   var a = WS.timeAdjOf(job, fid); if (!a) return 1;
   var c = WS.clockedBy(job, fid, false); return c > 0 ? +a.h / c : 1;
 };
+/* Pay amended on a job (19 Dec, Jack: "Fitter pay should be amendable to anything by Danielle and George"). One record per job
+   and technician in payAdj, its own collection of pay data: only the owner and people with See money or pay can read or
+   change it (live.js, and the database: Workshop/sql/noble_pay_adj.sql), so a fitter, the Workshop Hub and the portal never
+   get it. { id, jobId, fitterId, h (hours paid for that job), was (clocked then), by, at, why, off, log }. Off by default:
+   with no record, or one put back (off), pay is as clocked. The clocks are never changed. Fitter pay adds the difference (the
+   hours paid less the hours clocked on that job) as its own line at the basic hourly rate, spread over the days the job was
+   clocked (fitterpay.js); profit per technician and the pay spreadsheet follow. Time at work, on jobs and efficiency stay as
+   clocked. */
+WS.payAdjId = function (jobId, fid) { return String(jobId) + '__' + String(fid); };
+WS.payAdjRec = function (jobId, fid) { var id = WS.payAdjId(jobId, fid); return ((WS.state && WS.state.payAdj) || []).filter(function (x) { return x && x.id === id; })[0] || null; };
+WS.payAdjOf = function (job, fid) {
+  var r = job && WS.payAdjRec(job.id, fid);
+  if (!r || r.off || r.h === '' || r.h == null || !(+r.h >= 0)) return null;
+  return (job.clockOns || []).some(function (c) { return c && c.fitterId === fid && c.start && c.end; }) ? r : null;
+};
+/* the paid difference for one technician, by day, in the dates: { byDay: { date: hours }, total, jobs: [{ job, delta, h, clocked }] } */
+WS.payAdjDays = function (fid, from, to) {
+  var out = { byDay: {}, total: 0, jobs: [] };
+  ((WS.state && WS.state.payAdj) || []).forEach(function (r) {
+    if (!r || r.fitterId !== fid || r.off) return;
+    var j = WS.job && WS.job(r.jobId); if (!j || !WS.payAdjOf(j, fid)) return;
+    var per = {}, tot = 0;
+    (j.clockOns || []).forEach(function (c) {
+      if (!c || c.fitterId !== fid || !c.start || !c.end) return;
+      if (WS.clockNoPay && WS.clockNoPay(j, c)) return;   // taken off pay by the office (already in another day)
+      var h = (new Date(c.end).getTime() - new Date(c.start).getTime()) / 3600000; if (!(h > 0)) return;
+      var d = String(c.start).slice(0, 10); per[d] = (per[d] || 0) + h; tot += h;
+    });
+    if (!(tot > 0)) return;
+    var delta = +r.h - tot, inR = 0;
+    Object.keys(per).forEach(function (d) { if (d >= from && d <= to) { var x = delta * per[d] / tot; out.byDay[d] = (out.byDay[d] || 0) + x; inR += x; } });
+    if (Math.abs(inR) >= 0.0001) { out.jobs.push({ job: j, delta: inR, h: +r.h, clocked: tot }); out.total += inR; }
+  });
+  out.total = Math.round(out.total * 100) / 100;
+  return out;
+};
 WS.hoursBilled = function (job, upToNow) {
   var t = WS.hoursCounted(job, upToNow), fe = job && job.finishEarly;   // the time counted (an office amendment), else as clocked
   return fe && fe.ans === 'yes' ? Math.max(t, WS.feBook(job)) : t;

@@ -35,7 +35,7 @@
   var PER = ['operators', 'suppliers', 'vehicles', 'drivers', 'jobs', 'invoices', 'quotes', 'approvals', 'stock',
     'pos', 'bills', 'checks', 'campaigns', 'library', 'notifications', 'users', 'followUps', 'paySent',
     'prices', 'customer_prices', 'chases', 'forms', 'bookings', 'templates', 'pinRequests', 'overrides', 'xero_owed', 'xero_sales', 'devices', 'signoffs', 'purchases', 'xero_bills',
-    'taskBoards', 'tasks', 'taskSeen'];   // xero_bills: supplier bills read from Xero (server only)
+    'taskBoards', 'tasks', 'taskSeen', 'payAdj'];   // xero_bills: supplier bills read from Xero (server only); payAdj: pay amended on a job (19 Dec)
   var NEWEST_FIRST = { notifications: 1, paySent: 1, chases: 1, overrides: 1 };
   var SKIP = { v: 1, rev: 1, seedDay: 1, seededAt: 1, template: 1, walkaround: 1 };
   var MONEY_SETTINGS = ['bank', 'xero', 'overheads', 'cashflow', 'overheadsSuggest'];   // overheads: the rows on Business, Overheads; cashflow: the Cash flow screen; overheadsSuggest: rows from their sheet waiting for a Save. See money only
@@ -122,7 +122,7 @@
   }
   /* what this sign in may change: the same rule the database applies, so nothing is queued that would be refused */
   var MONEY_C = ['invoices', 'bills', 'settings_money', 'prices', 'customer_prices', 'credit', 'chases', 'debts', 'purchases'];
-  var PAY_C = ['dayClocks'];
+  var PAY_C = ['dayClocks', 'payAdj'];   // payAdj: pay amended on a job, the owner and See money or pay only (the database says the same, noble_pay_adj.sql)
   var OWNER_PAY = ['fitter_pay', 'payExtras', 'paySent'];   // money about people: the owner only (the database says the same)
   var TASK_C = ['taskBoards', 'tasks', 'taskSeen'];
   var FITTER_C = ['jobs', 'approvals', 'checks', 'vehicles', 'stock', 'notifications', 'followUps', 'pos', 'quotes'];
@@ -153,6 +153,9 @@
     });
     if ((WS.state.paySent || []).length) { WS.state.paySent = []; hit = true; }
     if (Object.keys(WS.state.payExtras || {}).length) { WS.state.payExtras = {}; hit = true; }
+    /* pay amended on jobs (19 Dec): See money or pay only; anyone else's device keeps none of it */
+    var pu = myUser(), pp = (pu && pu.perms) || {};
+    if (!(pp.money || pp.pay) && ((WS.state.payAdj || []).length || NB.base.payAdj)) { WS.state.payAdj = []; delete NB.base.payAdj; hit = true; }
     OWNER_PAY.forEach(function (c) { if (NB.base[c]) { delete NB.base[c]; hit = true; } });
     for (var i = NB.outbox.length - 1; i >= 0; i--) if (OWNER_PAY.indexOf(NB.outbox[i].coll) >= 0) { NB.outbox.splice(i, 1); hit = true; }
     if (hit) rebuildPending();
