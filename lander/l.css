@@ -3,7 +3,7 @@
    Linear (dark but rich: light, grain and depth that change by section) and the premium product page in the design reel.
    Accent taken from the ApexLine logo ring. */
 :root{
-  --bg:#04060A; --bg2:#0A0E15; --bg3:#111723; --ink:#F4F6FA; --text:#F4F6FA;
+  --bg:#050B18; --bg2:#0A1328; --bg3:#111C35; --ink:#F4F6FA; --text:#F4F6FA;
   --silver:#A3ADBD; --muted:#8590A3; --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14);
   --accent:#4FB4F0; --accent2:#8FD0F7; --deep:#1A5E9E; --accent-soft:rgba(79,180,240,.1); --accent-border:rgba(79,180,240,.32);
   --amber:#FFB547; --red:#FF6B61; --ok:#36D69F;
@@ -14,7 +14,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html{color-scheme:dark;-webkit-text-size-adjust:100%;scroll-padding-top:64px;scroll-behavior:smooth}
 @media(pointer:fine){html{overscroll-behavior:none}}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:clip}
+body{background:radial-gradient(120% 80% at 50% -10%,#0D1A38 0%,var(--bg) 55%) fixed,var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:clip}
 a{color:inherit;text-decoration:none}
 img{max-width:100%;height:auto;display:block}
 button{font:inherit;color:inherit}
@@ -45,10 +45,10 @@ body:after{content:"";position:fixed;inset:-50%;z-index:90;pointer-events:none;o
 .sky .beam{position:absolute;left:50%;top:-10%;width:900px;height:120%;transform:translateX(-50%);background:conic-gradient(from 180deg at 50% 0%,transparent 160deg,rgba(79,180,240,.10) 180deg,transparent 200deg);filter:blur(20px)}
 .tone-hero .g1{width:1100px;height:700px;left:50%;top:-360px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(79,180,240,.32),rgba(26,94,158,.18) 55%,transparent)}
 .tone-hero .g2{width:600px;height:600px;right:-200px;top:260px;background:radial-gradient(closest-side,rgba(54,214,159,.08),transparent)}
-.tone-warm{background:linear-gradient(180deg,var(--bg),#0A0806 40%,var(--bg))}
+.tone-warm{background:linear-gradient(180deg,transparent,rgba(30,18,12,.55) 40%,transparent)}
 .tone-warm .g1{width:900px;height:600px;left:-260px;top:10%;background:radial-gradient(closest-side,rgba(255,150,60,.12),transparent)}
 .tone-warm .g2{width:700px;height:500px;right:-200px;bottom:0;background:radial-gradient(closest-side,rgba(255,107,97,.07),transparent)}
-.tone-deep{background:linear-gradient(180deg,var(--bg),#06101C 30%,#06101C 70%,var(--bg))}
+.tone-deep{background:linear-gradient(180deg,transparent,rgba(9,24,56,.75) 30%,rgba(9,24,56,.75) 70%,transparent)}
 .tone-deep .g1{width:1000px;height:800px;right:-300px;top:20%;background:radial-gradient(closest-side,rgba(79,180,240,.16),transparent)}
 .tone-deep .g2{width:800px;height:600px;left:-300px;bottom:10%;background:radial-gradient(closest-side,rgba(26,94,158,.2),transparent)}
 .tone-lift{background:radial-gradient(70% 50% at 50% 0%,rgba(79,180,240,.13),transparent 70%)}
@@ -301,3 +301,46 @@ footer a:hover{color:var(--ink)}
   .dev.pan .win img{animation:none}
   .marq{animation:none;flex-wrap:wrap;width:auto;justify-content:center;gap:16px 48px;padding:0 20px}.marq [aria-hidden]{display:none}
 }
+
+/* ---------- technical atmosphere (v5): navy base, blueprint traces, moving light, the ApexLine mark ---------- */
+body:before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background-image:linear-gradient(rgba(120,170,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(120,170,255,.035) 1px,transparent 1px),linear-gradient(rgba(120,170,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(120,170,255,.06) 1px,transparent 1px);background-size:24px 24px,24px 24px,120px 120px,120px 120px;-webkit-mask-image:radial-gradient(90% 70% at 50% 30%,#000 30%,transparent 85%);mask-image:radial-gradient(90% 70% at 50% 30%,#000 30%,transparent 85%)}
+.traces{position:absolute;inset:0;width:100%;height:100%;opacity:.55;-webkit-mask-image:radial-gradient(75% 70% at 50% 50%,#000 25%,transparent 80%);mask-image:radial-gradient(75% 70% at 50% 50%,#000 25%,transparent 80%)}
+.traces .tr path{fill:none;stroke:rgba(110,170,240,.22);stroke-width:1.2}
+.traces .nd circle{fill:#0A1328;stroke:rgba(140,200,255,.6);stroke-width:1.5}
+.traces .fl path{fill:none;stroke:#8FD0F7;stroke-width:2;stroke-linecap:round;stroke-dasharray:40 1400;animation:flow 7s linear infinite;filter:drop-shadow(0 0 6px #4FB4F0)}
+.traces .fl .f3{animation-duration:9.5s;animation-delay:-3s}
+@keyframes flow{from{stroke-dashoffset:1440}to{stroke-dashoffset:0}}
+.tone-warm .traces .tr path{stroke:rgba(255,180,110,.14)}.tone-warm .traces .fl path{stroke:#FFC27A;filter:drop-shadow(0 0 6px #FFB547)}.tone-warm .traces .nd circle{stroke:rgba(255,190,120,.45)}
+.sky .glow{animation:drift 22s ease-in-out infinite alternate}
+.sky .g2{animation-duration:28s;animation-direction:alternate-reverse}
+@keyframes drift{0%{margin-left:-40px;margin-top:-20px}100%{margin-left:60px;margin-top:40px}}
+.tone-hero .g1{background:radial-gradient(closest-side,rgba(79,180,240,.38),rgba(26,94,158,.24) 55%,transparent)}
+.tone-hero .g2{background:radial-gradient(closest-side,rgba(110,90,255,.12),transparent)}
+/* the mark: a slow technical dial built from the logo ring */
+.mark{position:absolute;left:50%;top:-140px;width:min(1180px,150vw);aspect-ratio:1;transform:translateX(-50%);z-index:-1;pointer-events:none;opacity:.9;-webkit-mask-image:radial-gradient(closest-side,#000 55%,transparent 100%);mask-image:radial-gradient(closest-side,#000 55%,transparent 100%)}
+.mark svg{width:100%;height:100%;overflow:visible}
+.mark .spin-slow{transform-origin:500px 500px;animation:spin 140s linear infinite}
+.mark .spin-fast{transform-origin:500px 500px;animation:spin 16s linear infinite}
+.mark .draw{stroke-dasharray:100;stroke-dashoffset:100;animation:draw 2.4s cubic-bezier(.65,0,.35,1) .2s forwards;filter:drop-shadow(0 0 18px rgba(79,180,240,.7))}
+.mark .glyph{stroke-dasharray:100;stroke-dashoffset:100;animation:draw 2.8s cubic-bezier(.65,0,.35,1) .6s forwards}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+.scan{position:absolute;left:8%;right:8%;top:0;height:90px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(79,180,240,.06) 80%,rgba(160,215,250,.45) 100%) top/100% 100% no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent);mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent);animation:scan 9s cubic-bezier(.5,0,.5,1) infinite;opacity:.6}
+@keyframes scan{0%{transform:translateY(-160px)}70%,100%{transform:translateY(1100px)}}
+/* stage gets crop marks and a readout, like a drawing on a bench */
+.stage .screen:after{content:"";position:absolute;inset:-18px;pointer-events:none;background:linear-gradient(var(--accent),var(--accent)) 0 0/18px 1.5px,linear-gradient(var(--accent),var(--accent)) 0 0/1.5px 18px,linear-gradient(var(--accent),var(--accent)) 100% 0/18px 1.5px,linear-gradient(var(--accent),var(--accent)) 100% 0/1.5px 18px,linear-gradient(var(--accent),var(--accent)) 0 100%/18px 1.5px,linear-gradient(var(--accent),var(--accent)) 0 100%/1.5px 18px,linear-gradient(var(--accent),var(--accent)) 100% 100%/18px 1.5px,linear-gradient(var(--accent),var(--accent)) 100% 100%/1.5px 18px;background-repeat:no-repeat;opacity:.7}
+.stage .screen.back:after{display:none}
+/* section seams: a hairline with a travelling light */
+.atmo+.atmo:before,.pad:before{content:"";position:absolute;left:50%;top:0;width:min(1100px,90vw);height:1px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,rgba(120,180,255,.28),transparent);pointer-events:none}
+/* surfaces pick up a little navy */
+.q,.said figure,.vrow,.cross{background:linear-gradient(180deg,rgba(120,170,255,.07),rgba(120,170,255,.02))}
+.demo{background:rgba(9,17,36,.86)}
+.five li{background:#081025}
+.book .box{background:radial-gradient(70% 60% at 50% 0%,rgba(79,180,240,.24),transparent 70%),linear-gradient(180deg,#0C1A36,#070F22)}
+/* Nike-scale brand: the wordmark across the foot of every page */
+.bigword{overflow:hidden;line-height:.8;padding-top:40px;border-top:1px solid var(--line);text-align:center;pointer-events:none}
+.bigword span{display:block;font-weight:900;font-size:clamp(90px,22vw,340px);letter-spacing:-.06em;background:linear-gradient(180deg,rgba(143,208,247,.5),rgba(79,180,240,.08) 70%,transparent);-webkit-background-clip:text;background-clip:text;color:transparent;transform:translateY(12%)}
+@media(max-width:700px){.mark{top:-60px;width:170vw}.traces{opacity:.4}.scan{display:none}}
+@media(prefers-reduced-motion:reduce){.mark .draw,.mark .glyph{stroke-dashoffset:0}.traces .fl{display:none}.scan{display:none}}
+
+@media(max-width:520px){.hero .pre{font-size:13px;text-align:left;padding:7px 14px 7px 12px}}
