@@ -106,6 +106,8 @@ function phasesBox(it) {
         '<button class="btn ghost sm jc-mv" data-pd="' + p.id + '" aria-label="Move phase ' + n + ' down"' + (i < ps.length - 1 ? '' : ' disabled') + '>↓</button>' +
         '<button class="btn ghost sm" data-pe="' + p.id + '" aria-label="Rename or remove phase ' + n + '">Edit</button></div>' +
         (l.length ? bar(Math.round(dn * 100 / l.length), 'sm') + '<div class="jc-list">' + l.map(function (x) { return '<div class="jc-row"><button class="dy-t' + (x.done ? ' on' : '') + '" data-pi="' + p.id + '|' + x.id + '" aria-pressed="' + (x.done ? 'true' : 'false') + '"><i aria-hidden="true"></i><span>' + linkify(x.t) + '</span></button><button class="btn ghost sm" data-pix="' + p.id + '|' + x.id + '" aria-label="Remove ' + esc(x.t) + '">✕</button></div>'; }).join('') + '</div>' : '') +
+        (function () { var pl = progList(it.data), k = -1, c = 0; pl.forEach(function (q, j) { if (q.phase === p.id) { c++; if (k < 0) k = j; } });
+          return c ? '<button class="btn ghost sm jc-pzph" data-story="' + (storyOffset(it) + k) + '">See ' + c + ' photo' + (c === 1 ? '' : 's') + '</button>' : ''; })() +
         '<form class="padd" data-pa="' + p.id + '"><input class="in" maxlength="160" placeholder="Add to phase ' + n + '" aria-label="Add to phase ' + n + '"><button class="btn sm">Add</button></form></div>';
     }).join('') +
     '<form class="padd" id="jPhA"><input class="in" maxlength="80" placeholder="Name the next phase" aria-label="New phase"><button class="btn sm">Add phase</button></form></div>';
@@ -164,10 +166,11 @@ function progBox(it) {
 }
 // The story: Now, then every progress photo oldest first, then the after photos. A finished job with no after
 // photo ends on its last progress photo, labelled Finished.
-function storyOffset(it) { return (it.data.photos || []).some(function (q) { return q.kind === 'now'; }) ? 1 : 0; }
+function starts(it) { var ph = it.data.photos || [], now = ph.filter(function (q) { return q.kind === 'now'; }).pop(); return now ? [now] : ph.filter(function (q) { return q.kind === 'before'; }); }
+function storyOffset(it) { return starts(it).length; }
 function slides(it) {
-  var d = it.data, ph = d.photos || [], s = [], now = ph.filter(function (q) { return q.kind === 'now'; }).pop();
-  if (now) s.push({ p: now, lab: 'Now', sub: 'How it looked at the start' });
+  var d = it.data, ph = d.photos || [], s = [];
+  starts(it).forEach(function (p) { s.push(p.kind === 'now' ? { p: p, lab: 'Now', sub: 'How it looked at the start' } : { p: p, lab: 'Before', sub: short(p.at.slice(0, 10)) }); });
   progList(d).forEach(function (p) { s.push({ p: p, lab: G.dname(pday(p), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }), sub: phaseLabel(d, p.phase), prog: true }); });
   var aft = ph.filter(function (q) { return q.kind === 'after'; });
   aft.forEach(function (p) { s.push({ p: p, lab: 'Finished', sub: short(p.at.slice(0, 10)) }); });
@@ -178,7 +181,8 @@ G.jobStory = function (it, at) {
   var s = slides(it); if (!s.length) return;
   var i = Math.max(0, Math.min(at || 0, s.length - 1)), old = $('#jcStory'); if (old) old.remove();
   var el = document.createElement('div'); el.id = 'jcStory'; el.className = 'jc-story'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Project story');
-  el.innerHTML = '<div class="jc-sbar">' + s.map(function () { return '<i></i>'; }).join('') + '</div>' +
+  var many = s.length > 20;
+  el.innerHTML = '<div class="jc-sbar">' + (many ? '<i class="all"><u></u></i>' : s.map(function () { return '<i></i>'; }).join('')) + '</div>' +
     '<div class="jc-stop"><b>' + esc(it.data.t) + '</b><button class="jc-sx" aria-label="Close">×</button></div>' +
     '<div class="jc-sview"><img alt=""><span class="ach-none" hidden>Photo not loading</span><button class="jc-snav prev" aria-label="Previous photo">‹</button><button class="jc-snav next" aria-label="Next photo">›</button></div>' +
     '<div class="jc-scap"><b></b><span></span><small></small><button class="btn ghost sm" data-sedit hidden>Change day or phase</button></div>';
@@ -186,34 +190,41 @@ G.jobStory = function (it, at) {
   var img = $('img', el), miss = $('.jc-sview .ach-none', el), prevFocus = document.activeElement;
   var show = function (n) {
     i = Math.max(0, Math.min(n, s.length - 1)); var c = s[i];
-    $$('.jc-sbar i', el).forEach(function (b, k) { b.className = k <= i ? 'on' : ''; });
+    if (many) $('.jc-sbar u', el).style.width = Math.round((i + 1) * 100 / s.length) + '%'; else $$('.jc-sbar i', el).forEach(function (b, k) { b.className = k <= i ? 'on' : ''; });
     $('.jc-scap b', el).textContent = c.lab; $('.jc-scap span', el).textContent = c.sub || ''; $('.jc-scap small', el).textContent = (i + 1) + ' of ' + s.length;
     $('.prev', el).disabled = i === 0; $('.next', el).disabled = i === s.length - 1; $('[data-sedit]', el).hidden = !c.prog;
     img.hidden = false; miss.hidden = true; img.removeAttribute('src'); img.alt = c.lab;
     photoUrl(c.p.path).then(function (u) { if (s[i] === c) img.src = u; }).catch(function () { img.hidden = true; miss.hidden = false; });
-    [i - 1, i + 1].forEach(function (k) { if (s[k]) photoUrl(s[k].p.path).catch(function () {}); });
+    [i - 1, i + 1].forEach(function (k) { if (s[k]) photoUrl(s[k].p.path).then(function (u) { new Image().src = u; }).catch(function () {}); });
   };
   img.onerror = function () { img.hidden = true; miss.hidden = false; };
-  var close = function () { document.removeEventListener('keydown', key); el.remove(); if (prevFocus && prevFocus.focus) prevFocus.focus(); };
-  var key = function (e) { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') show(i + 1); else if (e.key === 'ArrowLeft') show(i - 1); };
+  var app = $('#app'), done = false;
+  var close = function () { if (done) return; done = true; document.removeEventListener('keydown', key); window.removeEventListener('popstate', close); window.removeEventListener('hashchange', close);
+    el.remove(); document.documentElement.classList.remove('jc-lock'); if (app) app.inert = false; if (prevFocus && prevFocus.focus) prevFocus.focus(); };
+  var shut = function () { if (history.state && history.state.jcStory) history.back(); else close(); };
+  history.pushState({ jcStory: 1 }, '', location.href);
+  window.addEventListener('popstate', close); window.addEventListener('hashchange', close);
+  document.documentElement.classList.add('jc-lock'); if (app) app.inert = true;
+  var key = function (e) { if (e.key === 'Escape') shut(); else if (e.key === 'ArrowRight') show(i + 1); else if (e.key === 'ArrowLeft') show(i - 1); };
   document.addEventListener('keydown', key);
-  $('.jc-sx', el).addEventListener('click', close);
+  $('.jc-sx', el).addEventListener('click', shut);
   $('.prev', el).addEventListener('click', function () { show(i - 1); });
   $('.next', el).addEventListener('click', function () { show(i + 1); });
   var x0 = null, y0 = null, v = $('.jc-sview', el);
-  v.addEventListener('touchstart', function (e) { var t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
+  v.addEventListener('touchstart', function (e) { if (e.touches.length > 1) { x0 = null; return; } var t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; }, { passive: true });
   v.addEventListener('touchend', function (e) { if (x0 === null) return; var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) show(i + (dx < 0 ? 1 : -1)); else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) close(); });
-  $('[data-sedit]', el).addEventListener('click', function () { var p = s[i].p; close(); progEdit(byId(it.id), p.path); });
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) show(i + (dx < 0 ? 1 : -1)); else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) shut(); });
+  $('[data-sedit]', el).addEventListener('click', function () { var p = s[i].p; shut(); progEdit(byId(it.id), p.path); });
   show(i); $('.jc-sx', el).focus();
 };
+function okDay(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v) ? (v > G.today() ? G.today() : v) : null; }
 function progEdit(it, path) {
   var d = it.data, p = (d.photos || []).filter(function (q) { return q.path === path; })[0]; if (!p) return;
   G.openDrawer('<h3>Progress photo</h3><img class="jc-big-ph" data-ph="' + esc(path) + '" alt="Progress photo">' +
     '<label class="fl"><span>Day taken</span><input type="date" class="in" id="pgD" value="' + esc(pday(p)) + '" max="' + G.today() + '"></label>' + phaseSelect(d, 'pgP', p.phase || '') +
     '<div class="btns"><button class="btn" id="pgS">Save</button><button class="btn bad" id="pgX">Delete photo</button></div>', function (dr) {
     fillPhotos(dr);
-    $('#pgS', dr).addEventListener('click', function () { var day = $('#pgD', dr).value; if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return G.toast('Pick the day it was taken');
+    $('#pgS', dr).addEventListener('click', function () { var day = okDay($('#pgD', dr).value); if (!day) return G.toast('Pick the day it was taken');
       var cur = byId(it.id), sel = $('#pgP', dr);
       save(cur, { photos: (cur.data.photos || []).map(function (q) { return q.path === path ? Object.assign({}, q, { day: day, phase: sel && sel.value || null }) : q; }) }, 'Saved').then(G.closeDrawer); });
     $('#pgX', dr).addEventListener('click', function () { if (!confirm('Delete this progress photo?')) return; var cur = byId(it.id);
@@ -277,7 +288,7 @@ G.jobPage = function (pg, it) {
   wirePhases(pg, it);
   $$('input[data-prog]', pg).forEach(function (inp) { inp.addEventListener('change', function () {
     var day = $('#jPgD').value, sel = $('#jPgP');
-    upload(it, Array.prototype.slice.call(inp.files || []), 'progress', false, { day: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : G.today(), phase: sel && sel.value || null }); }); });
+    upload(it, Array.prototype.slice.call(inp.files || []), 'progress', false, { day: okDay(day) || G.today(), phase: sel && sel.value || null }); }); });
   $$('[data-story]', pg).forEach(function (b) { b.addEventListener('click', function () { G.jobStory(byId(it.id), +b.dataset.story); }); });
   if ($('#jStory')) $('#jStory').addEventListener('click', function () { G.jobStory(byId(it.id), 0); });
   $$('[data-pv]', pg).forEach(function (b) { b.addEventListener('click', function () { var path = b.dataset.pv; photoUrl(path).then(function (u) {
