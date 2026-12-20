@@ -3647,7 +3647,7 @@ function gBadges(s = S, d = today()){
     { ic: "👹", t: "Boss slayer", sub: "Beat a weekly boss", on: bosses >= 1 },
     { ic: "⭐", t: "Locked in", sub: "3 perfect days running", on: st.perfect >= 3 },
     { ic: "💰", t: "£25k banked", sub: "Road to £25k done", on: m.cashTotal >= 25000 },
-    { ic: "🤝", t: "First close of 2027", sub: "1 of 20", on: closes27 >= 1 },
+    { ic: "🤝", t: "First close of 2027", sub: "1 of 25", on: closes27 >= 1 },
     { ic: "🏆", t: "Level 10", sub: "Contender and up", on: lv >= 10 },
   ];
 }
@@ -3739,8 +3739,18 @@ function renderGame(el){
       <button id="gScore" style="width:100%;margin-top:14px;padding:14px;font-size:16px" ${canScore ? "" : "disabled"}>${B.row ? "Open this week's scoreboard" : canScore ? "Sunday scoreboard: fight the boss" : "Sunday scoreboard opens on Sunday"}</button></div>
     <div class="card"><div class="card-h"><h2>Money quests</h2><a href="#money">Money</a></div>
       <div class="gquest"><div class="ql"><b>Road to £25k banked</b><span>${gbp(m.cashTotal)} of ${gbp(m.target)}</span></div><div class="xpbar go big"><i style="width:${m.pct}%"></i></div><div class="small muted" style="margin-top:4px">${m.cashTotal >= m.target ? "Done. Quest complete." : `${gbp(m.target - m.cashTotal)} to go by ${esc(fmtDay(S.settings.deadline || "2026-12-31"))}`}</div></div>
-      <div class="gquest"><div class="ql"><b>£100k liquid, 2027</b><span>${liquid ? gbp(liquid.v) : "not logged"}</span></div><div class="xpbar go big"><i style="width:${liquid ? Math.min(100, Math.round(liquid.v / 1000)) : 0}%"></i></div><div class="small muted" style="margin-top:4px">${liquid ? `As of ${esc(fmtDay(liquid.day))}. Updated every Sunday.` : "Log what's liquid in the Sunday scoreboard."}</div></div>
-      <div class="gquest"><div class="ql"><b>20 closes in 2027</b><span>${closes27} of 20</span></div><div class="gpips">${Array.from({ length: 20 }, (_, i) => `<i class="${i < closes27 ? "on" : ""}"></i>`).join("")}</div><div class="small muted" style="margin-top:4px">Each close is +500 XP. 5 booked calls a week gets you there.</div></div></div>
+      <div class="gquest"><div class="ql"><b>£500k liquid, 2027</b><span>${liquid ? gbp(liquid.v) : "not logged"}</span></div><div class="xpbar go big"><i style="width:${liquid ? Math.min(100, Math.round(liquid.v / 5000)) : 0}%"></i></div><div class="small muted" style="margin-top:4px">${liquid ? `As of ${esc(fmtDay(liquid.day))}. Updated every Sunday.` : "Floor £100k. Log what's liquid in the Sunday scoreboard."}</div></div>
+      <div class="gquest"><div class="ql"><b>25+ closes in 2027</b><span>${closes27} of 25</span></div><div class="gpips">${Array.from({ length: 25 }, (_, i) => `<i class="${i < closes27 ? "on" : ""}"></i>`).join("")}</div><div class="small muted" style="margin-top:4px">Each close is +500 XP. 5 booked calls a week gets you there.</div></div></div>
+    <div class="card" id="gGoals27"><div class="card-h"><h2>2027 goals</h2><span class="cnt">7 goals</span></div>
+      <ul class="lines g27">${[
+        ["💷", "£500k liquid (floor £100k)", (liquid ? gbp(liquid.v) + " so far. " : "") + "Dubai setup, sellers, £20k+ builds"],
+        ["🤝", "25 to 30 closes", closes27 + " of 25 so far, plus add-ons and monthly"],
+        ["💪", "Best shape of my life", lastW ? Number(lastW.n).toFixed(1) + " kg, weekly photo" : "Weekly weigh-in and photo"],
+        ["🥊", "One amateur fight", fight ? "Booked: " + fmtDay(fight) : "When the time is right"],
+        ["🏡", "Retire Mum: £500 a week", "£26k a year from the business"],
+        ["🎙️", "More confident and charismatic", "Every call, every room"],
+        ["🧭", "Actions match who I am inside", "Do what that man would do today"]
+      ].map(g => `<li><span class="grow"><b>${g[0]} ${esc(g[1])}</b><br><span class="small muted">${esc(g[2])}</span></span></li>`).join("")}</ul></div>
     <div class="card" id="gBody"><div class="card-h"><h2>Physique</h2><span class="cnt">${lastW ? `${Number(lastW.n).toFixed(1)} kg, ${esc(fmtDay(lastW.day))}` : "no weigh-in yet"}</span></div>
       <div class="small muted">Weekly photo against July 2025 (+25 XP a week). Weigh in Monday morning (+10 XP).</div>
       <div class="gin"><input id="gW" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="Weight kg" value="${gv(d, "weight") ?? ""}" aria-label="Weight in kg"><button class="ghost" id="gWSave">Save weight</button></div>
