@@ -344,3 +344,30 @@ body:before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;bac
 @media(prefers-reduced-motion:reduce){.mark .draw,.mark .glyph{stroke-dashoffset:0}.traces .fl{display:none}.scan{display:none}}
 
 @media(max-width:520px){.hero .pre{font-size:13px;text-align:left;padding:7px 14px 7px 12px}}
+
+/* ---------- v6: one action. Eyebrow, CTA blocks, pains, why, steps, risk ---------- */
+.eyebrow{color:var(--accent);font-size:15px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin-bottom:22px}
+.cta-block{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;margin:72px auto 0;max-width:620px}
+.cta-block .cta-lead{font-weight:700;font-size:clamp(19px,1.8vw,22px);letter-spacing:-.015em;color:var(--ink)}
+.cta-block .cta-under{font-size:15px;color:var(--muted);max-width:440px}
+.cta-block .btn{min-height:58px;padding:0 30px;font-size:18px}
+.hero-cta{margin-top:34px}
+.hero-cta .cta-lead{font-size:17px;color:var(--silver);font-weight:500}
+.narrowish{max-width:980px}
+.painlist{list-style:none;margin-top:48px;display:grid;gap:0;border-top:1px solid var(--line)}
+.painlist li{display:grid;grid-template-columns:28px 1fr;gap:20px;align-items:baseline;padding:26px 0;border-bottom:1px solid var(--line);font-weight:900;font-size:clamp(24px,3vw,38px);letter-spacing:-.035em;line-height:1.12}
+.painlist .x{position:relative;width:20px;height:20px;align-self:center}
+.painlist .x:before,.painlist .x:after{content:"";position:absolute;left:50%;top:50%;width:20px;height:3px;border-radius:2px;background:var(--red);transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 12px rgba(255,107,97,.6)}
+.painlist .x:after{transform:translate(-50%,-50%) rotate(-45deg)}
+#why .big{margin-top:36px;font-weight:900;font-size:clamp(28px,3.6vw,48px);line-height:1.12;letter-spacing:-.035em}
+#why .w{color:rgba(244,246,250,.16);transition:color .35s ease}#why .w.on{color:var(--ink)}#why .w.hot.on{color:var(--amber)}
+.punch{margin-top:34px;font-weight:900;font-size:clamp(34px,4.6vw,64px);letter-spacing:-.045em;line-height:1;background:linear-gradient(100deg,var(--accent2),var(--accent) 45%,#3B8FD9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.trio.three>div{grid-template-columns:64px 1fr 1.2fr;align-items:start}
+.stepn{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:20px;color:#02060C;background:linear-gradient(180deg,var(--accent2),var(--accent));box-shadow:0 0 30px -4px rgba(79,180,240,.7)}
+.riskrow{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:56px}
+.riskrow div{padding:30px 28px;border-radius:22px;background:linear-gradient(180deg,rgba(120,170,255,.08),rgba(120,170,255,.02));box-shadow:inset 0 0 0 1px var(--line)}
+.riskrow b{display:block;font-weight:900;font-size:24px;letter-spacing:-.025em;margin-bottom:8px}
+.riskrow span{color:var(--silver);font-size:16.5px}
+@media(max-width:760px){.trio.three>div{grid-template-columns:1fr;gap:12px}.riskrow{grid-template-columns:1fr}.cta-block{margin-top:56px}.painlist li{grid-template-columns:22px 1fr;gap:14px;padding:20px 0}}
+@media(max-width:520px){.eyebrow{font-size:12.5px;letter-spacing:.12em}.hero-cta{margin-top:26px}.hero-cta .btn{width:100%}.cta-block .btn{width:100%}}
+@media(prefers-reduced-motion:reduce){.st{opacity:1}}
