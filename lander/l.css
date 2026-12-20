@@ -373,3 +373,15 @@ body:before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;bac
 @media(prefers-reduced-motion:reduce){.st{opacity:1}}
 /* hero fits the first screen on small phones, button included */
 @media(max-width:520px){.hero{padding-top:44px}.hero h1{font-size:clamp(31px,9.2vw,40px);line-height:1.02}.hero .sub{font-size:16.5px;margin-top:16px}.hero .eyebrow{margin-bottom:14px}.hero-cta{margin-top:20px;gap:10px}.hero-cta .cta-lead{font-size:15px}.hero-cta .cta-under{font-size:13.5px}}
+
+/* ---------- v8: calmer background (Jack: "a bit too much"). Ambient only: fewer, slower, fainter. ---------- */
+.traces{opacity:.26}
+.traces .tr path{stroke:rgba(110,170,240,.16)}
+.traces .nd circle{stroke:rgba(140,200,255,.35)}
+.traces .fl .f3{display:none}
+.traces .fl path{stroke-width:1.5;stroke-dasharray:18 1500;animation-duration:26s;opacity:.55;filter:drop-shadow(0 0 3px #4FB4F0)}
+.scan{display:none}
+.sky .glow{animation-duration:48s}
+.sky .g2{animation-duration:60s}
+.sky .beam{opacity:.6}
+@media(max-width:700px){.traces{opacity:.18}.traces .fl{display:none}}
