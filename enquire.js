@@ -1,4 +1,4 @@
-/* Enquiry form (home and /custom). Posts to the ApexLine "enquiry" edge function, which emails apexlineai@gmail.com.
+/* Enquiry form (home and /custom). Posts to the ApexLine "enquiry" edge function, which emails apexlineai@gmail.com (server side, unchanged). The visible contact and the mail fallback use jack@apexlineai.com.
    If that function isn't reachable (not deployed yet, or offline), it opens the visitor's email app with the enquiry filled in instead. */
 /* The two options (Book a call / Send an enquiry) are tabs. #book and #enquiry links open the matching one. */
 (function(){
@@ -26,7 +26,7 @@
 })();
 (function(){
   var ENDPOINT = 'https://iyxsehwyvriujaixnwow.supabase.co/functions/v1/enquiry';
-  var INBOX = 'apexlineai@gmail.com';
+  var INBOX = 'jack@apexlineai.com';
   var form = document.getElementById('enqForm'); if(!form) return;
   var started = Date.now(), btn = form.querySelector('button[type=submit]'), status = form.querySelector('.status');
   function val(n){ var el = form.elements[n]; return el ? String(el.value || '').trim() : ''; }
