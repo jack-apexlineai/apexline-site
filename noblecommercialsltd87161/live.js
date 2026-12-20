@@ -118,15 +118,19 @@
   /* 20 Dec: a field bigger than this goes as before, with no base (one job's write ups are 5.6 MB): the save never doubles in
      size or runs long on the server. Same limit in the database (noble_merge3.sql) */
   var M3_MAX = 300000;
+  var M3_WHOLE = { parts: 1, defects: 1, partsRemoved: 1, photos: 1, videos: 1 };   // lists with no ids that never merge by position
   function m3base(old, k) { var v = old[k] === undefined ? null : old[k]; return canon(v).length > M3_MAX ? undefined : v; }
   NB.m3base = m3base;
   function m3eq(a, b) { return a === undefined || b === undefined ? a === b : canon(a) === canon(b); }
   function m3obj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
   function m3mode(k, all) {
+    /* clocks: per technician (20 Dec review: a clock matched on its start made a duplicate when the office mended a start while
+       the iPad clocked off). Each technician's clocks come from the side that changed them; both changed: this save, as before */
+    if (k === 'clockOns' && all.every(m3obj)) return 'fitter';
     if (all.every(function (e) { return m3obj(e) && (typeof e.id === 'string' || typeof e.id === 'number'); })) return 'id';
     if ((k === 'clockOns' || k === 'audit') && all.every(m3obj)) return k;
     if (k === 'motSteps' && all.every(function (e) { return m3obj(e) && (typeof e.step === 'string' || typeof e.step === 'number'); })) return 'step';   // MOT step sheets: one per step (20 Dec)
-    if (k === 'helpers' && all.every(function (e) { return e === null || typeof e !== 'object'; })) return 'v';   // plain ids: a set
+    if ((k === 'helpers' || k === 'photos' || k === 'videos') && all.every(function (e) { return e === null || typeof e !== 'object'; })) return 'v';   // plain ids: a set
     return null;
   }
   /* clocks and history lines have no id: matched on who and the minute, the 2nd one the same minute is a 2nd one (review 10 Dec) */
@@ -162,7 +166,16 @@
     }
     if (Array.isArray(m) && Array.isArray(t)) {
       var A = Array.isArray(b) ? b : [], mode = m3mode(k, A.concat(m, t));
-      if (!mode) return A.length === m.length && m.length === t.length ? m.map(function (x, i) { return merge3(A[i], x, t[i], k); }) : m;
+      /* no way to match the entries: by position only inside a sheet (fixed sections, items, readings); a parts or defects list
+         goes whole from this save, as before, so two different lines are never blended into one (20 Dec review) */
+      if (!mode) return !M3_WHOLE[k] && A.length === m.length && m.length === t.length ? m.map(function (x, i) { return merge3(A[i], x, t[i], k); }) : m;
+      if (mode === 'fitter') {
+        var fk = function (x) { return x.fitterId == null ? '' : String(x.fitterId); }, by = function (arr, f) { return canon(arr.filter(function (x) { return fk(x) === f; })); }, pickF = {};
+        A.concat(t, m).forEach(function (x) { var f = fk(x); if (f in pickF) return; var bf = by(A, f), mf = by(m, f), tf = by(t, f); pickF[f] = mf === bf ? 't' : tf === bf ? 'm' : 'm'; });
+        var outF = [], doneF = {};   // each technician's clocks where they first sit in the other side's list, new ones after
+        t.concat(m).forEach(function (x) { var f = fk(x); if (doneF[f]) return; doneF[f] = 1; (pickF[f] === 't' ? t : m).forEach(function (y) { if (fk(y) === f) outF.push(y); }); });
+        return outF;
+      }
       var bm = {}, mm = {}, seen = {}, res = [], ak = m3keys(A, mode), mk = m3keys(m, mode), tk = m3keys(t, mode);
       A.forEach(function (x, i) { bm[ak[i]] = x; });
       m.forEach(function (x, i) { mm[mk[i]] = x; });
@@ -756,7 +769,11 @@
     else b[id] = j;
     var data = clone(row.data), p = pending[c + '|' + id];
     if (p && p.op === 'delete') return false;
-    if (p && p.data && p.op === 'merge' && p.base) {
+    /* an earlier change to this record is on its way and not answered yet: its new work is not in this copy, so a merge now
+       would take it off the screen until the answer (20 Dec review). This device's change shows over the copy, as before, and
+       the answer to the earlier change brings the merge */
+    var inFlight = p && NB.outbox.some(function (o) { return o !== p && o.sent && o.coll === c && String(o.id) === String(id); });
+    if (p && p.data && p.op === 'merge' && p.base && !inFlight) {
       /* someone else's change came in while this device's change waits or is on its way: both kept on the screen, so the
          next save does not take theirs off (10 Dec, two iPads on one job) */
       var srv = data, rebased = false;
