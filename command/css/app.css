@@ -964,6 +964,9 @@ body.ask-open .ask-fab { display: none; }
 .ask-msg.me { align-self: flex-end; }
 .ask-msg.me p { background: var(--accent); color: #fff; border-bottom-right-radius: 6px; }
 .ask-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* A suggested change to his data: exactly what changes, then the one-tap button. */
+.ask-change { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.ask-change-what { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
 .ask-chips { display: flex; gap: 6px; overflow-x: auto; padding: 0 16px 10px; scrollbar-width: none; }
 .ask-chips::-webkit-scrollbar { display: none; }
 .ask-chips .chip { flex: 0 0 auto; height: 32px; font-size: 13px; }

@@ -5,17 +5,22 @@
 // which knows how the app works from backend/help/COMMAND_HELP.md and sees a summary of his data.
 // Until his key is in, or if the function is not switched on yet, the device answers fall back in.
 // Claude never changes anything itself: its suggestions are buttons he taps (ask-bridge.js).
-import { state, save } from './store.js';
+// Changes to his tasks, ticks and money show exactly what changes first, and come with Undo
+// (ask-edits.js). Deletes need a second tap.
+import { state, save, newTask } from './store.js';
 import { ymd, esc, fmtDur, niceTime, hmToMins } from './util.js';
 import { icon } from './icons.js';
 import { bus } from './ui.js';
 import { isOpen } from './planner.js';
-import { planFor, addFromText } from './today.js';
+import { planFor } from './today.js';
 import { getAds, pendingCount, KPI } from './ads.js';
 import { accountWindow } from './advice.js';
 import { money, num } from './util.js';
 import { HABITS } from './sample.js';
-import { ticked } from './habits.js';
+import { ticked, autoTick, countFor } from './habits.js';
+import { CATS } from './money.js';
+import { parseTask } from './planner.js';
+import { uid } from './util.js';
 import { doExport, doReset, doWipe, setSound, setDeep, applyTheme, actions as settingsActions } from './settings.js';
 import { LIVE } from './integrations.js';
 import { fixedFor, doneOn } from './mind.js';
@@ -165,7 +170,8 @@ function todayAnswer() {
 function bubbles() {
   return log.map((m) => `<div class="ask-msg ${m.who}">
       <p>${esc(m.text)}</p>
-      ${m.buttons?.length ? `<div class="ask-btns">${m.buttons.map((b) => `<button class="btn ${b.kind} sm" data-ask="${b.id}">${esc(b.label)}</button>`).join('')}</div>` : ''}
+      ${m.buttons?.some((b) => b.note) ? m.buttons.filter((b) => b.note).map((b) => `<div class="ask-change"><span class="ask-change-what">${esc(b.note)}</span><button class="btn ${b.kind} sm" data-ask="${b.id}">${esc(b.label)}</button></div>`).join('') : ''}
+      ${m.buttons?.some((b) => !b.note) ? `<div class="ask-btns">${m.buttons.filter((b) => !b.note).map((b) => `<button class="btn ${b.kind} sm" data-ask="${b.id}">${esc(b.label)}</button>`).join('')}</div>` : ''}
     </div>`).join('');
 }
 
@@ -225,12 +231,30 @@ const LIVE_HANDLERS = {
   set_tone: (v) => { state.settings.tone = v; save(); return v === 'drill' ? 'Drill sergeant it is.' : 'Firm tone from now on.'; },
   set_deep_days: (v) => { const e = setDeep(v.split(',').map(Number)); return e ? `!${e}` : 'Deep thinking days changed.'; },
   set_deep_time: (v) => { const e = setDeep(state.settings.deep.days, v); return e ? `!${e}` : `Deep thinking now starts at ${niceTime(hmToMins(v))}.`; },
-  add_task: (v) => { const added = addFromText(v, today()); bus.render(); return added ? `Added "${v}" to today.` : '!That did not work. Nothing was added.'; },
   open: (v) => { location.hash = `#${v}`; close(); return 'Opened.'; },
   turn_on_reminders: () => { settingsActions['notify-on'](); return 'Your phone or browser will ask to allow notifications. Tap Allow.'; },
   set_ad_budget: (v) => { const [lo, hi] = v.split('-').map(Number); Object.assign(state.settings.ads, { budgetLow: lo, budgetHigh: hi }); save(); return `Monthly ad budget set to £${lo} to £${hi}. Nothing changes in Meta until you approve on the Ads page.`; },
   set_target_roas: (v) => { state.settings.ads.targetRoas = Number(v); save(); return `Target ROAS set to ${v}.`; },
 };
+
+// Changes to his own things (ask-edits.js). Built fresh on every call so it always works on the
+// app's current data (a sync swaps in a new state object).
+function liveEdits(makeEdits, names) {
+  const make = () => makeEdits({ state: () => state, today: today(), habits: HABITS, cats: CATS, newTask, parseTask, uid });
+  const stopClock = (s) => { if (state.timer && state.timer.taskId === s.target && ['complete_task', 'move_task', 'delete_task'].includes(s.action)) timer.pause(); };
+  return Object.fromEntries(names.map((a) => [a, {
+    preview: (s) => make()[a].preview(s),
+    apply: (s) => { stopClock(s); return make()[a].apply(s); },
+  }]));
+}
+
+// After a change or an undo: save, tick anything the finished task matches, redraw.
+function afterEdit(r) {
+  if (r && r.title && r.date) autoTick(r.title, r.date);
+  save();
+  if (r && r.tick && countFor(r.tick.date) === HABITS.length) bus.perfect(r.tick.date);
+  bus.render();
+}
 
 // The data summary sent with each question: his day, nearby days, ticks, money, settings and how
 // this device's sync stands. Never his deep thinking text.
@@ -246,7 +270,7 @@ function liveSummary(live, summarise) {
     device: String(live.device() || '').split('-')[0] || 'unknown',
     online: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
   };
-  return { ...summarise(state, { today: today(), habitIds: HABITS.map((h) => h.id), ads }), sync, screen: (location.hash || '#today').slice(1) };
+  return { ...summarise(state, { today: today(), habitIds: HABITS.map((h) => h.id), habitNames: Object.fromEntries(HABITS.map((h) => [h.id, h.label])), ads }), sync, screen: (location.hash || '#today').slice(1) };
 }
 
 // The device answers, used when Claude is not available yet (no key, or not switched on).
@@ -273,21 +297,21 @@ export async function ask(text) {
   const drop = () => { const i = log.indexOf(wait); if (i >= 0) log.splice(i, 1); };
   let mods;
   try {
-    mods = await Promise.all([import('./live.js'), import('./ask-bridge.js')]);
+    mods = await Promise.all([import('./live.js'), import('./ask-bridge.js'), import('./ask-edits.js')]);
   } catch {
     drop();
     localOr(t, 'Ask Command could not start just now. Close the app, open it again and try again.');
     paint();
     return;
   }
-  const [{ live, summarise }, { liveButtons, historyFrom }] = mods;
+  const [{ live, summarise }, { liveButtons, historyFrom }, { makeEdits, EDIT_ACTIONS }] = mods;
   try {
     if (!live) throw Object.assign(new Error('not live'), { kind: 'server' });
     const history = historyFrom(log.slice(0, log.indexOf(wait) - 1));
     const r = await live.ask(t, history, liveSummary(live, summarise));
     drop();
-    const sayAndPaint = (x, b) => { say(x, b); paint(); };
-    const buttons = liveButtons(r.suggestions, { btn, say: sayAndPaint, handlers: LIVE_HANDLERS });
+    const sayAndPaint = (x, b, extra) => { say(x, b, extra); paint(); };
+    const buttons = liveButtons(r.suggestions, { btn, say: sayAndPaint, handlers: LIVE_HANDLERS, edits: liveEdits(makeEdits, EDIT_ACTIONS), after: afterEdit });
     if (r.needs_key) localOr(t, r.reply, buttons);
     else log.push({ who: 'cmd', text: r.reply || 'Sorry John, I did not get an answer back. Try again.', pushedBack: !!r.pushed_back, buttons, local: !!r.error });
   } catch (e) {
@@ -304,8 +328,12 @@ document.addEventListener('click', (e) => {
   if (b && pending[b.dataset.ask]) {
     const fn = pending[b.dataset.ask];
     // One answer per question: the other buttons on that message stop working.
+    // A change button (one with its own preview) only takes itself away, so he can apply the
+    // other suggested changes too.
     const msg = log.find((m) => m.buttons?.some((x) => x.id === b.dataset.ask));
-    if (msg) { msg.buttons.forEach((x) => delete pending[x.id]); msg.buttons = []; }
+    const tapped = msg && msg.buttons.find((x) => x.id === b.dataset.ask);
+    if (msg && tapped && tapped.own) { delete pending[tapped.id]; msg.buttons = msg.buttons.filter((x) => x !== tapped); }
+    else if (msg) { msg.buttons.forEach((x) => delete pending[x.id]); msg.buttons = []; }
     log.push({ who: 'me', text: b.textContent.trim() });
     fn();
     paint();

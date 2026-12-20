@@ -497,7 +497,7 @@ export function summarise(state, extras = {}) {
   const date = extras.today || new Date().toISOString().slice(0, 10);
   const day = (state.days && state.days[date]) || { tasks: [] };
   const tasks = (day.tasks || []).filter((t) => !['dropped', 'moved', 'rolled'].includes(t.status)).slice(0, 25)
-    .map((t) => ({ title: String(t.title || '').slice(0, 80), mins: t.mins, status: t.status, deadline: t.deadline || undefined, rolled: t.rolled || undefined }));
+    .map((t) => ({ id: t.id, title: String(t.title || '').slice(0, 80), mins: t.mins, status: t.status, deadline: t.deadline || undefined, money: t.money ?? 1, rolled: t.rolled || undefined }));
   const ticks = (state.habits && state.habits[date]) || {};
   const ids = extras.habitIds || [];
   const streak = (id) => {
@@ -522,7 +522,8 @@ export function summarise(state, extras = {}) {
     const k = i && shift(i);
     const d = k && state.days && state.days[k];
     if (!d || !(d.tasks || []).length) continue;
-    const open = d.tasks.filter((t) => t.status === 'todo' || t.status === 'active').slice(0, 10).map((t) => String(t.title || '').slice(0, 80));
+    const open = d.tasks.filter((t) => t.status === 'todo' || t.status === 'active').slice(0, 10)
+      .map((t) => ({ id: t.id, title: String(t.title || '').slice(0, 80), mins: t.mins, deadline: t.deadline || undefined, money: t.money ?? 1 }));
     const done = d.tasks.filter((t) => t.status === 'done').length;
     otherDays.push({ date: k, closed: !!d.closed, open, done });
   }
@@ -532,10 +533,22 @@ export function summarise(state, extras = {}) {
     business: state.profile && state.profile.business,
     today: { date, closed: !!day.closed, tasks },
     otherDays,
-    ticks: { done: Object.keys(ticks).filter((k) => ticks[k]), left: ids.filter((id) => !ticks[id]), streaks: Object.fromEntries(ids.map((id) => [id, streak(id)])) },
+    ticks: {
+      names: extras.habitNames || undefined,
+      done: Object.keys(ticks).filter((k) => ticks[k]),
+      left: ids.filter((id) => !ticks[id]),
+      streaks: Object.fromEntries(ids.map((id) => [id, streak(id)])),
+      // The last 7 days before today, so a missed tick can be put right.
+      recent: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((n) => { const k = shift(-n); const h = (state.habits && state.habits[k]) || {}; return [k, Object.keys(h).filter((x) => h[x])]; })),
+    },
     ads: extras.ads || null,
     adSettings: s.ads || null,
-    money: { month, in: sumOf('in'), out: sumOf('out'), left: sumOf('in') - sumOf('out') },
+    money: {
+      month, in: sumOf('in'), out: sumOf('out'), left: sumOf('in') - sumOf('out'),
+      // The latest 20 entries, so one can be corrected or removed.
+      recent: ((state.money && state.money.tx) || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 20)
+        .map((t) => ({ id: t.id, date: t.date, type: t.type, amount: t.amount, cat: t.cat, note: String(t.note || '').slice(0, 80) || undefined, recurring: t.recurring || undefined })),
+    },
     settings: { sound: !!s.sound, theme: s.theme, tone: s.tone, deepDays: s.deep && s.deep.days, deepStart: s.deep && s.deep.start },
     thinking: { sessions: th.length, thisMonth: th.filter((x) => String(x.date || '').startsWith(month)).length },
   };
