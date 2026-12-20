@@ -371,3 +371,5 @@ body:before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;bac
 @media(max-width:760px){.trio.three>div{grid-template-columns:1fr;gap:12px}.riskrow{grid-template-columns:1fr}.cta-block{margin-top:56px}.painlist li{grid-template-columns:22px 1fr;gap:14px;padding:20px 0}}
 @media(max-width:520px){.eyebrow{font-size:12.5px;letter-spacing:.12em}.hero-cta{margin-top:26px}.hero-cta .btn{width:100%}.cta-block .btn{width:100%}}
 @media(prefers-reduced-motion:reduce){.st{opacity:1}}
+/* hero fits the first screen on small phones, button included */
+@media(max-width:520px){.hero{padding-top:44px}.hero h1{font-size:clamp(31px,9.2vw,40px);line-height:1.02}.hero .sub{font-size:16.5px;margin-top:16px}.hero .eyebrow{margin-bottom:14px}.hero-cta{margin-top:20px;gap:10px}.hero-cta .cta-lead{font-size:15px}.hero-cta .cta-under{font-size:13.5px}}

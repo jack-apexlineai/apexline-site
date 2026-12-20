@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yard system built round your yard | ApexLine</title>
+<meta name="description" content="Bespoke yard systems for skip hire and waste firms, built round how your yard already runs. Every skip, lorry and pound owed on one screen.">
+<meta name="theme-color" content="#050B18">
+<meta property="og:title" content="Yard system built round your yard | ApexLine">
+<meta property="og:description" content="Bespoke yard systems for skip hire and waste firms, built round how your yard already runs. Every skip, lorry and pound owed on one screen.">
+<meta property="og:image" content="https://apexlineai.com/yards/img/og.jpg">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2304060A'/%3E%3Cpath d='M6 26 L16 6 L26 26 M10.5 19 L21.5 19' stroke='%234FB4F0' stroke-width='2.5' stroke-linecap='square' fill='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://api.fontshare.com">
+<link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="/yards/img/home.webp" fetchpriority="high">
+<link rel="stylesheet" href="/lander/l.css?v=1">
+<link rel="stylesheet" href="/enquire.css?v=4">
+<style>
+.skips{list-style:none;display:grid;gap:8px;padding:14px}
+.sk{display:grid;grid-template-columns:auto 1fr auto auto;gap:14px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:12px 12px 12px 16px;transition:border-color .4s,background .4s}
+.sk.am{border-color:rgba(255,181,71,.4)}
+.sk.rd{border-color:rgba(255,107,97,.45);background:linear-gradient(90deg,rgba(255,107,97,.07),var(--bg) 60%)}
+.sk .pc{font-weight:700;font-size:15px}
+.sk .who{font-size:13px;color:var(--muted)}
+.sk .days{font-weight:900;font-size:15px;border-radius:999px;padding:5px 12px;background:rgba(54,214,159,.12);color:var(--ok);white-space:nowrap;transition:background .4s,color .4s}
+.sk.am .days{background:rgba(255,181,71,.14);color:var(--amber)}
+.sk.rd .days{background:rgba(255,107,97,.16);color:var(--red)}
+.yd-ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:14px 18px;border-top:1px solid var(--line)}
+.yd-ctrl .mini{padding:0 18px}
+.yd-ctrl span{margin-left:auto;font-size:13.5px;color:var(--muted)}
+@media(max-width:600px){.sk{grid-template-columns:1fr auto;}.sk .inv{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav" id="nav"><div class="wrap">
+  <a class="logo" href="/" aria-label="ApexLine home"><img src="/img/apex-logo.webp" alt="" width="28" height="28"><span translate="no">ApexLine</span><small>Skip yards</small></a>
+  <nav class="links" aria-label="Page"><a href="#problem">Sound familiar?</a><a href="#monday">Monday morning</a><a href="#try">Try it</a><a href="#proof">Proof</a></nav>
+  <div class="prod" id="prod">
+    <button class="prod-btn" type="button" aria-expanded="false" aria-controls="prodMenu">Systems <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="prod-menu" id="prodMenu">
+      <a href="/hgv/"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg></span><span><b>HGV workshops</b><span>Live board, technician app, every hour billed.</span></span></a>
+      <a href="/skips/"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18l-2 10H5z"/><path d="M7 9V5h10v4"/></svg></span><span><b>Skip yards</b><span>Skips on hire, who owes you, profit per lorry.</span></span></a>
+      <a href="/broker/"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h11l5 5-5 5H4"/><path d="M8 12h7"/></svg></span><span><b>Skip and waste brokers</b><span>Orders taken once. Suppliers, invoices and chasing done.</span></span></a>
+      <a href="/custom/"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h6"/><circle cx="18" cy="16" r="3"/></svg></span><span><b>Custom builds</b><span>Anything else your business runs on.</span></span></a>
+    </div>
+  </div>
+  <a class="btn btn-p magnetic" href="#book" data-track="nav_book"><span class="lbl">Book a call</span></a>
+</div></header>
+<main id="main">
+<section class="hero atmo"><div class="sky tone-hero" aria-hidden="true"><i class="grid"></i><i class="beam"></i><svg class="traces" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="tr"><path d="M336 864 L672 864 L672 624 L528 624 L528 864"/><path d="M576 192 L576 288 L576 144"/><path d="M1152 864 L960 864 L1296 864"/><path d="M1200 624 L1200 768 L1200 672 L1008 672"/><path d="M1008 624 L1008 864 L1008 900 L1008 708 L1008 516"/><path d="M816 864 L480 864 L480 900 L816 900 L816 708"/><path d="M1200 96 L1200 0 L1296 0 L1056 0"/><path d="M1056 864 L1056 900 L1056 900 L912 900"/><path d="M624 432 L432 432 L192 432 L528 432 L528 240"/></g><g class="fl"><path class="flow f0" d="M336 864 L672 864 L672 624 L528 624 L528 864"/><path class="flow f3" d="M1200 624 L1200 768 L1200 672 L1008 672"/></g><g class="nd"><circle cx="528" cy="864" r="3.5"/><circle cx="576" cy="144" r="3.5"/><circle cx="1296" cy="864" r="3.5"/><circle cx="1008" cy="672" r="3.5"/><circle cx="1008" cy="516" r="3.5"/><circle cx="816" cy="708" r="3.5"/><circle cx="1056" cy="0" r="3.5"/><circle cx="912" cy="900" r="3.5"/><circle cx="528" cy="240" r="3.5"/></g></svg><i class="glow g1"></i><i class="glow g2"></i></div><div class="mark" aria-hidden="true"><svg viewBox="0 0 1000 1000">
+  <defs><linearGradient id="mk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8FD0F7"/><stop offset=".5" stop-color="#4FB4F0"/><stop offset="1" stop-color="#1A5E9E"/></linearGradient>
+  <radialGradient id="mkg"><stop offset="0" stop-color="#4FB4F0" stop-opacity=".25"/><stop offset="1" stop-color="#4FB4F0" stop-opacity="0"/></radialGradient></defs>
+  <circle cx="500" cy="500" r="500" fill="url(#mkg)"/>
+  <g class="spin-slow"><circle cx="500" cy="500" r="478" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="1"/><circle cx="500" cy="500" r="462" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="10" stroke-dasharray="1.5 22.7"/></g>
+  <circle class="draw" cx="500" cy="500" r="430" fill="none" stroke="url(#mk)" stroke-width="6" pathLength="100"/>
+  <g class="spin-fast"><circle cx="500" cy="70" r="9" fill="#BFE8FF"/><circle cx="500" cy="70" r="26" fill="#4FB4F0" opacity=".25"/></g>
+  <circle cx="500" cy="500" r="380" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1" stroke-dasharray="4 10"/>
+  <path class="glyph" d="M300 760 L500 260 L700 760 M390 590 L610 590" fill="none" stroke="rgba(160,210,255,.07)" stroke-width="14" stroke-linecap="square" stroke-linejoin="miter" pathLength="100"/>
+</svg></div><i class="scan" aria-hidden="true"></i>
+  <div class="wrap">
+    <p class="eyebrow rv" id="heroEyebrow">For skip hire and waste firms</p>
+    <h1 class="rv d1" id="heroH1">Thousands spent on software. Still running on paper tickets and phone calls? <span class="blue">Something's not right.</span></h1>
+    <p class="sub rv d2" id="heroSub">Bespoke yard systems, built round how your yard already runs. Every skip, lorry and pound owed on one screen. Your drivers are on it from day one.</p>
+    <div class="rv d3"><div class="cta-block hero-cta">
+      <p class="cta-lead">See your yard running with your name and logo on it.</p>
+      <a class="btn btn-p magnetic" href="#book" data-track="cta_hero"><span class="lbl">Book a 30-minute demo <span class="arr" aria-hidden="true">→</span></span></a>
+      <p class="cta-under">Pick a time, tell us how you run, and we build your demo before the call.</p>
+    </div></div>
+  </div>
+  <div class="stage" id="stage">
+    <div class="screen" id="scr"><span class="tag-demo">DEMO DATA</span><img src="/yards/img/home.webp" alt="The yard system's home screen: jobs today, jobs tomorrow, unpaid, revenue booked and today's jobs on the road" width="1100" height="665" fetchpriority="high"><i class="refl" aria-hidden="true"></i></div>
+    <div class="phone" id="ph"><img src="/yards/img/skips.webp" alt="Skips on site on a phone: how long each skip has been out, coloured by the hire period" width="540" height="978" loading="lazy" decoding="async"></div>
+  </div>
+  <div class="stage-fade" aria-hidden="true"></div>
+</section>
+<section class="pad atmo" id="problem"><div class="sky tone-warm" aria-hidden="true"><svg class="traces" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="tr"><path d="M672 816 L528 816 L528 900 L672 900"/><path d="M96 816 L96 900 L96 804 L96 708 L0 708"/><path d="M0 672 L0 672 L240 672 L0 672"/><path d="M960 384 L960 192 L672 192 L384 192"/><path d="M1152 144 L1392 144 L1056 144 L960 144"/><path d="M720 576 L432 576 L432 768 L528 768 L528 624"/><path d="M336 144 L480 144 L480 0"/><path d="M768 288 L768 528 L912 528 L1008 528 L1296 528"/><path d="M960 864 L816 864 L528 864"/></g><g class="fl"><path class="flow f0" d="M672 816 L528 816 L528 900 L672 900"/><path class="flow f3" d="M960 384 L960 192 L672 192 L384 192"/></g><g class="nd"><circle cx="672" cy="900" r="3.5"/><circle cx="0" cy="708" r="3.5"/><circle cx="0" cy="672" r="3.5"/><circle cx="384" cy="192" r="3.5"/><circle cx="960" cy="144" r="3.5"/><circle cx="528" cy="624" r="3.5"/><circle cx="480" cy="0" r="3.5"/><circle cx="1296" cy="528" r="3.5"/><circle cx="528" cy="864" r="3.5"/></g></svg><i class="glow g1"></i><i class="glow g2"></i></div>
+  <div class="wrap narrowish">
+    <h2 class="rv">Sound familiar?</h2>
+    <ul class="painlist"><li class="rv"><span class="x" aria-hidden="true"></span><span>Skips out for weeks, and nobody's sure how many.</span></li><li class="rv"><span class="x" aria-hidden="true"></span><span>Payments ticked as paid that never came in.</span></li><li class="rv"><span class="x" aria-hidden="true"></span><span>The office on the phone all day, chasing.</span></li><li class="rv"><span class="x" aria-hidden="true"></span><span>The same supplier paperwork chased again and again.</span></li></ul>
+    
+    <div class="cta-block rv">
+      <p class="cta-lead">See your yard running with your name and logo on it.</p>
+      <a class="btn btn-p magnetic" href="#book" data-track="cta_pains"><span class="lbl">Book a 30-minute demo <span class="arr" aria-hidden="true">→</span></span></a>
+      <p class="cta-under">Pick a time, tell us how you run, and we build your demo before the call.</p>
+    </div>
+  </div>
+</section>
+<section class="pad atmo" id="why"><div class="sky tone-deep" aria-hidden="true"><svg class="traces" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="tr"><path d="M480 192 L480 96 L192 96 L0 96"/><path d="M624 96 L720 96 L720 0"/><path d="M960 864 L960 900 L960 756"/><path d="M432 624 L432 768 L240 768"/><path d="M144 816 L0 816 L192 816 L384 816 L48 816"/><path d="M1152 336 L1152 528 L1152 624"/><path d="M144 768 L288 768 L288 864 L288 672"/><path d="M480 528 L576 528 L576 768 L576 672 L576 900"/><path d="M432 576 L624 576 L384 576 L528 576 L528 816"/></g><g class="fl"><path class="flow f0" d="M480 192 L480 96 L192 96 L0 96"/><path class="flow f3" d="M432 624 L432 768 L240 768"/></g><g class="nd"><circle cx="0" cy="96" r="3.5"/><circle cx="720" cy="0" r="3.5"/><circle cx="960" cy="756" r="3.5"/><circle cx="240" cy="768" r="3.5"/><circle cx="48" cy="816" r="3.5"/><circle cx="1152" cy="624" r="3.5"/><circle cx="288" cy="672" r="3.5"/><circle cx="576" cy="900" r="3.5"/><circle cx="528" cy="816" r="3.5"/></g></svg><i class="glow g1"></i><i class="glow g2"></i></div>
+  <div class="wrap narrowish">
+    <h2 class="rv">Why the last system <span class="blue">didn't stick.</span></h2>
+    <p class="big" id="big">Yard software is built for every yard in the country, so it fits none of them properly. You end up running your yard the way the software wants, the drivers go back to paper, and you're locked into a contract while the office goes back to <span data-hot>the phone and the T-cards.</span></p>
+    <p class="punch rv">This one's built for you.</p>
+    <div class="cta-block rv">
+      <p class="cta-lead">See your yard running with your name and logo on it.</p>
+      <a class="btn btn-p magnetic" href="#book" data-track="cta_why"><span class="lbl">Book a 30-minute demo <span class="arr" aria-hidden="true">→</span></span></a>
+      <p class="cta-under">Pick a time, tell us how you run, and we build your demo before the call.</p>
+    </div>
+  </div>
+</section>
+<section id="monday" class="atmo"><div class="sky tone-deep" aria-hidden="true"><svg class="traces" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="tr"><path d="M480 192 L480 96 L192 96 L0 96"/><path d="M624 96 L720 96 L720 0"/><path d="M960 864 L960 900 L960 756"/><path d="M432 624 L432 768 L240 768"/><path d="M144 816 L0 816 L192 816 L384 816 L48 816"/><path d="M1152 336 L1152 528 L1152 624"/><path d="M144 768 L288 768 L288 864 L288 672"/><path d="M480 528 L576 528 L576 768 L576 672 L576 900"/><path d="M432 576 L624 576 L384 576 L528 576 L528 816"/></g><g class="fl"><path class="flow f0" d="M480 192 L480 96 L192 96 L0 96"/><path class="flow f3" d="M432 624 L432 768 L240 768"/></g><g class="nd"><circle cx="0" cy="96" r="3.5"/><circle cx="720" cy="0" r="3.5"/><circle cx="960" cy="756" r="3.5"/><circle cx="240" cy="768" r="3.5"/><circle cx="48" cy="816" r="3.5"/><circle cx="1152" cy="624" r="3.5"/><circle cx="288" cy="672" r="3.5"/><circle cx="576" cy="900" r="3.5"/><circle cx="528" cy="816" r="3.5"/></g></svg><i class="glow g1"></i><i class="glow g2"></i></div>
+  <div class="wrap c story-head"><h2 class="rv">Monday morning, <span class="blue">your way.</span></h2><p class="sub rv d1" style="margin-top:24px">What your yard looks like once it's running on your own system.</p></div>
+  <div class="wrap">
+    <div class="rail">
+      <div class="steps"><div class="st on" data-i="0"><span class="n">In the office</span><h3>Every job, every lorry, every pound owed. One screen.</h3><p>Jobs today, jobs tomorrow, what's still to plan, what's unpaid and what's booked, live on the screen in the office.</p><div class="mshot"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/yards/img/home.webp" alt="" width="1100" height="665" loading="lazy" decoding="async"></div></div></div><div class="st" data-i="1"><span class="n">On hire</span><h3>Every skip tracked.</h3><p>How long every skip has been out. Amber when the hire's nearly up, red once it's over, and one tap asks the customer to book a collection or exchange.</p><div class="mshot"><div class="dev ph"><span class="tag-demo">DEMO DATA</span><img src="/yards/img/skips.webp" alt="" width="540" height="978" loading="lazy" decoding="async"></div></div></div><div class="st" data-i="2"><span class="n">In the cab</span><h3>Drivers run their day from their phone.</h3><p>Every job in order. He taps On my way and the customer gets a text before they ring. Photos and a signature at the job.</p><div class="mshot"><div class="dev ph"><span class="tag-demo">DEMO DATA</span><img src="/yards/img/driver.webp" alt="" width="390" height="844" loading="lazy" decoding="async"></div></div></div><div class="st" data-i="3"><span class="n">Owed</span><h3>Who owes you, and one tap to chase.</h3><p>How much, how late and how they're paying. Chase one, or tick the lot and chase them all in one go.</p><div class="mshot"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/yards/img/unpaid.webp" alt="" width="1100" height="741" loading="lazy" decoding="async"></div></div></div><div class="st" data-i="4"><span class="n">Per lorry</span><h3>See which lorries earn.</h3><p>Fuel, driver, tipping and repairs, taken off what each lorry brings in.</p><div class="mshot"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/yards/img/profit.webp" alt="" width="1100" height="872" loading="lazy" decoding="async"></div></div></div></div>
+      <div class="sticky" aria-hidden="true"><div class="frames"><div class="fr on"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/yards/img/home.webp" alt="" width="1100" height="665" loading="lazy" decoding="async"></div></div><div class="fr"><div class="dev ph"><span class="tag-demo">DEMO DATA</span><img src="/yards/img/skips.webp" alt="" width="540" height="978" loading="lazy" decoding="async"></div></div><div class="fr"><div class="dev ph"><span class="tag-demo">DEMO DATA</span><img src="/yards/img/driver.webp" alt="" width="390" height="844" loading="lazy" decoding="async"></div></div><div class="fr"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/yards/img/unpaid.webp" alt="" width="1100" height="741" loading="lazy" decoding="async"></div></div><div class="fr"><div class="dev"><span class="tag-demo">DEMO DATA</span><img src="/yards/img/profit.webp" alt="" width="1100" height="872" loading="lazy" decoding="async"></div></div><div class="dots"><i class="on"></i><i></i><i></i><i></i><i></i></div></div></div>
+    </div>
+  </div>
+<div class="wrap"><div class="cta-block rv">
+      <p class="cta-lead">See your yard running with your name and logo on it.</p>
+      <a class="btn btn-p magnetic" href="#book" data-track="cta_monday"><span class="lbl">Book a 30-minute demo <span class="arr" aria-hidden="true">→</span></span></a>
+      <p class="cta-under">Pick a time, tell us how you run, and we build your demo before the call.</p>
+    </div></div>
+</section>
+<section class="pad atmo" id="how"><div class="sky tone-lift" aria-hidden="true"><i class="grid"></i><svg class="traces" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="tr"><path d="M1008 48 L768 48 L1056 48 L1152 48 L1344 48"/><path d="M1248 144 L1248 0 L1248 0 L1248 96"/><path d="M1200 144 L1440 144 L1440 144 L1440 0"/><path d="M336 816 L336 576 L0 576 L96 576 L96 672"/><path d="M768 720 L1056 720 L1056 576 L1296 576 L1440 576"/><path d="M720 432 L480 432 L816 432 L816 288"/><path d="M432 624 L720 624 L576 624"/><path d="M624 384 L384 384 L480 384"/><path d="M288 720 L288 864 L576 864 L576 672 L576 480"/></g><g class="fl"><path class="flow f0" d="M1008 48 L768 48 L1056 48 L1152 48 L1344 48"/><path class="flow f3" d="M336 816 L336 576 L0 576 L96 576 L96 672"/></g><g class="nd"><circle cx="1344" cy="48" r="3.5"/><circle cx="1248" cy="96" r="3.5"/><circle cx="1440" cy="0" r="3.5"/><circle cx="96" cy="672" r="3.5"/><circle cx="1440" cy="576" r="3.5"/><circle cx="816" cy="288" r="3.5"/><circle cx="576" cy="624" r="3.5"/><circle cx="480" cy="384" r="3.5"/><circle cx="576" cy="480" r="3.5"/></g></svg><i class="glow g1"></i><i class="glow g2"></i></div>
+  <div class="wrap c"><h2 class="rv">Three steps. <span class="grad">Hardly any of your time.</span></h2></div>
+  <div class="wrap"><div class="trio three"><div class="rv"><span class="stepn">1</span><h3>We learn how you run.</h3><p>One call. You tell us your hire periods, skip sizes, tip runs and what's doing your head in. Send over your sheets and tickets.</p></div><div class="rv"><span class="stepn">2</span><h3>We build it round you.</h3><p>Your name, your logo, your tickets and your way of working. Your customers come across from a spreadsheet, so day one isn't a blank screen.</p></div><div class="rv"><span class="stepn">3</span><h3>You go live. We keep it fitting.</h3><p>Your drivers are on it from day one. Tell us what doesn't fit how you work, and we change it. That's what the monthly is for.</p></div></div><div class="cta-block rv">
+      <p class="cta-lead">See your yard running with your name and logo on it.</p>
+      <a class="btn btn-p magnetic" href="#book" data-track="cta_how"><span class="lbl">Book a 30-minute demo <span class="arr" aria-hidden="true">→</span></span></a>
+      <p class="cta-under">Pick a time, tell us how you run, and we build your demo before the call.</p>
+    </div></div>
+</section>
+<section class="pad atmo" id="try" style="padding-top:40px"><div class="sky tone-lift" aria-hidden="true"><i class="grid"></i><svg class="traces" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="tr"><path d="M1008 48 L768 48 L1056 48 L1152 48 L1344 48"/><path d="M1248 144 L1248 0 L1248 0 L1248 96"/><path d="M1200 144 L1440 144 L1440 144 L1440 0"/><path d="M336 816 L336 576 L0 576 L96 576 L96 672"/><path d="M768 720 L1056 720 L1056 576 L1296 576 L1440 576"/><path d="M720 432 L480 432 L816 432 L816 288"/><path d="M432 624 L720 624 L576 624"/><path d="M624 384 L384 384 L480 384"/><path d="M288 720 L288 864 L576 864 L576 672 L576 480"/></g><g class="fl"><path class="flow f0" d="M1008 48 L768 48 L1056 48 L1152 48 L1344 48"/><path class="flow f3" d="M336 816 L336 576 L0 576 L96 576 L96 672"/></g><g class="nd"><circle cx="1344" cy="48" r="3.5"/><circle cx="1248" cy="96" r="3.5"/><circle cx="1440" cy="0" r="3.5"/><circle cx="96" cy="672" r="3.5"/><circle cx="1440" cy="576" r="3.5"/><circle cx="816" cy="288" r="3.5"/><circle cx="576" cy="624" r="3.5"/><circle cx="480" cy="384" r="3.5"/><circle cx="576" cy="480" r="3.5"/></g></svg><i class="glow g1"></i><i class="glow g2"></i></div>
+  <div class="wrap">
+    <div class="c">
+      <h2 class="rv">Don't take our word for it. <span class="blue">Try the skip board.</span></h2>
+      <p class="sub rv d1" style="margin-top:24px">Move the clock on a day and watch the hires run out. Then ask a customer to book their collection. Sample data, nothing is sent.</p>
+    </div>
+    <div class="demo rv" id="demo" style="max-width:900px;margin-left:auto;margin-right:auto">
+      <div class="demo-bar"><span class="dts" aria-hidden="true"><i></i><i></i><i></i></span><span class="t">Skips on site · hire 14 days, amber from day 10</span><span class="tag-demo">DEMO DATA</span></div>
+      <div class="demo-kpis" aria-live="polite">
+        <div><span>Skips out</span><b class="num" id="kOut">6</b></div>
+        <div><span>Nearly up</span><b class="num" id="kAm" style="color:var(--amber)">0</b></div>
+        <div><span>Over the hire</span><b class="num" id="kRd" style="color:var(--red)">0</b></div>
+        <div><span>Asked to book</span><b class="num" id="kAsk">0</b></div>
+      </div>
+      <ul class="skips" id="skips"></ul>
+      <div class="yd-ctrl"><button class="mini" type="button" id="dayOn">Move on a day</button><button class="mini" type="button" id="dayReset">Reset</button><span aria-live="polite">Clock: <b id="kDay">Today</b></span></div>
+    </div>
+    <div class="demo-note" style="max-width:900px;margin-left:auto;margin-right:auto"><span>Every name and postcode on this board is made up for the demo.</span><span>Nothing leaves this page.</span></div>
+    <ul class="chips rv" aria-label="Also in the system"><li>Set up with Defra to send records straight into their system</li><li>Signed transfer notes to the customer</li><li>Customers book their own collection</li><li>Text when the driver's on his way</li><li>PMIs, MOTs and brake tests due</li></ul>
+    <div class="cta-block rv">
+      <p class="cta-lead">See your yard running with your name and logo on it.</p>
+      <a class="btn btn-p magnetic" href="#book" data-track="cta_try"><span class="lbl">Book a 30-minute demo <span class="arr" aria-hidden="true">→</span></span></a>
+      <p class="cta-under">Pick a time, tell us how you run, and we build your demo before the call.</p>
+    </div>
+  </div>
+</section>
+<section class="pad atmo" id="proof" style="padding-top:60px"><div class="sky tone-lift" aria-hidden="true"><i class="grid"></i><svg class="traces" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="tr"><path d="M1008 48 L768 48 L1056 48 L1152 48 L1344 48"/><path d="M1248 144 L1248 0 L1248 0 L1248 96"/><path d="M1200 144 L1440 144 L1440 144 L1440 0"/><path d="M336 816 L336 576 L0 576 L96 576 L96 672"/><path d="M768 720 L1056 720 L1056 576 L1296 576 L1440 576"/><path d="M720 432 L480 432 L816 432 L816 288"/><path d="M432 624 L720 624 L576 624"/><path d="M624 384 L384 384 L480 384"/><path d="M288 720 L288 864 L576 864 L576 672 L576 480"/></g><g class="fl"><path class="flow f0" d="M1008 48 L768 48 L1056 48 L1152 48 L1344 48"/><path class="flow f3" d="M336 816 L336 576 L0 576 L96 576 L96 672"/></g><g class="nd"><circle cx="1344" cy="48" r="3.5"/><circle cx="1248" cy="96" r="3.5"/><circle cx="1440" cy="0" r="3.5"/><circle cx="96" cy="672" r="3.5"/><circle cx="1440" cy="576" r="3.5"/><circle cx="816" cy="288" r="3.5"/><circle cx="576" cy="624" r="3.5"/><circle cx="480" cy="384" r="3.5"/><circle cx="576" cy="480" r="3.5"/></g></svg><i class="glow g1"></i><i class="glow g2"></i></div>
+  <div class="wrap">
+    <div class="c"><h2 class="rv">Said the first time<br><span class="grad">they saw theirs.</span></h2></div>
+    <div class="vrow rv">
+      <button class="vtile" id="vplay" type="button" data-hls="/yards/hls/vsl.m3u8" data-mp4="/yards/vsl.mp4" aria-label="Play the video: Watch an owner see his for the first time"><img src="/yards/vsl-poster.jpg" alt="" width="720" height="1280" loading="lazy" decoding="async"><span class="play"><i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></i></span></button>
+      <div><b>Watch an owner see his for the first time</b><p>How the last owner reacted when he saw the system I built him.</p><span class="len">A few minutes</span></div>
+    </div>
+    <div class="proof-grid">
+      <figure class="q rv"><blockquote>“This is absolutely worth it. This is fantastic. That's a no brainer.”</blockquote><figcaption>Managing Director, waste brokerage</figcaption></figure>
+      <figure class="q rv d1"><blockquote>“If we could get this right, I can literally change my whole business strategy around the software.”</blockquote><figcaption>Managing Director, waste brokerage</figcaption></figure>
+      <div class="founder rv">
+        <div>
+          <h3>Built by someone who grew up on paper tickets.</h3>
+          <p>I'm Jack Simpson. I grew up working at my dad's transfer station, where it all ran on paper tickets and T-cards. Then I built my own skip hire brokerage and the system it ran on, <b>coded myself, one man, to £600k in its first 16 months.</b> The person you speak to on the call is the person who builds your yard's system.</p>
+        </div>
+        <div class="fstats"><div><b class="num">£600k</b><span>through Jack's own skip brokerage in its first 16 months</span></div><div><b class="num">2,500</b><span>orders run through the system he built for it</span></div></div>
+      </div>
+    </div>
+    <div class="cta-block rv">
+      <p class="cta-lead">See your yard running with your name and logo on it.</p>
+      <a class="btn btn-p magnetic" href="#book" data-track="cta_proof"><span class="lbl">Book a 30-minute demo <span class="arr" aria-hidden="true">→</span></span></a>
+      <p class="cta-under">Pick a time, tell us how you run, and we build your demo before the call.</p>
+    </div>
+  </div>
+</section>
+<section class="pad" id="risk" style="padding-top:40px">
+  <div class="wrap c"><h2 class="rv">Nothing to <span class="blue">lock you in.</span></h2></div>
+  <div class="wrap"><div class="riskrow"><div class="rv"><b>No lock-in.</b><span>Month to month. No long contract.</span></div><div class="rv"><b>One month's notice.</b><span>Leave whenever you like with a month's notice.</span></div><div class="rv"><b>Your data is yours.</b><span>We hand over a full copy whenever you ask.</span></div></div><div class="cta-block rv">
+      <p class="cta-lead">See your yard running with your name and logo on it.</p>
+      <a class="btn btn-p magnetic" href="#book" data-track="cta_risk"><span class="lbl">Book a 30-minute demo <span class="arr" aria-hidden="true">→</span></span></a>
+      <p class="cta-under">Pick a time, tell us how you run, and we build your demo before the call.</p>
+    </div></div>
+</section>
+<section class="pad book" id="book" style="padding-top:40px">
+  <div class="wrap">
+    <div class="box c rv">
+      <h2>See your yard <span class="blue">running on it.</span></h2>
+      <ol class="five" aria-label="How booking works"><li><b>What to do</b>Pick a slot below and pop your name and email in.</li><li><b>Why bother</b>You see your own yard running with your name and logo on it, and find out if it fits before you spend a penny.</li><li><b>When</b>Whenever suits you. Booking takes under a minute.</li><li><b>How easy</b>A video call from your desk. Nothing to install or prepare.</li><li><b>What happens next</b>Tell us how you run. We build your demo before the call. Thirty minutes, then you decide.</li></ol>
+      <div style="text-align:left">
+<div class="enq-opts" role="tablist" aria-label="How would you like to get in touch?">
+        <button class="enq-opt" type="button" role="tab" id="tabCall" aria-controls="book-pane" aria-selected="true"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span class="tx"><b>Book a call</b><span>Pick a time with Jack</span></span></button>
+        <button class="enq-opt" type="button" role="tab" id="tabForm" aria-controls="enquiry" aria-selected="false" tabindex="-1"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H7l-3 3z"/></svg></span><span class="tx"><b>Send the details</b><span>Not one for calls</span></span></button>
+      </div>
+      <div class="enq-box">
+        <div class="enq-pane" id="book-pane" role="tabpanel" aria-labelledby="tabCall">
+          <div class="calendly-inline-widget" id="cal" data-url="https://calendly.com/jack-waste-hub/30min?hide_gdpr_banner=1&amp;utm_source=apexline&amp;utm_campaign=yards&amp;background_color=0a0e15&amp;text_color=eef1f5&amp;primary_color=4da8ff" style="min-width:300px;height:700px"></div>
+          <p class="alt">Calendar not loading? <a href="https://calendly.com/jack-waste-hub/30min" target="_blank" rel="noopener">Book here</a> or <a href="https://wa.me/447949088642" target="_blank" rel="noopener">WhatsApp me</a>.</p>
+        </div>
+        <div class="enq-pane" id="enquiry" role="tabpanel" aria-labelledby="tabForm" hidden>
+          <p class="enq-intro">Tell me how the business runs and what's doing your head in. I'll come back to you.</p>
+          <form class="f" id="enqForm" novalidate>
+            <div class="row">
+              <div><label for="eqName">Name</label><input id="eqName" name="name" type="text" autocomplete="name" required maxlength="120"></div>
+              <div><label for="eqEmail">Email</label><input id="eqEmail" name="email" type="email" autocomplete="email" inputmode="email" spellcheck="false" required maxlength="200"></div>
+            </div>
+            <div><label for="eqCompany">Company <small>(optional)</small></label><input id="eqCompany" name="company" type="text" autocomplete="organization" maxlength="160"></div>
+            <div><label for="eqWhat">What do you want sorted?</label><textarea id="eqWhat" name="what" required maxlength="5000" placeholder="How you run things today, who'd use it, and what's costing you the most…"></textarea></div>
+            <div class="row">
+              <div><label for="eqTimeline">Timeline</label><select id="eqTimeline" name="timeline"><option value="">Choose one</option><option>As soon as possible</option><option>In the next 3 months</option><option>In 3 to 6 months</option><option>No fixed date</option><option>Just exploring</option></select></div>
+              <div><label for="eqBudget">Budget range <small>(optional)</small></label><input id="eqBudget" name="budget" type="text" maxlength="120" placeholder="A rough range, if you have one"></div>
+            </div>
+            <div class="hp" aria-hidden="true"><label for="eqSite">Website</label><input id="eqSite" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+            <button class="btn btn-p" type="submit">Send it over →</button>
+            <div class="status" role="status" aria-live="polite"></div>
+            <p class="note">I only use your details to reply to you.</p>
+          </form>
+        </div>
+      
+        </div>
+      </div>
+      <div class="contact-row"><span>Rather not book?</span><a href="https://wa.me/447949088642" target="_blank" rel="noopener">WhatsApp me a time</a><a href="mailto:jack@apexlineai.com">jack@apexlineai.com</a></div>
+    </div>
+  </div>
+</section>
+<section class="pad" id="faq-page" style="padding-top:40px">
+  <div class="wrap">
+    <div class="c" style="margin-bottom:48px"><h2 class="rv" style="font-size:clamp(34px,4.4vw,58px)">Questions owners ask.</h2></div>
+    <div class="faq"><details class="rv"><summary>How much does it cost?</summary><p>Every system is built round your yard, so it's priced to the job. You'll get a straight number on the demo, before anything is built.</p></details><details class="rv"><summary>Will the drivers actually use it?</summary><p>It's built for a phone in the cab. Big buttons, plain words. They're on it from day one.</p></details><details class="rv"><summary>Do I have to change how we work?</summary><p>No. That's the point. You tell us how the yard runs and the system is built round it.</p></details><details class="rv"><summary>What about everything we've got on file now?</summary><p>Your customers come across from a spreadsheet, so you start with your own data in it.</p></details><details class="rv"><summary>Am I tied in?</summary><p>No lock-in. Month to month with one month's notice, and your data is yours. We hand over a full copy whenever you ask.</p></details><details class="rv"><summary>Who do I deal with?</summary><p>Jack. The person on the demo is the person who builds it.</p></details></div>
+  </div>
+</section>
+</main>
+<div class="bigword" aria-hidden="true"><span translate="no">ApexLine</span></div>
+<footer><div class="wrap">
+  <a class="logo" href="/" style="font-size:15px"><img src="/img/apex-logo.webp" alt="" width="22" height="22" style="width:22px;height:22px" loading="lazy"><span translate="no">ApexLine</span></a>
+  <span>Jack Simpson, ApexLine. © 2026</span>
+  <div class="r"><a href="/hgv/">HGV workshops</a><a href="/skips/">Skip yards</a><a href="/broker/">Brokers</a><a href="/wasteline/">WasteLine</a><a href="/custom/">Custom builds</a><a href="mailto:jack@apexlineai.com">jack@apexlineai.com</a><a href="https://wa.me/447949088642" target="_blank" rel="noopener">+44 7949 088642</a></div>
+</div></footer>
+<div class="mcta" id="mcta"><a class="btn btn-p" href="#book" data-track="sticky_book"><span class="lbl">Book a 30-minute demo <span class="arr" aria-hidden="true">→</span></span></a></div>
+<div class="vmodal" id="vmodal" hidden role="dialog" aria-modal="true" aria-label="The video">
+  <button class="vclose" id="vclose" type="button" aria-label="Close the video">&times;</button>
+  <div class="vbox"><video preload="none" playsinline width="720" height="1280"></video></div>
+</div>
+<script src="/lander/l.js?v=1"></script>
+<script>
+
+/* Skips on site demo. Sample data only. Hire period 14 days, amber from day 10. */
+(function(){
+  var HIRE = 14, AMBER = 10, today = 0;
+  var S = [
+    { pc:'GU21 4QR', who:'Brookfield Builders · 8yd', out:12 },
+    { pc:'KT14 6NG', who:'Northgate Roofing · 12yd', out:16 },
+    { pc:'GU22 7AW', who:'Elm Lane Landscapes · 6yd', out:9 },
+    { pc:'TW20 8RP', who:'Station Road Plumbing · 4yd', out:3 },
+    { pc:'SL4 1QA', who:'Riverside Lofts · 8yd', out:20 },
+    { pc:'RG40 2JD', who:'Marsh Groundworks · 12yd', out:6 }
+  ];
+  var ul = document.getElementById('skips');
+  function st(d){ return d >= HIRE ? 'rd' : d >= AMBER ? 'am' : ''; }
+  function render(){
+    var list = S.slice().sort(function(a, b){ return (b.out + today) - (a.out + today); });
+    ul.innerHTML = list.map(function(s){
+      var d = s.out + today, c = st(d), i = S.indexOf(s);
+      var btn = s.asked ? '<button class="inv done" type="button" disabled><span class="t">Asked ✓</span></button>' : '<button class="inv" type="button" data-i="' + i + '"><span class="fill"></span><span class="t">Ask to book</span></button>';
+      return '<li class="sk ' + c + '"><span class="days num">' + d + ' days</span><span><span class="pc">' + s.pc + '</span><br><span class="who">' + s.who + (s.asked ? ' · asked to book a collection or exchange' : '') + '</span></span>' + btn + '</li>';
+    }).join('');
+    var n = S.length, am = S.filter(function(s){ return st(s.out + today) === 'am'; }).length, rd = S.filter(function(s){ return st(s.out + today) === 'rd'; }).length, ask = S.filter(function(s){ return s.asked; }).length;
+    document.getElementById('kOut').textContent = n; document.getElementById('kAm').textContent = am; document.getElementById('kRd').textContent = rd; document.getElementById('kAsk').textContent = ask;
+    document.getElementById('kDay').textContent = today ? '+' + today + (today === 1 ? ' day' : ' days') : 'Today';
+  }
+  ul.addEventListener('click', function(e){
+    var b = e.target.closest('.inv[data-i]'); if (!b || b.classList.contains('busy')) return;
+    b.classList.add('busy'); b.querySelector('.t').textContent = 'Sending…';
+    setTimeout(function(){ S[+b.dataset.i].asked = true; render(); }, document.documentElement.dataset.calm ? 0 : 1100);
+  });
+  document.getElementById('dayOn').addEventListener('click', function(){ today++; render(); });
+  document.getElementById('dayReset').addEventListener('click', function(){ today = 0; S.forEach(function(s){ s.asked = false; }); render(); });
+  render();
+})();
+
+</script>
+<script src="/enquire.js?v=3"></script>
+</body>
+</html>

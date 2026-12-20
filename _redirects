@@ -1,0 +1,10 @@
+# Cloudflare Pages redirects. Old product page links (emails, LinkedIn) go to the new paths. Assets under these folders still serve.
+/workshops            /hgv/     301
+/workshops/           /hgv/     301
+/workshops/index.html /hgv/     301
+/workshop-lander            /hgv/     301
+/workshop-lander/           /hgv/     301
+/workshop-lander/index.html /hgv/     301
+/yards            /skips/   301
+/yards/           /skips/   301
+/yards/index.html /skips/   301
