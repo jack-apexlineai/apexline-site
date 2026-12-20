@@ -192,7 +192,7 @@ function pDiary(pg) {
       '<div class="col"><div class="box"><div class="box-h"><h2>Today\'s list <span>' + x.list.length + '</span></h2></div>' + (x.list.length ? '<div class="dy-list">' + x.list.map(function (i) { return tickBtn(day, i.id, esc(i.t)); }).join('') + '</div>' : '<div class="empty sm">Nothing on the list.</div>') + '</div>' +
       '<p class="note">Not 100%, but this is your default for the day. Apple Calendar meetings will show here too once it is linked.</p></div></div>';
   }
-  pg.innerHTML = tabs + '<div style="margin-top:16px">' + body + '</div>';
+  pg.innerHTML = tabs + (G.on('links') && G.driveBtn ? '<div class="drv-row" style="margin:12px 0 0">' + G.driveBtn('diary') + '</div>' : '') + '<div style="margin-top:16px">' + body + '</div>';
   $$('[data-tab]', pg).forEach(function (b) { b.addEventListener('click', function () { dState.tab = b.dataset.tab; dState.edit = false; dState.start = null; G.render(); }); });
   var go = function (start) { dState.edit = true; dState.start = start; G.render(); };
   if ($('#dyFromTpl')) $('#dyFromTpl').addEventListener('click', function () { go(tpl || DIARY_EXAMPLE); });
@@ -238,6 +238,8 @@ var SHOW_UP = ['Calm', 'Positive', 'Professional', 'Disciplined', 'Patient'];
 var CHALLENGE = ['This is temporary.', 'Every problem has a solution.', 'Difficult times build stronger people.', 'I control my attitude and my actions.'];
 var EVENING = [['e1', 'What went well today?'], ['e2', 'What could I improve tomorrow?']];
 var E3 = 'Did I move closer to my goals today?';
+var E4 = 'Did I act like the person I\'m trying to become today?'; // added 20 Dec (George)
+function ynp(key, q, v) { return '<div class="fl ms-q"><span>' + esc(q) + '</span><div class="btns" role="group" aria-label="' + esc(q) + '">' + ['Yes', 'Partly', 'No'].map(function (x) { return '<button class="opt2' + (v === x ? ' on' : '') + '" data-' + key + '="' + x + '" aria-pressed="' + (v === x ? 'true' : 'false') + '">' + x + '</button>'; }).join('') + '</div></div>'; }
 var WEEKLY = [['w1', 'What am I proud of this week?'], ['w2', 'What lessons did I learn?'], ['w3', 'What will I improve next week?']];
 var FINISH = 'I cannot change last week. I can control next week. Tomorrow is a fresh start.';
 function msFor(kind, d) { return R(kind).filter(function (r) { return r.day === d; }).sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; })[0]; }
@@ -256,19 +258,19 @@ function pMindset(pg) {
     '<div class="box ms-ch"><div class="box-h"><h2>When challenges come</h2></div><p class="note" style="margin-bottom:8px">Remind yourself:</p><ul class="ms-list">' + CHALLENGE.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></div>' +
     '<div class="col"><div class="box"><div class="box-h"><h2>Evening reflection <span>5 minutes</span></h2>' + (d.e_at ? '<div class="r"><span class="chip real">Done</span></div>' : '') + '</div>' +
     qBox('msE1', '1. ' + EVENING[0][1], d.e1) + qBox('msE2', '2. ' + EVENING[1][1], d.e2) +
-    '<div class="fl ms-q"><span>3. ' + esc(E3) + '</span><div class="btns" role="group" aria-label="' + esc(E3) + '">' + ['Yes', 'Partly', 'No'].map(function (x) { return '<button class="opt2' + (d.e3 === x ? ' on' : '') + '" data-e3="' + x + '" aria-pressed="' + (d.e3 === x ? 'true' : 'false') + '">' + x + '</button>'; }).join('') + '</div></div>' +
+    ynp('e3', '3. ' + E3, d.e3) + ynp('e4', '4. ' + E4, d.e4) +
     '<div class="btns"><button class="btn" id="msEs">Save evening</button></div><p class="note" style="margin-top:8px">Your evening answers also show in your Journal.</p></div>' +
     '<div class="box' + (isSun ? ' ms-sun' : '') + '"><div class="box-h"><h2>Weekly mindset reset <span>Sunday ' + G.dname(sun, { day: 'numeric', month: 'short' }) + '</span></h2>' + (w.at ? '<div class="r"><span class="chip real">Done</span></div>' : '') + '</div>' +
     WEEKLY.map(function (q, i) { return qBox('msW' + (i + 1), q[1], w[q[0]]); }).join('') + '<p class="ms-fin">' + esc(FINISH) + '</p><div class="btns"><button class="btn' + (isSun ? '' : ' ghost') + '" id="msWs">Save the week</button></div></div>' +
-    '<div class="box"><div class="box-h"><h2>Past days</h2></div>' + (past.length ? past.map(function (x) { var a = x.data; return '<div class="nt clk" data-ms="' + x.id + '"><b>' + shortDay(x.day) + '</b><p>' + [a.m2 ? 'Focus: ' + esc(a.m2) : '', a.m3 ? 'Showed up: ' + esc(a.m3) : '', a.e3 ? 'Closer to goals: ' + esc(a.e3) : ''].filter(Boolean).join(' · ') + '</p></div>'; }).join('') : '<div class="empty sm">Your answers build up here day by day.</div>') + '</div></div></div>';
+    '<div class="box"><div class="box-h"><h2>Past days</h2></div>' + (past.length ? past.map(function (x) { var a = x.data; return '<div class="nt clk" data-ms="' + x.id + '"><b>' + shortDay(x.day) + '</b><p>' + [a.m2 ? 'Focus: ' + esc(a.m2) : '', a.m3 ? 'Showed up: ' + esc(a.m3) : '', a.e3 ? 'Closer to goals: ' + esc(a.e3) : '', a.e4 ? 'Acted like who I am becoming: ' + esc(a.e4) : ''].filter(Boolean).join(' · ') + '</p></div>'; }).join('') : '<div class="empty sm">Your answers build up here day by day.</div>') + '</div></div></div>';
   $$('[data-sw]', pg).forEach(function (b) { b.addEventListener('click', function () { var inp = $('#msM3'), cur = inp.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean), x = b.dataset.sw, i = cur.indexOf(x); if (i >= 0) cur.splice(i, 1); else cur.push(x); inp.value = cur.join(', '); b.classList.toggle('on', i < 0); }); });
-  $$('[data-e3]', pg).forEach(function (b) { b.addEventListener('click', function () { $$('[data-e3]', pg).forEach(function (o) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); }); }); });
+  ['e3', 'e4'].forEach(function (k) { $$('[data-' + k + ']', pg).forEach(function (b) { b.addEventListener('click', function () { $$('[data-' + k + ']', pg).forEach(function (o) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); }); }); }); });
   var save = function (patch, msg) { var cur = msFor('mindset', t); return saveRec('mindset', Object.assign({}, cur ? cur.data : {}, patch), { id: cur && cur.id, day: t }).then(function () { G.toast(msg); G.render(); }).catch(G.fail); };
   $('#msMs').addEventListener('click', function () { var p = { m1: $('#msM1').value.trim(), m2: $('#msM2').value.trim(), m3: $('#msM3').value.trim() }; if (!p.m1 && !p.m2 && !p.m3) return G.toast('Answer at least one'); p.m_at = new Date().toISOString(); save(p, 'Morning saved. Go and win the day.'); });
-  $('#msEs').addEventListener('click', function () { var on = $('[data-e3].on', pg), p = { e1: $('#msE1').value.trim(), e2: $('#msE2').value.trim(), e3: on ? on.dataset.e3 : null }; if (!p.e1 && !p.e2 && !p.e3) return G.toast('Answer at least one'); p.e_at = new Date().toISOString(); save(p, 'Evening saved'); });
+  $('#msEs').addEventListener('click', function () { var on = $('[data-e3].on', pg), on4 = $('[data-e4].on', pg), p = { e1: $('#msE1').value.trim(), e2: $('#msE2').value.trim(), e3: on ? on.dataset.e3 : null, e4: on4 ? on4.dataset.e4 : null }; if (!p.e1 && !p.e2 && !p.e3 && !p.e4) return G.toast('Answer at least one'); p.e_at = new Date().toISOString(); save(p, 'Evening saved'); });
   $('#msWs').addEventListener('click', function () { var p = { w1: $('#msW1').value.trim(), w2: $('#msW2').value.trim(), w3: $('#msW3').value.trim() }; if (!p.w1 && !p.w2 && !p.w3) return G.toast('Answer at least one'); p.at = new Date().toISOString(); var cur = msFor('mindset_wk', sun); saveRec('mindset_wk', Object.assign({}, cur ? cur.data : {}, p), { id: cur && cur.id, day: sun }).then(function () { G.toast('Week saved. Tomorrow is a fresh start.'); G.render(); }).catch(G.fail); });
   $$('[data-ms]', pg).forEach(function (el) { el.addEventListener('click', function () { var x = byId(el.dataset.ms), a = x.data, qa = function (q, v) { return v ? '<p class="note" style="margin-top:10px">' + esc(q) + '</p><p>' + esc(v) + '</p>' : ''; };
-    G.openDrawer('<h3>' + G.dname(x.day) + '</h3>' + qa(MORNING[0][1], a.m1) + qa(MORNING[1][1], a.m2) + qa(MORNING[2][1], a.m3) + qa(EVENING[0][1], a.e1) + qa(EVENING[1][1], a.e2) + qa(E3, a.e3) + '<div class="btns"><button class="btn" id="msOk">Close</button></div>', function (dr) { $('#msOk', dr).addEventListener('click', G.closeDrawer); }); }); });
+    G.openDrawer('<h3>' + G.dname(x.day) + '</h3>' + qa(MORNING[0][1], a.m1) + qa(MORNING[1][1], a.m2) + qa(MORNING[2][1], a.m3) + qa(EVENING[0][1], a.e1) + qa(EVENING[1][1], a.e2) + qa(E3, a.e3) + qa(E4, a.e4) + '<div class="btns"><button class="btn" id="msOk">Close</button></div>', function (dr) { $('#msOk', dr).addEventListener('click', G.closeDrawer); }); }); });
 }
 G.page('mindset', 'Mindset', '<path d="M12 3a6 6 0 0 0-6 6c0 2.5 1.5 4 2.5 5.5.6.9.5 2.5.5 3.5h6c0-1-.1-2.6.5-3.5C16.5 13 18 11.5 18 9a6 6 0 0 0-6-6zM10 21h4"/>', pMindset, 'Life');
 G.boxes.push({ key: 'mindset', need: 'mindset', col: 'r', html: function () {
@@ -276,7 +278,7 @@ G.boxes.push({ key: 'mindset', need: 'mindset', col: 'r', html: function () {
   return '<div class="box-h"><h2>Mindset</h2><div class="r"><a class="btn ghost sm" href="#mindset">Open</a></div></div><p class="ms-mini">' + esc(MOTTO) + '</p>' +
     '<div class="ms-chips"><a class="chip' + (d.m_at ? ' real' : '') + '" href="#mindset">Morning ' + (d.m_at ? 'done' : 'to do') + '</a><a class="chip' + (d.e_at ? ' real' : eve ? ' warnc' : '') + '" href="#mindset">Evening ' + (d.e_at ? 'done' : 'to do') + '</a></div>';
 } });
-G.mindsetEvenings = function () { return G.on('mindset') ? R('mindset').filter(function (r) { return r.data.e1 || r.data.e2 || r.data.e3; }) : []; };
+G.mindsetEvenings = function () { return G.on('mindset') ? R('mindset').filter(function (r) { return r.data.e1 || r.data.e2 || r.data.e3 || r.data.e4; }) : []; };
 
 /* ================= NEWS ON TODAY ================= */
 var NEWS = { data: null, at: 0 };

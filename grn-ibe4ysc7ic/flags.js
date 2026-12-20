@@ -6,8 +6,11 @@
    'jobcards': any Projects item opens as a job card (photos, steps, materials, people, references) and Achievements shows finished jobs (George, 18 Dec).
    Anything not on the list is hidden completely: no menu link, no box, no link to it.
    'backup' shows the Backups card in Settings: add it only once the nightly backup is switched on.
+   20 Dec (George's asks of 19 and 20 Dec, Monday batch): 'social' is now his own typed-in numbers with trend lines (no app links),
+   'stats' (views, achievements, goals completed, health graphs), 'sober' (the counter at the top of Today, private option),
+   'links' (Google Drive buttons for his Default diary and Focus sheet, links pasted in Settings).
    Next drops, in order: 'weather' (Met Office key), 'ai' (AI key), 'focus', 'growth', 'health',
-   'delegate', 'vault', 'reviews', 'news', 'trends', 'property', 'social', 'business', 'drive'. */
+   'delegate', 'vault', 'reviews', 'news', 'trends', 'property', 'business', 'drive'. */
 window.GRN_ON = [
-  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'settings', 'backup'
+  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'social', 'stats', 'sober', 'links', 'settings', 'backup'
 ];

@@ -34,6 +34,7 @@ function mdFor(p) {
 /* Board like his Monday.com (18 Dec): named groups he adds, renames and reorders; items with priority, status and date;
    HIGH PRIORITY across every group at the top and COMPLETED at the bottom. A group is a workspace, so its file and the ChatGPT export stay. */
 var PRI = ['Critical', 'High', 'Medium', 'Low'], STS = ['Working on it', 'Stuck', 'Done'];
+var GRIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
 var MONDAY_GROUPS = ['Noble Commercials', 'Business Development', 'Jeff Gosling - Business Coaching', 'New Contracts', 'Personal', 'Brain dump', 'Things to buy', 'Social Media', 'Branding', 'London Environmental Group', 'Noble Truck Rental', 'ROSE COTTAGE', 'Tool box Talk', 'Workshop maintenance and upgrades'];
 var GCOL = ['#E2B34A', '#3FA56B', '#C9772E', '#5B8DEF', '#A06CD5', '#D9534F', '#2BB3A3', '#E07AB0', '#8FA33A', '#F0C419', '#6C7AE0', '#D98B5F'];
 var pCol = (function () { try { return JSON.parse(localStorage.getItem('grn.pcol') || '{}'); } catch (e) { return {}; } })();
@@ -45,7 +46,7 @@ function priRank(p) { var i = PRI.indexOf(p); return i < 0 ? 9 : i; }
 function itemRow(it, opt) {
   var d = it.data, t = G.today(), late = d.date && d.date < t && d.st !== 'Done', g = opt.g ? byId(it.parent) : null;
   var sel = function (k, list, v, lbl) { return '<select class="pchip ' + k + '-' + String(v || 'none').toLowerCase().replace(/[^a-z]+/g, '') + '" data-pset="' + k + '" data-pid="' + it.id + '" aria-label="' + lbl + '"><option value="">' + lbl + '</option>' + list.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>'; };
-  return '<div class="pit' + (d.st === 'Done' ? ' done' : '') + '"><button class="pck" data-pdone="' + it.id + '" aria-pressed="' + (d.st === 'Done' ? 'true' : 'false') + '" aria-label="' + (d.st === 'Done' ? 'Mark not done: ' : 'Mark done: ') + esc(d.t) + '"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-11"/></svg></button>' +
+  return '<div class="pit' + (d.st === 'Done' ? ' done' : '') + '"' + (opt.drag ? ' data-dit="' + it.id + '"' : '') + '>' + (opt.drag ? '<button class="pgrip" data-grip="it" aria-label="Move ' + esc(d.t) + '. Drag, or use the up and down arrow keys" title="Hold and drag to move">' + GRIP + '</button>' : '') + '<button class="pck" data-pdone="' + it.id + '" aria-pressed="' + (d.st === 'Done' ? 'true' : 'false') + '" aria-label="' + (d.st === 'Done' ? 'Mark not done: ' : 'Mark done: ') + esc(d.t) + '"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-11"/></svg></button>' +
     '<div class="pmain"><button class="pt" data-pit="' + it.id + '">' + esc(d.t) + '</button><div class="pmeta">' + (g ? '<span class="pg" style="--c:' + gColor(g, groups().indexOf(g)) + '">' + esc(g.data.name) + '</span>' : '') +
     sel('pri', PRI, d.pri, 'Priority') + (d.st === 'Done' ? '<span class="pchip st-done">Done' + (d.done_at ? ' ' + short(d.done_at) : '') + '</span>' : sel('st', STS, d.st, 'Status')) +
     '<span class="pdate' + (late ? ' late' : '') + '">' + (d.date ? short(d.date) : '') + '</span>' + (G.jobMeta ? G.jobMeta(d) : '') + '</div></div></div>';
@@ -57,14 +58,14 @@ function board(body) {
   var have = gs.map(function (g) { return g.data.name.toLowerCase(); }), missing = MONDAY_GROUPS.filter(function (n) { return have.indexOf(n.toLowerCase()) < 0; });
   var sec = function (key, title, col, items, extra, opt) {
     var shut = pCol[key];
-    return '<section class="pgrp" style="--c:' + col + '"><div class="pgh"><button class="pgt" data-pcol="' + key + '" aria-expanded="' + (shut ? 'false' : 'true') + '"><span class="car">' + (shut ? '›' : '⌄') + '</span><b>' + title + '</b><small>' + items.length + ' item' + (items.length === 1 ? '' : 's') + '</small></button>' + (extra || '') + '</div>' +
-      (shut ? '' : '<div class="pits">' + items.map(function (it) { return itemRow(it, opt || {}); }).join('') + (opt && opt.add ? '<form class="padd" data-padd="' + opt.add + '"><input class="in" maxlength="140" placeholder="+ Add item" aria-label="Add an item to ' + esc(opt.name) + '"><button class="btn sm">Add</button></form>' : '') + (!items.length && !(opt && opt.add) ? '<div class="empty sm">' + (opt && opt.none) + '</div>' : '') + '</div>') + '</section>';
+    return '<section class="pgrp" style="--c:' + col + '"' + (opt && opt.add ? ' data-dg="' + opt.add + '"' : '') + '><div class="pgh">' + (opt && opt.add ? '<button class="pgrip" data-grip="g" aria-label="Move the group ' + opt.name + '. Drag, or use the up and down arrow keys" title="Hold and drag to move">' + GRIP + '</button>' : '') + '<button class="pgt" data-pcol="' + key + '" aria-expanded="' + (shut ? 'false' : 'true') + '"><span class="car">' + (shut ? '›' : '⌄') + '</span><b>' + title + '</b><small>' + items.length + ' item' + (items.length === 1 ? '' : 's') + '</small></button>' + (extra || '') + '</div>' +
+      (shut ? '' : '<div class="pits"' + (opt && opt.add ? ' data-dl="' + opt.add + '"' : '') + '>' + items.map(function (it) { return itemRow(it, opt || {}); }).join('') + (opt && opt.add ? '<form class="padd" data-padd="' + opt.add + '"><input class="in" maxlength="140" placeholder="+ Add item" aria-label="Add an item to ' + opt.name + '"><button class="btn sm">Add</button></form>' : '') + (!items.length && !(opt && opt.add) ? '<div class="empty sm">' + (opt && opt.none) + '</div>' : '') + '</div>') + '</section>';
   };
   body.innerHTML = '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="pgAdd">+ New group</button>' + (missing.length ? '<button class="btn ghost sm" id="pgMon">Add my Monday groups (' + missing.length + ')</button>' : '') + '<button class="btn ghost sm" id="pExp">Export all for ChatGPT</button></div>' +
     sec('_hi', 'HIGH PRIORITY', '#E5484D', hi, '', { g: 1, none: 'Nothing Critical or High right now. Set an item\'s priority and it shows here.' }) +
     gs.map(function (g, i) {
       var its = open.filter(function (x) { return x.parent === g.id; }).sort(function (a, b) { return (a.data.sort || 0) - (b.data.sort || 0) || (a.created_at < b.created_at ? -1 : 1); });
-      return sec(g.id, esc(g.data.name), gColor(g, i), its, '<div class="pgx"><button class="btn ghost sm" data-gup="' + g.id + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move ' + esc(g.data.name) + ' up">↑</button><button class="btn ghost sm" data-gdn="' + g.id + '"' + (i === gs.length - 1 ? ' disabled' : '') + ' aria-label="Move ' + esc(g.data.name) + ' down">↓</button><button class="btn ghost sm" data-gmenu="' + g.id + '" aria-label="More for ' + esc(g.data.name) + '">⋯</button></div>', { add: g.id, name: g.data.name });
+      return sec(g.id, esc(g.data.name), gColor(g, i), its, '<div class="pgx"><button class="btn ghost sm" data-gup="' + g.id + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move ' + esc(g.data.name) + ' up">↑</button><button class="btn ghost sm" data-gdn="' + g.id + '"' + (i === gs.length - 1 ? ' disabled' : '') + ' aria-label="Move ' + esc(g.data.name) + ' down">↓</button><button class="btn ghost sm" data-gmenu="' + g.id + '" aria-label="More for ' + esc(g.data.name) + '">⋯</button></div>', { add: g.id, name: esc(g.data.name), drag: 1 });
     }).join('') +
     sec('_done', 'COMPLETED', '#3FA56B', done, '', { g: 1, none: 'Tick an item and it moves here.' }) +
     (gs.length ? '' : '<div class="box">' + empty('No groups yet. Add your own, or tap Add my Monday groups.') + '</div>');
@@ -80,6 +81,75 @@ function board(body) {
   $$('[data-pset]', body).forEach(function (s) { s.addEventListener('change', function () { var it = byId(s.dataset.pid), p = {}; p[s.dataset.pset] = s.value || null; if (p.st === 'Done') p.done_at = G.today(); saveRec('ptask', Object.assign({}, it.data, p), { id: it.id, parent: it.parent }).then(function () { if (p.st === 'Done') G.toast('Moved to Completed'); G.render(); }).catch(G.fail); }); });
   $$('[data-pdone]', body).forEach(function (b) { b.addEventListener('click', function () { var it = byId(b.dataset.pdone), was = it.data.st === 'Done'; saveRec('ptask', Object.assign({}, it.data, { st: was ? null : 'Done', done_at: was ? null : G.today() }), { id: it.id, parent: it.parent }).then(function () { G.toast(was ? 'Back in ' + byId(it.parent).data.name : 'Moved to Completed'); G.render(); }).catch(G.fail); }); });
   $$('[data-pit]', body).forEach(function (b) { b.addEventListener('click', function () { if (G.on('jobcards')) location.hash = '#projects/job/' + b.dataset.pit; else itemDrawer(byId(b.dataset.pit)); }); });
+  dragWire(body);
+}
+/* Drag and drop on the board (George, 20 Dec: "grab hold of it and move it to where I want it to fit in").
+   Hold the dotted handle on a group or an item and move it. Items can go into another group, even a closed one.
+   On a phone the page scrolls by itself near the top and bottom edge. Keyboard: focus a handle, arrow up or down. */
+function saveOrder(body) {
+  var jobs = [];
+  $$('[data-dg]', body).forEach(function (sec, k) {
+    var g = byId(sec.dataset.dg); if (g && g.data.sort !== k) jobs.push(saveRec('project', Object.assign({}, g.data, { sort: k }), { id: g.id }));
+    var list = $('[data-dl]', sec), ids = list ? $$('[data-dit]', list).map(function (el) { return el.dataset.dit; }) : [];
+    // A closed group: anything dropped on it goes on the end, after what is already there.
+    if (!list) { var moved = sec._drop || []; ids = R('ptask', g.id).filter(function (x) { return x.data.st !== 'Done' && moved.indexOf(x.id) < 0; }).sort(function (a, b) { return (a.data.sort || 0) - (b.data.sort || 0) || (a.created_at < b.created_at ? -1 : 1); }).map(function (x) { return x.id; }).concat(moved); }
+    ids.forEach(function (id, j) { var it = byId(id); if (it && (it.data.sort !== j || it.parent !== g.id)) jobs.push(saveRec('ptask', Object.assign({}, it.data, { sort: j }), { id: it.id, parent: g.id, day: it.day })); });
+  });
+  return Promise.all(jobs);
+}
+function dragWire(body) {
+  var st = null, raf = 0;
+  var edge = function () { if (!st) return; var y = st.y, h = window.innerHeight, v = y < 90 ? -Math.ceil((90 - y) / 6) : y > h - 90 ? Math.ceil((y - (h - 90)) / 6) : 0; if (v) { window.scrollBy(0, v); place(); } raf = requestAnimationFrame(edge); };
+  var place = function () {
+    if (!st) return;
+    var under = document.elementFromPoint(st.x, st.y); if (!under) return;
+    $$('.pgrp.dropon', body).forEach(function (s2) { s2.classList.remove('dropon'); });
+    if (st.kind === 'g') {
+      var sec = under.closest('[data-dg]'); if (!sec || sec === st.el || !body.contains(sec)) return;
+      var r = sec.getBoundingClientRect(); if (st.y < r.top + r.height / 2) sec.parentNode.insertBefore(st.el, sec); else sec.parentNode.insertBefore(st.el, sec.nextSibling);
+      return;
+    }
+    var row = under.closest('[data-dit]'), gsec = under.closest('[data-dg]');
+    if (row && row !== st.el && body.contains(row) && row.closest('[data-dl]')) { var rr = row.getBoundingClientRect(); row.parentNode.insertBefore(st.el, st.y < rr.top + rr.height / 2 ? row : row.nextSibling); st.into = null; return; }
+    if (!gsec || !body.contains(gsec)) return;
+    var list = $('[data-dl]', gsec);
+    if (list) { if (st.el.parentNode !== list) list.insertBefore(st.el, $('.padd', list)); st.into = null; }
+    else { gsec.classList.add('dropon'); st.into = gsec; }
+  };
+  var end = function (ok) {
+    if (!st) return; var s0 = st; st = null; cancelAnimationFrame(raf);
+    document.documentElement.classList.remove('pdragging'); s0.el.classList.remove('dragging');
+    $$('.pgrp.dropon', body).forEach(function (s2) { s2.classList.remove('dropon'); });
+    if (!ok) return G.render();
+    if (s0.kind === 'it' && s0.into) { s0.into._drop = [s0.el.dataset.dit]; s0.el.remove(); }
+    saveOrder(body).then(function (r) { if (r.length) G.toast('Moved'); G.render(); }).catch(function (e) { G.fail(e); G.render(); });
+  };
+  // The move and the let-go are followed on the whole window, so the drag keeps up even when the finger or mouse
+  // runs ahead of the handle.
+  var onMove = function (e) {
+    if (!st || e.pointerId !== st.id) return; st.x = e.clientX; st.y = e.clientY;
+    if (!st.moved) { if (Math.abs(st.x - st.sx) + Math.abs(st.y - st.sy) < 6) return; st.moved = true; st.el.classList.add('dragging'); if (st.kind === 'g') document.documentElement.classList.add('pdragging'); raf = requestAnimationFrame(edge); }
+    e.preventDefault(); place();
+  };
+  var unhook = function () { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onCancel); };
+  var onUp = function (e) { if (!st || e.pointerId !== st.id) return; unhook(); if (st.moved) end(true); else st = null; };
+  var onCancel = function () { unhook(); if (st) { if (st.moved) end(false); else st = null; } };
+  $$('[data-grip]', body).forEach(function (h) {
+    var el = h.dataset.grip === 'g' ? h.closest('[data-dg]') : h.closest('[data-dit]');
+    h.addEventListener('pointerdown', function (e) {
+      if (e.button > 0 || st) return; e.preventDefault();
+      st = { kind: h.dataset.grip, el: el, x: e.clientX, y: e.clientY, id: e.pointerId, moved: false, sx: e.clientX, sy: e.clientY };
+      window.addEventListener('pointermove', onMove, { passive: false }); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onCancel);
+    });
+    h.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return; e.preventDefault();
+      var up = e.key === 'ArrowUp', sel = h.dataset.grip === 'g' ? '[data-dg]' : '[data-dit]', sibs = $$(sel, el.parentNode), i = sibs.indexOf(el), to = sibs[i + (up ? -1 : 1)];
+      if (!to) return;
+      el.parentNode.insertBefore(el, up ? to : to.nextSibling);
+      var key = h.dataset.grip === 'g' ? el.dataset.dg : el.dataset.dit;
+      saveOrder(body).then(function () { G.render(); var again = $((h.dataset.grip === 'g' ? '[data-dg="' : '[data-dit="') + key + '"] [data-grip]'); if (again) again.focus(); }).catch(G.fail);
+    });
+  });
 }
 function groupDrawer(g) {
   G.openDrawer('<h3>' + (g ? 'Group' : 'New group') + '</h3><label class="fl"><span>Name</span><input class="in" id="gN" maxlength="60" value="' + esc(g ? g.data.name : '') + '"></label><div class="btns"><button class="btn" id="gS">Save</button>' + (g ? '<a class="btn ghost" href="#projects/' + g.id + '" id="gF">Open its file</a><button class="btn bad" id="gD">Delete</button>' : '') + '</div>', function (dr) {
@@ -174,17 +244,15 @@ function pProperty(pg) {
 function mortgage(loan, rate, years) { var r = rate / 100 / 12, n = years * 12; if (!loan || !n) return 0; return r ? loan * r / (1 - Math.pow(1 + r, -n)) : loan / n; }
 G.page('property', 'Property', '<path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-5h4v5"/>', pProperty, 'Work');
 
-/* ================= SOCIAL (12) ================= */
-G.page('social', 'Social', '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11l7.6-4M8.2 13l7.6 4"/>', function (pg) {
-  G.head('Followers, reach and what is working', 'Social');
-  pg.innerHTML = '<div class="grid3">' + G.connecting('Facebook and Instagram', 'Followers, reach, views and engagement, your best posts, unusual spikes and dips, with graphs month on month. Read-only.', 'Jack\'s Meta app, and George logging in once on a short call') + G.connecting('TikTok, YouTube and LinkedIn', 'Added after Facebook and Instagram, if you use them.', 'George to say which he uses') + G.connecting('Content ideas', 'Ideas drawn from what did best for you, weekly.', 'The AI key, after the stats are connected') + '</div><p class="note" style="margin-top:12px">No figures are shown until they come from your real accounts.</p>';
-}, 'Work');
+/* ================= SOCIAL (12): moved to app5.js on 20 Dec, numbers typed in by George ================= */
 
 /* ================= GROWTH: goals, habits, life plan, decisions, scorecard, books (16, 19, 20, 26) ================= */
-var HOR = ['Year', 'Quarter', 'Month', 'Week'];
-var goalSpec = [{ k: 'title', l: 'Goal', req: true, max: 140 }, { k: 'horizon', l: 'Timeframe', t: 'select', o: HOR, half: 1 }, { k: 'due', l: 'By', t: 'date', half: 1 }, { k: 'area', l: 'Area', t: 'area' }, { k: 'progress', l: 'Progress %', t: 'number', min: 0, maxv: 100, half: 1 }, { k: 'measure', l: 'How you will know', max: 140, half: 1 }];
+// 20 Dec (George): Daily, Weekly, Monthly, Quarterly, then Year, then Milestones. Stored values stay as they were.
+var HOR = ['Day', 'Week', 'Month', 'Quarter', 'Year'], HLAB = { Day: 'Daily', Week: 'Weekly', Month: 'Monthly', Quarter: 'Quarterly', Year: 'Year' };
+var goalSpec = [{ k: 'title', l: 'Goal', req: true, max: 140 }, { k: 'horizon', l: 'Timeframe', t: 'select', o: HOR, lab: HLAB, half: 1 }, { k: 'due', l: 'By', t: 'date', half: 1 }, { k: 'area', l: 'Area', t: 'area' }, { k: 'progress', l: 'Progress %', t: 'number', min: 0, maxv: 100, half: 1 }, { k: 'measure', l: 'How you will know', max: 140, half: 1 }];
 var decSpec = [{ k: 'title', l: 'Decision', req: true, max: 140 }, { k: 'date', l: 'Date', t: 'date', half: 1 }, { k: 'review', l: 'Review on', t: 'date', half: 1 }, { k: 'options', l: 'Options considered', t: 'textarea', h: 70 }, { k: 'risks', l: 'Risks', t: 'textarea', h: 60 }, { k: 'chosen', l: 'What you chose and why', t: 'textarea', h: 70 }, { k: 'outcome', l: 'Outcome', t: 'textarea', h: 60 }, { k: 'lessons', l: 'Lessons', t: 'textarea', h: 60 }];
-var bookSpec = [{ k: 'title', l: 'Book', req: true, max: 120 }, { k: 'author', l: 'Author', max: 80, half: 1 }, { k: 'status', l: 'Status', t: 'select', o: ['Reading', 'Read', 'Want to read'], half: 1 }, { k: 'finished', l: 'Finished on', t: 'date', half: 1 }, { k: 'takeaway', l: 'Best takeaway', t: 'textarea', h: 60 }];
+var BLAB = { Reading: 'Current book', Read: 'Book read', 'Want to read': 'Want to read' };
+var bookSpec = [{ k: 'title', l: 'Book', req: true, max: 120 }, { k: 'author', l: 'Author', max: 80, half: 1 }, { k: 'status', l: 'Status', t: 'select', o: ['Reading', 'Read', 'Want to read'], lab: BLAB, half: 1 }, { k: 'finished', l: 'Finished on', t: 'date', half: 1 }, { k: 'takeaway', l: 'Best takeaway', t: 'textarea', h: 60 }];
 var mileSpec = [{ k: 'title', l: 'Milestone', req: true, max: 140 }, { k: 'date', l: 'Target date', t: 'date', half: 1 }, { k: 'done', l: 'Done', t: 'check', cl: 'Done', half: 1 }];
 var SC = ['Health', 'Family', 'Wealth', 'Business', 'Mindset', 'Fun'];
 var grState = { tab: 'goals' };
@@ -192,7 +260,7 @@ function habitDone(h, day) { return R('habit_tick').some(function (t) { return t
 function streak(h) { var d = G.today(), n = 0; if (!habitDone(h, d)) d = G.addDays(d, -1); while (habitDone(h, d) && n < 999) { n++; d = G.addDays(d, -1); } return n; }
 function toggleHabit(h, day) { var ex = R('habit_tick').filter(function (t) { return t.data.h === h.id && t.day === day; })[0]; return (ex ? delRec(ex.id) : saveRec('habit_tick', { h: h.id }, { day: day })); }
 G.habitDone = habitDone; G.toggleHabit = toggleHabit;
-function goalsAvg() { var g = R('goal').filter(function (x) { return (x.data.progress || 0) < 100 || !x.data.due || x.data.due >= G.today(); }); return g.length ? Math.round(g.reduce(function (s, x) { return s + (+x.data.progress || 0); }, 0) / g.length) : null; }
+function goalsAvg() { var g = R('goal').filter(function (x) { return x.data.horizon !== 'Day'; }).filter(function (x) { return (x.data.progress || 0) < 100 || !x.data.due || x.data.due >= G.today(); }); return g.length ? Math.round(g.reduce(function (s, x) { return s + (+x.data.progress || 0); }, 0) / g.length) : null; }
 G.goalsAvg = goalsAvg;
 function pGrowth(pg) {
   G.head('Goals, habits, the long plan and how you decide', 'Growth');
@@ -201,8 +269,16 @@ function pGrowth(pg) {
   var body = $('#gBody'), t = G.today();
   if (grState.tab === 'goals') {
     var gs = R('goal'), ms = R('milestone').sort(function (a, b) { return (a.data.date || '9') < (b.data.date || '9') ? -1 : 1; });
-    body.innerHTML = '<div class="dash"><div class="col">' + HOR.map(function (h) { var l = gs.filter(function (g) { return (g.data.horizon || 'Year') === h; }); return '<div class="box"><div class="box-h"><h2>' + h + '</h2><div class="r"><button class="btn sm ghost" data-gadd="' + h + '">+ Goal</button></div></div>' + (l.length ? l.map(function (g) { var d = g.data, late = d.due && d.due < t && (d.progress || 0) < 100; return '<div class="goalrow clk" data-g="' + g.id + '"><div class="gt"><b>' + esc(d.title) + '</b>' + G.tag(d.area || 'Personal') + (late ? '<span class="chip badc">Missed ' + short(d.due) + '</span>' : d.due ? '<span class="asof">by ' + short(d.due) + '</span>' : '') + '</div><div class="bar"><i style="width:' + (d.progress || 0) + '%"></i></div><span class="pc">' + (d.progress || 0) + '%</span></div>'; }).join('') : '<div class="empty sm">No ' + h.toLowerCase() + ' goals yet.</div>') + '</div>'; }).join('') + '</div>' +
-      '<div class="col"><div class="box"><div class="box-h"><h2>Milestones</h2><div class="r"><button class="btn sm ghost" id="mAdd">+ Milestone</button></div></div>' + (ms.length ? '<ul class="lines">' + ms.map(function (m) { return '<li class="clk" data-m="' + m.id + '"><span class="grow' + (m.data.done ? ' mute' : '') + '">' + (m.data.done ? '✓ ' : '') + esc(m.data.title) + '</span><span class="asof">' + short(m.data.date) + '</span></li>'; }).join('') + '</ul>' : '<div class="empty sm">Big markers on the way: first £100k saved, new workshop open.</div>') + '</div></div></div>';
+    // Daily goals carry a tick for today, kept per day, so each morning starts fresh.
+    var dTick = function (g, d) { return R('goal_tick').filter(function (x) { return x.data.g === g.id && x.day === d; })[0]; };
+    var wk7 = function (g) { var n = 0; for (var k = 0; k < 7; k++) if (dTick(g, G.addDays(t, -k))) n++; return n; };
+    var gRow = function (g, h) { var d = g.data, late = h !== 'Day' && d.due && d.due < t && (d.progress || 0) < 100;
+      if (h === 'Day') { var on = !!dTick(g, t); return '<div class="goalrow gday' + (on ? ' on' : '') + '"><button class="pck" data-gtick="' + g.id + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Not done today: ' : 'Done today: ') + esc(d.title) + '"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-11"/></svg></button><div class="gt clk" data-g="' + g.id + '"><b>' + esc(d.title) + '</b>' + G.tag(d.area || 'Personal') + '</div><span class="pc">' + wk7(g) + '/7</span></div>'; }
+      return '<div class="goalrow clk" data-g="' + g.id + '"><div class="gt"><b>' + esc(d.title) + '</b>' + G.tag(d.area || 'Personal') + (late ? '<span class="chip badc">Missed ' + short(d.due) + '</span>' : d.due ? '<span class="asof">by ' + short(d.due) + '</span>' : '') + '</div><div class="bar"><i style="width:' + (d.progress || 0) + '%"></i></div><span class="pc">' + (d.progress || 0) + '%</span></div>'; };
+    var hBox = function (h) { var l = gs.filter(function (g) { return (g.data.horizon || 'Year') === h; }); return '<div class="box" data-hor="' + h + '"><div class="box-h"><h2>' + HLAB[h] + (h === 'Day' ? ' <span>tick each day</span>' : '') + '</h2><div class="r"><button class="btn sm ghost" data-gadd="' + h + '">+ Goal</button></div></div>' + (l.length ? l.map(function (g) { return gRow(g, h); }).join('') : '<div class="empty sm">No ' + HLAB[h].toLowerCase() + ' goals yet.' + (h === 'Day' ? ' Add the things you want to hit every day, then tick them off.' : '') + '</div>') + '</div>'; };
+    var mBox = '<div class="box" data-hor="Milestones"><div class="box-h"><h2>Milestones</h2><div class="r"><button class="btn sm ghost" id="mAdd">+ Milestone</button></div></div>' + (ms.length ? '<ul class="lines">' + ms.map(function (m) { return '<li class="clk" data-m="' + m.id + '"><span class="grow' + (m.data.done ? ' mute' : '') + '">' + (m.data.done ? '✓ ' : '') + esc(m.data.title) + '</span><span class="asof">' + short(m.data.date) + '</span></li>'; }).join('') + '</ul>' : '<div class="empty sm">Big markers on the way: first £100k saved, new workshop open.</div>') + '</div>';
+    body.innerHTML = '<div class="goalgrid">' + HOR.map(hBox).join('') + mBox + '</div>';
+    $$('[data-gtick]', body).forEach(function (b) { b.addEventListener('click', function () { var g = byId(b.dataset.gtick), ex = dTick(g, t); b.disabled = true; (ex ? delRec(ex.id) : saveRec('goal_tick', { g: g.id }, { day: t })).then(function () { if (!ex) G.toast('Done for today'); G.render(); }).catch(G.fail); }); });
     $$('[data-gadd]', body).forEach(function (b) { b.addEventListener('click', function () { editRec('goal', 'goal', goalSpec, null, { def: { horizon: b.dataset.gadd, progress: 0, area: 'Personal' } }); }); });
     $$('[data-g]', body).forEach(function (el) { el.addEventListener('click', function () { editRec('goal', 'goal', goalSpec, byId(el.dataset.g)); }); });
     $('#mAdd').addEventListener('click', function () { editRec('milestone', 'milestone', mileSpec, null); });
@@ -230,9 +306,15 @@ function pGrowth(pg) {
     SC.forEach(function (c) { $('#sc_' + c).addEventListener('input', function () { $('#sv_' + c).textContent = this.value; }); });
     $('#scSave').addEventListener('click', function () { var s = {}, tgt = {}; SC.forEach(function (c) { s[c] = +$('#sc_' + c).value; var tv = num($('#st_' + c).value); if (tv) tgt[c] = Math.max(1, Math.min(10, tv)); }); Promise.all([saveRec('scorecard', { s: s, notes: $('#scN').value.trim() }, { id: cur && cur.id, day: m1 }), G.setPref('score_targets', tgt)]).then(function () { G.toast('Scorecard saved'); G.render(); }).catch(G.fail); });
   } else {
-    var bs = R('book');
-    body.innerHTML = '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="bAdd">+ Book</button></div>' + (bs.length ? ['Reading', 'Want to read', 'Read'].map(function (st) { var l = bs.filter(function (b) { return (b.data.status || 'Reading') === st; }); return l.length ? '<div class="box" style="margin-bottom:14px"><div class="box-h"><h2>' + st + ' <span>' + l.length + '</span></h2></div><ul class="lines">' + l.map(function (b) { return '<li class="clk" data-b="' + b.id + '"><span class="grow"><b>' + esc(b.data.title) + '</b>' + (b.data.author ? ' <span class="mute">' + esc(b.data.author) + '</span>' : '') + (b.data.takeaway ? '<br><span class="asof">' + esc(b.data.takeaway).slice(0, 120) + '</span>' : '') + '</span>' + (b.data.finished ? '<span class="asof">' + short(b.data.finished) + '</span>' : '') + '</li>'; }).join('') + '</ul></div>' : ''; }).join('') : empty('Track what you are reading and the one thing you took from each.'));
-    $('#bAdd').addEventListener('click', function () { editRec('book', 'book', bookSpec, null, { def: { status: 'Reading' } }); });
+    var bs = R('book'), bk = function (b) { return '<li class="clk" data-b="' + b.id + '"><span class="grow"><b>' + esc(b.data.title) + '</b>' + (b.data.author ? ' <span class="mute">' + esc(b.data.author) + '</span>' : '') + (b.data.takeaway ? '<br><span class="asof">' + esc(b.data.takeaway).slice(0, 120) + '</span>' : '') + '</span>' + (b.data.status === 'Read' ? (b.data.finished ? '<span class="asof">' + short(b.data.finished) + '</span>' : '') : b.data.status === 'Reading' || !b.data.status ? '<button class="btn sm ghost" data-bfin="' + b.id + '">Finished it</button>' : '') + '</li>'; };
+    var of = function (st) { return bs.filter(function (b) { return (b.data.status || 'Reading') === st; }); };
+    var cur = of('Reading'), done = of('Read').sort(function (a, b) { return (a.data.finished || '') < (b.data.finished || '') ? 1 : -1; }), want = of('Want to read');
+    // 20 Dec (George): Current books and Books read, each with its own add button.
+    body.innerHTML = '<div class="dash"><div class="col"><div class="box" data-books="cur"><div class="box-h"><h2>Current books <span>' + cur.length + '</span></h2><div class="r"><button class="btn sm ghost" data-badd="Reading">+ Current book</button></div></div>' + (cur.length ? '<ul class="lines">' + cur.map(bk).join('') + '</ul>' : '<div class="empty sm">What are you reading now?</div>') + '</div>' +
+      (want.length ? '<div class="box"><div class="box-h"><h2>Want to read <span>' + want.length + '</span></h2></div><ul class="lines">' + want.map(bk).join('') + '</ul></div>' : '') + '</div>' +
+      '<div class="col"><div class="box" data-books="read"><div class="box-h"><h2>Books read <span>' + done.length + '</span></h2><div class="r"><button class="btn sm ghost" data-badd="Read">+ Book read</button></div></div>' + (done.length ? '<ul class="lines">' + done.map(bk).join('') + '</ul>' : '<div class="empty sm">Books you finish land here, with the one thing you took from each.</div>') + '</div></div></div>';
+    $$('[data-badd]', body).forEach(function (b) { b.addEventListener('click', function () { editRec('book', 'book', bookSpec, null, { def: b.dataset.badd === 'Read' ? { status: 'Read', finished: t } : { status: 'Reading' } }); }); });
+    $$('[data-bfin]', body).forEach(function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); var r = byId(b.dataset.bfin); b.disabled = true; saveRec('book', Object.assign({}, r.data, { status: 'Read', finished: r.data.finished || t }), { id: r.id }).then(function () { G.toast('Moved to Books read'); G.render(); }).catch(G.fail); }); });
     $$('[data-b]', body).forEach(function (el) { el.addEventListener('click', function () { editRec('book', 'book', bookSpec, byId(el.dataset.b)); }); });
   }
 }
@@ -257,7 +339,7 @@ function pJournal(pg) {
 function reflections(q) {
   var l = (G.mindsetEvenings ? G.mindsetEvenings() : []).filter(function (r) { var a = r.data; return !q || [a.e1, a.e2].join(' ').toLowerCase().indexOf(q) >= 0; }).sort(function (a, b) { return a.day < b.day ? 1 : -1; }).slice(0, 14);
   if (!l.length) return '';
-  return '<div class="box"><div class="box-h"><h2>Evening reflections <span>from Mindset</span></h2><div class="r"><a class="btn ghost sm" href="#mindset">Mindset</a></div></div>' + l.map(function (r) { var a = r.data; return '<div class="nt"><b>' + G.dname(r.day, { weekday: 'short', day: 'numeric', month: 'short' }) + (a.e3 ? ' <span class="chip' + (a.e3 === 'Yes' ? ' real' : '') + '">Closer to goals: ' + esc(a.e3) + '</span>' : '') + '</b>' + (a.e1 ? '<p><span class="asof">Went well:</span> ' + esc(a.e1) + '</p>' : '') + (a.e2 ? '<p><span class="asof">Improve tomorrow:</span> ' + esc(a.e2) + '</p>' : '') + '</div>'; }).join('') + '</div>';
+  return '<div class="box"><div class="box-h"><h2>Evening reflections <span>from Mindset</span></h2><div class="r"><a class="btn ghost sm" href="#mindset">Mindset</a></div></div>' + l.map(function (r) { var a = r.data; return '<div class="nt"><b>' + G.dname(r.day, { weekday: 'short', day: 'numeric', month: 'short' }) + (a.e3 ? ' <span class="chip' + (a.e3 === 'Yes' ? ' real' : '') + '">Closer to goals: ' + esc(a.e3) + '</span>' : '') + (a.e4 ? ' <span class="chip' + (a.e4 === 'Yes' ? ' real' : '') + '">Acted like who I am becoming: ' + esc(a.e4) + '</span>' : '') + '</b>' + (a.e1 ? '<p><span class="asof">Went well:</span> ' + esc(a.e1) + '</p>' : '') + (a.e2 ? '<p><span class="asof">Improve tomorrow:</span> ' + esc(a.e2) + '</p>' : '') + '</div>'; }).join('') + '</div>';
 }
 G.page('journal', 'Journal', '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 8h6M9 12h6"/>', pJournal, 'Life');
 
@@ -519,17 +601,43 @@ G.views.year = function (pg) {
   }).catch(G.fail);
 };
 
-/* ================= BRAIN DUMP: make a project from a note (3, 4) ================= */
+/* ================= BRAIN DUMP: put a note on the Projects board (3, 4) =================
+   20 Dec (George): "says it's added... Projects has nothing in there". It used to save into the group's file,
+   which the board does not show. Now the note becomes an item in the chosen group, at the bottom, with the
+   whole note kept in the item's notes. Notes added the old way are moved onto the board once (below). */
+function noteItem(body) {
+  var s = String(body || '').trim(), first = s.split(/\n/)[0].trim(), t = first.length > 140 ? first.slice(0, 137).replace(/\s+\S*$/, '') + '...' : first;
+  return { t: t || 'Note', notes: t === s ? null : s };
+}
+G.noteItem = noteItem;
+G.onBoard = function (noteId) { return R('ptask').filter(function (x) { return x.data.from_note === noteId; })[0] || null; };
 document.addEventListener('click', function (e) {
   var b = e.target.closest('[data-mkproj]'); if (!b) return;
   var n = D.notes.filter(function (x) { return x.id === b.dataset.mkproj; })[0]; if (!n) return;
-  var ps = R('project');
-  G.openDrawer('<h3>Add this note to a workspace</h3><p class="note" style="margin-bottom:12px">' + esc(n.body.slice(0, 200)) + '</p><label class="fl"><span>Workspace</span><select class="sel" id="mkP"><option value="">A new workspace...</option>' + ps.map(function (p) { return '<option value="' + p.id + '">' + esc(p.data.name) + '</option>'; }).join('') + '</select></label><label class="fl"><span>New workspace name</span><input class="in" id="mkN" maxlength="80"></label><button class="btn" id="mkGo">Add</button>', function (dr) {
-    $('#mkGo', dr).addEventListener('click', function () { var pid = $('#mkP', dr).value, nm = $('#mkN', dr).value.trim();
-      (pid ? Promise.resolve(byId(pid)) : nm ? saveRec('project', { name: nm, status: 'Active', sort: ps.length }) : Promise.reject(new Error('Pick a workspace or name a new one')))
-        .then(function (p) { return saveRec('pentry', { type: 'Note', title: 'Voice note ' + n.created_at.slice(0, 10), body: n.body }, { parent: p.id }).then(function () { return p; }); })
-        .then(function (p) { G.closeDrawer(); G.toast('Added to ' + p.data.name); }).catch(G.fail); });
+  var ps = groups(), was = G.onBoard(n.id);
+  G.openDrawer('<h3>Add this note to a workspace</h3><p class="note" style="margin-bottom:12px">' + esc(n.body.slice(0, 200)) + '</p>' + (was && byId(was.parent) ? '<p class="note goodc" style="margin-bottom:12px">Already on your board in ' + esc(byId(was.parent).data.name) + '.</p>' : '') + '<label class="fl"><span>Workspace</span><select class="sel" id="mkP">' + ps.map(function (p) { return '<option value="' + p.id + '">' + esc(p.data.name) + '</option>'; }).join('') + '<option value="">A new workspace...</option></select></label><label class="fl" id="mkNl"' + (ps.length ? ' hidden' : '') + '><span>New workspace name</span><input class="in" id="mkN" maxlength="80"></label><button class="btn" id="mkGo">Add to the board</button>', function (dr) {
+    var sel = $('#mkP', dr);
+    sel.addEventListener('change', function () { $('#mkNl', dr).hidden = !!sel.value; if (!sel.value) $('#mkN', dr).focus(); });
+    $('#mkGo', dr).addEventListener('click', function () { var pid = sel.value, nm = $('#mkN', dr).value.trim(), go = this;
+      if (!pid && !nm) return G.toast('Pick a workspace or name a new one');
+      go.disabled = true;
+      (pid ? Promise.resolve(byId(pid)) : saveRec('project', { name: nm, status: 'Active', sort: groups().length }))
+        .then(function (p) { var it = noteItem(n.body); return saveRec('ptask', { t: it.t, notes: it.notes, pri: null, st: null, date: null, sort: R('ptask', p.id).length, from_note: n.id }, { parent: p.id }).then(function () { return p; }); })
+        .then(function (p) { G.closeDrawer(); G.toast('Added to ' + p.data.name + ' on your Projects board'); G.render(); }).catch(function (er) { go.disabled = false; G.fail(er); }); });
   });
+});
+// Notes added before 20 Dec sit in the group's file as "Voice note YYYY-MM-DD". Put each on the board once.
+// The file entry stays where it is (marked on_board), so nothing is lost and it never runs twice.
+G.onLoad.push(function () {
+  var old = R('pentry').filter(function (e) { return e.data && e.data.type === 'Note' && !e.data.on_board && /^Voice note \d{4}-\d{2}-\d{2}$/.test(e.data.title || '') && e.parent && byId(e.parent) && byId(e.parent).kind === 'project'; })
+    .sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; });
+  if (!old.length) return Promise.resolve();
+  return old.reduce(function (p, e) { return p.then(function () {
+    var it = noteItem(e.data.body);
+    var src = D.notes.filter(function (n) { return String(n.body || '').trim() === String(e.data.body || '').trim(); })[0];
+    return saveRec('ptask', { t: it.t, notes: it.notes, pri: null, st: null, date: null, sort: R('ptask', e.parent).length, from_entry: e.id, from_note: src ? src.id : null }, { parent: e.parent })
+      .then(function (row) { return saveRec('pentry', Object.assign({}, e.data, { on_board: row.id }), { id: e.id, parent: e.parent, day: e.day }); });
+  }); }, Promise.resolve()).catch(function (er) { console.error(er); });
 });
 
 /* ================= SETTINGS: export, backups, uptime (25) ================= */

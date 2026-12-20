@@ -31,7 +31,7 @@ function field(f, v) {
   var id = 'f_' + f.k, val = v == null ? (f.def == null ? '' : f.def) : v, ph = f.ph ? ' placeholder="' + esc(f.ph) + '"' : '';
   var inp;
   if (f.t === 'textarea') inp = '<textarea class="ta" id="' + id + '"' + ph + ' style="min-height:' + (f.h || 90) + 'px">' + esc(val) + '</textarea>';
-  else if (f.t === 'select') inp = '<select class="sel" id="' + id + '">' + f.o.map(function (o) { return '<option' + (String(o) === String(val) ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
+  else if (f.t === 'select') inp = '<select class="sel" id="' + id + '">' + f.o.map(function (o) { return '<option value="' + esc(o) + '"' + (String(o) === String(val) ? ' selected' : '') + '>' + esc(f.lab && f.lab[o] || o) + '</option>'; }).join('') + '</select>';
   else if (f.t === 'check') inp = '<label class="chip" style="width:max-content"><input type="checkbox" id="' + id + '"' + (val ? ' checked' : '') + '> ' + esc(f.cl || 'Yes') + '</label>';
   else if (f.t === 'area') return '<label class="fl"><span>' + esc(f.l) + '</span>' + G.areaPicker(val || 'Personal') + '</label>';
   else inp = '<input class="in" id="' + id + '" type="' + (f.t === 'date' ? 'date' : 'text') + '"' + (f.t === 'money' || f.t === 'number' ? ' inputmode="decimal"' : '') + ph + ' value="' + esc(val) + '"' + (f.max ? ' maxlength="' + f.max + '"' : '') + '>';

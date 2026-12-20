@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 var SB = 'https://ygmsaurgraxbnpirbpyd.supabase.co';
-var STORE = 'grn.demo.v6', PIN = '151226';
+var STORE = 'grn.demo.v7', PIN = '151226';
 var realFetch = window.fetch.bind(window);
 var FILES = {};
 
@@ -20,7 +20,7 @@ function uuid() { return crypto.randomUUID(); }
 
 /* ---------- sample data ---------- */
 function seed() {
-  var t = ukDay(), m = monday(t), db = { v: 6, auth: { pin: PIN }, settings: [], routines: [], events: [], tasks: [], notes: [], ticks: [], days: [], pots: [], pot_entries: [], records: [] };
+  var t = ukDay(), m = monday(t), db = { v: 7, auth: { pin: PIN }, settings: [], routines: [], events: [], tasks: [], notes: [], ticks: [], days: [], pots: [], pot_entries: [], records: [] };
   var at = function (dd) { return fromUK(dd, '09:00').toISOString(); };
   db.settings.push({ id: 1, name: 'George', place: 'Colnbrook SL3 9PE', lat: 51.4846, lon: -0.5233, motto: 'One life, one system, total vision.', updated_at: nowIso() });
   [['Morning routine', 'Personal', [1, 2, 3, 4, 5, 6, 7], '04:00', '05:00', ['Supplements', '1 litre of water', 'Shower', 'Coffee', 'Gratitude list', 'Prayers', 'Goal for the day']],
@@ -121,6 +121,12 @@ function seed() {
   rec('book', { title: 'The Psychology of Money', author: 'Morgan Housel', status: 'Reading' });
   rec('book', { title: 'Can\'t Hurt Me', author: 'David Goggins', status: 'Read', finished: addDays(t, -40), takeaway: 'You are only at 40 percent.' });
   rec('book', { title: 'The E-Myth Revisited', author: 'Michael Gerber', status: 'Want to read' });
+  /* 20 Dec: daily goals with ticks, social media numbers typed in, and one brain dump note saved the old way (all sample) */
+  var DG = [rec('goal', { title: '10,000 steps (sample)', horizon: 'Day', area: 'Personal', progress: 0 }), rec('goal', { title: 'Read 20 pages (sample)', horizon: 'Day', area: 'Personal', progress: 0 })];
+  for (var gd = 1; gd <= 6; gd++) DG.forEach(function (g, j) { if ((gd + j) % 2) rec('goal_tick', { g: g.id }, addDays(t, -gd)); });
+  rec('goal', { title: 'Finish the garage (sample)', horizon: 'Week', due: addDays(t, 5), area: 'Personal', progress: 100, measure: 'Doors on' });
+  [['Instagram', 1180, 9400, 34], ['Facebook', 2350, 5200, 12], ['TikTok', 640, 21000, 61]].forEach(function (x) { for (var w = 4; w >= 0; w--) rec('social_stat', { p: x[0], followers: x[1] + (4 - w) * x[3], views: Math.round(x[2] * (1 + (4 - w) * 0.09)) }, addDays(t, -w * 7)); });
+  rec('pentry', { type: 'Note', title: 'Voice note ' + addDays(t, -2), body: 'Price up a second ramp for the workshop (sample)' }, null, P[0].id);
   /* journal and health */
   rec('journal', { text: 'Good day. The new unit looks right; need to push on the lease terms.' }, addDays(t, -1));
   rec('journal', { text: 'Long day at the yard. Gym after. Sleep earlier this week.' }, addDays(t, -3));
@@ -139,9 +145,11 @@ function seed() {
 var db;
 function save() { try { localStorage.setItem(STORE, JSON.stringify(db)); } catch (e) { console.warn('demo save', e); } }
 function load() {
+  // Older demo copies are dead weight: drop them so this one has the room (browsers allow about 5 MB).
+  try { Object.keys(localStorage).forEach(function (k) { if (/^grn\.demo\.v\d+$/.test(k) && k !== STORE) localStorage.removeItem(k); }); } catch (e) {}
   if (/[?&]reset=1/.test(location.search)) { localStorage.removeItem(STORE); sessionStorage.removeItem('grn.s'); history.replaceState(null, '', location.pathname + location.search.replace(/[?&]reset=1/, '').replace(/^&/, '?') + location.hash); }
   try { db = JSON.parse(localStorage.getItem(STORE)); } catch (e) { db = null; }
-  if (!db || db.v !== 6) { db = seed(); save(); }
+  if (!db || db.v !== 7) { db = seed(); save(); }
 }
 load();
 

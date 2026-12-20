@@ -7,7 +7,7 @@ var TZ = 'Europe/London';
 var LOCK_AFTER = 10 * 60000;
 var AREAS = ['Workshop', 'LEG', 'Personal', 'Family', 'Money', 'Other'];
 var AC = { Workshop: '255,69,58', LEG: '255,214,10', Personal: '48,209,88', Family: '10,132,255', Money: '191,90,242', Other: '152,152,157' };
-var GRN = window.GRN = { boxes: [], kpis: [], views: {}, onLoad: [], bootLines: [] };
+var GRN = window.GRN = { boxes: [], kpis: [], views: {}, onLoad: [], bootLines: [], tops: [] };
 var H0 = 4, H1 = 23; // calendar shows 04:00 to 23:00
 
 var QUOTES = [
@@ -441,7 +441,8 @@ function pToday(pg) {
     var ctl = arrange ? '<div class="arr"><button data-mv="' + k + '" data-d="-1"' + (i === 0 ? ' disabled' : '') + '>↑</button><button data-mv="' + k + '" data-d="1"' + (i === n - 1 ? ' disabled' : '') + '>↓</button><button data-sw="' + k + '">' + (c === 'l' ? '→' : '←') + '</button></div>' : '';
     return '<div class="box' + (arrange ? ' arranging' : '') + '" data-box="' + k + '">' + ctl + B[k].h + '</div>';
   };
-  pg.innerHTML = '<div class="kpis k' + kn + '">' + kp + '</div><div class="today-tools"><button class="linkb" id="arrBtn">' + (arrange ? 'Done arranging' : 'Arrange') + '</button></div><div class="dash"><div class="col">' + cols.l.map(function (k, i) { return boxHtml(k, 'l', i, cols.l.length); }).join('') + '</div><div class="col">' + cols.r.map(function (k, i) { return boxHtml(k, 'r', i, cols.r.length); }).join('') + '</div></div>';
+  var tops = GRN.tops.filter(function (x) { return !x.need || ON(x.need); }).map(function (x) { try { return x.html(); } catch (e) { console.error(e); return ''; } }).join('');
+  pg.innerHTML = tops + '<div class="kpis k' + kn + '">' + kp + '</div><div class="today-tools"><button class="linkb" id="arrBtn">' + (arrange ? 'Done arranging' : 'Arrange') + '</button></div><div class="dash"><div class="col">' + cols.l.map(function (k, i) { return boxHtml(k, 'l', i, cols.l.length); }).join('') + '</div><div class="col">' + cols.r.map(function (k, i) { return boxHtml(k, 'r', i, cols.r.length); }).join('') + '</div></div>';
   $('#arrBtn').addEventListener('click', function () { arrange = !arrange; render(); });
   $$('[data-mv]', pg).forEach(function (b) { b.addEventListener('click', function () { var c = cols.l.indexOf(b.dataset.mv) >= 0 ? 'l' : 'r', a = cols[c], i = a.indexOf(b.dataset.mv), j = i + +b.dataset.d; if (j < 0 || j >= a.length) return; a.splice(j, 0, a.splice(i, 1)[0]); GRN.saveLayout(cols).then(render); }); });
   $$('[data-sw]', pg).forEach(function (b) { b.addEventListener('click', function () { var k = b.dataset.sw, c = cols.l.indexOf(k) >= 0 ? 'l' : 'r', o = c === 'l' ? 'r' : 'l'; cols[c].splice(cols[c].indexOf(k), 1); cols[o].unshift(k); GRN.saveLayout(cols).then(render); }); });
@@ -458,6 +459,7 @@ function pToday(pg) {
     });
   });
   wireDayPlan(pg, t); wireAllDay(pg);
+  GRN.tops.forEach(function (x) { if (x.wire && (!x.need || ON(x.need))) try { x.wire(pg); } catch (e) { console.error(e); } });
   Object.keys(B).forEach(function (k) { if (B[k].wire && $('[data-box="' + k + '"]', pg)) try { B[k].wire($('[data-box="' + k + '"]', pg)); } catch (e) { console.error(e); } });
 }
 function wxBox(w) {
@@ -732,7 +734,7 @@ function notesHtml() {
   if (!D.notes.length) return '<div class="empty">Your notes will show here.</div>';
   return D.notes.map(function (n) {
     var d = L(new Date(n.created_at)), acts = n.actions && n.actions.items || [];
-    return '<div class="nt"><p>' + esc(n.body) + '</p><div class="mt"><span class="chip">' + dname(d.day, { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + d.hm + '</span><span class="chip">' + ({ phone: 'iPhone', mac: 'Mic', typed: 'Typed' }[n.source] || n.source) + '</span>' + (n.processed ? '<span class="chip gold">' + acts.length + ' action' + (acts.length === 1 ? '' : 's') + '</span>' : '') + '<button class="linkb" data-mkproj="' + n.id + '">Add to a workspace</button></div></div>';
+    return '<div class="nt"><p>' + esc(n.body) + '</p><div class="mt"><span class="chip">' + dname(d.day, { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + d.hm + '</span><span class="chip">' + ({ phone: 'iPhone', mac: 'Mic', typed: 'Typed' }[n.source] || n.source) + '</span>' + (n.processed ? '<span class="chip gold">' + acts.length + ' action' + (acts.length === 1 ? '' : 's') + '</span>' : '') + (function () { var ob = GRN.onBoard && GRN.onBoard(n.id), g = ob && GRN.byId(ob.parent); return g ? '<a class="chip real" href="#projects">On the board: ' + esc(g.data.name) + '</a>' : ''; })() + '<button class="linkb" data-mkproj="' + n.id + '">Add to a workspace</button></div></div>';
   }).join('');
 }
 function toggleMic() {

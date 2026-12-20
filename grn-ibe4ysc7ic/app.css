@@ -491,3 +491,52 @@ button.rs-c:not([disabled]):hover{filter:brightness(1.25)}
 .jc-sbar i.all{position:relative;overflow:hidden}.jc-sbar i.all u{position:absolute;left:0;top:0;bottom:0;background:var(--gold2);text-decoration:none}
 .jc-sview{touch-action:pan-y pinch-zoom}
 .jc-pzph{margin-top:8px}
+/* 20 Dec: drag and drop on the Projects board */
+.pgrip{flex:0 0 auto;width:30px;height:34px;margin:-4px -4px -4px -6px;display:grid;place-items:center;border-radius:8px;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;color:var(--mute)}
+.pgrip svg{width:18px;height:18px;fill:currentColor;stroke:none}
+.pgrip:hover,.pgrip:focus-visible{color:var(--gold2,#F8DB86);background:rgba(212,175,55,.1)}
+.pit .pgrip{margin:-3px -6px -3px -6px;height:32px}
+.dragging{position:relative;z-index:5;opacity:.9;background:rgba(212,175,55,.12);box-shadow:0 10px 28px rgba(0,0,0,.45);border-radius:10px;pointer-events:none}
+.dragging .pgrip{cursor:grabbing}
+.pdragging .pgrp .pits{display:none}
+.pdragging,.pdragging *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
+.pgrp.dropon{outline:2px dashed var(--gold,#D4AF37);outline-offset:-2px}
+/* 20 Dec: goals in George's order, with ticks on Daily */
+.goalgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.goalgrid>.box{margin:0}
+.goalrow.gday{grid-template-columns:30px minmax(0,1fr) 42px}
+.goalrow.gday.on .pck{background:var(--good);border-color:var(--good)}.goalrow.gday.on .pck svg{stroke:#0B2416}
+.goalrow.gday.on .gt b{color:var(--mute);text-decoration:line-through}
+@media(max-width:980px){.goalgrid{grid-template-columns:minmax(0,1fr)}}
+/* 20 Dec: sober counter at the top of Today (like George's photo: soft sky, big white words) */
+.sob{position:relative;margin-bottom:16px;border-radius:18px;overflow:hidden;background:linear-gradient(180deg,#E9B9A8 0%,#C9A3B4 34%,#8FA6C2 66%,#5E7E9C 100%);box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.18)}
+.sob:before{content:"";position:absolute;inset:auto -10% -30% -10%;height:60%;background:radial-gradient(ellipse at 30% 40%,rgba(255,255,255,.55),transparent 60%),radial-gradient(ellipse at 75% 55%,rgba(255,255,255,.45),transparent 62%);filter:blur(8px)}
+.sob-in{position:relative;padding:20px 20px 14px;text-align:center;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.35)}
+.sob-lead{display:block;font-size:clamp(20px,3.2vw,30px);font-weight:800;letter-spacing:0;text-transform:none;color:#fff}
+.sob-big{display:block;font-size:clamp(30px,5.6vw,54px);font-weight:800;line-height:1.1;margin-top:6px}
+.sob-or{display:block;font-size:clamp(24px,4.4vw,42px);font-weight:800;line-height:1.15}
+.sob-odt{display:block;font-style:normal;font-size:clamp(20px,3.4vw,32px);font-weight:400;margin-top:4px}
+.sob-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+.sob-foot .linkb{color:#fff;text-decoration:underline}
+.sob-priv .sob-in,.sob-set .sob-in{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:14px 18px}
+.sob-priv .sob-odt{margin:0;font-size:22px}
+.sob-priv .btn.ghost{color:#fff;border-color:rgba(255,255,255,.6);background:rgba(0,0,0,.12)}
+.sob-set{background:linear-gradient(135deg,rgba(233,185,168,.22),rgba(94,126,156,.28))}
+.sob-set .sob-in{flex-direction:column;text-shadow:none}
+.sob-set small{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold2)}
+.sob-set p{color:var(--ink);font-size:15px}
+/* Google Drive buttons */
+.drv-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.drv-row:empty{display:none}
+.drv.drv-none{opacity:.75;border-style:dashed}
+/* Social media numbers */
+.soc-row{display:grid;grid-template-columns:96px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px}
+.soc-row b{color:var(--c);font-size:14px}
+.soc-more{margin:4px 0 6px}.soc-more summary{cursor:pointer;color:var(--soft);font-size:14px;padding:6px 0}
+.soc-box{border-top:3px solid var(--c)}
+.soc-box .r{display:flex;gap:8px;align-items:center}.soc-box .r b{font-size:20px}
+/* Stats */
+.kpis.st-kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.st-health{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.st-h small{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:4px}
+@media(max-width:760px){.st-health{grid-template-columns:minmax(0,1fr)}.soc-row{grid-template-columns:78px minmax(0,1fr) minmax(0,1fr)}}
