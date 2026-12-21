@@ -29,13 +29,24 @@
   function opOfJob(j) { if (j.operatorId) return j.operatorId; var v = WS.vehicle(j.vehicleId); return v ? v.operatorId : ''; }
   function dueOk(x) { var c = cust0(); return !c || (x.op ? x.op.id : x.v.operatorId) === c; }
   /* the open job booked for this due item, if there is one */
+  /* a later inspection in the plan (x.sched) is stood for only by a job booked near its own day (21 Dec, a Truckfile booking on
+     the same day as the plan's next inspection showed twice): within NEAR days either side, nearest first. The due date itself
+     (not sched) is stood for by any open job of its type, as before. A job type that names the inspection ("PMI Safety
+     Inspection") counts as a PMI. */
+  var NEAR = 14;
+  function typeOk(x, j, ty) { return j.type === ty || (x.key === 'annualTest' && /MOT/.test(j.type)) || (x.key === 'nextPmi' && /^PMI\b|safety inspection/i.test(j.type || '')); }
   function bookedFor(x) {
     var ty = (WS.DUE_JOB && WS.DUE_JOB[x.key]) || x.kind;
-    return WS.state.jobs.filter(function (j) { return j.vehicleId === x.v.id && j.status !== 'done' && j.status !== 'hold' && j.status !== 'cancelled' && (j.type === ty || (x.key === 'annualTest' && /MOT/.test(j.type))); })[0];
+    var js = WS.state.jobs.filter(function (j) { return j.vehicleId === x.v.id && j.status !== 'done' && j.status !== 'hold' && j.status !== 'cancelled' && typeOk(x, j, ty); });
+    if (!x.sched) return js[0];
+    js = js.filter(function (j) { return j.date && Math.abs(WS.daysBetween(x.date, j.date)) <= NEAR; })
+      .sort(function (a, b) { return Math.abs(WS.daysBetween(x.date, a.date)) - Math.abs(WS.daysBetween(x.date, b.date)); });
+    return js[0];
   }
+  O.vcalBookedFor = bookedFor;
   /* once it is booked in, the booking stands for it: the due card no longer shows on the due day as well (owner's video,
      3 Dec: "it's still showing in Monday, so we've got like two copies of it"). Later inspections in the plan still show. */
-  function calOk(x) { return dueOk(x) && (x.sched || !bookedFor(x)); }
+  function calOk(x) { return dueOk(x) && !bookedFor(x); }   // a later inspection with its own booking near it: the booking shows, once
   function jobOk(j) { var c = cust0(); return !c || opOfJob(j) === c; }
   O.vcalJobOk = jobOk;
 
@@ -293,12 +304,14 @@
     wireChips(document.querySelector('.modal'));
   }
   /* click a vehicle that is due: email the customer, call them, or open the vehicle */
+  O.vcalActMail = function (vid, pmiDate) { var f = O.vcalBookedFor; O.vcalBookedFor = bookedFor = function () { return null; }; try { return O.vcalAct(vid, pmiDate); } finally { O.vcalBookedFor = bookedFor = f; } };
   O.vcalAct = function (vid, pmiDate) {
     var v = WS.vehicle(vid); if (!v) return;
     var op = WS.operator(v.operatorId) || {}, S2 = WS.state.settings, T = WS.day(0);
     var due = WS.DUE_KINDS.map(function (k) { return { k: k, d: v[k.key] }; })
       .filter(function (x) { return x.d && WS.daysBetween(T, x.d) <= 60 && !(v.compSkip && v.compSkip[x.k.key] && v.compSkip[x.k.key].date === x.d); })
       .sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+    if (pmiDate) due = due.filter(function (x) { return x.k.key !== 'nextPmi'; }).concat([{ k: WS.DUE_KINDS.filter(function (k) { return k.key === 'nextPmi'; })[0], d: pmiDate }]).sort(function (a, b) { return a.d < b.d ? -1 : 1; });   // opened on a day in the plan: that day (21 Dec)
     var dueTx = due.map(function (x) { return x.k.label + ' ' + WS.parse(x.d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); });
     var joined = dueTx.length > 1 ? dueTx.slice(0, -1).join(', ') + ' and ' + dueTx[dueTx.length - 1] : (dueTx[0] || 'work');
     var first = String(op.contact || '').split(' ')[0] || 'there';
@@ -309,20 +322,30 @@
       '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">' + skips.map(function (x) {
         return '<button type="button" class="btn alt sm" data-vaskip="' + esc(x.k.key) + '">Not doing this ' + esc(x.k.label) + '</button>';
       }).join('') + '<button type="button" class="btn alt sm" id="vaVor">Off the road</button></div></div>';
+    /* already booked in for this one (21 Dec): the booking leads, no email offered first; the email stays one tap away */
+    var bkj = (function () {
+      if (pmiDate) return bookedFor({ v: v, key: 'nextPmi', kind: WS.DUE_SHORT ? WS.DUE_SHORT.nextPmi : 'PMI', date: pmiDate, sched: pmiDate !== v.nextPmi });
+      return due.map(function (x) { return bookedFor({ v: v, key: x.k.key, kind: x.k.label, date: x.d }); }).filter(Boolean)[0] || null;
+    })();
+    var linkable = O.compLink && WS.compOpenJobs && WS.compOpenJobs(v).length ? can.filter(function (i) { return !(i.skip || (v.compSkip && v.compSkip[i.key] && v.compSkip[i.key].date === i.date)); }) : [];
+    if (notDoing && linkable.length) notDoing = notDoing.replace('<button type="button" class="btn alt sm" id="vaVor">', linkable.map(function (i) { return '<button type="button" class="btn sm" data-valink="' + esc(i.key) + '">Already booked in: ' + esc(i.kind) + '</button>'; }).join('') + '<button type="button" class="btn alt sm" id="vaVor">');
     var link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'portal#' + (op.id || '');
     var body = 'Hi ' + first + ',\n\n' + v.reg + ' is due its ' + joined + '. ' + (window.NB ? 'Reply to this email or give us a call and we will book it in.' : 'Pick a day to send it in here: ' + link +
       '\n\nOr just reply to this email and we will book it for you.') + '\n\nThanks,\n' + WS.shortName(S2.name);
     var m = O.modal(v.reg + ' · ' + (op.name || ''),
+      (bkj ? '<div class="flagbox" id="vaBooked" style="margin-bottom:12px;font-size:17px;background:var(--ok-l,#e8f5ec);border-color:var(--ok,#1a7f37)"><b style="font-size:19px">Already booked in: ' + esc(bkj.no) + '</b>, ' + esc(WS.dayLabel(bkj.date)) + ' (' + esc(WS.statusLabel ? WS.statusLabel(bkj.status) : bkj.status) + ').' +
+        '<div class="muted sm" style="margin-top:4px">No email needed. It comes off this list when that job is done.</div><div style="margin-top:8px"><button type="button" class="btn" id="vaJob">Open ' + esc(bkj.no) + '</button> <button type="button" class="lnk" id="vaMail">Email them anyway</button></div></div>' : '') +
+      '<div id="vaMailBox"' + (bkj ? ' hidden' : '') + '>' +
       '<div class="muted sm" style="margin-bottom:10px">Due: <b style="color:var(--ink)">' + esc(joined) + '</b></div>' +
       '<div class="vact"><div><b>' + esc(op.contact || '') + '</b><div class="muted sm">' + esc(op.email || '') + ' · ' + esc(op.phone || '') + '</div></div>' +
       '<a class="btn alt sm" href="tel:' + esc(String(op.phone || '').replace(/\s/g, '')) + '" id="vaCall">Call ' + esc(first) + '</a></div>' +
       '<label class="f" style="margin-top:12px"><span class="lb">Email to ' + esc(op.email || '') + '</span>' +
-      '<textarea class="in" id="vaBody" rows="7">' + esc(body) + '</textarea></label>' +
+      '<textarea class="in" id="vaBody" rows="7">' + esc(body) + '</textarea></label></div>' +
       (pmiDate ? '<div class="vact" style="margin-top:12px"><div><b>Inspection booked for ' + esc(WS.dayLabel(pmiDate)) + '</b><div class="muted sm">Every ' + (WS.pmiWeeksOf ? WS.pmiWeeksOf(v) : (v.pmiWeeks || 6)) + ' weeks. Move this one to fit the diary.</div></div>' +
         '<input class="in" type="date" id="vaMove" value="' + pmiDate + '" style="width:auto;padding:5px 8px"></div>' : '') +
       notDoing +
       '<div class="inline" style="margin-top:4px"><button type="button" class="lnk" id="vaOpen">Open the vehicle file</button></div>',
-      window.NB && O.sendYourself ? 'Send it from my email' : 'Send the email', function () {
+      bkj ? null : window.NB && O.sendYourself ? 'Send it from my email' : 'Send the email', bkj ? null : function () {
         if (window.NB && O.sendYourself) { var tx = $('vaBody').value; O.closeModal(); O.sendYourself(op, v.reg + ' is due', tx); return; }
         WS.notify(op.contact + ', ' + op.name, 'Email', v.reg + ' is due', $('vaBody').value, 'message');
         WS.save();
@@ -330,6 +353,9 @@
         WS.toast('Email to ' + (op.contact || op.name) + ' logged in Alerts. Sending switches on with your email set-up.', 'ok');
       });
     $('vaOpen').onclick = function () { O.closeModal(); O.vehicleFile(vid); };
+    if ($('vaJob')) $('vaJob').onclick = function () { O.closeModal(); if (O.jobCard) O.jobCard(bkj.id); };
+    if ($('vaMail')) $('vaMail').onclick = function () { O.closeModal(); var m2 = O.vcalActMail(vid, pmiDate); return m2; };
+    m.querySelectorAll('[data-valink]').forEach(function (b) { b.onclick = function () { O.closeModal(); O.compLink(vid, b.dataset.valink); }; });
     m.querySelectorAll('[data-vaskip]').forEach(function (b) { b.onclick = function () { O.closeModal(); O.compSkip(vid, b.dataset.vaskip); }; });
     if ($('vaVor')) $('vaVor').onclick = function () {
       if (!confirm('Mark ' + v.reg + ' off the road?\n\nEverything due on it comes off the calendar, the planner and the counts. Nothing is deleted. Put it back on the road from its vehicle file and its dates come straight back.')) return;
