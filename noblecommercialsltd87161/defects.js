@@ -138,6 +138,8 @@
       var go = $('bGo'), go0 = go && go.onclick;
       if (go0) go.onclick = function () {
         var picked = clean(list), sPicked = cleanSvc(svcs), before = WS.state.jobs.length;
+        var wq = sPicked.filter(function (x) { return x.p && WS.unitQty && WS.unitQty(x.p.unit).whole && Math.round(+x.qty) !== +x.qty; })[0];   // 21 Dec: never a 0.5 brake test
+        if (wq) { WS.toast(wq.p.name + ' is counted in whole ' + (/axle/i.test(wq.p.unit || '') ? 'axles' : 'numbers') + ', not ' + wq.qty + '. Change How many under Services.', 'bad'); return; }
         var res = go0.apply(this, arguments);
         if ((picked.length || sPicked.length) && WS.state.jobs.length > before) {
           var j = WS.state.jobs[WS.state.jobs.length - 1], who = (WS.me && WS.me() ? WS.me().first : 'Office');

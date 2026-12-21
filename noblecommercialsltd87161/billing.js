@@ -431,13 +431,22 @@
   }
   /* what the form says now */
   function readForm(j) {
-    var rc = WS.rateFor(j.operatorId), out = { services: [], labour: [], parts: [], sundries: 0, bad: '', zero: [], notes: [], big: [] };
+    var rc = WS.rateFor(j.operatorId), out = { services: [], labour: [], parts: [], sundries: 0, bad: '', zero: [], notes: [], big: [], wholes: [] };
     document.querySelectorAll('#bqSvc tr[data-svc]').forEach(function (tr) {
       var on = tr.querySelector('.bqOn').checked, qty = parseFloat(tr.querySelector('.bqQty').value), price = parseFloat(tr.querySelector('.bqPrice').value), p = WS.priceItem(tr.dataset.svc);
       var amt = on && qty > 0 && price >= 0 ? WS.lineAmt(qty, r2(price)) : 0; tr.querySelector('.bqAmt').textContent = on ? WS.money(amt) : '-';
       if (!on) return;
       if (!(qty > 0) || !(price >= 0) || isNaN(price)) { out.bad = out.bad || 'Check the quantity and price on ' + p.name + '.'; return; }
-      if (WS.unitQty(p.unit).whole && Math.round(qty) !== qty) { out.bad = out.bad || p.name + ' is counted in whole ' + (/axle/i.test(p.unit || '') ? 'axles' : 'numbers') + ', not ' + qty + '.'; return; }   // audit C15: 0.25 of a per axle brake test
+      tr.querySelector('.bqQty').classList.remove('brlow');
+      /* 21 Dec (JC16080: "Brake test is counted in whole axles, not .5. Where do I get that up on here?"): every such row is named,
+         where it is (Services, at the top, Qty), its box outlined; a brake test says how many axles the vehicle has */
+      if (WS.unitQty(p.unit).whole && Math.round(qty) !== qty) {
+        var ax = /axle/i.test(p.unit || ''), n = ax && WS.axleCount ? WS.axleCount(j) : 0;
+        tr.querySelector('.bqQty').classList.add('brlow');
+        out.wholes.push({ id: p.id, axle: ax, n: n });
+        out.bad = (out.bad ? out.bad + ' ' : 'In Services, at the top of this box: ') + p.name + ', Qty says ' + qty + '. ' + (ax ? 'It is charged per axle: put the number of axles' + (n ? ' (this vehicle has ' + n + ')' : '') + '.' : 'Put a whole number, like 1.');
+        return;
+      }   // audit C15: 0.25 of a per axle brake test
       out.services.push({ priceId: p.id, name: p.section + ': ' + p.name, qty: qty, price: r2(price) });
     });
     document.querySelectorAll('#bqLab tr[data-lab]').forEach(function (tr) {
@@ -470,14 +479,23 @@
     $('bqTot').innerHTML = '<div><span>Services' + (f.sundries ? ' and sundries' : '') + '</span><b>' + WS.money(q.fixedNet) + '</b></div><div><span>Labour on defects, ' + WS.hrsDec(q.hours) + ' hours</span><b>' + WS.money(q.labour) + '</b></div>' +
       (q.outHours ? '<div id="bqOoh"><span>Out of hours, ' + WS.hrsDec(q.outHours) + ' hours at the difference</span><b>' + WS.money(r2(q.labourLines[q.labourLines.length - 1].amount)) + '</b></div>' : '') +
       '<div><span>Parts</span><b>' + WS.money(q.partsNet) + '</b></div>' + (q.discount ? '<div><span>Contract discount</span><b>-' + WS.money(q.discount) + '</b></div>' : '') +
-      '<div class="g"><span>Invoice, with VAT</span><span>' + WS.money(q.total) + '</span></div>' + (f.bad ? '<div class="flagbox" style="margin-top:8px">' + esc(f.bad) + '</div>' : '');
+      '<div class="g"><span>Invoice, with VAT</span><span>' + WS.money(q.total) + '</span></div>' + (f.bad ? '<div class="flagbox" id="bqBad" style="margin-top:8px;font-size:16px">' + esc(f.bad) +
+        (f.wholes.length ? '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-bqshow="1">Show me</button>' +
+          f.wholes.filter(function (w) { return w.axle && w.n; }).map(function (w) { return '<button type="button" class="btn alt sm" data-bqaxle="' + esc(w.id) + '" data-n="' + w.n + '">Put ' + w.n + ' axles on ' + esc((WS.priceItem(w.id) || {}).name || 'it') + '</button>'; }).join('') + '</div>' : '') + '</div>' : '');
+    wireBad(j);
     return f;
+  }
+  /* the wrong Qty box: scrolled to and picked; a brake test can take the vehicle's axles in one tap */
+  function showBad() { var x = document.querySelector('#bqSvc .bqQty.brlow'); if (x) { x.scrollIntoView({ block: 'center' }); x.focus(); x.select && x.select(); } }
+  function wireBad(j) {
+    document.querySelectorAll('[data-bqshow]').forEach(function (b) { b.onclick = showBad; });
+    document.querySelectorAll('[data-bqaxle]').forEach(function (b) { b.onclick = function () { var tr = document.querySelector('#bqSvc tr[data-svc="' + b.dataset.bqaxle + '"]'); if (!tr) return; tr.querySelector('.bqQty').value = b.dataset.n; paintTotal(j); }; });
   }
   O.qcPass = function (j) {
     pl0 = {}; WS.partLines(j).forEach(function (p) { pl0[p.key] = p; });
     O.modal('Pass QC on ' + j.no, qcBody(j), 'Pass it', function () {
       var f = paintTotal(j);
-      if (f.bad) { WS.toast(f.bad, 'bad'); return false; }
+      if (f.bad) { WS.toast(f.bad, 'bad'); if (f.wholes.length) showBad(); return false; }
       if (f.big.length && !confirm('Over 24 hours on: ' + f.big.join('; ') + '. That is right?')) return false;
       if (f.zero.length && !confirm(f.zero.join(', ') + (f.zero.length > 1 ? ' have' : ' has') + ' 0 hours. Charge nothing for ' + (f.zero.length > 1 ? 'them' : 'it') + '?')) return false;
       // defect work charged and no part at all (audit C17: none of the first 20 invoices had a part line)

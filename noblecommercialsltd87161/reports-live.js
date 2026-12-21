@@ -72,6 +72,7 @@
         var p = WS.priceItem($('plItem').value), qty = parseFloat($('plQty').value), price = parseFloat($('plPrice').value);
         if (!p) return;
         if (!(qty > 0)) { WS.toast('Put in a quantity.', 'bad'); return; }
+        if (WS.unitQty && WS.unitQty(p.unit).whole && Math.round(qty) !== qty) { WS.toast(p.name + ' is counted in whole ' + (/axle/i.test(p.unit || '') ? 'axles' : 'numbers') + ', not ' + qty + '.', 'bad'); return; }   // 21 Dec: never a 0.5 brake test
         if (!(price >= 0)) { WS.toast('Put in a price.', 'bad'); return; }
         var pr = WS.priceFor(p.id, j.operatorId);
         j.priceLines = j.priceLines || [];
