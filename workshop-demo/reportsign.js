@@ -121,6 +121,7 @@
       WS.save();
     }, 300);
   }
+  O.sendReportOwn = sendIt;
   function controlSign(j, ins0, step) {
     var box = WS.el('div', 'paypin');
     box.innerHTML = '<div class="paypin-c" role="dialog" aria-modal="true" aria-label="Control room sign-off" style="max-width:400px">' +
@@ -158,7 +159,10 @@
       else mf.insertAdjacentHTML('afterbegin', '<button class="btn" id="rsSend">Send to customer</button>');
       var step = O.sheetStep || null;   // an MOT step sheet on screen (motsteps.js): sign and send that one
       if ($('rsSign')) $('rsSign').onclick = function () { controlSign(j, ins, step); };
-      if ($('rsSend')) $('rsSend').onclick = function () { sendIt(j, ins); };
+      /* Send to customer goes straight from the system with the PDF (sendcust.js, 22 Dec); the old way is still there in it */
+      if ($('rsSend')) $('rsSend').onclick = function () { if (O.sendReport && window.WS.pdfFromEl) O.sendReport(j, ins, step); else sendIt(j, ins); };
+      var sent = O.reportSentNote ? O.reportSentNote(j, step) : '';
+      if (sent && $('rsSend')) mf.insertAdjacentHTML('afterbegin', '<span class="pill ok" id="rsSent" style="white-space:normal;max-width:420px">' + esc(sent) + '</span>');
       return r;
     };
     var vf0 = O.vehicleFile;
@@ -172,7 +176,7 @@
       mb.insertAdjacentHTML('beforeend', '<h3 style="margin:16px 0 8px">Inspection reports</h3>' + (list.length ? '<div class="tablewrap"><table class="tbl"><tbody>' + list.map(function (x) {
         var j = x.j, c = WS.reportControlOf(j, x.ins);
         return '<tr><td class="b">' + esc(x.ins.formName || 'Safety inspection') + (x.step ? ' <span class="muted">(MOT step ' + x.step + ')</span>' : '') + '<div class="muted sm">' + esc(WS.dateUK(hd(x))) + (window.isoWeekLabel && isoWeekLabel(hd(x)) ? ' · ' + esc(isoWeekLabel(hd(x))) : '') + ' · ' + esc(j.no) + '</div></td>' +
-          '<td>' + O.pill(c ? 'signed off twice' : 'waiting for the control room', c ? 'ok' : 'warn') + '</td>' +
+          '<td>' + O.pill(c ? 'signed off twice' : 'waiting for the control room', c ? 'ok' : 'warn') + (O.reportSentNote && O.reportSentNote(j, x.step || null) ? '<div class="muted sm" data-rssent style="margin-top:4px">' + esc(O.reportSentNote(j, x.step || null)) + '</div>' : '') + '</td>' +
           '<td class="num"><button class="btn alt sm" data-rsopen="' + j.id + '"' + (x.step ? ' data-rsstep="' + x.step + '"' : '') + '>Open</button></td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="hint">No signed inspection reports for this vehicle yet.</div>'));
       mb.querySelectorAll('[data-rsopen]').forEach(function (b) { b.onclick = function () { O.closeModal(); O.sheetView(b.dataset.rsopen, b.dataset.rsstep ? +b.dataset.rsstep : undefined); }; });
