@@ -3,6 +3,9 @@
 (function () {
   'use strict';
   var CFG = window.LEG_CONFIG || {};
+  var EXT = window.LEG_EXT = window.LEG_EXT || {};
+  ['more', 'home', 'afterHome', 'orderExtras', 'afterOrder'].forEach(function (k) { EXT[k] = EXT[k] || []; });
+  EXT.routes = EXT.routes || {};
   var sb = window.supabase.createClient(CFG.url, CFG.key, {
     auth: { persistSession: true, autoRefreshToken: true, storageKey: 'leg:auth', detectSessionInUrl: false }
   });
@@ -199,8 +202,9 @@
       home: viewHome, orders: viewOrders, order: viewOrder, neworder: viewOrderForm, editorder: viewOrderForm,
       skips: viewSkips, editskip: viewSkipForm, customers: viewCustomers, customer: viewCustomer, newcustomer: viewCustomerForm, editcustomer: viewCustomerForm,
       more: viewMore, stock: viewStock, team: viewTeam, mypin: function () { showNewPin(false); }, imports: viewImports, import: viewImport, xero: viewXero
-    }[r.name] || viewHome;
-    f(r);
+    }[r.name];
+    if (!f && window.LEG_EXT.routes[r.name]) f = function (rr) { window.LEG_EXT.routes[rr.name](rr, X); };
+    (f || viewHome)(r);
   }
   window.addEventListener('hashchange', function () { if (S.loaded || (S.me && S.me.role === 'Driver')) render(); });
   // back to the app after a while away: fresh numbers
@@ -245,7 +249,9 @@
         return '<div class="stat"><div class="v" style="color:' + (r.yard <= 0 ? 'var(--red)' : 'inherit') + '">' + r.yard + '</div><div class="l">' + esc(r.size) + ' in yard · ' + r.out + ' out</div></div>';
       }).join('') + '</div><div class="muted small" style="margin-top:6px">' + inYard + ' in the yard in all.</div>'
         : '<p class="muted small">Put in how many of each size you own and the system works out how many are in the yard. ' + (isMoney() ? '<a href="#/stock">Set skip stock</a>' : 'A Director or Office login can set it.') + '</p>') + '</div>';
+    body += window.LEG_EXT.home.map(function (fn) { try { return fn(X) || ''; } catch (e) { return ''; } }).join('');
     shell('home', body);
+    window.LEG_EXT.afterHome.forEach(function (fn) { try { fn(X); } catch (e) { } });
   }
 
   /* ------------------------------------------------------------ Orders */
@@ -302,6 +308,7 @@
       '<div class="acts">' + (o.status === 'Booked' ? '<button class="btn" id="odone">Mark done</button>' : '') +
       (o.status !== 'Booked' ? '<button class="btn ghost" id="oreopen">Back to booked</button>' : '') +
       '<a class="btn ghost" href="#/editorder/' + o.id + '">Edit</a>' + (o.status === 'Booked' ? '<button class="btn ghost" id="ocancel">Cancel</button>' : '') + '</div>' +
+      window.LEG_EXT.orderExtras.map(function (fn) { try { return fn(o, X) || ''; } catch (e) { return ''; } }).join('') +
       '<p class="muted small">Taken ' + esc(uk(o.created_at)) + '. Marking a delivery done puts the skip on site; an exchange swaps it; a collection takes it off.</p>';
     shell('orders', body);
     function setStatus(st, ask) {
@@ -311,6 +318,7 @@
         refresh().then(function () { var n = S.orders.filter(function (x) { return x.id === o.id; })[0]; toast(n && n.status === st ? 'Order #' + o.order_no + ': ' + st : 'Check the order, it did not change', !(n && n.status === st)); render(); });
       });
     }
+    window.LEG_EXT.afterOrder.forEach(function (fn) { try { fn(o, X); } catch (e) { } });
     if ($('#odone')) $('#odone').onclick = function () { setStatus('Done'); };
     if ($('#oreopen')) $('#oreopen').onclick = function () { setStatus('Booked', 'Put this order back to Booked? Any skip it moved stays where it is: change it in Skips out if needed.'); };
     if ($('#ocancel')) $('#ocancel').onclick = function () { setStatus('Cancelled', 'Cancel order #' + o.order_no + '?'); };
@@ -600,6 +608,8 @@
       (isMoney() ? '<a class="item" href="#/imports"><div class="main2"><div class="h">Import from a spreadsheet' + pill() + '</div><div class="sub">Customers from Xero, invoices from Xero, skips already out</div></div></a>' : '') +
       (isMoney() ? '<a class="item" href="#/xero"><div class="main2"><div class="h">Invoices from Xero' + pill() + '</div><div class="sub">What has gone out: by month, by size, by customer</div></div></a>' : '') +
       (isDirector() ? '<a class="item" href="#/team"><div class="main2"><div class="h">Team and logins</div><div class="sub">Add people, give starting PINs, switch logins off</div></div></a>' : '') +
+      window.LEG_EXT.more.filter(function (m) { return !m.when || m.when(X); }).map(function (m) {
+        return '<a class="item" href="' + m.href + '"><div class="main2"><div class="h">' + esc(m.title) + (m.paid ? pill() : '') + '</div><div class="sub">' + esc(m.sub || '') + '</div></div></a>'; }).join('') +
       '<a class="item" href="#/mypin"><div class="main2"><div class="h">Change my PIN</div><div class="sub">Signed in as ' + esc(S.me.name) + ' (' + esc(S.me.username) + '), ' + esc(S.me.role) + '</div></div></a>' +
       '<button class="item" id="mout" style="text-align:left;font:inherit"><div class="main2"><div class="h">Sign out</div></div></button></div>' +
       '<p class="muted small" style="margin-top:18px">Help: WhatsApp ApexLine on +44 7949 088642.</p>';
@@ -861,5 +871,19 @@
   sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT' && S.me) { S.me = null; showLogin('You have been signed out.'); } });
   start();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { });
+
+  /* ------------------------------------------------------------ plug-ins (dayplan.js, docs.js, reports.js ...)
+     A plug-in file loads before app.js and pushes into window.LEG_EXT:
+       routes[name] = function (r, X) {...}   -> #/name/id/q
+       more.push({ href, title, sub, paid, when(X) })   -> Settings list
+       home.push(function (X) { return html })  + afterHome.push(fn)  -> Today screen
+       orderExtras.push(function (o, X) { return html }) + afterOrder.push(fn(o, X)) -> order page
+     X is the toolkit below. Paid parts call X.pill() in their heading. */
+  var X = {
+    get S() { return S; }, sb: sb, cfg: CFG, A: A, esc: esc, $: $, $$: $$, shell: shell, toast: toast, plainErr: plainErr, refresh: refresh, render: render,
+    pill: pill, daysLeft: daysLeft, role: role, isMoney: isMoney, isDirector: isDirector, todayIso: todayIso, addDays: addDays, uk: uk, ukDay: ukDay,
+    daysSince: daysSince, money: money, money0: money0, num: num, custById: custById, sizes: sizes, seg: seg, bindSegs: bindSegs, segVal: segVal,
+    orderTotals: orderTotals, vatRate: vatRate, postcodeOk: postcodeOk, emailOk: emailOk, orderLine: orderLine, icon: icon
+  };
   window.LEG = { S: S, sb: sb };
 })();
