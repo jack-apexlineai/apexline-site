@@ -62,6 +62,10 @@
   function onScroll(){ if (!ticking) { ticking = true; requestAnimationFrame(frame); } }
   window.addEventListener('scroll', onScroll, { passive: true }); window.addEventListener('resize', onScroll); frame();
 
+  /* pause the background animations of any section that is off screen */
+  if (IO) { var po = new IntersectionObserver(function(es){ es.forEach(function(e){ e.target.classList.toggle('paused', !e.isIntersecting); }); }, { rootMargin: '100px 0px' });
+    $$('.atmo').forEach(function(s){ po.observe(s); }); }
+
   /* magnetic CTA: leans toward the cursor, the label leans further */
   if (fine && !calm) $$('.magnetic').forEach(function(b){
     var lbl = $('.lbl', b);

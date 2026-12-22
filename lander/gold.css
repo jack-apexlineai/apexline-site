@@ -6,10 +6,10 @@ html[data-theme=gold]{
   --accent:#C4A46A; --accent2:#E0C891; --deep:#A8884F; --accent-soft:rgba(201,164,92,.1); --accent-border:rgba(201,164,92,.34);
   --ok:#7FC8A0;
 }
-html[data-theme=gold] body{background:radial-gradient(120% 80% at 50% -10%,#1B1710 0%,var(--bg) 55%) fixed,var(--bg)}
+html[data-theme=gold] body{background:radial-gradient(120% 80% at 50% -10%,#1B1710 0%,var(--bg) 55%) no-repeat,var(--bg)}
 html[data-theme=gold] body:before{background-image:linear-gradient(rgba(255,230,180,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,230,180,.03) 1px,transparent 1px),linear-gradient(rgba(255,230,180,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,230,180,.05) 1px,transparent 1px)}
 /* decorative light, traces and the dial: shift the blue to a muted gold */
-html[data-theme=gold] .sky,html[data-theme=gold] .mark,html[data-theme=gold] .stage:before{filter:hue-rotate(195deg) saturate(.55) brightness(.95)}
+
 html[data-theme=gold] .tone-deep{background:linear-gradient(180deg,transparent,rgba(30,24,14,.7) 30%,rgba(30,24,14,.7) 70%,transparent)}
 html[data-theme=gold] .tone-warm{background:linear-gradient(180deg,transparent,rgba(36,22,12,.5) 40%,transparent)}
 html[data-theme=gold] .tone-lift{background:radial-gradient(70% 50% at 50% 0%,rgba(201,164,92,.1),transparent 70%)}
@@ -43,3 +43,84 @@ html[data-theme=gold] .bigword span{background:linear-gradient(180deg,rgba(227,2
 html[data-theme=gold] .painlist .x:before,html[data-theme=gold] .painlist .x:after{background:#D9776A;box-shadow:0 0 10px rgba(217,119,106,.5)}
 html[data-theme=gold] .tag-demo{background:#E3C98F;color:#140F06}
 html[data-theme=gold] .stage .screen:after{opacity:.55}
+
+/* gold colours set directly (no filters over animated layers: filters force a full repaint every frame) */
+html[data-theme=gold] .nav{background:rgba(11,11,12,.85)}
+html[data-theme=gold] .traces .tr path{stroke:rgba(214,180,110,.15)}
+html[data-theme=gold] .traces .nd circle{fill:#0B0B0C;stroke:rgba(224,200,145,.35)}
+html[data-theme=gold] .traces .fl path{stroke:#E0C891}
+html[data-theme=gold] .tone-hero .g1{background:radial-gradient(closest-side,rgba(196,164,106,.26),rgba(168,136,79,.12) 55%,transparent)}
+html[data-theme=gold] .tone-hero .g2{background:radial-gradient(closest-side,rgba(196,164,106,.06),transparent)}
+html[data-theme=gold] .tone-deep .g1,html[data-theme=gold] .tone-deep .g2,html[data-theme=gold] .tone-ember .g1{background:radial-gradient(closest-side,rgba(196,164,106,.1),transparent)}
+html[data-theme=gold] .tone-warm .g1{background:radial-gradient(closest-side,rgba(210,140,70,.1),transparent)}
+html[data-theme=gold] .sky .beam{background:conic-gradient(from 180deg at 50% 0%,transparent 160deg,rgba(196,164,106,.08) 180deg,transparent 200deg)}
+html[data-theme=gold] .sky .grid{background-image:linear-gradient(rgba(255,230,180,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,230,180,.035) 1px,transparent 1px)}
+html[data-theme=gold] .stage:before{background:radial-gradient(50% 50% at 50% 50%,rgba(196,164,106,.2),rgba(168,136,79,.08) 50%,transparent 72%)}
+html[data-theme=gold] .mark .s1{stop-color:#EAD6A6}
+html[data-theme=gold] .mark .s2{stop-color:#C4A46A}
+html[data-theme=gold] .mark .s3{stop-color:#7A5F2C}
+html[data-theme=gold] .mark .g0,html[data-theme=gold] .mark .g1{stop-color:#C4A46A}
+html[data-theme=gold] .mark .bead{fill:#F3E2B8}
+html[data-theme=gold] .mark .bead-h{fill:#C4A46A}
+html[data-theme=gold] .mark .glyph{stroke:rgba(230,205,150,.07)}
+
+/* ---------- light UI on the black and gold page: every demo, the /try app, its sheets and the mini UIs ---------- */
+html[data-theme=gold] .demo,html[data-theme=gold] .app,html[data-theme=gold] .sheet .box,html[data-theme=gold] .mk,html[data-theme=gold] .brw{
+  --ink:#17140F; --text:#17140F; --silver:#4D463B; --muted:#6F6758; --line:rgba(40,30,10,.1); --line2:rgba(40,30,10,.18);
+  --bg:#FFFFFF; --bg3:#F3EEE5; --accent:#8E713C; --accent2:#7A5F2C; --accent-soft:rgba(196,164,106,.16); --accent-border:rgba(168,136,79,.45);
+  --ok:#1C7F52; --amber:#A8650F; --red:#B93A28;
+  background:#FBF8F2; color:var(--ink);
+  box-shadow:0 0 0 1px rgba(196,164,106,.55),0 0 0 6px rgba(196,164,106,.08),0 50px 120px -40px rgba(196,164,106,.35);
+}
+html[data-theme=gold] .demo-bar,html[data-theme=gold] .app-top{background:#F3EEE5}
+html[data-theme=gold] .demo-bar .dts i,html[data-theme=gold] .app-top .dts i{background:rgba(40,30,10,.18)}
+html[data-theme=gold] .demo .mini,html[data-theme=gold] .app .mini{background:rgba(40,30,10,.07);color:var(--ink)}
+html[data-theme=gold] .demo .mini:hover{background:rgba(40,30,10,.12)}
+html[data-theme=gold] .demo .mini.on,html[data-theme=gold] .app .mini.on{background:#17140F;color:#fff}
+html[data-theme=gold] .demo .inv,html[data-theme=gold] .app .inv{background:#8E713C;color:#fff}
+html[data-theme=gold] .demo .inv.busy,html[data-theme=gold] .app .inv.busy{background:rgba(142,113,60,.18);color:var(--ink)}
+html[data-theme=gold] .demo .inv.busy .fill{background:#8E713C}
+html[data-theme=gold] .demo .inv.done,html[data-theme=gold] .app .inv.done{background:rgba(28,127,82,.12);color:#1C7F52}
+html[data-theme=gold] .br>div{background:#FBF8F2}
+html[data-theme=gold] .fit,html[data-theme=gold] .job,html[data-theme=gold] .sk,html[data-theme=gold] .bill li,html[data-theme=gold] .ord div,html[data-theme=gold] .flow li,html[data-theme=gold] .owed li{background:#fff}
+html[data-theme=gold] .fit.on{border-color:rgba(142,113,60,.5);box-shadow:0 0 0 4px rgba(196,164,106,.14)}
+html[data-theme=gold] .fit.on .av{background:rgba(196,164,106,.2);color:#7A5F2C}
+html[data-theme=gold] .av{background:#F3EEE5}
+html[data-theme=gold] .flow li.done{background:linear-gradient(90deg,rgba(28,127,82,.1),#fff 70%)}
+html[data-theme=gold] .flow li.done i{color:#fff}
+/* /try app */
+html[data-theme=gold] .tabs .pill{background:#17140F}
+html[data-theme=gold] .tabs button[aria-selected=true]{color:#fff}
+html[data-theme=gold] .tabs button .n{background:rgba(40,30,10,.08)}
+html[data-theme=gold] .tabs button[aria-selected=true] .n{background:rgba(255,255,255,.2)}
+@media(max-width:860px){html[data-theme=gold] .tabs button[aria-selected=true]{background:#17140F}}
+html[data-theme=gold] .tabs .badge{background:#8E713C;color:#fff}
+html[data-theme=gold] .row,html[data-theme=gold] .fld input,html[data-theme=gold] .fld select,html[data-theme=gold] .seg2 button,html[data-theme=gold] .mail,html[data-theme=gold] .job{background:#fff;color:var(--ink)}
+html[data-theme=gold] .row.rd{background:linear-gradient(90deg,rgba(185,58,40,.07),#fff 60%)}
+html[data-theme=gold] .lane-p{background:#F6F2EA}
+html[data-theme=gold] .lane-p.target{background:rgba(196,164,106,.14)}
+html[data-theme=gold] .seg2 button[aria-pressed=true]{background:#17140F;color:#fff;border-color:#17140F}
+html[data-theme=gold] .sugg button,html[data-theme=gold] .btn-sm,html[data-theme=gold] .job .ud button{background:rgba(40,30,10,.07);color:var(--ink)}
+html[data-theme=gold] .btn-sm.pri,html[data-theme=gold] .sendbtn{background:#8E713C;color:#fff}
+html[data-theme=gold] .sendbtn.done{background:rgba(28,127,82,.12);color:#1C7F52}
+html[data-theme=gold] .chip{background:rgba(196,164,106,.2);color:#6B5226}
+html[data-theme=gold] .ck[aria-checked=true]{background:#8E713C;border-color:#8E713C;color:#fff}
+html[data-theme=gold] .bulk{background:#fff}
+html[data-theme=gold] .done-card i{color:#fff}
+html[data-theme=gold] .app .btn-p,html[data-theme=gold] .app .btn-s{box-shadow:inset 0 0 0 1px rgba(40,30,10,.14)}
+html[data-theme=gold] .app .btn-s{background:#fff;color:var(--ink)}
+html[data-theme=gold] .try-foot{color:var(--muted)}
+html[data-theme=gold] .sheet{background:rgba(5,5,6,.55)}
+/* product screens: dark bezel, gold edge */
+html[data-theme=gold] .screen,html[data-theme=gold] .dev{background:linear-gradient(180deg,#2C2820,#141210);box-shadow:0 0 0 1px rgba(196,164,106,.55),0 70px 140px -40px rgba(0,0,0,.95),0 0 120px -50px rgba(196,164,106,.45)}
+html[data-theme=gold] .phone{box-shadow:0 0 0 1px rgba(196,164,106,.6),0 50px 100px -20px rgba(0,0,0,.95)}
+html[data-theme=gold] .screen img,html[data-theme=gold] .dev img{background:#F5F2EC}
+html[data-theme=gold] .cc-vis{background:radial-gradient(circle at 80% 0%,rgba(196,164,106,.16),transparent 62%),#1A1712}
+html[data-theme=gold] .mk-h{color:var(--muted)}
+html[data-theme=gold] .ln{background:rgba(40,30,10,.14)}
+html[data-theme=gold] .pl{background:rgba(196,164,106,.18);color:#6B5226;border-color:rgba(168,136,79,.4)}
+html[data-theme=gold] .pl.ok{background:rgba(28,127,82,.1);color:#1C7F52;border-color:rgba(28,127,82,.3)}
+html[data-theme=gold] .pl.am{background:rgba(168,101,15,.1);color:#A8650F;border-color:rgba(168,101,15,.3)}
+html[data-theme=gold] .kpis div{background:#F3EEE5}
+html[data-theme=gold] .brw .bt{background:#F3EEE5}
+html[data-theme=gold] .mods6 div{background:#FBF8F2;color:#8E713C}
