@@ -136,7 +136,7 @@
           pays.map(function (p) {
             var o = byId[p.order_id];
             return '<tr><td>' + (o ? '<a href="#/order/' + o.id + '">#' + o.order_no + '</a>' : '') + '</td><td class="n">' + gbp(X, p.amount_pence) + '</td><td>' + esc(when(p.created_at)) + '</td><td>' +
-              (p.status === 'paid' ? '<span class="pill g">Paid ' + esc(when(p.paid_at)) + '</span>' : p.status === 'open' ? '<span class="pill y">Waiting</span>' : '<span class="pill">' + esc(p.status === 'expired' ? 'Closed' : 'Refunded') + '</span>') + '</td></tr>';
+              (p.status === 'paid' ? '<span class="pill g" title="' + esc(when(p.paid_at)) + '">Paid</span>' : p.status === 'open' ? '<span class="pill y">Waiting</span>' : '<span class="pill">' + esc(p.status === 'expired' ? 'Closed' : 'Refunded') + '</span>') + '</td></tr>';
           }).join('') + '</tbody></table></div></div>' : '');
       X.shell('more', body);
       X.$('#hookcopy').onclick = function () { var i = X.$('#payhook'); i.select(); (navigator.clipboard ? navigator.clipboard.writeText(hook) : Promise.reject()).catch(function () { document.execCommand('copy'); }); X.toast('Webhook address copied'); };
