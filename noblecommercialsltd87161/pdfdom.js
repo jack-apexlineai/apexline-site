@@ -15,9 +15,9 @@
 
   /* ---------------- text ---------------- */
   function ansi(s) {   // WinAnsi: pound sign and accents kept; ticks and arrows as words a PDF font can show
-    return String(s == null ? '' : s).replace(/[‘’ʼ]/g, "'").replace(/[“”]/g, '"').replace(/[–—−]/g, '-')
-      .replace(/[✓✔✅]/g, 'OK').replace(/[✗✘❌✕✖]/g, 'X').replace(/•/g, '\u0095').replace(/…/g, '...')
-      .replace(/[→➜➡]/g, '->').replace(/[←]/g, '<-').replace(/ /g, ' ').replace(/[​-‍️]/g, '')
+    return String(s == null ? '' : s).replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014\u2212]/g, '-')
+      .replace(/[\u2713\u2714\u2705]/g, 'OK').replace(/[\u2717\u2718\u274c\u2715\u2716]/g, 'X').replace(/\u2022/g, '\u0095').replace(/\u2026/g, '...')
+      .replace(/[\u2192\u279c\u27a1]/g, '->').replace(/[\u2190]/g, '<-').replace(/\u00a0/g, ' ').replace(/[\u200b-\u200d\ufe0f]/g, '')
       .replace(/[^\x20-\x7e\x95\xa1-\xff]/g, '');
   }
   function cw(c, bold) { var a = bold ? W_BOLD : W_REG; return c >= 32 && c <= 126 ? a[c - 32] : c === 0x95 ? 350 : c === 0xb7 ? 278 : 556; }

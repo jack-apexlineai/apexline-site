@@ -2548,7 +2548,7 @@
             '<button class="n' + (it.state === 'N/A' ? ' on' : '') + '" data-set="' + si + '|' + ii + '|N/A"' + (locked ? ' disabled' : '') + '>N/A</button>' +
             '</div>' +
             (it.state === 'A' ? '<div class="dnote"><textarea class="in" data-note="' + si + '|' + ii + '" placeholder="What to keep an eye on"' + (locked ? ' disabled' : '') + '>' + esc(it.note) + '</textarea>' +
-              '<div class="inline" style="margin-top:8px">' + (it.photo ? '<img class="thumb" src="' + it.photo + '" alt="advisory photo">' : '') + WS.storePhotoHtml(it, locked ? '' : si + '|' + ii) +
+              '<div class="inline" style="margin-top:8px">' + (it.photo ? (WS.photoTag ? WS.photoTag(it.photo, 'thumb', 'advisory photo') : '<img class="thumb" src="' + it.photo + '" alt="advisory photo">') : '') + WS.storePhotoHtml(it, locked ? '' : si + '|' + ii) +
               (locked ? '' : '<label class="btn alt sm">' + (it.photo || (it.photos || []).length ? '+ Add another photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + si + '|' + ii + '" hidden></label>' + WS.videoBtnHtml(si + '|' + ii, it)) + '</div></div>' : '') +
             (it.state === 'D' ? defBlock(si, ii, it, 0, locked) + (it.more || []).map(function (d, k) { return defBlock(si, ii, d, k + 1, locked); }).join('') +
               (locked ? '' : '<button type="button" class="btn alt sm" data-dadd="' + si + '|' + ii + '" style="margin-top:8px">+ Add another defect</button>') : '') +
@@ -3158,7 +3158,7 @@
       (k ? '<div class="inline" style="justify-content:space-between;margin-bottom:6px"><b class="sm">Defect ' + (k + 1) + '</b>' + (locked ? '' : '<button type="button" class="btn alt sm" data-ddel="' + key + '">Take this one off</button>') + '</div>' : '') +
       '<textarea class="in" data-note="' + key + '" placeholder="What is wrong"' + (locked ? ' disabled' : '') + '>' + esc(d.note) + '</textarea>' +
       '<div class="inline" style="margin-top:8px">' +
-      (d.photo ? '<img class="thumb" src="' + d.photo + '" alt="defect photo">' : '') + WS.storePhotoHtml(d, locked ? '' : key) +
+      (d.photo ? (WS.photoTag ? WS.photoTag(d.photo, 'thumb', 'defect photo') : '<img class="thumb" src="' + d.photo + '" alt="defect photo">') : '') + WS.storePhotoHtml(d, locked ? '' : key) +
       (locked ? '' : '<label class="btn alt sm">' + (d.photo || (d.photos || []).length ? '+ Add another photo' : 'Add photo') + '<input type="file" accept="image/*" capture="environment" data-dph="' + key + '" hidden></label>' + WS.videoBtnHtml(key, d)) +
       '</div>' +
       '<div class="row" style="margin-top:8px">' +
