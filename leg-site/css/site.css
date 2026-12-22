@@ -259,3 +259,27 @@ p { margin: 0; text-wrap: pretty; }
 
 /* Phones: the quote form comes first on the contact page */
 @media (max-width: 899px) { .contact-grid .form { order: -1; } }
+
+/* Hero, 22 Dec (Jack): phones show the whole photo with the front of the cab on the first screen, words and buttons under it.
+   Desktop moves the lorry right, clear of the words. */
+@media (max-width: 759px) {
+  .hero { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; min-height: 100svh; }
+  .hero__img { position: relative; inset: auto; flex: 1 1 auto; min-height: max(38svh, 230px); }
+  .hero__img img { position: absolute; inset: 0; object-position: 22% 62%; }
+  .hero__img::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,16,12,.55) 0%, rgba(10,16,12,0) 28%, rgba(10,16,12,0) 72%, var(--ink) 100%); }
+  .hero::before { display: none; }
+  .hero__inner { padding: 14px 0 22px; }
+  .hero h1 { font-size: clamp(2rem, 8.4vw, 2.6rem); max-width: 14ch; }
+  .hero__sub { margin-top: 10px; font-size: 1rem; }
+  .hero__ctas { margin-top: 18px; gap: 10px; display: grid; grid-template-columns: 1fr 1fr; }
+  .hero__ctas .btn { width: 100%; }
+  .hero__ctas .btn-primary { grid-column: 1 / -1; }
+  .hero__ctas .btn-light, .hero__ctas .btn-ghost { font-size: .92rem; padding-left: 8px; padding-right: 8px; }
+  .hero__meta { margin-top: 14px; }
+}
+@media (min-width: 760px) {
+  .hero__img { left: 36%; }
+  .hero__img img { object-position: 18% 60%; }
+  .hero::before { background: linear-gradient(90deg, rgba(10,16,12,1) 0%, rgba(10,16,12,1) 36%, rgba(10,16,12,.6) 42%, rgba(10,16,12,0) 54%); }
+}
+@media (max-width: 759px) { .draft-tag, .actionbar ~ .draft-tag { top: 64px; bottom: auto; left: auto; right: 14px; font-size: 10px; padding: 4px 8px; } }
