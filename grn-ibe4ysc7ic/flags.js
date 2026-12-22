@@ -9,8 +9,9 @@
    20 Dec (George's asks of 19 and 20 Dec, Monday batch): 'social' is now his own typed-in numbers with trend lines (no app links),
    'stats' (views, achievements, goals completed, health graphs), 'sober' (the counter at the top of Today, private option),
    'links' (Google Drive buttons for his Default diary and Focus sheet, links pasted in Settings).
-   Next drops, in order: 'weather' (Met Office key), 'ai' (AI key), 'focus', 'growth', 'health',
-   'delegate', 'vault', 'reviews', 'news', 'trends', 'property', 'business', 'drive'. */
+   22 Dec (Drop 4, Jack's yes): 'delegate' (Delegated), 'vault' (private documents), 'trends', 'news' (the full News page), 'property'
+   (saved listings, compare, affordability; the Alerts feed tab stays hidden until a 'propfeed' flag, which needs Jack's yes on a source).
+   Next drops: 'ai' (AI key), Met Office key for 'weather', 'business', then 'focus', 'wealth', 'household', 'reviews', 'drive'. */
 window.GRN_ON = [
-  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'social', 'stats', 'sober', 'links', 'settings', 'backup'
+  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'social', 'stats', 'sober', 'links', 'delegate', 'vault', 'trends', 'news', 'property', 'settings', 'backup'
 ];

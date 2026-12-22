@@ -215,7 +215,7 @@ var listSpec = [{ k: 'title', l: 'Listing', req: true, max: 140, ph: 'e.g. 5 acr
 var propState = { tab: 'saved', cmp: [] };
 function pProperty(pg) {
   G.head('Saved listings, comparisons and what you can afford', 'Property');
-  pg.innerHTML = G.tabs('prTabs', [['saved', 'Saved'], ['compare', 'Compare'], ['afford', 'Affordability'], ['feed', 'Alerts feed']], propState.tab) + '<div id="prBody" style="margin-top:16px"></div>';
+  pg.innerHTML = G.tabs('prTabs', [['saved', 'Saved'], ['compare', 'Compare'], ['afford', 'Affordability']].concat(G.on('propfeed') ? [['feed', 'Alerts feed']] : []), propState.tab) + '<div id="prBody" style="margin-top:16px"></div>';
   G.wireTabs(pg, propState, 'tab');
   var body = $('#prBody'), ls = R('listing');
   if (propState.tab === 'saved') {
@@ -233,10 +233,12 @@ function pProperty(pg) {
       '<div class="col"><div class="box"><div class="box-h"><h2>Against your numbers</h2></div><div id="afMine"></div><p class="note" style="margin-top:10px">A guide only, not mortgage advice. Stamp duty and fees are not included.</p></div></div></div>';
     var calc = function () { var p = num($('#afP').value) || 0, dp = num($('#afD').value) || 0, r = num($('#afR').value) || 0, t = num($('#afT').value) || 25, loan = p * (1 - dp / 100), m = mortgage(loan, r, t), h = G.hh(), w = G.worth();
       $('#afOut').innerHTML = p ? '<small>Monthly repayment</small><b>' + money(m) + '</b><p>Deposit ' + money(p - loan) + ', borrowing ' + money(loan) + ' over ' + t + ' years at ' + r + '%.</p>' : '<small>Monthly repayment</small><b>·</b><p>Type a price.</p>';
-      $('#afMine').innerHTML = '<ul class="lines"><li><span class="grow">Deposit needed</span><b>' + money(p - loan) + '</b></li><li><span class="grow">Liquid now (cash, savings, pots)</span><b>' + money(w.liquid + w.pots) + '</b></li><li><span class="grow">Left after bills each month</span><b>' + (h.inc.length ? money(h.disp) : '·') + '</b></li><li><span class="grow">Left after this repayment</span><b class="' + (h.inc.length && h.disp - m < 0 ? 'badc' : '') + '">' + (h.inc.length ? money(h.disp - m) : 'add income on Household') + '</b></li></ul>'; };
+      $('#afMine').innerHTML = '<ul class="lines"><li><span class="grow">Deposit needed</span><b>' + money(p - loan) + '</b></li>' +
+        (G.on('wealth') ? '<li><span class="grow">Liquid now (cash, savings, pots)</span><b>' + money(w.liquid + w.pots) + '</b></li>' : G.on('pots') ? '<li><span class="grow">In your savings pots</span><b>' + money(w.pots) + '</b></li>' : '') +
+        (!G.on('household') ? '' : '<li><span class="grow">Left after bills each month</span><b>' + (h.inc.length ? money(h.disp) : '·') + '</b></li><li><span class="grow">Left after this repayment</span><b class="' + (h.inc.length && h.disp - m < 0 ? 'badc' : '') + '">' + (h.inc.length ? money(h.disp - m) : 'add income on Household') + '</b></li>') + '</ul>'; };
     ['afP', 'afD', 'afR', 'afT'].forEach(function (id) { $('#' + id).addEventListener('input', calc); }); calc();
     $('#afSave').addEventListener('click', function () { G.setPref('aff', { price: $('#afP').value, deposit: num($('#afD').value), rate: num($('#afR').value), term: num($('#afT').value) }).then(function () { G.toast('Saved'); }).catch(G.fail); });
-  } else {
+  } else if (G.on('propfeed')) {
     body.innerHTML = G.connecting('Zoopla and Rightmove alerts', 'Alerts on your filters (smallholdings near Cranleigh, workshops and units around Heathrow) land in a private inbox. Each one is read, checked against your filters, and added here with why it fits, or dropped. Daily at the latest.', 'Jack\'s yes for the inbox and the two alert accounts, George\'s filters, and the AI key') +
       '<div class="box"><div class="box-h"><h2>Your filters</h2></div><p class="note">Set these with Jack when the feed goes live: area, type, buy or rent, size, price and how much leeway.</p></div>';
   }
