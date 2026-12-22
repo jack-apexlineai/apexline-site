@@ -25,8 +25,11 @@
   }
   function parseSize(t) {
     t = String(t || '').toLowerCase();
-    var m = /(\d{1,2})\s*(?:-|\s)?\s*(?:yd|yds|yard|yards|cu\.?\s*yd|cubic)/.exec(t);
-    var s = m ? m[1] + 'yd' : '';
+    var m = /(\d+)\s*(?:-|\s)?\s*(?:yd|yds|yard|yards|cu\.?\s*yd|cubic)/.exec(t);
+    // a date run into the size ("15.06.20268 yard skip") keeps only the last digit
+    var n = m ? m[1].replace(/^0+/, '') : '';
+    if (n && +n > 40) n = n.slice(-1);
+    var s = n ? n + 'yd' : '';
     if (/\bro\s*-?\s*ro\b|roll on/.test(t)) return s ? s + ' RoRo' : 'RoRo';
     if (/\bgrab\b/.test(t)) { var g = /(\d{1,2})\s*t(?:onne)?\b/.exec(t); return g ? g[1] + 't grab' : 'Grab'; }
     if (/\bmini\b/.test(t) && !s) return '';
