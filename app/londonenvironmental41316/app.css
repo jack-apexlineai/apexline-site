@@ -150,3 +150,28 @@ h3 { font-size: 16px; margin: 0 0 10px; }
   .wrole { display: none; }
 }
 .trialpill { vertical-align: middle; font-size: 12px; margin-left: 6px; letter-spacing: 0; }
+
+/* Reports (agent C) */
+.rp-range { font-weight: 700; color: var(--ink2); margin: 2px 0 8px; }
+.rp-parts .chip { text-decoration: none; color: inherit; }
+.rp-parts .chip.on { color: #fff; }
+.rp-custom { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 12px; }
+.rp-custom label { display: block; font-size: 13px; font-weight: 700; color: var(--ink2); margin-bottom: 4px; }
+.rp-custom input { padding: 9px 10px; border-radius: 10px; border: 1px solid #d5dbd7; background: #fff; font-size: 16px; }
+.rp-card { min-width: 0; }
+.rp-stats .v { font-size: clamp(18px, 5.4vw, 28px); overflow-wrap: anywhere; }
+.rp-tw { min-width: 0; }
+.rp-scroll { max-height: none; }
+.rp-scroll .tbl { min-width: 360px; }
+.rp-scroll .tbl th { position: static; }
+.rp-barc { width: 26%; min-width: 60px; }
+.rp-foot td { font-weight: 800; border-top: 2px solid var(--ink); border-bottom: 0; }
+.rp-csv { margin-top: 8px; }
+.rp-empty { padding: 18px 10px; }
+.rp-note { background: var(--yellow-l); color: #5c4500; border-radius: 10px; padding: 8px 12px; margin: 12px 0 0; font-size: 14px; }
+.rp-grid { display: grid; grid-template-columns: 1fr; gap: 0 14px; }
+.rp-grid > .card { min-width: 0; }
+@media (min-width: 1000px) { .rp-grid { grid-template-columns: 1fr 1fr; } }
+.rp-home { display: block; text-decoration: none; color: inherit; }
+.rp-home .stats { grid-template-columns: repeat(2, 1fr); }
+.rp-home .v { font-size: clamp(20px, 6vw, 30px); overflow-wrap: anywhere; }
