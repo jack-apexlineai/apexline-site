@@ -1,0 +1,45 @@
+/* Black and gold preview theme. Only active with ?theme=gold (sets html[data-theme=gold]); navy stays the default.
+   Brushed gold, used on the key phrase, buttons and small accents. Text contrast: ink #F3EEE4 on #0A0908 about 17:1, gold #C9A45C on #0A0908 about 8.6:1. */
+html[data-theme=gold]{
+  --bg:#0A0908; --bg2:#14120E; --bg3:#1C1913; --ink:#F3EEE4; --text:#F3EEE4;
+  --silver:#B4ACA0; --muted:#958D80; --line:rgba(255,240,210,.08); --line2:rgba(255,240,210,.14);
+  --accent:#C9A45C; --accent2:#E3C98F; --deep:#8A6A2E; --accent-soft:rgba(201,164,92,.1); --accent-border:rgba(201,164,92,.34);
+  --ok:#7FC8A0;
+}
+html[data-theme=gold] body{background:radial-gradient(120% 80% at 50% -10%,#1B1710 0%,var(--bg) 55%) fixed,var(--bg)}
+html[data-theme=gold] body:before{background-image:linear-gradient(rgba(255,230,180,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,230,180,.03) 1px,transparent 1px),linear-gradient(rgba(255,230,180,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,230,180,.05) 1px,transparent 1px)}
+/* decorative light, traces and the dial: shift the blue to a muted gold */
+html[data-theme=gold] .sky,html[data-theme=gold] .mark,html[data-theme=gold] .stage:before{filter:hue-rotate(195deg) saturate(.55) brightness(.95)}
+html[data-theme=gold] .tone-deep{background:linear-gradient(180deg,transparent,rgba(30,24,14,.7) 30%,rgba(30,24,14,.7) 70%,transparent)}
+html[data-theme=gold] .tone-warm{background:linear-gradient(180deg,transparent,rgba(36,22,12,.5) 40%,transparent)}
+html[data-theme=gold] .tone-lift{background:radial-gradient(70% 50% at 50% 0%,rgba(201,164,92,.1),transparent 70%)}
+/* the key phrase */
+html[data-theme=gold] .blue,html[data-theme=gold] .punch,html[data-theme=gold] .q.fact b{background:linear-gradient(100deg,#EAD6A6,#C9A45C 45%,#9C7A3C);-webkit-background-clip:text;background-clip:text;color:transparent}
+html[data-theme=gold] .grad{background:linear-gradient(180deg,#fff 20%,#9A9287);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* buttons */
+html[data-theme=gold] .btn-p{background:linear-gradient(180deg,#E0C487,#C9A45C);color:#140F06;box-shadow:0 0 0 1px rgba(255,236,190,.45) inset,0 12px 40px -12px rgba(201,164,92,.55)}
+html[data-theme=gold] .btn-p:hover{background:linear-gradient(180deg,#EBD3A0,#D2AF68);box-shadow:0 0 0 6px rgba(201,164,92,.16),0 16px 50px -12px rgba(201,164,92,.7)}
+html[data-theme=gold] .inv{background:#C9A45C;color:#140F06}
+html[data-theme=gold] .inv.busy{background:rgba(201,164,92,.2);color:var(--ink)}
+html[data-theme=gold] .inv.busy .fill{background:#C9A45C}
+html[data-theme=gold] .stepn{background:linear-gradient(180deg,#E3C98F,#C9A45C);color:#140F06;box-shadow:0 0 30px -4px rgba(201,164,92,.6)}
+html[data-theme=gold] .mini.on{background:var(--ink);color:#0A0908}
+/* surfaces */
+html[data-theme=gold] .q,html[data-theme=gold] .said figure,html[data-theme=gold] .vrow,html[data-theme=gold] .cross,html[data-theme=gold] .riskrow div,html[data-theme=gold] .cc{background:linear-gradient(180deg,rgba(255,240,210,.05),rgba(255,240,210,.015))}
+html[data-theme=gold] .demo,html[data-theme=gold] .br>div{background:rgba(20,18,14,.9)}
+html[data-theme=gold] .five li,html[data-theme=gold] .mk,html[data-theme=gold] .brw{background:#100E0B}
+html[data-theme=gold] .book .box{background:radial-gradient(70% 60% at 50% 0%,rgba(201,164,92,.18),transparent 70%),linear-gradient(180deg,#17140F,#0D0B09)}
+html[data-theme=gold] .founder{background:radial-gradient(80% 120% at 100% 0%,rgba(201,164,92,.14),transparent 60%),linear-gradient(180deg,rgba(255,240,210,.04),rgba(255,240,210,.015))}
+html[data-theme=gold] .door3{background:linear-gradient(180deg,rgba(255,240,210,.07),rgba(20,18,14,.88))}
+html[data-theme=gold] .vs .me{background:linear-gradient(160deg,rgba(201,164,92,.16),rgba(20,18,14,.85))}
+html[data-theme=gold] .cc.lead{background:linear-gradient(180deg,rgba(201,164,92,.14),rgba(20,18,14,.92) 55%)}
+html[data-theme=gold] .cc-vis{background:radial-gradient(circle at 80% 0%,rgba(201,164,92,.16),transparent 62%),#14110C}
+html[data-theme=gold] .screen,html[data-theme=gold] .dev,html[data-theme=gold] .phone{background:linear-gradient(180deg,#38342C,#12100D)}
+html[data-theme=gold] .screen{box-shadow:0 0 0 1px rgba(255,240,210,.1) inset,0 70px 140px -30px rgba(0,0,0,.95),0 0 120px -40px rgba(201,164,92,.35)}
+html[data-theme=gold] .nav{background:rgba(10,9,8,.7)}
+html[data-theme=gold] .nav.scrolled{background:rgba(10,9,8,.85)}
+html[data-theme=gold] .prod-menu{background:rgba(24,21,16,.94)}
+html[data-theme=gold] .bigword span{background:linear-gradient(180deg,rgba(227,201,143,.45),rgba(201,164,92,.06) 70%,transparent);-webkit-background-clip:text;background-clip:text;color:transparent}
+html[data-theme=gold] .painlist .x:before,html[data-theme=gold] .painlist .x:after{background:#D9776A;box-shadow:0 0 10px rgba(217,119,106,.5)}
+html[data-theme=gold] .tag-demo{background:#E3C98F;color:#140F06}
+html[data-theme=gold] .stage .screen:after{opacity:.55}
