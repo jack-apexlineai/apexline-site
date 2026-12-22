@@ -59,6 +59,8 @@
       f('bzphone', 'Phone', b.phone, '020 ...') + f('bzemail', 'Email (replies go here)', b.email, 'office@...') +
       f('bzcarrier', 'Waste carrier registration number', b.carrier_reg, 'CBDU...') + f('bzpermit', 'Environmental permit or exemption number', b.permit_no, '') +
       f('bzco', 'Company number', b.company_no, '') +
+      '<div><label for="bzvat">VAT on your prices</label><select id="bzvat"><option value="20"' + (+(b.vat_rate == null ? 20 : b.vat_rate) === 20 ? ' selected' : '') + '>Add 20% VAT</option>' +
+      '<option value="0"' + (b.vat_rate === 0 || b.vat_rate === '0' ? ' selected' : '') + '>No VAT (not VAT registered)</option></select></div>' +
       '<div class="full"><label>Waste types and EWC codes</label><div class="ewcrows" id="ewcrows"></div>' +
       '<button type="button" class="btn ghost sm" id="ewcadd" style="margin-top:8px">+ Add a waste type</button>' +
       '<div class="small muted" style="margin-top:6px">These names are the waste types on the order form. The EWC code prints on the waste transfer note.</div></div>' +
@@ -100,7 +102,7 @@
       nb.legal_name = v('bzlegal'); nb.address = v('bzaddr'); nb.phone = v('bzphone'); nb.email = v('bzemail');
       nb.carrier_reg = v('bzcarrier'); nb.permit_no = v('bzpermit'); nb.company_no = v('bzco');
       if (!nb.name) nb.name = nb.legal_name;
-      if (nb.vat_rate == null) nb.vat_rate = 20;
+      nb.vat_rate = +X.$('#bzvat').value === 0 ? 0 : 20;
       var btn = X.$('#bzsave'); btn.disabled = true; btn.textContent = 'Saving...';
       X.sb.from('leg_settings').upsert([{ key: 'business', value: nb }, { key: 'waste_types_ewc', value: rows }, { key: 'waste_types', value: rows.map(function (w) { return w.name; }) }]).then(function (res) {
         if (res.error) { btn.disabled = false; btn.textContent = 'Save business details'; err.textContent = X.plainErr(res.error); err.hidden = false; return; }

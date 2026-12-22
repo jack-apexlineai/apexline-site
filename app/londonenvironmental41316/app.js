@@ -37,7 +37,7 @@
   function pill() { var d = daysLeft(); return d > 0 ? ' <span class="pill y trialpill" title="Included while you try it">' + d + (d === 1 ? ' day left' : ' days left') + '</span>' : ''; }
   function isMoney() { return role() === 'Director' || role() === 'Office'; }
   function isDirector() { return role() === 'Director'; }
-  function vatRate() { return +((S.settings.business || {}).vat_rate || 20); }
+  function vatRate() { var v = (S.settings.business || {}).vat_rate; return v === 0 || v === '0' ? 0 : +(v || 20); }
   function sizes() { var l = S.settings.sizes || ['4yd', '6yd', '8yd', '12yd']; S.stock.forEach(function (s) { if (l.indexOf(s.size) < 0) l = l.concat([s.size]); }); return l; }
   function custById(id) { for (var i = 0; i < S.customers.length; i++) if (S.customers[i].id === id) return S.customers[i]; return null; }
   function toast(msg, bad) {
