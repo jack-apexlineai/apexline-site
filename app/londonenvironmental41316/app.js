@@ -29,6 +29,9 @@
   function postcodeOk(p) { return !p || /^[A-Z]{1,2}[0-9][A-Z0-9]?\s?[0-9][A-Z]{2}$/i.test(String(p).trim()) || /^[A-Z]{1,2}[0-9][A-Z0-9]?$/i.test(String(p).trim()); }
   function emailOk(e) { return !e || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e).trim()); }
   function role() { return S.me && S.me.role; }
+  // the parts beyond the order pad show how long is left on the try-out; the order pad and customers never do
+  function daysLeft() { var t = S.settings.trial; if (!t || !t.start) return 0; return Math.max(0, (+t.days || 14) - daysSince(t.start)); }
+  function pill() { var d = daysLeft(); return d > 0 ? ' <span class="pill y trialpill" title="Included while you try it">' + d + (d === 1 ? ' day left' : ' days left') + '</span>' : ''; }
   function isMoney() { return role() === 'Director' || role() === 'Office'; }
   function isDirector() { return role() === 'Director'; }
   function vatRate() { return +((S.settings.business || {}).vat_rate || 20); }
@@ -40,7 +43,7 @@
   }
   function plainErr(e) {
     var m = (e && (e.message || e.error_description)) || String(e || '');
-    if (/customers_name_uq/.test(m)) return 'A customer with that name is already in the system.';
+    if (/leg_customers_name_uq/.test(m)) return 'A customer with that name is already in the system.';
     if (/JWT|not signed|session/i.test(m)) return 'You have been signed out. Sign in again.';
     if (/Failed to fetch|NetworkError|network/i.test(m)) return 'No connection. Nothing was saved. Try again when you have signal.';
     if (/row-level security|permission denied/i.test(m)) return 'Your login cannot do that.';
@@ -61,13 +64,13 @@
   function must(r) { if (r.error) throw r.error; return r.data; }
   function loadAll() {
     var q = [
-      sb.from('customers').select('*').order('name'),
-      sb.from('orders').select('*').order('job_date', { ascending: false }).order('order_no', { ascending: false }).limit(5000),
-      sb.from('skips_out').select('*').is('collected_on', null).order('delivered_on'),
-      sb.from('skip_stock').select('*').order('sort'),
-      sb.from('settings').select('*')
+      sb.from('leg_customers').select('*').order('name'),
+      sb.from('leg_orders').select('*').order('job_date', { ascending: false }).order('order_no', { ascending: false }).limit(5000),
+      sb.from('leg_skips_out').select('*').is('collected_on', null).order('delivered_on'),
+      sb.from('leg_skip_stock').select('*').order('sort'),
+      sb.from('leg_settings').select('*')
     ];
-    if (isDirector()) q.push(sb.from('staff').select('*').order('name'));
+    if (isDirector()) q.push(sb.from('leg_staff').select('*').order('name'));
     return Promise.all(q).then(function (rs) {
       S.customers = must(rs[0]); S.orders = must(rs[1]); S.skips = must(rs[2]); S.stock = must(rs[3]);
       S.settings = {}; must(rs[4]).forEach(function (r) { S.settings[r.key] = r.value; });
@@ -93,7 +96,7 @@
       var u = lu.value.trim().toLowerCase(), p = lp.value.trim(), err = $('#lerr'), b = $('#lb');
       if (!u || !/^[0-9]{4,6}$/.test(p)) { err.textContent = 'Put in your name and your PIN.'; err.hidden = false; return; }
       b.disabled = true; b.textContent = 'Signing in...'; err.hidden = true;
-      fetch(CFG.url + '/functions/v1/staff-login', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.key, Authorization: 'Bearer ' + CFG.key }, body: JSON.stringify({ username: u, pin: p }) })
+      fetch(CFG.url + '/functions/v1/leg-staff-login', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CFG.key, Authorization: 'Bearer ' + CFG.key }, body: JSON.stringify({ username: u, pin: p }) })
         .then(function (r) { return r.json(); })
         .then(function (r) {
           if (!r.ok) throw new Error(r.reason || 'That name or PIN is not right.');
@@ -124,7 +127,7 @@
       var a = $('#p1').value.trim(), b2 = $('#p2').value.trim(), err = $('#perr');
       if (a !== b2) { err.textContent = 'The two PINs are not the same.'; err.hidden = false; return; }
       $('#pb').disabled = true;
-      sb.rpc('set_my_pin', { p_new: a }).then(function (r) {
+      sb.rpc('leg_set_my_pin', { p_new: a }).then(function (r) {
         $('#pb').disabled = false;
         if (r.error) { err.textContent = plainErr(r.error); err.hidden = false; return; }
         if (!r.data.ok) { err.textContent = r.data.reason; err.hidden = false; return; }
@@ -139,7 +142,7 @@
   function start() {
     return sb.auth.getSession().then(function (r) {
       if (!r.data.session) return showLogin();
-      return sb.rpc('whoami').then(function (w) {
+      return sb.rpc('leg_whoami').then(function (w) {
         if (w.error || !w.data || !w.data.active) { return sb.auth.signOut().then(function () { showLogin(w.data && !w.data.active ? 'That sign in is switched off.' : ''); }); }
         S.me = w.data;
         if (w.data.must_change) return showNewPin(true);
@@ -153,7 +156,7 @@
   function driverHome() {
     document.getElementById('boot').hidden = true;
     var d = todayIso();
-    sb.rpc('driver_jobs', { p_date: d }).then(function (r) {
+    sb.rpc('leg_driver_jobs', { p_date: d }).then(function (r) {
       var jobs = r.data || [];
       root.innerHTML = topbar() + '<div class="main" style="padding-bottom:30px"><h2>Today, ' + esc(ukDay(d)) + '</h2>' +
         (jobs.length ? '<div class="list">' + jobs.map(function (j) {
@@ -237,7 +240,7 @@
       '<a class="stat" href="#/skips"><div class="v" style="color:' + (long ? 'var(--red)' : 'inherit') + '">' + long + '</div><div class="l">Out 28 days or more</div></a></div>' +
       '<div class="card"><div class="row sp"><h3 style="margin:0">Today\'s jobs</h3><a class="small" href="#/orders/day/' + d + '">See all</a></div><div class="list" style="margin-top:10px">' +
       (today.length ? today.map(orderLine).join('') : '<div class="empty">Nothing booked for today.</div>') + '</div></div>' +
-      '<div class="card"><div class="row sp"><h3 style="margin:0">Skips in the yard</h3>' + (isMoney() ? '<a class="small" href="#/stock">Skip stock</a>' : '') + '</div>' +
+      '<div class="card"><div class="row sp"><h3 style="margin:0">Skips in the yard' + pill() + '</h3>' + (isMoney() ? '<a class="small" href="#/stock">Skip stock</a>' : '') + '</div>' +
       (hasStock ? '<div class="stats" style="margin:10px 0 0">' + stockRows().filter(function (r) { return r.owned || r.out; }).map(function (r) {
         return '<div class="stat"><div class="v" style="color:' + (r.yard <= 0 ? 'var(--red)' : 'inherit') + '">' + r.yard + '</div><div class="l">' + esc(r.size) + ' in yard · ' + r.out + ' out</div></div>';
       }).join('') + '</div><div class="muted small" style="margin-top:6px">' + inYard + ' in the yard in all.</div>'
@@ -303,7 +306,7 @@
     shell('orders', body);
     function setStatus(st, ask) {
       if (ask && !confirm(ask)) return;
-      sb.from('orders').update({ status: st }).eq('id', o.id).then(function (res) {
+      sb.from('leg_orders').update({ status: st }).eq('id', o.id).then(function (res) {
         if (res.error) return toast(plainErr(res.error), true);
         refresh().then(function () { var n = S.orders.filter(function (x) { return x.id === o.id; })[0]; toast(n && n.status === st ? 'Order #' + o.order_no + ': ' + st : 'Check the order, it did not change', !(n && n.status === st)); render(); });
       });
@@ -401,7 +404,7 @@
       };
       if (o) row.status = $('#ostatus').value;
       var b = $('#osave'); b.disabled = true; b.textContent = 'Saving...';
-      var q = o ? sb.from('orders').update(row).eq('id', o.id).select().single() : sb.from('orders').insert(row).select().single();
+      var q = o ? sb.from('leg_orders').update(row).eq('id', o.id).select().single() : sb.from('leg_orders').insert(row).select().single();
       q.then(function (res) {
         if (res.error) { b.disabled = false; b.textContent = o ? 'Save changes' : 'Book it'; err.textContent = plainErr(res.error); err.hidden = false; return; }
         var id = res.data.id, no = res.data.order_no;
@@ -420,7 +423,7 @@
   var sFilt = { q: '', size: 'All' };
   function viewSkips() {
     var szs = ['All'].concat(sizes().filter(function (s) { return S.skips.some(function (k) { return k.size === s; }); }));
-    var body = '<div class="row sp"><h2>Skips out on hire</h2><span class="pill k">' + S.skips.length + ' out</span></div>' +
+    var body = '<div class="row sp"><h2>Skips out on hire' + pill() + '</h2><span class="pill k">' + S.skips.length + ' out</span></div>' +
       '<input class="search" id="sq" placeholder="Search customer, address, postcode" value="' + esc(sFilt.q) + '">' +
       '<div class="chips" style="margin-top:10px">' + szs.map(function (s) { return '<button class="chip' + (sFilt.size === s ? ' on' : '') + '" data-sz="' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + '</div>' +
       '<div class="list" id="sl"></div><p class="muted small">Longest out first. Green under 14 days, yellow 14 to 27, red 28 or more.</p>';
@@ -448,7 +451,7 @@
           if (!pd.ok || !pd.v) return toast('That date is not right. Use dd/mm/yyyy.', true);
           if (pd.v < String(s.delivered_on).slice(0, 10)) return toast('Collected cannot be before it was delivered (' + uk(s.delivered_on) + ').', true);
           if (pd.v > todayIso()) return toast('Collected cannot be in the future.', true);
-          sb.from('skips_out').update({ collected_on: pd.v }).eq('id', s.id).then(function (res) {
+          sb.from('leg_skips_out').update({ collected_on: pd.v }).eq('id', s.id).then(function (res) {
             if (res.error) return toast(plainErr(res.error), true);
             refresh().then(function () { toast(S.skips.some(function (x) { return x.id === s.id; }) ? 'Check it, the skip still shows as out' : 'Marked collected', S.skips.some(function (x) { return x.id === s.id; })); viewSkips(); });
           });
@@ -536,7 +539,7 @@
         billing_postcode: $('#cpc').value.trim().toUpperCase() || null, notes: $('#cnotes').value.trim() || null };
       if (c) row.archived = $('#carch').checked;
       var b = $('#csave'); b.disabled = true;
-      (c ? sb.from('customers').update(row).eq('id', c.id).select().single() : sb.from('customers').insert(row).select().single()).then(function (res) {
+      (c ? sb.from('leg_customers').update(row).eq('id', c.id).select().single() : sb.from('leg_customers').insert(row).select().single()).then(function (res) {
         if (res.error) { b.disabled = false; err.textContent = plainErr(res.error); err.hidden = false; return; }
         var id = res.data.id; form.removeAttribute('data-dirty');
         refresh().then(function () {
@@ -551,9 +554,9 @@
   /* ------------------------------------------------------------ Settings */
   function viewMore() {
     var body = '<h2>Settings</h2><div class="list">' +
-      (isMoney() ? '<a class="item" href="#/stock"><div class="main2"><div class="h">Skip stock</div><div class="sub">How many of each size you own; the yard count works itself out</div></div></a>' : '') +
-      (isMoney() ? '<a class="item" href="#/imports"><div class="main2"><div class="h">Import from a spreadsheet</div><div class="sub">Customers from Xero, invoices from Xero, skips already out</div></div></a>' : '') +
-      (isMoney() ? '<a class="item" href="#/xero"><div class="main2"><div class="h">Invoices from Xero</div><div class="sub">What has gone out: by month, by size, by customer</div></div></a>' : '') +
+      (isMoney() ? '<a class="item" href="#/stock"><div class="main2"><div class="h">Skip stock' + pill() + '</div><div class="sub">How many of each size you own; the yard count works itself out</div></div></a>' : '') +
+      (isMoney() ? '<a class="item" href="#/imports"><div class="main2"><div class="h">Import from a spreadsheet' + pill() + '</div><div class="sub">Customers from Xero, invoices from Xero, skips already out</div></div></a>' : '') +
+      (isMoney() ? '<a class="item" href="#/xero"><div class="main2"><div class="h">Invoices from Xero' + pill() + '</div><div class="sub">What has gone out: by month, by size, by customer</div></div></a>' : '') +
       (isDirector() ? '<a class="item" href="#/team"><div class="main2"><div class="h">Team and logins</div><div class="sub">Add people, give starting PINs, switch logins off</div></div></a>' : '') +
       '<a class="item" href="#/mypin"><div class="main2"><div class="h">Change my PIN</div><div class="sub">Signed in as ' + esc(S.me.name) + ' (' + esc(S.me.username) + '), ' + esc(S.me.role) + '</div></div></a>' +
       '<button class="item" id="mout" style="text-align:left;font:inherit"><div class="main2"><div class="h">Sign out</div></div></button></div>' +
@@ -565,7 +568,7 @@
   function viewStock() {
     if (!isMoney()) return viewMore();
     var rows = stockRows();
-    var body = '<a class="back" href="#/more">&larr; Settings</a><h2>Skip stock</h2>' +
+    var body = '<a class="back" href="#/more">&larr; Settings</a><h2>Skip stock' + pill() + '</h2>' +
       '<form id="stf" class="card"><p class="muted small" style="margin-top:0">Put in how many of each size you own in total (in the yard and out on hire). Out on hire comes from Skips out.</p>' +
       '<div class="stock" style="font-size:12px;font-weight:700;color:var(--muted)"><span>Size</span><span>Own</span><span>Out</span><span>In yard</span></div>' +
       rows.map(function (r) { return '<div class="stock" style="margin-top:8px"><span class="size">' + esc(r.size) + '</span><input inputmode="numeric" data-size="' + esc(r.size) + '" value="' + r.owned + '"><b style="text-align:center">' + r.out + '</b><b style="text-align:center" data-yard="' + esc(r.size) + '">' + r.yard + '</b></div>'; }).join('') +
@@ -578,10 +581,10 @@
       var s = $('#newsize').value.trim();
       if (!s) return; if (s.length > 20) return toast('Keep the size short, e.g. 20yd RoRo', true);
       if (S.stock.some(function (x) { return x.size.toLowerCase() === s.toLowerCase(); })) return toast('That size is already there', true);
-      sb.from('skip_stock').insert({ size: s, owned: 0, sort: S.stock.length + 1 }).then(function (res) {
+      sb.from('leg_skip_stock').insert({ size: s, owned: 0, sort: S.stock.length + 1 }).then(function (res) {
         if (res.error) return toast(plainErr(res.error), true);
         var l = (S.settings.sizes || []).concat([s]);
-        sb.from('settings').upsert({ key: 'sizes', value: l }).then(function () { refresh().then(function () { toast('Size added'); viewStock(); }); });
+        sb.from('leg_settings').upsert({ key: 'sizes', value: l }).then(function () { refresh().then(function () { toast('Size added'); viewStock(); }); });
       });
     };
     form.onsubmit = function (e) {
@@ -596,7 +599,7 @@
       if (bad.length) { $('#sterr').innerHTML = bad.map(esc).join('<br>'); $('#sterr').hidden = false; return; }
       if (!ups.length) return toast('Nothing changed');
       $('#stsave').disabled = true;
-      Promise.all(ups.map(function (u) { return sb.from('skip_stock').update({ owned: u.owned }).eq('size', u.size); })).then(function (rs) {
+      Promise.all(ups.map(function (u) { return sb.from('leg_skip_stock').update({ owned: u.owned }).eq('size', u.size); })).then(function (rs) {
         var e2 = rs.filter(function (r) { return r.error; })[0];
         if (e2) { $('#stsave').disabled = false; return toast(plainErr(e2.error), true); }
         form.removeAttribute('data-dirty');
@@ -610,7 +613,7 @@
 
   function viewTeam() {
     if (!isDirector()) return viewMore();
-    sb.rpc('staff_login_status').then(function (st) {
+    sb.rpc('leg_staff_login_status').then(function (st) {
       var stat = {}; (st.data || []).forEach(function (x) { stat[x.staff_id] = x; });
       var body = '<a class="back" href="#/more">&larr; Settings</a><h2>Team and logins</h2>' +
         '<div class="card"><p class="muted small" style="margin-top:0">Director: everything. Office: everything but the team. Booking: customers, orders, skips (no imports, no Xero figures). Driver: today\'s jobs only for now. Directors have 6 number PINs, everyone else 4. Five wrong PINs lock a login for 15 minutes; a new starting PIN unlocks it.</p></div>' +
@@ -636,7 +639,7 @@
         if (!n) { err.textContent = 'Put in their name.'; err.hidden = false; return; }
         if (!/^[a-z0-9._-]{2,30}$/.test(u)) { err.textContent = 'Sign in name: 2 to 30 letters or numbers, no spaces.'; err.hidden = false; return; }
         if (S.staff.some(function (x) { return x.username.toLowerCase() === u; })) { err.textContent = 'Someone already signs in as ' + u + '.'; err.hidden = false; return; }
-        sb.from('staff').insert({ name: n, username: u, role: segVal(form, 'role') }).select().single().then(function (res) {
+        sb.from('leg_staff').insert({ name: n, username: u, role: segVal(form, 'role') }).select().single().then(function (res) {
           if (res.error) { err.textContent = plainErr(res.error); err.hidden = false; return; }
           refresh().then(function () { toast(n + ' added. Now give them a starting PIN.'); viewTeam(); });
         });
@@ -645,12 +648,12 @@
         b.onclick = function () {
           var p = S.staff.filter(function (x) { return x.id === b.dataset.pin; })[0];
           if (!confirm('Give ' + p.name + ' a new starting PIN? Their old PIN stops working and they pick their own the first time they sign in.')) return;
-          sb.rpc('set_start_pin', { p_staff: p.id }).then(function (res) {
+          sb.rpc('leg_set_start_pin', { p_staff: p.id }).then(function (res) {
             if (res.error || !res.data.ok) return toast(res.error ? plainErr(res.error) : res.data.reason, true);
             $('#pinshow').innerHTML = '<div class="card" style="border-color:var(--yellow)"><h3>Starting PIN for ' + esc(p.name) + '</h3><div class="pinbig">' + esc(res.data.pin) + '</div>' +
               '<p class="small">Sign in name <b>' + esc(p.username) + '</b>. Tell them in person or by phone. It is shown once and works once: they pick their own PIN straight after.</p></div>';
             $('#pinshow').scrollIntoView({ block: 'center' });
-            sb.rpc('staff_login_status').then(function () { });
+            sb.rpc('leg_staff_login_status').then(function () { });
           });
         };
       });
@@ -658,7 +661,7 @@
         b.onclick = function () {
           var p = S.staff.filter(function (x) { return x.id === b.dataset.act; })[0];
           if (p.active && !confirm('Switch off ' + p.name + '? They will not be able to sign in.')) return;
-          sb.from('staff').update({ active: !p.active }).eq('id', p.id).then(function (res) {
+          sb.from('leg_staff').update({ active: !p.active }).eq('id', p.id).then(function (res) {
             if (res.error) return toast(plainErr(res.error), true);
             refresh().then(function () { toast(p.name + (p.active ? ' switched off' : ' switched on')); viewTeam(); });
           });
@@ -669,171 +672,30 @@
 
   /* ------------------------------------------------------------ Imports */
   // The same three steps for every import: get the template, upload, check, then Add. Nothing is emailed.
-  function H(h) { return A.norm(String(h || '').replace(/^\*/, '')).replace(/ /g, ''); }
-  function pick(row, map, keys) { for (var i = 0; i < keys.length; i++) { var k = map[keys[i]]; if (k != null && String(row[k] || '').trim() !== '') return String(row[k]).trim(); } return ''; }
-  function headMap(headers) { var m = {}; headers.forEach(function (h, i) { var k = H(h); if (k && m[k] == null) m[k] = i; }); return m; }
-  function termsFrom(day, term) {
-    var d = parseInt(day, 10); term = String(term || '').toUpperCase();
-    if (!term && !d) return '';
-    if (/DAYSAFTERBILLDATE|DAYS AFTER/.test(term) && d) return d + ' days';
-    if (/OFFOLLOWINGMONTH|FOLLOWING MONTH/.test(term) && d) return 'Day ' + d + ' of the next month';
-    if (/DAYSAFTERBILLMONTH|END OF/.test(term)) return d ? d + ' days after month end' : 'End of month';
-    if (/OFCURRENTMONTH|CURRENT MONTH/.test(term) && d) return 'Day ' + d + ' of the month';
-    return d ? d + ' days' : '';
-  }
-  function parseSize(t) {
-    t = String(t || '').toLowerCase();
-    var m = /(\d{1,2})\s*(?:-|\s)?\s*(?:yd|yds|yard|yards|cu\.?\s*yd|cubic)/.exec(t);
-    var s = m ? m[1] + 'yd' : '';
-    if (/\bro\s*-?\s*ro\b|roll on/.test(t)) return s ? s + ' RoRo' : 'RoRo';
-    if (/\bgrab\b/.test(t)) { var g = /(\d{1,2})\s*t(?:onne)?\b/.exec(t); return g ? g[1] + 't grab' : 'Grab'; }
-    if (/\bmini\b/.test(t) && !s) return '';
-    return s;
-  }
-  function parseService(t) {
-    t = String(t || '').toLowerCase();
-    if (/exchange|exch\b|swap/.test(t)) return 'Exchange';
-    if (/wait\s*(&|and|n)?\s*load|w\s*&\s*l\b/.test(t)) return 'Wait and load';
-    if (/collect/.test(t)) return 'Collection';
-    if (/permit/.test(t)) return 'Permit';
-    if (/deliver|hire|skip/.test(t)) return 'Delivery';
-    return '';
-  }
-  var IMP = {
-    customers: {
-      title: 'Customers', sub: 'From Xero: Contacts, All contacts, Export (CSV). Or fill our template.',
-      template: [['Name', 'Contact', 'Email', 'Invoice email', 'Phone', 'Billing address', 'Postcode', 'Payment terms', 'Notes'],
-        ['Example Builders Ltd', 'Sam Smith', 'sam@example.co.uk', 'accounts@example.co.uk', '07700 900123', '1 High Street, Slough', 'SL1 1AA', '30 days', 'Delete this example row']],
-      parse: function (headers, rows) {
-        var m = headMap(headers);
-        if (m.contactname == null && m.name == null) return { error: 'This file has no ContactName or Name column. Use the Xero contacts export or our template.' };
-        var have = {}; S.customers.forEach(function (c) { have[normName(c.name)] = c; });
-        var seen = {};
-        return {
-          rows: rows.map(function (r, i) {
-            var name = pick(r, m, ['contactname', 'name']).replace(/\s+/g, ' ');
-            var fl = [pick(r, m, ['firstname']), pick(r, m, ['lastname'])].filter(Boolean).join(' ');
-            var po = ['poaddressline1', 'poaddressline2', 'poaddressline3', 'poaddressline4', 'pocity', 'poregion'].map(function (k) { return pick(r, m, [k]); }).filter(Boolean);
-            var sa = ['saaddressline1', 'saaddressline2', 'saaddressline3', 'saaddressline4', 'sacity', 'saregion'].map(function (k) { return pick(r, m, [k]); }).filter(Boolean);
-            var addr = pick(r, m, ['billingaddress', 'address']) || (po.length ? po : sa).join(', ');
-            var pc = (pick(r, m, ['postcode', 'billingpostcode']) || (po.length ? pick(r, m, ['popostalcode']) : pick(r, m, ['sapostalcode'])) || pick(r, m, ['popostalcode', 'sapostalcode'])).toUpperCase();
-            var phone = pick(r, m, ['phone', 'phonenumber', 'mobilenumber', 'mobile', 'ddinumber']);
-            var email = pick(r, m, ['email', 'emailaddress']);
-            var out = { name: name, contact: pick(r, m, ['contact', 'poattentionto']) || fl, email: email, invoice_email: pick(r, m, ['invoiceemail']), phone: phone,
-              billing_address: addr, billing_postcode: pc, terms: pick(r, m, ['paymentterms', 'terms']) || termsFrom(pick(r, m, ['duedatesalesday']), pick(r, m, ['duedatesalesterm'])),
-              notes: pick(r, m, ['notes']), xero_account: pick(r, m, ['accountnumber']) };
-            var st = 'new', why = '';
-            if (!name) { st = 'bad'; why = 'No name'; }
-            else if (/delete this example/i.test(out.notes)) { st = 'bad'; why = 'Example row'; }
-            else if (have[normName(name)]) { st = 'have'; why = 'Already in the system'; }
-            else if (seen[normName(name)]) { st = 'have'; why = 'Twice in this file'; }
-            else if (email && !emailOk(email)) { why = 'Email looks wrong, check after'; }
-            if (name) seen[normName(name)] = 1;
-            return { line: i + 2, data: out, st: st, why: why, on: st === 'new' };
-          })
-        };
-      },
-      cols: [['Name', 'name'], ['Contact', 'contact'], ['Email', 'email'], ['Phone', 'phone'], ['Billing address', 'billing_address'], ['Postcode', 'billing_postcode'], ['Terms', 'terms']],
-      commit: function (rows, file) { return sb.rpc('import_customers', { p_rows: rows, p_file: file }); },
-      untick: 'Xero exports suppliers too. Untick any supplier before you press Add.'
-    },
-    invoices: {
-      title: 'Invoices from Xero', sub: 'From Xero: Business, Invoices, Export (CSV), pick the dates. A record and report only: nothing is charged or emailed.',
-      parse: function (headers, rows) {
-        var m = headMap(headers);
-        if (m.invoicenumber == null || m.contactname == null) return { error: 'This is not a Xero invoice export: it needs InvoiceNumber and ContactName columns.' };
-        var have = {}; (S.xeroKeys || []).forEach(function (k) { have[k] = 1; });
-        var pos = {}, seen = {};
-        return {
-          rows: rows.map(function (r, i) {
-            var no = pick(r, m, ['invoicenumber']);
-            pos[no] = (pos[no] || 0) + 1;
-            var desc = pick(r, m, ['description']);
-            var idt = A.parseDate(pick(r, m, ['invoicedate'])), ddt = A.parseDate(pick(r, m, ['duedate']));
-            var la = num(pick(r, m, ['lineamount'])), qty = num(pick(r, m, ['quantity'])), ua = num(pick(r, m, ['unitamount']));
-            if ((la == null || isNaN(la)) && qty != null && ua != null && !isNaN(qty) && !isNaN(ua)) la = Math.round(qty * ua * 100) / 100;
-            var out = { line_key: no + '#' + pos[no], invoice_no: no, invoice_date: idt.ok ? idt.v : '', due_date: ddt.ok ? ddt.v : '', contact_name: pick(r, m, ['contactname']),
-              reference: pick(r, m, ['reference']), description: desc, quantity: qty == null || isNaN(qty) ? '' : qty, unit_amount: ua == null || isNaN(ua) ? '' : ua,
-              line_amount: la == null || isNaN(la) ? '' : la, tax_amount: (num(pick(r, m, ['taxamount'])) || '') + '', invoice_total: (num(pick(r, m, ['total'])) || '') + '',
-              status: pick(r, m, ['status']), size: parseSize(desc), service: parseService(desc) };
-            var st = 'new', why = '';
-            if (!no) { st = 'bad'; why = 'No invoice number'; }
-            else if (!out.invoice_date) { st = 'bad'; why = 'Invoice date not readable'; }
-            else if (/^(void|deleted|draft)$/i.test(out.status)) { st = 'bad'; why = out.status + ' in Xero, left out'; }
-            else if (have[out.line_key]) { st = 'have'; why = 'Already imported'; }
-            else if (seen[out.line_key]) { st = 'have'; why = 'Twice in this file'; }
-            else if (!out.size) { why = 'No skip size in the description'; }
-            seen[out.line_key] = 1;
-            return { line: i + 2, data: out, st: st, why: why, on: st === 'new' };
-          })
-        };
-      },
-      cols: [['Invoice', 'invoice_no'], ['Date', 'invoice_date'], ['Customer', 'contact_name'], ['Description', 'description'], ['Net', 'line_amount'], ['Size', 'size'], ['Service', 'service']],
-      commit: function (rows, file) { return sb.rpc('import_xero_invoices', { p_rows: rows, p_file: file }); }
-    },
-    skips: {
-      title: 'Skips already out on site', sub: 'Skips that are out on hire right now. Fill our template, one row per skip.',
-      template: [['Customer', 'Site address', 'Postcode', 'Skip size', 'Date delivered', 'Road or private', 'Waste type', 'Site contact', 'Site phone', 'Notes'],
-        ['Example Builders Ltd', '12 Station Road, Slough', 'SL1 2AB', '8yd', '01/12/2026', 'Private', 'General mixed', 'Sam', '07700 900123', 'Delete this example row']],
-      parse: function (headers, rows) {
-        var m = headMap(headers);
-        if (m.customer == null || m.siteaddress == null || m.skipsize == null) return { error: 'This file needs Customer, Site address and Skip size columns. Use our template.' };
-        var open = {}; S.skips.forEach(function (s) { var c = custById(s.customer_id); open[normName(c && c.name) + '|' + siteKey(s.site_address, s.site_postcode) + '|' + s.size] = 1; });
-        // any skip already recorded at that site from that date on (exchanged or collected since): never put it back
-        var since = {}; (S.allSkips || []).forEach(function (s) { var c = custById(s.customer_id); var k2 = normName(c && c.name) + '|' + siteKey(s.site_address, s.site_postcode); var d = String(s.delivered_on).slice(0, 10); if (!since[k2] || since[k2] < d) since[k2] = d; });
-        var known = {}; S.customers.forEach(function (c) { known[normName(c.name)] = 1; });
-        var szs = sizes().map(function (s) { return s.toLowerCase(); }), seen = {};
-        return {
-          rows: rows.map(function (r, i) {
-            var cust = pick(r, m, ['customer']).replace(/\s+/g, ' '), addr = pick(r, m, ['siteaddress']), pc = pick(r, m, ['postcode']).toUpperCase();
-            var size = pick(r, m, ['skipsize']).replace(/\s+/g, '').replace(/yard(s)?$/i, 'yd').replace(/^(\d+)$/, '$1yd').toLowerCase();
-            var dt = A.parseDate(pick(r, m, ['datedelivered', 'deliveredon', 'delivered', 'date']));
-            var pl = pick(r, m, ['roadorprivate', 'placement']).toLowerCase();
-            var out = { customer: cust, site_address: addr, postcode: pc, size: size, delivered_on: dt.ok ? dt.v : '', placement: /road/.test(pl) ? 'Road' : pl ? 'Private' : '',
-              waste_type: pick(r, m, ['wastetype']), site_contact: pick(r, m, ['sitecontact']), site_phone: pick(r, m, ['sitephone']), notes: pick(r, m, ['notes']) };
-            var st = 'new', why = [], k = normName(cust) + '|' + siteKey(addr, pc) + '|' + size;
-            if (!cust || !addr || !size) { st = 'bad'; why.push('Needs customer, site address and size'); }
-            else if (/delete this example/i.test(out.notes)) { st = 'bad'; why.push('Example row'); }
-            else if (!dt.ok || !out.delivered_on) { st = 'bad'; why.push('Date delivered not readable (use dd/mm/yyyy)'); }
-            else if (out.delivered_on > todayIso()) { st = 'bad'; why.push('Delivered date is in the future'); }
-            else if (szs.indexOf(size) < 0) { st = 'bad'; why.push('Size ' + size + ' is not in Skip stock. Add it there first'); }
-            else if (open[k]) { st = 'have'; why.push('Already out in the system'); }
-            else if (since[normName(cust) + '|' + siteKey(addr, pc)] >= out.delivered_on) { st = 'have'; why.push('Already recorded at this site since then (exchanged or collected)'); }
-            else if (seen[k]) { st = 'have'; why.push('Twice in this file'); }
-            if (st === 'new') {
-              if (!known[normName(cust)]) why.push('New customer, will be added');
-              if (!pc || !postcodeOk(pc) || pc.length < 5) why.push('Postcode missing or part only');
-            }
-            seen[k] = 1;
-            if (st !== 'bad') out.size = sizes().filter(function (s) { return s.toLowerCase() === size; })[0] || size;
-            return { line: i + 2, data: out, st: st, why: why.join('. '), on: st === 'new' };
-          })
-        };
-      },
-      cols: [['Customer', 'customer'], ['Site', 'site_address'], ['Postcode', 'postcode'], ['Size', 'size'], ['Delivered', 'delivered_on'], ['Placed', 'placement'], ['Notes', 'notes']],
-      commit: function (rows, file) { return sb.rpc('import_skips', { p_rows: rows, p_file: file }); }
-    }
-  };
+  // import checks live in imports.js (the same file ApexLine runs when Danielle emails a file over)
+  function imps() { return window.LEG_IMPORTS({ A: A, customers: S.customers, skips: S.skips, allSkips: S.allSkips || [], xeroKeys: S.xeroKeys || [], sizes: sizes(), today: todayIso(),
+    commit: function (fn, rows, file) { return sb.rpc(fn, { p_rows: rows, p_file: file }); } }); }
+
   function viewImports() {
     if (!isMoney()) return viewMore();
-    var body = '<a class="back" href="#/more">&larr; Settings</a><h2>Import from a spreadsheet</h2>' +
+    var body = '<a class="back" href="#/more">&larr; Settings</a><h2>Import from a spreadsheet' + pill() + '</h2>' +
       '<p class="muted">Three steps: get the file, upload it, check the list, then press Add. Nothing is saved until you press Add, nothing already in the system is changed or doubled up, and nothing is ever emailed to anyone.</p>' +
-      '<div class="list">' + Object.keys(IMP).map(function (k) { return '<a class="item" href="#/import/' + k + '"><div class="main2"><div class="h">' + esc(IMP[k].title) + '</div><div class="sub">' + esc(IMP[k].sub) + '</div></div><span class="btn sm">Start</span></a>'; }).join('') + '</div>' +
+      '<div class="list">' + Object.keys(imps()).map(function (k) { var I = imps(); return '<a class="item" href="#/import/' + k + '"><div class="main2"><div class="h">' + esc(I[k].title) + '</div><div class="sub">' + esc(I[k].sub) + '</div></div><span class="btn sm">Start</span></a>'; }).join('') + '</div>' +
       '<p class="muted small" style="margin-top:14px">Do them in this order: Customers, then Skips already out, then Invoices.</p>';
     shell('more', body);
   }
   var cur = null;
   function viewImport(r) {
     if (!isMoney()) return viewMore();
-    var kind = IMP[r.id]; if (!kind) return viewImports();
+    if (!imps()[r.id]) return viewImports(); var kind = imps()[r.id];
     if (!cur || cur.kind !== r.id || cur.resultShown) cur = { kind: r.id, file: '', rows: null, result: null };
     if (cur.result) cur.resultShown = true; // the Done screen shows once; coming back starts a fresh import
     if (r.id === 'invoices' && !S.xeroKeys) shell('more', '<a class="back" href="#/imports">&larr; Imports</a><h2>' + esc(kind.title) + '</h2><div class="card empty">Loading...</div>');
-    var p = (r.id === 'invoices' && !S.xeroKeys) ? sb.from('xero_invoices').select('line_key').limit(100000).then(function (res) { if (res.error) throw res.error; S.xeroKeys = (res.data || []).map(function (x) { return x.line_key; }); })
-      : r.id === 'skips' ? sb.from('skips_out').select('customer_id,site_address,site_postcode,delivered_on').limit(100000).then(function (res) { if (res.error) throw res.error; S.allSkips = res.data || []; })
+    var p = (r.id === 'invoices' && !S.xeroKeys) ? sb.from('leg_xero_invoices').select('line_key').limit(100000).then(function (res) { if (res.error) throw res.error; S.xeroKeys = (res.data || []).map(function (x) { return x.line_key; }); })
+      : r.id === 'skips' ? sb.from('leg_skips_out').select('customer_id,site_address,site_postcode,delivered_on').limit(100000).then(function (res) { if (res.error) throw res.error; S.allSkips = res.data || []; })
       : Promise.resolve();
     p = p.catch(function (e) { toast(plainErr(e), true); });
-    p.then(function () { drawImport(r.id, kind); });
+    p.then(function () { drawImport(r.id, imps()[r.id]); });
   }
   function drawImport(id, kind) {
     var body = '<a class="back" href="#/imports">&larr; Imports</a><h2>' + esc(kind.title) + '</h2><p class="muted">' + esc(kind.sub) + '</p>';
@@ -929,7 +791,7 @@
         return '<table class="tbl"><thead><tr><th>' + label + '</th><th class="n">Lines</th><th class="n">Invoices</th><th class="n">Net</th><th style="width:30%"></th></tr></thead><tbody>' +
           ks.map(function (k) { return '<tr><td>' + esc(fmt ? fmt(k) : k) + '</td><td class="n">' + g[k].n + '</td><td class="n">' + Object.keys(g[k].inv).length + '</td><td class="n">' + money0(g[k].net) + '</td><td><div class="bar" style="width:' + Math.max(2, Math.round(Math.abs(g[k].net) / max * 100)) + '%"></div></td></tr>'; }).join('') + '</tbody></table>';
       }
-      var body = '<a class="back" href="#/more">&larr; Settings</a><div class="row sp"><h2>Invoices from Xero</h2><a class="btn ghost sm" href="#/import/invoices">Import more</a></div>' +
+      var body = '<a class="back" href="#/more">&larr; Settings</a><div class="row sp"><h2>Invoices from Xero' + pill() + '</h2><a class="btn ghost sm" href="#/import/invoices">Import more</a></div>' +
         (lines.length ? '<div class="chips">' + yl.map(function (y) { return '<button class="chip' + (y === xFilt.year ? ' on' : '') + '" data-y="' + y + '">' + y + '</button>'; }).join('') + '</div>' +
           '<div class="stats"><div class="stat hot"><div class="v">' + money0(net) + '</div><div class="l">Net invoiced ' + esc(xFilt.year) + '</div></div><div class="stat"><div class="v">' + Object.keys(inv).length + '</div><div class="l">Invoices</div></div>' +
           '<div class="stat"><div class="v">' + Object.keys(byCust).length + '</div><div class="l">Customers</div></div><div class="stat"><div class="v">' + L.length + '</div><div class="l">Lines</div></div></div>' +
@@ -945,7 +807,7 @@
   function fetchAll() {
     var out = [], size = 1000;
     function page(from) {
-      return sb.from('xero_invoices').select('invoice_no,invoice_date,contact_name,line_amount,size,service').order('invoice_date').range(from, from + size - 1).then(function (r) {
+      return sb.from('leg_xero_invoices').select('invoice_no,invoice_date,contact_name,line_amount,size,service').order('invoice_date').range(from, from + size - 1).then(function (r) {
         if (r.error) throw r.error; out = out.concat(r.data); return r.data.length === size ? page(from + size) : out;
       });
     }
@@ -957,5 +819,5 @@
   sb.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_OUT' && S.me) { S.me = null; showLogin('You have been signed out.'); } });
   start();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { });
-  window.LEG = { S: S, sb: sb, parseSize: parseSize, parseService: parseService, termsFrom: termsFrom };
+  window.LEG = { S: S, sb: sb };
 })();

@@ -149,3 +149,4 @@ h3 { font-size: 16px; margin: 0 0 10px; }
   .item .sub { white-space: normal; }
   .wrole { display: none; }
 }
+.trialpill { vertical-align: middle; font-size: 12px; margin-left: 6px; letter-spacing: 0; }

@@ -2,7 +2,7 @@
 var CACHE = 'leg-skips-v1';
 var CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(['./', 'index.html', 'app.css?v=1', 'app.js?v=1', 'config.js?v=1', 'apx-import.js?v=1', 'icon.svg', CDN]).catch(function () { }); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(['./', 'index.html', 'app.css?v=1', 'app.js?v=1', 'config.js?v=1', 'apx-import.js?v=1', 'imports.js?v=1', 'icon.svg', CDN]).catch(function () { }); }));
   self.skipWaiting();
 });
 self.addEventListener('activate', function (e) {
