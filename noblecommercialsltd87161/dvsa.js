@@ -152,6 +152,7 @@
         O._dvsaFill = { reg: k, fields: f };
         if (f.annualTest && $('nTest')) $('nTest').value = f.annualTest;   // the DVSA date beats the DVLA one
         if (f.model && $('nModel') && !$('nModel').value) $('nModel').value = f.model;
+        if (WS.newVehLooked) WS.newVehLooked({ make: $('nMake') ? $('nMake').value : '', model: f.model || ($('nModel') ? $('nModel').value : ''), weightKg: O._dvlaFill && O._dvlaFill.fields ? O._dvlaFill.fields.weightKg : 0 });   // a van (22 Dec)
       });
     };
     b.addEventListener('click', go);

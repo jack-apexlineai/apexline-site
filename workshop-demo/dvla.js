@@ -148,6 +148,7 @@
         var f = WS.dvlaFields(res.vehicle);
         O._dvlaFill = { reg: k, fields: f };
         if (f.make && !$('nMake').value) $('nMake').value = f.make;
+        if (WS.newVehLooked) WS.newVehLooked({ make: f.make, model: $('nModel') ? $('nModel').value : '', weightKg: f.weightKg });   // a van (22 Dec)
         if (f.annualTest && $('nTest')) $('nTest').value = f.annualTest;
         box.innerHTML = '<div class="reglook">' + WS.dvlaHtml(res) + '</div>';
       });

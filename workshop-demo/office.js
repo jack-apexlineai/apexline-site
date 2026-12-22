@@ -892,8 +892,9 @@
     O.modal('New vehicle',
       '<div class="row"><label class="f"><span class="lb">Registration</span><input class="in" id="nReg" style="text-transform:uppercase"></label>' +
       '<label class="f"><span class="lb">Type</span><select class="in" id="nType">' +
-      O.opts(['Skip loader 18t', 'Skip loader 26t', 'Hook loader 32t', 'Tipper 32t', 'Tractor unit 44t', 'Rigid box 18t', 'Tipping trailer', 'Curtainsider trailer']) +
-      '</select></label></div>' +
+      O.opts(['Skip loader 18t', 'Skip loader 26t', 'Hook loader 32t', 'Tipper 32t', 'Tractor unit 44t', 'Rigid box 18t', 'Tipping trailer', 'Curtainsider trailer'].concat(WS.VAN_TYPES).concat([WS.OTHER_TYPE])) +
+      '</select><input class="in" id="nTypeOther" maxlength="40" placeholder="Type it, like Minibus or Car" hidden style="margin-top:6px"></label></div>' +
+      '<div class="hint" id="nVanHint" style="margin:-4px 0 10px"></div>' +
       '<div id="nNear"></div>' +
       '<div class="row"><label class="f"><span class="lb">Make</span><input class="in" id="nMake"></label>' +
       '<label class="f"><span class="lb">Model</span><input class="in" id="nModel"></label>' +
@@ -904,6 +905,8 @@
       'Add the vehicle', function () {
         var rg = $('nReg').value.trim().toUpperCase();
         if (!rg) { WS.toast('Give it a registration.', 'bad'); return; }
+        var tyO = $('nType').value === WS.OTHER_TYPE ? ($('nTypeOther').value || '').trim() : '';
+        if ($('nType').value === WS.OTHER_TYPE && !tyO) { WS.toast('Type what kind of vehicle it is, or pick one from the list.', 'bad'); $('nTypeOther').focus(); return; }
         // a reg one character off one already on a fleet: asked once, "Did you mean" (regnear.js)
         var fill0 = O._dvlaFill && O._dvlaFill.reg === rg.replace(/[^A-Z0-9]/g, '') ? O._dvlaFill.fields : null;
         if (WS.regNearAsk && WS.regNearAsk({ reg: rg, opId: opId, dv: fill0, box: $('nNear'), go: function (c) {
@@ -913,7 +916,7 @@
         } })) return;
         var v = {
           id: WS.uid('v'), reg: rg, vin: '', make: $('nMake').value, model: $('nModel').value,
-          year: new Date().getFullYear(), type: $('nType').value, operatorId: opId,
+          year: new Date().getFullYear(), type: tyO || $('nType').value, operatorId: opId,
           odometer: parseInt($('nOdo').value, 10) || 0,
           pmiWeeks: parseInt($('nPmi').value, 10) || 6, noPmi: $('nPmi').value === 'none',   // 3 Dec: some are only in for defects
           lastPmi: '', nextPmi: $('nPmi').value === 'none' ? '' : $('nNext').value, annualTest: $('nTest').value,
@@ -925,6 +928,7 @@
           if (!v.make && fill.fields.make) v.make = fill.fields.make;
         }
         if (mfill && mfill.reg === k && v.annualTest === mfill.fields.annualTest) { v.annualTestSource = 'DVSA'; v.annualTestNote = mfill.fields.annualTestNote; }
+        if (WS.isVanType(v.type)) v.class = 'LCV';   // a van: the LCV inspection interval, never the HGV one (22 Dec)
         WS.state.vehicles.push(v);
         WS.save();
         O.bookinDraft.veh = v.id;
@@ -932,8 +936,45 @@
         O.render();
         WS.toast(rg + ' added.', 'ok');
       });
-    setTimeout(function () { $('nReg').focus(); }, 60);
+    O._nTypeTouched = false;
+    $('nType').onchange = function () { O._nTypeTouched = true; WS.newVehVan(false); };
+    setTimeout(function () { var r = $('nReg'); if (r) r.focus(); }, 60);   // closed already: nothing to focus
   };
+  /* Vans (22 Dec: a Volkswagen Crafter looked up on New vehicle, and the Type list was all lorries and trailers). Van (up to
+     3.5t) and Large van / LCV (3.5t to 7.5t) are class LCV, whose inspection interval is the LCV one in Settings (Inspections,
+     reminders and wording); with none set there, a van is not inspected here unless someone picks an interval, so no 6 weekly
+     inspection is assumed. Other lets any type be typed. The DVLA and DVSA look up picks Van from the weight or a van model,
+     until someone picks a type themselves. */
+  WS.VAN_TYPES = ['Van (up to 3.5t)', 'Large van / LCV (3.5t to 7.5t)'];
+  WS.OTHER_TYPE = 'Other (type it)';
+  WS.isVanType = function (t) { return WS.VAN_TYPES.indexOf(t) >= 0 || /^van\b|\bvan\b|\blcv\b/i.test(String(t || '')); };
+  var VAN_MODELS = /crafter|transit|sprinter|transporter|caddy|vivaro|movano|ducato|boxer|relay|trafic|master\b|proace|partner|berlingo|expert|dispatch|e-?nv|primastar|interstar|nv200|nv300|nv400|daily 35|vito|citan|custom/i;
+  WS.vanTypeFor = function (f) {
+    f = f || {};
+    var w = +f.weightKg || 0, txt = String(f.make || '') + ' ' + String(f.model || '');
+    if (w > 0 && w <= 3500) return WS.VAN_TYPES[0];
+    if (w > 3500 && w <= 7500 && VAN_MODELS.test(txt)) return WS.VAN_TYPES[1];
+    if (!w && VAN_MODELS.test(txt)) return WS.VAN_TYPES[0];
+    return '';
+  };
+  /* the New vehicle form: a van picked, by hand or from the look up */
+  WS.newVehVan = function (auto) {
+    var t = $('nType'); if (!t) return;
+    var other = t.value === WS.OTHER_TYPE, ob = $('nTypeOther'); if (ob) ob.hidden = !other;
+    if (!WS.isVanType(t.value)) return;
+    var p = $('nPmi'), wk = +((WS.state.settings.pmiDefaults || {}).LCV) || 0;
+    if (p) {
+      if (wk && ![].some.call(p.options, function (o) { return o.value === String(wk); })) p.insertAdjacentHTML('afterbegin', '<option value="' + wk + '">' + wk + ' weeks</option>');
+      p.value = wk ? String(wk) : 'none'; if (p.onchange) p.onchange();
+    }
+    var h = $('nVanHint'); if (h) h.innerHTML = '<b>A van:</b> ' + (wk ? 'inspected every ' + wk + ' weeks (the LCV interval in Settings)' : 'not inspected here unless you pick an interval') + '. Its MOT date comes from the DVSA when you look it up.' + (auto ? ' Picked from the look up: change it if it is wrong.' : '');
+  };
+  WS.newVehLooked = function (f) {
+    var t = $('nType'); if (!t || O._nTypeTouched) return;
+    var vt = WS.vanTypeFor(f); if (!vt) return;
+    t.value = vt; WS.newVehVan(true);
+  };
+
 
   /* ============================ vehicles ============================ */
   S.vehicles = function () {
