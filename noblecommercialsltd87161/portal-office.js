@@ -32,6 +32,7 @@
       '<div class="row" style="margin-bottom:10px;align-items:flex-end"><label class="f" style="max-width:240px"><span class="lb">Portal bookings can fill up to (% of each day, all customers)</span>' +
         '<input class="in" id="cpCap" type="number" inputmode="numeric" min="0" max="100" step="5" value="' + esc(String(capPct())) + '"></label>' +
         '<div class="hint" style="flex:1">Of the technicians\' hours that day, less holidays and time off, counting every job already booked. Past that, customers see the day as full. You can still book any day yourselves.</div></div>' +
+      (WS.isOwner && WS.isOwner() ? '<div class="inline" style="gap:10px;margin:0 0 12px;flex-wrap:wrap"><button class="btn" id="cpView" style="font-size:16px">View the portal as them</button><span class="muted sm">Read only: exactly what their login sees. Their login and PIN are not touched. Owner only.</span></div>' : '') +
       '<div id="cpList"><div class="muted sm">Loading...</div></div>' +
       '<div id="cpNew" hidden><div class="row" style="margin-top:10px"><label class="f"><span class="lb">Who looks after it at their end (optional)</span><input class="in" id="cpName" placeholder="like Tess Ray"></label>' +
       '<label class="f"><span class="lb">Username</span><input class="in" id="cpUser" autocapitalize="none" spellcheck="false" placeholder="like acme.haulage"></label></div>' +
@@ -81,6 +82,16 @@
     var o = O.customerId && WS.operator(O.customerId);
     if (!o || !$('cpCard')) return;
     paintLogins(o);
+    /* View as customer (22 Dec): owner only, read only, logged on the customer with who and when */
+    if ($('cpView')) $('cpView').onclick = function () {
+      var w = window.open(O.portalUrl() + '?preview=' + encodeURIComponent(o.id), '_blank');
+      if (!w) { WS.toast('The browser stopped the new tab. Allow pop ups for this site, then try again.', 'bad'); return; }
+      var at = WS.nowStamp();
+      o.portalViews = (o.portalViews || []).concat([{ by: who(), at: at }]).slice(-50);
+      if (WS.audit) WS.audit(o, who(), 'Viewed the customer portal as ' + o.name + ' (preview, read only)');
+      WS.save();
+      WS.toast('Opened the portal as ' + o.name + ' in a new tab. Read only.', 'ok');
+    };
     $('cpCap').onchange = function () {
       var n = Math.round(+this.value);
       if (this.value === '' || isNaN(n) || n < 0 || n > 100) { WS.toast('Type a number from 0 to 100.', 'bad'); this.value = capPct(); return; }

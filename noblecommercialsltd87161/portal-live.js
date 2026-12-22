@@ -29,7 +29,29 @@
     return;
   }
 
-  var sb = window.supabase.createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'noble:portal', detectSessionInUrl: false } });
+  /* View as customer (22 Dec, George: see what a customer sees on the portal "before he starts finding faults", without touching
+     their login). Opened from the office (Customers, the customer, View the portal as them), owner only: portal.html?preview=<id>.
+     It uses the owner's own office sign in on this computer (never the firm's login, PIN or password), asks the same portal
+     functions for that firm (the server allows it to the owner only: Workshop/sql/noble_portal_preview.sql), and is read only:
+     booking, approving, reporting and PINs are never sent. */
+  var PREVIEW = (function () { var m = /[?&]preview=([^&#]+)/.exec(location.search); return m ? decodeURIComponent(m[1]) : ''; })();
+  var sb;
+  if (PREVIEW) {
+    var tok = '';
+    try { var ss = JSON.parse(localStorage.getItem('noble:auth:office') || 'null'); tok = (ss && (ss.access_token || (ss.currentSession && ss.currentSession.access_token))) || ''; } catch (e) { tok = ''; }
+    if (!tok) {
+      V.innerHTML = '<div class="pl-login"><div class="card"><div class="pl-brand"><img src="brand/noble-badge.png" alt=""><h1>Preview</h1></div>' +
+        '<p class="hint" style="text-align:center;font-size:15px">Open the preview from the office on this computer, signed in as the owner: Customers, the customer, View the portal as them.</p></div></div>';
+      return;
+    }
+    sb = window.supabase.createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: { headers: { Authorization: 'Bearer ' + tok, 'x-portal-preview': PREVIEW } } });
+    var rpc0 = sb.rpc.bind(sb), READ = { portal_data: 1, portal_history: 1, portal_sheets: 1, portal_sheet: 1 };
+    sb.rpc = function (n, a) {
+      if (READ[n]) return rpc0(n, a);
+      toast('Preview: nothing is sent. This is only what they see.', 'bad');
+      return Promise.resolve({ data: { ok: false, reason: 'Preview, read only: nothing was sent.' }, error: null });
+    };
+  } else sb = window.supabase.createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'noble:portal', detectSessionInUrl: false } });
   var D = null, tab = 'lorries', startPin = '', busy = false;
   /* the lorry page (Schedule, Documents and timeline, Vehicle details) or the fleet calendar, on My lorries; LQ the registration search */
   function newLV(vid, fleet) { return { vid: vid, fleet: fleet, cal: { tab: 'sched', view: vid ? 'year' : 'month', year: 0, month: '', day: '', filter: 'all' } }; }
@@ -148,13 +170,14 @@
     return sb.rpc('portal_data').then(function (r) {
       var d = r.data;
       if (!d || !d.ok) {
+        if (PREVIEW) { V.innerHTML = '<div class="pl-login"><div class="card"><div class="pl-brand"><img src="brand/noble-badge.png" alt=""><h1>Preview</h1></div><p class="hint" style="text-align:center;font-size:15px">The preview did not open. It is for the owner, signed in to the office on this computer: open it again from the customer. If it still does not open, the server needs its preview update.</p></div></div>'; return; }
         if (d && d.code === 'set_pin') { pinView(); return; }
         if (!quiet || !D) loginView(d && d.code === 'signin' ? '' : 'Could not load your account. Try again in a minute.');
         return;
       }
       D = d; brand(d.workshop || {});
       d.allVehicles = d.vehicles || []; d.vehicles = d.allVehicles.filter(function (v) { return !v.sold; });   // sold: off their lists, its invoices still show the reg
-      try { if (d.me && d.me.username && d.firm && d.firm.name) localStorage.setItem('noble:portal:firm', JSON.stringify({ u: String(d.me.username).toLowerCase(), n: d.firm.name })); } catch (e) { }
+      if (!PREVIEW) try { if (d.me && d.me.username && d.firm && d.firm.name) localStorage.setItem('noble:portal:firm', JSON.stringify({ u: String(d.me.username).toLowerCase(), n: d.firm.name })); } catch (e) { }
       var a = document.activeElement;
       if (quiet && a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;   // never under someone typing
       render();
@@ -170,13 +193,14 @@
   function render() {
     var w = D.workshop || {}, wa = waiting().length;
     var T = [['lorries', 'My lorries', ''], ['reports', 'Inspection reports', ''], ['jobs', 'Jobs', openJobs().length || ''], ['extra', 'Extra work', wa || ''], ['book', 'Book in', ''], ['report', 'Report a problem', ''], ['owe', 'What we owe', unpaid().length || '']];
-    V.innerHTML = '<div class="ph">' + logo(w) + '<div class="t"><b>' + esc(D.firm.name) + '</b><span>' + esc(D.me.name || D.me.username) + ' · ' + esc(w.name || '') + '</span></div>' +
-      '<button class="btn alt sm" id="so">Sign out</button></div>' +
+    V.innerHTML = (PREVIEW ? '<div class="pnote" id="plPreview" style="border:3px solid #b45309;background:#fff7ed;font-size:16px"><b style="font-size:18px">Preview: what ' + esc(D.firm.name) + ' sees.</b> Read only: nothing you tap is sent. Their login and PIN are not touched.</div>' : '') +
+      '<div class="ph">' + logo(w) + '<div class="t"><b>' + esc(D.firm.name) + '</b><span>' + esc(PREVIEW ? 'Preview for the owner' : D.me.name || D.me.username) + ' · ' + esc(w.name || '') + '</span></div>' +
+      '<button class="btn alt sm" id="so">' + (PREVIEW ? 'Close preview' : 'Sign out') + '</button></div>' +
       (wa ? '<div class="pnote"><b>' + wa + ' job' + (wa > 1 ? 's are' : ' is') + ' waiting on your OK.</b> Nothing extra is done until you answer. <button class="lnk" data-t="extra">See it</button></div>' : '') +
       '<div class="ptabs" role="tablist">' + T.map(function (t) { return '<button role="tab" data-t="' + t[0] + '"' + (tab === t[0] ? ' class="on" aria-selected="true"' : '') + '>' + t[1] + (t[2] !== '' ? '<span class="n">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div>' +
       '<div id="pb">' + ({ lorries: lorriesHtml, reports: reportsHtml, jobs: jobsHtml, extra: extraHtml, book: bookHtml, report: reportHtml, owe: oweHtml })[tab]() + '</div>' +
       '<div class="pfoot">' + esc(w.name || '') + (w.phone ? ' · ' + esc(w.phone) : '') + (w.email ? ' · ' + esc(w.email) : '') + '</div>';
-    $('so').onclick = signOut;
+    $('so').onclick = PREVIEW ? function () { window.close(); if (!window.closed) location.href = 'index.html'; } : signOut;
     document.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { if (b.dataset.t === 'lorries') LV = newLV('', false); tab = b.dataset.t; render(); window.scrollTo(0, 0); }; });
     ({ lorries: wireLorries, reports: wireReports, jobs: function () { }, extra: wireExtra, book: wireBook, report: wireReport, owe: function () { } })[tab]();
     document.querySelectorAll('.pthumbs img').forEach(function (im) { im.onclick = function () { var z = document.createElement('div'); z.className = 'pzoom'; z.innerHTML = '<img src="' + im.src + '" alt="">'; z.onclick = function () { z.remove(); }; document.body.appendChild(z); }; });
@@ -583,5 +607,6 @@
       '<div class="hint">To pay, use the details on your invoice or ring the workshop.</div>';
   }
 
-  sb.auth.getSession().then(function (r) { if (r.data && r.data.session) load(); else loginView(); }, function () { loginView(); });
+  if (PREVIEW) load();
+  else sb.auth.getSession().then(function (r) { if (r.data && r.data.session) load(); else loginView(); }, function () { loginView(); });
 })();
