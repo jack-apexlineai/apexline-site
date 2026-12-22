@@ -165,6 +165,7 @@
 
   /* ============================ invoices ============================ */
   O.createInvoice = function (j) {
+    if (j && j.internal && j.internal.at) { WS.toast(j.no + ' is internal, not billed (' + (j.internal.reason || '') + '), so it is never invoiced. To bill it, Undo it on Money, Money not invoiced, or untick Internal on its job card.', 'bad'); return; }
     var q = WS.quoteJob(j), o = WS.operator(j.operatorId);
     if (q.billed ? !(q.net > 0) : !q.hours && !(j.parts || []).length && !(q.workParts || []).length && !(j.priceLines || []).length) { WS.toast('Nothing to invoice: no time clocked, no parts and nothing from the price list.', 'bad'); return; }
     var n = WS.nextNo(WS.state.invoices, (WS.state.settings.invoiceStart || 1001) - 1), pre = WS.state.settings.invoicePrefix || 'INV-';
@@ -205,7 +206,7 @@
 
   S.invoices = function () {
     var st = WS.state;
-    var ready = st.jobs.filter(function (j) { return j.status === 'done' && !j.invoiceId; });
+    var ready = st.jobs.filter(function (j) { return j.status === 'done' && !j.invoiceId && !(j.internal && j.internal.at); });   // internal, not billed: never waits to be billed
     var list = st.invoices.slice().sort(function (a, b) { return b.date.localeCompare(a.date) || b.no.localeCompare(a.no); });
     var pend = list.filter(function (i) { return !i.xeroExported; });
     var unpaid = list.filter(function (i) { return !i.paid; });

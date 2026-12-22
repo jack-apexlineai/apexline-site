@@ -24,7 +24,7 @@
   var $ = WS.$, esc = WS.esc, O = WS.O;
   var FKEY = String(WS.KEY).split(':')[0] + ':unbilledFrom';
   var STATUS = { other: 'Other', maint: 'Workshop maintenance', assist: 'Assisting another tech', parts: 'Waiting on parts' };
-  var showDone = false;
+  var showDone = false, showInt = false;
 
   function r2(n) { return Math.round((+n || 0) * 100) / 100; }
   function ms(s) { return s ? WS.parse(s).getTime() : NaN; }
@@ -46,13 +46,17 @@
   /* a row's record: { by, at, what, log: [{ act: 'done' | 'undo', by, at }] }; from before 11 Dec: { by, at, value, what } */
   function recs() { var s = WS.state.settings || {}, out = {}; Object.keys(s).forEach(function (k) { if (k.indexOf(UBC) === 0 && s[k] && typeof s[k] === 'object') out[k.slice(UBC.length)] = s[k]; }); return out; }
   function logOf(r) { return r && Array.isArray(r.log) && r.log.length ? r.log : r && r.by ? [{ act: 'done', by: r.by, at: r.at }] : []; }
-  function isDone(r) { var l = logOf(r); return !!l.length && l[l.length - 1].act === 'done'; }
+  function lastAct(r) { var l = logOf(r); return l.length ? l[l.length - 1].act : ''; }
+  function isDone(r) { var a = lastAct(r); return a === 'done' || a === 'internal'; }   // internal (22 Dec): off the list too, never billed
+  function isInternal(r) { return lastAct(r) === 'internal'; }
   /* from: the record the row shows now (its own, or an older one for its whole clinic week), so Undo keeps what went before */
-  function mark(k, act, what, from) {
+  function mark(k, act, what, from, extra) {
     var s = WS.state.settings; if (!s) return;
     var r = s[UBC + k] || from || null, log = logOf(r).slice(-19), now = WS.nowStamp();
-    log.push({ act: act, by: me(), at: now });
-    s[UBC + k] = { by: me(), at: now, what: String(what || (r && r.what) || '').slice(0, 160), log: log };
+    var e = { act: act, by: me(), at: now }; if (extra && extra.reason) { e.reason = extra.reason; if (extra.note) e.note = extra.note; }
+    log.push(e);
+    var keep = {}; ['reason', 'note', 'hours', 'hoursBy', 'date', 'job', 'jobNo'].forEach(function (f) { if (extra && extra[f] != null) keep[f] = extra[f]; else if (r && r[f] != null && act !== 'internal') keep[f] = r[f]; });
+    s[UBC + k] = Object.assign({ by: me(), at: now, what: String(what || (r && r.what) || '').slice(0, 160), log: log }, keep);
   }
   function rate(opId) { var rc = opId ? WS.rateFor(opId) : {}; var r = +rc.rate || +((WS.state.settings || {}).labourRate) || 0; return r * (1 - (+rc.discount || 0) / 100); }
   function fromDay() {
@@ -196,6 +200,7 @@
 
     jobs.forEach(function (j) {
       if (!j || j.clinic) return;
+      if (j.internal && j.internal.at) return;   // internal, not billed (22 Dec): its hours are internal hours, never on the list
       var inv = j.invoiceId ? invById[j.invoiceId] : null, reg = regOf(j), cust = opName(j.operatorId), rt = rate(j.operatorId);
       var base = { reg: reg, cust: cust, job: j.id, jobNo: j.no };
       function row(x) { add(Object.assign({}, base, x)); }
@@ -380,7 +385,7 @@
     return b.join(' ');
   }
   function histText(r) {
-    return logOf(r).map(function (l) { return (l.act === 'done' ? 'Done in Xero' : 'Undone') + ': ' + l.by + ', ' + WS.dateShort(day(l.at)) + ' ' + hm(l.at); }).join(' · ');
+    return logOf(r).map(function (l) { return (l.act === 'done' ? 'Done in Xero' : l.act === 'internal' ? 'Internal, not billed (' + (l.reason || '') + (l.note ? ': ' + l.note : '') + ')' : 'Undone') + ': ' + l.by + ', ' + WS.dateShort(day(l.at)) + ' ' + hm(l.at); }).join(' · ');
   }
   function row(x) {
     var chk = x.sec === 'check', opens = x.job ? 'job' : x.fid ? 'day' : '';
@@ -394,17 +399,70 @@
       '<div class="ub-todo"><b>Office:</b> ' + esc(x.todo) + '</div>' +
       (x.rec && logOf(x.rec).length ? '<div class="ub-by">' + esc(histText(x.rec)) + '</div>' : '') +
       '</div><div class="ub-act">' + (x.cleared ? (setOk() ? '<button class="btn sm alt" type="button" data-ubback="' + esc(x.key) + '">Undo</button>' : '')
-        : btns(x) + (setOk() ? '<button class="btn sm ok" type="button" data-ubclear="' + esc(x.key) + '">Done in Xero</button>' : '')) + '</div></div>';
+        : btns(x) + (setOk() ? '<button class="btn sm ok" type="button" data-ubclear="' + esc(x.key) + '">Done in Xero</button> <button class="btn sm alt" type="button" data-ubint="' + esc(x.key) + '">Internal, not billable</button>' : '')) + '</div></div>';
   }
 
+  /* Internal, not billable (22 Dec: some work is never invoiced, like moving lorries round the yard or maintenance; the
+     technicians are still paid for it, and it shows as unprofitable hours).
+     A reason (yard shunting, workshop maintenance, plant maintenance, or other with a note), kept like Done in Xero with who
+     and when; a job's row also marks the job internal (j.internal), so it leaves the bill lists and can never be invoiced or
+     go to Xero. Pay is untouched. Undo puts it back. Business, Per technician shows the hours and (the owner) what they cost. */
+  WS.UB_REASONS = ['Yard shunting', 'Workshop maintenance', 'Plant maintenance', 'Other'];
+  function hoursByOf(x) {
+    var j = x.job && WS.job(x.job), by = {};
+    if (j) (j.clockOns || []).forEach(function (c) { if (c && c.fitterId && c.start && c.end) { var h = (ms(c.end) - ms(c.start)) / 3600000; if (h > 0) by[c.fitterId] = r2((by[c.fitterId] || 0) + h); } });
+    if (!Object.keys(by).length && x.fid && x.hours > 0) by[x.fid] = r2(x.hours);
+    return by;
+  }
+  O.ubInternal = function (k, done) {
+    if (!setOk()) { WS.toast('Only the owner, or someone with Users and access, can mark work internal.', 'bad'); return; }
+    var x = WS.unbilledItems().filter(function (i) { return i.key === k; })[0]; if (!x) { if (done) done(); return; }
+    var hb = hoursByOf(x), hs = r2(Object.keys(hb).reduce(function (a, f) { return a + hb[f]; }, 0)) || x.hours || 0;
+    O.modal('Internal, not billable',
+      '<div class="note" style="font-size:16px;margin-bottom:12px"><b>' + esc((x.jobNo ? x.jobNo + ' ' : '') + x.what) + '</b><div class="muted sm" style="margin-top:4px">' + esc(WS.hrs(hs)) + (x.techs ? ', ' + esc(x.techs) : '') +
+      '. It comes off this list and is never invoiced or sent to Xero. The technicians are paid for it as usual; Business, Per technician shows it as internal hours.</div></div>' +
+      '<div class="lb" style="font-size:16px;font-weight:800;margin-bottom:6px">Why</div>' + WS.UB_REASONS.map(function (r, i) {
+        return '<label style="display:flex;gap:10px;align-items:center;padding:10px;border:2px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer;font-size:16px"><input type="radio" name="ubiWhy" value="' + esc(r) + '"' + (i ? '' : ' checked') + '> ' + esc(r) + '</label>';
+      }).join('') +
+      '<label class="f"><span class="lb">Note (needed for Other)</span><input class="in" id="ubiNote" maxlength="120" placeholder="Like: moving lorries for the yard"></label>',
+      'Mark internal', function (mask) {
+        var why = (mask.querySelector('input[name="ubiWhy"]:checked') || {}).value || '', note = ($('ubiNote').value || '').trim();
+        if (!why) { WS.toast('Pick why.', 'bad'); return false; }
+        if (why === 'Other' && !note) { WS.toast('Say what it was in the note.', 'bad'); $('ubiNote').focus(); return false; }
+        var x2 = WS.unbilledItems().filter(function (i) { return i.key === k; })[0];
+        if (!x2 || x2.cleared) { WS.toast('That row has just changed on another device.', 'bad'); O.closeModal(); if (done) done(); return false; }
+        var j = x2.job && WS.job(x2.job);
+        mark(k, 'internal', (x2.jobNo && x2.what.indexOf(x2.jobNo) !== 0 ? x2.jobNo + ' ' : '') + x2.what, x2.rec, { reason: why, note: note, hours: hs, hoursBy: hb, date: x2.date, job: j ? j.id : null, jobNo: x2.jobNo || null });
+        if (j) { j.internal = { reason: why, note: note, by: me(), at: WS.nowStamp(), key: k }; WS.audit(j, me(), 'Internal, not billed: ' + why + (note ? ' (' + note + ')' : '')); }
+        WS.save(); O.closeModal(); WS.toast('Internal, not billed: off the list. Undo puts it back.', 'ok'); if (done) done();
+        return false;
+      });
+  };
+  /* internal hours in the dates: the list (from the records, as marked) and the hours by technician; jobs booked internal too */
+  WS.unbilledInternal = function (from, to) {
+    var R = recs(), list = [], by = {}, seenJ = {};
+    Object.keys(R).forEach(function (k) {
+      var r = R[k]; if (!isInternal(r)) return;
+      var dt = r.date || day(r.at); if (dt < from || dt > to) return;
+      list.push({ key: k, rec: r, what: r.what, reason: r.reason || '', note: r.note || '', hours: +r.hours || 0, jobNo: r.jobNo || '', date: dt });
+      if (r.job) seenJ[r.job] = 1;
+      Object.keys(r.hoursBy || {}).forEach(function (f) { by[f] = r2((by[f] || 0) + (+r.hoursBy[f] || 0)); });
+    });
+    (WS.state.jobs || []).forEach(function (j) {
+      if (!j || !j.internal || !j.internal.at || seenJ[j.id]) return;
+      (j.clockOns || []).forEach(function (c) { var dt = day(c.start); if (!c || !c.fitterId || !c.end || dt < from || dt > to) return; var h = (ms(c.end) - ms(c.start)) / 3600000; if (h > 0) by[c.fitterId] = r2((by[c.fitterId] || 0) + h); });
+    });
+    return { list: list.sort(function (a, b) { return b.date.localeCompare(a.date); }), by: by };
+  };
   O.unbilledScreen = function () {
     if (!canSee()) return '<div class="card">' + O.empty('Nothing here for you.') + '</div>';
-    var all = WS.unbilledItems(), t = WS.unbilledTotal(all), done = all.filter(function (x) { return x.cleared; });
+    var all = WS.unbilledItems(), t = WS.unbilledTotal(all), done = all.filter(function (x) { return x.cleared && !isInternal(x.rec); }), ints = WS.unbilledInternal(fromDay(), WS.day(0)).list;
     memo = { at: Date.now(), n: t.n, total: t.total };   // the Money count and Home match the list just drawn
     var html = '<div class="card ub-head" id="ubHead"><div class="ub-big">' + (t.total > 0 ? WS.money0(t.total) + ' of work not invoiced yet' : 'All work is invoiced') + '</div>' +
       '<div class="ub-sub">' + (t.n ? t.n + ' item' + (t.n === 1 ? '' : 's') + ', ' + WS.hrs(t.hours) + ' behind it. Nothing here is billed until you press a button.' : 'Nothing found since ' + WS.dateShort(fromDay()) + '.') + '</div>' +
       '<div class="ub-from"><label>Since <input class="in" type="date" id="ubFrom" value="' + esc(fromDay()) + '" max="' + esc(WS.day(0)) + '"></label>' +
-      (done.length ? '<button class="btn sm alt" type="button" id="ubShow">' + (showDone ? 'Hide' : 'Show') + ' ' + done.length + ' done in Xero</button>' : '') + '</div></div>';
+      (done.length ? '<button class="btn sm alt" type="button" id="ubShow">' + (showDone ? 'Hide' : 'Show') + ' ' + done.length + ' done in Xero</button>' : '') +
+      (ints.length ? ' <button class="btn sm alt" type="button" id="ubShowInt">' + (showInt ? 'Hide' : 'Show') + ' ' + ints.length + ' internal, not billed (' + esc(WS.hrs(r2(ints.reduce(function (a, x) { return a + (x.hours || 0); }, 0)))) + ')</button>' : '') + '</div></div>';
     SECT.forEach(function (s) {
       var rows = all.filter(function (x) { return x.sec === s[0] && !x.cleared; });
       if (!rows.length) return;
@@ -413,6 +471,12 @@
         (s[0] === 'check' ? rows.length + ' to look at, no £ in the total' : WS.money(sum) + (hrs > 0 ? ' · ' + esc(WS.hrs(hrs)) : '')) + '</span></div>' + rows.map(row).join('') + '</div>';
     });
     if (showDone && done.length) html += '<div class="card ub-sec" id="ubDone"><div class="ub-sh"><h2>Done in Xero</h2></div>' + done.map(row).join('') + '</div>';
+    if (showInt && ints.length) html += '<div class="card ub-sec" id="ubInt"><div class="ub-sh"><h2>Internal, not billed</h2><span class="ub-st">' + esc(WS.hrs(r2(ints.reduce(function (a, x) { return a + (x.hours || 0); }, 0)))) + ' of unprofitable hours, paid as usual, never sent to Xero</span></div>' +
+      ints.map(function (x) {
+        return '<div class="ub-row ub-done" data-ubikey="' + esc(x.key) + '"><div class="ub-main"><div class="ub-top"><span class="ub-val ub-nov">' + esc(WS.hrs(x.hours || 0)) + '</span>' + (x.jobNo ? ' <b class="ub-no">' + esc(x.jobNo) + '</b>' : '') + ' <b>' + esc(x.reason) + '</b></div>' +
+          '<div class="ub-what">' + esc(x.what) + (x.note ? ' · ' + esc(x.note) : '') + '</div><div class="ub-by">' + esc(histText(x.rec)) + '</div></div>' +
+          '<div class="ub-act">' + (setOk() ? '<button class="btn sm alt" type="button" data-ubback="' + esc(x.key) + '">Undo</button>' : '') + '</div></div>';
+      }).join('') + '</div>';
     return html;
   };
 
@@ -421,6 +485,8 @@
     var f = $('ubFrom');
     if (f) f.onchange = function () { if (/^\d{4}-\d\d-\d\d$/.test(this.value)) { try { localStorage.setItem(FKEY, this.value); } catch (e) { } back(); } };
     var sh = $('ubShow'); if (sh) sh.onclick = function () { showDone = !showDone; O.render(); };
+    var si = $('ubShowInt'); if (si) si.onclick = function () { showInt = !showInt; O.render(); };
+    document.querySelectorAll('[data-ubint]').forEach(function (b) { b.onclick = function (e) { stop(e); O.ubInternal(b.dataset.ubint, back); }; });
     var stop = function (e) { if (e) e.stopPropagation(); };
     document.querySelectorAll('.ub-row button, .ub-row input, .ub-row a').forEach(function (b) { b.addEventListener('click', stop); b.addEventListener('keydown', stop); });
     document.querySelectorAll('.ub-tap').forEach(function (r) {
@@ -461,11 +527,71 @@
       b.onclick = function (e) {
         stop(e);
         if (!setOk()) { WS.toast('Only the owner, or someone with Users and access, can undo this.', 'bad'); return; }
-        var k = b.dataset.ubback, x = WS.unbilledItems().filter(function (i) { return i.key === k; })[0];
-        mark(k, 'undo', '', x && x.rec); WS.save(); WS.toast('Back on the list.', 'ok'); back();
+        var k = b.dataset.ubback, x = WS.unbilledItems().filter(function (i) { return i.key === k; })[0], r0 = recs()[k];
+        if (r0 && isInternal(r0) && r0.job) { var jj = WS.job(r0.job); if (jj && jj.internal && jj.internal.key === k) { jj.internal = null; WS.audit(jj, me(), 'Back to billable (was internal, not billed: ' + (r0.reason || '') + ')'); } }
+        mark(k, 'undo', '', (x && x.rec) || r0); WS.save(); WS.toast('Back on the list.', 'ok'); back();
       };
     });
   };
+
+  /* Book in: Internal, not billed up front (yard shunting, our own lorries), so the job never lands on Money not invoiced and
+     is never invoiced; the job card says so, with Make it billable */
+  function install() {
+    var S0 = O.SCREENS, W0 = O.WIRE, sb0 = S0 && S0.bookin, wb0 = W0 && W0.bookin;
+    if (sb0 && !sb0._int) {
+      S0.bookin = function () {
+        var h = sb0.apply(this, arguments), d = O.bookinDraft || {};
+        var box = '<div class="f" id="bIntBox" style="margin:4px 0 12px"><label class="inline" style="gap:10px;font-size:16px;font-weight:700"><input type="checkbox" id="bInt"' + (d.internal ? ' checked' : '') + ' style="width:20px;height:20px"> Internal, not billed (our own work: never invoiced, still paid)</label>' +
+          '<select class="in" id="bIntWhy" style="max-width:300px;margin-top:6px"' + (d.internal ? '' : ' hidden') + '>' + WS.UB_REASONS.filter(function (r) { return r !== 'Other'; }).map(function (r) { return '<option' + (d.internalWhy === r ? ' selected' : '') + '>' + esc(r) + '</option>'; }).join('') + '<option' + (d.internalWhy === 'Other' ? ' selected' : '') + '>Other</option></select></div>';
+        var at = h.indexOf('<label class="f"><span class="lb">Notes for the fitter</span>');
+        return at < 0 ? h : h.slice(0, at) + box + h.slice(at);
+      };
+      S0.bookin._int = true;
+    }
+    if (W0 && !(wb0 && wb0._int)) {
+      W0.bookin = function () {
+        var r = wb0 ? wb0.apply(this, arguments) : null, cb = $('bInt'), sel = $('bIntWhy'), go = $('bGo');
+        if (cb) cb.onchange = function () { O.bookinDraft = O.bookinDraft || {}; O.bookinDraft.internal = cb.checked; if (sel) sel.hidden = !cb.checked; };
+        if (sel) sel.onchange = function () { O.bookinDraft = O.bookinDraft || {}; O.bookinDraft.internalWhy = sel.value; };
+        var g0 = go && go.onclick;
+        if (go && g0) go.onclick = function () {
+          var on = cb && cb.checked, why = sel ? sel.value : 'Other', n0 = WS.state.jobs.length;
+          var res = g0.apply(this, arguments);
+          if (on && WS.state.jobs.length > n0) {
+            var j = WS.state.jobs[WS.state.jobs.length - 1];
+            j.internal = { reason: why, note: '', by: me(), at: WS.nowStamp(), booked: true };
+            WS.audit(j, me(), 'Booked as internal, not billed: ' + why);
+            WS.save();
+          }
+          return res;
+        };
+        return r;
+      };
+      W0.bookin._int = true;
+    }
+    var jc0 = O.jobCard;
+    if (jc0 && !jc0._int) {
+      O.jobCard = function (id) {
+        var r = jc0.apply(this, arguments), j = WS.job(id), mb = document.querySelector('.modal .mb');
+        if (!j || !mb || $('jIntBox') || !(j.internal && j.internal.at)) return r;
+        var i = j.internal;
+        mb.insertAdjacentHTML('afterbegin', '<div class="flagbox" id="jIntBox" style="margin-bottom:12px;font-size:17px"><b style="font-size:19px">Internal, not billed</b>: ' + esc(i.reason || '') + (i.note ? ', ' + esc(i.note) : '') +
+          '<div class="muted sm" style="margin-top:4px">Never invoiced or sent to Xero; paid as usual. ' + esc(i.by || '') + ', ' + esc(String(i.at || '').slice(0, 16).replace('T', ' ')) + '.</div>' +
+          (setOk() ? '<button type="button" class="btn alt sm" id="jIntOff" style="margin-top:8px">Make it billable</button>' : '') + '</div>');
+        if ($('jIntOff')) $('jIntOff').onclick = function () {
+          if (!confirm('Make ' + j.no + ' billable again?\\n\\nIt goes back on Money not invoiced and can be invoiced.')) return;
+          var k = j.internal && j.internal.key;
+          j.internal = null; WS.audit(j, me(), 'Made billable again (was internal, not billed)');
+          if (k && recs()[k] && isInternal(recs()[k])) mark(k, 'undo', '', recs()[k]);
+          WS.save(); O.closeModal(); O.render(); O.jobCard(j.id); WS.toast(j.no + ' is billable again.', 'ok');
+        };
+        return r;
+      };
+      O.jobCard._int = true;
+    }
+  }
+  var boot0 = O.boot;
+  O.boot = function () { install(); return boot0.apply(this, arguments); };
 
   var css = document.createElement('style');
   css.textContent = '.ub-head{border-left:6px solid var(--bad)}.ub-big{font-size:28px;font-weight:800;color:var(--ink);line-height:1.2}' +

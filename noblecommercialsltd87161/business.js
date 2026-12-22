@@ -439,6 +439,17 @@
       '<div class="card"><div class="ch"><h2>Each technician</h2></div><div class="tablewrap"><table class="tbl fitsm bz-tbl" id="bzTech"><thead><tr><th>Technician</th><th class="num">Hours paid</th><th class="num">Hours sold</th><th class="num">Efficiency</th>' +
       '<th class="num">Labour sold</th><th class="num">Price list work</th><th class="num">Discounts</th><th class="num">Sold</th>' + (c ? '<th class="num">Pay</th><th class="num">Difference</th>' : '') + '</tr></thead><tbody>' +
       (d.rows.length ? d.rows.map(function (x) { return line(x, false); }).join('') : '<tr><td colspan="' + (c ? 10 : 8) + '">' + empty('Nothing worked or sold in these dates.') + '</td></tr>') + line(t, true) + '</tbody></table></div>' +
+      (function () {   // internal, not billed (22 Dec): paid, never sold
+        var ih = WS.unbilledInternal ? WS.unbilledInternal(e.from, e.to).by : {}, ids = Object.keys(ih).filter(function (k) { return ih[k] > 0; });
+        if (!ids.length) return '';
+        var cost = function (fid) { var f = WS.fitter(fid), p = f && WS.payOf ? WS.payOf(f) : null; if (!p || p.missing || p.owner) return null; var hr = p.type === 'day' ? p.rate / ((f.dayHours || (WS.state.settings || {}).dayHours || 8)) : p.rate; return r2(ih[fid] * hr); };
+        var tot = r2(ids.reduce(function (s, k) { return s + ih[k]; }, 0)), tc = r2(ids.reduce(function (s, k) { return s + (cost(k) || 0); }, 0));
+        return '<div class="card" id="bzInternal" style="margin-top:12px"><div class="ch"><h2>Internal, not billed</h2><span class="muted sm">' + hrs(tot) + ' hours' + (c ? ', ' + WS.money(tc) + ' of pay' : '') + '</span></div>' +
+          '<div class="hint" style="margin-bottom:6px">Yard shunting, workshop and plant maintenance and other internal work: paid, never invoiced. It is inside Hours paid and Pay above, so it is what pulls efficiency and the difference down.</div>' +
+          '<div class="tablewrap"><table class="tbl fitsm"><thead><tr><th>Technician</th><th class="num">Internal hours</th>' + (c ? '<th class="num">Pay for them</th>' : '') + '</tr></thead><tbody>' +
+          ids.map(function (k) { var f = WS.fitter(k); return '<tr data-bzint="' + esc(k) + '"><td>' + esc(f ? f.name : 'Technician') + '</td><td class="num">' + hrs(ih[k]) + '</td>' + (c ? '<td class="num">' + (cost(k) == null ? '-' : WS.money(cost(k))) + '</td>' : '') + '</tr>'; }).join('') +
+          '</tbody></table></div></div>';
+      })() +
       '<div class="hint" id="btTie" data-same="' + (same ? 1 : 0) + '" style="margin-top:8px">' +
       (same ? 'Adds up to Profit and loss for the same dates: labour ' + WS.money(a.labour) + ', price list work ' + WS.money(a.servicesTotal) + ' on ' + a.n + ' invoice' + (a.n === 1 ? '' : 's') + (a.discount ? ', discounts ' + WS.money(a.discount) + ' (' + WS.money(t.disc) + ' on the work here, ' + WS.money(t.discParts) + ' on parts)' : '') + (c && a.labourCost != null ? ', fitter pay ' + WS.money(a.labourCost) : '') + '. '
         : '<b>Does not match Profit and loss</b> (labour ' + WS.money(a.labour) + ', price list work ' + WS.money(a.servicesTotal) + '). Report a problem so it is looked at. ') +
