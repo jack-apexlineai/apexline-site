@@ -151,7 +151,7 @@
         esc(j.finishEarly.by || 'the technician') + ' finished early and said yes at Job done. Billed ' + esc(WS.dur(WS.hoursBilled(j))) + ', time really on the job ' + esc(WS.dur(WS.hoursTaken(j))) + '.</div>' : '') +
 
       ((j.photos || []).length ? '<h3 style="margin:18px 0 8px">Photos</h3><div class="thumbs">' +
-        j.photos.map(function (src, i) { return '<img class="thumb" src="' + src + '" data-ph="' + i + '" alt="Job photo">'; }).join('') + '</div>' : '') +
+        j.photos.map(function (src, i) { return WS.photoTag ? WS.photoTag(src, 'thumb', 'Job photo', ' data-ph="' + i + '"') : '<img class="thumb" src="' + src + '" data-ph="' + i + '" alt="Job photo">'; }).join('') + '</div>' : '') +
 
       '<div class="sep"></div>' +
       '<div class="money">' +

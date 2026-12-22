@@ -165,7 +165,7 @@
         [['Service brake', brake.service, '%'], ['Secondary', brake.secondary, '%'], ['Parking', brake.parking, '%']].map(function (b) {
           return '<div><div class="muted sm">' + b[0] + '</div><div class="b psbn">' + (b[1] === '' || b[1] == null ? '-' : String(b[1]).toUpperCase() === 'N/A' ? 'N/A' : esc(b[1]) + b[2]) + '</div></div>';
         }).join('') + '<div><div class="muted sm">Method</div><div class="b sm">' + esc([brake.method, brake.laden].filter(Boolean).join(', ') || 'Not recorded') + '</div></div></div>' : '') +
-      (brake && isImg(brake.photo) ? '<div class="psbp"><div class="muted sm">Brake test printout</div>' + photo(brake.photo, 'Brake test printout', 'psbpi') + '</div>' : '') +
+      (brake && (isImg(brake.photo) || (brake.photo && (brake.photo.path || brake.photo.q))) ? '<div class="psbp"><div class="muted sm">Brake test printout</div>' + photo(brake.photo, 'Brake test printout', 'psbpi') + '</div>' : '') +
       (brake && brake.lowReason ? '<div class="flagbox"><b>Brakes below the legal minimum, signed off with a reason:</b> ' + esc(brake.lowReason) + ' (' + esc(brake.lowBy || '') + (brake.lowAt ? ', ' + esc(whenUK(brake.lowAt)) : '') + ')</div>' : '') +
       (ins.retorque && ins.retorque.done ? '<div class="hint" style="margin-bottom:12px">Wheel re torque recorded at ' + esc((+ins.retorque.km || 0).toLocaleString('en-GB')) + ' km' + (ins.retorque.nm ? ' to ' + esc(ins.retorque.nm) + ' Nm' : '') + (ins.retorque.at ? ' on ' + esc(dateUK(ins.retorque.at)) : '') + '.</div>' : '') +
       '<div class="symkey"><b>Key</b>' + ['ok', 'D', 'A', 'N/A'].map(function (k) { return '<span>' + sym(k) + esc(SYM_WORD[k]) + '</span>'; }).join('') + '</div>' +

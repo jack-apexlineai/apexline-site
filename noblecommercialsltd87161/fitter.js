@@ -37,6 +37,21 @@
       // after the rest of this file has run (the job screen needs it), so straight after the first draw
       if (back && me && Date.now() - back.at < 120000 && back.jobId && WS.job(back.jobId) && (back.view === 'job' || back.view === 'sheet'))
         setTimeout(function () { if (view !== 'jobs' || !WS.job(back.jobId)) return; jobId = back.jobId; view = back.view; render(); }, 0);
+      /* any other restart (22 Dec, the iPad page closed by itself mid job): back on the same job or sheet, signed in as before,
+         if it was in the last 45 minutes and the job is still open. Twice in 3 minutes and it stays on My day, so a screen
+         that keeps closing can never trap anyone. */
+      else {
+        var pl = JSON.parse(localStorage.getItem('noble:place') || 'null'), rs = JSON.parse(localStorage.getItem('noble:placeBack') || '[]').filter(function (t) { return Date.now() - t < 180000; });
+        var pj = pl && WS.job(pl.j);
+        if (pl && me && pl.f === me.id && (pl.v === 'job' || pl.v === 'sheet') && Date.now() - pl.at < 45 * 60000 && pj && !/^(done|invoiced|cancelled)$/.test(pj.status || '') && rs.length < 2) {
+          localStorage.setItem('noble:placeBack', JSON.stringify(rs.concat([Date.now()])));
+          setTimeout(function () {
+            if (view !== 'jobs' || !WS.job(pl.j)) return;
+            jobId = pl.j; view = pl.v; render();
+            WS.toast('Back where you were: ' + ((WS.vehicle(pj.vehicleId) || {}).reg || 'your job') + '.', 'ok');
+          }, 0);
+        }
+      }
     } catch (e) { }
     WS.watch();
     WS.onChange(function () { if (Date.now() - quietAt < 900) return; if ((view === 'jobs' || view === 'hours' || (view === 'job' && (!vs || vs.stage === 'idle' || vs.stage === 'done'))) && !typing()) render(); });
@@ -95,6 +110,7 @@
     if (navDepth > 0 && me) { navDepth--; view = navDepth === 1 ? 'job' : 'jobs'; render(); }
   });
   function render() {
+    try { if (me) localStorage.setItem('noble:place', JSON.stringify({ f: me.id, v: view, j: jobId, at: Date.now() })); } catch (e) { }   // where to come back to (22 Dec)
     // notes typed but not saved (the phone's swipe back, a tap elsewhere) are kept
     var nb = $('jNotes'), nj = nb && WS.job(nb.dataset.job);
     if (nj && me && nb.value !== boxBase(nb, nj)) {
@@ -856,7 +872,7 @@
         var cv = document.querySelector('[data-sig="mine"]');
         if (!cv || !cv.dataset.drawn) { WS.toast('Sign in the box first.', 'bad'); return false; }
         var f = myFitter();
-        f.sig = cv.toDataURL('image/png');
+        f.sig = sigData(cv);
         f.sigAt = WS.nowStamp();
         WS.save();
         WS.toast('Signature saved. Sign offs are one tap now.', 'ok');
@@ -914,7 +930,7 @@
     }).join('') || '<div class="hint">No parts used yet.</div>';
 
     var photos = '<div class="thumbs">' +
-      (j.photos || []).map(function (p, i) { return '<img class="thumb" src="' + p + '" data-ph="' + i + '" alt="job photo">'; }).join('') +
+      (j.photos || []).map(function (p, i) { return WS.photoTag ? WS.photoTag(p, 'thumb', 'job photo', ' data-ph="' + i + '"') : '<img class="thumb" src="' + p + '" data-ph="' + i + '" alt="job photo">'; }).join('') +
       '<label class="addph">Add<br>photo<input type="file" accept="image/*" capture="environment" id="jPhoto" hidden></label></div>';
 
     return '<button class="btn alt sm" id="jBack" style="margin-bottom:14px">← My jobs</button>' + clockBanner(j, running) + (WS.sbBox ? WS.sbBox(j) : '') +
@@ -1330,7 +1346,7 @@
       '<div class="f' + miss('urgency') + '"><span class="lb">Urgency</span><div class="seg wurg" id="' + px + 'urgency">' +
       WS.URGENCY.map(function (u) { return '<button type="button" data-u="' + u[0] + '" title="' + esc(u[1]) + '"' + (u[0] === e.urgency ? ' class="on"' : '') + '>' + esc(u[0]) + '</button>'; }).join('') + '</div></div>' +
       '<div class="f' + miss('photos') + '"><span class="lb">Photos</span><div class="thumbs" id="' + px + 'phs">' +
-      formPhotos[px].map(function (p) { return '<img class="thumb" src="' + p + '" alt="work photo, tap to take it off" data-fph="1">'; }).join('') +
+      formPhotos[px].map(function (p) { return WS.photoTag ? WS.photoTag(p, 'thumb', 'work photo, tap to take it off', ' data-fph="1"') : '<img class="thumb" src="' + p + '" alt="work photo, tap to take it off" data-fph="1">'; }).join('') +
       '<label class="addph">' + (nh && !formPhotos[px].length ? 'Not heard,<br>tap to add' : 'Add<br>photo') + '<input type="file" accept="image/*" capture="environment" id="' + px + 'file" hidden></label></div></div>' +
       '<datalist id="wsStockList">' + WS.state.stock.map(function (st) { return '<option value="' + esc(st.partNo || '') + '">' + esc(st.name) + '</option>'; }).join('') + '</datalist>' +
       '</div>';
@@ -1380,10 +1396,15 @@
     if (ff) ff.onchange = function () {
       readPhoto(ff.files[0], function (url) {
         if (!url) return;
-        formPhotos[px].push(url);
-        var img = document.createElement('img');
-        img.className = 'thumb'; img.src = url; img.alt = 'work photo, tap to take it off';
-        $(px + 'phs').insertBefore(img, $(px + 'phs').lastElementChild);
+        // to the file store through the photo queue (22 Dec): the write up keeps only where it is, never the photo
+        (WS.keepPhoto || function (a, u, b, d) { d(u); })(jobId, url, me && me.name, function (mark) {   // held until the write up is saved
+          if (!formPhotos[px]) return;
+          formPhotos[px].push(mark);
+          var box = $(px + 'phs'); if (!box) return;
+          var tmp = document.createElement('div'); tmp.innerHTML = WS.photoTag ? WS.photoTag(mark, 'thumb', 'work photo, tap to take it off', ' data-fph="1"') : '<img class="thumb" src="' + mark + '" alt="work photo, tap to take it off">';
+          box.insertBefore(tmp.firstChild, box.lastElementChild);
+          if (WS.fillStorePhotos) WS.fillStorePhotos(box);
+        }, true);
         ff.value = '';
       });
     };
@@ -1419,7 +1440,9 @@
     j.work.push(e);
     if (e.odometer) j.odometer = +e.odometer;
     WS.audit(j, me.name, (source === 'voice' ? 'Voice job card approved: ' : 'Work added: ') + (e.concern || 'work') + (e.location ? ', ' + e.location : ''));
+    photosOnTheirWay(e);
   }
+  function photosOnTheirWay(e) { if (WS.photoQ && window.NB && ((e && e.photos) || []).some(function (p) { return p && p.q && !p.path; })) setTimeout(function () { WS.photoQ.flush(); }, 400); }
   function typeWork(j) {
     sheet('Add a defect or work',
       '<div class="hint" style="margin-bottom:12px">Same fields as every job card, so the office reads it the same way.</div>' + workFormHtml({}, 't'),
@@ -1454,6 +1477,7 @@
         var dp = (w.photos || []).length - photosWas;
         WS.audit(j, me.name, 'Work changed: ' + (w.concern || 'work') + (w.location ? ', ' + w.location : '') + (dp > 0 ? ' (' + dp + ' photo' + (dp > 1 ? 's' : '') + ' added)' : dp < 0 ? ' (' + (-dp) + ' photo' + (dp < -1 ? 's' : '') + ' taken off)' : ''));
         WS.save();
+        photosOnTheirWay(w);
         WS.toast('Saved. The office can see the change.', 'ok');
         render();
       });
@@ -1608,11 +1632,14 @@
     var ph = $('jPhoto');
     if (ph) ph.onchange = function () {
       readPhoto(ph.files[0], function (url) {
-        j.photos = j.photos || [];
-        j.photos.push(url);
-        WS.audit(j, me.name, 'Added a photo');
-        WS.save();
-        render();
+        (WS.keepPhoto || function (a, u, b, d) { d(u); })(j.id, url, me.name, function (mark) {   // to the file store (22 Dec)
+          var jj = WS.job(j.id) || j;
+          jj.photos = jj.photos || [];
+          jj.photos.push(mark);
+          WS.audit(jj, me.name, 'Added a photo');
+          WS.save();
+          render();
+        });
       });
     };
     document.querySelectorAll('[data-prob]').forEach(function (b) {
@@ -1970,7 +1997,7 @@
         var a = {
           id: WS.uid('a'), jobId: j.id, operatorId: j.operatorId, vehicleId: j.vehicleId,
           raisedBy: me.name, raisedAt: WS.nowStamp(), title: title, detail: [e.cause, e.fix].filter(Boolean).join('. '),
-          estHours: parseFloat(e.labour) || 1, parts: parts, photos: e.photos.slice(),
+          estHours: parseFloat(e.labour) || 1, parts: parts, photos: e.photos.map(function (p) { return typeof p === 'string' || !p || !p.q || !WS.photoQ || !WS.photoQ.local ? p : WS.photoQ.local(p.q) || p; }),
           status: 'Sent', sentAt: WS.nowStamp(), decidedAt: '', decidedBy: '', channel: WS.channels()
         };
         WS.state.approvals.push(a);
@@ -2130,8 +2157,8 @@
         if (!confirm(nr0 ? 'You are signing this sheet as the inspector. Defects are not rectified and the vehicle is off the road, so it locks as NOT roadworthy. Sign it off and lock it?'
           : 'You are signing this sheet as the inspector AND declaring the vehicle roadworthy. Sign it off and lock it?')) return;
         var at = WS.nowStamp(), i = j.inspection;
-        if (!i.sign.inspector.sig) i.sign.inspector = { name: me.name, at: at, sig: mf.sig };
-        if (!i.sign.declare.sig) i.sign.declare = { name: me.name, at: at, sig: mf.sig };
+        if (!i.sign.inspector.sig) i.sign.inspector = { name: me.name, at: at, sig: sigUse(mf.sig) };
+        if (!i.sign.declare.sig) i.sign.declare = { name: me.name, at: at, sig: sigUse(mf.sig) };
         var err = lockSheet(j, true);
         if (err) { WS.toast(err, 'bad'); return; }
         view = WS.isMotJob && WS.isMotJob(j) && !j.inspection ? 'job' : 'jobs';
@@ -2532,6 +2559,7 @@
     }).join('');
 
     var mine = myFitter(), mySig = mine && mine.sig;
+    if (mySig) sigUse(mySig);   // the small copy is made while the sheet is open, ready for Sign as
     var notRw = locked ? !!i.notRoadworthy : !!(openDefects(i).length && v.vor);   // a defect left on a vehicle off the road
     // his saved signature, nothing signed yet, and he is declaring it himself: one tap does both
     var oneTap = !locked && !!mySig && !declOther && !i.sign.inspector.sig && !i.sign.declare.sig;
@@ -2614,7 +2642,7 @@
       '<div class="hint">Minimums: ' + ['service', 'secondary', 'parking'].filter(function (k) { return brakeMins(i)[k]; }).map(function (k) { return k + ' ' + brakeMins(i)[k] + '%'; }).join(', ') + '.</div>' +
       '<div id="bLowBox">' + brakeLowHtml(i) + '</div>' +
       '<div class="inline" style="margin-top:10px">' +
-      (i.brake.photo ? '<img class="thumb" src="' + i.brake.photo + '" alt="brake printout">' : '') +
+      (i.brake.photo ? (WS.photoTag ? WS.photoTag(i.brake.photo, 'thumb', 'brake printout') : '<img class="thumb" src="' + i.brake.photo + '" alt="brake printout">') : '') +
       (locked ? '' : '<label class="btn alt sm">Attach the printout<input type="file" accept="image/*" capture="environment" id="bPhoto" hidden></label>') +
       '</div></div>' : '') +
 
@@ -2960,7 +2988,9 @@
     };
     if ($('bPhoto')) $('bPhoto').onchange = function () {
       var inp = this;
-      readPhoto(inp.files[0], function (url) { i.brake.photo = url; save('Brake printout attached'); render(); });
+      readPhoto(inp.files[0], function (url) {   // to the file store (22 Dec): the sheet keeps where it is
+        (WS.keepPhoto || function (a, u, b, d) { d(u); })(j.id, url, me.name, function (mark) { i.brake.photo = mark; save('Brake printout attached'); render(); });
+      });
     };
 
     if ($('rtTick')) $('rtTick').onclick = function () {
@@ -2988,7 +3018,7 @@
         var nameIn = document.querySelector('[data-signame="' + which + '"]');
         if (!nameIn.value.trim()) return WS.toast('Put the name in first.', 'bad');
         if (!cv.dataset.drawn) return WS.toast('Sign in the box first.', 'bad');
-        i.sign[which] = { name: nameIn.value.trim(), at: WS.nowStamp(), sig: cv.toDataURL('image/png') };
+        i.sign[which] = { name: nameIn.value.trim(), at: WS.nowStamp(), sig: sigData(cv) };
         var keep = document.querySelector('[data-sigkeep="' + which + '"]');
         if (keep && keep.checked && nameIn.value.trim() === me.name) {
           var mf = myFitter();
@@ -3004,13 +3034,13 @@
         if (!mf || !mf.sig) return;
         var at = WS.nowStamp();
         if (which === 'both') {
-          i.sign.inspector = { name: me.name, at: at, sig: mf.sig };
-          i.sign.declare = { name: me.name, at: at, sig: mf.sig };
+          i.sign.inspector = { name: me.name, at: at, sig: sigUse(mf.sig) };
+          i.sign.declare = { name: me.name, at: at, sig: sigUse(mf.sig) };
           save('Inspected and roadworthiness declared, signed: ' + me.name);
           render();
           return;
         }
-        i.sign[which] = { name: me.name, at: at, sig: mf.sig };
+        i.sign[which] = { name: me.name, at: at, sig: sigUse(mf.sig) };
         save((which === 'inspector' ? 'Inspector' : 'Roadworthiness') + ' signature captured: ' + me.name);
         render();
       };
@@ -3023,7 +3053,7 @@
       ['inspector', 'declare'].forEach(function (which) {
         if (i.sign[which].sig) return;
         var cv = document.querySelector('[data-sig="' + which + '"]'), nm = document.querySelector('[data-signame="' + which + '"]');
-        if (cv && nm && cv.dataset.drawn && nm.value.trim()) i.sign[which] = { name: nm.value.trim(), at: WS.nowStamp(), sig: cv.toDataURL('image/png') };
+        if (cv && nm && cv.dataset.drawn && nm.value.trim()) i.sign[which] = { name: nm.value.trim(), at: WS.nowStamp(), sig: sigData(cv) };
       });
       var gl = lockGaps(j);
       if ($('sGaps')) $('sGaps').innerHTML = gl.length > 1 ? '<div class="flagbox" style="margin-top:14px"><b>Still to do before it locks:</b><ul style="margin:6px 0 0 18px;padding:0">' +
@@ -3258,6 +3288,36 @@
     return '';
   }
 
+  /* a signature as a small picture (22 Dec, white screens: 225 full size signatures were 8MB of the records): the ink only,
+     at most 300 x 75 on white, so it looks the same on the report and its print and is a few KB */
+  function sigData(cv) {
+    try {
+      var w = cv.width, h = cv.height, d = cv.getContext('2d').getImageData(0, 0, w, h).data, x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 16) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 < 0) return cv.toDataURL('image/png');
+      var pad = 6; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+      var cw = x1 - x0 + 1, ch = y1 - y0 + 1, k = Math.min(1, 300 / cw, 75 / ch), out = document.createElement('canvas');
+      out.width = Math.max(1, Math.round(cw * k)); out.height = Math.max(1, Math.round(ch * k));
+      var o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height);
+      o.drawImage(cv, x0, y0, cw, ch, 0, 0, out.width, out.height);
+      return out.toDataURL('image/jpeg', 0.7);
+    } catch (e) { return cv.toDataURL('image/png'); }
+  }
+  WS.sigData = sigData;
+  /* a saved signature from before (full size): the small one is used on new sign offs, the saved one itself is left alone */
+  var sigSmall = {};
+  function sigUse(s) {
+    if (!s || typeof s !== 'string' || s.length < 12000) return s;
+    if (sigSmall[s]) return sigSmall[s];
+    if (sigSmall[s] !== 0) {
+      sigSmall[s] = 0;
+      var im = new Image();
+      im.onload = function () { try { var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); var u = sigData(c); sigSmall[s] = u.length < s.length ? u : s; } catch (e) { sigSmall[s] = s; } };
+      im.src = s;
+    }
+    return s;
+  }
+  WS.sigUse = sigUse;
   function initPad(cv) {
     var rect = cv.getBoundingClientRect();
     cv.width = Math.max(300, Math.floor(rect.width));

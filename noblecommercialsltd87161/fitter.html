@@ -36,7 +36,7 @@
 </div>
 <div class="toasts ftoasts"></div>
 <script src="data.js?v=13"></script>
-<script src="store.js?v=61"></script>
+<script src="store.js?v=62"></script>
 <script src="isoweek.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -44,7 +44,7 @@
    the database library too when its tag did not load (8 Dec) */
 (function () {
   var SRC = 'live.js?v=42', WAITS = [400, 1000, 2000, 4000], KEY = 'noble:autoRetry', tries = 0;
-  function start() { NB.start('fitter', ['forms.js?v=22', 'daystatus.js?v=21', 'makejob.js?v=6', 'regnear.js?v=2', 'holidays.js?v=3', 'breakdown.js?v=4', 'clockwatch.js?v=4', 'sendback.js?v=1', 'fitter.js?v=96', 'devices.js?v=4']); }
+  function start() { NB.start('fitter', ['forms.js?v=23', 'daystatus.js?v=21', 'makejob.js?v=6', 'regnear.js?v=2', 'holidays.js?v=3', 'breakdown.js?v=4', 'clockwatch.js?v=4', 'sendback.js?v=1', 'fitter.js?v=97', 'devices.js?v=4']); }
   function used() { try { return +sessionStorage.getItem(KEY) || 0; } catch (e) { return 0; } }
   function fail(f) {
     try { localStorage.setItem('noble:loadFail', JSON.stringify({ file: f || SRC, tries: tries + 1, at: new Date().toISOString(), online: navigator.onLine })); } catch (e) { }

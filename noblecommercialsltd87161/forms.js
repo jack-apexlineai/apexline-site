@@ -215,6 +215,30 @@ var WS = window.WS || {};
       });
     });
   };
+  /* a picture kept in a record (22 Dec, white screens on the iPads: pictures out of the records): an old one inline (a data:
+     link), one in the file store ({ path }) or one still on this iPad waiting to go up ({ q }). One tag for all three; a stored
+     one is filled in by itself on any screen (below). */
+  WS.photoTag = function (p, cls, alt, extra) {
+    cls = cls || 'thumb'; alt = WS.esc(alt || 'photo'); extra = extra || '';
+    if (typeof p === 'string') return p ? '<img class="' + cls + '" src="' + WS.esc(p) + '" alt="' + alt + '"' + extra + '>' : '';
+    if (p && p.path) return '<img class="' + cls + '" data-dpx="' + WS.esc(p.path) + '" alt="' + alt + '"' + extra + '>';
+    if (p && p.q) return '<img class="' + cls + '" data-dpq="' + WS.esc(p.q) + '" alt="' + alt + ' (waiting to upload)"' + extra + '>';
+    return '';
+  };
+  /* a photo taken now: kept on this device and up to the file store by itself (the record keeps only { q } then { path }),
+     never inside the record. With no file store (the demo) it stays as it was. done(mark) */
+  WS.keepPhoto = function (jobId, url, by, done, hold) {
+    if (!(window.NB && WS.photoQ && jobId)) { done(url); return; }
+    WS.photoQ.add(jobId, url, by || '', { hold: !!hold }).then(function (m) { done(m); if (!hold) WS.photoQ.flush(); },
+      function () { WS.toast('That photo could not be kept on this device. Try again.', 'bad'); });
+  };
+  if (window.MutationObserver) {   // any screen that draws a stored picture: filled in a moment later
+    var fsT = null;
+    new MutationObserver(function () {
+      if (fsT || !WS.fillStorePhotos) return;
+      fsT = setTimeout(function () { fsT = null; if (document.querySelector('img[data-dpx]:not([data-dpok]),img[data-dpq]:not([data-dpok])')) WS.fillStorePhotos(document); }, 80);
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
   WS.storePhotoHtml = function (d, rmKey) {
     var ph = d.photos || [];
     return ph.concat(d.videos || []).map(function (p, n) {
@@ -581,6 +605,10 @@ var WS = window.WS || {};
       if (Date.now() - w0.orphan <= WS.VIDEO_ORPHAN_MS) return;
     } else if (vid && vWait[e.q] && vWait[e.q].orphan) { delete vWait[e.q].orphan; if (!vWait[e.q].until) delete vWait[e.q]; vwSave(); }   // it came back
     var marks = j ? pqMarks(j, e.q, []) : [];
+    if (e.hold && !e.up && !marks.length) {   // its form is not saved yet: it waits (a day at most)
+      if (Date.now() - e.hold > 864e5) return pqDel(e.q);
+      return;
+    }
     var jp = 'jobs/' + String(e.jobId).replace(/[^A-Za-z0-9._-]+/g, '-');
     var path = vid ? jp + '/videos/' + e.q + '.' + vext(e.type) : jp + '/photos/' + e.q + '.jpg';
     var upShown = function (p) {   // in the store: "Waiting to upload" comes off the photo or video; a video plays from the store
@@ -653,10 +681,13 @@ var WS = window.WS || {};
     videoWait: function () { return vWait; },
     videoBusy: function () { return !!vRun; },
     /* keep the photo on this device first; resolves with the mark for the job only once it is safely stored */
-    add: function (jobId, dataUrl, by) {
+    /* opt.hold (22 Dec): a photo on a form not saved yet (a write up). It waits on this device until its mark is on the job,
+       then goes up; a form never saved leaves it for a day, then it is let go */
+    add: function (jobId, dataUrl, by, opt) {
       pqBack = 0;
       var q = 'pq' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       var e = { q: q, jobId: jobId, dataUrl: dataUrl, at: WS.nowStamp ? WS.nowStamp() : new Date().toISOString(), by: by || '' };
+      if (opt && opt.hold) e.hold = Date.now();
       pqMem[q] = dataUrl;
       return pqDo('readwrite', function (s) { return s.put(e); }).then(function () { return { q: q, at: e.at, by: e.by }; });
     },
@@ -681,6 +712,7 @@ var WS = window.WS || {};
     /* (its tile goes on the redraw, then its link is let go) */
     drop: function (q) { vDropped[q] = true; setTimeout(function () { vFree(q); }, 0); return pqDel(q, true).then(function () { if (WS.photoQ.onChange) WS.photoQ.onChange(); }, function () { }); },
     all: function () { return pqDo('readonly', function (s) { return s.getAll(); }).then(function (l) { return l || []; }, function () { return []; }); },
+    local: function (q) { return pqMem[q] || ''; },   // the photo itself, while this device still has it in memory
     src: function (q) {
       if (pqMem[q]) return Promise.resolve(pqMem[q]);
       if (vUrl[q]) return Promise.resolve(vUrl[q]);
