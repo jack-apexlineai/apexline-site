@@ -120,9 +120,9 @@
       parse: function (headers, rows) {
         var m = headMap(headers);
         if (m.customer == null || m.siteaddress == null || m.skipsize == null) return { error: 'This file needs Customer, Site address and Skip size columns. Use our template.' };
-        var open = {}; ctx.skips.forEach(function (s) { var c = custById(s.customer_id); open[normName(c && c.name) + '|' + siteKey(s.site_address, s.site_postcode) + '|' + s.size] = 1; });
+        var open = {}; ctx.skips.forEach(function (s) { var c = custById(s.customer_id); open[normName(c && c.name) + '|' + siteKey(s.site_address, "") + '|' + s.size] = 1; });
         // any skip already recorded at that site from that date on (exchanged or collected since): never put it back
-        var since = {}; ctx.allSkips.forEach(function (s) { var c = custById(s.customer_id); var k2 = normName(c && c.name) + '|' + siteKey(s.site_address, s.site_postcode); var d = String(s.delivered_on).slice(0, 10); if (!since[k2] || since[k2] < d) since[k2] = d; });
+        var since = {}; ctx.allSkips.forEach(function (s) { var c = custById(s.customer_id); var k2 = normName(c && c.name) + '|' + siteKey(s.site_address, ""); var d = String(s.delivered_on).slice(0, 10); if (!since[k2] || since[k2] < d) since[k2] = d; });
         var known = {}; ctx.customers.forEach(function (c) { known[normName(c.name)] = 1; });
         var szs = ctx.sizes.map(function (s) { return s.toLowerCase(); }), seen = {};
         return {
@@ -133,14 +133,14 @@
             var pl = pick(r, m, ['roadorprivate', 'placement']).toLowerCase();
             var out = { customer: cust, site_address: addr, postcode: pc, size: size, delivered_on: dt.ok ? dt.v : '', placement: /road/.test(pl) ? 'Road' : pl ? 'Private' : '',
               waste_type: pick(r, m, ['wastetype']), site_contact: pick(r, m, ['sitecontact']), site_phone: pick(r, m, ['sitephone']), notes: pick(r, m, ['notes']) };
-            var st = 'new', why = [], k = normName(cust) + '|' + siteKey(addr, pc) + '|' + size;
+            var st = 'new', why = [], k = normName(cust) + '|' + siteKey(addr, "") + '|' + size;
             if (!cust || !addr || !size) { st = 'bad'; why.push('Needs customer, site address and size'); }
             else if (/delete this example/i.test(out.notes)) { st = 'bad'; why.push('Example row'); }
             else if (!dt.ok || !out.delivered_on) { st = 'bad'; why.push('Date delivered not readable (use dd/mm/yyyy)'); }
             else if (out.delivered_on > ctx.today) { st = 'bad'; why.push('Delivered date is in the future'); }
             else if (szs.indexOf(size) < 0) { st = 'bad'; why.push('Size ' + size + ' is not in Skip stock. Add it there first'); }
             else if (open[k]) { st = 'have'; why.push('Already out in the system'); }
-            else if (since[normName(cust) + '|' + siteKey(addr, pc)] >= out.delivered_on) { st = 'have'; why.push('Already recorded at this site since then (exchanged or collected)'); }
+            else if (since[normName(cust) + '|' + siteKey(addr, "")] >= out.delivered_on) { st = 'have'; why.push('Already recorded at this site since then (exchanged or collected)'); }
             else if (seen[k]) { st = 'have'; why.push('Twice in this file'); }
             if (st === 'new') {
               if (!known[normName(cust)]) why.push('New customer, will be added');

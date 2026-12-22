@@ -197,7 +197,7 @@
     var r = route();
     var f = {
       home: viewHome, orders: viewOrders, order: viewOrder, neworder: viewOrderForm, editorder: viewOrderForm,
-      skips: viewSkips, customers: viewCustomers, customer: viewCustomer, newcustomer: viewCustomerForm, editcustomer: viewCustomerForm,
+      skips: viewSkips, editskip: viewSkipForm, customers: viewCustomers, customer: viewCustomer, newcustomer: viewCustomerForm, editcustomer: viewCustomerForm,
       more: viewMore, stock: viewStock, team: viewTeam, mypin: function () { showNewPin(false); }, imports: viewImports, import: viewImport, xero: viewXero
     }[r.name] || viewHome;
     f(r);
@@ -440,7 +440,7 @@
         return '<div class="item skipi" style="cursor:default"><div class="days ' + (d >= 28 ? 'r' : d >= 14 ? 'y' : 'g') + '"><b>' + d + '</b><span>days</span></div><span class="size">' + esc(s.size) + '</span>' +
           '<div class="main2"><div class="h">' + esc(c.name || '') + '</div><div class="sub">' + esc(s.site_address) + (s.site_postcode ? ', ' + esc(s.site_postcode) : '') + '</div>' +
           '<div class="sub">Since ' + esc(uk(s.delivered_on)) + (s.placement ? ' · ' + (s.placement === 'Road' ? 'Road' : 'Private') : '') + (s.notes ? ' · ' + esc(s.notes) : '') + '</div></div>' +
-          '<div class="r skipbtns"><a class="btn sm" href="#/neworder/skip/' + s.id + '">Book a job</a><button class="btn sm ghost" data-col="' + s.id + '">Mark collected</button></div></div>';
+          '<div class="r skipbtns"><a class="btn sm" href="#/neworder/skip/' + s.id + '">Book a job</a><a class="btn sm ghost" href="#/editskip/' + s.id + '">Edit</a><button class="btn sm ghost" data-col="' + s.id + '">Mark collected</button></div></div>';
       }).join('') : '<div class="card empty">' + (S.skips.length ? 'Nothing matches.' : 'No skips out yet. They appear when a delivery is marked done, or ' + (isMoney() ? '<a href="#/import/skips">import the ones already out</a>.' : 'when the office imports them.')) + '</div>';
       $$('[data-col]').forEach(function (b) {
         b.onclick = function () {
@@ -461,6 +461,48 @@
     $('#sq').oninput = function () { sFilt.q = this.value; draw(); };
     $$('.chip[data-sz]').forEach(function (b) { b.onclick = function () { sFilt.size = b.dataset.sz; $$('.chip[data-sz]').forEach(function (x) { x.classList.toggle('on', x === b); }); draw(); }; });
     draw();
+  }
+
+  function viewSkipForm(r) {
+    var s = S.skips.filter(function (x) { return x.id === r.id; })[0];
+    if (!s) return shell('skips', '<a class="back" href="#/skips">&larr; Skips out</a><div class="card empty">That skip is not out on hire any more.</div>');
+    var c = custById(s.customer_id) || {};
+    var body = '<a class="back" href="#/skips">&larr; Skips out</a><h2>Edit skip on site</h2><p class="muted" style="margin-top:-6px">' + esc(c.name) + '</p>' +
+      '<form id="kf" class="card f two" novalidate>' +
+      '<div class="full"><label>Skip size</label>' + seg('size', sizes(), s.size) + '</div>' +
+      '<div class="full"><label>Site address <span class="req">*</span></label><input id="kaddr" value="' + esc(s.site_address) + '"></div>' +
+      '<div><label>Postcode</label><input id="kpc" autocapitalize="characters" value="' + esc(s.site_postcode || '') + '"></div>' +
+      '<div><label>Placed on</label>' + seg('placement', [['Private', 'Private land'], ['Road', 'Road']], s.placement || 'Private') + '</div>' +
+      '<div><label>Delivered on <span class="req">*</span></label><input id="kdate" type="date" value="' + esc(String(s.delivered_on).slice(0, 10)) + '"></div>' +
+      '<div><label>Waste type</label><input id="kwaste" value="' + esc(s.waste_type || '') + '"></div>' +
+      '<div><label>Site contact</label><input id="kcontact" value="' + esc(s.site_contact || '') + '"></div>' +
+      '<div><label>Site phone</label><input id="kphone" inputmode="tel" value="' + esc(s.site_phone || '') + '"></div>' +
+      '<div class="full"><label>Notes</label><textarea id="knotes">' + esc(s.notes || '') + '</textarea></div>' +
+      '<div class="full formerr" id="kerr" hidden></div><div class="full acts"><button class="btn" type="submit" id="ksave">Save changes</button></div></form>';
+    shell('skips', body);
+    var form = $('#kf'); bindSegs(form); form.oninput = function () { form.setAttribute('data-dirty', '1'); };
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      var err = $('#kerr'), probs = []; $$('.bad', form).forEach(function (x) { x.classList.remove('bad'); });
+      var addr = $('#kaddr').value.trim(), pc = $('#kpc').value.trim().toUpperCase(), d = $('#kdate').value;
+      if (!addr) { probs.push('Put in the site address.'); $('#kaddr').classList.add('bad'); }
+      if (!postcodeOk(pc)) { probs.push('That postcode does not look right.'); $('#kpc').classList.add('bad'); }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { probs.push('Pick the delivered date.'); $('#kdate').classList.add('bad'); }
+      else if (d > todayIso()) { probs.push('Delivered cannot be in the future.'); $('#kdate').classList.add('bad'); }
+      if (probs.length) { err.innerHTML = probs.map(esc).join('<br>'); err.hidden = false; return; }
+      var row = { size: segVal(form, 'size') || s.size, site_address: addr, site_postcode: pc || null, placement: segVal(form, 'placement') || null, delivered_on: d,
+        waste_type: $('#kwaste').value.trim() || null, site_contact: $('#kcontact').value.trim() || null, site_phone: $('#kphone').value.trim() || null, notes: $('#knotes').value.trim() || null };
+      $('#ksave').disabled = true;
+      sb.from('leg_skips_out').update(row).eq('id', s.id).then(function (res) {
+        if (res.error) { $('#ksave').disabled = false; err.textContent = /leg_skips_open_uq/.test(res.error.message) ? 'There is already a skip that size out at that site for this customer.' : plainErr(res.error); err.hidden = false; return; }
+        form.removeAttribute('data-dirty');
+        refresh().then(function () {
+          var b = S.skips.filter(function (x) { return x.id === s.id; })[0];
+          var ok = b && b.site_address === addr && (b.site_postcode || '') === pc;
+          toast(ok ? 'Skip saved' : 'Check it, the change did not save', !ok); location.hash = '#/skips';
+        });
+      });
+    };
   }
 
   /* ------------------------------------------------------------ Customers */
