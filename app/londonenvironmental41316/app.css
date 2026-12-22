@@ -175,3 +175,4 @@ h3 { font-size: 16px; margin: 0 0 10px; }
 .rp-home { display: block; text-decoration: none; color: inherit; }
 .rp-home .stats { grid-template-columns: repeat(2, 1fr); }
 .rp-home .v { font-size: clamp(20px, 6vw, 30px); overflow-wrap: anywhere; }
+.rp-scroll .tbl td:first-child { min-width: 110px; }
