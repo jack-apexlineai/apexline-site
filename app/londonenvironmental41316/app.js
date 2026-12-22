@@ -157,21 +157,8 @@
 
   /* ------------------------------------------------------------ driver (full driver app comes next) */
   function driverHome() {
-    document.getElementById('boot').hidden = true;
-    var d = todayIso();
-    sb.rpc('leg_driver_jobs', { p_date: d }).then(function (r) {
-      var jobs = r.data || [];
-      root.innerHTML = topbar() + '<div class="main" style="padding-bottom:30px"><h2>Today, ' + esc(ukDay(d)) + '</h2>' +
-        (jobs.length ? '<div class="list">' + jobs.map(function (j) {
-          return '<div class="item"><span class="size">' + esc(j.size) + '</span><div class="main2"><div class="h">' + esc(j.service) + ' · ' + esc(j.slot) + '</div>' +
-            '<div class="sub">' + esc(j.site_address) + ' ' + esc(j.site_postcode || '') + '</div><div class="sub">' + esc(j.customer) + (j.phone ? ' · <a href="tel:' + esc(j.phone) + '">' + esc(j.phone) + '</a>' : '') + '</div>' +
-            (j.site_notes ? '<div class="sub">' + esc(j.site_notes) + '</div>' : '') + '</div><span class="pill">#' + esc(j.order_no) + '</span></div>';
-        }).join('') + '</div>' : '<div class="card empty">No jobs booked for today.</div>') +
-        '<p class="muted small" style="margin-top:20px">The full driver app (run order, signatures, photos, WTNs) is coming next.</p>' +
-        '<button class="btn ghost" id="dout">Sign out</button></div>';
-      $('#dout').onclick = signOut;
-      bindTop();
-    });
+    // drivers have their own app (same sign in, same session)
+    location.replace('driver/');
   }
 
   /* ------------------------------------------------------------ shell */
