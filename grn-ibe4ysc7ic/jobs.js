@@ -254,8 +254,8 @@ function upload(it, files, kind, one, extra) {
 G.jobPage = function (pg, it) {
   var d = it.data, g = byId(it.parent), done = d.st === 'Done', P = G.proj, people = d.people || [], refs = d.refs || [];
   G.head(done ? 'Done ' + short(d.done_at || G.today()) + '. In your Achievements.' : 'Stays open until you mark it complete', esc(d.t));
-  pg.innerHTML = '<div class="btns" style="margin-bottom:12px"><a class="btn ghost sm" href="#projects">‹ Board</a><button class="btn ghost sm" id="jEdit">Edit</button></div>' +
-    '<div class="jc-meta">' + (g ? '<span class="pg" style="--c:' + P.gColor(g, P.groups().indexOf(g)) + '">' + esc(g.data.name) + '</span>' : '') + (d.pri ? '<span class="pchip pri-' + d.pri.toLowerCase() + '">' + esc(d.pri) + '</span>' : '') + '<span class="pchip st-' + String(d.st || 'none').toLowerCase().replace(/[^a-z]/g, '') + '">' + esc(d.st || 'Open') + '</span>' + (d.date ? '<span class="pdate">' + short(d.date) + '</span>' : '') + '</div>' +
+  pg.innerHTML = '<div class="btns" style="margin-bottom:12px"><a class="btn ghost sm" href="#projects">‹ Board</a><button class="btn ghost sm" id="jEdit">Edit</button>' + (G.delegBtn ? G.delegBtn(it, 'sm') : '') + '</div>' +
+    '<div class="jc-meta">' + (g ? '<span class="pg" style="--c:' + P.gColor(g, P.groups().indexOf(g)) + '">' + esc(g.data.name) + '</span>' : '') + (d.pri ? '<span class="pchip pri-' + d.pri.toLowerCase() + '">' + esc(d.pri) + '</span>' : '') + '<span class="pchip st-' + String(d.st || 'none').toLowerCase().replace(/[^a-z]/g, '') + '">' + esc(d.st || 'Open') + '</span>' + (d.date ? '<span class="pdate">' + short(d.date) + '</span>' : '') + (G.delegChip ? G.delegChip(it) : '') + '</div>' +
     hero(it) +
     '<div class="dash"><div class="col">' +
     tickList(it, 'materials', 'To order', 'Anything to buy. Tick each one once it is ordered.', 'Add something to order') +

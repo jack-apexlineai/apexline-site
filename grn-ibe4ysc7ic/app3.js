@@ -49,7 +49,7 @@ function itemRow(it, opt) {
   return '<div class="pit' + (d.st === 'Done' ? ' done' : '') + '"' + (opt.drag ? ' data-dit="' + it.id + '"' : '') + '>' + (opt.drag ? '<button class="pgrip" data-grip="it" aria-label="Move ' + esc(d.t) + '. Drag, or use the up and down arrow keys" title="Hold and drag to move">' + GRIP + '</button>' : '') + '<button class="pck" data-pdone="' + it.id + '" aria-pressed="' + (d.st === 'Done' ? 'true' : 'false') + '" aria-label="' + (d.st === 'Done' ? 'Mark not done: ' : 'Mark done: ') + esc(d.t) + '"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-11"/></svg></button>' +
     '<div class="pmain"><button class="pt" data-pit="' + it.id + '">' + esc(d.t) + '</button><div class="pmeta">' + (g ? '<span class="pg" style="--c:' + gColor(g, groups().indexOf(g)) + '">' + esc(g.data.name) + '</span>' : '') +
     sel('pri', PRI, d.pri, 'Priority') + (d.st === 'Done' ? '<span class="pchip st-done">Done' + (d.done_at ? ' ' + short(d.done_at) : '') + '</span>' : sel('st', STS, d.st, 'Status')) +
-    '<span class="pdate' + (late ? ' late' : '') + '">' + (d.date ? short(d.date) : '') + '</span>' + (G.jobMeta ? G.jobMeta(d) : '') + '</div></div></div>';
+    '<span class="pdate' + (late ? ' late' : '') + '">' + (d.date ? short(d.date) : '') + '</span>' + (G.jobMeta ? G.jobMeta(d) : '') + (G.delegChip ? G.delegChip(it) : '') + '</div></div></div>';
 }
 function board(body) {
   var gs = groups(), all = R('ptask'), open = all.filter(function (x) { return x.data.st !== 'Done'; });
@@ -163,7 +163,7 @@ function itemDrawer(it) {
   G.openDrawer('<h3>Item</h3><label class="fl"><span>Item</span><input class="in" id="iT" maxlength="140" value="' + esc(d.t) + '"></label>' +
     '<div class="row2"><label class="fl"><span>Priority</span><select class="sel" id="iP">' + opt(PRI, d.pri, 'Not set') + '</select></label><label class="fl"><span>Status</span><select class="sel" id="iS">' + opt(STS, d.st, 'Not started') + '</select></label></div>' +
     '<div class="row2"><label class="fl"><span>Date</span><input class="in" type="date" id="iD" value="' + esc(d.date || '') + '"></label><label class="fl"><span>Group</span><select class="sel" id="iG">' + groups().map(function (g) { return '<option value="' + g.id + '"' + (g.id === it.parent ? ' selected' : '') + '>' + esc(g.data.name) + '</option>'; }).join('') + '</select></label></div>' +
-    '<label class="fl"><span>Notes</span><textarea class="ta" id="iN" style="min-height:80px">' + esc(d.notes || '') + '</textarea></label><div class="btns"><button class="btn" id="iSv">Save</button><button class="btn bad" id="iDl">Delete</button></div>', function (dr) {
+    '<label class="fl"><span>Notes</span><textarea class="ta" id="iN" style="min-height:80px">' + esc(d.notes || '') + '</textarea></label><div class="btns"><button class="btn" id="iSv">Save</button>' + (G.delegBtn ? G.delegBtn(it) : '') + '<button class="btn bad" id="iDl">Delete</button></div>', function (dr) {
     $('#iSv', dr).addEventListener('click', function () {
       var t = $('#iT', dr).value.trim(); if (!t) return G.toast('The item needs a name');
       var st = $('#iS', dr).value || null, nd = Object.assign({}, d, { t: t, pri: $('#iP', dr).value || null, st: st, date: $('#iD', dr).value || null, notes: $('#iN', dr).value.trim() || null });
@@ -386,14 +386,14 @@ function pHealth(pg) {
 G.page('health', 'Health', '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', pHealth, 'Life');
 
 /* ================= DELEGATION (21) ================= */
-var delSpec = [{ k: 'task', l: 'What', req: true, max: 160 }, { k: 'who', l: 'Who', req: true, max: 60, half: 1 }, { k: 'due', l: 'By when', t: 'date', req: true, half: 1 }, { k: 'chase', l: 'Chase on', t: 'date', half: 1 }, { k: 'status', l: 'Status', t: 'select', o: ['Open', 'Done'], half: 1 }, { k: 'notes', l: 'Notes', t: 'textarea', h: 70 }];
+var delSpec = G.delSpec = [{ k: 'task', l: 'What', req: true, max: 160 }, { k: 'who', l: 'Who', req: true, max: 60, half: 1 }, { k: 'due', l: 'By when', t: 'date', req: true, half: 1 }, { k: 'chase', l: 'Chase on', t: 'date', half: 1 }, { k: 'status', l: 'Status', t: 'select', o: ['Open', 'Done'], half: 1 }, { k: 'notes', l: 'Notes', t: 'textarea', h: 70 }];
 function pDelegate(pg) {
   var t = G.today(), all = R('deleg'), open = all.filter(function (r) { return r.data.status !== 'Done'; });
   var chase = open.filter(function (r) { return r.data.chase && r.data.chase <= t; }), late = open.filter(function (r) { return r.data.due < t; });
   G.head('Who is doing what, by when', 'Delegated');
-  var row = function (r) { var d = r.data; return '<li><span class="grow clk" data-dl="' + r.id + '"><b>' + esc(d.task) + '</b><br><span class="asof">' + esc(d.who) + ' · by ' + short(d.due) + (d.chase ? ' · chase ' + short(d.chase) : '') + ((d.log || []).length ? ' · chased ' + d.log.length + 'x' : '') + '</span></span>' + (d.status === 'Done' ? '<span class="chip real">Done</span>' : '<button class="btn sm ghost" data-chased="' + r.id + '">Chased</button><button class="btn sm" data-ddone="' + r.id + '">Done</button>') + '</li>'; };
+  var row = function (r) { var d = r.data; return '<li><span class="grow clk" data-dl="' + r.id + '"><b>' + esc(d.task) + '</b><br><span class="asof">' + esc(d.who) + ' · by ' + short(d.due) + (G.delegFrom ? G.delegFrom(d) : '') + (d.chase ? ' · chase ' + short(d.chase) : '') + ((d.log || []).length ? ' · chased ' + d.log.length + 'x' : '') + '</span></span>' + (d.status === 'Done' ? '<span class="chip real">Done</span>' : '<button class="btn sm ghost" data-chased="' + r.id + '">Chased</button><button class="btn sm" data-ddone="' + r.id + '">Done</button>') + '</li>'; };
   pg.innerHTML = '<div class="kpis">' + kpi('Open', open.length, 'delegated tasks', 1) + kpi('Chase today', chase.length, chase.length ? 'tap Chased once done' : 'nothing to chase') + kpi('Overdue', late.length, late.length ? 'past their date' : 'all on time') + kpi('Done', all.length - open.length, 'all time') + '</div>' +
-    '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="dlAdd">+ Delegate something</button></div>' +
+    '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="dlAdd">+ Delegate something</button>' + (G.delegPickBtn ? G.delegPickBtn() : '') + '</div>' +
     (all.length ? [['Chase today', chase], ['Overdue', late.filter(function (r) { return chase.indexOf(r) < 0; })], ['Open', open.filter(function (r) { return chase.indexOf(r) < 0 && late.indexOf(r) < 0; })], ['Done recently', all.filter(function (r) { return r.data.status === 'Done'; }).slice(-10)]].map(function (g) { return g[1].length ? '<div class="box" style="margin-bottom:14px"><div class="box-h"><h2>' + g[0] + ' <span>' + g[1].length + '</span></h2></div><ul class="lines">' + g[1].map(row).join('') + '</ul></div>' : ''; }).join('') : '<div class="box">' + empty('Log anything you hand to Danielle, the team or a supplier, with a date to chase.') + '</div>');
   $('#dlAdd').addEventListener('click', function () { editRec('deleg', 'delegated task', delSpec, null, { def: { status: 'Open', due: G.addDays(t, 2), chase: G.addDays(t, 1) } }); });
   $$('[data-dl]', pg).forEach(function (el) { el.addEventListener('click', function () { editRec('deleg', 'delegated task', delSpec, byId(el.dataset.dl)); }); });
@@ -566,10 +566,10 @@ G.bootLines.push(function (t) {
 
 /* ================= CALENDAR: month and year (2) ================= */
 function calBar(pg, label) {
-  return '<div class="cal-tools"><button class="icob" data-cn="-1">‹</button><button class="btn ghost sm" data-cn="0">Today</button><button class="icob" data-cn="1">›</button><span class="lab">' + label + '</span><div class="seg" style="margin-left:auto">' + ['day', 'week', 'month', 'year'].map(function (v) { return '<button data-cv="' + v + '" class="' + (G.cal.view === v ? 'on' : '') + '">' + v[0].toUpperCase() + v.slice(1) + '</button>'; }).join('') + '</div></div>';
+  return '<div class="cal-tools">' + G.calTabs('cv') + '<button class="icob" data-cn="-1" aria-label="Back">‹</button>' + G.calNow(G.cal.view).replace('data-nav=', 'data-cn=') + '<button class="icob" data-cn="1" aria-label="Forward">›</button><span class="lab">' + label + '</span></div>';
 }
 function wireCalBar(pg, step) {
-  $$('[data-cv]', pg).forEach(function (b) { b.addEventListener('click', function () { G.cal.view = b.dataset.cv; G.render(); }); });
+  $$('[data-cv]', pg).forEach(function (b) { b.addEventListener('click', function () { G.cal.view = b.dataset.cv; if (G.cal.view === 'day') G.cal.day = G.today(); G.render(); }); });
   $$('[data-cn]', pg).forEach(function (b) { b.addEventListener('click', function () { var n = +b.dataset.cn; G.cal.day = n === 0 ? G.today() : step(G.cal.day, n); G.render(); }); });
 }
 function addMonths(day, n) { var d = new Date(day.slice(0, 8) + '01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); }

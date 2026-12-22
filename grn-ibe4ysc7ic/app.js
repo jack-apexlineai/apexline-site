@@ -417,8 +417,8 @@ function pToday(pg) {
   var morning = bl.filter(function (b) { return b.kind === 'routine'; })[0];
   var wk = weekTotal(), mins = D.tasks.reduce(function (s, x) { return s + x.minutes; }, 0);
   var doneN = bl.filter(function (b) { return b.done; }).length;
-  var kp = '<div class="kpi hi"><small>Next up</small><b style="font-size:24px">' + (nx ? esc(nx.title) : 'All done') + '</b><em>' + (nx ? nx.start + ' to ' + nx.end : 'Nothing left on today') + '</em></div>' +
-    '<div class="kpi"><small>Today</small><b>' + doneN + '<span> / ' + bl.length + '</span></b><em>blocks ticked off</em></div>' +
+  var kp = '<a class="kpi hi" href="#calendar" data-caltoday style="text-decoration:none;color:inherit"><small>Next up</small><b style="font-size:24px">' + (nx ? esc(nx.title) : 'All done') + '</b><em>' + (nx ? nx.start + ' to ' + nx.end : 'Nothing left on today') + '</em></a>' +
+    '<a class="kpi" href="#calendar" data-caltoday style="text-decoration:none;color:inherit"><small>Today</small><b>' + doneN + '<span> / ' + bl.length + '</span></b><em>blocks ticked off</em></a>' +
     (ON('pots') ? '<a class="kpi" href="#pots" style="text-decoration:none;color:inherit"><small>Savings this week</small><b>' + (D.pots.length ? potsDue() + '<span> / ' + D.pots.length + '</span>' : '·') + '</b><em>' + (D.pots.length ? (potsDue() ? 'pots to top up' : 'on track, nothing due') : 'Set up your pots') + '</em></a>' : '') +
     '<a class="kpi" href="#calendar" style="text-decoration:none;color:inherit"><small>To fit in</small><b>' + D.tasks.length + '</b><em>' + (D.tasks.length ? 'about ' + dur(mins) + ' of actions' : 'nothing waiting') + '</em></a>' +
     GRN.kpis.map(function (f) { try { return f(); } catch (e) { console.error(e); return ''; } }).join('');
@@ -524,6 +524,15 @@ function daysText(ds) { if (ds.length === 7) return 'day'; var n = ['', 'Monday'
 /* ---------- CALENDAR ---------- */
 var cal = { view: null, day: null };
 function calDays() { if (!cal.day) cal.day = today(); if (!cal.view) cal.view = window.innerWidth < 760 ? 'day' : 'week'; if (cal.view === 'day') return [cal.day]; var m = monday(cal.day), out = []; for (var i = 0; i < 7; i++) out.push(addDays(m, i)); return out; }
+// George, 22 Dec: "a tab that says today, weekly and month... click the today and I can see just today".
+function calTabs(attr) {
+  var t = today();
+  return '<div class="seg calv" role="tablist" aria-label="Calendar view">' + [['day', 'Today'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']].map(function (v) {
+    var on = v[0] === 'day' ? cal.view === 'day' && cal.day === t : cal.view === v[0];
+    return '<button type="button" role="tab" data-' + attr + '="' + v[0] + '" aria-selected="' + on + '" class="' + (on ? 'on' : '') + '">' + v[1] + '</button>';
+  }).join('') + '</div>';
+}
+function calNow(view) { return view === 'day' ? '' : '<button class="btn ghost sm" data-nav="0">' + ({ week: 'This week', month: 'This month', year: 'This year' }[view] || 'Today') + '</button>'; }
 function pCal(pg) {
   if (!cal.view) calDays();
   if (GRN.views[cal.view]) { if (!cal.day) cal.day = today(); return GRN.views[cal.view](pg); }
@@ -555,18 +564,17 @@ function drawCal(pg, days, t) {
     return '<div class="cal-day' + (d === t ? ' today' : '') + '" data-day="' + d + '" style="height:' + hrs * ph + 'px;--ph:' + ph + 'px">' + inner + now + '</div>';
   }).join('');
   var mins = D.tasks.reduce(function (s, x) { return s + x.minutes; }, 0);
-  pg.innerHTML = '<div class="cal-tools"><button class="icob" data-nav="-1" aria-label="Back">‹</button><button class="btn ghost sm" data-nav="0">Today</button><button class="icob" data-nav="1" aria-label="Forward">›</button>' +
+  pg.innerHTML = '<div class="cal-tools">' + calTabs('view') + '<button class="icob" data-nav="-1" aria-label="Back">‹</button>' + calNow(cal.view) + '<button class="icob" data-nav="1" aria-label="Forward">›</button>' +
     '<span class="lab">' + (cal.view === 'week' ? dname(days[0], { day: 'numeric', month: 'short' }) + ' to ' + dname(days[6], { day: 'numeric', month: 'short' }) : dname(days[0], { weekday: 'long', day: 'numeric', month: 'short' })) + '</span>' +
-    '<div class="seg" style="margin-left:auto"><button data-view="day" class="' + (cal.view === 'day' ? 'on' : '') + '">Day</button><button data-view="week" class="' + (cal.view === 'week' ? 'on' : '') + '">Week</button><button data-view="month">Month</button><button data-view="year">Year</button></div>' +
-    '<button class="btn sm" id="calNew">+ Block</button></div>' +
+    '<button class="btn sm" id="calNew" style="margin-left:auto">+ Block</button></div>' +
     '<div class="cal-wrap"><div class="cal" id="calBox"><div class="cal-in" style="--n:' + days.length + ';--ph:' + ph + 'px">' + hdr + times + cols + '</div></div>' +
     '<div class="box"><div class="box-h"><h2>To fit in <span>' + D.tasks.length + (D.tasks.length ? ' · ' + dur(mins) : '') + '</span></h2></div>' +
     '<form class="qadd" id="qadd"><input id="qaT" maxlength="120" placeholder="Add something to fit in" autocomplete="off"><div class="row" id="qaM">' + [15, 30, 60, 90].map(function (m) { return '<button type="button" class="opt' + (m === 30 ? ' on' : '') + '" data-m="' + m + '">' + dur(m) + '</button>'; }).join('') + '</div>' + areaPicker('Personal') + '<button class="btn go">Add</button></form>' +
-    '<div class="tray" id="tray">' + (D.tasks.length ? D.tasks.map(function (x) { return '<div class="blk" data-drag="task" data-id="' + x.id + '" data-min="' + x.minutes + '" style="--c:' + (AC[x.area] || AC.Other) + '"><b>' + esc(x.title) + '</b><small><span>' + dur(x.minutes) + ' · ' + esc(x.area) + '</span><span><button class="trayx" data-place="' + x.id + '" title="Pick a time">⏱</button> <button class="trayx" data-done="' + x.id + '" title="Done">✓</button></span></small></div>'; }).join('') : '<div class="empty">Nothing waiting. Brain dumps land here.</div>') + '</div>' +
-    '<p class="hint">Drag a block onto the calendar, or tap ⏱ to pick a time.</p></div></div>';
+    '<div class="tray" id="tray">' + (D.tasks.length ? D.tasks.map(function (x) { return '<div class="blk" data-drag="task" data-id="' + x.id + '" data-min="' + x.minutes + '" style="--c:' + (AC[x.area] || AC.Other) + '"><b>' + esc(x.title) + '</b><small><span>' + dur(x.minutes) + ' · ' + esc(x.area) + '</span><span><button class="trayx" data-done="' + x.id + '" title="Done" aria-label="Done: ' + esc(x.title) + '">✓</button></span></small><span class="tgo"><button type="button" data-place="' + x.id + '">Add to calendar</button>' + (GRN.toProject ? '<button type="button" data-tproj="' + x.id + '">Put in a project</button>' : '') + '</span></div>'; }).join('') : '<div class="empty">Nothing waiting. Brain dumps land here.</div>') + '</div>' +
+    '<p class="hint">Needs a time? Tap Add to calendar, or drag it onto a day. Just a note? Tap Put in a project and it leaves this list.</p></div></div>';
   var box = $('#calBox'); var first = Math.max(0, (toMin(nowHm()) - H0 * 60 - 90) / 60 * ph); if (days.indexOf(t) < 0) first = (8 - H0) * ph; box.scrollTop = first;
   $$('[data-nav]', pg).forEach(function (b) { b.addEventListener('click', function () { var n = +b.dataset.nav; cal.day = n === 0 ? today() : addDays(cal.day, n * (cal.view === 'week' ? 7 : 1)); render(); }); });
-  $$('[data-view]', pg).forEach(function (b) { b.addEventListener('click', function () { cal.view = b.dataset.view; render(); }); });
+  $$('[data-view]', pg).forEach(function (b) { b.addEventListener('click', function () { cal.view = b.dataset.view; if (cal.view === 'day') cal.day = today(); render(); }); });
   $('#calNew').addEventListener('click', function () { var m = Math.ceil(toMin(nowHm()) / 30) * 30; newEvent(days.indexOf(t) >= 0 ? t : days[0], toHm(Math.max(m, 8 * 60))); });
   $$('#qaM [data-m]', pg).forEach(function (b) { b.addEventListener('click', function () { $$('#qaM .opt', pg).forEach(function (x) { x.classList.toggle('on', x === b); }); }); });
   wireAreas($('#qadd'));
@@ -650,7 +658,7 @@ function placeTask(task) {
   openDrawer('<h3>' + esc(task.title) + '</h3>' +
     '<div class="row2"><label class="fl"><span>Day</span><input class="in" type="date" id="ptD" value="' + d0 + '"></label><label class="fl"><span>Start</span><input class="in" type="time" step="900" id="ptS" value="' + toHm(Math.min(m, 22 * 60)) + '"></label></div>' +
     '<label class="fl"><span>How long</span>' + durSel('ptM', task.minutes) + '</label>' +
-    '<div class="btns"><button class="btn" id="ptGo">Put in calendar</button><button class="btn ghost" id="ptDone">Mark done</button><button class="btn bad" id="ptDel">Delete</button></div>', function (dr) {
+    '<div class="btns"><button class="btn" id="ptGo">Put in calendar</button>' + (GRN.toProject ? '<button class="btn ghost" data-tproj="' + task.id + '">Put in a project</button>' : '') + '<button class="btn ghost" id="ptDone">Mark done</button><button class="btn bad" id="ptDel">Delete</button></div>', function (dr) {
     $('#ptGo', dr).addEventListener('click', function () { var s = fromL($('#ptD', dr).value, $('#ptS', dr).value); var mm = +$('#ptM', dr).value; task.minutes = mm; closeDrawer(); scheduleTask(task, s, new Date(s.getTime() + mm * 60000)); });
     $('#ptDone', dr).addEventListener('click', function () { patch('tasks?id=eq.' + task.id, { status: 'done', done_at: new Date().toISOString() }).then(function () { D.tasks = D.tasks.filter(function (x) { return x.id !== task.id; }); closeDrawer(); toast('Done'); render(); }).catch(fail); });
     $('#ptDel', dr).addEventListener('click', function () { if (!confirm('Delete this action?')) return; del('tasks?id=eq.' + task.id).then(function () { D.tasks = D.tasks.filter(function (x) { return x.id !== task.id; }); closeDrawer(); toast('Deleted'); render(); }).catch(fail); });
@@ -708,7 +716,7 @@ function pDump(pg) {
     '<div><textarea class="ta" id="dumpT" placeholder="Say or type everything on your mind. Say &quot;put these in my calendar&quot; to place them straight in.">' + esc(dumpDraft) + '</textarea>' +
     '<div class="btns" style="margin-top:10px"><button class="btn" id="dumpGo">Turn into actions</button><button class="btn ghost" id="dumpClr">Clear</button></div><div id="dumpOut"></div></div></div></div>' +
     '<div class="box"><div class="box-h"><h2>Notes <span>every note is kept</span></h2></div><div id="notes">' + notesHtml() + '</div></div></div>' +
-    '<div class="col"><div class="box"><div class="box-h"><h2>How it works</h2></div><ol class="steps"><li>Talk or type everything on your mind.</li><li>Tap <b>Turn into actions</b>. Each thing becomes an action with a time estimate.</li><li>They go to <b>To fit in</b> on the calendar, ready to drag into a slot.</li><li>Say <b>"put these in my calendar"</b> and they go straight into the next free slots, 08:00 to 18:00.</li><li>On your iPhone, the <b>Key idea</b> shortcut does the same from the Home Screen or "Hey Siri". Set it up in Settings.</li></ol></div></div></div>';
+    '<div class="col"><div class="box"><div class="box-h"><h2>How it works</h2></div><ol class="steps"><li>Talk or type everything on your mind.</li><li>Tap <b>Turn into actions</b>. Each thing becomes an action with a time estimate.</li><li>They go to <b>To fit in</b> on the calendar. Tap <b>Add to calendar</b> for the ones that need a time, or <b>Put in a project</b> for the ones that are just notes.</li><li>Say <b>"put these in my calendar"</b> and they go straight into the next free slots, 08:00 to 18:00.</li><li>On your iPhone, the <b>Key idea</b> shortcut does the same from the Home Screen or "Hey Siri". Set it up in Settings.</li></ol></div></div></div>';
   var ta = $('#dumpT');
   ta.addEventListener('input', function () { dumpDraft = ta.value; });
   $('#mic').addEventListener('click', toggleMic);
@@ -910,7 +918,7 @@ function offerFace() {
 }
 
 /* ---------- start ---------- */
-Object.assign(GRN, { sections: function () { var o = []; GROUPS.forEach(function (g) { NAV.forEach(function (k) { if (PG[k].g === g) o.push({ k: k, t: PG[k].t, i: PG[k].i }); }); }); return o; }, route: route, on: ON, D: D, get: get, post: post, upsert: upsert, patch: patch, del: del, fn: fn, token: token, SB: SB, KEY: KEY, esc: esc, $: $, $$: $$, L: L, fromL: fromL, addDays: addDays, today: today, nowHm: nowHm, dname: dname, monday: monday, dow: dow, diffDays: diffDays, toMin: toMin, toHm: toHm, money: money, dur: dur, tag: tag, toast: toast, fail: fail, openDrawer: openDrawer, closeDrawer: closeDrawer, areaPicker: areaPicker, wireAreas: wireAreas, pickedArea: pickedArea, head: head, render: render, page: page, AREAS: AREAS, AC: AC, potCalc: potCalc, weekTotal: weekTotal, potsDue: potsDue, wxWeek: wxWeek, loadEvents: function () { var t = today(); D.evRange = null; D.events = []; return loadEvents(addDays(monday(t), -7), addDays(monday(t), 21)); }, allDayFor: allDayFor, wireAllDay: wireAllDay, blocksFor: blocksFor, cal: cal, loadRecords: loadRecords, loadTasks: loadTasks, loadNotes: loadNotes, loadPots: loadPots, deviceName: deviceName, lock: lock });
+Object.assign(GRN, { calTabs: calTabs, calNow: calNow, sections: function () { var o = []; GROUPS.forEach(function (g) { NAV.forEach(function (k) { if (PG[k].g === g) o.push({ k: k, t: PG[k].t, i: PG[k].i }); }); }); return o; }, route: route, on: ON, D: D, get: get, post: post, upsert: upsert, patch: patch, del: del, fn: fn, token: token, SB: SB, KEY: KEY, esc: esc, $: $, $$: $$, L: L, fromL: fromL, addDays: addDays, today: today, nowHm: nowHm, dname: dname, monday: monday, dow: dow, diffDays: diffDays, toMin: toMin, toHm: toHm, money: money, dur: dur, tag: tag, toast: toast, fail: fail, openDrawer: openDrawer, closeDrawer: closeDrawer, areaPicker: areaPicker, wireAreas: wireAreas, pickedArea: pickedArea, head: head, render: render, page: page, AREAS: AREAS, AC: AC, potCalc: potCalc, weekTotal: weekTotal, potsDue: potsDue, wxWeek: wxWeek, loadEvents: function () { var t = today(); D.evRange = null; D.events = []; return loadEvents(addDays(monday(t), -7), addDays(monday(t), 21)); }, allDayFor: allDayFor, wireAllDay: wireAllDay, blocksFor: blocksFor, cal: cal, loadRecords: loadRecords, loadTasks: loadTasks, loadNotes: loadNotes, loadPots: loadPots, deviceName: deviceName, lock: lock });
 function start() {
   if (S) { loadAll().then(function () { $('#app').hidden = false; $('#micFab').hidden = false; $('#app').classList.add('show'); if (!location.hash) history.replaceState(null, '', '#today'); render(); }).catch(function () { lock(); }); }
   else showSignin();
