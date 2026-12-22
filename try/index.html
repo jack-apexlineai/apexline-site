@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en-GB" data-theme="gold">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Try the yard system yourself | ApexLine</title>
+<meta name="description" content="Have a go at four parts of the skip yard system with sample data: book a skip, book skips back, plan the lorries and chase who owes you.">
+<meta name="theme-color" content="#0B0B0C">
+<meta property="og:title" content="Try the yard system yourself | ApexLine">
+<meta property="og:description" content="Have a go at four parts of the skip yard system with sample data: book a skip, book skips back, plan the lorries and chase who owes you.">
+<meta property="og:image" content="https://apexlineai.com/yards/img/og.jpg">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2304060A'/%3E%3Cpath d='M6 26 L16 6 L26 26 M10.5 19 L21.5 19' stroke='%234FB4F0' stroke-width='2.5' stroke-linecap='square' fill='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://api.fontshare.com">
+<link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/lander/l.css?v=1">
+<link rel="stylesheet" href="/lander/gold.css?v=1">
+<script>/* Black and gold is the default. ?theme=navy shows the old navy for comparison. */
+try{if(new URLSearchParams(location.search).get('theme')==='navy')document.documentElement.removeAttribute('data-theme');}catch(e){}</script>
+<link rel="stylesheet" href="/enquire.css?v=4">
+<style>
+.try-hero{padding:64px 0 24px;text-align:center}
+.try-hero h1{font-size:clamp(40px,5.6vw,76px)}
+.try-hero .sub{margin:18px auto 0}
+.app{max-width:1120px;margin:28px auto 0;border-radius:26px;overflow:hidden;background:rgba(9,17,36,.88);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 0 0 1px var(--line2) inset,0 60px 140px -50px rgba(0,0,0,.95)}
+.app-top{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.app-top .dts{display:flex;gap:6px}.app-top .dts i{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.13)}
+.app-top .name{font-weight:700;font-size:14px}
+.app-top .tag-demo{margin-left:auto}
+.tabs{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px;border-bottom:1px solid var(--line)}
+.tabs button{position:relative;z-index:1;min-height:52px;border:0;background:none;border-radius:14px;cursor:pointer;font-weight:700;font-size:15px;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:8px;transition:color .25s;touch-action:manipulation}
+.tabs button .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:rgba(255,255,255,.08)}
+.tabs button[aria-selected=true]{color:#02060C}
+.tabs button[aria-selected=true] .n{background:rgba(0,0,0,.12)}
+.tabs .pill{position:absolute;z-index:0;top:8px;bottom:8px;border-radius:14px;background:var(--ink);transition:left .35s var(--ease),width .35s var(--ease)}
+.tabs .badge[hidden]{display:none}
+.tabs .badge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--accent);color:#02060C;font-size:11.5px;display:inline-grid;place-items:center}
+.pane{padding:22px}
+.pane[hidden]{display:none}
+.hint{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-border);font-size:15.5px;margin-bottom:18px}
+.hint b{color:var(--accent);white-space:nowrap}
+.next{display:flex;justify-content:flex-end;margin-top:20px}
+.next .btn{min-height:54px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.f2 .full{grid-column:1/-1}
+.fld label{display:block;font-size:13.5px;font-weight:700;color:var(--silver);margin-bottom:6px}
+.fld input,.fld select{width:100%;min-height:50px;border-radius:12px;border:1px solid var(--line2);background:#070D1C;color:var(--ink);font:inherit;font-size:16px;padding:0 14px}
+.fld input:focus,.fld select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.seg2{display:flex;gap:6px;flex-wrap:wrap}
+.seg2 button{flex:1;min-width:64px;min-height:50px;border-radius:12px;border:1px solid var(--line2);background:#070D1C;font-weight:700;font-size:15px;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.seg2 button[aria-pressed=true]{background:var(--ink);color:#02060C;border-color:var(--ink)}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sugg button{border:0;border-radius:999px;background:rgba(255,255,255,.07);padding:8px 12px;font-size:13.5px;font-weight:600;cursor:pointer;min-height:36px}
+.done-card{display:flex;align-items:center;gap:14px;padding:16px;border-radius:16px;background:linear-gradient(90deg,rgba(54,214,159,.12),transparent 70%);box-shadow:inset 0 0 0 1px rgba(54,214,159,.35);margin-top:16px;animation:slideIn .5s var(--ease)}
+.done-card i{width:34px;height:34px;border-radius:50%;background:var(--ok);color:#02150E;display:grid;place-items:center;font-style:normal;font-weight:900;flex-shrink:0}
+.timer{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px;margin-left:auto}
+.list{list-style:none;display:grid;gap:8px}
+.row{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:12px 12px 12px 14px;border-radius:16px;background:#070D1C;border:1px solid var(--line);transition:border-color .4s,background .4s}
+.row.am{border-color:rgba(255,181,71,.45)}
+.row.rd{border-color:rgba(255,107,97,.5);background:linear-gradient(90deg,rgba(255,107,97,.08),#070D1C 60%)}
+.row.new{animation:flash 1.6s var(--ease)}
+@keyframes flash{0%{box-shadow:0 0 0 2px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
+.days{font-weight:900;font-size:14.5px;border-radius:999px;padding:6px 12px;background:rgba(54,214,159,.12);color:var(--ok);white-space:nowrap}
+.row.am .days{background:rgba(255,181,71,.14);color:var(--amber)}
+.row.rd .days{background:rgba(255,107,97,.16);color:var(--red)}
+.row .t1{font-weight:700}
+.row .t2{font-size:13.5px;color:var(--muted)}
+.row .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.chip{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;margin-left:6px;background:rgba(79,180,240,.14);color:var(--accent2)}
+.btn-sm{min-height:42px;padding:0 16px;border-radius:999px;border:0;font-weight:700;font-size:14px;cursor:pointer;background:rgba(255,255,255,.08);transition:background .2s,transform .2s var(--spring);touch-action:manipulation}
+.btn-sm:hover{background:rgba(255,255,255,.14)}
+.btn-sm:active{transform:scale(.96)}
+.btn-sm.pri{background:var(--accent);color:#03111F}
+.sheet{position:fixed;inset:0;z-index:130;display:grid;place-items:end center;background:rgba(2,6,14,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);overscroll-behavior:contain}
+.sheet[hidden]{display:none}
+.sheet .box{width:min(520px,100%);background:#0C1529;border-radius:24px 24px 0 0;padding:22px 22px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -20px 60px rgba(0,0,0,.6);animation:up .35s var(--ease)}
+@media(min-width:700px){.sheet{place-items:center}.sheet .box{border-radius:24px}}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sheet h3{font-size:22px;margin-bottom:6px}
+.sheet p.s{color:var(--muted);font-size:14.5px;margin-bottom:14px}
+.mail{margin-top:14px;padding:14px;border-radius:14px;background:#070D1C;border:1px solid var(--line);font-size:14.5px;line-height:1.5;white-space:pre-line;color:var(--silver)}
+.mail b{color:var(--ink)}
+.sheet .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.plan{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.lane-p{border-radius:18px;background:#070D1C;border:1px solid var(--line);padding:12px;min-height:200px;transition:border-color .2s,background .2s}
+.lane-p.target{border-color:var(--accent);background:rgba(79,180,240,.06);cursor:pointer}
+.lane-p h4{display:flex;align-items:center;gap:8px;font-size:15px;margin-bottom:10px}
+.lane-p h4 .reg{font-size:13px}
+.lane-p h4 small{margin-left:auto;color:var(--muted);font-weight:600;font-size:12.5px}
+.job{position:relative;padding:10px 12px;border-radius:12px;background:#0C1529;border:1px solid var(--line2);margin-bottom:8px;cursor:grab;transition:transform .2s var(--ease),border-color .2s,box-shadow .2s;touch-action:manipulation;user-select:none}
+.job.sel{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.job.dragging{opacity:.5}
+.job .k{font-weight:700;font-size:14px}
+.job .w{font-size:12.5px;color:var(--muted)}
+.job .ud{position:absolute;right:6px;top:6px;display:flex;gap:4px}
+.job .ud button{width:32px;height:32px;border-radius:8px;border:0;background:rgba(255,255,255,.07);cursor:pointer;font-size:14px}
+.empty-p{font-size:13.5px;color:var(--muted);padding:6px 2px}
+.plan-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.sendbtn{position:relative;overflow:hidden;min-height:46px;padding:0 20px;border-radius:999px;border:0;background:var(--accent);color:#03111F;font-weight:700;cursor:pointer}
+.sendbtn .fill{position:absolute;inset:0;transform:scaleX(0);transform-origin:left;background:rgba(255,255,255,.45)}
+.sendbtn.busy .fill{transition:transform 1.2s cubic-bezier(.4,0,.2,1);transform:scaleX(1)}
+.sendbtn span{position:relative}
+.sendbtn.done{background:rgba(54,214,159,.16);color:var(--ok)}
+.owed-top{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.owed-top b{font-weight:900;font-size:34px;letter-spacing:-.03em}
+.owed-top span{color:var(--muted)}
+.bulk{position:sticky;bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:16px;background:#0C1529;box-shadow:0 0 0 1px var(--accent-border),0 20px 40px -10px rgba(0,0,0,.7);margin-top:12px;animation:slideIn .3s var(--ease)}
+.bulk[hidden]{display:none}
+.ck{width:26px;height:26px;border-radius:8px;border:2px solid var(--line2);background:none;cursor:pointer;display:grid;place-items:center;font-size:14px;font-weight:900;color:#02150E}
+.ck[aria-checked=true]{background:var(--accent);border-color:var(--accent)}
+.row .late{color:var(--red);font-size:13px;font-weight:700}
+.row.paid{opacity:.45}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:140;background:var(--ink);color:#02060C;font-weight:700;padding:12px 18px;border-radius:999px;box-shadow:0 20px 50px rgba(0,0,0,.6);animation:up .3s var(--ease);max-width:calc(100vw - 32px);text-align:center}
+.toast[hidden]{display:none}
+.try-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 22px;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
+@media(max-width:860px){.plan{grid-template-columns:1fr}.f2{grid-template-columns:1fr}.tabs{grid-template-columns:repeat(2,1fr)}.tabs .pill{display:none}.tabs button[aria-selected=true]{background:var(--ink)}}
+@media(max-width:520px){.pane{padding:16px}.row{grid-template-columns:auto 1fr}.row .acts{grid-column:1/-1;justify-content:stretch}.row .acts .btn-sm{flex:1}.try-hero{padding-top:40px}.hint{flex-direction:column;gap:4px}}
+html[data-theme=gold] .app,html[data-theme=gold] .sheet .box,html[data-theme=gold] .job,html[data-theme=gold] .bulk{background:#14120E}
+html[data-theme=gold] .row,html[data-theme=gold] .lane-p,html[data-theme=gold] .fld input,html[data-theme=gold] .fld select,html[data-theme=gold] .seg2 button,html[data-theme=gold] .mail{background:#0B0B0C}
+html[data-theme=gold] .btn-sm.pri,html[data-theme=gold] .sendbtn,html[data-theme=gold] .tabs .badge{background:#C4A46A;color:#140F06}
+html[data-theme=gold] .chip{background:rgba(196,164,106,.16);color:#E0C891}
+html[data-theme=gold] .lane-p.target{background:rgba(196,164,106,.07)}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav" id="nav"><div class="wrap">
+  <a class="logo" href="/" aria-label="ApexLine home"><img src="/img/apex-logo.webp" alt="" width="28" height="28"><span translate="no">ApexLine</span><small>Try it yourself</small></a>
+  <nav class="links" aria-label="Page"><a href="/skips/">Skip yards</a><a href="/broker/">Brokers</a><a href="#book">Book a demo</a></nav>
+  <div class="prod" id="prod">
+    <button class="prod-btn" type="button" aria-expanded="false" aria-controls="prodMenu">Systems <svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="prod-menu" id="prodMenu">
+      <a href="/skips/"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18l-2 10H5z"/><path d="M7 9V5h10v4"/></svg></span><span><b>Skip yards</b><span>Skips on hire, who owes you, profit per lorry.</span></span></a>
+      <a href="/broker/"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h11l5 5-5 5H4"/><path d="M8 12h7"/></svg></span><span><b>Skip and waste brokers</b><span>Orders taken once. Suppliers, invoices and chasing done.</span></span></a>
+      <a href="/custom/"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h6"/><circle cx="18" cy="16" r="3"/></svg></span><span><b>Custom builds</b><span>Anything else your business runs on.</span></span></a>
+      <a href="/hgv/"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg></span><span><b>HGV workshops</b><span>Live board, technician app, every hour billed.</span></span></a>
+    </div>
+  </div>
+  <a class="btn btn-p magnetic" href="#book" data-track="nav_book"><span class="lbl">Book a call</span></a>
+</div></header>
+
+<main id="main">
+<section class="hero atmo try-hero"><div class="sky tone-hero" aria-hidden="true"><i class="grid"></i><svg class="traces" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="tr"><path d="M336 864 L672 864 L672 624 L528 624 L528 864"/><path d="M576 192 L576 288 L576 144"/><path d="M1152 864 L960 864 L1296 864"/><path d="M1200 624 L1200 768 L1200 672 L1008 672"/><path d="M1008 624 L1008 864 L1008 900 L1008 708 L1008 516"/><path d="M816 864 L480 864 L480 900 L816 900 L816 708"/><path d="M1200 96 L1200 0 L1296 0 L1056 0"/><path d="M1056 864 L1056 900 L1056 900 L912 900"/><path d="M624 432 L432 432 L192 432 L528 432 L528 240"/></g><g class="fl"><path class="flow f0" d="M336 864 L672 864 L672 624 L528 624 L528 864"/><path class="flow f3" d="M1200 624 L1200 768 L1200 672 L1008 672"/></g><g class="nd"><circle cx="528" cy="864" r="3.5"/><circle cx="576" cy="144" r="3.5"/><circle cx="1296" cy="864" r="3.5"/><circle cx="1008" cy="672" r="3.5"/><circle cx="1008" cy="516" r="3.5"/><circle cx="816" cy="708" r="3.5"/><circle cx="1056" cy="0" r="3.5"/><circle cx="912" cy="900" r="3.5"/><circle cx="528" cy="240" r="3.5"/></g></svg><i class="glow g1"></i><i class="glow g2"></i></div>
+  <div class="wrap">
+    <p class="eyebrow rv">Try it yourself</p>
+    <h1 class="rv d1">Have a go. <span class="blue">Nothing you do here is saved.</span></h1>
+    <p class="sub rv d2">Four parts of the real yard system, with sample data. Book a skip, chase an exchange, plan the lorries and chase who owes you. Refresh the page to start again.</p>
+  </div>
+</section>
+<section style="padding:0 0 100px">
+  <div class="wrap">
+    <div class="app rv" id="app">
+      <div class="app-top"><span class="dts" aria-hidden="true"><i></i><i></i><i></i></span><span class="name">Sample Skip Hire · yard system</span><span class="tag-demo">DEMO DATA</span></div>
+      <div class="tabs" role="tablist" aria-label="Parts of the system">
+        <span class="pill" aria-hidden="true"></span>
+        <button type="button" role="tab" id="t-book" aria-controls="p-book" aria-selected="true"><span class="n">1</span>Book a skip</button>
+        <button type="button" role="tab" id="t-site" aria-controls="p-site" aria-selected="false" tabindex="-1"><span class="n">2</span>Skips on site</button>
+        <button type="button" role="tab" id="t-plan" aria-controls="p-plan" aria-selected="false" tabindex="-1"><span class="n">3</span>Today's plan <span class="badge" id="planBadge" hidden></span></button>
+        <button type="button" role="tab" id="t-owed" aria-controls="p-owed" aria-selected="false" tabindex="-1"><span class="n">4</span>Who owes you</button>
+      </div>
+
+      <div class="pane" id="p-book" role="tabpanel" aria-labelledby="t-book">
+        <div class="hint"><b>Try this:</b><span>Tap a returning customer, pick a size and press Book. Then see it land on the board and the plan.</span></div>
+        <form id="bookForm" class="f2" novalidate>
+          <div class="fld full"><label for="bCust">Customer</label><input id="bCust" name="cust" autocomplete="off" placeholder="Start typing, or tap one below…">
+            <div class="sugg" id="bSugg"></div></div>
+          <div class="fld full"><label for="bAddr">Site address</label><input id="bAddr" name="addr" autocomplete="off" placeholder="Fills in for a returning customer…"></div>
+          <div class="fld"><label id="lSize">Skip size</label><div class="seg2" role="group" aria-labelledby="lSize" id="bSize"></div></div>
+          <div class="fld"><label id="lSvc">Job</label><div class="seg2" role="group" aria-labelledby="lSvc" id="bSvc"></div></div>
+          <div class="fld"><label for="bDate">Date</label><select id="bDate"></select></div>
+          <div class="fld"><label id="lPay">Payment</label><div class="seg2" role="group" aria-labelledby="lPay" id="bPay"></div></div>
+          <div class="full" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:6px"><button class="btn btn-p" type="submit" id="bGo"><span class="lbl">Book &amp; send <span class="arr" aria-hidden="true">→</span></span></button><span class="timer" id="bTimer" aria-live="polite"></span></div>
+        </form>
+        <div id="bDone" aria-live="polite"></div>
+        <div class="next"><button class="btn btn-s" type="button" data-go="t-site"><span class="lbl">Next: skips on site <span class="arr" aria-hidden="true">→</span></span></button></div>
+      </div>
+
+      <div class="pane" id="p-site" role="tabpanel" aria-labelledby="t-site" hidden>
+        <div class="hint"><b>Try this:</b><span>Tap Book back on a red one. Book the collection, or email them a hire reminder. Hire period 14 days, amber from day 10.</span></div>
+        <ul class="list" id="siteList"></ul>
+        <div class="next"><button class="btn btn-s" type="button" data-go="t-plan"><span class="lbl">Next: today's plan <span class="arr" aria-hidden="true">→</span></span></button></div>
+      </div>
+
+      <div class="pane" id="p-plan" role="tabpanel" aria-labelledby="t-plan" hidden>
+        <div class="hint"><b>Try this:</b><span>Drag a job onto a lorry, or tap a job then tap a lorry. Use ↑ ↓ to change the order. Then Send to drivers.</span></div>
+        <div class="plan-tools"><button class="btn-sm" type="button" id="pSuggest">Suggest plan</button><button class="sendbtn" type="button" id="pSend"><span class="fill"></span><span class="t">Send to drivers</span></button></div>
+        <div class="plan" id="plan"></div>
+        <div class="next"><button class="btn btn-s" type="button" data-go="t-owed"><span class="lbl">Next: who owes you <span class="arr" aria-hidden="true">→</span></span></button></div>
+      </div>
+
+      <div class="pane" id="p-owed" role="tabpanel" aria-labelledby="t-owed" hidden>
+        <div class="hint"><b>Try this:</b><span>Tick a few and press Chase by email, or mark one paid and watch the total drop.</span></div>
+        <div class="owed-top"><b class="num" id="owedTotal">£0</b><span id="owedCount"></span></div>
+        <ul class="list" id="owedList"></ul>
+        <div class="bulk" id="bulk" hidden><b id="bulkN"></b><button class="btn-sm pri" type="button" id="bulkPaid">Mark paid</button><button class="btn-sm" type="button" id="bulkChase">Chase by email</button><button class="btn-sm" type="button" id="bulkNone">Clear</button></div>
+        <div class="next"><a class="btn btn-p magnetic" href="#book"><span class="lbl">Book a 30-minute demo <span class="arr" aria-hidden="true">→</span></span></a></div>
+      </div>
+      <div class="try-foot"><span>Every name, address and figure here is made up.</span><span>Nothing leaves this page. Refresh to start again.</span></div>
+    </div>
+    <div class="cta-block rv">
+      <p class="cta-lead">See your yard running with your name and logo on it.</p>
+      <a class="btn btn-p magnetic" href="#book" data-track="cta_try"><span class="lbl">Book a 30-minute demo <span class="arr" aria-hidden="true">→</span></span></a>
+      <p class="cta-under">Pick a time and tell me how you run. I'll build your yard in before we speak.</p>
+    </div>
+  </div>
+</section>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="shTitle"><div class="box"><h3 id="shTitle"></h3><p class="s" id="shSub"></p><div id="shBody"></div><div class="acts" id="shActs"></div></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<section class="pad book" id="book" style="padding-top:40px">
+  <div class="wrap">
+    <div class="box c rv">
+      <h2>Like what you tried? <span class="blue">See your own yard on it.</span></h2>
+      <ol class="five" aria-label="How booking works"><li><b>What to do</b>Pick a slot below and pop your name and email in.</li><li><b>Why bother</b>You see your own yard running with your name and logo on it, and find out if it fits before you spend a penny.</li><li><b>When</b>Whenever suits you. Booking takes under a minute.</li><li><b>How easy</b>A video call from your desk. Nothing to install or prepare.</li><li><b>What happens next</b>Tell me how you run. I'll build your yard in before we speak. Thirty minutes, then you decide.</li></ol>
+      <div style="text-align:left">
+<div class="enq-opts" role="tablist" aria-label="How would you like to get in touch?">
+        <button class="enq-opt" type="button" role="tab" id="tabCall" aria-controls="book-pane" aria-selected="true"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span class="tx"><b>Book a call</b><span>Pick a time with Jack</span></span></button>
+        <button class="enq-opt" type="button" role="tab" id="tabForm" aria-controls="enquiry" aria-selected="false" tabindex="-1"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H7l-3 3z"/></svg></span><span class="tx"><b>Send the details</b><span>Not one for calls</span></span></button>
+      </div>
+      <div class="enq-box">
+        <div class="enq-pane" id="book-pane" role="tabpanel" aria-labelledby="tabCall">
+          <div class="calendly-inline-widget" id="cal" data-url="https://calendly.com/jack-waste-hub/30min?hide_gdpr_banner=1&amp;utm_source=apexline&amp;utm_campaign=try&amp;background_color=0a0e15&amp;text_color=eef1f5&amp;primary_color=4da8ff" style="min-width:300px;height:700px"></div>
+          <p class="alt">Calendar not loading? <a href="https://calendly.com/jack-waste-hub/30min" target="_blank" rel="noopener">Book here</a> or <a href="https://wa.me/447949088642" target="_blank" rel="noopener">WhatsApp me</a>.</p>
+        </div>
+        <div class="enq-pane" id="enquiry" role="tabpanel" aria-labelledby="tabForm" hidden>
+          <p class="enq-intro">Tell me how the business runs and what's doing your head in. I'll come back to you.</p>
+          <form class="f" id="enqForm" novalidate>
+            <div class="row">
+              <div><label for="eqName">Name</label><input id="eqName" name="name" type="text" autocomplete="name" required maxlength="120"></div>
+              <div><label for="eqEmail">Email</label><input id="eqEmail" name="email" type="email" autocomplete="email" inputmode="email" spellcheck="false" required maxlength="200"></div>
+            </div>
+            <div><label for="eqCompany">Company <small>(optional)</small></label><input id="eqCompany" name="company" type="text" autocomplete="organization" maxlength="160"></div>
+            <div><label for="eqWhat">What do you want sorted?</label><textarea id="eqWhat" name="what" required maxlength="5000" placeholder="How you run things today, who'd use it, and what's costing you the most…"></textarea></div>
+            <div class="row">
+              <div><label for="eqTimeline">Timeline</label><select id="eqTimeline" name="timeline"><option value="">Choose one</option><option>As soon as possible</option><option>In the next 3 months</option><option>In 3 to 6 months</option><option>No fixed date</option><option>Just exploring</option></select></div>
+              <div><label for="eqBudget">Budget range <small>(optional)</small></label><input id="eqBudget" name="budget" type="text" maxlength="120" placeholder="A rough range, if you have one"></div>
+            </div>
+            <div class="hp" aria-hidden="true"><label for="eqSite">Website</label><input id="eqSite" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+            <button class="btn btn-p" type="submit">Send it over →</button>
+            <div class="status" role="status" aria-live="polite"></div>
+            <p class="note">I only use your details to reply to you.</p>
+          </form>
+        </div>
+      
+        </div>
+      </div>
+      <div class="contact-row"><span>Rather not book?</span><a href="https://wa.me/447949088642" target="_blank" rel="noopener">WhatsApp me a time</a><a href="mailto:jack@apexlineai.com">jack@apexlineai.com</a></div>
+    </div>
+  </div>
+</section>
+</main>
+<div class="bigword" aria-hidden="true"><span translate="no">ApexLine</span></div>
+<footer><div class="wrap">
+  <a class="logo" href="/" style="font-size:15px"><img src="/img/apex-logo.webp" alt="" width="22" height="22" style="width:22px;height:22px" loading="lazy"><span translate="no">ApexLine</span></a>
+  <span>Jack Simpson, ApexLine. © 2026</span>
+  <div class="r"><a href="/skips/">Skip yards</a><a href="/broker/">Brokers</a><a href="/wasteline/">WasteLine</a><a href="/custom/">Custom builds</a><a href="/hgv/">HGV workshops</a><a href="mailto:jack@apexlineai.com">jack@apexlineai.com</a><a href="https://wa.me/447949088642" target="_blank" rel="noopener">+44 7949 088642</a></div>
+</div></footer>
+<script src="/lander/l.js?v=1"></script>
+<script>
+
+(function(){
+  var calm = document.documentElement.dataset.calm;
+  function $(s){ return document.querySelector(s); }
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function money(n){ return '£' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  var today = new Date(); today.setHours(0,0,0,0);
+  function addDays(d, n){ var x = new Date(d); x.setDate(x.getDate() + n); return x; }
+  function fmt(d){ return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); }
+  var HIRE = 14, AMBER = 10, PRICES = { '4yd': 240, '6yd': 288, '8yd': 336, '12yd': 384 };
+
+  /* sample data, made up */
+  var CUSTOMERS = [
+    { n: 'Brookfield Builders', a: '14 Oriental Road, Woking, GU22 7AW' },
+    { n: 'Northgate Roofing', a: '5 Station Approach, West Byfleet, KT14 6NG' },
+    { n: 'Elm Lane Landscapes', a: '22 Hermitage Road, Woking, GU21 8TA' },
+    { n: 'Riverside Lofts', a: '9 Coldharbour Road, Pyrford, GU22 8SP' }
+  ];
+  var orders = [], nextNo = 1031;
+  var FIRST = ['Gary', 'Sarah', 'Dean', 'Lisa', 'Paul', 'Kerry', 'Tony', 'Emma'];
+  function add(o){ o.no = 'DS' + (nextNo++); o.contact = o.contact || FIRST[orders.length % FIRST.length]; orders.push(o); return o; }
+  [['Station Road Plumbing','11 Egley Road, Woking, GU22 0AE','6yd',-19],['Marsh Groundworks','3 Coldharbour Lane, Pyrford, GU22 8SP','12yd',-16],['Hawthorn Build','40 High Road, Byfleet, KT14 7QL','8yd',-11],['Oakridge Developments','2 Ridgeway, Horsell, GU21 4QR','8yd',-6],['Kingsway Interiors','1 Church Street, Weybridge, KT13 8DE','4yd',-2]]
+    .forEach(function(x){ add({ cust: x[0], addr: x[1], size: x[2], svc: 'Delivery', date: addDays(today, x[3]), onSite: true, paid: true, lorry: null }); });
+  [['Pyrford Homes','9 Pyrford Road, Pyrford, GU22 8UQ','8yd','Exchange','A'],['Mayford Extensions','3 Egley Road, Woking, GU22 0AE','12yd','Delivery','A'],['Knaphill Landscapes','22 High Street, Knaphill, GU21 2PE','6yd','Collection','B'],['Weybridge Interiors','1 Church Street, Weybridge, KT13 8DE','8yd','Delivery',null],['Byfleet Roofing','40 High Road, Byfleet, KT14 7QL','6yd','Exchange',null]]
+    .forEach(function(x, i){ add({ cust: x[0], addr: x[1], size: x[2], svc: x[3], date: today, onSite: false, paid: i % 2 === 0, lorry: x[4] }); });
+  [['Horsell Renovations', '18 High Street, Horsell, GU21 4UR', '12yd', -9], ['Surrey Landscapes', '5 Kingfield Road, Woking, GU22 9EG', '8yd', -6], ['Chris Walker', '2 Heathside Road, Woking, GU22 7EY', '6yd', -3]]
+    .forEach(function(x){ add({ cust: x[0], addr: x[1], size: x[2], svc: 'Delivery', date: addDays(today, x[3]), onSite: false, done: true, paid: false, lorry: null }); });
+  orders.forEach(function(o){ o.price = PRICES[o.size]; });
+  var LORRIES = [{ id: 'A', reg: 'WL21 SKP', driver: 'Mark' }, { id: 'B', reg: 'WL19 YRD', driver: 'Dave' }];
+
+  function toast(t){ var el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function(){ el.hidden = true; }, 2600); }
+
+  /* ---------- tabs ---------- */
+  var tabs = [].slice.call(document.querySelectorAll('.tabs [role=tab]')), pill = $('.tabs .pill');
+  function placePill(t){ var r = t.getBoundingClientRect(), p = t.parentNode.getBoundingClientRect(); pill.style.left = (r.left - p.left) + 'px'; pill.style.width = r.width + 'px'; }
+  function pick(t, focus){
+    tabs.forEach(function(x){ var on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $('#' + x.getAttribute('aria-controls')).hidden = !on; });
+    placePill(t); if (focus) t.focus(); render();
+  }
+  tabs.forEach(function(t, i){
+    t.addEventListener('click', function(){ pick(t); });
+    t.addEventListener('keydown', function(e){ var j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : null; if (j === null) return; e.preventDefault(); pick(tabs[(j + tabs.length) % tabs.length], true); });
+  });
+  document.querySelectorAll('[data-go]').forEach(function(b){ b.addEventListener('click', function(){ pick(document.getElementById(b.dataset.go)); $('#app').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); }); });
+  window.addEventListener('resize', function(){ placePill(tabs.filter(function(t){ return t.getAttribute('aria-selected') === 'true'; })[0]); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ placePill(tabs[0]); });
+  placePill(tabs[0]);
+
+  /* ---------- 1. book a skip ---------- */
+  var form = $('#bookForm'), bCust = $('#bCust'), bAddr = $('#bAddr'), started = null;
+  function seg(el, opts, val, name){
+    el.innerHTML = opts.map(function(o){ return '<button type="button" aria-pressed="' + (o === val) + '" data-v="' + esc(o) + '">' + esc(o) + '</button>'; }).join('');
+    el.dataset.v = val;
+    el.onclick = function(e){ var b = e.target.closest('button'); if (!b) return; el.dataset.v = b.dataset.v; [].forEach.call(el.children, function(c){ c.setAttribute('aria-pressed', c === b); }); tick(); };
+  }
+  seg($('#bSize'), ['4yd', '6yd', '8yd', '12yd'], '8yd'); seg($('#bSvc'), ['Delivery', 'Exchange', 'Collection'], 'Delivery'); seg($('#bPay'), ['Card now', 'Pay later'], 'Pay later');
+  var dSel = $('#bDate'); dSel.innerHTML = [0, 1, 2, 3].map(function(n){ return '<option value="' + n + '">' + (n === 0 ? 'Today, ' : n === 1 ? 'Tomorrow, ' : '') + fmt(addDays(today, n)) + '</option>'; }).join('');
+  $('#bSugg').innerHTML = CUSTOMERS.map(function(c, i){ return '<button type="button" data-i="' + i + '">' + esc(c.n) + '</button>'; }).join('');
+  $('#bSugg').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; var c = CUSTOMERS[+b.dataset.i]; bCust.value = c.n; bAddr.value = c.a; tick(); bAddr.classList.add('filled'); };
+  bCust.addEventListener('input', function(){ var m = CUSTOMERS.filter(function(c){ return c.n.toLowerCase() === bCust.value.trim().toLowerCase(); })[0]; if (m && !bAddr.value) bAddr.value = m.a; tick(); });
+  bAddr.addEventListener('input', tick);
+  function tick(){ if (!started) { started = Date.now(); (function loop(){ if (!started) return; $('#bTimer').textContent = ((Date.now() - started) / 1000).toFixed(0) + 's so far'; setTimeout(loop, 500); })(); } }
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    if (!bCust.value.trim()) { bCust.focus(); toast('Add a customer first. Tap one of the names.'); return; }
+    if (!bAddr.value.trim()) { bAddr.focus(); toast('Add the site address.'); return; }
+    var n = +dSel.value, o = add({ cust: bCust.value.trim(), addr: bAddr.value.trim(), size: $('#bSize').dataset.v, svc: $('#bSvc').dataset.v, date: addDays(today, n), onSite: false, paid: $('#bPay').dataset.v === 'Card now', lorry: null, fresh: true });
+    o.price = PRICES[o.size];
+    var secs = started ? Math.max(1, Math.round((Date.now() - started) / 1000)) : 0; started = null; $('#bTimer').textContent = '';
+    $('#bDone').innerHTML = '<div class="done-card"><i>✓</i><div><b>' + o.no + ' booked' + (secs ? ' in ' + secs + (secs === 1 ? ' second' : ' seconds') : '') + '.</b><br><span style="color:var(--silver);font-size:14.5px">' + esc(o.size + ' ' + o.svc.toLowerCase() + ' for ' + o.cust + ', ' + fmt(o.date)) + '. Confirmation and invoice emailed to the customer' + (o.paid ? ', paid by card' : '') + '. ' + (n === 0 ? 'It\'s on today\'s plan, waiting for a lorry.' : 'It\'ll be on the plan for that day.') + '</span></div></div>';
+    form.reset(); seg($('#bSize'), ['4yd', '6yd', '8yd', '12yd'], '8yd'); seg($('#bSvc'), ['Delivery', 'Exchange', 'Collection'], 'Delivery'); seg($('#bPay'), ['Card now', 'Pay later'], 'Pay later');
+    render();
+  });
+
+  /* ---------- 2. skips on site ---------- */
+  function daysOut(o){ return Math.round((today - o.date) / 864e5); }
+  function sheet(title, sub, body, acts){
+    $('#shTitle').textContent = title; $('#shSub').textContent = sub; $('#shBody').innerHTML = body; $('#shActs').innerHTML = '';
+    acts.forEach(function(a){ var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-sm' + (a.pri ? ' pri' : ''); b.textContent = a.t; b.onclick = function(){ closeSheet(); if (a.fn) a.fn(); }; $('#shActs').appendChild(b); });
+    $('#sheet').hidden = false; var f = $('#shActs button'); if (f) f.focus();
+  }
+  function closeSheet(){ $('#sheet').hidden = true; }
+  $('#sheet').addEventListener('click', function(e){ if (e.target.id === 'sheet') closeSheet(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+  function renderSite(){
+    var list = orders.filter(function(o){ return o.onSite; }).sort(function(a, b){ return daysOut(b) - daysOut(a); });
+    $('#siteList').innerHTML = list.map(function(o){
+      var d = daysOut(o), c = d >= HIRE ? 'rd' : d >= AMBER ? 'am' : '';
+      var acts = o.back ? '<span class="chip">' + esc(o.back) + '</span>' : '<button class="btn-sm pri" type="button" data-back="' + o.no + '">Book back</button>';
+      return '<li class="row ' + c + '"><span class="days num">' + d + ' days</span><span><span class="t1">' + esc(o.addr.split(',').slice(-1)[0].trim()) + ' · ' + esc(o.size) + '</span><br><span class="t2">' + esc(o.cust) + ' · ' + esc(o.addr) + '</span></span><span class="acts">' + acts + '</span></li>';
+    }).join('');
+  }
+  $('#siteList').addEventListener('click', function(e){
+    var b = e.target.closest('[data-back]'); if (!b) return;
+    var o = orders.filter(function(x){ return x.no === b.dataset.back; })[0];
+    function book(kind){
+      o.back = kind + ' booked for tomorrow';
+      var j = add({ cust: o.cust, addr: o.addr, size: o.size, svc: kind, date: addDays(today, 1), onSite: false, paid: true, lorry: null }); j.price = kind === 'Exchange' ? PRICES[o.size] : 0;
+      toast(kind + ' booked for tomorrow. It\'s on tomorrow\'s plan.'); render();
+    }
+    var first = o.contact, since = fmt(o.date);
+    sheet('Book this skip back', o.cust + ', ' + o.addr + '. Out ' + daysOut(o) + ' days.',
+      '<p class="s" style="margin:0">Book it now, or email them a hire reminder. This is the email they get:</p><div class="mail"><b>Subject: Your ' + esc(o.size) + ' skip at ' + esc(o.addr) + '</b>\n\nHi ' + esc(first) + ',\n\nYour ' + esc(o.size) + ' skip at ' + esc(o.addr) + ' has been on site since ' + esc(since) + ' (' + daysOut(o) + ' days)' + (daysOut(o) > HIRE ? ', which is longer than our ' + HIRE + '-day hire period' : '') + '.\n\nPlease let us know when you would like it collected or exchanged, and we will get it booked in. Just reply to this email or call us on 01234 567890.\n\nThanks,\nSample Skip Hire</div>',
+      [{ t: 'Book collection', pri: true, fn: function(){ book('Collection'); } }, { t: 'Book exchange', fn: function(){ book('Exchange'); } }, { t: 'Email hire reminder', fn: function(){ o.back = 'Reminder emailed ' + fmt(today); toast('Hire reminder emailed to ' + o.cust + '.'); render(); } }, { t: 'Cancel' }]);
+  });
+
+  /* ---------- 3. today's plan ---------- */
+  var selJob = null;
+  function todays(){ return orders.filter(function(o){ return +o.date === +today && !o.onSite && !o.done; }); }
+  function laneHtml(id, title, sub, jobs){
+    return '<div class="lane-p" data-lane="' + id + '"><h4>' + title + '<small>' + sub + '</small></h4>' +
+      (jobs.length ? jobs.map(function(o, i){ return '<div class="job' + (selJob === o.no ? ' sel' : '') + '" draggable="true" data-job="' + o.no + '" tabindex="0" role="button" aria-label="' + esc(o.svc + ' ' + o.size + ' ' + o.cust) + '"><div class="k">' + esc(o.svc) + ' · ' + esc(o.size) + (o.fresh ? '<span class="chip">New</span>' : '') + '</div><div class="w">' + esc(o.cust) + '<br>' + esc(o.addr.split(',').slice(-1)[0].trim()) + '</div>' + (id !== 'none' ? '<div class="ud"><button type="button" data-up="' + o.no + '" aria-label="Move up"' + (i === 0 ? ' disabled' : '') + '>↑</button><button type="button" data-down="' + o.no + '" aria-label="Move down"' + (i === jobs.length - 1 ? ' disabled' : '') + '>↓</button></div>' : '') + '</div>'; }).join('') : '<div class="empty-p">' + (id === 'none' ? 'All jobs assigned.' : 'Tap a job, then tap here.') + '</div>') + '</div>';
+  }
+  function renderPlan(){
+    var t = todays(), none = t.filter(function(o){ return !o.lorry; });
+    var html = laneHtml('none', 'Not assigned', none.length + '', none);
+    LORRIES.forEach(function(l){ var js = t.filter(function(o){ return o.lorry === l.id; }).sort(function(a, b){ return (a.ord || 0) - (b.ord || 0); }); html += laneHtml(l.id, '<span class="reg">' + l.reg + '</span>' + l.driver, js.length + ' jobs', js); });
+    $('#plan').innerHTML = html;
+    document.querySelectorAll('.lane-p').forEach(function(el){ el.classList.toggle('target', !!selJob && el.dataset.lane !== 'none'); });
+    var b = $('#planBadge'); b.hidden = !none.length; b.textContent = none.length;
+  }
+  function move(no, lane){
+    var o = orders.filter(function(x){ return x.no === no; })[0]; if (!o) return;
+    o.lorry = lane === 'none' ? null : lane; o.ord = Date.now(); selJob = null; resetSend(); render();
+  }
+  function reorder(no, dir){
+    var o = orders.filter(function(x){ return x.no === no; })[0], js = todays().filter(function(x){ return x.lorry === o.lorry; }).sort(function(a, b){ return (a.ord || 0) - (b.ord || 0); });
+    js.forEach(function(x, i){ x.ord = i; }); var i = js.indexOf(o), j = i + dir; if (j < 0 || j >= js.length) return;
+    var t = js[j].ord; js[j].ord = o.ord; o.ord = t; resetSend(); render();
+  }
+  var plan = $('#plan');
+  plan.addEventListener('click', function(e){
+    var up = e.target.closest('[data-up]'), dn = e.target.closest('[data-down]');
+    if (up) { reorder(up.dataset.up, -1); return; } if (dn) { reorder(dn.dataset.down, 1); return; }
+    var j = e.target.closest('.job'), lane = e.target.closest('.lane-p'); if (!lane) return;
+    var sel = selJob && byNo(selJob);
+    if (sel && (sel.lorry || 'none') !== lane.dataset.lane) { move(selJob, lane.dataset.lane); return; }
+    if (j) { selJob = selJob === j.dataset.job ? null : j.dataset.job; renderPlan(); }
+  });
+  plan.addEventListener('keydown', function(e){ if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('job')) { e.preventDefault(); e.target.click(); } });
+  plan.addEventListener('dragstart', function(e){ var j = e.target.closest('.job'); if (!j) return; e.dataTransfer.setData('text/plain', j.dataset.job); j.classList.add('dragging'); });
+  plan.addEventListener('dragend', function(e){ var j = e.target.closest('.job'); if (j) j.classList.remove('dragging'); });
+  plan.addEventListener('dragover', function(e){ if (e.target.closest('.lane-p')) e.preventDefault(); });
+  plan.addEventListener('drop', function(e){ var lane = e.target.closest('.lane-p'); if (!lane) return; e.preventDefault(); move(e.dataTransfer.getData('text/plain'), lane.dataset.lane); });
+  $('#pSuggest').addEventListener('click', function(){
+    var t = todays(), none = t.filter(function(o){ return !o.lorry; }); if (!none.length) { toast('Everything is already assigned.'); return; }
+    none.forEach(function(o){ var counts = LORRIES.map(function(l){ return t.filter(function(x){ return x.lorry === l.id; }).length; }); o.lorry = LORRIES[counts.indexOf(Math.min.apply(null, counts))].id; o.ord = Date.now(); });
+    resetSend(); toast('Plan suggested.'); render();
+  });
+  var send = $('#pSend');
+  function resetSend(){ send.className = 'sendbtn'; send.querySelector('.t').textContent = 'Send to drivers'; }
+  send.addEventListener('click', function(){
+    if (send.classList.contains('busy') || send.classList.contains('done')) return;
+    if (todays().some(function(o){ return !o.lorry; })) { toast('Put every job on a lorry first, or press Suggest plan.'); return; }
+    send.classList.add('busy'); send.querySelector('.t').textContent = 'Sending…';
+    setTimeout(function(){ send.className = 'sendbtn done'; send.querySelector('.t').textContent = 'Sent ✓'; toast('The run shows in their driver app now.'); }, calm ? 0 : 1250);
+  });
+
+  /* ---------- 4. who owes you ---------- */
+  var picked = {};
+  function owed(){ return orders.filter(function(o){ return !o.paid && o.price; }); }
+  function lateDays(o){ return Math.max(0, Math.round((today - o.date) / 864e5)); }
+  function renderOwed(){
+    var u = owed(), total = u.reduce(function(s, o){ return s + o.price; }, 0);
+    $('#owedTotal').textContent = money(total); $('#owedCount').textContent = u.length ? u.length + (u.length === 1 ? ' job unpaid' : ' jobs unpaid') : 'Everyone has paid.';
+    $('#owedList').innerHTML = u.sort(function(a, b){ return lateDays(b) - lateDays(a); }).map(function(o){
+      var l = lateDays(o);
+      return '<li class="row"><button class="ck" type="button" role="checkbox" aria-checked="' + !!picked[o.no] + '" aria-label="Select ' + esc(o.cust) + '" data-pick="' + o.no + '">' + (picked[o.no] ? '✓' : '') + '</button><span><span class="t1">' + esc(o.cust) + '</span> <span class="num">' + money(o.price) + '</span><br><span class="t2">' + o.no + ' · ' + esc(o.size + ' ' + o.svc.toLowerCase()) + ' · ' + fmt(o.date) + '</span>' + (l ? ' <span class="late">' + l + (l === 1 ? ' day' : ' days') + ' late</span>' : '') + (o.chased ? '<span class="chip">Chased</span>' : '') + '</span><span class="acts"><button class="btn-sm" type="button" data-chase="' + o.no + '">Chase</button><button class="btn-sm pri" type="button" data-paid="' + o.no + '">Mark paid</button></span></li>';
+    }).join('');
+    var n = Object.keys(picked).filter(function(k){ return picked[k]; }).length;
+    $('#bulk').hidden = !n; $('#bulkN').textContent = n + ' selected';
+  }
+  function byNo(no){ return orders.filter(function(x){ return x.no === no; })[0]; }
+  function chase(list){
+    var o = list[0];
+    sheet(list.length === 1 ? 'Chase by email' : 'Chase ' + list.length + ' customers by email', list.length === 1 ? 'To ' + o.cust : list.map(function(x){ return x.cust; }).join(', '),
+      '<div class="mail"><b>Subject: Payment reminder: order ' + o.no + '</b>\n\nHi ' + esc(o.contact) + ',\n\nA quick reminder that ' + money(o.price) + ' is still outstanding for order ' + o.no + ' (' + esc(o.size + ' ' + o.svc.toLowerCase()) + ', ' + fmt(o.date) + ', ' + esc(o.addr) + ').\n\nPay by card here:\n(your card payment link)\n\nThe invoice is attached. Any questions, call us on 01234 567890.\n\nThanks,\nSample Skip Hire</div>' + (list.length > 1 ? '<p class="s" style="margin-top:10px">Each customer gets their own email with their own invoice.</p>' : ''),
+      [{ t: 'Send', pri: true, fn: function(){ list.forEach(function(x){ x.chased = true; }); picked = {}; toast(list.length === 1 ? 'Chased. Their invoice went with it.' : list.length + ' customers chased.'); render(); } }, { t: 'Cancel' }]);
+  }
+  $('#owedList').addEventListener('click', function(e){
+    var pk = e.target.closest('[data-pick]'), ch = e.target.closest('[data-chase]'), pd = e.target.closest('[data-paid]');
+    if (pk) { picked[pk.dataset.pick] = !picked[pk.dataset.pick]; renderOwed(); }
+    if (ch) chase([byNo(ch.dataset.chase)]);
+    if (pd) { var o = byNo(pd.dataset.paid); o.paid = true; delete picked[o.no]; toast(o.no + ' marked paid. ' + money(o.price) + ' off the total.'); render(); }
+  });
+  $('#bulkPaid').addEventListener('click', function(){ var l = Object.keys(picked).filter(function(k){ return picked[k]; }).map(byNo); l.forEach(function(o){ o.paid = true; }); picked = {}; toast(l.length + ' marked paid.'); render(); });
+  $('#bulkChase').addEventListener('click', function(){ chase(Object.keys(picked).filter(function(k){ return picked[k]; }).map(byNo)); });
+  $('#bulkNone').addEventListener('click', function(){ picked = {}; renderOwed(); });
+
+  function render(){ renderSite(); renderPlan(); renderOwed(); }
+  render();
+  window.__try = { orders: orders };
+})();
+
+</script>
+<script src="/enquire.js?v=3"></script>
+</body>
+</html>
