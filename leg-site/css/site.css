@@ -283,3 +283,10 @@ p { margin: 0; text-wrap: pretty; }
   .hero::before { background: linear-gradient(90deg, rgba(10,16,12,1) 0%, rgba(10,16,12,1) 36%, rgba(10,16,12,.6) 42%, rgba(10,16,12,0) 54%); }
 }
 @media (max-width: 759px) { .draft-tag, .actionbar ~ .draft-tag { top: 64px; bottom: auto; left: auto; right: 14px; font-size: 10px; padding: 4px 8px; } }
+/* 22 Dec: phones paint the final layout first (Jack, iPhone): no zoom-in on the photo, photo clipped to its box,
+   fade overlaps the dark panel by a pixel so no light strip or hairline shows. */
+@media (max-width: 759px) {
+  .hero__img { overflow: hidden; background: var(--ink); }
+  .hero__img img { animation: none; transform: none; }
+  .hero__img::after { inset: 0 0 -2px 0; }
+}
