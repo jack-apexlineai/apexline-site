@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/nav.css?v=1">
-<link rel="stylesheet" href="/enquire.css?v=4">
+<link rel="stylesheet" href="/enquire.css?v=5">
 <style>
 :root{
   --bg:#0B0F1A; --bg2:#121829; --bg3:#161D31; --accent:#4DA8FF; --accent2:#6FB8FF; --accent-soft:rgba(77,168,255,.08); --accent-border:rgba(77,168,255,.22);
@@ -334,6 +334,10 @@ footer a:hover{color:var(--text)}
           <div><label for="eqName">Name</label><input id="eqName" name="name" type="text" autocomplete="name" required maxlength="120"></div>
           <div><label for="eqEmail">Email</label><input id="eqEmail" name="email" type="email" autocomplete="email" required maxlength="200"></div>
         </div>
+        <div class="row">
+          <div><label for="eqPhone">Best number to ring you</label><input id="eqPhone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required maxlength="40" pattern="[0-9 +()\-]{10,24}"></div>
+          <div><label for="eqPostcode">Postcode <small>(optional)</small></label><input id="eqPostcode" name="postcode" type="text" autocomplete="postal-code" maxlength="10" autocapitalize="characters"></div>
+        </div>
         <div><label for="eqCompany">Company <small>(optional)</small></label><input id="eqCompany" name="company" type="text" autocomplete="organization" maxlength="160"></div>
         <div><label for="eqWhat">What do you want built?</label><textarea id="eqWhat" name="what" required maxlength="5000" placeholder="What it needs to do, who will use it, and what you use today."></textarea></div>
         <div class="row">
@@ -372,7 +376,8 @@ footer a:hover{color:var(--text)}
 })();
 </script>
 <script src="/nav.js?v=1"></script>
-<script src="/enquire.js?v=2"></script>
+<script src="/enquire.js?v=5"></script>
+<script src="/lead-ping.js?v=2"></script>
 <script src="https://assets.calendly.com/assets/external/widget.js" async></script>
 </body>
 </html>

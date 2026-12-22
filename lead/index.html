@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>Lead</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#0a0e15;color:#eef1f5;font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px}
+.box{width:100%;max-width:420px;text-align:center}
+.tag{display:inline-block;font-size:13px;letter-spacing:.04em;color:#9aa6b6;border:1px solid #273142;border-radius:99px;padding:4px 12px;margin-bottom:18px}
+.tag.test{color:#ffcf6b;border-color:#6b5320}
+h1{font-size:28px;margin:0 0 4px;font-weight:700}
+.co{color:#9aa6b6;margin:0 0 26px}
+a.call,button{display:block;width:100%;border:0;border-radius:16px;padding:20px;font-family:inherit;font-weight:600;font-size:20px;line-height:1.2;text-decoration:none;cursor:pointer;margin-bottom:14px}
+a.call{background:#4FB4F0;color:#04101c}
+button{background:#18202d;color:#eef1f5;border:1px solid #2a3546}
+button[disabled]{opacity:.6}
+.done{color:#7be0a4;font-weight:600}
+.meta{color:#7d8899;font-size:14px;margin-top:18px}
+.err{color:#ff8f8f}
+</style>
+</head>
+<body>
+<main class="box" id="box"><p class="meta">Loading the lead...</p></main>
+<script>
+(function(){
+  var ENDPOINT = 'https://iyxsehwyvriujaixnwow.supabase.co/functions/v1/lead-ping/lead';
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && localStorage.getItem('lpEndpoint')) ENDPOINT = localStorage.getItem('lpEndpoint') + '/lead'; // local test only
+  var parts = location.hash.slice(1).split('.'), id = parts[0] || '', t = parts[1] || '', act = parts[2] || '';
+  var box = document.getElementById('box');
+  function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function fail(msg){ box.innerHTML = ''; box.appendChild(el('p', 'err', msg)); }
+  function when(iso){ try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) + ' UK'; } catch(e){ return iso; } }
+  function post(action){
+    return fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, t: t, action: action }) })
+      .then(function(r){ return r.json().then(function(j){ if (!r.ok || !j.ok) throw new Error(j.error || ('error ' + r.status)); return j.lead; }); });
+  }
+  function show(L){
+    box.innerHTML = '';
+    box.appendChild(el('span', 'tag' + (L.is_test ? ' test' : ''), L.is_test ? 'TEST LEAD' : 'New lead'));
+    box.appendChild(el('h1', '', L.name || 'No name'));
+    box.appendChild(el('p', 'co', [L.company, L.page].filter(Boolean).join(' · ')));
+    if (L.phone) { var a = el('a', 'call', 'Call ' + L.phone); a.href = 'tel:' + L.phone; box.appendChild(a); }
+    else box.appendChild(el('p', 'err', 'No phone number on this lead. Email: ' + (L.email || 'none')));
+    if (L.called_at) box.appendChild(el('p', 'done', 'Marked called ' + when(L.called_at) + '. No reminder will come.'));
+    else {
+      var b = el('button', '', 'Mark called');
+      b.type = 'button';
+      b.onclick = function(){ b.disabled = true; b.textContent = 'Saving...'; post('called').then(show).catch(function(e){ b.disabled = false; b.textContent = 'Mark called'; box.appendChild(el('p', 'err', 'Not saved: ' + e.message)); }); };
+      box.appendChild(b);
+    }
+    var m = 'Came in ' + when(L.created_at) + (L.booking_at ? ' · demo booked for ' + when(L.booking_at) : '');
+    box.appendChild(el('p', 'meta', m));
+  }
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !t) return fail('This link is not complete. Open it from the Telegram ping.');
+  post(act === 'called' ? 'called' : 'view').then(show).catch(function(e){ fail('Could not open the lead: ' + e.message); });
+})();
+</script>
+</body>
+</html>

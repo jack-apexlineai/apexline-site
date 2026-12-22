@@ -31,7 +31,7 @@ html[data-theme=gold] .five li,html[data-theme=gold] .mk,html[data-theme=gold] .
 html[data-theme=gold] .book .box{background:radial-gradient(70% 60% at 50% 0%,rgba(201,164,92,.18),transparent 70%),linear-gradient(180deg,#17140F,#0D0B09)}
 html[data-theme=gold] .founder{background:radial-gradient(80% 120% at 100% 0%,rgba(201,164,92,.14),transparent 60%),linear-gradient(180deg,rgba(255,240,210,.04),rgba(255,240,210,.015))}
 html[data-theme=gold] .door3{background:linear-gradient(180deg,rgba(255,240,210,.07),rgba(20,18,14,.88))}
-html[data-theme=gold] .vs .me{background:linear-gradient(160deg,rgba(201,164,92,.16),rgba(20,18,14,.85))}
+html[data-theme=gold] .vsx-h span+span,html[data-theme=gold] .vsx-r span+span{background:linear-gradient(160deg,rgba(201,164,92,.14),rgba(20,18,14,.6))}
 html[data-theme=gold] .cc.lead{background:linear-gradient(180deg,rgba(201,164,92,.14),rgba(20,18,14,.92) 55%)}
 html[data-theme=gold] .cc-vis{background:radial-gradient(circle at 80% 0%,rgba(201,164,92,.16),transparent 62%),#14110C}
 html[data-theme=gold] .screen,html[data-theme=gold] .dev,html[data-theme=gold] .phone{background:linear-gradient(180deg,#38342C,#12100D)}
@@ -124,3 +124,4 @@ html[data-theme=gold] .pl.am{background:rgba(168,101,15,.1);color:#A8650F;border
 html[data-theme=gold] .kpis div{background:#F3EEE5}
 html[data-theme=gold] .brw .bt{background:#F3EEE5}
 html[data-theme=gold] .mods6 div{background:#FBF8F2;color:#8E713C}
+@media(max-width:640px){html[data-theme=gold] .vsx-r span+span{background:none}}
