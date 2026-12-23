@@ -34,6 +34,7 @@
     if (o.xero_invoice_id && GONE.indexOf(String(o.xero_status || '')) < 0) return 'Already in Xero' + (o.xero_invoice_number ? ' ' + o.xero_invoice_number : '');
     if (o.status !== 'Done') return 'Mark the order done to send it to Xero.';
     if (o.pay_status === 'No charge') return 'No charge: nothing to invoice.';
+    if (o.pay_status === 'Charged elsewhere') return 'Already charged elsewhere: nothing to send.';
     if (!(+o.price > 0)) return 'Put the price on the order to send it to Xero.';
     return '';
   }

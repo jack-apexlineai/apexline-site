@@ -46,7 +46,7 @@ a { color: var(--green-d); }
 .top .s { font-size: 12px; color: #a9b5ad; }
 .top .who { font-size: 12px; color: #d7dfd9; background: #1d2a20; border: 1px solid #2c3a30; border-radius: 999px; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
 .main { padding: 14px 14px 100px; max-width: 1100px; margin: 0 auto; }
-.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: grid; grid-template-columns: repeat(5, 1fr); background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: grid; grid-template-columns: repeat(6, 1fr); background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 .tabs a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px 9px; font-size: 11px; font-weight: 600; color: var(--muted); text-decoration: none; }
 .tabs a svg { width: 22px; height: 22px; }
 .tabs a.on { color: var(--green-d); }
@@ -257,3 +257,8 @@ h3 { font-size: 16px; margin: 0 0 10px; }
 .paysteps .row { flex-wrap: nowrap; }
 .paysteps .payurl { margin-top: 0; }
 @media (max-width: 480px) { .paylinkbox .row .btn { flex: 1 1 auto; } }
+
+/* Already charged elsewhere (George 23 Dec) */
+.chargedbox { background: var(--green-l); border-radius: 12px; padding: 12px 14px; }
+.chargedbox .chk { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 15px; }
+.chargedbox .chk input { width: 22px; height: 22px; }

@@ -38,6 +38,9 @@
   function isMoney() { return role() === 'Director' || role() === 'Office'; }
   function isDirector() { return role() === 'Director'; }
   function vatRate() { var v = (S.settings.business || {}).vat_rate; return v === 0 || v === '0' ? 0 : +(v || 20); }
+  // not VAT registered (vat_rate 0): no VAT line, no "ex VAT" or "inc VAT" wording anywhere
+  function vatOn() { return vatRate() > 0; }
+  function exVat(label) { return vatOn() ? label + ' ex VAT' : label; }
   function sizes() { var l = S.settings.sizes || ['4yd', '6yd', '8yd', '12yd']; S.stock.forEach(function (s) { if (l.indexOf(s.size) < 0) l = l.concat([s.size]); }); return l; }
   function custById(id) { for (var i = 0; i < S.customers.length; i++) if (S.customers[i].id === id) return S.customers[i]; return null; }
   function toast(msg, bad) {
@@ -58,6 +61,7 @@
       orders: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
       skips: '<path d="M3 8h18l-2 11H5L3 8z"/><path d="M7 8l1-3h8l1 3"/>',
       cust: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/>',
+      reports: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
       more: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>'
     }[n];
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
@@ -167,8 +171,9 @@
       '<button class="who" id="who" title="Signed in">' + esc(S.me.name.split(' ')[0]) + '<span class="wrole"> · ' + esc(S.me.role) + '</span></button></div>';
   }
   function bindTop() { var w = $('#who'); if (w) w.onclick = function () { location.hash = '#/more'; }; }
-  var TABS = [['home', 'Today', '#/'], ['orders', 'Orders', '#/orders'], ['skips', 'Skips out', '#/skips'], ['cust', 'Customers', '#/customers'], ['more', 'Settings', '#/more']];
+  var TABS = [['home', 'Today', '#/'], ['orders', 'Orders', '#/orders'], ['skips', 'Skips out', '#/skips'], ['cust', 'Customers', '#/customers'], ['reports', 'Reports', '#/reports'], ['more', 'Settings', '#/more']];
   function shell(active, body) {
+    if (shell.tab) active = shell.tab;
     root.innerHTML = '<div class="shell">' + topbar() +
       '<nav class="tabs">' + TABS.map(function (t) { return '<a href="' + t[2] + '" class="' + (t[0] === active ? 'on' : '') + '">' + icon(t[0]) + '<span>' + t[1] + '</span></a>'; }).join('') + '</nav>' +
       '<div class="main" id="main">' + body + '</div></div>';
@@ -191,6 +196,7 @@
       more: viewMore, stock: viewStock, team: viewTeam, mypin: function () { showNewPin(false); }, imports: viewImports, import: viewImport, xero: viewXero
     }[r.name];
     if (!f && window.LEG_EXT.routes[r.name]) f = function (rr) { window.LEG_EXT.routes[rr.name](rr, X); };
+    shell.tab = r.name === 'reports' ? 'reports' : null;
     (f || viewHome)(r);
   }
   window.addEventListener('hashchange', function () { if (S.loaded || (S.me && S.me.role === 'Driver')) render(); });
@@ -291,7 +297,7 @@
       '<div>Payment</div><div>' + esc(o.pay_status) + '</div></div></div>' +
       '<div class="card"><h3>Price</h3><div class="totals"><span>' + esc(o.size) + ' ' + esc(o.service.toLowerCase()) + '</span><span>' + money(o.price) + '</span>' +
       (o.permit ? '<span>Permit</span><span>' + money(o.permit_cost || 0) + '</span>' : '') +
-      '<span>VAT ' + vatRate() + '%</span><span>' + money(t.vat) + '</span><span><b>Total</b></span><span><b>' + money(t.total) + '</b></span></div></div>' +
+      (vatOn() ? '<span>VAT ' + vatRate() + '%</span><span>' + money(t.vat) + '</span>' : '') + '<span><b>Total</b></span><span><b>' + money(t.total) + '</b></span></div></div>' +
       '<div class="acts">' + (o.status === 'Booked' ? '<button class="btn" id="odone">Mark done</button>' : '') +
       (o.status !== 'Booked' ? '<button class="btn ghost" id="oreopen">Back to booked</button>' : '') +
       '<a class="btn ghost" href="#/editorder/' + o.id + '">Edit</a>' + (o.status === 'Booked' ? '<button class="btn ghost" id="ocancel">Cancel</button>' : '') + '</div>' +
@@ -343,16 +349,16 @@
       '<div><label>Postcode</label><input id="opc" value="' + esc(v.site_postcode || '') + '" autocapitalize="characters" placeholder="SL3 9PE"></div>' +
       '<div><label>Placed on <span class="req">*</span></label>' + seg('placement', [['Private', 'Private land'], ['Road', 'Road']], v.placement || 'Private') + '</div>' +
       '<div id="permitbox" class="full" ' + ((v.placement || 'Private') === 'Road' ? '' : 'hidden') + '><label>Permit</label>' + seg('permit', [['yes', 'Permit needed'], ['no', 'No permit']], v.permit === false && o ? 'no' : 'yes') +
-      '<div class="f two" style="margin-top:10px"><div><label>Permit cost (ex VAT)</label><input id="opcost" inputmode="decimal" value="' + esc(v.permit_cost == null ? '' : v.permit_cost) + '" placeholder="e.g. 45"></div>' +
+      '<div class="f two" style="margin-top:10px"><div><label>' + exVat('Permit cost') + '</label><input id="opcost" inputmode="decimal" value="' + esc(v.permit_cost == null ? '' : v.permit_cost) + '" placeholder="e.g. 45"></div>' +
       '<div><label>Permit ref</label><input id="opref" value="' + esc(v.permit_ref || '') + '"></div></div></div>' +
       '<div><label>Waste type</label><select id="owaste">' + ['<option value=""></option>'].concat(wastes.map(function (w) { return '<option' + (w === v.waste_type ? ' selected' : '') + '>' + esc(w) + '</option>'; })).join('') + '</select></div>' +
       '<div><label>Job date <span class="req">*</span></label><input id="odate" type="date" value="' + esc(v.job_date || todayIso()) + '"></div>' +
       '<div><label>Time</label>' + seg('slot', ['AM', 'PM', 'Any'], v.slot || 'Any') + '</div>' +
-      '<div><label>Price ex VAT <span class="req">*</span></label><input id="oprice" inputmode="decimal" value="' + esc(v.price == null ? '' : v.price) + '" placeholder="e.g. 260"></div>' +
+      '<div><label>' + exVat('Price') + ' <span class="req">*</span></label><input id="oprice" inputmode="decimal" value="' + esc(v.price == null ? '' : v.price) + '" placeholder="e.g. 260"></div>' +
       '<div><label>Site contact</label><input id="ocontact" value="' + esc(v.contact || '') + '"></div>' +
       '<div><label>Site phone</label><input id="ophone" inputmode="tel" value="' + esc(v.phone || '') + '"></div>' +
       '<div><label>Customer PO</label><input id="opo" value="' + esc(v.customer_po || '') + '"></div>' +
-      '<div><label>Payment</label><select id="opay">' + ['Unpaid', 'Paid', 'On account', 'No charge'].map(function (p) { return '<option' + (p === (v.pay_status || 'Unpaid') ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
+      '<div><label>Payment</label><select id="opay">' + ['Unpaid', 'Paid', 'On account', 'No charge', 'Charged elsewhere'].map(function (p) { return '<option' + (p === (v.pay_status || 'Unpaid') ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' +
       (o ? '<div><label>Status</label><select id="ostatus">' + ['Booked', 'Done', 'Cancelled'].map(function (p) { return '<option' + (p === o.status ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></div>' : '') +
       '<div class="full"><label>Site notes</label><textarea id="onotes" placeholder="Gate code, where to put it, access">' + esc(v.site_notes || '') + '</textarea></div>' +
       '<div class="full"><div class="totals" id="otot"></div></div>' +
@@ -364,7 +370,8 @@
       var pr = num($('#oprice').value), pc = segVal(form, 'placement') === 'Road' && segVal(form, 'permit') === 'yes' ? num($('#opcost').value) || 0 : 0;
       if (pr == null || isNaN(pr)) { $('#otot').innerHTML = '<span class="muted">Put in the price to see the total.</span><span></span>'; return; }
       var t = orderTotals({ price: pr, permit: pc > 0, permit_cost: pc });
-      $('#otot').innerHTML = '<span>Net</span><span>' + money(t.net) + '</span><span>VAT ' + vatRate() + '%</span><span>' + money(t.vat) + '</span><span><b>Total</b></span><span><b>' + money(t.total) + '</b></span>';
+      $('#otot').innerHTML = vatOn() ? '<span>Net</span><span>' + money(t.net) + '</span><span>VAT ' + vatRate() + '%</span><span>' + money(t.vat) + '</span><span><b>Total</b></span><span><b>' + money(t.total) + '</b></span>'
+        : '<span><b>Total</b></span><span><b>' + money(t.total) + '</b></span>';
     }
     bindSegs(form, function (n, val) { if (n === 'placement') $('#permitbox').hidden = val !== 'Road'; tot(); });
     form.oninput = function () { form.setAttribute('data-dirty', '1'); tot(); };
@@ -386,7 +393,7 @@
       var pc = $('#opc').value.trim().toUpperCase(); if (!postcodeOk(pc)) { probs.push('That postcode does not look right.'); $('#opc').classList.add('bad'); }
       var date = $('#odate').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { probs.push('Pick the job date.'); $('#odate').classList.add('bad'); }
       else if (!o && date < addDays(todayIso(), -60)) { probs.push('That job date is more than 60 days ago. Check it.'); $('#odate').classList.add('bad'); }
-      var price = num($('#oprice').value); if (price == null || isNaN(price) || price < 0 || price > 100000) { probs.push('Put in the price ex VAT (numbers only).'); $('#oprice').classList.add('bad'); }
+      var price = num($('#oprice').value); if (price == null || isNaN(price) || price < 0 || price > 100000) { probs.push('Put in the ' + exVat('price').toLowerCase() + ' (numbers only).'); $('#oprice').classList.add('bad'); }
       var road = segVal(form, 'placement') === 'Road', permit = road && segVal(form, 'permit') === 'yes';
       var pcost = permit ? num($('#opcost').value) : null; if (permit && pcost != null && (isNaN(pcost) || pcost < 0)) { probs.push('The permit cost is not a number.'); $('#opcost').classList.add('bad'); }
       if (probs.length) { err.innerHTML = probs.map(esc).join('<br>'); err.hidden = false; err.scrollIntoView({ block: 'center' }); return; }
@@ -434,7 +441,8 @@
         var d = daysSince(s.delivered_on), c = custById(s.customer_id) || {};
         return '<div class="item skipi" style="cursor:default"><div class="days ' + (d >= 28 ? 'r' : d >= 14 ? 'y' : 'g') + '"><b>' + d + '</b><span>days</span></div><span class="size">' + esc(s.size) + '</span>' +
           '<div class="main2"><div class="h">' + esc(c.name || '') + '</div><div class="sub">' + esc(s.site_address) + (s.site_postcode ? ', ' + esc(s.site_postcode) : '') + '</div>' +
-          '<div class="sub">Since ' + esc(uk(s.delivered_on)) + (s.placement ? ' · ' + (s.placement === 'Road' ? 'Road' : 'Private') : '') + (s.notes ? ' · ' + esc(s.notes) : '') + '</div></div>' +
+          '<div class="sub">Since ' + esc(uk(s.delivered_on)) + (s.placement ? ' · ' + (s.placement === 'Road' ? 'Road' : 'Private') : '') + (s.notes ? ' · ' + esc(s.notes) : '') + '</div>' +
+          (s.charged_elsewhere ? '<div style="margin-top:4px"><span class="pill g chargedpill">Already charged elsewhere</span>' + (s.charged_note ? ' <span class="small muted">' + esc(s.charged_note) + '</span>' : '') + '</div>' : '') + '</div>' +
           '<div class="r skipbtns"><a class="btn sm" href="#/neworder/skip/' + s.id + '">Book a job</a><a class="btn sm ghost" href="#/editskip/' + s.id + '">Edit</a><button class="btn sm ghost" data-col="' + s.id + '">Mark collected</button></div></div>';
       }).join('') : '<div class="card empty">' + (S.skips.length ? 'Nothing matches.' : 'No skips out yet. They appear when a delivery is marked done, or ' + (isMoney() ? '<a href="#/import/skips">import the ones already out</a>.' : 'when the office imports them.')) + '</div>';
       $$('[data-col]').forEach(function (b) {
@@ -473,9 +481,13 @@
       '<div><label>Site contact</label><input id="kcontact" value="' + esc(s.site_contact || '') + '"></div>' +
       '<div><label>Site phone</label><input id="kphone" inputmode="tel" value="' + esc(s.site_phone || '') + '"></div>' +
       '<div class="full"><label>Notes</label><textarea id="knotes">' + esc(s.notes || '') + '</textarea></div>' +
+      (!('charged_elsewhere' in s) ? '' : '<div class="full chargedbox"><label class="chk"><input type="checkbox" id="kcharged"' + (s.charged_elsewhere ? ' checked' : '') + '> <b>Already charged elsewhere</b></label>' +
+      '<div class="small muted">Tick when this skip was billed outside this system (for example in Xero or the old system). It stays on site and tracked, and never counts as money to bill.</div>' +
+      '<input id="kchargednote" placeholder="Where, for example Xero INV-0185" value="' + esc(s.charged_note || '') + '" style="margin-top:8px"' + (s.charged_elsewhere ? '' : ' hidden') + '></div>') +
       '<div class="full formerr" id="kerr" hidden></div><div class="full acts"><button class="btn" type="submit" id="ksave">Save changes</button></div></form>';
     shell('skips', body);
     var form = $('#kf'); bindSegs(form); form.oninput = function () { form.setAttribute('data-dirty', '1'); };
+    if ($('#kcharged')) $('#kcharged').onchange = function () { $('#kchargednote').hidden = !this.checked; };
     form.onsubmit = function (e) {
       e.preventDefault();
       var err = $('#kerr'), probs = []; $$('.bad', form).forEach(function (x) { x.classList.remove('bad'); });
@@ -485,15 +497,17 @@
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { probs.push('Pick the delivered date.'); $('#kdate').classList.add('bad'); }
       else if (d > todayIso()) { probs.push('Delivered cannot be in the future.'); $('#kdate').classList.add('bad'); }
       if (probs.length) { err.innerHTML = probs.map(esc).join('<br>'); err.hidden = false; return; }
+      var hasCe = !!$('#kcharged'), ce = hasCe && $('#kcharged').checked;
       var row = { size: segVal(form, 'size') || s.size, site_address: addr, site_postcode: pc || null, placement: segVal(form, 'placement') || null, delivered_on: d,
         waste_type: $('#kwaste').value.trim() || null, site_contact: $('#kcontact').value.trim() || null, site_phone: $('#kphone').value.trim() || null, notes: $('#knotes').value.trim() || null };
+      if (hasCe) { row.charged_elsewhere = ce; row.charged_note = ce ? ($('#kchargednote').value.trim() || null) : null; }
       $('#ksave').disabled = true;
       sb.from('leg_skips_out').update(row).eq('id', s.id).then(function (res) {
         if (res.error) { $('#ksave').disabled = false; err.textContent = /leg_skips_open_uq/.test(res.error.message) ? 'There is already a skip that size out at that site for this customer.' : plainErr(res.error); err.hidden = false; return; }
         form.removeAttribute('data-dirty');
         refresh().then(function () {
           var b = S.skips.filter(function (x) { return x.id === s.id; })[0];
-          var ok = b && b.site_address === addr && (b.site_postcode || '') === pc;
+          var ok = b && b.site_address === addr && (b.site_postcode || '') === pc && (!hasCe || !!b.charged_elsewhere === ce);
           toast(ok ? 'Skip saved' : 'Check it, the change did not save', !ok); location.hash = '#/skips';
         });
       });
@@ -837,7 +851,7 @@
           '<div class="card"><h3>By month</h3><div class="scroll" style="max-height:none">' + table(byM, 'Month', function (a, b) { return a < b ? -1 : 1; }, function (k) { return MON[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4); }) + '</div></div>' +
           '<div class="card"><h3>By skip size</h3><p class="small muted" style="margin-top:0">Read from the invoice line description. "Not known" means the line does not say a size (permits, tonnage, other charges).</p><div class="scroll" style="max-height:none">' + table(bySize, 'Size') + '</div></div>' +
           '<div class="card"><h3>Top customers</h3><div class="scroll">' + table(byCust, 'Customer', null, null, 50) + '</div></div>' +
-          '<p class="small muted">A record of what Xero holds. Net is before VAT. Xero stays the place invoices are raised and paid.</p>'
+          '<p class="small muted">A record of what Xero holds.' + (vatOn() ? ' Net is before VAT.' : '') + ' Xero stays the place invoices are raised and paid.</p>'
           : '<div class="card empty">No invoices imported yet. <a href="#/import/invoices">Import from Xero</a></div>');
       shell('more', body);
       $$('[data-y]').forEach(function (b) { b.onclick = function () { xFilt.year = b.dataset.y; viewXero(); }; });
@@ -870,7 +884,7 @@
     get S() { return S; }, sb: sb, cfg: CFG, A: A, esc: esc, $: $, $$: $$, shell: shell, toast: toast, plainErr: plainErr, refresh: refresh, render: render,
     pill: pill, daysLeft: daysLeft, role: role, isMoney: isMoney, isDirector: isDirector, todayIso: todayIso, addDays: addDays, uk: uk, ukDay: ukDay,
     daysSince: daysSince, money: money, money0: money0, num: num, custById: custById, sizes: sizes, seg: seg, bindSegs: bindSegs, segVal: segVal,
-    orderTotals: orderTotals, vatRate: vatRate, postcodeOk: postcodeOk, emailOk: emailOk, orderLine: orderLine, icon: icon
+    orderTotals: orderTotals, vatRate: vatRate, vatOn: vatOn, exVat: exVat, postcodeOk: postcodeOk, emailOk: emailOk, orderLine: orderLine, icon: icon
   };
   window.LEG = { S: S, sb: sb };
 })();

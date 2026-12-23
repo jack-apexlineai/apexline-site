@@ -71,7 +71,7 @@
 
   function linkHtml(X, p, st) {
     var esc = X.esc;
-    return '<div class="paylinkbox"><div class="row sp"><span class="small muted">Link for ' + gbp(X, p.amount_pence) + ' inc VAT</span><span class="pill ' + (st === 'open' ? 'y' : 'g') + '" id="paystate">' + (st === 'open' ? 'Waiting for payment' : 'Paid') + '</span></div>' +
+    return '<div class="paylinkbox"><div class="row sp"><span class="small muted">Link for ' + gbp(X, p.amount_pence) + (X.vatOn() ? ' inc VAT' : '') + '</span><span class="pill ' + (st === 'open' ? 'y' : 'g') + '" id="paystate">' + (st === 'open' ? 'Waiting for payment' : 'Paid') + '</span></div>' +
       '<input class="payurl" id="payurl" readonly value="' + esc(p.url) + '">' +
       '<div class="row" style="margin-top:8px"><button class="btn sm" id="paycopy">Copy</button><a class="btn ghost sm" id="payopen" href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer">Open</a>' +
       '<a class="btn ghost sm" id="paywa" target="_blank" rel="noopener noreferrer" href="#">WhatsApp</a></div></div>';
@@ -89,7 +89,7 @@
   function ask(X, o, amt) {
     var box = X.$('#payask');
     box.innerHTML = '<div class="mailask" id="payconfirm"><div class="small muted">Card payment link for order #' + o.order_no + '</div>' +
-      '<div class="mailto">The customer pays <b id="payamt">' + gbp(X, amt) + '</b> inc VAT</div>' +
+      '<div class="mailto">The customer pays <b id="payamt">' + gbp(X, amt) + '</b>' + (X.vatOn() ? ' inc VAT' : '') + '</div>' +
       '<div class="small">Nothing is sent. You get a link to send them by WhatsApp, text or email.</div>' +
       '<div class="row" style="margin-top:10px"><button class="btn sm" id="paygo">Make the link</button><button class="btn ghost sm" id="paycancel">Cancel</button></div></div>';
     X.$('#paycancel').onclick = function () { box.innerHTML = ''; };

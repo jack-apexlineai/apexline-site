@@ -63,34 +63,44 @@
   /* ------------------------------------------------------------ the parts */
   function partMoney(X, r) {
     var L = liveOrders(X, r), by = {}, tot = { net: 0, vat: 0, total: 0, n: 0 };
-    ['Paid', 'Unpaid', 'On account', 'No charge'].forEach(function (k) { by[k] = { k: k, n: 0, net: 0, vat: 0, total: 0 }; });
+    ['Paid', 'Unpaid', 'On account', 'No charge', 'Charged elsewhere'].forEach(function (k) { by[k] = { k: k, n: 0, net: 0, vat: 0, total: 0 }; });
     L.forEach(function (o) {
       var p = orderPence(X, o), g = by[o.pay_status] || (by[o.pay_status] = { k: o.pay_status, n: 0, net: 0, vat: 0, total: 0 });
       g.n++; g.net += p.net; g.vat += p.vat; g.total += p.total; tot.n++; tot.net += p.net; tot.vat += p.vat; tot.total += p.total;
     });
-    var groups = Object.keys(by).map(function (k) { return by[k]; });
-    var stats = '<div class="stats rp-stats"><div class="stat hot"><div class="v" id="rp-net">' + m(X, tot.net) + '</div><div class="l">Booked ex VAT</div></div>' +
+    var groups = Object.keys(by).map(function (k) { return by[k]; }).filter(function (g) { return g.k !== 'Charged elsewhere' || g.n; });
+    var V = X.vatOn();
+    var stats = V ? '<div class="stats rp-stats"><div class="stat hot"><div class="v" id="rp-net">' + m(X, tot.net) + '</div><div class="l">Booked ex VAT</div></div>' +
       '<div class="stat"><div class="v" id="rp-vat">' + m(X, tot.vat) + '</div><div class="l">VAT</div></div>' +
       '<div class="stat"><div class="v" id="rp-total">' + m(X, tot.total) + '</div><div class="l">Total inc VAT</div></div>' +
-      '<div class="stat"><div class="v" id="rp-unpaid">' + m(X, by.Unpaid.total) + '</div><div class="l">Unpaid inc VAT</div></div></div>';
-    var split = table(X, 'money', 'Money booked', [
+      '<div class="stat"><div class="v" id="rp-unpaid">' + m(X, by.Unpaid.total) + '</div><div class="l">Unpaid inc VAT</div></div></div>'
+      : '<div class="stats rp-stats"><div class="stat hot"><div class="v" id="rp-net">' + m(X, tot.net) + '</div><div class="l">Booked</div></div>' +
+      '<div class="stat"><div class="v" id="rp-unpaid">' + m(X, by.Unpaid.total) + '</div><div class="l">Unpaid</div></div>' +
+      '<div class="stat"><div class="v" id="rp-onacc">' + m(X, by['On account'].total) + '</div><div class="l">On account</div></div>' +
+      '<div class="stat"><div class="v" id="rp-paid">' + m(X, by.Paid.total) + '</div><div class="l">Paid</div></div></div>';
+    var split = V ? table(X, 'money', 'Money booked', [
       { h: 'Payment', t: function (g) { return g.k; } },
       { h: 'Jobs', n: 1, t: function (g) { return String(g.n); } },
       { h: 'Ex VAT', n: 1, t: function (g) { return m(X, g.net); }, csv: function (g) { return p2(g.net); } },
       { h: 'VAT', n: 1, t: function (g) { return m(X, g.vat); }, csv: function (g) { return p2(g.vat); } },
       { h: 'Total', n: 1, t: function (g) { return m(X, g.total); }, csv: function (g) { return p2(g.total); } }
-    ], groups, { bar: function (g) { return g.net; }, foot: { t: ['Total', String(tot.n), m(X, tot.net), m(X, tot.vat), m(X, tot.total)], csv: ['Total', String(tot.n), p2(tot.net), p2(tot.vat), p2(tot.total)] } });
+    ], groups, { bar: function (g) { return g.net; }, foot: { t: ['Total', String(tot.n), m(X, tot.net), m(X, tot.vat), m(X, tot.total)], csv: ['Total', String(tot.n), p2(tot.net), p2(tot.vat), p2(tot.total)] } })
+      : table(X, 'money', 'Money booked', [
+      { h: 'Payment', t: function (g) { return g.k; } },
+      { h: 'Jobs', n: 1, t: function (g) { return String(g.n); } },
+      { h: 'Total', n: 1, t: function (g) { return m(X, g.total); }, csv: function (g) { return p2(g.total); } }
+    ], groups, { bar: function (g) { return g.net; }, foot: { t: ['Total', String(tot.n), m(X, tot.total)], csv: ['Total', String(tot.n), p2(tot.total)] } });
     var t = X.todayIso();
     var un = L.filter(function (o) { return o.pay_status === 'Unpaid'; }).sort(function (a, b) { return a.job_date < b.job_date ? -1 : a.job_date > b.job_date ? 1 : a.order_no - b.order_no; });
     var unT = un.length ? table(X, 'unpaid', 'Unpaid jobs', [
       { h: 'Customer', t: function (o) { return (X.custById(o.customer_id) || {}).name || ''; } },
       { h: 'Order', t: function (o) { return '#' + o.order_no; }, csv: function (o) { return String(o.order_no); }, href: function (o) { return '#/order/' + o.id; } },
       { h: 'Job date', t: function (o) { return X.uk(o.job_date); } },
-      { h: 'Total inc VAT', n: 1, t: function (o) { return m(X, orderPence(X, o).total); }, csv: function (o) { return p2(orderPence(X, o).total); } },
+      { h: V ? 'Total inc VAT' : 'Total', n: 1, t: function (o) { return m(X, orderPence(X, o).total); }, csv: function (o) { return p2(orderPence(X, o).total); } },
       { h: 'Days since job', n: 1, t: function (o) { return o.job_date > t ? 'Not yet' : String(X.daysSince(o.job_date)); } }
     ], un) : empty('Nothing unpaid in these dates.');
     return card('Money booked' + X.pill(), (tot.n ? stats + split : empty('No jobs booked in these dates.')) +
-      '<p class="small muted">Price plus permit, before VAT. Cancelled jobs are left out. Paid, Unpaid, On account and No charge come from the payment box on each order.</p>', 'rp-money') +
+      '<p class="small muted">Price plus permit' + (V ? ', before VAT' : '') + '. Cancelled jobs are left out. Paid, Unpaid, On account and No charge come from the payment box on each order.</p>', 'rp-money') +
       card('Unpaid, oldest first', unT, 'rp-unpaidlist');
   }
 
@@ -100,7 +110,7 @@
     if (!L.length) return card('Jobs', empty('No jobs in these dates.'), 'rp-jobs');
     function cols(h, fmt) {
       var c = [{ h: h, t: function (g) { return fmt ? fmt(g.k) : g.k; } }, { h: 'Jobs', n: 1, t: function (g) { return String(g.n); } }];
-      if (money) c.push({ h: 'Ex VAT', n: 1, t: function (g) { return m(X, g.net); }, csv: function (g) { return p2(g.net); } });
+      if (money) c.push({ h: X.exVat('Value'), n: 1, t: function (g) { return m(X, g.net); }, csv: function (g) { return p2(g.net); } });
       return c;
     }
     var byN = function (a, b) { return b.n - a.n || (a.k < b.k ? -1 : 1); };
@@ -162,7 +172,7 @@
       { h: 'Booked in this system', n: 1, t: function (x) { return x.b == null ? 'None' : m(X, x.b); }, csv: function (x) { return x.b == null ? '' : p2(x.b); } }
     ], rows, { foot: { t: ['Total', m(X, tx), m(X, tb)], csv: ['Total', p2(tx), p2(tb)] } }) : empty('No Xero lines and no booked jobs in these dates.');
     return card('Monthly: Xero and this system' + X.pill(), inner +
-      '<p class="small muted">Two separate records side by side, never added together. "From Xero (imported)" is the net of the invoice lines you imported (' + nx + ' lines in these dates). "Booked in this system" is price plus permit before VAT for jobs taken here, by job date.' +
+      '<p class="small muted">Two separate records side by side, never added together. "From Xero (imported)" is the net of the invoice lines you imported (' + nx + ' lines in these dates). "Booked in this system" is price plus permit' + (X.vatOn() ? ' before VAT' : '') + ' for jobs taken here, by job date.' +
       (xero.length ? '' : ' No Xero invoices imported yet: <a href="#/import/invoices">import them</a>.') + '</p>', 'rp-xero');
   }
 
@@ -188,14 +198,14 @@
       { h: 'Lorry', t: function (g) { return g.l.reg + (g.l.name ? ' ' + g.l.name : '') + (staff[g.l.driver_staff_id] ? ' (' + staff[g.l.driver_staff_id] + ')' : ''); } },
       { h: 'Jobs done', n: 1, t: function (g) { return String(g.jobs); } },
       { h: 'Days worked', n: 1, t: function (g) { return String(g.nd); } },
-      { h: 'Revenue ex VAT', n: 1, t: function (g) { return m(X, g.rev); }, csv: function (g) { return p2(g.rev); } },
+      { h: X.exVat('Revenue'), n: 1, t: function (g) { return m(X, g.rev); }, csv: function (g) { return p2(g.rev); } },
       { h: 'Driver', n: 1, t: function (g) { return m(X, g.driver); }, csv: function (g) { return p2(g.driver); } },
       { h: 'Fuel', n: 1, t: function (g) { return m(X, g.fuel); }, csv: function (g) { return p2(g.fuel); } },
       { h: 'Profit', n: 1, t: function (g) { return m(X, g.profit); }, csv: function (g) { return p2(g.profit); } }
     ], rows, { foot: { t: ['Total', String(T.jobs), String(T.nd), m(X, T.rev), m(X, T.driver), m(X, T.fuel), m(X, T.profit)], csv: ['Total', String(T.jobs), String(T.nd), p2(T.rev), p2(T.driver), p2(T.fuel), p2(T.profit)] } });
     return card('Lorry profit' + X.pill(), inner +
       '<p class="rp-note"><b>Tip costs not included yet.</b></p>' +
-      '<p class="small muted">Jobs marked Done on each lorry, dated by when they were done (or the job date). Revenue is the job price before VAT (permits left out). Driver is the day rate for each day the lorry did at least one job. Fuel is the weekly fuel figure split over 5 working days, for each day used.</p>', 'rp-lorries');
+      '<p class="small muted">Jobs marked Done on each lorry, dated by when they were done (or the job date). Revenue is the job price' + (X.vatOn() ? ' before VAT' : '') + ' (permits left out). Driver is the day rate for each day the lorry did at least one job. Fuel is the weekly fuel figure split over 5 working days, for each day used.</p>', 'rp-lorries');
   }
 
   /* ------------------------------------------------------------ the page */
@@ -268,13 +278,12 @@
   }
 
   EXT.routes.reports = view;
-  EXT.more.push({ href: '#/reports', title: 'Reports', sub: 'Jobs, skips out, money booked, unpaid, Xero by month, lorry profit', paid: true });
   EXT.home.push(function (X) {
     if (!X.isMoney()) return '';
     var t = X.todayIso(), r = { from: firstOfMonth(t), to: X.addDays(nextMonth(t), -1) };
     var L = liveOrders(X, r), net = 0; L.forEach(function (o) { net += orderPence(X, o).net; });
     return '<a class="card rp-home" href="#/reports" id="rp-home"><div class="row sp"><h3 style="margin:0">This month' + X.pill() + '</h3><span class="small">Reports</span></div>' +
       '<div class="stats" style="margin:10px 0 0"><div class="stat"><div class="v" id="rp-home-jobs">' + L.length + '</div><div class="l">Jobs booked</div></div>' +
-      '<div class="stat"><div class="v" id="rp-home-net">' + m(X, net) + '</div><div class="l">Booked ex VAT</div></div></div></a>';
+      '<div class="stat"><div class="v" id="rp-home-net">' + m(X, net) + '</div><div class="l">' + X.exVat('Booked') + '</div></div></div></a>';
   });
 })();
