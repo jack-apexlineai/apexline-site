@@ -56,7 +56,7 @@
     if (back) {
       var msg = { connected: ['Xero connected', false], cancelled: ['Xero was not connected (cancelled in Xero).', true], expired: ['That Xero sign in timed out. Press Connect again.', true],
         failed: ['Xero did not connect. Press Connect again.', true], no_org: ['No Xero organisation was picked. Press Connect again and pick London Environmental Group.', true],
-        not_set_up: ['Xero is not connected yet.', true] }[back[1]] || ['Back from Xero', false];
+        not_set_up: ['Xero is not connected yet.', true], choose: ['Xero gave more than one organisation. Pick London Environmental Group below.', false] }[back[1]] || ['Back from Xero', false];
       try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { }
       setTimeout(function () { X.toast(msg[0], msg[1]); }, 50);
     }
@@ -71,13 +71,21 @@
           (st && st.code === 'offline' ? esc(st.reason) : 'Xero is not connected yet. ApexLine sets up the link, then you press Connect here.') + '</p></div>';
       } else if (!st.ok) {
         location.hash = '#/more'; return;
+      } else if (!st.connected && st.status === 'choose') {
+        // one Xero sign-in brought back more than one organisation: nothing goes anywhere until the right one is picked
+        stat = '<div class="card" id="xstat" style="border-color:var(--yellow)"><div class="row sp"><b>Pick your organisation</b><span class="pill y">One more step</span></div>' +
+          '<p>Xero gave more than one organisation. Pick <b>London Environmental Group</b>. Invoices only ever go to the one you pick.</p>' +
+          '<div class="list" id="xchoices">' + (st.choices || []).map(function (c, i) {
+            return '<label class="item xchoice" style="cursor:pointer"><input type="radio" name="xorg" value="' + esc(c.tenant_id) + '"' + (/london environmental/i.test(c.name || '') ? ' checked' : '') + ' style="width:22px;height:22px"><span class="h">' + esc(c.name) + '</span></label>';
+          }).join('') + '</div>' +
+          '<div class="acts"><button class="btn" id="xchoose">Use this organisation</button></div></div>';
       } else if (!st.connected) {
         stat = '<div class="card" id="xstat"><div class="row sp"><b>' + (st.status === 'needs_reconnect' ? 'Xero needs connecting again' : 'Not connected') + '</b><span class="pill r">Not connected</span></div>' +
           '<p class="muted">Connect signs in to Xero in this window. Pick London Environmental Group when Xero asks, then press Allow access.</p>' +
           (st.last_error ? '<p class="small" style="color:var(--red)">' + esc(st.last_error) + '</p>' : '') +
           '<div class="acts"><button class="btn" id="xconnect">Connect to Xero</button></div></div>';
       } else {
-        stat = '<div class="card" id="xstat"><div class="row sp"><b id="xorg">Connected to ' + esc(st.tenant_name || 'Xero') + '</b><span class="pill g">Connected</span></div>' +
+        stat = '<div class="card" id="xstat"><div class="row sp"><b id="xorg" style="font-size:19px">Connected to ' + esc(st.tenant_name || 'Xero') + '</b><span class="pill g">Connected</span></div>' +
           '<p class="muted small">Since ' + esc(when(X, st.connected_at)) + (st.connected_by ? ' by ' + esc(st.connected_by) : '') + '.' +
           (st.last_push ? ' Last send ' + esc(when(X, st.last_push)) + '.' : '') + (st.last_sync ? ' Payments last checked ' + esc(when(X, st.last_sync)) + '.' : '') + '</p>' +
           (st.last_error ? '<p class="small" style="color:var(--red)" id="xlasterr">' + esc(st.last_error) + '</p>' : '') +
@@ -137,8 +145,15 @@
           location.href = res.url;
         });
       };
+      if (X.$('#xchoose')) X.$('#xchoose').onclick = function () {
+        var pick = X.$('input[name="xorg"]:checked');
+        if (!pick) return X.toast('Pick London Environmental Group first.', true);
+        var name = pick.parentNode.textContent.trim();
+        if (!confirm('Send invoices to ' + name + ' in Xero?')) return;
+        act(this, { action: 'choose', tenant_id: pick.value }, function (res) { return 'Connected to ' + (res.tenant_name || name); });
+      };
       if (X.$('#xpush')) X.$('#xpush').onclick = function () {
-        if (!confirm('Send ' + (+st.waiting || 0) + ' waiting invoice' + (+st.waiting === 1 ? '' : 's') + ' to Xero as ' + (s.send_as === 'AUTHORISED' ? 'approved' : 'drafts') + '?')) return;
+        if (!confirm('Send ' + (+st.waiting || 0) + ' waiting invoice' + (+st.waiting === 1 ? '' : 's') + ' to ' + (st.tenant_name || 'Xero') + ' in Xero as ' + (s.send_as === 'AUTHORISED' ? 'approved' : 'drafts') + '?')) return;
         act(this, { action: 'push' }, function (res) { return 'Sent ' + res.sent + ' to Xero' + (res.failed ? ', ' + res.failed + ' did not go (see the log)' : ''); });
       };
       if (X.$('#xsync')) X.$('#xsync').onclick = function () {
@@ -174,10 +189,11 @@
     status(X).then(function (st) {
       if (!X.$('#xerobody')) return;
       if (!st || !st.ok || !st.connected) { body.innerHTML = info + gone + '<div id="xeronot">Xero is not connected yet.' + (st && st.ok ? ' <a href="#/xerolink">Connect in Settings</a>' : '') + '</div>' + err; return; }
-      body.innerHTML = info + gone + err + '<button class="btn sm" id="xerosend" style="margin-top:10px">' + (gone ? 'Send to Xero again' : 'Send to Xero') + '</button>';
+      body.innerHTML = info + gone + err + '<div id="xeroorg" style="margin-top:6px">Goes to <b>' + esc(st.tenant_name || 'Xero') + '</b> in Xero</div>' +
+        '<button class="btn sm" id="xerosend" style="margin-top:10px">' + (gone ? 'Send to Xero again' : 'Send to Xero') + '</button>';
       X.$('#xerosend').onclick = function () {
         var c = X.custById(o.customer_id) || {}, l = lines(X, o), t = X.orderTotals(o), s = settings(X);
-        var ask = 'Send to Xero as ' + (s.send_as === 'AUTHORISED' ? 'an approved invoice' : 'a draft') + '?\n\nCustomer: ' + (c.name || '') + '\n' +
+        var ask = 'Send to ' + (st.tenant_name || 'Xero') + ' in Xero as ' + (s.send_as === 'AUTHORISED' ? 'an approved invoice' : 'a draft') + '?\n\nXero organisation: ' + (st.tenant_name || '') + '\nCustomer: ' + (c.name || '') + '\n' +
           l.map(function (x) { return x[0] + '   ' + X.money(x[1]); }).join('\n') + '\n\nTotal ' + X.money(t.total) + (X.vatRate() === 0 ? ' (no VAT)' : ' (with VAT)') +
           '\nReference: LEG ' + o.order_no + (o.customer_po ? ' / PO ' + o.customer_po : '');
         if (!confirm(ask)) return;
