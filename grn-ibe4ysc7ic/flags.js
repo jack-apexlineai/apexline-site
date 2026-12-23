@@ -12,8 +12,8 @@
    22 Dec (Drop 4, Jack's yes): 'delegate' (Delegated), 'vault' (private documents), 'trends', 'news' (the full News page), 'property'
    (saved listings, compare, affordability; the Alerts feed tab stays hidden until a 'propfeed' flag, which needs Jack's yes on a source).
    23 Dec: 'links' gains a third button, Cash flow forecast (his coach's ask). 'viewer' = view-only logins for his coach (Settings card and the
-   private link sign-in). Leave it OFF until Jack has run tools/golive_viewer.sql and deployed the new hq-auth; then add 'viewer' and push.
+   private link sign-in). ON 23 Dec (Jack's yes): tools/golive_viewer.sql run and the new hq-auth deployed by Master Chat.
    Next drops: 'ai' (AI key), Met Office key for 'weather', 'business', then 'focus', 'wealth', 'household', 'reviews', 'drive'. */
 window.GRN_ON = [
-  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'social', 'stats', 'sober', 'links', 'delegate', 'vault', 'trends', 'news', 'property', 'settings', 'backup'
+  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'social', 'stats', 'sober', 'links', 'delegate', 'vault', 'trends', 'news', 'property', 'viewer', 'settings', 'backup'
 ];
