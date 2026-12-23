@@ -33,6 +33,8 @@
       'font-weight:800;font-size:' + (k === 'N/A' ? '11px' : '16px') + ';line-height:1;color:' + look[1] + ';background:' + look[2] + ';border:1.5px solid ' + look[1] + ';-webkit-print-color-adjust:exact;print-color-adjust:exact">' + look[0] + '</span>';
   }
   function leanSheet(i) { return !!i && (i.formId === 'pre_mot' || /^pre mot( checks)?$/i.test(String(i.formName || '').trim())); }
+  // a sheet started without the tyre grid or the tacho (a service, 23 Dec) shows neither (the office's own rule: forms.js WS.sheetHas)
+  function noPart(i, k) { return leanSheet(i) || !!(i && i.parts && i.parts[k] === false); }
   function tyreDate(raw, at) {
     var t = String(raw == null ? '' : raw).replace(/\s/g, '');
     if (t === '' || !/^\d{4}$/.test(t)) return null;
@@ -149,7 +151,7 @@
       cell('Customer', esc(h.operator || o.name || '') + (o.address ? '<div class="muted sm" style="font-weight:400;white-space:pre-line">' + esc(o.address) + '</div>' : ''), true) +
       cell('Vehicle', '<span class="reg">' + esc(v.reg || '') + '</span><div class="muted sm" style="font-weight:400">' + esc(((v.make || '') + ' ' + (v.model || '')).trim() || v.type || '') + '</div>') +
       cell('Mileage', h.odometer ? esc((+h.odometer).toLocaleString('en-GB')) + ' km' : 'Not recorded') +
-      (lean ? '' : cell('Tacho calibration', esc(tacho))) +
+      (noPart(ins, 'tacho') ? '' : cell('Tacho calibration', esc(tacho))) +
       cell('Inspection date', esc(h.date ? dateUK(h.date) : 'Not recorded') + (root.isoWeekLabel && root.isoWeekLabel(h.date) ? ' <span class="wk">· ' + esc(root.isoWeekLabel(h.date)) + '</span>' : '')) +   // the ISO week the ministry goes by (17 Dec)
       cell('Job number', esc(j.no || '') + (R.step ? '<div class="muted sm" style="font-weight:400">MOT step ' + R.step + ' of 3</div>' : '')) +
       '</div></div>' +
@@ -188,7 +190,7 @@
       }).join('') +
       (arr(R.rectPhotos).filter(function (p) { return p && (p.path || p.q); }).length ? '<div class="isec rectsec"><div class="sh">Rectification photos</div><div class="psph" style="padding:8px">' +
         arr(R.rectPhotos).map(function (p) { return photo(p, 'Rectification photo', 'psrp'); }).join('') + '</div></div>' : '') +
-      (lean ? '' : axleView(ins)) +
+      (noPart(ins, 'tyres') ? '' : axleView(ins)) +
       '<div class="rs-sigs"><h3 class="psh3">Signed off</h3><div class="rs-row">' + sigBox('1. Technician', insp) + sigBox('2. Control room', c, c && c.fromQc ? ' (QC sign-off)' : '') + '</div></div>' +
       '<div class="muted sm psfoot">' + esc(w.name || '') + (w.phone ? ' · ' + esc(w.phone) : '') + (w.email ? ' · ' + esc(w.email) : '') + '</div>' +
       '</div>';

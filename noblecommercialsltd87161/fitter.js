@@ -2250,7 +2250,9 @@
     /* 15 Dec (report 145, a technician's iPhone: "undefined is not an object (evaluating 'i.axles[...]')"): the tyre grid was
        only made when the sheet was drawn, after the first save, so the database's answer to that save came back without it
        and took it off the open sheet; the next reading typed had nowhere to go. Now the sheet is made with its axles. */
-    if (!(WS.leanSheet && WS.leanSheet(j.inspection)) && !j.inspection.axles) j.inspection.axles = WS.axleDefault(WS.vehicle(j.vehicleId)).map(WS.axleBlank);
+    // what this sheet has besides its checks, fixed when it is started (23 Dec): no tyre grid or tacho on a service
+    if (WS.formParts && !(WS.leanSheet && WS.leanSheet(j.inspection))) j.inspection.parts = WS.formParts(form);
+    if (!(WS.leanSheet && WS.leanSheet(j.inspection)) && (!WS.sheetHas || WS.sheetHas(j.inspection, 'tyres')) && !j.inspection.axles) j.inspection.axles = WS.axleDefault(WS.vehicle(j.vehicleId)).map(WS.axleBlank);
     WS.audit(j, me.name, 'Started the ' + form.name + ' sheet');
     WS.save();
   }
@@ -2603,7 +2605,7 @@
       '</div><div class="row">' +
       '<label class="f"><span class="lb">Odometer (km)' + (+v.odometer && !locked ? ' <span class="muted">last: ' + (+v.odometer).toLocaleString('en-GB') + '</span>' : '') + '</span><input class="in" type="number" inputmode="numeric" id="iOdo" value="' + esc(i.header.odometer || '') + '" placeholder="' + (trailerSheet(i) ? 'Not needed on a trailer' : 'Off the dash') + '"' + (locked ? ' disabled' : '') + '></label>' +
       '<label class="f"><span class="lb">Inspector</span><input class="in" id="iInsp" value="' + esc(i.header.inspector) + '"' + (locked ? ' disabled' : '') + '></label>' +
-      '</div>' + (WS.leanSheet(i) ? '' : tachoHtml(i, v, locked)) + '</div>' +
+      '</div>' + (WS.sheetHas(i, 'tacho') ? tachoHtml(i, v, locked) : '') + '</div>' +
 
       '<div class="card"><div class="inline"><h2>Checks</h2>' +
       (!locked && done < total ? '<button type="button" class="btn right tk-btn" id="sAllS" style="font-size:17px;font-weight:800;min-height:48px">Tick all as S (' + (total - done) + ' left)</button>' : '') + '</div>' +
@@ -2614,7 +2616,7 @@
       (defects ? '<div class="inline" style="margin-top:10px"><span class="pill bad">' + defects + ' defect' + (defects > 1 ? 's' : '') + ' raised</span></div>' : '') +
       '</div>' +
 
-      (WS.leanSheet(i) ? '' : axleCard(i, v, locked)) +
+      (WS.sheetHas(i, 'tyres') ? axleCard(i, v, locked) : '') +
       (i.brake && i.brake.na ? '<div class="card" id="bNaCard"><h2>Brake performance</h2>' +
       '<div class="flagbox" style="margin-top:8px"><b>No brake test on this one.</b> ' + esc(i.brake.na.reason) +
       '<div class="muted sm" style="margin-top:4px">' + esc(i.brake.na.by) + ', ' + esc(WS.whenUK(i.brake.na.at)) + '</div></div>' +
@@ -3100,13 +3102,13 @@
     return out;
   }
   function validDate(d) { return /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(WS.parse(d).getTime()); }
-  function safetySheet(i) { return !(WS.leanSheet && WS.leanSheet(i)) && ((i.kind || 'pmi') === 'pmi' || i.kind === 'mot'); }   // tyre and pad readings are needed on these (never on the Pre MOT sheet: it has no readings)
+  function safetySheet(i) { return !(WS.leanSheet && WS.leanSheet(i)) && (!WS.sheetHas || WS.sheetHas(i, 'tyres')) && ((i.kind || 'pmi') === 'pmi' || i.kind === 'mot'); }   // tyre and pad readings are needed on these (never on the Pre MOT sheet: it has no readings)
   function isTread(it) { return /tread/i.test(it.name); }
   function isRetorque(it) { return /re ?torque/i.test(it.name); }
   /* an item set to Serviceable that the readings on the sheet say is not */
   function conflict(i, it, state) {
     if (state !== 'S') return '';
-    if (isTread(it) && i.axles) {
+    if (isTread(it) && i.axles && (!WS.sheetHas || WS.sheetHas(i, 'tyres'))) {
       if (allAxlesNA(i)) return 'Tread depth cannot be Serviceable with no tyre readings. Put the readings in, or mark it N/A.';
       var f = WS.axleFlags ? WS.axleFlags(i.axles.filter(function (a) { return !a.na; }).map(function (a) { return { ns: a.ns, os: a.os, pns: '', pos: '' }; })) : { red: 0 };
       if (f.red) return 'Tread depth cannot be Serviceable: a tyre reading is below 1mm.';
