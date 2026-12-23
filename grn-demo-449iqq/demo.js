@@ -1,7 +1,7 @@
 /* GRN Personal HQ demo layer.
    Answers every call the app makes to its database, functions and file store, inside the browser, from sample data.
    Nothing here reaches George's project. Loaded only by the demo page (grn-demo), never by his live page.
-   Sample data lives in this browser only. Add ?reset=1 to the address to start again. PIN: 151226. */
+   Sample data lives in this browser only. View-only logins (23 Dec) follow tools/golive_viewer.sql. Add ?reset=1 to the address to start again. PIN: 151226. */
 (function () {
 'use strict';
 var SB = 'https://ygmsaurgraxbnpirbpyd.supabase.co';
@@ -147,7 +147,7 @@ function save() { try { localStorage.setItem(STORE, JSON.stringify(db)); } catch
 function load() {
   // Older demo copies are dead weight: drop them so this one has the room (browsers allow about 5 MB).
   try { Object.keys(localStorage).forEach(function (k) { if (/^grn\.demo\.v\d+$/.test(k) && k !== STORE) localStorage.removeItem(k); }); } catch (e) {}
-  if (/[?&]reset=1/.test(location.search)) { localStorage.removeItem(STORE); sessionStorage.removeItem('grn.s'); history.replaceState(null, '', location.pathname + location.search.replace(/[?&]reset=1/, '').replace(/^&/, '?') + location.hash); }
+  if (/[?&]reset=1/.test(location.search)) { localStorage.removeItem(STORE); localStorage.removeItem('grn.view'); sessionStorage.removeItem('grn.s'); history.replaceState(null, '', location.pathname + location.search.replace(/[?&]reset=1/, '').replace(/^&/, '?') + location.hash); }
   try { db = JSON.parse(localStorage.getItem(STORE)); } catch (e) { db = null; }
   if (!db || db.v !== 7) { db = seed(); save(); }
 }
@@ -191,9 +191,15 @@ function rows(p) {
 }
 function clone(x) { return JSON.parse(JSON.stringify(x)); }
 function norm(table, r) { if (table === 'routines') ['start_time', 'end_time'].forEach(function (k) { if (r[k] && /^\d\d:\d\d$/.test(r[k])) r[k] += ':00'; }); return r; }
-function rest(method, path, body, prefer) {
+function rest(method, path, body, prefer, who) {
   var p = parse(path), T = p.table;
   if (!db[T]) return [404, { message: 'Not in the demo' }];
+  if (who && who !== OWNER) {
+    var v = viewerOf(who);
+    if (method === 'GET') return [200, clone(v ? rows(p).filter(function (r) { return viewerRow(v, T, r); }) : [])];
+    if (method === 'POST') return [403, { code: '42501', message: 'new row violates row-level security policy for table "' + T + '"' }];
+    return [200, []];
+  }
   if (method === 'GET') { var out = rows(p); if (p.o.select && p.o.select !== '*') { var cols = p.o.select.split(','); out = out.map(function (r) { var o = {}; cols.forEach(function (c) { o[c] = r[c]; }); return o; }); } return [200, clone(out)]; }
   if (method === 'POST') {
     var list = Array.isArray(body) ? body : [body], made = [], merge = /merge-duplicates/.test(prefer || ''), keys = p.o.on_conflict ? p.o.on_conflict.split(',') : ['id'];
@@ -212,7 +218,25 @@ function rest(method, path, body, prefer) {
 }
 
 /* ---------- the functions ---------- */
-function session() { return { access_token: 'demo', refresh_token: 'demo', expires_at: Math.floor(Date.now() / 1000) + 7 * 86400 }; }
+// Demo sessions carry the email like the real ones, so the page can tell George from a view-only login (23 Dec).
+var OWNER = 'owner@grn-hq.apexlineai.com';
+function b64e(x) { return btoa(unescape(encodeURIComponent(x))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function session(email) { var t = 'eyJhbGciOiJub25lIn0.' + b64e(JSON.stringify({ email: email || OWNER, role: 'authenticated' })) + '.demo'; return { access_token: t, refresh_token: t, expires_at: Math.floor(Date.now() / 1000) + 7 * 86400 }; }
+function callerOf(tok) {
+  tok = String(tok || '').replace(/^Bearer\s+/i, '');
+  if (tok === 'demo') return OWNER;
+  try { return JSON.parse(decodeURIComponent(escape(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))).email || ''; } catch (e) { return ''; }
+}
+function viewerOf(email) { var m = /^viewer-(.+)@/.exec(email || ''); if (!m) return null; return (db.viewers || []).filter(function (v) { return v.id === m[1] && v.used; })[0] || null; }
+// The same rules as tools/golive_viewer.sql: a viewer reads only what George ticked, and can write nothing.
+var VK = { project: 'projects', ptask: 'projects', goal: 'goals', goal_tick: 'goals', milestone: 'goals', deleg: 'delegate', habit: 'growth', habit_tick: 'growth', lifeplan: 'growth', decision: 'growth', scorecard: 'growth', book: 'growth', social_stat: 'social' };
+function viewerRow(v, T, r) {
+  var can = function (k) { return v.pages.indexOf(k) >= 0; };
+  if (T === 'records') return !!VK[r.kind] && can(VK[r.kind]);
+  if (T === 'days') return can('goals');
+  if (T === 'pots' || T === 'pot_entries') return can('pots');
+  return false;
+}
 function busy(from, to) {
   var out = db.events.filter(function (e) { return e.start_at < to.toISOString() && e.end_at > from.toISOString(); }).map(function (e) { return { s: +new Date(e.start_at), e: +new Date(e.end_at) }; });
   for (var d = new Date(from.getTime()); d < to; d = new Date(d.getTime() + 86400000)) { var day = ukDay(d), dow = ((new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7) + 1; db.routines.forEach(function (r) { if (r.active && r.days.indexOf(dow) >= 0) out.push({ s: +fromUK(day, r.start_time.slice(0, 5)), e: +fromUK(day, r.end_time.slice(0, 5)) }); }); }
@@ -239,7 +263,44 @@ function processNote(id) {
   return { by: 'simple', actions: made };
 }
 var NEWS = [['Economy', 'Sample headline: UK growth figures out this week'], ['Rates', 'Sample headline: what the next rate decision could mean for mortgages'], ['Property', 'Sample headline: rural land prices hold steady'], ['Tech and AI', 'Sample headline: AI tools small firms are using'], ['Tax', 'Sample headline: self assessment deadline reminders'], ['Surrey', 'Sample headline: roadworks planned near Cranleigh'], ['Heathrow area', 'Sample headline: freight volumes at Heathrow']];
-function fnCall(name, b) {
+function newKey() { var a = new Uint8Array(24); crypto.getRandomValues(a); return b64e(String.fromCharCode.apply(null, a)).slice(0, 32); }
+function newCode() { var a = new Uint32Array(1), c; do { crypto.getRandomValues(a); c = String(a[0] % 1000000); while (c.length < 6) c = '0' + c; } while (/^(\d)\1{5}$/.test(c)); return c; }
+var VPAGES = ['projects', 'goals', 'delegate', 'growth', 'pots', 'social'];
+function vPages(p) { return Array.isArray(p) ? p.filter(function (x, i) { return VPAGES.indexOf(x) >= 0 && p.indexOf(x) === i; }) : []; }
+function viewerAuth(b, who) {
+  db.viewers = db.viewers || [];
+  if (b.action === 'viewer-login') {
+    var v = db.viewers.filter(function (x) { return x.id === b.id; })[0], bad = 'That link or code is not right. Ask George for a new one.';
+    if (!v || v.key !== b.key) return [401, { error: bad }];
+    if (v.locked_until && v.locked_until > Date.now()) return [429, { error: 'Too many wrong codes. Try again in a few minutes.' }];
+    if (b.code !== v.code) { v.fails = (v.fails || 0) + 1; if (v.fails >= 5) v.locked_until = Date.now() + 15 * 60000; save(); return [401, { error: v.fails >= 5 ? 'Too many wrong codes. Locked for 15 minutes.' : 'That code is not right.' }]; }
+    v.used = true; v.fails = 0; v.locked_until = null; v.last_seen = nowIso(); save();
+    return [200, { session: session('viewer-' + v.id + '@grn-hq.apexlineai.com') }];
+  }
+  if (b.action === 'whoami') {
+    if (who === OWNER) return [200, { role: 'owner' }];
+    var me = viewerOf(who); if (!me) return [401, { error: 'George has switched this view off.' }];
+    me.last_seen = nowIso(); save();
+    var lp = db.records.filter(function (r) { return r.kind === 'pref' && r.data && r.data.key === 'drive_links'; })[0], L = (lp && lp.data.v) || {};
+    return [200, { role: 'viewer', name: me.name, pages: vPages(me.pages), links: { focus: L.focus || null, cashflow: L.cashflow || null } }];
+  }
+  if (who !== OWNER) return [401, { error: 'Sign in first.' }];
+  var find = function () { return db.viewers.filter(function (x) { return x.id === b.id; })[0]; };
+  var nm = function (n) { return typeof n === 'string' && n.trim() ? n.trim().slice(0, 60) : 'Coach'; };
+  if (b.action === 'viewer-list') return [200, { viewers: db.viewers.map(function (v) { return { id: v.id, name: v.name, pages: vPages(v.pages), created_at: v.created_at, last_seen: v.last_seen || null, locked: !!(v.locked_until && v.locked_until > Date.now()), used: !!v.used }; }) }];
+  if (b.action === 'viewer-create') {
+    if (db.viewers.length >= 3) return [409, { error: 'You have 3 view-only logins already. Remove one first.' }];
+    var nv = { id: uuid(), name: nm(b.name), pages: vPages(b.pages), key: newKey(), code: newCode(), created_at: nowIso(), used: false, fails: 0 };
+    db.viewers.push(nv); save(); return [200, { id: nv.id, key: nv.key, code: nv.code }];
+  }
+  if (b.action === 'viewer-update') { var u = find(); if (!u) return [404, { error: 'Not found.' }]; u.name = nm(b.name); u.pages = vPages(b.pages); save(); return [200, { ok: true }]; }
+  if (b.action === 'viewer-reset') { var r = find(); if (!r) return [404, { error: 'Not found.' }]; r.key = newKey(); r.code = newCode(); r.used = false; r.fails = 0; r.locked_until = null; save(); return [200, { id: r.id, key: r.key, code: r.code }]; }
+  if (b.action === 'viewer-delete') { db.viewers = db.viewers.filter(function (x) { return x.id !== b.id; }); save(); return [200, { ok: true }]; }
+  return null;
+}
+function fnCall(name, b, who) {
+  if (name === 'hq-auth' && /^(viewer-|whoami$)/.test(b.action || '')) { var va = viewerAuth(b, who); if (va) return va; }
+  if (who && who !== OWNER && name !== 'hq-weather' && name !== 'hq-feed' && !(name === 'hq-auth' && /^(status|pin)$/.test(b.action || ''))) return [401, { error: 'Sign in first.' }];
   if (name === 'hq-auth') {
     if (b.action === 'status') return [200, { ready: true, passkeys: 0, locked: false }];
     if (b.action === 'pin') return b.pin === db.auth.pin ? [200, { session: session() }] : [401, { error: 'Wrong PIN. The demo PIN is ' + PIN + '.' }];
@@ -292,9 +353,10 @@ window.fetch = function (input, init) {
   var method = (init.method || 'GET').toUpperCase(), path = url.slice(SB.length), h = init.headers || {}, prefer = h.Prefer || h.prefer || '';
   var body = null; if (typeof init.body === 'string') { try { body = JSON.parse(init.body); } catch (e) { body = init.body; } }
   return new Promise(function (res) { setTimeout(res, 120); }).then(function () {
-    if (path.indexOf('/rest/v1/') === 0) { var r = rest(method, path.slice(9), body, prefer); return reply(r[0], r[1]); }
-    if (path.indexOf('/functions/v1/') === 0) { var f = fnCall(path.slice(14).split('?')[0], body || {}); return reply(f[0], f[1]); }
-    if (path.indexOf('/auth/v1/token') === 0) return reply(200, session());
+    var who = callerOf(h.Authorization || h.authorization);
+    if (path.indexOf('/rest/v1/') === 0) { var r = rest(method, path.slice(9), body, prefer, who || 'anon'); return reply(r[0], r[1]); }
+    if (path.indexOf('/functions/v1/') === 0) { var f = fnCall(path.slice(14).split('?')[0], body || {}, who); return reply(f[0], f[1]); }
+    if (path.indexOf('/auth/v1/token') === 0) { var re = callerOf(body && body.refresh_token); if (re && re !== OWNER && !viewerOf(re)) return reply(400, { error: 'invalid_grant' }); return reply(200, session(re || OWNER)); }
     if (path.indexOf('/storage/v1/object/sign/vault/') === 0) return reply(200, { signedURL: '/demo-file/' + path.slice(30) });
     if (path.indexOf('/storage/v1/object/vault/') === 0) { var k = path.slice(25); if (method === 'DELETE') { delete FILES[k]; return reply(200, {}); } FILES[k] = init.body; return reply(200, { Key: 'vault/' + k }); }
     return reply(404, { message: 'Not in the demo' });

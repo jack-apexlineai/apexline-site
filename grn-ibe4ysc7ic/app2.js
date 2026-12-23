@@ -335,7 +335,8 @@ function pFocus(pg) {
   pg.innerHTML = tabs('fTabs', [['focus', 'Focus sheet'], ['cash', 'Cash flow forecast']], focusState.tab) + '<div id="fBody" style="margin-top:16px"></div>';
   wireTabs(pg, focusState, 'tab');
   var body = $('#fBody');
-  var drive = connecting('Google Drive, two-way', 'Your consultant\'s focus sheet and daily cash flow forecast sync both ways with Drive. Changes made here wait for your OK before anything is written back.', 'Drive access from George (share the two files, or connect his Google on a short call)');
+  // 23 Dec: honest about Drive. Nothing syncs with Drive yet; his focus sheet and cash flow forecast open from his own Drive.
+  var drive = '<div class="box"><div class="box-h"><h2>In your Google Drive</h2></div><p class="note" style="margin-bottom:10px">Your focus sheet and cash flow forecast live in your own Google Drive. Add the links in Settings and they open from here and from Today.</p>' + (G.on('links') && G.driveBtn ? '<div class="drv-row" style="margin:0">' + G.driveBtn('focus') + G.driveBtn('cashflow') + '</div>' : '') + '</div>';
   if (focusState.tab === 'focus') {
     var fw = R('focus').filter(function (r) { return r.day === mon; })[0], fd = fw ? fw.data : {}, p90 = R('plan90')[0], pd = p90 ? p90.data : {};
     var prev = R('focus').filter(function (r) { return r.day < mon; }).sort(function (a, b) { return a.day < b.day ? 1 : -1; }).slice(0, 4);

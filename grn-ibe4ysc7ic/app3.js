@@ -266,7 +266,9 @@ function goalsAvg() { var g = R('goal').filter(function (x) { return x.data.hori
 G.goalsAvg = goalsAvg;
 function pGrowth(pg) {
   G.head('Goals, habits, the long plan and how you decide', 'Growth');
-  pg.innerHTML = G.tabs('gTabs', [['goals', 'Goals'], ['habits', 'Habits'], ['plan', 'Life plan'], ['dec', 'Decisions'], ['score', 'Scorecard'], ['books', 'Books']], grState.tab) + '<div id="gBody" style="margin-top:16px"></div>';
+  var gTabs = [['goals', 'Goals'], ['habits', 'Habits'], ['plan', 'Life plan'], ['dec', 'Decisions'], ['score', 'Scorecard'], ['books', 'Books']];
+  if (G.viewTabs) { gTabs = G.viewTabs(gTabs); if (gTabs.length && !gTabs.some(function (x) { return x[0] === grState.tab; })) grState.tab = gTabs[0][0]; }
+  pg.innerHTML = G.tabs('gTabs', gTabs, grState.tab) + '<div id="gBody" style="margin-top:16px"></div>';
   G.wireTabs(pg, grState, 'tab');
   var body = $('#gBody'), t = G.today();
   if (grState.tab === 'goals') {
@@ -406,7 +408,7 @@ G.page('delegate', 'Delegated', '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3
 var DOC_C = ['Property', 'Insurance', 'Contract', 'Statement', 'Vehicle', 'Tax', 'Personal', 'Other'];
 var docSpec = [{ k: 'title', l: 'Document', req: true, max: 120 }, { k: 'cat', l: 'Type', t: 'select', o: DOC_C, half: 1 }, { k: 'renewal', l: 'Renewal or expiry', t: 'date', half: 1 }, { k: 'notes', l: 'Notes', t: 'textarea', h: 60 }];
 G.storage = function (m, p, b, t) { return storage(m, p, b, t); };
-function storage(method, path, body, type) { return G.token().then(function (tk) { return fetch(G.SB + '/storage/v1/' + path, { method: method, headers: Object.assign({ apikey: G.KEY, Authorization: 'Bearer ' + tk }, type ? { 'content-type': type } : {}), body: body }); }).then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error('Upload failed: ' + t.slice(0, 80)); }); return r; }); }
+function storage(method, path, body, type) { if (G.isViewer && G.isViewer()) return Promise.reject(new Error('View only')); return G.token().then(function (tk) { return fetch(G.SB + '/storage/v1/' + path, { method: method, headers: Object.assign({ apikey: G.KEY, Authorization: 'Bearer ' + tk }, type ? { 'content-type': type } : {}), body: body }); }).then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error('Upload failed: ' + t.slice(0, 80)); }); return r; }); }
 var vState = { cat: 'All' };
 function pVault(pg) {
   var t = G.today(), docs = R('doc').sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });

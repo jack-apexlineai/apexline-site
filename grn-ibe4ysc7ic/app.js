@@ -86,6 +86,22 @@ var b64u = {
 var S = null;
 try { S = JSON.parse(sessionStorage.getItem('grn.s')); } catch (e) { S = null; }
 function setS(s) { S = s; if (s) sessionStorage.setItem('grn.s', JSON.stringify(s)); else sessionStorage.removeItem('grn.s'); }
+// View-only logins (23 Dec, George's coach). The session's own email says who it is: owner@... is George, viewer-...@ is a view-only login.
+// The database is the real lock (tools/golive_viewer.sql); this keeps George's tools off a viewer's screen and stops any write before it is sent.
+var VKEY = 'grn.view';
+function jwtEmail(t) { try { return JSON.parse(new TextDecoder().decode(b64u.from(String(t).split('.')[1]))).email || ''; } catch (e) { return ''; } }
+function isViewer() { return ON('viewer') && !!S && /^viewer-/.test(jwtEmail(S.access_token)); }
+function viewLink() { try { var v = JSON.parse(localStorage.getItem(VKEY)); return v && v.id && v.key ? v : null; } catch (e) { return null; } }
+// Opening a view link (fresh, or in a tab where the HQ is already open) signs this tab out and asks for the code.
+function takeViewLink() {
+  var m = /^#view=([0-9a-f-]{36})\.([A-Za-z0-9_-]{20,})$/.exec(location.hash);
+  if (!m || !ON('viewer')) return false;
+  localStorage.setItem(VKEY, JSON.stringify({ id: m[1], key: m[2] }));
+  history.replaceState(null, '', location.pathname + location.search);
+  return true;
+}
+if (takeViewLink()) setS(null);
+window.addEventListener('hashchange', function (e) { if (takeViewLink()) { e.stopImmediatePropagation(); if (S) lock(); else showSignin(); } }, true);
 function refresh() {
   if (!S) return Promise.resolve(false);
   return fetch(SB + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: KEY, 'content-type': 'application/json' }, body: JSON.stringify({ refresh_token: S.refresh_token }) })
@@ -95,6 +111,7 @@ function refresh() {
 function token() { if (!S) return Promise.resolve(null); if (S.expires_at * 1000 - Date.now() < 60000) return refresh().then(function () { return S && S.access_token; }); return Promise.resolve(S.access_token); }
 function api(path, opt) {
   opt = opt || {};
+  if (isViewer() && (opt.method || 'GET') !== 'GET') return Promise.reject(new Error('View only. Only George can change things here.'));
   return token().then(function (t) {
     if (!t) { lock(); throw new Error('Signed out'); }
     var go = function (tok) {
@@ -155,12 +172,23 @@ function loadWx() { if (!ON('weather')) { D.wx = null; return Promise.resolve();
 function loadAll() {
   var t = today();
   D.evRange = null; D.events = [];
+  if (isViewer()) return loadViewer();
   return Promise.all([
     get('settings?id=eq.1').then(function (r) { D.settings = r[0]; }),
     get('routines?order=sort,start_time').then(function (r) { D.routines = r; }),
     loadEvents(addDays(monday(t), -7), addDays(monday(t), 21)),
     loadTasks(), loadTicks(), loadDays(), loadPots(), loadNotes(), loadWx(), loadRecords()
   ]).then(function () { return Promise.all(GRN.onLoad.map(function (f) { return f(); })); });
+}
+// A viewer loads only what it may read; George's start-up jobs (seeding, Apple sync) never run for it.
+function loadViewer() {
+  D.settings = null; D.routines = []; D.tasks = []; D.notes = []; D.ticks = {}; D.days = {}; D.wx = null; D.pots = []; D.entries = []; D.rec = [];
+  return fn('hq-auth', { action: 'whoami' }).then(function (w) {
+    if (!w || w.role !== 'viewer') throw new Error('Not a view-only login');
+    GRN.viewer = { name: w.name || '', pages: w.pages || [], links: w.links || {} };
+    var p = GRN.viewer.pages, has = function (k) { return p.indexOf(k) >= 0; };
+    return Promise.all([loadRecords(), has('goals') ? loadDays() : null, has('pots') ? loadPots() : null]);
+  }).catch(function (e) { GRN.viewMsg = e && e.status === 401 ? e.message : ''; throw e; });
 }
 function loadRecords() {
   return Promise.all([get('records?kind=not.in.(txn,health_log)&order=created_at'), get('records?kind=in.(txn,health_log)&day=gte.' + addDays(today(), -400) + '&order=day.desc,created_at.desc')])
@@ -262,13 +290,15 @@ function wirePin(id, done) {
   return inp;
 }
 function shake(msg) { var c = $('#siCard'); $('#siErr') && ($('#siErr').textContent = msg || ''); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); }
-function signedIn(sess) { setS(sess); $('#signin').classList.add('ok'); setTimeout(function () { $('#signin').hidden = true; $('#signin').classList.remove('ok'); bootIn(); }, 280); }
+function signedIn(sess) { setS(sess); $('#signin').classList.add('ok'); setTimeout(function () { $('#signin').hidden = true; $('#signin').classList.remove('ok'); if (isViewer()) openDirect(); else bootIn(); }, 280); }
 function showSignin() {
   $('#app').hidden = true; $('#micFab').hidden = true; $('#boot').hidden = true;
   $('#signin').hidden = false;
   $('#siBody').innerHTML = '<div class="empty">One moment...</div>';
   if (D.settings) $('#siMotto').textContent = D.settings.motto;
   siExtra();
+  document.body.classList.remove('viewonly');
+  if (ON('viewer') && viewLink()) return renderViewer();
   fn('hq-auth', { action: 'status' }).then(function (st) { if (!st.ready) renderSetup(); else renderUnlock(st); })
     .catch(function () { renderUnlock({ ready: true, passkeys: 0 }); });
 }
@@ -293,6 +323,20 @@ function renderUnlock(st) {
     setTimeout(go, 250); // opens straight away when the app opens; the button is there if the phone wants a tap first
   } else setTimeout(function () { inp.focus(); }, 200);
 }
+function renderViewer() {
+  var v = viewLink(), msg = GRN.viewMsg || ''; GRN.viewMsg = '';
+  $('#siBody').innerHTML = '<p class="si-hello">George\'s HQ, view only</p><span class="si-lb">The 6 number code George gave you</span>' + pinCells('siPin') +
+    '<div class="si-err" id="siErr">' + esc(msg) + '</div><div class="si-hint">You can look round but not change anything. Lost the code? Ask George for a new one.</div>' +
+    '<button class="linkb si-alt" id="siNotV" style="margin-top:14px">Are you George? Sign in with your PIN</button>';
+  var busy = false;
+  var inp = wirePin('siPin', function (code) {
+    if (busy) return; busy = true;
+    fn('hq-auth', { action: 'viewer-login', id: v.id, key: v.key, code: code }).then(function (j) { signedIn(j.session); })
+      .catch(function (e) { busy = false; inp.value = ''; inp.dispatchEvent(new Event('input')); shake(e.message); });
+  });
+  $('#siNotV').addEventListener('click', function () { localStorage.removeItem(VKEY); showSignin(); });
+  setTimeout(function () { inp.focus(); }, 200);
+}
 function renderSetup() {
   $('#siBody').innerHTML = '<p class="si-hello">Welcome, George</p>' +
     '<span class="si-lb">Setup code</span><input class="si-in" id="suCode" autocomplete="off" autocapitalize="characters" placeholder="e.g. GRN-XXXX-XXXX">' +
@@ -312,7 +356,7 @@ function renderSetup() {
 }
 function lock() {
   if (S) { var t = S.access_token; fetch(SB + '/auth/v1/logout?scope=local', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + t } }).catch(function () {}); }
-  setS(null);
+  setS(null); GRN.viewer = null;
   showSignin();
 }
 var hiddenAt = 0;
@@ -354,7 +398,7 @@ function openApp() {
   if (!bootReady) { bootWant = true; $('#btGo').textContent = 'Opening...'; return; }
   clearTimeout(bootT);
   if (!S) return;
-  $('#boot').hidden = true; $('#app').hidden = false; $('#micFab').hidden = false;
+  $('#boot').hidden = true; appOn(false);
   requestAnimationFrame(function () { $('#app').classList.add('show'); });
   if (!location.hash) history.replaceState(null, '', '#today');
   render();
@@ -373,14 +417,16 @@ page('dump', 'Brain dump', '<rect x="9" y="3" width="6" height="11" rx="3"/><pat
 page('pots', 'Savings', '<path d="M5 10a7 6 0 0 1 14 0v4a7 6 0 0 1-14 0zM12 4V2M9 12h6"/>', pPots, 'Money');
 page('business', 'Business', '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', pBiz, 'Work');
 page('settings', 'Settings', '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>', pSet, 'System');
-function route() { var h = (location.hash || '#today').slice(1).split('/')[0]; return PG[h] ? h : 'today'; }
+function viewOk(k) { return k === 'today' || (GRN.viewPages ? GRN.viewPages().indexOf(k) >= 0 : false); }
+function navKeys() { return isViewer() ? NAV.filter(viewOk) : NAV; }
+function route() { var h = (location.hash || '#today').slice(1).split('/')[0]; if (isViewer() && !viewOk(h)) return 'today'; return PG[h] ? h : 'today'; }
 function shell(r) {
   var bd = { calendar: D.tasks.length || '', reviews: GRN.alertCount ? GRN.alertCount() || '' : '' };
   $('#nav').innerHTML = GROUPS.map(function (g) {
-    var ks = NAV.filter(function (k) { return PG[k].g === g; }); if (!ks.length) return '';
+    var ks = navKeys().filter(function (k) { return PG[k].g === g; }); if (!ks.length) return '';
     return (g ? '<div class="nav-g">' + g + '</div>' : '') + ks.map(function (k) { var p = PG[k]; return '<a class="nav' + (k === r ? ' on' : '') + '" href="#' + k + '"><svg viewBox="0 0 24 24">' + p.i + '</svg>' + p.t + (bd[k] ? '<span class="bdg">' + bd[k] + '</span>' : '') + '</a>'; }).join('');
   }).join('');
-  $('#mnav').innerHTML = GROUPS.map(function (g) { return NAV.filter(function (k) { return PG[k].g === g; }).map(function (k) { return '<a class="' + (k === r ? 'on' : '') + '" href="#' + k + '">' + PG[k].t + '</a>'; }).join(''); }).join('');
+  $('#mnav').innerHTML = GROUPS.map(function (g) { return navKeys().filter(function (k) { return PG[k].g === g; }).map(function (k) { return '<a class="' + (k === r ? 'on' : '') + '" href="#' + k + '">' + PG[k].t + '</a>'; }).join(''); }).join('');
   var on = $('#mnav a.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
   var w = D.wx; $('#sideWx').textContent = w && w.now ? w.now.temp + '° ' + w.now.text + ', ' + w.place : '';
 }
@@ -412,6 +458,7 @@ function pickedArea(root) { var b = $('[data-areas] button.on', root); return b 
 /* ---------- TODAY ---------- */
 var arrange = false;
 function pToday(pg) {
+  if (isViewer() && GRN.viewToday) return GRN.viewToday(pg);
   var t = today(), bl = blocksFor(t), nx = nextBlock(t, bl), w = D.wx, dd = D.days[t] || {}, q = quoteOfDay();
   head(dname(t), greet() + ', <em>George</em>');
   var morning = bl.filter(function (b) { return b.kind === 'routine'; })[0];
@@ -918,9 +965,11 @@ function offerFace() {
 }
 
 /* ---------- start ---------- */
-Object.assign(GRN, { calTabs: calTabs, calNow: calNow, sections: function () { var o = []; GROUPS.forEach(function (g) { NAV.forEach(function (k) { if (PG[k].g === g) o.push({ k: k, t: PG[k].t, i: PG[k].i }); }); }); return o; }, route: route, on: ON, D: D, get: get, post: post, upsert: upsert, patch: patch, del: del, fn: fn, token: token, SB: SB, KEY: KEY, esc: esc, $: $, $$: $$, L: L, fromL: fromL, addDays: addDays, today: today, nowHm: nowHm, dname: dname, monday: monday, dow: dow, diffDays: diffDays, toMin: toMin, toHm: toHm, money: money, dur: dur, tag: tag, toast: toast, fail: fail, openDrawer: openDrawer, closeDrawer: closeDrawer, areaPicker: areaPicker, wireAreas: wireAreas, pickedArea: pickedArea, head: head, render: render, page: page, AREAS: AREAS, AC: AC, potCalc: potCalc, weekTotal: weekTotal, potsDue: potsDue, wxWeek: wxWeek, loadEvents: function () { var t = today(); D.evRange = null; D.events = []; return loadEvents(addDays(monday(t), -7), addDays(monday(t), 21)); }, allDayFor: allDayFor, wireAllDay: wireAllDay, blocksFor: blocksFor, cal: cal, loadRecords: loadRecords, loadTasks: loadTasks, loadNotes: loadNotes, loadPots: loadPots, deviceName: deviceName, lock: lock });
+Object.assign(GRN, { calTabs: calTabs, calNow: calNow, sections: function () { var o = []; GROUPS.forEach(function (g) { NAV.forEach(function (k) { if (PG[k].g === g) o.push({ k: k, t: PG[k].t, i: PG[k].i }); }); }); return o; }, route: route, on: ON, D: D, get: get, post: post, upsert: upsert, patch: patch, del: del, fn: fn, token: token, SB: SB, KEY: KEY, esc: esc, $: $, $$: $$, L: L, fromL: fromL, addDays: addDays, today: today, nowHm: nowHm, dname: dname, monday: monday, dow: dow, diffDays: diffDays, toMin: toMin, toHm: toHm, money: money, dur: dur, tag: tag, toast: toast, fail: fail, openDrawer: openDrawer, closeDrawer: closeDrawer, areaPicker: areaPicker, wireAreas: wireAreas, pickedArea: pickedArea, head: head, render: render, page: page, AREAS: AREAS, AC: AC, potCalc: potCalc, weekTotal: weekTotal, potsDue: potsDue, wxWeek: wxWeek, loadEvents: function () { var t = today(); D.evRange = null; D.events = []; return loadEvents(addDays(monday(t), -7), addDays(monday(t), 21)); }, allDayFor: allDayFor, wireAllDay: wireAllDay, blocksFor: blocksFor, cal: cal, loadRecords: loadRecords, loadTasks: loadTasks, loadNotes: loadNotes, loadPots: loadPots, deviceName: deviceName, lock: lock, isViewer: isViewer });
+function appOn(show) { $('#app').hidden = false; $('#micFab').hidden = isViewer(); document.body.classList.toggle('viewonly', isViewer()); if (show) $('#app').classList.add('show'); }
+function openDirect() { loadAll().then(function () { appOn(true); if (!location.hash) history.replaceState(null, '', '#today'); render(); }).catch(function () { lock(); }); }
 function start() {
-  if (S) { loadAll().then(function () { $('#app').hidden = false; $('#micFab').hidden = false; $('#app').classList.add('show'); if (!location.hash) history.replaceState(null, '', '#today'); render(); }).catch(function () { lock(); }); }
+  if (S) openDirect();
   else showSignin();
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else setTimeout(start, 0);
