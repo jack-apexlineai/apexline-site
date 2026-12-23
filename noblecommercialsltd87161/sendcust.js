@@ -84,6 +84,8 @@
       '<button class="btn alt" id="scOwn">Send from my own email instead</button></div>' +
       '<div class="muted sm" style="margin-top:8px">It goes from ' + esc(short()) + '\'s system; when they reply, it comes to your email' + (mine ? ' (' + esc(mine) + '), which gets a copy too' : '') + '.</div>',
       null, null, 'scModal');
+    // what was typed here stays: a click on the grey around this box does nothing; Close or the cross shuts it (23 Dec)
+    var mk = document.querySelector('.scModal'); if (mk && mk.parentNode) mk.parentNode.onclick = function () { };
     var shut0 = O.closeModal;
     function err(t) { var e = $('scErr'); e.hidden = !t; e.textContent = t || ''; }
     $('scTo').oninput = $('scCc').oninput = function () { err(''); };
@@ -99,7 +101,16 @@
       var b = this; b.disabled = true; b.textContent = 'Sending...'; err('');
       var req = { jobId: j.id, step: step || null, to: to, cc: cc, subject: $('scSub').value.trim() || subject, text: $('scMsg').value, pdf: { name: pdf.name, b64: pdf.b64 }, docs: dsend };
       send(req).then(function (r) {
-        if (!r || !r.ok) { b.disabled = false; b.textContent = 'Send now'; err((r && r.reason) || 'It did not send. Nothing went to the customer. Try again, or use Send from my own email.'); return; }
+        if (!r || !r.ok) {
+          b.disabled = false; b.textContent = 'Send now';
+          // the email service itself said no (23 Dec: its key): no service words on screen, just what to do now
+          var svc = r && (r.code === 'send' || r.code === 'error' || r.code === 'setup');
+          if (svc && window.console) console.warn('send-docs', r.reason);
+          err(svc ? 'It did not send: the system\'s email is not working right now. Nothing went to the customer. Use Send from my own email instead for now.'
+            : (r && r.reason) || 'It did not send. Nothing went to the customer. Try again, or use Send from my own email instead.');
+          if (svc) { var ow = $('scOwn'); if (ow) ow.classList.remove('alt'); }
+          return;
+        }
         var rec = { at: WS.nowStamp(), by: who(), what: 'inspection', step: step || null, to: to, cc: cc, subject: req.subject, files: files, id: r.id || '', demo: !!r.demo };
         j.mailLog = (j.mailLog || []).concat([rec]).slice(-30);
         WS.audit(j, who(), (step ? 'MOT step ' + step + ' report' : 'Inspection report') + ' emailed to ' + to.join(', ') + (cc.length ? ' (copy ' + cc.join(', ') + ')' : '') + ' from the system: ' + files.join(', '));

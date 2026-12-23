@@ -733,7 +733,12 @@
     mask.querySelector('.x').onclick = O.closeModal;
     mask.querySelector('[data-close]').onclick = O.closeModal;
     if (okLabel) mask.querySelector('[data-ok]').onclick = function () { if (onOk) onOk(mask); };
-    mask.onclick = function (e) { if (e.target === mask) O.closeModal(); };
+    /* a click on the grey around a box closes it, but only a click that started on the grey: pressing in a field, selecting
+       its words and letting go outside the box is not a click outside (23 Dec: an office lost the Send to customer box that way) */
+    var downOut = false;
+    mask.addEventListener('pointerdown', function (e) { downOut = e.target === mask; });
+    mask.addEventListener('mousedown', function (e) { downOut = e.target === mask; });
+    mask.onclick = function (e) { if (e.target === mask && downOut) O.closeModal(); };
     document.addEventListener('keydown', escClose);
     return mask;
   };
