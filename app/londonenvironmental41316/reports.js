@@ -212,7 +212,7 @@
   function view(rr, X) {
     var money = X.isMoney(), part = rr.id || 'all';
     if (['all', 'money', 'jobs', 'skips', 'xero', 'lorries'].indexOf(part) < 0) part = 'all';
-    var head = '<a class="back" href="#/more">&larr; Settings</a><div class="row sp"><h2>Reports' + X.pill() + '</h2></div>';
+    var head = '<div class="row sp"><h2>Reports' + X.pill() + '</h2></div>';
     if (!money && MONEY_PARTS.indexOf(part) >= 0) {
       return X.shell('more', head + '<div class="card empty" id="rp-nomoney">Money figures are for Director and Office logins. <a href="#/reports">See jobs and skips</a></div>');
     }
