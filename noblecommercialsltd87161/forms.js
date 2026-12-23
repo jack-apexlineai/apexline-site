@@ -892,3 +892,23 @@ WS.tyreDate = function (raw, at) {
   return { week: wk, year: yr, age: age, bad: age >= 10, warn: age >= 6 && age < 10 };
 };
 WS.leanSheet = function (i) { return !!i && (i.formId === 'pre_mot' || /^pre mot( checks)?$/i.test(String(i.formName || '').trim())); };
+
+/* what a sheet has besides its checks (23 Dec, a technician's sheet on an engine service: "the tyre depths and stuff, that's
+   irrelevant"). Per sheet in Settings, Sheets: Tyre depths, pressures and brake pads (f.tyres) and Tacho calibration
+   (f.tacho). Not set on the sheet: an engine or Y service (kind service) has neither, every other sheet has both, as
+   before. A sheet keeps what it had when it was started (i.parts). A sheet started before this shows them as it did when it
+   is signed or anything is already in them; an open one with nothing in them follows its sheet. The Pre MOT sheet never
+   has them. */
+WS.formParts = function (f) { var svc = !!f && f.kind === 'service'; return { tyres: f && f.tyres != null ? !!f.tyres : !svc, tacho: f && f.tacho != null ? !!f.tacho : !svc }; };
+WS.sheetHas = function (i, part) {
+  if (!i || (WS.leanSheet && WS.leanSheet(i))) return false;
+  if (i.parts && typeof i.parts[part] === 'boolean') return i.parts[part];
+  var sg = i.sign || {};
+  if (i.lockedAt || (sg.inspector && sg.inspector.sig) || (sg.declare && sg.declare.sig)) return true;
+  var full = function (x) { if (x == null || x === '' || x === false) return false; if (Array.isArray(x)) return x.some(full); if (typeof x === 'object') return Object.keys(x).some(function (k) { return full(x[k]); }); return true; };
+  var h = i.header || {};
+  if (part === 'tyres' && (i.padsNA || i.axleNAReason || (i.axles || []).some(function (a) { return a && Object.keys(a).some(function (k) { return k !== 't' && full(a[k]); }); }))) return true;
+  if (part === 'tacho' && (h.tachoCal || h.tachoNext || h.tachoNA)) return true;
+  var f = WS.form ? WS.form(i.formId) : null;
+  return WS.formParts(f || (i.kind === 'service' ? { kind: 'service' } : null))[part];
+};

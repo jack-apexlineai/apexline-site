@@ -164,7 +164,9 @@
       '<div class="inline" style="gap:16px;margin:4px 0 10px;flex-wrap:wrap">' +
       '<label class="inline" style="gap:6px"><input type="checkbox" id="shBrake"' + (f.brake ? ' checked' : '') + ro() + '> Brake test figures</label>' +
       '<label class="inline" style="gap:6px"><input type="checkbox" id="shTorque"' + (f.retorque ? ' checked' : '') + ro() + '> Wheel re torque</label>' +
+      '<label class="inline" style="gap:6px"><input type="checkbox" id="shTyres"' + (WS.formParts(f).tyres ? ' checked' : '') + ro() + '> Tyre depths, pressures and brake pads</label>' +
       '<label class="inline" style="gap:6px"><input type="checkbox" id="shTyre"' + (f.tyreInfo === true ? ' checked' : '') + ro() + '> Tyre size and date boxes</label>' +
+      '<label class="inline" style="gap:6px"><input type="checkbox" id="shTacho"' + (WS.formParts(f).tacho ? ' checked' : '') + ro() + '> Tacho calibration</label>' +
       '<label class="inline" style="gap:6px">Counts as <select class="in" id="shKind" style="width:auto"' + ro() + '>' +
       [['pmi', 'a safety inspection (moves the next PMI date)'], ['mot', 'an MOT'], ['service', 'a service'], ['check', 'a check']].map(function (k) { return '<option value="' + k[0] + '"' + (f.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label></div>' +
       '<div class="muted sm" style="margin-bottom:10px">Used by: ' + (used.length ? used.map(esc).join(', ') : 'no job type yet (pick it on Job types)') + '</div>' +
@@ -180,6 +182,10 @@
   function readSheet(f) {
     f.name = $('shName').value.trim() || f.name; f.brake = $('shBrake').checked; f.retorque = $('shTorque').checked; f.kind = $('shKind').value;
     if ($('shTyre') && ($('shTyre').checked || f.tyreInfo != null)) f.tyreInfo = $('shTyre').checked;   // off by default; set, never removed
+    /* the tyre grid and the tacho box (23 Dec): written only once they differ from what the sheet's kind gives (a service has
+       neither, the rest have both), and kept from then on; sheets already started keep what they had */
+    var dflt = f.kind !== 'service';
+    ['tyres', 'tacho'].forEach(function (k) { var b = $(k === 'tyres' ? 'shTyres' : 'shTacho'); if (b && (f[k] != null || b.checked !== dflt)) f[k] = b.checked; });
     f.sections = f.sections.map(function (s, i) {
       var items = document.querySelector('[data-shitems="' + i + '"]').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
       return Object.assign({}, s, { name: document.querySelector('[data-shsec="' + i + '"]').value.trim() || s.name, items: items, std: false });
@@ -193,7 +199,7 @@
     /* a Save with nothing changed changes nothing (call-batch-3 sweep: on a copy that never saved a sheet it wrote the whole
        standard list into Settings) */
     $('shSave').onclick = function () {
-      if (!O.anyTouched($('shCard'), '#shName,#shBrake,#shTorque,#shTyre,#shKind,[data-shsec],[data-shitems]')) { WS.toast('Nothing changed.', 'ok'); return; }
+      if (!O.anyTouched($('shCard'), '#shName,#shBrake,#shTorque,#shTyre,#shTyres,#shTacho,#shKind,[data-shsec],[data-shitems]')) { WS.toast('Nothing changed.', 'ok'); return; }
       var f = cur(); readSheet(f); WS.FORMS = st().forms; saved(f.name + ' saved. New sheets use it from now on.');
     };
     $('shAddSec').onclick = function () { var f = cur(); readSheet(f); f.sections.push({ id: WS.uid('s'), name: 'New section', items: ['New check'] }); WS.FORMS = st().forms; saved(); };

@@ -19,7 +19,7 @@
       cell('Customer', esc(h.operator || o.name || '') + (o.address ? '<div class="muted sm" style="font-weight:400;white-space:pre-line">' + esc(o.address) + '</div>' : ''), true) +
       cell('Vehicle', '<span class="reg">' + esc(v.reg || '') + '</span>' + '<div class="muted sm" style="font-weight:400">' + esc(((v.make || '') + ' ' + (v.model || '')).trim() || v.type || '') + '</div>') +
       cell('Mileage', h.odometer ? (+h.odometer).toLocaleString('en-GB') + ' km' : 'Not recorded') +
-      (WS.leanSheet && WS.leanSheet(ins) ? '' : cell('Tacho calibration', esc(tacho))) +
+      ((WS.sheetHas ? WS.sheetHas(ins, 'tacho') : !(WS.leanSheet && WS.leanSheet(ins))) ? cell('Tacho calibration', esc(tacho)) : '') +
       cell('Inspection date', esc(h.date ? WS.dateUK(h.date) : 'Not recorded') + (window.isoWeekLabel && isoWeekLabel(h.date) ? ' <span class="wk">· ' + esc(isoWeekLabel(h.date)) + '</span>' : '')) +   // the ISO week the ministry goes by (17 Dec)
       cell('Job number', esc(j.no || '')) +
       '</div></div>';
