@@ -246,3 +246,14 @@ h3 { font-size: 16px; margin: 0 0 10px; }
 .dp-file img { width: 120px; height: 90px; object-fit: contain; display: block; }
 .dp-file.zoom { flex: 1 1 100%; cursor: zoom-out; }
 .dp-file.zoom img { width: 100%; height: auto; max-height: 70vh; }
+
+/* Card payments (agent P) */
+.paycard h3 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.paydone { background: var(--green-l); border: 2px solid var(--green); color: var(--green-d); border-radius: 12px; padding: 12px 14px; font-weight: 700; font-size: 16px; }
+.paylinkbox { border: 2px solid var(--line); border-radius: 12px; padding: 12px 14px; background: #fafbfa; }
+.payurl { width: 100%; min-width: 0; flex: 1 1 200px; margin-top: 8px; font-size: 13px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink2); font-family: ui-monospace, Menlo, monospace; }
+.paysteps { padding-left: 20px; margin: 0; }
+.paysteps li { margin-bottom: 10px; line-height: 1.45; }
+.paysteps .row { flex-wrap: nowrap; }
+.paysteps .payurl { margin-top: 0; }
+@media (max-width: 480px) { .paylinkbox .row .btn { flex: 1 1 auto; } }
