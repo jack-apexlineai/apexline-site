@@ -13,7 +13,10 @@
    (saved listings, compare, affordability; the Alerts feed tab stays hidden until a 'propfeed' flag, which needs Jack's yes on a source).
    23 Dec: 'links' gains a third button, Cash flow forecast (his coach's ask). 'viewer' = view-only logins for his coach (Settings card and the
    private link sign-in). ON 23 Dec (Jack's yes): tools/golive_viewer.sql run and the new hq-auth deployed by Master Chat.
+   26 Dec: 'focussheet' = George's Focus sheet as its own tab, laid out like his spreadsheet (90 day goals, weekly sheet, the evening-before part for his coach).
+   It replaces the Focus sheet Drive link: that button shows only while 'focussheet' is off. The Cash flow forecast button stays.
+   'focusview' lets his coach's view-only login see the Focus sheet (read only, with Goals): add it only after Jack runs tools/golive_focus_view.sql.
    Next drops: 'ai' (AI key), Met Office key for 'weather', 'business', then 'focus', 'wealth', 'household', 'reviews', 'drive'. */
 window.GRN_ON = [
-  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'social', 'stats', 'sober', 'links', 'delegate', 'vault', 'trends', 'news', 'property', 'viewer', 'settings', 'backup'
+  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'social', 'stats', 'sober', 'links', 'delegate', 'vault', 'trends', 'news', 'property', 'focussheet', 'viewer', 'settings', 'backup'
 ];

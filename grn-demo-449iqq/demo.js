@@ -72,6 +72,13 @@ function seed() {
   /* focus and cash flow */
   rec('focus', { goals: ['Sign 2 new fleet accounts', 'Agree the lease on the new unit', 'Gym 5 times'], learnings: 'Book the hard calls first thing.', reading: 'The Psychology of Money' }, m);
   rec('plan90', { text: 'Open the second unit, hire 2 fitters, fill the tax pot.' });
+  /* 26 Dec: Focus sheet tab (sample goals, three weeks in, nothing of George's) */
+  var fs = rec('fs_goals', { personal: 'Keep the gym and family time while the business grows (sample)', b1: 'Cash and margin: tighter credit control and fewer overheads (sample)', b2: 'Team: clear roles and a weekly huddle (sample)', b3: 'Capacity: more vehicles through the workshop each week (sample)', learn: 'Read three business books and act on one idea from each (sample)', start: addDays(m, -14), coach: 'Coach' });
+  [[-14, 1, ['Y', 'Y', 'A', 'N', 'Y']], [-7, 2, ['Y', 'A', 'Y', 'Y', 'A']]].forEach(function (w) {
+    var k = ['personal', 'b1', 'b2', 'b3', 'learn'], acts = ['Gym four mornings (sample)', 'Chase the top five overdue accounts (sample)', 'Write up who owns what (sample)', 'Book in two extra jobs a day (sample)', 'Finish chapter three (sample)'], rows = {};
+    k.forEach(function (x, i) { rows[x] = { a: acts[i], t: i === 1 ? '2 hrs' : '', w: i === 1 ? 'Mon am' : '', g: w[2][i], c: '' }; });
+    rec('fs_week', { week: w[1], set: fs.id, learning: 'Sample: do the hard call first (sample)', rows: rows, prep: { progress: 'On track with two of the three business goals (sample)', ach: 'Paid every supplier on time (sample)', chal: 'Two fitters off sick (sample)', focus: 'Credit control (sample)', help: 'Look over the new process (sample)', hours: 52, on: 10, bal: '70:30', mot: 8, lrn: 7, val: 9, biz: 'Busy and moving the right way (sample)' } }, addDays(m, w[0]));
+  });
   rec('cf_open', { amount: 38000, as_of: t });
   rec('cf_line', { name: 'Tax bill', dir: 'Out', amount: 18000, freq: 'Once', date: addDays(t, 45) });
   rec('cf_line', { name: 'Dividend', dir: 'In', amount: 12000, freq: 'Quarterly', date: addDays(t, 40) });
@@ -229,7 +236,7 @@ function callerOf(tok) {
 }
 function viewerOf(email) { var m = /^viewer-(.+)@/.exec(email || ''); if (!m) return null; return (db.viewers || []).filter(function (v) { return v.id === m[1] && v.used; })[0] || null; }
 // The same rules as tools/golive_viewer.sql: a viewer reads only what George ticked, and can write nothing.
-var VK = { project: 'projects', ptask: 'projects', goal: 'goals', goal_tick: 'goals', milestone: 'goals', deleg: 'delegate', habit: 'growth', habit_tick: 'growth', lifeplan: 'growth', decision: 'growth', scorecard: 'growth', book: 'growth', social_stat: 'social' };
+var VK = { project: 'projects', ptask: 'projects', goal: 'goals', goal_tick: 'goals', milestone: 'goals', fs_goals: 'goals', fs_week: 'goals', deleg: 'delegate', habit: 'growth', habit_tick: 'growth', lifeplan: 'growth', decision: 'growth', scorecard: 'growth', book: 'growth', social_stat: 'social' };
 function viewerRow(v, T, r) {
   var can = function (k) { return v.pages.indexOf(k) >= 0; };
   if (T === 'records') return !!VK[r.kind] && can(VK[r.kind]);

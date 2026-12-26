@@ -17,7 +17,9 @@ var CHOICES = [
   ['social', 'Social media numbers', 'The followers and views you type in', 'social', false]
 ];
 var NEVER = 'Never shown, whatever you tick: Vault, Journal, Health, Mindset, Next day diary, Brain dump and voice notes, Calendar, net worth, bills and Settings.';
+function focusView() { return G.on('focussheet') && G.on('focusview'); }
 function offered() { return CHOICES.filter(function (c) { return G.on(c[3]); }); }
+function descOf(c) { return c[0] === 'goals' && focusView() ? c[2] + ', and your Focus sheet' : c[2]; }
 function labelOf(k) { var c = CHOICES.filter(function (x) { return x[0] === k; })[0]; return c ? c[1] : k; }
 
 /* ---------- what the signed-in viewer may open ---------- */
@@ -26,6 +28,8 @@ G.viewHas = has;
 G.viewPages = function () {
   var out = ['today'];
   CHOICES.forEach(function (c) { if (has(c[0]) && G.on(c[3]) && out.indexOf(c[3]) < 0) out.push(c[3]); });
+  // 26 Dec: his Focus sheet comes with Goals, read only, once tools/golive_focus_view.sql is run and 'focusview' is on.
+  if (has('goals') && focusView()) out.push('focussheet');
   return out;
 };
 
@@ -33,7 +37,7 @@ G.viewPages = function () {
 function driveBox() {
   var L = (G.viewer && G.viewer.links) || {};
   var b = function (u, t) { return u ? '<a class="btn sm drv" href="' + esc(u) + '" target="_blank" rel="noopener">' + t + ' <span aria-hidden="true">↗</span></a>' : '<span class="chip">' + t + ': not added yet</span>'; };
-  return '<div class="box" data-vbox="drive"><div class="box-h"><h2>Google Drive</h2></div><div class="drv-row" style="margin:0">' + b(L.focus, 'Focus sheet') + b(L.cashflow, 'Cash flow forecast') +
+  return '<div class="box" data-vbox="drive"><div class="box-h"><h2>Google Drive</h2></div><div class="drv-row" style="margin:0">' + (!G.on('focussheet') ? b(L.focus, 'Focus sheet') : '') + b(L.cashflow, 'Cash flow forecast') +
     '</div><p class="note" style="margin-top:10px">These open in Google Drive. Drive asks you to sign in if George has shared the file with you.</p></div>';
 }
 function goalsBox() {
@@ -86,7 +90,7 @@ G.viewToday = function (pg) {
 };
 
 /* ---------- keep every page read-only for a viewer ---------- */
-var KEEP = '[data-tab],[data-x],[data-vw],[data-nav],[data-cn],[data-view],[data-cv],[data-pit],.pt';
+var KEEP = '[data-fsw],[data-tab],[data-x],[data-vw],[data-nav],[data-cn],[data-view],[data-cv],[data-pit],.pt';
 function pass(root) {
   if (!root || !G.isViewer()) return;
   $$('button', root).forEach(function (b) {
@@ -148,8 +152,8 @@ function editDrawer(v) {
   var cur = v ? v.pages : CHOICES.filter(function (c) { return c[4]; }).map(function (c) { return c[0]; });
   G.openDrawer('<h3>' + (v ? 'Change ' + esc(v.name) : 'New view-only login') + '</h3><p class="note" style="margin-bottom:12px">They see your dashboard and the pages you tick. They can look but never change anything.</p>' +
     '<label class="fl"><span>Who is it for</span><input class="in" id="vwN" maxlength="60" placeholder="e.g. Coach" value="' + esc(v ? v.name : 'Coach') + '"></label>' +
-    '<div class="vw-pick"><label class="vw-opt on"><input type="checkbox" checked disabled><span><b>Dashboard</b><small>Your Google Drive buttons for the focus sheet and cash flow forecast, with a summary of the pages you tick</small></span></label>' +
-    offered().map(function (c) { var on = cur.indexOf(c[0]) >= 0; return '<label class="vw-opt' + (on ? ' on' : '') + '"><input type="checkbox" data-vp="' + c[0] + '"' + (on ? ' checked' : '') + '><span><b>' + c[1] + '</b><small>' + c[2] + '</small></span></label>'; }).join('') + '</div>' +
+    '<div class="vw-pick"><label class="vw-opt on"><input type="checkbox" checked disabled><span><b>Dashboard</b><small>' + (!G.on('focussheet') ? 'Your Google Drive buttons for the focus sheet and cash flow forecast' : 'Your Google Drive button for the cash flow forecast') + ', with a summary of the pages you tick</small></span></label>' +
+    offered().map(function (c) { var on = cur.indexOf(c[0]) >= 0; return '<label class="vw-opt' + (on ? ' on' : '') + '"><input type="checkbox" data-vp="' + c[0] + '"' + (on ? ' checked' : '') + '><span><b>' + c[1] + '</b><small>' + descOf(c) + '</small></span></label>'; }).join('') + '</div>' +
     '<p class="note" style="margin:10px 0 14px">' + NEVER + '</p><div class="btns"><button class="btn" id="vwGo">' + (v ? 'Save' : 'Make the login') + '</button></div>', function (dr) {
     $$('[data-vp]', dr).forEach(function (c) { c.addEventListener('change', function () { c.closest('.vw-opt').classList.toggle('on', c.checked); }); });
     $('#vwGo', dr).addEventListener('click', function () {
