@@ -43,6 +43,30 @@ function setCol(k, v) { pCol[k] = v ? 1 : 0; try { localStorage.setItem('grn.pco
 function groups() { return R('project').sort(function (a, b) { return (a.data.sort || 0) - (b.data.sort || 0) || (a.created_at < b.created_at ? -1 : 1); }); }
 function gColor(g, i) { return g.data.color || GCOL[i % GCOL.length]; }
 function priRank(p) { var i = PRI.indexOf(p); return i < 0 ? 9 : i; }
+/* Sort by priority (George, 27 Dec: "press the button to put them all in line to critical, high, low"). One button per group:
+   Critical, High, Medium, then anything with no priority, Low last. Items with the same priority keep the order they were in.
+   It saves the new order, so it stays after a reload and on his phone. Undo puts back the order from before the sort; it is offered
+   only until his next change on the board (a drag, a tick, a new item, a priority or status), then the button is Sort again. */
+var SORTR = { Critical: 0, High: 1, Medium: 2, Low: 4 }, lastSort = null;
+function sortRank(p) { return SORTR[p] === undefined ? 3 : SORTR[p]; }
+function openIn(gid) { return R('ptask', gid).filter(function (x) { return x.data.st !== 'Done'; }).sort(function (a, b) { return (a.data.sort || 0) - (b.data.sort || 0) || (a.created_at < b.created_at ? -1 : 1); }); }
+function saveIds(gid, ids) { var jobs = []; ids.forEach(function (id, j) { var it = byId(id); if (it && it.data.sort !== j) jobs.push(saveRec('ptask', Object.assign({}, it.data, { sort: j }), { id: it.id, parent: gid, day: it.day })); }); return Promise.all(jobs); }
+function sortGroup(gid) {
+  var its = openIn(gid), before = its.map(function (x) { return x.id; });
+  var after = its.map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) { return sortRank(a.x.data.pri) - sortRank(b.x.data.pri) || a.i - b.i; }).map(function (o) { return o.x.id; });
+  if (after.join() === before.join()) { lastSort = null; G.toast('Already in priority order'); return G.render(); }
+  return saveIds(gid, after).then(function () { lastSort = { g: gid, ids: before }; G.toast('Sorted: Critical and High at the top, Low at the bottom'); G.render(); }).catch(function (e) { G.fail(e); G.render(); });
+}
+function unsortGroup(gid) {
+  var ls = lastSort; lastSort = null; if (!ls || ls.g !== gid) return G.render();
+  var now = openIn(gid).map(function (x) { return x.id; }), ids = ls.ids.filter(function (id) { return now.indexOf(id) >= 0; }).concat(now.filter(function (id) { return ls.ids.indexOf(id) < 0; }));
+  return saveIds(gid, ids).then(function () { G.toast('Order put back'); G.render(); }).catch(function (e) { G.fail(e); G.render(); });
+}
+function sortBtn(g, n) {
+  if (n < 2) return '';
+  if (lastSort && lastSort.g === g.id) return '<button class="btn ghost sm psort" data-gunsort="' + g.id + '" aria-label="Undo the sort on ' + esc(g.data.name) + '"><span>Undo<span class="psx"> sort</span></span></button>';
+  return '<button class="btn ghost sm psort" data-gsort="' + g.id + '" title="Critical, High, then the rest, Low last" aria-label="Sort ' + esc(g.data.name) + ' by priority"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h6"/></svg><span>Sort<span class="psx"> by priority</span></span></button>';
+}
 function itemRow(it, opt) {
   var d = it.data, t = G.today(), late = d.date && d.date < t && d.st !== 'Done', g = opt.g ? byId(it.parent) : null;
   var sel = function (k, list, v, lbl) { return '<select class="pchip ' + k + '-' + String(v || 'none').toLowerCase().replace(/[^a-z]+/g, '') + '" data-pset="' + k + '" data-pid="' + it.id + '" aria-label="' + lbl + '"><option value="">' + lbl + '</option>' + list.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>'; };
@@ -62,10 +86,11 @@ function board(body) {
       (shut ? '' : '<div class="pits"' + (opt && opt.add ? ' data-dl="' + opt.add + '"' : '') + '>' + items.map(function (it) { return itemRow(it, opt || {}); }).join('') + (opt && opt.add ? '<form class="padd" data-padd="' + opt.add + '"><input class="in" maxlength="140" placeholder="+ Add item" aria-label="Add an item to ' + opt.name + '"><button class="btn sm">Add</button></form>' : '') + (!items.length && !(opt && opt.add) ? '<div class="empty sm">' + (opt && opt.none) + '</div>' : '') + '</div>') + '</section>';
   };
   body.innerHTML = '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="pgAdd">+ New group</button>' + (missing.length ? '<button class="btn ghost sm" id="pgMon">Add my Monday groups (' + missing.length + ')</button>' : '') + '<button class="btn ghost sm" id="pExp">Export all for ChatGPT</button></div>' +
+    (gs.length && !(G.isViewer && G.isViewer()) ? '<p class="note ptip">Hold the dots <span class="ptipg">' + GRIP + '</span> beside an item and drag it where you want it. Sort puts a group in order: Critical, High, the rest, Low last.</p>' : '') +
     sec('_hi', 'HIGH PRIORITY', '#E5484D', hi, '', { g: 1, none: 'Nothing Critical or High right now. Set an item\'s priority and it shows here.' }) +
     gs.map(function (g, i) {
       var its = open.filter(function (x) { return x.parent === g.id; }).sort(function (a, b) { return (a.data.sort || 0) - (b.data.sort || 0) || (a.created_at < b.created_at ? -1 : 1); });
-      return sec(g.id, esc(g.data.name), gColor(g, i), its, '<div class="pgx"><button class="btn ghost sm" data-gup="' + g.id + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move ' + esc(g.data.name) + ' up">↑</button><button class="btn ghost sm" data-gdn="' + g.id + '"' + (i === gs.length - 1 ? ' disabled' : '') + ' aria-label="Move ' + esc(g.data.name) + ' down">↓</button><button class="btn ghost sm" data-gmenu="' + g.id + '" aria-label="More for ' + esc(g.data.name) + '">⋯</button></div>', { add: g.id, name: esc(g.data.name), drag: 1 });
+      return sec(g.id, esc(g.data.name), gColor(g, i), its, '<div class="pgx">' + sortBtn(g, its.length) + '<button class="btn ghost sm" data-gup="' + g.id + '"' + (i === 0 ? ' disabled' : '') + ' aria-label="Move ' + esc(g.data.name) + ' up">↑</button><button class="btn ghost sm" data-gdn="' + g.id + '"' + (i === gs.length - 1 ? ' disabled' : '') + ' aria-label="Move ' + esc(g.data.name) + ' down">↓</button><button class="btn ghost sm" data-gmenu="' + g.id + '" aria-label="More for ' + esc(g.data.name) + '">⋯</button></div>', { add: g.id, name: esc(g.data.name), drag: 1 });
     }).join('') +
     sec('_done', 'COMPLETED', '#3FA56B', done, '', { g: 1, none: 'Tick an item and it moves here.' }) +
     (gs.length ? '' : '<div class="box">' + empty('No groups yet. Add your own, or tap Add my Monday groups.') + '</div>');
@@ -76,10 +101,12 @@ function board(body) {
   var move = function (id, by) { var l = groups(), i = l.findIndex(function (g) { return g.id === id; }), j = i + by; if (j < 0 || j >= l.length) return; var t2 = l[i]; l[i] = l[j]; l[j] = t2; Promise.all(l.map(function (g, k) { return (g.data.sort === k ? null : saveRec('project', Object.assign({}, g.data, { sort: k }), { id: g.id })); }).filter(Boolean)).then(G.render).catch(G.fail); };
   $$('[data-gup]', body).forEach(function (b) { b.addEventListener('click', function () { move(b.dataset.gup, -1); }); });
   $$('[data-gdn]', body).forEach(function (b) { b.addEventListener('click', function () { move(b.dataset.gdn, 1); }); });
+  $$('[data-gsort]', body).forEach(function (b) { b.addEventListener('click', function () { b.disabled = true; sortGroup(b.dataset.gsort); }); });
+  $$('[data-gunsort]', body).forEach(function (b) { b.addEventListener('click', function () { b.disabled = true; unsortGroup(b.dataset.gunsort); }); });
   $$('[data-gmenu]', body).forEach(function (b) { b.addEventListener('click', function () { groupDrawer(byId(b.dataset.gmenu)); }); });
-  $$('[data-padd]', body).forEach(function (f) { f.addEventListener('submit', function (e) { e.preventDefault(); var inp = $('input', f), v = inp.value.trim(); if (!v) return; var n = R('ptask', f.dataset.padd).length; saveRec('ptask', { t: v, pri: null, st: null, date: null, sort: n }, { parent: f.dataset.padd }).then(function () { G.render(); var again = $('[data-padd="' + f.dataset.padd + '"] input'); if (again) again.focus(); }).catch(G.fail); }); });
-  $$('[data-pset]', body).forEach(function (s) { s.addEventListener('change', function () { var it = byId(s.dataset.pid), p = {}; p[s.dataset.pset] = s.value || null; if (p.st === 'Done') p.done_at = G.today(); saveRec('ptask', Object.assign({}, it.data, p), { id: it.id, parent: it.parent }).then(function () { if (p.st === 'Done') G.toast('Moved to Completed'); G.render(); }).catch(G.fail); }); });
-  $$('[data-pdone]', body).forEach(function (b) { b.addEventListener('click', function () { var it = byId(b.dataset.pdone), was = it.data.st === 'Done'; saveRec('ptask', Object.assign({}, it.data, { st: was ? null : 'Done', done_at: was ? null : G.today() }), { id: it.id, parent: it.parent }).then(function () { G.toast(was ? 'Back in ' + byId(it.parent).data.name : 'Moved to Completed'); G.render(); }).catch(G.fail); }); });
+  $$('[data-padd]', body).forEach(function (f) { f.addEventListener('submit', function (e) { e.preventDefault(); lastSort = null; var inp = $('input', f), v = inp.value.trim(); if (!v) return; var n = R('ptask', f.dataset.padd).length; saveRec('ptask', { t: v, pri: null, st: null, date: null, sort: n }, { parent: f.dataset.padd }).then(function () { G.render(); var again = $('[data-padd="' + f.dataset.padd + '"] input'); if (again) again.focus(); }).catch(G.fail); }); });
+  $$('[data-pset]', body).forEach(function (s) { s.addEventListener('change', function () { lastSort = null; var it = byId(s.dataset.pid), p = {}; p[s.dataset.pset] = s.value || null; if (p.st === 'Done') p.done_at = G.today(); saveRec('ptask', Object.assign({}, it.data, p), { id: it.id, parent: it.parent }).then(function () { if (p.st === 'Done') G.toast('Moved to Completed'); G.render(); }).catch(G.fail); }); });
+  $$('[data-pdone]', body).forEach(function (b) { b.addEventListener('click', function () { lastSort = null; var it = byId(b.dataset.pdone), was = it.data.st === 'Done'; saveRec('ptask', Object.assign({}, it.data, { st: was ? null : 'Done', done_at: was ? null : G.today() }), { id: it.id, parent: it.parent }).then(function () { G.toast(was ? 'Back in ' + byId(it.parent).data.name : 'Moved to Completed'); G.render(); }).catch(G.fail); }); });
   $$('[data-pit]', body).forEach(function (b) { b.addEventListener('click', function () { if (G.on('jobcards')) location.hash = '#projects/job/' + b.dataset.pit; else itemDrawer(byId(b.dataset.pit)); }); });
   dragWire(body);
 }
@@ -87,7 +114,7 @@ function board(body) {
    Hold the dotted handle on a group or an item and move it. Items can go into another group, even a closed one.
    On a phone the page scrolls by itself near the top and bottom edge. Keyboard: focus a handle, arrow up or down. */
 function saveOrder(body) {
-  var jobs = [];
+  var jobs = []; lastSort = null;
   $$('[data-dg]', body).forEach(function (sec, k) {
     var g = byId(sec.dataset.dg); if (g && g.data.sort !== k) jobs.push(saveRec('project', Object.assign({}, g.data, { sort: k }), { id: g.id }));
     var list = $('[data-dl]', sec), ids = list ? $$('[data-dit]', list).map(function (el) { return el.dataset.dit; }) : [];

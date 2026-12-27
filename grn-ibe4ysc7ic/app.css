@@ -380,6 +380,14 @@ button.rs-c:not([disabled]):hover{filter:brightness(1.25)}
 .pgt b{color:var(--c);font-size:16px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pgt small{color:var(--mute);font-size:12px;flex:0 0 auto}
 .pgx{display:flex;gap:4px;flex:0 0 auto}
+/* 27 Dec: Sort by priority button in each group header, and the tip line about the drag dots. */
+.psort{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.psort svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.ptip{margin:-4px 0 12px;font-size:13px;line-height:1.5;color:var(--mute)}
+.ptipg{display:inline-block;width:16px;height:16px;vertical-align:-3px;color:var(--gold2,#F8DB86)}
+.ptipg svg{display:block;width:16px;height:16px;fill:currentColor}
+/* On a phone the group's buttons sit on a line under its name, so the name is not squeezed to a few letters. */
+@media(max-width:600px){.psx{display:none}.pgh{flex-wrap:wrap;row-gap:2px}.pgt{flex:1 1 calc(100% - 44px)}.pgx{flex:1 1 100%;justify-content:flex-end}}
 .pits{padding:0 10px 10px}
 .pit{display:flex;gap:10px;align-items:flex-start;padding:10px 4px;border-top:1px solid rgba(212,175,55,.09)}
 .pck{width:26px;height:26px;border-radius:50%;border:1.6px solid var(--line2);flex:0 0 auto;display:grid;place-items:center;margin-top:1px}
