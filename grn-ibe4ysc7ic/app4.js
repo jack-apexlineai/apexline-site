@@ -272,7 +272,7 @@ function pMindset(pg) {
   $$('[data-ms]', pg).forEach(function (el) { el.addEventListener('click', function () { var x = byId(el.dataset.ms), a = x.data, qa = function (q, v) { return v ? '<p class="note" style="margin-top:10px">' + esc(q) + '</p><p>' + esc(v) + '</p>' : ''; };
     G.openDrawer('<h3>' + G.dname(x.day) + '</h3>' + qa(MORNING[0][1], a.m1) + qa(MORNING[1][1], a.m2) + qa(MORNING[2][1], a.m3) + qa(EVENING[0][1], a.e1) + qa(EVENING[1][1], a.e2) + qa(E3, a.e3) + qa(E4, a.e4) + '<div class="btns"><button class="btn" id="msOk">Close</button></div>', function (dr) { $('#msOk', dr).addEventListener('click', G.closeDrawer); }); }); });
 }
-G.page('mindset', 'Mindset', '<path d="M12 3a6 6 0 0 0-6 6c0 2.5 1.5 4 2.5 5.5.6.9.5 2.5.5 3.5h6c0-1-.1-2.6.5-3.5C16.5 13 18 11.5 18 9a6 6 0 0 0-6-6zM10 21h4"/>', pMindset, 'Life');
+G.page('mindset', 'Mindset', '<path d="M12 3a6 6 0 0 0-6 6c0 2.5 1.5 4 2.5 5.5.6.9.5 2.5.5 3.5h6c0-1-.1-2.6.5-3.5C16.5 13 18 11.5 18 9a6 6 0 0 0-6-6zM10 21h4"/>', pMindset, '', 'today');
 G.boxes.push({ key: 'mindset', need: 'mindset', col: 'r', html: function () {
   var t = G.today(), r = msFor('mindset', t), d = r ? r.data : {}, eve = G.nowHm() >= '17:00';
   return '<div class="box-h"><h2>Mindset</h2><div class="r"><a class="btn ghost sm" href="#mindset">Open</a></div></div><p class="ms-mini">' + esc(MOTTO) + '</p>' +

@@ -410,7 +410,8 @@ $('#boot').addEventListener('click', function (e) { if (e.target.closest('.bt-li
 /* ---------- shell ---------- */
 var PG = {}, NAV = [], GROUPS = ['', 'Money', 'Work', 'Life', 'Insight', 'System'];
 function ON(k) { return !window.GRN_ON || window.GRN_ON.indexOf(k) >= 0; }
-function page(key, title, icon, f, group) { if (!ON(key)) return; if (!PG[key]) NAV.push(key); PG[key] = { t: title, i: icon, f: f, g: group || '' }; }
+// after: put this page straight after another one in the menus (George, 27 Dec: Mindset under Today).
+function page(key, title, icon, f, group, after) { if (!ON(key)) return; if (!PG[key]) { var at = after ? NAV.indexOf(after) : -1; if (at >= 0) NAV.splice(at + 1, 0, key); else NAV.push(key); } PG[key] = { t: title, i: icon, f: f, g: group || '' }; }
 page('today', 'Today', '<path d="M3 12h4l3-8 4 16 3-8h4"/>', pToday, '');
 page('calendar', 'Calendar', '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', pCal, '');
 page('dump', 'Brain dump', '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', pDump, '');
@@ -418,15 +419,28 @@ page('pots', 'Savings', '<path d="M5 10a7 6 0 0 1 14 0v4a7 6 0 0 1-14 0zM12 4V2M
 page('business', 'Business', '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', pBiz, 'Work');
 page('settings', 'Settings', '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>', pSet, 'System');
 function viewOk(k) { return k === 'today' || (GRN.viewPages ? GRN.viewPages().indexOf(k) >= 0 : false); }
-function navKeys() { return isViewer() ? NAV.filter(viewOk) : NAV; }
+// His own menu order (27 Dec, Jack: "fully customizable ... drag and drop"). Saved in his account as the 'nav_order'
+// pref: a list of [section, group]. Groups keep their fixed order and headings; a section can sit in any group.
+// Sections missing from the saved list (new ones) keep their default group and go at the end of it.
+function navList() {
+  var sv = GRN.pref ? GRN.pref('nav_order') : null, mine = [], seen = {}, res = [];
+  if (sv && sv.length) sv.forEach(function (x) { if (x && PG[x[0]] && !seen[x[0]] && GROUPS.indexOf(x[1]) >= 0) { seen[x[0]] = 1; mine.push({ k: x[0], g: x[1] }); } });
+  var rest = NAV.filter(function (k) { return !seen[k]; }).map(function (k) { return { k: k, g: PG[k].g }; });
+  GROUPS.forEach(function (g) { mine.concat(rest).forEach(function (x) { if (x.g === g) res.push(x); }); });
+  return res;
+}
+function navDefault() { var o = []; GROUPS.forEach(function (g) { NAV.forEach(function (k) { if (PG[k].g === g) o.push({ k: k, g: g }); }); }); return o; }
+function navShown() { var l = navList(); return isViewer() ? l.filter(function (x) { return viewOk(x.k); }) : l; }
+function navKeys() { return navShown().map(function (x) { return x.k; }); }
 function route() { var h = (location.hash || '#today').slice(1).split('/')[0]; if (isViewer() && !viewOk(h)) return 'today'; return PG[h] ? h : 'today'; }
 function shell(r) {
   var bd = { calendar: D.tasks.length || '', reviews: GRN.alertCount ? GRN.alertCount() || '' : '' };
+  var shown = navShown();
   $('#nav').innerHTML = GROUPS.map(function (g) {
-    var ks = navKeys().filter(function (k) { return PG[k].g === g; }); if (!ks.length) return '';
+    var ks = shown.filter(function (x) { return x.g === g; }).map(function (x) { return x.k; }); if (!ks.length) return '';
     return (g ? '<div class="nav-g">' + g + '</div>' : '') + ks.map(function (k) { var p = PG[k]; return '<a class="nav' + (k === r ? ' on' : '') + '" href="#' + k + '"><svg viewBox="0 0 24 24">' + p.i + '</svg>' + p.t + (bd[k] ? '<span class="bdg">' + bd[k] + '</span>' : '') + '</a>'; }).join('');
-  }).join('');
-  $('#mnav').innerHTML = GROUPS.map(function (g) { return navKeys().filter(function (k) { return PG[k].g === g; }).map(function (k) { return '<a class="' + (k === r ? 'on' : '') + '" href="#' + k + '">' + PG[k].t + '</a>'; }).join(''); }).join('');
+  }).join('') + (isViewer() || !GRN.menuBox ? '' : '<a class="nav-arr" href="#settings/menu">Change the menu order</a>');
+  $('#mnav').innerHTML = shown.map(function (x) { var k = x.k; return '<a class="' + (k === r ? 'on' : '') + '" href="#' + k + '">' + PG[k].t + '</a>'; }).join('');
   var on = $('#mnav a.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
   var w = D.wx; $('#sideWx').textContent = w && w.now ? w.now.temp + '° ' + w.now.text + ', ' + w.place : '';
 }
@@ -896,13 +910,13 @@ function pSet(pg) {
     '<div class="box"><div class="box-h"><h2>Face ID and Touch ID</h2></div><div id="pkList"><div class="empty">Loading...</div></div>' + (pkSupported() ? '<div class="btns" style="margin-top:12px"><button class="btn" id="pkAdd">Turn on for this ' + esc(deviceName()) + '</button></div>' : '<p class="note">This browser cannot use Face ID or Touch ID. Use the PIN.</p>') + '<p class="note" style="margin-top:10px">Set it up once on each device: Face ID on the iPhone, Touch ID on the Mac. The PIN always works as a backup.</p></div>' +
     '<div class="box"><div class="box-h"><h2>Change PIN</h2></div><div class="row3"><label class="fl"><span>Current</span><input class="in" id="cpO" type="password" inputmode="numeric" maxlength="6"></label><label class="fl"><span>New</span><input class="in" id="cpN" type="password" inputmode="numeric" maxlength="6"></label><label class="fl"><span>New again</span><input class="in" id="cpN2" type="password" inputmode="numeric" maxlength="6"></label></div><button class="btn" id="cpGo">Change PIN</button></div>' +
     '<div class="box"><div class="box-h"><h2>iPhone shortcut: Key idea</h2></div><div id="scBox"><div class="empty">Loading...</div></div></div>' +
-    '</div><div class="col">' +
+    '</div><div class="col">' + (GRN.menuBox ? GRN.menuBox() : '') +
     '<div class="box"><div class="box-h"><h2>Fixed blocks</h2><div class="r"><button class="btn ghost sm" id="rtAdd">Add a block</button></div></div>' + D.routines.map(routineEditor).join('') + '</div>' +
     (!ON('weather') ? '' : '<div class="box"><div class="box-h"><h2>Weather location</h2></div><label class="fl"><span>Place</span><input class="in" id="wxP" value="' + esc(D.settings.place) + '"></label><div class="row2"><label class="fl"><span>Latitude</span><input class="in" id="wxLa" inputmode="decimal" value="' + esc(D.settings.lat) + '"></label><label class="fl"><span>Longitude</span><input class="in" id="wxLo" inputmode="decimal" value="' + esc(D.settings.lon) + '"></label></div><button class="btn" id="wxGo">Save</button></div>') +
     (GRN.settingsExtra ? GRN.settingsExtra() : '') +
     '<div class="box"><div class="box-h"><h2>Lock</h2></div><p class="note" style="margin-bottom:12px">Your HQ locks itself after 10 minutes away.</p><button class="btn ghost" id="soGo">Lock now</button></div>' +
     '</div></div>';
-  loadPk(); loadSc(); if (GRN.settingsWire) GRN.settingsWire(pg);
+  loadPk(); loadSc(); if (GRN.settingsWire) GRN.settingsWire(pg); if (GRN.menuWire) GRN.menuWire(pg);
   var pa = $('#pkAdd');
   if (pa) pa.addEventListener('click', function () { pa.disabled = true; pkRegister().then(function () { toast('Face ID is on for this device'); loadPk(); }).catch(function (e) { if (!(e && e.name === 'NotAllowedError')) fail(e); }).then(function () { pa.disabled = false; }); });
   $('#cpGo').addEventListener('click', function () {
@@ -965,7 +979,7 @@ function offerFace() {
 }
 
 /* ---------- start ---------- */
-Object.assign(GRN, { calTabs: calTabs, calNow: calNow, sections: function () { var o = []; GROUPS.forEach(function (g) { NAV.forEach(function (k) { if (PG[k].g === g) o.push({ k: k, t: PG[k].t, i: PG[k].i }); }); }); return o; }, route: route, on: ON, D: D, get: get, post: post, upsert: upsert, patch: patch, del: del, fn: fn, token: token, SB: SB, KEY: KEY, esc: esc, $: $, $$: $$, L: L, fromL: fromL, addDays: addDays, today: today, nowHm: nowHm, dname: dname, monday: monday, dow: dow, diffDays: diffDays, toMin: toMin, toHm: toHm, money: money, dur: dur, tag: tag, toast: toast, fail: fail, openDrawer: openDrawer, closeDrawer: closeDrawer, areaPicker: areaPicker, wireAreas: wireAreas, pickedArea: pickedArea, head: head, render: render, page: page, AREAS: AREAS, AC: AC, potCalc: potCalc, weekTotal: weekTotal, potsDue: potsDue, wxWeek: wxWeek, loadEvents: function () { var t = today(); D.evRange = null; D.events = []; return loadEvents(addDays(monday(t), -7), addDays(monday(t), 21)); }, allDayFor: allDayFor, wireAllDay: wireAllDay, blocksFor: blocksFor, cal: cal, loadRecords: loadRecords, loadTasks: loadTasks, loadNotes: loadNotes, loadPots: loadPots, deviceName: deviceName, lock: lock, isViewer: isViewer });
+Object.assign(GRN, { calTabs: calTabs, calNow: calNow, sections: function () { return navList().map(function (x) { return { k: x.k, t: PG[x.k].t, i: PG[x.k].i, g: x.g }; }); }, navDefault: function () { return navDefault().map(function (x) { return { k: x.k, t: PG[x.k].t, i: PG[x.k].i, g: x.g }; }); }, GROUPS: GROUPS, route: route, on: ON, D: D, get: get, post: post, upsert: upsert, patch: patch, del: del, fn: fn, token: token, SB: SB, KEY: KEY, esc: esc, $: $, $$: $$, L: L, fromL: fromL, addDays: addDays, today: today, nowHm: nowHm, dname: dname, monday: monday, dow: dow, diffDays: diffDays, toMin: toMin, toHm: toHm, money: money, dur: dur, tag: tag, toast: toast, fail: fail, openDrawer: openDrawer, closeDrawer: closeDrawer, areaPicker: areaPicker, wireAreas: wireAreas, pickedArea: pickedArea, head: head, render: render, page: page, AREAS: AREAS, AC: AC, potCalc: potCalc, weekTotal: weekTotal, potsDue: potsDue, wxWeek: wxWeek, loadEvents: function () { var t = today(); D.evRange = null; D.events = []; return loadEvents(addDays(monday(t), -7), addDays(monday(t), 21)); }, allDayFor: allDayFor, wireAllDay: wireAllDay, blocksFor: blocksFor, cal: cal, loadRecords: loadRecords, loadTasks: loadTasks, loadNotes: loadNotes, loadPots: loadPots, deviceName: deviceName, lock: lock, isViewer: isViewer });
 function appOn(show) { $('#app').hidden = false; $('#micFab').hidden = isViewer(); document.body.classList.toggle('viewonly', isViewer()); if (show) $('#app').classList.add('show'); }
 function openDirect() { loadAll().then(function () { appOn(true); if (!location.hash) history.replaceState(null, '', '#today'); render(); }).catch(function () { lock(); }); }
 function start() {
