@@ -240,20 +240,75 @@ var LIST_T = ['Smallholding', 'Workshop or unit', 'Land', 'House', 'Commercial',
 var listSpec = [{ k: 'title', l: 'Listing', req: true, max: 140, ph: 'e.g. 5 acre smallholding, Cranleigh' }, { k: 'url', l: 'Link', ph: 'Rightmove or Zoopla link' }, { k: 'type', l: 'Type', t: 'select', o: LIST_T, half: 1 }, { k: 'deal', l: 'Buy or rent', t: 'select', o: ['Buy', 'Rent'], half: 1 },
   { k: 'price', l: 'Price (or rent a year)', t: 'money', req: true, min: 0, half: 1 }, { k: 'size', l: 'Size', ph: 'e.g. 5 acres, 3,000 sq ft', half: 1 }, { k: 'location', l: 'Location', half: 1 }, { k: 'status', l: 'Status', t: 'select', o: ['Saved', 'Viewing booked', 'Offer made', 'Passed'], half: 1 }, { k: 'notes', l: 'Notes', t: 'textarea', h: 80 }];
 var propState = { tab: 'saved', cmp: [] };
+/* Photos on a saved listing (George, 27 Dec: "on the property section, could I also be able to add a photo, please").
+   One or more photos per listing, from the phone camera or library or the laptop. Shrunk to 1600px before upload, kept in his
+   own private storage (vault/listings/<listing>/...), the list of photos saved on the listing itself, so they show after a reload
+   and on his other devices. The first photo is the card's cover; tap it for the full screen viewer. Remove from the open listing. */
+var LPH_MAX = 12;
+function lphOwner() { return !(G.isViewer && G.isViewer()) && !!G.photoKit; }
+function lphShow(r, at) { var d = r.data, ph = d.photos || []; if (!ph.length || !G.jobStory) return; G.jobStory(r, at || 0, ph.map(function (p, i) { return { p: p, lab: d.title, sub: 'Added ' + short(String(p.at || '').slice(0, 10)) }; })); }
+function lphUpload(id, files) {
+  var K = G.photoKit; files = [].slice.call(files || []);
+  if (!files.length || !K) return Promise.resolve();
+  if (files.some(function (f) { return f.size > K.MAX; })) { G.toast('A photo is over 20 MB. Try a smaller one.'); return Promise.resolve(); }
+  var have = ((byId(id) || {}).data || {}).photos || [];
+  if (have.length + files.length > LPH_MAX) { G.toast('Up to ' + LPH_MAX + ' photos a listing. Remove one first.'); return Promise.resolve(); }
+  G.toast('Saving ' + files.length + ' photo' + (files.length === 1 ? '' : 's') + '...');
+  var added = [];
+  var keep = function () { var cur = byId(id); if (!cur || !added.length) return Promise.resolve(); return saveRec('listing', Object.assign({}, cur.data, { photos: (cur.data.photos || []).concat(added) }), { id: cur.id, day: cur.day, parent: cur.parent }); };
+  return files.reduce(function (pr, f) { return pr.then(function () { return K.shrink(f).then(function (b) { var path = 'listings/' + id + '/' + K.uid('') + '.jpg'; return G.storage('POST', 'object/vault/' + path, b, b.type || 'image/jpeg').then(function () { added.push({ path: path, at: new Date().toISOString(), size: b.size }); }); }); }); }, Promise.resolve())
+    .then(function () { return keep().then(function () { G.toast(added.length + ' photo' + (added.length === 1 ? '' : 's') + ' saved'); }); })
+    .catch(function (e) { return keep().then(function () { G.fail(e); }); });
+}
+function lphRemove(id, path) {
+  var cur = byId(id); if (!cur) return Promise.resolve();
+  return saveRec('listing', Object.assign({}, cur.data, { photos: (cur.data.photos || []).filter(function (p) { return p.path !== path; }) }), { id: cur.id, day: cur.day, parent: cur.parent })
+    .then(function () { return G.storage('DELETE', 'object/vault/' + path).catch(function () {}); }).then(function () { G.toast('Photo removed'); });
+}
+// The photo part of the listing drawer. An existing listing saves photos straight away; a new one keeps them until Save.
+function lphWire(dr, r, pend) {
+  var box = document.createElement('div'); box.className = 'lph'; var btns = $$('.btns', dr).pop(); btns.parentNode.insertBefore(box, btns);
+  var paint = function () {
+    var cur = r && byId(r.id), ph = cur ? (cur.data.photos || []) : [], n = ph.length + pend.length;
+    box.innerHTML = '<div class="lph-h"><b>Photos</b><small>' + (n ? n : 'None yet') + '</small></div><div class="lph-grid">' +
+      ph.map(function (p, i) { return '<div class="lph-it"><button type="button" class="lph-v" data-lv="' + i + '" aria-label="View photo ' + (i + 1) + '"><img data-ph="' + esc(p.path) + '" alt=""></button>' + (lphOwner() ? '<button type="button" class="lph-x" data-lx="' + esc(p.path) + '" aria-label="Remove photo ' + (i + 1) + '">×</button>' : '') + '</div>'; }).join('') +
+      pend.map(function (f, i) { return '<div class="lph-it pend"><span class="lph-v"><img data-pend="' + i + '" alt=""></span><button type="button" class="lph-x" data-px="' + i + '" aria-label="Take off new photo ' + (i + 1) + '">×</button></div>'; }).join('') +
+      (lphOwner() ? '<label class="lph-add"><input type="file" accept="image/*" multiple hidden><span>+</span><small>Add photo</small></label>' : '') + '</div>' +
+      (lphOwner() ? '<p class="note">From your phone camera or photos, or your laptop.' + (r ? '' : ' They save with the listing.') + '</p>' : '');
+    if (G.photoKit) G.photoKit.fill(box);
+    $$('img[data-pend]', box).forEach(function (im) { var u = URL.createObjectURL(pend[+im.dataset.pend]); im.onload = function () { URL.revokeObjectURL(u); }; im.src = u; });
+    $$('[data-lv]', box).forEach(function (b) { b.addEventListener('click', function () { lphShow(byId(r.id), +b.dataset.lv); }); });
+    $$('[data-lx]', box).forEach(function (b) { b.addEventListener('click', function () { if (!confirm('Remove this photo?')) return; b.disabled = true; lphRemove(r.id, b.dataset.lx).then(paint).catch(function (e) { G.fail(e); paint(); }); }); });
+    $$('[data-px]', box).forEach(function (b) { b.addEventListener('click', function () { pend.splice(+b.dataset.px, 1); paint(); }); });
+    var inp = $('.lph-add input', box);
+    if (inp) inp.addEventListener('change', function () { var fs = [].slice.call(inp.files || []); inp.value = '';
+      if (!r) { if (pend.length + fs.length > LPH_MAX) return G.toast('Up to ' + LPH_MAX + ' photos a listing.'); [].push.apply(pend, fs); return paint(); }
+      lphUpload(r.id, fs).then(paint); });
+  };
+  paint();
+}
 function pProperty(pg) {
   G.head('Saved listings, comparisons and what you can afford', 'Property');
   pg.innerHTML = G.tabs('prTabs', [['saved', 'Saved'], ['compare', 'Compare'], ['afford', 'Affordability']].concat(G.on('propfeed') ? [['feed', 'Alerts feed']] : []), propState.tab) + '<div id="prBody" style="margin-top:16px"></div>';
   G.wireTabs(pg, propState, 'tab');
   var body = $('#prBody'), ls = R('listing');
   if (propState.tab === 'saved') {
-    body.innerHTML = '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="lAdd">+ Save a listing</button><span class="note">Tick up to 3 to compare.</span></div>' + (ls.length ? '<div class="grid3">' + ls.map(function (r) { var d = r.data, h = d.history || [], drop = h.length && +h[h.length - 1].price > +d.price ? +h[h.length - 1].price - +d.price : 0; return '<div class="box card clk" data-l="' + r.id + '"><div class="box-h"><h2 style="text-transform:none;letter-spacing:0;font-size:15px">' + esc(d.title) + '</h2></div><div class="num" style="font-size:24px;font-weight:800">' + money(d.price) + (d.deal === 'Rent' ? '<span class="mute" style="font-size:13px"> a year</span>' : '') + '</div><p class="asof">' + esc([d.type, d.size, d.location].filter(Boolean).join(' · ')) + '</p><div class="mt" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip">' + esc(d.status || 'Saved') + '</span>' + (drop ? '<span class="chip goodc">Price down ' + money(drop) + '</span>' : '') + '<label class="chip"><input type="checkbox" data-cmp="' + r.id + '"' + (propState.cmp.indexOf(r.id) >= 0 ? ' checked' : '') + '> Compare</label>' + (d.url ? '<a class="chip gold" target="_blank" rel="noopener" href="' + esc(/^https?:\/\//.test(d.url) ? d.url : 'https://' + d.url) + '">Open</a>' : '') + '</div></div>'; }).join('') + '</div>' : empty('Save listings you like from Rightmove and Zoopla. Change the price later and it tracks the drop.'));
-    $('#lAdd').addEventListener('click', function () { editRec('listing', 'listing', listSpec, null, { def: { type: 'Smallholding', deal: 'Buy', status: 'Saved' } }); });
-    $$('[data-l]', body).forEach(function (el) { el.addEventListener('click', function (e) { if (e.target.closest('a,label,input')) return; editRec('listing', 'listing', listSpec, byId(el.dataset.l), { before: function (d, old) { if (old && +old.data.price !== +d.price) d.history = (old.data.history || []).concat([{ d: G.today(), price: +old.data.price }]); return d; } }); }); });
+    body.innerHTML = '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="lAdd">+ Save a listing</button><span class="note">Tick up to 3 to compare.</span></div>' + (ls.length ? '<div class="grid3">' + ls.map(function (r) { var d = r.data, h = d.history || [], drop = h.length && +h[h.length - 1].price > +d.price ? +h[h.length - 1].price - +d.price : 0; var ph = d.photos || []; return '<div class="box card clk' + (ph.length ? ' lph-card' : '') + '" data-l="' + r.id + '">' + (ph.length ? '<button type="button" class="lph-cover" data-lcov="' + r.id + '" aria-label="See the photos of ' + esc(d.title) + '"><img data-ph="' + esc(ph[0].path) + '" alt="">' + (ph.length > 1 ? '<span>' + ph.length + ' photos</span>' : '') + '</button>' : '') + '<div class="box-h"><h2 style="text-transform:none;letter-spacing:0;font-size:15px">' + esc(d.title) + '</h2></div><div class="num" style="font-size:24px;font-weight:800">' + money(d.price) + (d.deal === 'Rent' ? '<span class="mute" style="font-size:13px"> a year</span>' : '') + '</div><p class="asof">' + esc([d.type, d.size, d.location].filter(Boolean).join(' · ')) + '</p><div class="mt" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip">' + esc(d.status || 'Saved') + '</span>' + (drop ? '<span class="chip goodc">Price down ' + money(drop) + '</span>' : '') + '<label class="chip"><input type="checkbox" data-cmp="' + r.id + '"' + (propState.cmp.indexOf(r.id) >= 0 ? ' checked' : '') + '> Compare</label>' + (d.url ? '<a class="chip gold" target="_blank" rel="noopener" href="' + esc(/^https?:\/\//.test(d.url) ? d.url : 'https://' + d.url) + '">Open</a>' : '') + (lphOwner() ? '<label class="chip lph-chip"><input type="file" accept="image/*" multiple hidden data-lup="' + r.id + '">+ Photo</label>' : '') + '</div></div>'; }).join('') + '</div>' : empty('Save listings you like from Rightmove and Zoopla. Change the price later and it tracks the drop.'));
+    $('#lAdd').addEventListener('click', function () { var pend = []; editRec('listing', 'listing', listSpec, null, { def: { type: 'Smallholding', deal: 'Buy', status: 'Saved' }, wire: function (dr) { lphWire(dr, null, pend); }, after: function (row) { return pend.length ? lphUpload(row.id, pend) : null; } }); });
+    $$('[data-l]', body).forEach(function (el) { el.addEventListener('click', function (e) { if (e.target.closest('a,label,input,.lph-cover')) return; var r0 = byId(el.dataset.l);
+      editRec('listing', 'listing', listSpec, r0, { wire: function (dr) { lphWire(dr, r0, []); },
+        // Photos may have been added or removed while the drawer was open: Save keeps what is there now.
+        before: function (d, old) { var now = byId(old.id) || old; d.photos = now.data.photos || []; if (old && +old.data.price !== +d.price) d.history = (old.data.history || []).concat([{ d: G.today(), price: +old.data.price }]); return d; },
+        afterDel: function () { var now = byId(r0.id) || r0; return G.dropPhotos ? G.dropPhotos([now]).catch(function () {}) : null; } }); }); });
+    if (G.photoKit) G.photoKit.fill(body);
+    $$('[data-lcov]', body).forEach(function (b) { b.addEventListener('click', function () { lphShow(byId(b.dataset.lcov), 0); }); });
+    $$('[data-lup]', body).forEach(function (inp) { inp.addEventListener('change', function () { var fs = [].slice.call(inp.files || []); inp.value = ''; lphUpload(inp.dataset.lup, fs).then(function () { G.render(); }); }); });
     $$('[data-cmp]', body).forEach(function (c) { c.addEventListener('change', function () { var id = c.dataset.cmp; propState.cmp = propState.cmp.filter(function (x) { return x !== id; }); if (c.checked) { if (propState.cmp.length >= 3) { c.checked = false; return G.toast('Compare up to 3'); } propState.cmp.push(id); } }); });
   } else if (propState.tab === 'compare') {
     var sel = propState.cmp.map(byId).filter(Boolean);
-    var rows = [['Price', function (d) { return money(d.price); }], ['Type', function (d) { return esc(d.type); }], ['Buy or rent', function (d) { return esc(d.deal); }], ['Size', function (d) { return esc(d.size || ''); }], ['Location', function (d) { return esc(d.location || ''); }], ['Status', function (d) { return esc(d.status || ''); }], ['Monthly cost', function (d) { return d.deal === 'Rent' ? money(d.price / 12) : money(mortgage(d.price * 0.75, (G.pref('aff') || {}).rate || 5.5, 25)) + ' <span class="asof">at 25% down</span>'; }], ['Notes', function (d) { return esc(d.notes || ''); }]];
+    var rows = (sel.some(function (r) { return (r.data.photos || []).length; }) ? [['Photo', function (d) { var p = (d.photos || [])[0]; return p ? '<img class="lph-cmp" data-ph="' + esc(p.path) + '" alt="">' : '<span class="mute">No photo</span>'; }]] : []).concat([['Price', function (d) { return money(d.price); }], ['Type', function (d) { return esc(d.type); }], ['Buy or rent', function (d) { return esc(d.deal); }], ['Size', function (d) { return esc(d.size || ''); }], ['Location', function (d) { return esc(d.location || ''); }], ['Status', function (d) { return esc(d.status || ''); }], ['Monthly cost', function (d) { return d.deal === 'Rent' ? money(d.price / 12) : money(mortgage(d.price * 0.75, (G.pref('aff') || {}).rate || 5.5, 25)) + ' <span class="asof">at 25% down</span>'; }], ['Notes', function (d) { return esc(d.notes || ''); }]]);
     body.innerHTML = sel.length >= 2 ? '<div class="box" style="overflow:auto"><table class="tbl"><tr><th></th>' + sel.map(function (r) { return '<th>' + esc(r.data.title) + '</th>'; }).join('') + '</tr>' + rows.map(function (rw) { return '<tr><td class="mute">' + rw[0] + '</td>' + sel.map(function (r) { return '<td>' + rw[1](r.data) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>' : empty('Tick 2 or 3 listings on the Saved tab to compare them side by side.');
+    if (G.photoKit) G.photoKit.fill(body);
   } else if (propState.tab === 'afford') {
     var a = G.pref('aff') || { price: '', deposit: 25, rate: 5.5, term: 25 };
     body.innerHTML = '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>What it costs a month</h2></div><div class="row2"><label class="fl"><span>Price (£)</span><input class="in" id="afP" inputmode="decimal" value="' + esc(a.price) + '"></label><label class="fl"><span>Deposit %</span><input class="in" id="afD" inputmode="decimal" value="' + esc(a.deposit) + '"></label></div><div class="row2"><label class="fl"><span>Interest rate %</span><input class="in" id="afR" inputmode="decimal" value="' + esc(a.rate) + '"></label><label class="fl"><span>Years</span><input class="in" id="afT" inputmode="decimal" value="' + esc(a.term) + '"></label></div><button class="btn ghost sm" id="afSave">Keep these settings</button><div class="wk" id="afOut" style="margin-top:14px"></div></div></div>' +

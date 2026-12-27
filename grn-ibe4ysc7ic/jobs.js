@@ -38,6 +38,8 @@ function shrink(file) {
     img.src = u;
   });
 }
+// 27 Dec: shared with the saved property listings (same private storage, same shrink before upload).
+G.photoKit = { url: photoUrl, shrink: shrink, fill: function (root) { fillPhotos(root); }, uid: uid, MAX: MAX_RAW };
 G.dropPhotos = function (items) {
   var paths = []; items.forEach(function (it) { (it.data.photos || []).forEach(function (p) { paths.push(p.path); }); });
   return Promise.all(paths.map(function (p) { return G.storage('DELETE', 'object/vault/' + p).catch(function () {}); }));
@@ -177,13 +179,14 @@ function slides(it) {
   if (!aft.length && d.st === 'Done' && s.length > 1 && s[s.length - 1].prog) { var z = s[s.length - 1]; z.sub = z.lab + (z.sub ? ' · ' + z.sub : ''); z.lab = 'Finished'; }
   return s;
 }
-G.jobStory = function (it, at) {
-  var s = slides(it); if (!s.length) return;
+// 27 Dec: the same full screen viewer shows a saved property listing's photos (custom slides, title from the listing).
+G.jobStory = function (it, at, custom) {
+  var s = custom || slides(it); if (!s.length) return;
   var i = Math.max(0, Math.min(at || 0, s.length - 1)), old = $('#jcStory'); if (old) old.remove();
   var el = document.createElement('div'); el.id = 'jcStory'; el.className = 'jc-story'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Project story');
   var many = s.length > 20;
   el.innerHTML = '<div class="jc-sbar">' + (many ? '<i class="all"><u></u></i>' : s.map(function () { return '<i></i>'; }).join('')) + '</div>' +
-    '<div class="jc-stop"><b>' + esc(it.data.t) + '</b><button class="jc-sx" aria-label="Close">×</button></div>' +
+    '<div class="jc-stop"><b>' + esc(it.data.t || it.data.title || '') + '</b><button class="jc-sx" aria-label="Close">×</button></div>' +
     '<div class="jc-sview"><img alt=""><span class="ach-none" hidden>Photo not loading</span><button class="jc-snav prev" aria-label="Previous photo">‹</button><button class="jc-snav next" aria-label="Next photo">›</button></div>' +
     '<div class="jc-scap"><b></b><span></span><small></small><button class="btn ghost sm" data-sedit hidden>Change day or phase</button></div>';
   document.body.appendChild(el);
