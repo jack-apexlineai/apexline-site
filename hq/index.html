@@ -1034,6 +1034,34 @@ body.priv #tStats{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media (prefers-reduced-motion: reduce){::view-transition-old(root),::view-transition-new(root){animation:none}}
 
+/* voice memo (Jack, 27 Dec) */
+.vm{margin-bottom:16px;border-color:rgba(232,196,104,.45)}
+.vm h2{font-size:20px!important;color:#FFF3CF}
+.vmrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+#vmRec.on{background:linear-gradient(180deg,#F87171,#B91C1C)!important;color:#fff!important;animation:pulse 1.4s infinite}
+.vmfile{border:1px solid var(--goldline);border-radius:10px;padding:10px 14px;font-weight:700;color:var(--gold);cursor:pointer}
+.vmin{margin-top:14px}
+.vmn{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.vmn .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.vmdoc{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:#0E0D0A}
+.vmdoc summary{cursor:pointer;color:var(--text)}
+.vmi{padding:12px 0;border-bottom:1px solid var(--line)}
+.vmi:last-child{border-bottom:0}
+.vmt{font-family:var(--head);font-weight:800;font-size:16px;color:#FFF3CF}
+.vml{font-family:var(--mono);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold);margin:10px 0 4px}
+.vma,.vmle{list-style:none;margin:0;padding:0}
+.vma li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0}
+.vma .t{flex:1 1 220px;min-width:0;font-weight:600}
+.vma .t.done{color:var(--muted);text-decoration:line-through}
+.vmb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.vmb input[type=date]{max-width:150px;padding:6px 8px}
+.vmb select{max-width:170px;padding:6px 8px}
+.vmb .vmm{width:70px;padding:6px 8px}
+.vmle li{padding:4px 0 4px 16px;position:relative;color:#E6DFCC}
+.vmle li::before{content:"";position:absolute;left:0;top:11px;width:7px;height:7px;border-radius:50%;background:var(--gold)}
+.tdcall,.qcall{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--gold);white-space:nowrap}
+.tdcall input,.qcall input{width:18px;height:18px;accent-color:#D4AF37}
+
 </style>
 </head>
 <body>
@@ -1317,7 +1345,7 @@ function todayTasks(s = S, d = today()){
 }
 function todayCounts(s = S, d = today()){
   const all = todayTasks(s, d), open = all.filter(t => t.status !== "done");
-  return { total: all.length, open: open.length, calls: open.filter(t => /call|demo/i.test(t.title)).length, done: all.length - open.length };
+  return { total: all.length, open: open.length, calls: open.filter(t => isMeet(t)).length, done: all.length - open.length };
 }
 function statusChip(t){
   if (t.status === "running") return `<span class="chip hud run"><span class="stdot"></span>Running</span>`;
@@ -1451,6 +1479,7 @@ function drawTask(){
       <select id="tdProj" aria-label="Project">${PROJECTS.map(p => `<option ${p === t.project ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
       <input id="tdDue" type="date" value="${t.due || ""}" aria-label="Due date">
       <input id="tdTime" type="time" value="${t.due_time ? String(t.due_time).slice(0, 5) : ""}" aria-label="Time">
+      ${isPost(t) ? "" : `<label class="tdcall"><input type="checkbox" id="tdCall" ${isMeet(t) ? "checked" : ""}> Booked call</label>`}
     </div>
     <h4>Description <button class="x sm" id="tdEditDesc">${TD.editDesc ? "Done" : "Edit"}</button></h4>
     ${TD.editDesc ? `<textarea id="tdDesc" style="min-height:160px">${esc(t.notes || "")}</textarea>` : `<div class="desc" id="tdDescView">${fmtDesc(t.notes)}</div>`}
@@ -1466,6 +1495,7 @@ function drawTask(){
   $("#tdProj").onchange = e => save({ project: e.target.value });
   $("#tdDue").onchange = e => save({ due: e.target.value || null });
   $("#tdTime").onchange = e => save({ due_time: e.target.value || null });
+  if ($("#tdCall")) $("#tdCall").onchange = e => save({ kind: e.target.checked ? "call" : (t.kind === "call" ? null : t.kind) });
   $("#tdEditDesc").onclick = async () => {
     if (TD.editDesc) { const v = $("#tdDesc").value; TD.editDesc = false; await save({ notes: v.trim() ? v : null }); toast("Description saved"); }
     else { TD.editDesc = true; TD.pinned = true; drawTask(); $("#tdDesc").focus(); }
@@ -1621,7 +1651,7 @@ document.addEventListener("keydown", () => { if (!$("#boot").classList.contains(
 
 /* ---------- app shell ---------- */
 const PAGES = { routine: renderRoutine, home: renderHome, business: renderBusiness, client: renderClient, dubai: renderDubai, body: renderBody, skills: renderSkills, content: renderContent, scripts: renderScripts, competency: renderCompetency, today: renderDay, calendar: renderCalendar, tasks: renderTasks, pipeline: renderPipeline, clients: renderClients, systems: renderSystems, crm: renderCRM, calls: renderCalls, money: renderMoneyX, payments: renderPayments, outreach: renderOutreach, notes: renderNotes, training: renderHealth, think: renderThink, game: renderGame };
-const curTab = () => { let t = (location.hash || "#home").slice(1).split("/")[0]; return PAGES[t] ? t : "home"; };
+const curTab = () => { let t = (location.hash || "#home").slice(1).split(/[/?]/)[0]; return PAGES[t] ? t : "home"; };
 function route(){
   const tab = curTab();
   drawShell(tab);
@@ -2013,7 +2043,9 @@ function renderToday(el){
    Built from data HQ already holds: tasks with a due date (calls and demos stand out), deal follow-ups,
    go-live dates and invoice due dates. Month grid on a laptop, agenda list on a phone (same CSS as Payments). */
 const CALV = { ym: null };
-const isMeet = t => { const x = t.title || ""; if (/run-through|prep|tell claude|whatsapp|chase|check|send|questions|diary|open, demo window/i.test(x)) return false; return /\bdemo\b|walkthrough|meeting|sit-down/i.test(x) || (/\bcall\b/i.test(x) && !!t.due_time); };
+/* A booked call is a real appointment with a prospect or client at an agreed date and time (Jack, 27 Dec 2026: "this is not booked calls").
+   It comes from data only: hq_tasks.kind = "call" (tick "Booked call" on the task), or a deal at status Call booked. Never guessed from the title. */
+const isMeet = t => t.kind === "call";
 function calItems(s = S, from, to, d = today()){
   const out = [], inR = x => x && x >= from && x <= to;
   s.tasks.filter(t => t.due && inR(t.due) && !isPost(t)).forEach(t => out.push({ type: t.status === "done" ? "done" : isMeet(t) ? "meet" : (t.due < d ? "late" : "task"), date: t.due, time: t.due_time ? String(t.due_time).slice(0, 5) : "", label: t.title, attr: `data-id="${t.id}"`, cls: "tcal", proj: t.project }));
@@ -3140,15 +3172,18 @@ async function callAI(payload){
   if (error) throw error; if (data && data.error) throw new Error(data.error); return data;
 }
 async function renderNotes(el){
-  el.innerHTML = phead("Brain dumps, lessons, ideas", "Notes") +
+  vmFromLink();
+  el.innerHTML = phead("Brain dumps, lessons, ideas", "Notes") + vmCard() +
   `<div class="dash"><div class="col">
   <div class="card"><div class="card-h"><h2>Brain dump</h2></div><textarea id="nBody" style="min-height:140px" placeholder="Type or use the mic on your keyboard. Anything: lessons, ideas, frustrations, plans."></textarea>
     <div class="row" style="margin-top:8px"><button id="nSum">Save and summarise</button><button class="ghost" id="nSave">Just save</button></div><div id="nResult" class="small" style="margin-top:10px"></div></div>
   <div class="card"><div class="card-h"><h2>Ask your notes</h2></div><div class="chat" id="cLog"></div><div class="row"><input id="cQ" placeholder="e.g. What have I learned about sales this month?" style="flex:1;min-width:160px"><button id="cGo">Ask</button></div></div>
   </div><div class="col">
+  <div class="card" id="inboxCard"></div>
   <div class="card"><div class="card-h"><h2>What you've learned</h2></div><div id="nIns" class="muted small">Loading…</div></div>
   <div class="card"><div class="card-h"><h2>Past dumps</h2></div><ul class="lines" id="nList"></ul></div>
   </div></div>`;
+  vmWire(); inboxCard();
   const drawChat = () => { $("#cLog").innerHTML = chatLog.map(m => `<div class="msg ${m.role === "user" ? "me" : "ai"}">${esc(m.content)}</div>`).join(""); $("#cLog").scrollTop = 1e9; };
   drawChat();
   const [ins, notes] = await Promise.all([
@@ -3660,7 +3695,7 @@ const G_BOSSES = ["The Couch", "Fried Chicken King", "The Snooze Button", "Doom 
 function gBoss(mon, s = S){
   const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
   const cnt = f => days.filter(f).length;
-  const calls = s.tasks.filter(t => t.due && t.due >= mon && t.due <= days[6] && !isPost(t) && isMeet(t) && t.status !== "cancelled").length;
+  const calls = callsWeek(mon, s);
   const liRows = s.li.filter(r => r.sent_on >= mon && r.sent_on <= days[6]).length;
   const liOut = s.outreach.filter(r => r.day >= mon && r.day <= days[6] && /linkedin/i.test(r.channel || "")).reduce((a, r) => a + Number(r.sent || 0), 0);
   const T = [
@@ -3930,7 +3965,11 @@ function postsOn(d, p, acct, s = S){ const n = gv(d, postKey(p, acct), s) || 0; 
 function postsDay(d, s = S){ return POSTS.reduce((a, [p]) => a + postsOn(d, p, "b", s) + postsOn(d, p, "p", s), 0); }
 function postsWeek(mon, s = S, p = null){ return wDays(mon).reduce((a, x) => a + (p ? postsOn(x, p, "b", s) + postsOn(x, p, "p", s) : postsDay(x, s)), 0); }
 function callsBookedOn(d, s = S){ return s.tasks.filter(t => !isPost(t) && isMeet(t) && dayOf(t.created_at) === d).length; }
-function callsWeek(mon, s = S){ const sun = addDays(mon, 6); return s.tasks.filter(t => t.due && t.due >= mon && t.due <= sun && !isPost(t) && isMeet(t) && t.status !== "cancelled").length; }
+function callsWeek(mon, s = S){
+  const sun = addDays(mon, 6), inW = d => !!d && d >= mon && d <= sun;
+  const tasks = s.tasks.filter(t => inW(t.due) && isMeet(t) && t.status !== "cancelled"), linked = new Set(tasks.map(t => t.deal_id).filter(Boolean));
+  return tasks.length + s.deals.filter(x => dealStatus(x) === "Call booked" && inW(x.next_date) && !linked.has(x.id)).length;
+}
 function studyWeek(mon, s = S){ return wSum("edu_hrs", mon, s) + wCnt("study", mon, v => !!v, s); }
 function dumpsOn(d, s = S){ return (s.dumps || []).filter(n => dayOf(n.created_at) === d).length; }
 function thinksOn(d, s = S){ return (s.thinks || []).filter(t => t.finished_at && dayOf(t.finished_at) === d).length; }
@@ -4030,7 +4069,7 @@ function pInfo(p, d = today()){
     if (fu) need.push({ t: `${fu} ${fu === 1 ? "follow-up" : "follow-ups"} due`, bad: true });
     if (m.unpaidCount) need.push({ t: privOn() ? `${m.unpaidCount} ${m.unpaidCount === 1 ? "invoice" : "invoices"} out, not paid yet` : `${gbp(m.unpaid)} invoiced, not paid yet` });
     if (cw.behind) need.push({ t: `Only ${cw.got} of ${TGT.calls} calls booked this week. Book more.`, bad: true });
-    return { big: gbp(m.mrr), bl: "MRR", ds: `${gbp(HUD_FIXED.pipeline != null ? HUD_FIXED.pipeline : m.pipeline)} pipeline · ${cw.got} of ${TGT.calls} calls this week`, need, quick: `<button data-qgo="today" data-qfill="Call: ">+ Call booked</button><button data-qgo="today">+ Task</button>` };
+    return { big: gbp(m.mrr), bl: "MRR", ds: `${gbp(HUD_FIXED.pipeline != null ? HUD_FIXED.pipeline : m.pipeline)} pipeline · ${cw.got} of ${TGT.calls} calls this week`, need, quick: `<button data-qgo="today" data-qcall="1">+ Call booked</button><button data-qgo="today">+ Task</button>` };
   }
   if (p === "body") {
     const mt = wCnt("mt", mon), bj = wCnt("bjj", mon), pc = pace(mt, TGT.mt, mon), lw = lastWeight();
@@ -4079,7 +4118,7 @@ function weights(){
 /* one handler for every quick-log button on any page */
 async function quickLog(b){
   const d = today();
-  if (b.dataset.qgo) { location.hash = b.dataset.qgo; const fill = b.dataset.qfill; setTimeout(() => { const i = $("#qTitle"); if (i) { if (fill) i.value = fill; i.focus(); i.scrollIntoView({ block: "center" }); } }, 80); return; }
+  if (b.dataset.qgo) { location.hash = b.dataset.qgo; const fill = b.dataset.qfill, call = b.dataset.qcall; setTimeout(() => { const i = $("#qTitle"); if (call && $("#qCall")) $("#qCall").checked = true; if (i) { if (fill) i.value = fill; i.focus(); i.scrollIntoView({ block: "center" }); } }, 80); return; }
   b.disabled = true;
   try {
     if (b.dataset.qt) { const k = b.dataset.qt; await gSet(d, k, gv(d, k) ? null : 1); }
@@ -4161,7 +4200,7 @@ function renderBusiness(el){
     <div class="card" id="bCalls"><div class="card-h"><h2>Calls booked</h2><a href="#calls">Call log</a></div>
       ${calls.length ? calls.map(t => taskCard(t, { compact: true })).join("") : '<div class="empty">No calls booked in the next 2 weeks.</div>'}
       ${booked.length ? `<div class="eyebrow" style="margin:12px 0 6px">Deals at call booked</div><ul class="lines">${booked.map(x => `<li><a class="grow" href="#client/${x.id}" style="color:var(--text);text-decoration:none"><b>${esc(x.company)}</b> <span class="muted small">${esc(x.contact || "")}</span></a>${x.next_date ? `<span class="chip gold">${fmtDay(x.next_date)}${x.next_time ? " " + String(x.next_time).slice(0, 5) : ""}</span>` : ""}</li>`).join("")}</ul>` : ""}
-      <button class="ghost" data-qgo="today" data-qfill="Call: " style="width:100%;margin-top:10px">+ Book a call</button></div>
+      <button class="ghost" data-qgo="today" data-qcall="1" style="width:100%;margin-top:10px">+ Booked call</button></div>
     <div class="card"><div class="card-h"><h2>Due today</h2><a href="#tasks">All tasks</a></div>${bt.length ? bt.map(t => taskCard(t, { project: true })).join("") : '<div class="empty">Nothing due today.</div>'}</div>
     <div class="card"><div class="card-h"><h2>Follow-ups due</h2><a href="#crm">CRM</a></div><ul class="lines">${fu.due.length ? fu.due.slice(0, 8).map(fuRow).join("") : '<li class="muted small">Nothing due today.</li>'}</ul></div>
   </div><div class="col">
@@ -4415,7 +4454,7 @@ function renderCompetency(el){
       <ul class="ckl">${C.list.map(c => `<li class="${c.done ? "done" : ""}"><label><input type="checkbox" data-course="${c.id}" ${c.done ? "checked" : ""}><span class="t">${esc(c.t)}</span></label></li>`).join("") || '<li class="muted small">No courses yet.</li>'}</ul>
       <div class="row" style="margin-top:8px"><input id="coT" placeholder="Add a course" style="flex:1;min-width:140px"><button class="ghost" id="coAdd">Add</button></div></div>
   </div><div class="col">
-    <div class="card" id="cpDump"><div class="card-h"><h2>Brain dump</h2><a href="#notes">All dumps</a></div>
+    <div class="card" id="cpDump"><div class="card-h"><h2>Brain dump</h2><a href="#notes">Voice memo and all dumps</a></div>
       <textarea id="cdBody" placeholder="Get it out of your head. Name a client and it links to their page."></textarea>
       <button id="cdSave" style="width:100%;margin-top:8px">Save dump (+5 XP)</button>
       <div style="margin-top:10px">${dumps.length ? dumps.map(n => `<div class="dumpc"><small>${esc(new Date(n.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }))}</small>${esc(String(n.summary || n.body || "").slice(0, 200))}${dumpLinks((n.body || "") + " " + (n.summary || ""))}</div>`).join("") : '<div class="empty">No dumps yet.</div>'}</div></div>
@@ -4656,10 +4695,10 @@ function renderDay(el){
     ${lay.length ? `<ul class="dlist">${lay.map(x => dayRow(x, now, d)).join("")}</ul>` : ""}
     ${!R.items.length ? `<div class="empty">The routine is not set yet. Master Chat loads it once you lock it, or <a href="#routine">add it here</a>.</div>` : !rItems.length ? `<div class="empty">Nothing on the routine today. Sunday off, or add a Sunday item in the routine.</div>` : ""}
     ${gone.length ? `<div class="dgone">Moved or skipped today: ${gone.map(it => `<button class="x sm" data-rback="${it.id}" title="Put it back on today">${esc(it.t)} ↺</button>`).join("")}</div>` : ""}
-    <div class="quick" style="margin:14px 0 0"><input id="qTitle" placeholder="Add a one-off for today (call, deadline)" aria-label="New one-off"><input id="qTime" type="time" aria-label="Time (optional)" style="max-width:120px"><select id="qProj" aria-label="Project" style="max-width:150px">${PROJECTS.map(p => `<option>${p}</option>`).join("")}</select><button id="qAdd">Add</button></div></div>
+    <div class="quick" style="margin:14px 0 0"><input id="qTitle" placeholder="Add a one-off for today (call, deadline)" aria-label="New one-off"><input id="qTime" type="time" aria-label="Time (optional)" style="max-width:120px"><select id="qProj" aria-label="Project" style="max-width:150px">${PROJECTS.map(p => `<option>${p}</option>`).join("")}</select><label class="qcall"><input type="checkbox" id="qCall"> Booked call</label><button id="qAdd">Add</button></div></div>
   ${ritualCard()}
   <div class="card"><div class="card-h"><h2>Next 7 days</h2><a href="#calendar">Calendar</a></div>${soon.length ? soon.map(t => taskCard(t, { project: true, compact: true })).join("") : '<div class="empty">Nothing dated in the next 7 days.</div>'}</div>`;
-  const add = async () => { const title = $("#qTitle").value.trim(); if (!title) return toast("Type it first"); const tm = $("#qTime").value; await addTask({ title, project: $("#qProj").value, due: d, due_time: tm ? tm + ":00" : null, status: "todo", source: "jack" }); renderDay(el); privPass(); };
+  const add = async () => { const title = $("#qTitle").value.trim(); if (!title) return toast("Type it first"); const tm = $("#qTime").value; await addTask({ title, project: $("#qProj").value, due: d, due_time: tm ? tm + ":00" : null, status: "todo", source: "jack", kind: $("#qCall").checked ? "call" : null }); renderDay(el); privPass(); };
   $("#qAdd").onclick = add; $("#qTitle").addEventListener("keydown", e => { if (e.key === "Enter") add(); });
 }
 document.addEventListener("click", async e => {
@@ -4707,6 +4746,141 @@ function renderRoutine(el){
 
 /* screen changes: a soft gold cross-fade (View Transitions where the browser has them, the page entrance otherwise) */
 const VT_OK = () => !!document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+
+/* ---------- VOICE MEMO TO ACTIONS (Jack, 27 Dec 2026) ----------
+   Record (live dictation, as on Think), drop in a voice memo file, paste, or send from the iPhone Shortcut.
+   The memo is saved as a brain dump (hq_notes), then broken into items, each with its actionables and lessons.
+   Lessons also go to hq_insights (kind lesson), so they show under "What you've learned".
+   One tap turns an actionable into a dated one-off (hq_tasks) or a routine item (doc_routine).
+   Each breakdown is one JSON row in hq_game_log: day 2000-01-01, key vm_<8 letters>, note { note_id, at, local, items }.
+   The split itself is the hq-ai "breakdown" mode; until that is deployed a plain split runs on this device and says so. */
+const VM = { text: "", rec: null, on: false, busy: false, open: null, from: null };
+const VM_LESSON = /\b(lesson|learn(?:ed|t)|realis(?:e|ed|ing)|should(?:'ve| have)|next time|note to self|takeaway|never again|the trick is|what works is)\b/i;
+const VM_LEAD = /^(?:so |and |also |plus |then |oh and |another thing,? |next,? )*(?:i(?:'ve| have)? (?:got|need|want|have) to |i need to |i want to |i should |need to |want to |gotta |got to |have to |remember to |make sure (?:i |to )?|don't forget to |i'm going to |i am going to |going to )/i;
+const VM_LESSON_LEAD = /^(?:lesson(?: learned| learnt)?|note to self|takeaway|what i learned|what i learnt)\s*[:,-]\s*/i;
+function vmClean(s){ s = String(s).replace(VM_LESSON_LEAD, "").replace(/^[\s,;:.-]+|[\s,;:]+$/g, "").replace(VM_LEAD, "").trim(); return s ? s[0].toUpperCase() + s.slice(1).replace(/\.$/, "") : ""; }
+function vmSplit(text){
+  const bits = String(text).replace(/\r/g, "").split(/\n+/).flatMap(l => l.split(/(?:^|\s)(?:\d+[.)]|[-*•])\s+/)).flatMap(l => l.split(/(?<=[.!?])\s+(?=[A-Z])/)).flatMap(l => l.split(/\b(?:also|another thing|oh and|and then|next thing)\b[,:]?\s*/i)).map(s => s.trim()).filter(s => s.split(/\s+/).length >= 2);
+  const items = [];
+  bits.forEach(b => {
+    if (VM_LESSON.test(b)) { const L = vmClean(b.replace(VM_LEAD, "")); if (!L) return; if (items.length) items[items.length - 1].lessons.push(L); else items.push({ title: "Lessons", actions: [], lessons: [L] }); return; }
+    const t = vmClean(b); if (!t) return;
+    items.push({ title: t.length > 70 ? t.slice(0, 68) + "…" : t, actions: [t], lessons: [] });
+  });
+  return items.slice(0, 20);
+}
+const vmDocs = () => (S.game || []).filter(r => r.day === DOC_DAY && r.key.startsWith("vm_") && r.note).map(r => { try { return { key: r.key, ...JSON.parse(r.note) }; } catch { return null; } }).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+const vmInbox = () => { const done = new Set(vmDocs().map(v => v.note_id)); return (S.dumps || []).filter(n => /^\[Voice memo\]/.test(n.body || "") && !done.has(n.id)); };
+async function vmBreak(text, noteId){
+  text = String(text || "").trim(); if (!text) return toast("Record, drop or paste a memo first");
+  VM.busy = true; vmDraw();
+  try {
+    let note = noteId ? (S.dumps || []).find(n => n.id === noteId) : null;
+    if (!note) { note = await q(sb.from("hq_notes").insert({ body: text }).select().single()); (S.dumps = S.dumps || []).unshift(note); }
+    let items = null, local = false, summary = "";
+    try { const r = await callAI({ mode: "breakdown", text: text.replace(/^\[Voice memo\]\s*/, "") }); if (r && Array.isArray(r.items) && r.items.length) { items = r.items; summary = r.summary || ""; } } catch {}
+    if (!items) { items = vmSplit(text.replace(/^\[Voice memo\]\s*/, "")); local = true; }
+    items = items.map(it => ({ title: String(it.title || "").slice(0, 120), actions: (it.actions || []).filter(Boolean).slice(0, 5).map(t => ({ t: String(t).slice(0, 200), done: null })), lessons: (it.lessons || []).filter(Boolean).slice(0, 5).map(String) }));
+    const key = "vm_" + rLetters(8);
+    await gSet(DOC_DAY, key, items.length, JSON.stringify({ note_id: note.id, at: new Date().toISOString(), local, summary, items }));
+    const lessons = items.flatMap(it => it.lessons);
+    if (lessons.length) { try { await q(sb.from("hq_insights").insert(lessons.map(text => ({ kind: "lesson", text, note_id: note.id })))); } catch {} }
+    if (summary) { try { await q(sb.from("hq_notes").update({ summary }).eq("id", note.id)); note.summary = summary; } catch {} }
+    VM.text = ""; VM.open = key; VM.from = null;
+    toast(`${items.length} ${items.length === 1 ? "item" : "items"} pulled out`);
+  } finally { VM.busy = false; vmDraw(); }
+}
+async function vmMark(key, i, j, done){
+  const r = gRow(DOC_DAY, key); if (!r) return; const o = JSON.parse(r.note); o.items[i].actions[j].done = done;
+  await gSet(DOC_DAY, key, Number(r.n) || o.items.length, JSON.stringify(o));
+}
+function vmItemHtml(v){
+  return v.items.map((it, i) => `<div class="vmi"><div class="vmt">${esc(it.title)}</div>
+    ${it.actions.length ? `<div class="vml">Actionables</div><ul class="vma">${it.actions.map((a, j) => `<li>${a.done ? `<span class="t done">${esc(a.t)}</span><span class="chip gold">${a.done.type === "routine" ? "In routine: " + esc(R_LABEL[a.done.day] || a.done.day) : "One-off " + esc(fmtDay(a.done.due))}</span>` : `<span class="t">${esc(a.t)}</span>
+      <span class="vmb"><button class="sm" data-vmto="today" data-k="${v.key}" data-i="${i}" data-j="${j}">Today</button><input type="date" class="vmd" aria-label="Date for ${esc(a.t)}"><button class="ghost sm" data-vmto="date" data-k="${v.key}" data-i="${i}" data-j="${j}">Set date</button>
+      <select class="vmr" aria-label="Routine day">${R_ORDER.map(k => `<option value="${k}">${esc(R_LABEL[k])}</option>`).join("")}</select><input type="number" class="vmm" min="5" max="600" step="5" value="30" aria-label="Minutes"><button class="ghost sm" data-vmto="routine" data-k="${v.key}" data-i="${i}" data-j="${j}">Add to routine</button></span>`}</li>`).join("")}</ul>` : ""}
+    ${it.lessons.length ? `<div class="vml">Lessons</div><ul class="vmle">${it.lessons.map(l => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}</div>`).join("");
+}
+function vmCard(){
+  const docs = vmDocs().slice(0, 6), inbox = vmInbox();
+  return `<div class="card vm" id="vmCard"><div class="card-h"><div><div class="eyebrow">Voice memo</div><h2>Say it. It becomes actions.</h2></div></div>
+    ${VM.from ? `<div class="honest">${esc(VM.from)}</div>` : ""}
+    <div class="vmrow"><button id="vmRec" class="${VM.on ? "on" : ""}" aria-pressed="${VM.on}">${VM.on ? "■ Stop" : "● Record"}</button><label class="ghost vmfile">Drop a voice memo<input type="file" id="vmFile" accept="audio/*,.m4a,.mp3,.wav" class="hide"></label><span class="muted small" id="vmState">${VM.busy ? "Working…" : VM.on ? "Listening. Say each thing you need to do." : ""}</span></div>
+    <textarea id="vmText" placeholder="Talk, drop a memo, or paste the transcript. One thing after another: what to do, and what you learned." style="min-height:120px">${esc(VM.text)}</textarea>
+    <button id="vmGo" style="width:100%;margin-top:8px" ${VM.busy ? "disabled" : ""}>${VM.busy ? "Breaking it down…" : "Break it down"}</button>
+    ${inbox.length ? `<div class="vmin"><div class="vml">From your phone</div>${inbox.map(n => `<div class="vmn"><span class="t">${esc(String(n.body).replace(/^\[Voice memo\]\s*/, "").slice(0, 140))}${n.body.length > 150 ? "…" : ""}</span><button class="sm" data-vmnote="${n.id}">Break down</button></div>`).join("")}</div>` : ""}
+    ${docs.map(v => `<details class="vmdoc" ${VM.open === v.key || (!VM.open && v === docs[0]) ? "open" : ""}><summary><b>${esc(new Date(v.at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</b> · ${v.items.length} ${v.items.length === 1 ? "item" : "items"}${v.local ? ' · <span class="muted">quick split on this device</span>' : ""}</summary>${v.local ? '<div class="honest">Split on this device by sentences. The AI breakdown (better items and lessons) switches on once the hq-ai update is deployed.</div>' : ""}${vmItemHtml(v)}</details>`).join("")}
+  </div>`;
+}
+function vmDraw(){ const c = $("#vmCard"); if (!c) return; c.outerHTML = vmCard(); vmWire(); privPass(); }
+function vmWire(){
+  const ta = $("#vmText"); if (!ta) return;
+  ta.oninput = () => { VM.text = ta.value; };
+  $("#vmGo").onclick = () => vmBreak(ta.value);
+  $("#vmRec").onclick = () => vmToggleRec();
+  $("#vmFile").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 20 * 1024 * 1024) return toast("That memo is over 20 MB. Trim it or send the transcript.");
+    VM.busy = true; vmDraw();
+    try {
+      const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(f); });
+      const out = await callAI({ mode: "transcribe", audio_b64: b64, mime: f.type || "audio/m4a", name: f.name });
+      VM.text = (VM.text ? VM.text + "\n" : "") + String(out.text || "").trim(); toast("Transcribed");
+    } catch { toast("Transcribing a file needs the hq-ai update, not live yet. Record here, or use the iPhone Shortcut."); }
+    finally { VM.busy = false; vmDraw(); }
+  };
+  document.querySelectorAll("#vmCard [data-vmnote]").forEach(b => b.onclick = () => { const n = (S.dumps || []).find(x => x.id === b.dataset.vmnote); if (n) vmBreak(n.body, n.id); });
+  document.querySelectorAll("#vmCard [data-vmto]").forEach(b => b.onclick = async () => {
+    const r = gRow(DOC_DAY, b.dataset.k); if (!r) return; const o = JSON.parse(r.note), i = +b.dataset.i, j = +b.dataset.j, a = o.items[i].actions[j], li = b.closest("li");
+    b.disabled = true; VM.open = b.dataset.k;
+    try {
+      if (b.dataset.vmto === "routine") {
+        const R = routine(), day = li.querySelector(".vmr").value, mins = Math.max(5, Math.min(600, Number(li.querySelector(".vmm").value) || 30));
+        R.items.push({ id: rLetters(8), t: a.t, mins, day }); await rSave(R);
+        await vmMark(b.dataset.k, i, j, { type: "routine", day }); toast(`In the routine: ${R_LABEL[day]}`);
+      } else {
+        const due = b.dataset.vmto === "today" ? today() : li.querySelector(".vmd").value;
+        if (!due) { toast("Pick a date first"); return; }
+        const t = await addTask({ title: a.t, project: "ApexLine", due, status: "todo", source: "jack" });
+        await vmMark(b.dataset.k, i, j, { type: "oneoff", id: t.id, due });
+      }
+    } finally { vmDraw(); }
+  });
+}
+function vmToggleRec(){
+  if (VM.on) { VM.on = false; try { VM.rec && VM.rec.stop(); } catch {} VM.rec = null; vmDraw(); return; }
+  const Rec = thSR(); if (!Rec) return toast("Recording isn't available in this browser. Tap the mic on your keyboard, or use the Shortcut.");
+  let rec; try { rec = new Rec(); } catch { return toast("Couldn't start the mic here. Tap the mic on your keyboard instead."); }
+  rec.lang = "en-GB"; rec.continuous = true; rec.interimResults = false;
+  rec.onresult = e => { let fin = ""; for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) fin += e.results[i][0].transcript; fin = fin.trim(); if (!fin) return; VM.text = (VM.text ? VM.text.replace(/\s*$/, "") + (/[.!?]$/.test(VM.text.trim()) ? " " : ". ") : "") + fin[0].toUpperCase() + fin.slice(1); const ta = $("#vmText"); if (ta) ta.value = VM.text; };
+  rec.onerror = e => { if (["not-allowed", "service-not-allowed", "audio-capture"].includes(e.error)) { VM.on = false; VM.rec = null; vmDraw(); toast("No mic access. Allow the microphone, or tap the mic on your keyboard."); } };
+  rec.onend = () => { if (VM.on && VM.rec === rec) { try { rec.start(); } catch { VM.on = false; vmDraw(); } } };
+  VM.rec = rec; VM.on = true;
+  try { rec.start(); } catch { VM.on = false; VM.rec = null; toast("Couldn't start listening. Try again."); }
+  vmDraw();
+}
+/* the Shortcut without any server change: it opens #notes?text=<the transcript>. The text is read once, then wiped from the address. */
+function vmFromLink(){
+  const m = location.hash.match(/[?&]text=([^&]*)/); if (!m) return;
+  let t = ""; try { t = decodeURIComponent(m[1].replace(/\+/g, " ")); } catch { t = m[1]; }
+  history.replaceState(null, "", location.pathname + location.search + "#notes");
+  if (t.trim()) { VM.text = (VM.text ? VM.text + "\n" : "") + t.trim(); VM.from = "Memo in from your iPhone Shortcut. Check it, then Break it down."; }
+}
+const qq = async p => { const { data, error } = await p; if (error) throw error; return data; };   // quiet: no toast when the inbox step isn't there
+/* iPhone Shortcut keys (needs hq-app/hq_inbox.sql applied): a long random key that can only add a voice memo note */
+async function inboxCard(open){
+  const box = $("#inboxCard"); if (!box) return;
+  if (!open) { box.innerHTML = `<div class="card-h"><h2>iPhone Shortcut</h2></div><p class="muted small" style="margin:0 0 8px">Send a voice memo from your phone straight into the box above.</p><button class="ghost" id="ikSetup">Set up the iPhone Shortcut</button>`; $("#ikSetup").onclick = () => inboxCard(true); return; }
+  let keys = null; try { keys = await qq(sb.from("hq_inbox_keys").select("id,label,created_at,last_used_at,revoked_at").order("created_at", { ascending: false })); } catch { keys = null; }
+  box.innerHTML = `<div class="card-h"><h2>iPhone Shortcut</h2></div>${keys === null
+    ? `<p class="muted small" style="margin:0">Sending a memo straight in, without opening HQ, needs the inbox step on the database (not switched on yet). Until then the Shortcut can open HQ with the memo filled in, ready to break down.</p>`
+    : `<p class="muted small" style="margin:0 0 8px">A key lets your Shortcut add a voice memo note and nothing else. It is shown once. Revoke it any time.</p>
+       <ul class="lines">${keys.filter(k => !k.revoked_at).map(k => `<li><span class="grow">${esc(k.label)}<div class="muted small">made ${esc(fmtDay(iso(k.created_at)))}${k.last_used_at ? ", last used " + esc(fmtDay(iso(k.last_used_at))) : ", not used yet"}</div></span><button class="ghost sm" data-ikrev="${k.id}">Revoke</button></li>`).join("") || '<li class="muted small">No key yet.</li>'}</ul>
+       <button id="ikNew" style="margin-top:8px">Make a Shortcut key</button><div id="ikShow"></div>`}`;
+  const nb = $("#ikNew"); if (nb) nb.onclick = async () => { try { const k = await q(sb.rpc("hq_inbox_new_key", { p_label: "iPhone Shortcut" })); $("#ikShow").innerHTML = `<div class="honest" data-nopriv>Copy this into the Shortcut now. It won't be shown again:<br><code style="user-select:all;word-break:break-all">${esc(k)}</code></div>`; } catch { toast("Couldn't make a key"); } };
+  box.querySelectorAll("[data-ikrev]").forEach(b => b.onclick = async () => { if (!confirm("Revoke this key? The Shortcut using it stops working.")) return; await q(sb.from("hq_inbox_keys").update({ revoked_at: new Date().toISOString() }).eq("id", b.dataset.ikrev)); inboxCard(true); });
+}
 
 init();
 </script>
