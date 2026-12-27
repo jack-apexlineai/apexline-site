@@ -139,6 +139,9 @@ function seed() {
   rec('journal', { text: 'Long day at the yard. Gym after. Sleep earlier this week.' }, addDays(t, -3));
   rec('health_day', { water: 1.5, protein: 90, meds: true, supps: true }, t);
   for (var h = 30; h >= 1; h--) rec('health_log', { weight: Math.round((98 - (30 - h) * 0.12) * 10) / 10, steps: 6000 + (h * 523) % 7000, sleep_hrs: 6 + (h % 4) / 2, resting_hr: 58 + h % 6, from: 'Sample' }, addDays(t, -h));
+  /* 27 Dec: the last week as if sent by the HQ Health Shortcut (sample numbers), for the Apple Health overview */
+  db.records.forEach(function (r) { if (r.kind === 'health_log' && r.day >= addDays(t, -6)) { r.data.from = 'Apple Health'; r.data.active_kcal = 380 + (r.data.steps % 9) * 41; if (r.data.steps % 3) { r.data.workouts = 1; r.data.workout_mins = 30 + (r.data.steps % 4) * 10; } } });
+  rec('health_log', { weight: 94.4, steps: 4210, active_kcal: 265, resting_hr: 59, sleep_hrs: 7.25, workouts: 1, workout_mins: 45, from: 'Apple Health' }, t);
   rec('checkup', { name: 'Dentist', due: addDays(t, 9), every: 6 });
   rec('checkup', { name: 'Blood test', due: addDays(t, 60), every: 12 });
   /* delegation and reviews */

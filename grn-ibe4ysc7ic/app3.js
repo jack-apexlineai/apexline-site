@@ -434,6 +434,51 @@ var hState = { tab: 'today' };
 var logSpec = [{ k: 'weight', l: 'Weight (kg)', t: 'number', min: 20, maxv: 300, half: 1 }, { k: 'body_fat', l: 'Body fat %', t: 'number', min: 1, maxv: 70, half: 1 }, { k: 'waist', l: 'Waist (cm)', t: 'number', min: 30, maxv: 250, half: 1 }, { k: 'chest', l: 'Chest (cm)', t: 'number', min: 30, maxv: 250, half: 1 }, { k: 'arms', l: 'Arms (cm)', t: 'number', min: 10, maxv: 100, half: 1 }, { k: 'steps', l: 'Steps', t: 'number', min: 0, maxv: 200000, half: 1 }, { k: 'sleep_hrs', l: 'Sleep (hours)', t: 'number', min: 0, maxv: 24, half: 1 }, { k: 'resting_hr', l: 'Resting heart rate', t: 'number', min: 20, maxv: 220, half: 1 }];
 var ckSpec = [{ k: 'name', l: 'Check-up or reminder', req: true, max: 80, ph: 'e.g. Dentist, blood test, eye test' }, { k: 'due', l: 'Next due', t: 'date', req: true, half: 1 }, { k: 'every', l: 'Repeat every (months)', t: 'number', min: 0, maxv: 60, half: 1 }];
 function healthLogs() { return R('health_log').sort(function (a, b) { return a.day < b.day ? -1 : 1; }); }
+/* Apple Health overview (27 Dec, George: "an overview page where it tells you your resting heart rate, how many steps you've done, what activities you've done").
+   Reads the health_log rows his HQ Health Shortcut sends through hq-feed (from 'Apple Health'). Read only: nothing is saved from here. */
+function ahNum(v) { return Math.round(v).toLocaleString('en-GB'); }
+function ahHrs(v) { var m = Math.round(v * 60); return Math.floor(m / 60) + 'h ' + (m % 60 ? (m % 60) + 'm' : ''); }
+var AH = [
+  { k: 'steps', l: 'Steps', f: function (x) { return ahNum(x.steps); }, w: ' steps' },
+  { k: 'resting_hr', l: 'Resting heart rate', f: function (x) { return Math.round(x.resting_hr) + '<span> bpm</span>'; }, t: function (x) { return Math.round(x.resting_hr) + ' bpm'; } },
+  { k: 'active_kcal', l: 'Active energy', f: function (x) { return ahNum(x.active_kcal) + '<span> kcal</span>'; }, t: function (x) { return ahNum(x.active_kcal) + ' kcal'; } },
+  { k: 'weight', l: 'Weight', f: function (x) { return (Math.round(x.weight * 10) / 10) + '<span> kg</span>'; }, t: function (x) { return (Math.round(x.weight * 10) / 10) + ' kg'; } },
+  { k: 'workouts', also: 'workout_mins', l: 'Workouts', f: function (x) { return (x.workouts != null ? ahNum(x.workouts) : '') + (x.workout_mins != null ? '<span>' + (x.workouts != null ? ', ' : '') + ahNum(x.workout_mins) + ' min</span>' : ''); }, t: function (x) { return [x.workouts != null ? ahNum(x.workouts) + (+x.workouts === 1 ? ' workout' : ' workouts') : '', x.workout_mins != null ? ahNum(x.workout_mins) + ' min active' : ''].filter(Boolean).join(', '); } },
+  { k: 'sleep_hrs', l: 'Sleep', f: function (x) { return ahHrs(x.sleep_hrs).trim(); }, t: function (x) { return ahHrs(x.sleep_hrs).trim() + ' sleep'; } }
+];
+function ahHas(x, m) { return x[m.k] != null || (m.also && x[m.also] != null); }
+function ahText(x, m) { return m.t ? m.t(x) : m.f(x) + m.w; }
+function appleTab(body, logs) {
+  var t = G.today(), ap = logs.filter(function (r) { return r.data && r.data.from === 'Apple Health'; });
+  if (!ap.length) {
+    body.innerHTML = G.connecting('Apple Health', 'A Shortcut on your iPhone sends today\'s steps, active energy, resting heart rate and weight here each time it runs. Your health data stays in your own HQ and is never sent anywhere else.', 'The first send from the HQ Health Shortcut on your iPhone') + '<p class="note">It uses the same device key as the Key idea shortcut, made in Settings.</p>';
+    return;
+  }
+  var stamp = function (r) { return r.updated_at || r.created_at || ''; };
+  var newest = ap.slice().sort(function (a, b) { return stamp(a) < stamp(b) ? 1 : -1; })[0], at = stamp(newest) ? G.L(new Date(stamp(newest))) : null;
+  var latest = ap[ap.length - 1], x = latest.data, isToday = latest.day === t;
+  var sent = AH.filter(function (m) { return ap.some(function (r) { return ahHas(r.data, m); }); }), missing = AH.filter(function (m) { return sent.indexOf(m) < 0; });
+  var gap = at ? G.diffDays(at.day, t) : 0;
+  var when = at ? (at.day === t ? 'today at ' + at.hm : at.day === G.addDays(t, -1) ? 'yesterday at ' + at.hm : G.dname(at.day, { weekday: 'short', day: 'numeric', month: 'short' }) + ' at ' + at.hm) : '';
+  var dayLab = isToday ? 'Today' : G.dname(latest.day, { weekday: 'short', day: 'numeric', month: 'short' });
+  var days = []; for (var i = 0; i < 7; i++) days.push(G.addDays(t, -i));
+  var byDay = {}; ap.forEach(function (r) { byDay[r.day] = r.data; });
+  var wk = days.map(function (d) { return byDay[d]; }).filter(Boolean);
+  var avg = function (k) { var v = wk.filter(function (y) { return y[k] != null; }).map(function (y) { return +y[k]; }); return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : null; };
+  var sub = function (m) {
+    if (!ahHas(x, m)) return ap.some(function (r) { return ahHas(r.data, m); }) ? 'Nothing for ' + (isToday ? 'today' : 'this day') + ' yet' : 'Your Shortcut does not send this yet';
+    if (m.k === 'weight') { var w0 = logs.filter(function (r) { return r.data.weight != null && r.day <= G.addDays(latest.day, -7); }).slice(-1)[0]; if (!w0) return 'Latest from Apple Health'; var dw = Math.round((x.weight - w0.data.weight) * 10) / 10; return dw ? Math.abs(dw) + ' kg ' + (dw > 0 ? 'up' : 'down') + ' on a week ago' : 'Same as a week ago'; }
+    var a = avg(m.k); return a != null && wk.length > 1 ? '7 day average ' + (m.k === 'sleep_hrs' ? ahHrs(a).trim() : ahNum(a)) : '&nbsp;';
+  };
+  var maxSteps = Math.max.apply(null, days.map(function (d) { return byDay[d] && byDay[d].steps != null ? +byDay[d].steps : 0; }).concat([1]));
+  body.innerHTML = '<div class="box ah-top"><div class="box-h"><h2>Apple Health</h2><div class="r"><span class="chip ' + (gap > 2 ? 'warnc' : 'real') + '" id="ahState">' + (gap > 2 ? 'No new data for ' + gap + ' days' : 'Connected') + '</span></div></div>' +
+      '<p class="ah-meta">Last received <b id="ahWhen">' + esc(when) + '</b> from your HQ Health Shortcut. The numbers for a day keep updating each time it runs.' + (gap > 2 ? ' Open WhatsApp with your phone unlocked and it will send again.' : '') + '</p></div>' +
+    '<h3 class="ah-h">' + esc(dayLab) + '</h3>' +
+    '<div class="kpis ah-k" id="ahKpis">' + AH.map(function (m) { var has = ahHas(x, m); return kpi(m.l, has ? m.f(x) : '<span class="ah-no">' + (sent.indexOf(m) >= 0 ? 'None yet' : 'Not sent yet') + '</span>', sub(m)); }).join('') + '</div>' +
+    '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>Last 7 days</h2></div><ul class="lines ah-days" id="ahDays">' + days.map(function (d) { var y = byDay[d]; return '<li><span class="ah-d"><b>' + G.dname(d, { weekday: 'short' }) + '</b> ' + G.dname(d, { day: 'numeric', month: 'short' }) + '</span><span class="ah-v">' + (y ? sent.filter(function (m) { return ahHas(y, m); }).map(function (m) { return '<span>' + ahText(y, m) + '</span>'; }).join('') + (y.steps != null ? '<i class="ah-bar"><i style="width:' + Math.round(+y.steps / maxSteps * 100) + '%"></i></i>' : '') : '<span class="ah-nil">Nothing sent</span>') + '</span></li>'; }).join('') + '</ul></div></div>' +
+    '<div class="col"><div class="box"><div class="box-h"><h2>What your Shortcut sends</h2></div><ul class="lines" id="ahSent">' + AH.map(function (m) { var ok = sent.indexOf(m) >= 0; return '<li><span class="grow">' + m.l + '</span><span class="chip' + (ok ? ' real' : '') + '">' + (ok ? 'Sent' : 'Not sent yet') + '</span></li>'; }).join('') + '</ul>' +
+      (missing.length ? '<p class="note">' + missing.map(function (m) { return m.l; }).join(' and ') + (missing.length > 1 ? ' are' : ' is') + ' not in your Shortcut yet.</p>' : '') + '</div></div></div>';
+}
 function pHealth(pg) {
   var t = G.today(), hd = R('health_day').filter(function (r) { return r.day === t; })[0], d = hd ? hd.data : {}, tg = G.pref('health_targets') || { water: 3, protein: 180 };
   G.head('Body, daily basics and reminders. No diagnoses.', 'Health');
@@ -463,9 +508,7 @@ function pHealth(pg) {
     $('#cAdd').addEventListener('click', function () { editRec('checkup', 'reminder', ckSpec, null, { def: { every: 6 } }); });
     $$('[data-ck]', body).forEach(function (el) { el.addEventListener('click', function () { editRec('checkup', 'reminder', ckSpec, byId(el.dataset.ck)); }); });
     $$('[data-ckd]', body).forEach(function (b) { b.addEventListener('click', function () { var c = byId(b.dataset.ckd), d2 = Object.assign({}, c.data, { last: t }); if (c.data.every) { var dt = new Date(t + 'T12:00:00Z'); dt.setUTCMonth(dt.getUTCMonth() + +c.data.every); d2.due = dt.toISOString().slice(0, 10); saveRec('checkup', d2, { id: c.id }).then(function () { G.toast('Next one ' + short(d2.due)); G.render(); }).catch(G.fail); } else delRec(c.id).then(function () { G.toast('Done'); G.render(); }).catch(G.fail); }); });
-  } else {
-    body.innerHTML = G.connecting('Apple Health', 'Each morning about 06:00 a Shortcut on your iPhone sends yesterday\'s steps, workouts, active energy, sleep, resting heart rate and weight here. Your health data stays in your own HQ and is never sent anywhere else.', 'A 5 minute call with George to set up the Shortcut on his iPhone') + '<p class="note">The inbox is built and tested. It uses the same device key as the Key idea shortcut, made in Settings.</p>';
-  }
+  } else appleTab(body, logs);
 }
 G.page('health', 'Health', '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', pHealth, 'Life');
 

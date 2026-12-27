@@ -686,3 +686,18 @@ body.viewonly .fs-save{display:none}
 .lph-add span{font-size:28px;line-height:1;font-weight:300}.lph-add small{font-size:12px;font-weight:700}
 .lph-cmp{width:140px;max-width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block}
 .lph-cover .ach-none,.lph-it .ach-none{position:absolute;inset:0;display:grid;place-items:center;width:auto;height:auto;border-radius:0;background:rgba(255,255,255,.04);font-size:12px;color:var(--mute);text-align:center;padding:6px}
+/* Apple Health overview (27 Dec) */
+.ah-top{margin-bottom:16px}
+.ah-meta{font-size:14px;color:var(--soft);line-height:1.5}
+.ah-meta b{color:var(--ink,#fff)}
+.ah-h{margin:4px 0 10px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold,#d4af37);font-weight:700}
+.kpis.ah-k{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kpi .ah-no{font-size:16px;font-weight:600;color:var(--mute);letter-spacing:0}
+.ah-days li{align-items:flex-start}
+.ah-d{flex:0 0 92px;font-size:13px;color:var(--mute)}
+.ah-d b{color:var(--ink,#fff);font-weight:700}
+.ah-v{flex:1;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13.5px;min-width:0}
+.ah-nil{color:var(--mute)}
+.ah-bar{display:block;flex:1 1 100%;height:4px;border-radius:2px;background:rgba(255,255,255,.06);overflow:hidden;margin-top:4px}
+.ah-bar i{display:block;height:100%;background:var(--gold,#d4af37);border-radius:2px}
+@media(max-width:760px){.kpis.ah-k{grid-template-columns:repeat(2,minmax(0,1fr))}.ah-d{flex-basis:74px}}
