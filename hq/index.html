@@ -969,6 +969,71 @@ body.priv #tStats{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:520px){.privbtn span{display:none}}
 @media (prefers-reduced-motion: reduce){#page.enter > *,#page.enter .doors > .door,.rt.pop .rck,.xpbar i::after{animation:none!important}}
 
+/* the day, routine, report (Jack, 27 Dec) */
+.report{border-color:rgba(232,196,104,.5);background:radial-gradient(700px 220px at 0% 0%,rgba(232,196,104,.12),transparent 60%),linear-gradient(160deg,#15120B,#0B0A08 70%);margin-bottom:16px}
+.report h2{font-size:22px!important;color:#FFF3CF}
+.report.empty{border-style:dashed}
+.rep{font-size:16px;line-height:1.55}
+.rep h3{font-family:var(--head);font-size:14px;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold);margin:14px 0 4px}
+.rep h3:first-child{margin-top:0}
+.rep p{margin:0 0 6px}
+.rep ul{margin:0 0 6px;padding-left:20px}
+.rep li{margin:3px 0}
+.rep li::marker{color:var(--gold)}
+.closeout{border-color:rgba(248,113,113,.55);margin-bottom:16px;background:linear-gradient(160deg,rgba(248,113,113,.08),#0B0A08 60%)}
+.closeout h2{color:#FFD9D9}
+.closeout .lines li{flex-wrap:wrap}
+.closeout small{display:block;color:var(--muted);font-size:12px}
+.day{margin-bottom:16px}
+.day h2{font-size:22px!important;color:#FFF3CF}
+.dsum{text-align:right;font-family:var(--head)}
+.dsum b{display:block;color:var(--gold);font-size:20px;font-weight:800}
+.dsum span{color:var(--muted);font-size:13px}
+.dlist{list-style:none;margin:0;padding:0}
+.dr{display:grid;grid-template-columns:64px 40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 12px;border:1px solid var(--line);border-radius:16px;margin-bottom:8px;background:#0E0D0A;transition:border-color .2s,background .25s,opacity .25s}
+.dr .dt{font-family:var(--mono);font-size:17px;font-weight:600;color:var(--gold);line-height:1.1}
+.dr .dt small{display:block;font-size:11px;color:var(--muted);font-weight:400;margin-top:3px}
+.dr .dn{min-width:0;overflow-wrap:anywhere}
+.dr .dn b,.dr .dn a{font-size:17px;font-weight:700;color:var(--text);text-decoration:none}
+.dr .dn small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.dck{width:36px;height:36px;border-radius:50%;padding:0;display:grid;place-items:center;background:transparent!important;border:2px solid #5A5240!important;cursor:pointer;transition:background .25s,border-color .25s,transform .12s}
+.dck svg{width:20px;height:20px;fill:none;stroke:#120E02;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .35s .05s ease-out}
+.dck:active{transform:scale(.92)}
+.dr.done .dck{background:linear-gradient(180deg,#F3D98C,#C99A34)!important;border-color:#F3D98C!important;box-shadow:0 0 14px rgba(232,196,104,.45)}
+.dr.done .dck svg{stroke-dashoffset:0}
+.dr.done{opacity:.62}
+.dr.done .dn b,.dr.done .dn a{text-decoration:line-through;color:var(--muted)}
+.dr.fixed{border-left:3px solid var(--gold)}
+.dr .dtag{font-size:11px;font-weight:700;color:var(--gold);border:1px solid var(--goldline);border-radius:99px;padding:2px 8px}
+.dr.now{border-color:rgba(232,196,104,.75);background:linear-gradient(90deg,rgba(232,196,104,.14),#0E0D0A 70%);box-shadow:0 0 24px rgba(232,196,104,.12)}
+.dr.now .dt::after{content:"NOW";display:block;margin-top:4px;font-size:10px;letter-spacing:1.5px;color:#120E02;background:var(--gold);border-radius:4px;width:max-content;padding:1px 5px}
+.dact{display:flex;gap:6px}
+.dgone{margin-top:8px;font-size:13px;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.rstart{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px}
+.rlist{list-style:none;margin:0;padding:0}
+.rrow{display:grid;grid-template-columns:minmax(0,1fr) 110px 190px auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.rrow:last-child{border-bottom:0}
+.rrow .rt-t{width:100%;font-weight:600}
+.rmins{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+.rmins input{width:70px}
+.rord{display:flex;gap:4px}
+::view-transition-old(root){animation:vtOut .2s ease-in both}
+::view-transition-new(root){animation:vtIn .42s cubic-bezier(.2,.7,.2,1) both}
+@keyframes vtOut{to{opacity:0;transform:scale(.985)}}
+@keyframes vtIn{from{opacity:0;transform:translateY(14px) scale(.985);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+.tb{view-transition-name:hqtop}
+::view-transition-group(hqtop){animation:none}
+@media (max-width:700px){
+  .dr{grid-template-columns:52px 36px minmax(0,1fr);gap:10px;padding:12px 10px}
+  .dr .dact,.dr .dtag{grid-column:2 / -1;justify-self:start}
+  .dr .dt{font-size:15px}
+  .dr .dn b,.dr .dn a{font-size:16px}
+  .rrow{grid-template-columns:minmax(0,1fr) 96px;grid-template-areas:none}
+  .rrow select{grid-column:1}
+  .dsum b{font-size:16px}
+}
+@media (prefers-reduced-motion: reduce){::view-transition-old(root),::view-transition-new(root){animation:none}}
+
 </style>
 </head>
 <body>
@@ -1107,7 +1172,7 @@ async function loadAll(){
   Object.assign(S, { costs, expected });
   S.gameMissing = false;
   const [gLog, gPics] = await Promise.all([
-    qSoft(sb.from("hq_game_log").select("id,day,key,n,note").neq("key", "photo").order("day"), "gameMissing"),
+    qSoft(sb.from("hq_game_log").select("id,day,key,n,note,updated_at").neq("key", "photo").order("day"), "gameMissing"),
     qSoft(sb.from("hq_game_log").select("id,day,key,n").eq("key", "photo").order("day"), "gameMissing"),
   ]);
   S.game = [...gLog, ...gPics];
@@ -1555,12 +1620,12 @@ $("#boot").addEventListener("click", () => BOOT.done && BOOT.done());
 document.addEventListener("keydown", () => { if (!$("#boot").classList.contains("hide") && BOOT.done) BOOT.done(); });
 
 /* ---------- app shell ---------- */
-const PAGES = { home: renderHome, business: renderBusiness, client: renderClient, dubai: renderDubai, body: renderBody, skills: renderSkills, content: renderContent, scripts: renderScripts, competency: renderCompetency, today: renderToday, calendar: renderCalendar, tasks: renderTasks, pipeline: renderPipeline, clients: renderClients, systems: renderSystems, crm: renderCRM, calls: renderCalls, money: renderMoneyX, payments: renderPayments, outreach: renderOutreach, notes: renderNotes, training: renderHealth, think: renderThink, game: renderGame };
+const PAGES = { routine: renderRoutine, home: renderHome, business: renderBusiness, client: renderClient, dubai: renderDubai, body: renderBody, skills: renderSkills, content: renderContent, scripts: renderScripts, competency: renderCompetency, today: renderDay, calendar: renderCalendar, tasks: renderTasks, pipeline: renderPipeline, clients: renderClients, systems: renderSystems, crm: renderCRM, calls: renderCalls, money: renderMoneyX, payments: renderPayments, outreach: renderOutreach, notes: renderNotes, training: renderHealth, think: renderThink, game: renderGame };
 const curTab = () => { let t = (location.hash || "#home").slice(1).split("/")[0]; return PAGES[t] ? t : "home"; };
 function route(){
   const tab = curTab();
   drawShell(tab);
-  const pg = $("#page"); pg.classList.remove("enter"); void pg.offsetWidth; pg.classList.add("enter");
+  const pg = $("#page"); pg.classList.remove("enter"); if (!VT_OK()) { void pg.offsetWidth; pg.classList.add("enter"); }
   PAGES[tab](pg);
   navBadges(); privPass();
 }
@@ -1568,7 +1633,7 @@ function rerender(){ const tab = curTab(); if (["home","business","client","body
 function startApp(){
   show("app");
   if (!appStarted) {
-    window.addEventListener("hashchange", () => { closeTask(); route(); window.scrollTo(0, 0); });
+    window.addEventListener("hashchange", () => { closeTask(); if (VT_OK()) document.startViewTransition(() => { route(); window.scrollTo(0, 0); }); else { route(); window.scrollTo(0, 0); } });
     setInterval(() => { if (!document.hidden && appStarted && !$("#app").classList.contains("hide")) refresh(); }, 60000);
   }
   appStarted = true;
@@ -3833,7 +3898,7 @@ const KING_D = "M0 0 L31 0 Q34 0 34 -3 L34 -6 Q34 -9 30 -10 L26 -11 Q29 -13 29 -
 const P_ORDER = ["business", "body", "content", "competency"];
 const P_NAME = { home: "Home", business: "Business", body: "Body", content: "Content", competency: "Competency" };
 const NAV = {
-  home: [["home", "Home"], ["today", "Today"], ["calendar", "Calendar"], ["game", "Level up"]],
+  home: [["home", "Home"], ["today", "Today"], ["routine", "Routine"], ["calendar", "Calendar"], ["game", "Level up"]],
   business: [["business", "ApexLine"], ["clients", "Clients"], ["money", "Money"], ["payments", "Payments"], ["pipeline", "Pipeline"], ["crm", "CRM"], ["calls", "Calls"], ["outreach", "Outreach"], ["systems", "Systems"], ["dubai", "Dubai"], ["tasks", "Tasks"]],
   body: [["body", "Overview"], ["skills", "Skills"], ["training", "Strength"]],
   content: [["content", "This week"], ["scripts", "Scripts and filming"]],
@@ -3892,13 +3957,15 @@ function pDay(d, s = S){
   const im = gv(d, "improve", s) || 0; add("competency", `${im} life ${im === 1 ? "improvement" : "improvements"} done`, im * 20);
   const dn = dumpsOn(d, s); add("competency", `${dn} brain ${dn === 1 ? "dump" : "dumps"}`, Math.min(3, dn) * 5);
   const tk = thinksOn(d, s); add("competency", `${tk} Think ${tk === 1 ? "session" : "sessions"} finished`, tk * 20);
+  const rc = s._rx ? (s._rx.get(d) || 0) : rDoneCount(d, s); add("competency", `${rc} routine ${rc === 1 ? "item" : "items"} done`, rc * 10);
   if (gPerfect(d, s)) add("competency", "Perfect day bonus", 30);
   return P;
 }
 const pSum = L => L.reduce((a, x) => a + x.xp, 0);
 function pTotals(s = S, d = today()){
   const T = { business: 0, body: 0, content: 0, competency: 0 };
-  for (let x = G_START; x <= d; x = addDays(x, 1)) { const P = pDay(x, s); P_ORDER.forEach(p => { T[p] += pSum(P[p]); }); }
+  s._rx = new Map(); (s.game || []).forEach(r => { if (r.key.startsWith("r_") && Number(r.n) === 1) s._rx.set(r.day, (s._rx.get(r.day) || 0) + 1); });
+  try { for (let x = G_START; x <= d; x = addDays(x, 1)) { const P = pDay(x, s); P_ORDER.forEach(p => { T[p] += pSum(P[p]); }); } } finally { delete s._rx; }
   (s.game || []).filter(r => r.key === "boss").forEach(r => { T.competency += 50 + (Number(r.n) >= 80 ? 300 : 0); });
   const pre = s.cash.filter(c => c.counts && String(c.date).slice(0, 10) < G_START);
   T.business += Math.round(sum(pre, "amount") / 10) + 500 * s.deals.filter(x => dealStatus(x) === "Won" && x.won_on && x.won_on < G_START && x.won_on >= "2026-01-01").length;
@@ -4026,7 +4093,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-qt],
 /* rerender the open page after a save, keeping the scroll */
 function pAfterSave(){
   const tab = curTab();
-  if (["game", "home", "business", "body", "content", "competency", "money", "dubai", "skills", "scripts", "client"].includes(tab)) { const y = scrollY; PAGES[tab]($("#page")); scrollTo(0, y); }
+  if (["game", "home", "today", "routine", "business", "body", "content", "competency", "money", "dubai", "skills", "scripts", "client"].includes(tab)) { const y = scrollY; PAGES[tab]($("#page")); scrollTo(0, y); }
   drawLevels();
 }
 
@@ -4038,6 +4105,7 @@ function homePlan(d = today()){
   if (gWeekday(d) || gv(d, "mt")) rows.push({ p: "body", t: "Muay Thai", sub: gv(d, "mt") ? "Class logged, +30 XP" : "Log it when you're back", done: !!gv(d, "mt"), key: "mt", bad: !gTrained(d) && h >= 14 });
   if (gv(d, "bjj")) rows.push({ p: "body", t: "BJJ", sub: "Class logged, +25 XP", done: true, key: "bjj" });
   rows.push({ p: "body", t: "Eat clean", sub: gv(d, "food") === -1 ? "Junk logged" : "3 meals, high protein", done: gv(d, "food") === 1, key: "food", bad: gv(d, "food") === -1 });
+  routine().items.filter(it => rVisible(it, d)).forEach(it => rows.push({ p: "routine", t: it.t, sub: `${it.mins} min, routine`, done: rDone(it, d), rid: it.id }));
   const pd = postsDay(d);
   rows.push({ p: "content", t: `Post ${TGT.postsDay} today`, sub: `${pd} out so far`, done: pd >= TGT.postsDay, bad: pd < TGT.postsDay && h >= 18 });
   const pg = gv(d, "pages") || 0;
@@ -4046,10 +4114,11 @@ function homePlan(d = today()){
   return rows.sort((a, b) => (a.time ? 0 : 1) - (b.time ? 0 : 1) || String(a.time).localeCompare(String(b.time)));
 }
 function planRow(r){
-  const btn = r.id ? `<button class="pc" data-ptask="${r.id}" aria-label="${r.done ? "Done" : "Mark done"}: ${esc(r.t)}">${r.done ? "✓" : ""}</button>`
+  const btn = r.rid ? `<button class="pc" data-rt="${r.rid}" aria-label="${r.done ? "Undo" : "Mark done"}: ${esc(r.t)}">${r.done ? "✓" : ""}</button>`
+    : r.id ? `<button class="pc" data-ptask="${r.id}" aria-label="${r.done ? "Done" : "Mark done"}: ${esc(r.t)}">${r.done ? "✓" : ""}</button>`
     : r.key ? `<button class="pc" data-qt="${r.key}" aria-label="${r.done ? "Undo" : "Mark done"}: ${esc(r.t)}">${r.done ? "✓" : ""}</button>`
     : `<button class="pc" disabled aria-label="${esc(r.t)}">${r.done ? "✓" : ""}</button>`;
-  return `<li class="${r.done ? "done" : r.bad ? "bad" : ""}">${btn}<span class="pt">${esc(r.time || "")}</span><span class="pn">${r.id ? `<a href="#" data-popen="${r.id}" style="color:inherit;text-decoration:none">${esc(r.t)}</a>` : esc(r.t)}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</span><a class="ptag" href="#${NAV[r.p][0][0]}">${P_NAME[r.p]}</a></li>`;
+  return `<li class="${r.done ? "done" : r.bad ? "bad" : ""}">${btn}<span class="pt">${esc(r.time || "")}</span><span class="pn">${r.id ? `<a href="#" data-popen="${r.id}" style="color:inherit;text-decoration:none">${esc(r.t)}</a>` : esc(r.t)}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</span><a class="ptag" href="#${r.p === "routine" ? "today" : NAV[r.p][0][0]}">${r.p === "routine" ? "Routine" : P_NAME[r.p]}</a></li>`;
 }
 document.addEventListener("click", async e => {
   const pt = e.target.closest("[data-ptask]"); if (pt) { e.stopPropagation(); const t = S.tasks.find(x => x.id === pt.dataset.ptask); if (t) { pt.disabled = true; await toggleDone(t); pAfterSave(); } return; }
@@ -4405,7 +4474,7 @@ document.addEventListener("click", async e => {
 });
 
 const privOn = () => store.get("hq.showAll") !== "1";
-const PRIV_TABS = ["home", "today", "game", "body", "content", "competency", "calendar", "skills", "scripts"];
+const PRIV_TABS = ["home", "today", "routine", "game", "body", "content", "competency", "calendar", "skills", "scripts"];
 const PRIV_CARDS = /^(Payments this week|Money due|Money quests|Pipeline|Follow-ups due)$/;
 function privNames(){
   // full names match in any case; single words (a first name, a firm's first word) only as written, capitalised, so everyday words stay
@@ -4447,6 +4516,197 @@ function privPass(){
 }
 new MutationObserver(() => { if (privOn() && PRIV_TABS.includes(curTab())) privPass(); }).observe(document.body, { childList: true, subtree: true, characterData: true });
 $("#privBtn").onclick = () => { if (privOn()) store.set("hq.showAll", "1"); else store.del("hq.showAll"); const y = scrollY; PAGES[curTab()]($("#page")); scrollTo(0, y); privPass(); toast(privOn() ? "Private: client names and bank figures hidden" : "Showing everything"); };
+
+
+/* ---------- ROUTINE AND THE DAY (Jack, 27 Dec 2026: "Real actionable items, and repeatable tasks scheduled") ----------
+   A fixed spine: DAILY items (Mon to Sat) and WEEKLY items tied to one weekday, each with a time box in minutes.
+   Stored as one JSON row in hq_game_log (day 2000-01-01, key doc_routine): { start: "10:00", since: "YYYY-MM-DD", items: [{ id, t, mins, day }] }
+   day is "daily" or mon tue wed thu fri sat sun. Ticks are hq_game_log rows on the day, key r_<id>:
+     n = 1 done, n = -1 skipped (dropped), n = -2 moved to the next day, n = 3 carried in from an earlier day.
+   Dated one-offs (hq_tasks with a due date) sit on top: timed ones take their slot and the routine flows round them.
+   Nothing carries over silently: anything left from an earlier day is shown until it is moved or dropped.
+   The morning report is a row Master Chat writes: hq_game_log, key report, day = the date, note = the text. Latest shows. */
+const ROUTINE_SEED = [
+  // Master Chat fills this once Jack locks his routine. One line each: [day, title, minutes]
+  // day: "daily" (Monday to Saturday) or "mon", "tue", "wed", "thu", "fri", "sat", "sun"
+];
+const R_DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const R_LABEL = { daily: "Every day, Mon to Sat", mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
+const R_ORDER = ["daily", "mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const rLetters = n => Array.from({ length: n }, () => "abcdefghijklmnopqrstuvwxyz"[Math.floor(Math.random() * 26)]).join("");
+function rSeedId(day, t){ let h = 7; for (const c of day + "|" + t) h = (h * 31 + c.charCodeAt(0)) >>> 0; let s = ""; for (let i = 0; i < 8; i++) { s += "abcdefghijklmnopqrstuvwxyz"[h % 26]; h = Math.floor(h / 26) + (i + 1) * 977; } return s; }
+function routine(){
+  const r = gRow(DOC_DAY, "doc_routine");
+  if (r && r.note) { try { const o = JSON.parse(r.note); if (o && Array.isArray(o.items)) return o; } catch {} }
+  return { start: "10:00", since: null, seeded: true, items: ROUTINE_SEED.map(([day, t, mins]) => ({ id: rSeedId(day, t), t, mins: Number(mins) || 30, day })) };
+}
+async function rSave(R){ const o = { start: R.start || "10:00", since: R.since || today(), items: R.items.map(({ id, t, mins, day }) => ({ id, t, mins, day })) }; await docSave("routine", o); return o; }
+const rKey = it => "r_" + it.id;
+const rSched = (it, d) => it.day === "daily" ? gDayN(d) >= 1 && gDayN(d) <= 6 : R_DAYS[gDayN(d)] === it.day;
+const rRow = (it, d) => gRow(d, rKey(it));
+const rVisible = (it, d) => { const r = rRow(it, d); return (rSched(it, d) || !!r) && !(r && Number(r.n) < 0); };
+const rDone = (it, d) => { const r = rRow(it, d); return !!r && Number(r.n) === 1; };
+const rSince = () => routine().since || today();
+const toMin = t => { const [h, m] = String(t || "").split(":").map(Number); return (h || 0) * 60 + (m || 0); };
+const fromMin = m => { m = Math.max(0, Math.round(m)); return String(Math.floor(m / 60) % 24).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+async function rSet(d, it, n){
+  const R = routine();
+  if (R.seeded || !R.since) await rSave(R);    // first use writes the routine down, so the close-out has a start date
+  await gSet(d, rKey(it), n);
+}
+function rDoneCount(d, s = S){ return (s.game || []).filter(r => r.day === d && r.key.startsWith("r_") && Number(r.n) === 1).length; }
+
+/* the day: timed one-offs keep their slot, routine items flow round them from the start time */
+function dayLayout(d = today()){
+  const R = routine();
+  const fixed = S.tasks.filter(t => t.due === d && t.due_time).map(t => ({ kind: "task", t, at: toMin(t.due_time), mins: Number(t.est_mins) || (isMeet(t) ? 45 : 30) })).sort((a, b) => a.at - b.at);
+  // carried-in items first, then the routine in its order; each gap before a booked item takes the first item that fits
+  const vis = R.items.filter(it => rVisible(it, d)), left = vis.filter(it => !rSched(it, d)).concat(vis.filter(it => rSched(it, d)));
+  let cur = toMin(R.start || "10:00"); const out = [];
+  const busy = at => fixed.find(f => at >= f.at && at < f.at + f.mins);
+  let guard = 0;
+  while (left.length && guard++ < 500) {
+    const b = busy(cur); if (b) { cur = b.at + b.mins; continue; }
+    const nx = fixed.find(f => f.at > cur), gap = nx ? nx.at - cur : Infinity;
+    const k = left.findIndex(it => (Number(it.mins) || 30) <= gap);
+    if (k < 0) { cur = nx.at + nx.mins; continue; }
+    const it = left.splice(k, 1)[0], mins = Number(it.mins) || 30;
+    out.push({ kind: "r", it, at: cur, mins }); cur += mins;
+  }
+  return out.concat(fixed).sort((a, b) => a.at - b.at || (a.kind === "task" ? -1 : 1));
+}
+function closeOutList(){
+  const td = today(), R = routine(), list = [];
+  const from = [rSince(), addDays(td, -7)].sort().pop();
+  for (let d = from; d < td; d = addDays(d, 1)) R.items.forEach(it => { if (rVisible(it, d) && !rDone(it, d)) list.push({ type: "r", it, d }); });
+  S.tasks.filter(t => !isPost(t) && t.status !== "done" && t.due && t.due < td).sort((a, b) => a.due.localeCompare(b.due)).forEach(t => list.push({ type: "t", t, d: t.due }));
+  return list;
+}
+function reportRow(){ return (S.game || []).filter(r => r.key === "report" && r.day <= today() && r.note).sort((a, b) => (b.day + (b.updated_at || "")).localeCompare(a.day + (a.updated_at || "")))[0] || null; }
+function reportHtml(text){
+  const out = []; let ul = false;
+  String(text).split(/\n/).forEach(line => {
+    const l = line.trim();
+    if (/^[-*•] /.test(l)) { if (!ul) { out.push("<ul>"); ul = true; } out.push(`<li>${esc(l.slice(2))}</li>`); return; }
+    if (ul) { out.push("</ul>"); ul = false; }
+    if (!l) return;
+    if (/^#{1,3} /.test(l) || /:$/.test(l) && l.length < 40) out.push(`<h3>${esc(l.replace(/^#{1,3} /, "").replace(/:$/, ""))}</h3>`);
+    else out.push(`<p>${esc(l)}</p>`);
+  });
+  if (ul) out.push("</ul>");
+  return out.join("");
+}
+function reportCard(){
+  const r = reportRow(), td = today();
+  if (!r) return `<div class="card report empty" id="reportCard"><div class="card-h"><div><div class="eyebrow">Morning report</div><h2>Nothing in yet</h2></div></div><p class="muted" style="margin:0">Master Chat writes the morning report here: replies overnight, what went live, what needs you.</p></div>`;
+  const when = r.updated_at ? new Date(r.updated_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
+  return `<div class="card report" id="reportCard"><div class="card-h"><div><div class="eyebrow">Morning report · ${esc(fmtDay(r.day))}${when ? " · " + esc(when) : ""}</div><h2>${r.day === td ? "Read this first" : "Latest report"}</h2></div>${r.day < td ? `<span class="chip warn">From ${esc(fmtDay(r.day))}. Today's not in yet.</span>` : ""}</div><div class="rep">${reportHtml(r.note)}</div></div>`;
+}
+function closeOutCard(){
+  const L = closeOutList(); if (!L.length) return "";
+  const row = x => x.type === "r"
+    ? `<li><span class="grow"><b>${esc(x.it.t)}</b><small>${esc(fmtDay(x.d))} · routine · ${x.it.mins} min</small></span><button class="sm" data-co="move" data-cor="${x.it.id}" data-cod="${x.d}">Move to today</button><button class="ghost sm" data-co="drop" data-cor="${x.it.id}" data-cod="${x.d}">Drop</button></li>`
+    : `<li><span class="grow"><b>${esc(x.t.title)}</b><small>${esc(fmtDay(x.d))} · one-off${x.t.due_time ? " · " + String(x.t.due_time).slice(0, 5) : ""}</small></span><button class="sm" data-co="move" data-cot="${x.t.id}">Move to today</button><button class="ghost sm" data-co="drop" data-cot="${x.t.id}">Drop</button></li>`;
+  return `<div class="card closeout" id="closeOut"><div class="card-h"><div><div class="eyebrow">Left from before</div><h2>${L.length} not done. Move or drop each.</h2></div><div class="row"><button class="sm" data-co="moveall">Move all</button><button class="ghost sm" data-co="dropall">Drop all</button></div></div><ul class="lines col">${L.map(row).join("")}</ul></div>`;
+}
+async function coAct(kind, x){
+  const td = today();
+  if (x.type === "r") {
+    if (kind === "move") { await gSet(x.d, rKey(x.it), -2); if (!rSched(x.it, td) && !rRow(x.it, td)) await gSet(td, rKey(x.it), 3); }
+    else await gSet(x.d, rKey(x.it), -1);
+  } else {
+    if (kind === "move") await setTask(x.t, { due: td });
+    else { await q(sb.from("hq_tasks").delete().eq("id", x.t.id)); S.tasks = S.tasks.filter(t => t.id !== x.t.id); }
+  }
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-co]"); if (!b || !$("#page").contains(b)) return;
+  e.stopPropagation(); b.disabled = true;
+  const L = closeOutList(), kind = b.dataset.co;
+  try {
+    if (kind === "moveall" || kind === "dropall") { if (kind === "dropall" && !confirm(`Drop all ${L.length}? One-off tasks are deleted.`)) return; for (const x of L) await coAct(kind === "moveall" ? "move" : "drop", x); toast(kind === "moveall" ? "All moved to today" : "All dropped"); }
+    else {
+      const x = b.dataset.cot ? L.find(y => y.type === "t" && y.t.id === b.dataset.cot) : L.find(y => y.type === "r" && y.it.id === b.dataset.cor && y.d === b.dataset.cod);
+      if (x) { await coAct(kind, x); toast(kind === "move" ? "Moved to today" : "Dropped"); }
+    }
+  } finally { b.disabled = false; renderDay($("#page")); privPass(); }
+});
+
+function dayRow(x, now, d){
+  const end = x.at + x.mins, isNow = d === today() && now >= x.at && now < end;
+  if (x.kind === "task") {
+    const t = x.t, done = t.status === "done";
+    return `<li class="dr fixed ${done ? "done" : ""} ${isNow && !done ? "now" : ""}"><span class="dt">${fromMin(x.at)}<small>${fromMin(end)}</small></span><button class="dck" data-ptask="${t.id}" aria-label="${done ? "Done" : "Mark done"}: ${esc(t.title)}">${CK}</button><span class="dn"><a href="#" data-popen="${t.id}">${esc(t.title)}</a><small>${isMeet(t) ? "Call" : isPost(t) ? "Post" : "Booked"} · ${x.mins} min</small></span><span class="dtag">Fixed</span></li>`;
+  }
+  const it = x.it, done = rDone(it, d), carried = !rSched(it, d);
+  return `<li class="dr ${done ? "done" : ""} ${isNow && !done ? "now" : ""}"><span class="dt">${fromMin(x.at)}<small>${fromMin(end)}</small></span><button class="dck" data-rt="${it.id}" aria-pressed="${done}" aria-label="${done ? "Undo" : "Mark done"}: ${esc(it.t)}">${CK}</button><span class="dn"><b>${esc(it.t)}</b><small>${x.mins} min${carried ? " · moved in" : it.day === "daily" ? " · daily" : " · every " + esc(R_LABEL[it.day])}</small></span>${done ? "" : `<span class="dact"><button class="ghost sm" data-rmv="${it.id}" title="Push to tomorrow">Tomorrow</button><button class="ghost sm" data-rsk="${it.id}" title="Skip today">Skip</button></span>`}</li>`;
+}
+function renderDay(el){
+  const d = today(), R = routine(), lay = dayLayout(d), now = new Date().getHours() * 60 + new Date().getMinutes();
+  const oneoffs = S.tasks.filter(t => !isPost(t) && t.due === d && !t.due_time).sort((a, b) => (a.status === "done") - (b.status === "done") || (a.sort || 0) - (b.sort || 0));
+  const rItems = lay.filter(x => x.kind === "r"), rDoneN = rItems.filter(x => rDone(x.it, d)).length;
+  const gone = R.items.filter(it => { const r = rRow(it, d); return r && Number(r.n) < 0; });
+  const total = lay.reduce((a, x) => a + x.mins, 0), endAt = lay.length ? Math.max(...lay.map(x => x.at + x.mins)) : 0;
+  const soon = S.tasks.filter(t => !isPost(t) && t.status !== "done" && t.due && t.due > d && t.due <= addDays(d, 7)).sort((a, b) => (a.due + (a.due_time || "")).localeCompare(b.due + (b.due_time || "")));
+  el.innerHTML = phead(longDate(), `Good ${greet().toLowerCase()}, Sir`, `<a class="chip gold" href="#routine" style="padding:8px 14px;font-size:14px">Edit routine</a>`) +
+  reportCard() + closeOutCard() +
+  `<div class="card day" id="todayCard"><div class="card-h"><div><div class="eyebrow">The day</div><h2>${rItems.length ? `${rDoneN} of ${rItems.length} routine done` : "Today"}</h2></div><div class="dsum"><b>${lay.length ? fromMin(lay[0].at) + " to " + fromMin(endAt) : "Clear"}</b><span>${hrs(total)} booked in</span></div></div>
+    ${rItems.length ? `<div class="rbar"><i style="width:${Math.round(100 * rDoneN / rItems.length)}%"></i></div>` : ""}
+    ${oneoffs.length ? `<div class="eyebrow" style="margin:6px 0 8px">One-offs today</div>${oneoffs.map(t => taskCard(t, { compact: true })).join("")}` : ""}
+    ${lay.length ? `<ul class="dlist">${lay.map(x => dayRow(x, now, d)).join("")}</ul>` : ""}
+    ${!R.items.length ? `<div class="empty">The routine is not set yet. Master Chat loads it once you lock it, or <a href="#routine">add it here</a>.</div>` : !rItems.length ? `<div class="empty">Nothing on the routine today. Sunday off, or add a Sunday item in the routine.</div>` : ""}
+    ${gone.length ? `<div class="dgone">Moved or skipped today: ${gone.map(it => `<button class="x sm" data-rback="${it.id}" title="Put it back on today">${esc(it.t)} ↺</button>`).join("")}</div>` : ""}
+    <div class="quick" style="margin:14px 0 0"><input id="qTitle" placeholder="Add a one-off for today (call, deadline)" aria-label="New one-off"><input id="qTime" type="time" aria-label="Time (optional)" style="max-width:120px"><select id="qProj" aria-label="Project" style="max-width:150px">${PROJECTS.map(p => `<option>${p}</option>`).join("")}</select><button id="qAdd">Add</button></div></div>
+  ${ritualCard()}
+  <div class="card"><div class="card-h"><h2>Next 7 days</h2><a href="#calendar">Calendar</a></div>${soon.length ? soon.map(t => taskCard(t, { project: true, compact: true })).join("") : '<div class="empty">Nothing dated in the next 7 days.</div>'}</div>`;
+  const add = async () => { const title = $("#qTitle").value.trim(); if (!title) return toast("Type it first"); const tm = $("#qTime").value; await addTask({ title, project: $("#qProj").value, due: d, due_time: tm ? tm + ":00" : null, status: "todo", source: "jack" }); renderDay(el); privPass(); };
+  $("#qAdd").onclick = add; $("#qTitle").addEventListener("keydown", e => { if (e.key === "Enter") add(); });
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-rt],[data-rmv],[data-rsk],[data-rback]"); if (!b || !$("#page").contains(b)) return;
+  e.stopPropagation(); b.disabled = true;
+  const d = today(), tm = addDays(d, 1), R = routine(), id = b.dataset.rt || b.dataset.rmv || b.dataset.rsk || b.dataset.rback, it = R.items.find(x => x.id === id);
+  if (!it) return;
+  try {
+    if (b.dataset.rt) { const li = b.closest(".dr"); if (li) li.classList.toggle("done"); await rSet(d, it, rDone(it, d) ? (rSched(it, d) ? null : 3) : 1); }
+    else if (b.dataset.rmv) { await rSet(d, it, -2); if (!rSched(it, tm) && !rRow(it, tm)) await gSet(tm, rKey(it), 3); toast("Pushed to tomorrow"); }
+    else if (b.dataset.rsk) { await rSet(d, it, -1); toast("Skipped today"); }
+    else { const tr = rRow(it, tm); if (tr && Number(tr.n) === 3) await gSet(tm, rKey(it), null); await rSet(d, it, rSched(it, d) ? null : 3); toast("Back on today"); }
+  } finally { if (curTab() === "today") { const y = scrollY; renderDay($("#page")); scrollTo(0, y); privPass(); } else pAfterSave(); }
+});
+
+/* ---------- ROUTINE EDITOR ---------- */
+function renderRoutine(el){
+  const R = routine();
+  const group = day => R.items.filter(it => it.day === day);
+  const sel = (v, attr) => `<select ${attr} aria-label="Day">${R_ORDER.map(k => `<option value="${k}" ${k === v ? "selected" : ""}>${esc(R_LABEL[k])}</option>`).join("")}</select>`;
+  const row = it => `<li class="rrow" data-rid="${it.id}"><input class="rt-t" data-rf="t" value="${esc(it.t)}" aria-label="Title"><label class="rmins"><input type="number" min="5" max="600" step="5" data-rf="mins" value="${Number(it.mins) || 30}" aria-label="Minutes"><span>min</span></label>${sel(it.day, 'data-rf="day"')}<span class="rord"><button class="ghost sm" data-rup="${it.id}" aria-label="Move up">↑</button><button class="ghost sm" data-rdn="${it.id}" aria-label="Move down">↓</button></span><button class="x" data-rdel="${it.id}" aria-label="Delete ${esc(it.t)}">✕</button></li>`;
+  const mins = day => group(day).reduce((a, it) => a + (Number(it.mins) || 0), 0);
+  el.innerHTML = phead("Home", "Routine", `<label class="rstart">Day starts <input type="time" id="rStart" value="${esc(R.start || "10:00")}"></label>`) +
+  `<div class="card" style="margin-bottom:16px"><div class="card-h"><h2>Add to the routine</h2></div>
+    <div class="quick"><input id="raT" placeholder="e.g. Filming" style="flex:2"><input id="raM" type="number" min="5" max="600" step="5" value="60" aria-label="Minutes" style="max-width:100px"><select id="raD" aria-label="Day">${R_ORDER.map(k => `<option value="${k}">${esc(R_LABEL[k])}</option>`).join("")}</select><button id="raAdd">Add</button></div>
+    <div class="muted small">Daily items show Monday to Saturday. A weekly item shows on its day. Every change saves straight away.</div></div>
+  ${R.items.length ? R_ORDER.filter(k => group(k).length).map(k => `<div class="card rgroup"><div class="card-h"><h2>${esc(R_LABEL[k])}</h2><span class="cnt">${group(k).length} · ${hrs(mins(k))}</span></div><ul class="rlist">${group(k).map(row).join("")}</ul></div>`).join("") : `<div class="card"><div class="empty">No routine yet. Add the first item above, or Master Chat loads it once you lock it.</div></div>`}`;
+  const save = async msg => { await rSave(R); if (msg) toast(msg); renderRoutine(el); };
+  $("#rStart").onchange = e => { R.start = e.target.value || "10:00"; save("Day start saved"); };
+  const add = () => { const t = $("#raT").value.trim(); if (!t) return toast("Type the item first"); const m = Math.max(5, Math.min(600, Number($("#raM").value) || 30)); R.items.push({ id: rLetters(8), t, mins: m, day: $("#raD").value }); save("Added: " + t); };
+  $("#raAdd").onclick = add; $("#raT").addEventListener("keydown", e => { if (e.key === "Enter") add(); });
+  el.querySelectorAll("[data-rf]").forEach(i => i.onchange = () => {
+    const it = R.items.find(x => x.id === i.closest("[data-rid]").dataset.rid); if (!it) return;
+    const f = i.dataset.rf;
+    if (f === "t") { const v = i.value.trim(); if (!v) { i.value = it.t; return toast("A title is needed"); } it.t = v; }
+    if (f === "mins") it.mins = Math.max(5, Math.min(600, Number(i.value) || 30));
+    if (f === "day") it.day = i.value;
+    save("Saved");
+  });
+  const move = (id, dir) => { const it = R.items.find(x => x.id === id), same = R.items.filter(x => x.day === it.day), k = same.indexOf(it), other = same[k + dir]; if (!other) return; const a = R.items.indexOf(it), b = R.items.indexOf(other); [R.items[a], R.items[b]] = [R.items[b], R.items[a]]; save(); };
+  el.querySelectorAll("[data-rup]").forEach(b => b.onclick = () => move(b.dataset.rup, -1));
+  el.querySelectorAll("[data-rdn]").forEach(b => b.onclick = () => move(b.dataset.rdn, 1));
+  el.querySelectorAll("[data-rdel]").forEach(b => b.onclick = () => { const it = R.items.find(x => x.id === b.dataset.rdel); if (!it || !confirm(`Delete "${it.t}" from the routine?`)) return; R.items = R.items.filter(x => x !== it); save("Deleted"); });
+}
+
+/* screen changes: a soft gold cross-fade (View Transitions where the browser has them, the page entrance otherwise) */
+const VT_OK = () => !!document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 init();
 </script>
