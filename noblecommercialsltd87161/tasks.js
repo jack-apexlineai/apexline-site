@@ -5,7 +5,10 @@
      says the same (its own rules), so a board is never sent to a sign in that is not on it.
    - Sub headings (groups) inside a board. A task has a title, an owner, a status, a priority, a due date (or the days to do
      it by), notes, a thread of updates (who said what, when, with @ to name someone) and a link to a job, vehicle or customer.
-   - Drag a task by its handle to put it in order, or into another sub heading.
+   - Drag a task to put it in order, or into another sub heading (George, 28 Dec: "drag the list to where we want it in order of
+     priority"). With a mouse, anywhere on the row that is not a box or a button; on a phone or tablet, by the dots (the rest
+     of the row scrolls). Arrow up and down on the dots move it by keyboard. The order is saved on the task, so everyone on
+     the board sees the same order on every device. A done task keeps its place.
    - Filters: all, mine, overdue, by owner, by status, hide done, and a search.
    - New for you: an update, a status change or a task given to you by someone else since you last opened it, on a task you
      own, made, wrote on or are named in. Counted on the menu and on the task, with a small "new" note in the app. No email,
@@ -291,7 +294,7 @@
   function rowHtml(t, b) {
     var st = sOf(t.status), pr = pOf(t.priority), nNew = news(t).length, msgs = ups(t).filter(function (u) { return u.kind === 'msg'; }), nUp = msgs.length, last = msgs[nUp - 1];
     return '<div class="tt-row' + (t.status === 'done' ? ' done' : '') + (nNew ? ' unread' : '') + '" data-tt="' + esc(t.id) + '" style="--sc:' + st.c + '">' +
-      '<button type="button" class="tt-grip" aria-label="Drag ' + esc(t.title) + ' to move it">' + GRIP + '</button>' +
+      '<button type="button" class="tt-grip" aria-label="Drag ' + esc(t.title) + ' to move it, or arrow up and down" title="Drag to set the order">' + GRIP + '</button>' +
       '<div class="tt-tcell"><button type="button" class="tt-title" data-tto="' + esc(t.id) + '"><span class="tt-tx">' + esc(t.title) + '</span>' +
       (nNew ? '<span class="tt-new" title="New for you">' + nNew + ' new</span>' : '') +
       (t.link ? '<span class="tt-link">' + esc(linkLabel(t.link)) + '</span>' : '') +
@@ -333,7 +336,8 @@
       '<select class="in tt-fsel" id="ttStatus" aria-label="Status"><option value="">Any status</option>' + STATUS.map(function (s) { return '<option value="' + s.k + '"' + (f.status === s.k ? ' selected' : '') + '>' + esc(s.n) + '</option>'; }).join('') + '</select>' +
       '<label class="tt-chk"><input type="checkbox" id="ttHideDone"' + (f.hideDone ? ' checked' : '') + '> Hide done</label>' +
       '<input class="in tt-q" id="ttQ" type="search" placeholder="Search this board" value="' + esc(f.q || '') + '" aria-label="Search this board">' +
-      (filtered() ? '<button type="button" class="btn alt sm" id="ttClear">Clear filters</button>' : '') + '</div>';
+      (filtered() ? '<button type="button" class="btn alt sm" id="ttClear">Clear filters</button>' : '') + '</div>' +
+      '<div class="tt-hint">' + GRIP + ' <span class="tt-hm">Drag a task up or down</span><span class="tt-ht">Hold the dots and drag a task up or down</span> to put the list in your order of priority. Everyone on this board sees the same order.</div>';
     var body = gs.map(function (g, gi) {
       var list = all.filter(function (t) { return t.groupId === g.id; }), shown = list.filter(passes), shut = !!f.shut[g.id];
       return '<section class="tt-group" data-ttg="' + esc(g.id) + '" style="--gc:' + esc(g.color || GCOL[gi % GCOL.length]) + '">' +
@@ -389,9 +393,47 @@
     var root = document.querySelector('.tt-board');
     if (root && O.sortable) O.sortable({
       root: root, item: '.tt-row', handle: '.tt-grip', zone: '.tt-rows', scroller: null,
-      onDrop: function (el) { dropped(el); }
+      onDrop: function (el) { dropped(el); lastDrop = Date.now(); }
     });
+    if (root && !root._ttRowDrag) { root._ttRowDrag = true; rowDrag(root); }
   };
+  /* with a mouse, the whole row drags (not only the dots): press on the row and move a few pixels. A plain click still opens
+     the task. Boxes, buttons and the Update button keep their own click. The drag itself is the same one the dots start. */
+  var lastDrop = 0;
+  function rowDrag(root) {
+    var arm = null;
+    root.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'touch' || e.button !== 0 || O.dragging) return;
+      var row = e.target.closest && e.target.closest('.tt-row');
+      if (!row || !root.contains(row) || e.target.closest('select,input,textarea,a,.tt-grip,.tt-upb,.tt-due')) return;
+      arm = { row: row, x: e.clientX, y: e.clientY, id: e.pointerId, type: e.pointerType };
+    });
+    document.addEventListener('pointermove', function (e) {
+      if (!arm || e.pointerId !== arm.id) return;
+      if (Math.abs(e.clientX - arm.x) + Math.abs(e.clientY - arm.y) < 6) return;
+      var a = arm; arm = null;
+      var grip = a.row.querySelector('.tt-grip');
+      if (!grip || !document.body.contains(grip)) return;
+      grip.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: a.x, clientY: a.y, pointerId: a.id, pointerType: a.type, button: 0, buttons: 1, isPrimary: true }));
+      document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, pointerId: a.id, pointerType: a.type, buttons: 1, isPrimary: true }));
+    });
+    document.addEventListener('pointerup', function () { arm = null; });
+    document.addEventListener('pointercancel', function () { arm = null; });
+    // the click that ends a drag must not open the task
+    root.addEventListener('click', function (e) { if (Date.now() - lastDrop < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+    // keyboard: arrow up and down on the dots
+    root.addEventListener('keydown', function (e) {
+      var g = e.target.closest && e.target.closest('.tt-grip');
+      if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      var row = g.closest('.tt-row'), sib = e.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+      e.preventDefault();
+      if (!sib || !sib.classList.contains('tt-row')) return;
+      if (e.key === 'ArrowUp') row.parentNode.insertBefore(row, sib); else row.parentNode.insertBefore(sib, row);
+      var id = row.dataset.tt;
+      dropped(row);
+      var again = document.querySelector('.tt-row[data-tt="' + id + '"] .tt-grip'); if (again) again.focus();
+    });
+  }
   function dropped(el) {
     var t = task(el.dataset.tt), zone = el.parentNode;
     if (!t || !zone || !zone.dataset) { O.render(); return; }
@@ -1038,7 +1080,11 @@
     '.tt-hrow{font-size:11.5px;font-weight:700;color:var(--muted);padding:0 0 4px;text-transform:uppercase;letter-spacing:.03em}' +
     '.tt-row{background:var(--soft);border:1px solid var(--line);border-left:4px solid var(--sc);border-radius:9px;padding:5px 6px;margin-bottom:5px}' +
     '.tt-row.done .tt-tx{text-decoration:line-through;color:var(--muted)}.tt-row.unread{box-shadow:inset 3px 0 0 #D83A52}' +
-    '.tt-grip{background:none;border:0;color:var(--muted);cursor:grab;padding:4px 2px;touch-action:none;display:grid;place-items:center}' +
+    '.tt-grip{background:none;border:0;color:var(--muted);cursor:grab;padding:4px 2px;touch-action:none;display:grid;place-items:center;border-radius:6px;align-self:stretch}' +
+    '.tt-grip:hover{color:var(--ink);background:var(--line)}.tt-grip:focus-visible{outline:2px solid var(--brand);outline-offset:1px}' +
+    '@media(hover:hover) and (pointer:fine){.tt-row{cursor:grab}.tt-row:hover{border-color:var(--brand-m)}}' +
+    '@media(pointer:coarse){.tt-grip{min-height:44px;font-size:18px}}' +
+    '.tt-hint{font-size:12.5px;color:var(--muted);margin:-6px 0 12px}.tt-ht{display:none}@media(pointer:coarse){.tt-hm{display:none}.tt-ht{display:inline}}' +
     '.tt-title{all:unset;cursor:pointer;display:flex;gap:7px;align-items:center;flex-wrap:wrap;min-width:0;font-size:14px;font-weight:600;color:var(--ink);padding:4px 2px}' +
     '.tt-title:focus-visible,.tt-due:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:6px}' +
     '.tt-tx{overflow-wrap:anywhere}.tt-link{font-size:11px;font-weight:700;background:var(--brand-l);color:var(--brand-ink);border-radius:6px;padding:1px 6px}' +
