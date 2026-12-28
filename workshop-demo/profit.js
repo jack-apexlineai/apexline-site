@@ -84,8 +84,10 @@
       fp.rows.forEach(function (x) {
         var r = rows[x.fitter.id]; if (!r || !hasRate(x.fitter)) return;
         var otr = +x.fitter.otRate || x.otRateSuggest;
-        r.basic += x.basic; r.over += x.over; r.ot += x.over * otr;
-        if (!many) dayRow(r, rg[0]).pay += x.basic + x.over * otr;
+        // weekend, bank holiday worked, holiday and sick are their own lines on Fitter pay (28 Dec): wages here count them too
+        var side = (x.weekendPay || 0) + (x.bankPay || 0) + (x.holidayPay || 0) + (x.sickPay || 0);
+        r.basic += x.basic + side; r.over += x.over; r.ot += x.over * otr;
+        if (!many) dayRow(r, rg[0]).pay += x.basic + side + x.over * otr;
       });
     });
     /* overtime and extras the office added in Fitter pay, for pay periods inside this one, take the place of the worked out overtime */

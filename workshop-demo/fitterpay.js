@@ -11,7 +11,7 @@
   var OFFER_XLSX = false;                       // this demo does not load an Excel library
   var TO_KEY = String(WS.KEY).split(':')[0] + ':payTo';
   var DEFAULT_TO = 'accounts@example-accountants.co.uk';
-  var STEPS = ['Period', 'Overtime and extras', 'Who gets it', 'Send'];
+  var STEPS = ['Period', 'Who is on payroll', 'Overtime and extras', 'Who gets it', 'Send'];
 
   O.payMode = 'week';
   O.payFrom = ''; O.payTo = '';
@@ -108,6 +108,11 @@
     if (!pr.on || !f || !f.onPayRules) return null;
     return { normal: +f.dayHours || +s.dayHours || 8, weekendRate: +pr.weekendRate || 1.25, lunch: (pr.lunchMins != null ? +pr.lunchMins : 30) / 60, lunchAfter: pr.lunchAfter != null ? +pr.lunchAfter : 6, sundayAsSat: pr.sundayAsSat !== false,
       bankRate: +s.bankHolidayRate > 0 ? +s.bankHolidayRate : +pr.weekendRate || 1.25 };   // a bank holiday worked, not booked off (Settings > Pay)
+  };
+  /* the weekend and bank holiday rates with the daily rules switched off: the same Settings figures the rules use */
+  WS.payRatesOff = function () {
+    var s = WS.state.settings, pr = s.payRules || {};
+    return { weekendRate: +pr.weekendRate || 1.25, bankRate: +s.bankHolidayRate > 0 ? +s.bankHolidayRate : +pr.weekendRate || 1.25, sundayAsSat: pr.sundayAsSat !== false, off: true };
   };
   /* one day under the rules: { date, clocked, lunch, paid, normal, ot, weekend, hol, sick, other } in hours */
   WS.payDayOf = function (f, d, R, gateRawH) {
@@ -218,7 +223,8 @@
   /* the overtime rate a technician is offered: his own (Settings, the pay boxes), else his rate times the workshop's overtime
      rate (4 Dec call: a technician's own overtime rate is her normal 18 an hour, the box offered 22.50) */
   WS.otRateOf = function (f, hourly) { return +(f && f.otRate) > 0 ? r2(+f.otRate) : r2(hourly * otMult()); };
-  WS.fitterPay = function (from, to, byPeriod) {
+  /* pick: the people ticked for this send (28 Dec: not everyone is on payroll); missing: everyone */
+  WS.fitterPay = function (from, to, byPeriod, pick) {
     var st = WS.state, set = st.settings, ot = set.overtimeAfter || 8, otx = otMult();
     var days = [];
     for (var d = from; d <= to; d = addDays(d, 1)) days.push(d);
@@ -226,7 +232,7 @@
     /* each person is paid weekly or monthly: a week
        shows the weekly staff, a month the monthly ones; anyone not set yet shows in both; picked dates show everyone */
     var span = WS.daysBetween ? WS.daysBetween(from, to) : 6, want = !byPeriod || O.payMode === 'custom' ? '' : span <= 7 ? 'week' : 'month';   // only the Fitter pay screen and its send: reports and profit count everyone
-    var rows = set.fitters.filter(function (f) { return !want || !f.payPeriod || f.payPeriod === want; }).map(function (f) {
+    var rows = set.fitters.filter(function (f) { return (!want || !f.payPeriod || f.payPeriod === want) && (!pick || pick.indexOf(f.id) >= 0); }).map(function (f) {
       var pay = WS.payOf(f), gate = {}, job = {};
       var gateRaw = {};
       (st.dayClocks || []).forEach(function (c) {
@@ -267,23 +273,42 @@
           return;
         }
         var colD = WS.collegeHours ? WS.collegeHours(f, dd) : 0; colH += colD;
+        /* with the daily rules switched off (28 Dec: the office put holiday and sick in and the pay
+           spreadsheet showed none): a booked holiday or sick day on a weekday, a weekend and a bank holiday
+           worked still get their own lines, as on the rules. Only the overtime stays the office's to add. */
+        var wdN = WS.parse(dd).getDay(), isWe = wdN === 6 || wdN === 0, off = WS.timeOff ? WS.timeOff(f.id, dd) : null;
+        var isBank = !isWe && WS.bankHol && WS.bankHol(dd) && !(off && off.kind === 'Holiday');
+        if (off && off.kind !== 'College' && !isWe) {
+          var dh0 = WS.dayHoursOf ? WS.dayHoursOf(f) : 8, oh0 = +off.hours > 0 ? Math.min(dh0, +off.hours) : dh0;
+          if (off.kind === 'Holiday') holH += oh0; else if (off.kind === 'Sick') sickH += oh0; else offH += oh0;
+        }
         var h = WS.dayPaidHours(f, dd);   // a college day is a day at work
         if (!h) return;
-        hours += h; basicHours += noOt ? h : Math.min(h, otF);
+        hours += h;
+        var dw0 = h >= 6 ? 1 : 0.5;
+        if (isWe) { satH += h; wkDays += dw0; return; }
+        if (isBank) { bankH += h; bankDays += dw0; return; }
+        basicHours += noOt ? h : Math.min(h, otF);
         if (!noOt && h - otF >= 0.25) over += h - otF;
-        worked += h >= 6 ? 1 : 0.5;
+        worked += dw0;
       });
       hours = r2(hours); basicHours = r2(basicHours); over = r2(over); labour = r2(Math.min(labour, hours));
       var basic = pay.type === 'day' ? r2(worked * pay.rate) : r2(basicHours * pay.rate);
       var hourly = pay.type === 'day' ? pay.rate / (f.dayHours || set.dayHours || 8) : pay.rate;
       var x = saved[f.id] || null;
       var otHours = x && !x.none && !noOt ? r2(x.otHours) : 0, otRate = x && !x.none && !noOt ? r2(x.otRate) : 0;   // no overtime: one added before never counts
-      var satPay = 0, holPay = 0, bankPay = 0;
+      var satPay = 0, holPay = 0, bankPay = 0, sickPay = 0;
+      var RR = R || WS.payRatesOff();   // the weekend and bank holiday rates from Settings, with the daily rules on or off
       if (R) {   // the rules work out the overtime: only one off extras are asked for
         otHours = r2(autoOt); otRate = noOt ? 0 : WS.otRateOf(f, hourly);
-        satH = r2(satH); holH = r2(holH); sickH = r2(sickH); offH = r2(offH);
-        satPay = pay.type === 'day' ? r2(wkDays * pay.rate * R.weekendRate) : r2(satH * hourly * R.weekendRate); holPay = r2(holH * hourly);
-        bankH = r2(bankH); bankPay = pay.type === 'day' ? r2(bankDays * pay.rate * R.bankRate) : r2(bankH * hourly * R.bankRate);
+      }
+      satH = r2(satH); holH = r2(holH); sickH = r2(sickH); offH = r2(offH); bankH = r2(bankH);
+      if (!pay.owner && !pay.missing) {
+        satPay = pay.type === 'day' ? r2(wkDays * pay.rate * RR.weekendRate) : r2(satH * hourly * RR.weekendRate);
+        bankPay = pay.type === 'day' ? r2(bankDays * pay.rate * RR.bankRate) : r2(bankH * hourly * RR.bankRate);
+        // holiday at his holiday rate an hour (the staff sheet), else his normal hourly rate; sick at his sick pay an hour, else listed only
+        holPay = r2(holH * (+f.holidayRate > 0 ? +f.holidayRate : hourly));
+        sickPay = +f.sickPay > 0 ? r2(sickH * +f.sickPay) : 0;
       }
       var otPay = r2(otHours * otRate), extra = x && !x.none ? r2(x.extra) : 0;
       /* pay amended on jobs (19 Dec): the hours paid less the hours clocked, at the basic hourly rate, as its own line */
@@ -291,18 +316,18 @@
       return {
         fitter: f, pay: pay, missing: pay.missing, days: r2(worked + wkDays + bankDays), open: open, hours: hours, labour: labour, basicHours: basicHours, over: R ? 0 : over,
         otRateSuggest: WS.otRateOf(f, hourly), otAfter: otF, basic: basic, otHours: otHours, otRate: otRate, otPay: otPay,
-        auto: !!R, rules: R, noOt: noOt, weekendHours: satH, weekendPay: satPay, bankHours: bankH, bankPay: bankPay, holidayHours: holH, holidayPay: holPay, sickHours: sickH, otherOffHours: offH, collegeHours: r2(colH), byDay: byDay,
+        auto: !!R, rules: R || RR, noOt: noOt, weekendHours: satH, weekendPay: satPay, bankHours: bankH, bankPay: bankPay, holidayHours: holH, holidayPay: holPay, sickHours: sickH, sickPay: sickPay, otherOffHours: offH, collegeHours: r2(colH), byDay: byDay,
         extra: extra, note: x && !x.none ? (x.note || '') : '', answered: !!x || !!R,
         payAdjH: paH, payAdjPay: paPay, payAdjJobs: pa.jobs,
-        total: r2(basic + otPay + satPay + bankPay + holPay + extra + paPay)
+        total: r2(basic + otPay + satPay + bankPay + holPay + sickPay + extra + paPay)
       };
     });
     var sum = function (k) { return r2(rows.reduce(function (s, r) { return s + r[k]; }, 0)); };
     return {
-      from: from, to: to, key: key, days: days, rows: rows, ot: ot, otx: otx, byPeriod: !!byPeriod, want: want,
+      from: from, to: to, key: key, days: days, rows: rows, ot: ot, otx: otx, byPeriod: !!byPeriod, want: want, pick: pick || null,
       totals: { days: sum('days'), hours: sum('hours'), labour: sum('labour'), basicHours: sum('basicHours'), basic: sum('basic'),
         otHours: sum('otHours'), otPay: sum('otPay'), extra: sum('extra'), payAdjH: sum('payAdjH'), payAdjPay: sum('payAdjPay'), total: sum('total'), over: sum('over'),
-        weekendHours: sum('weekendHours'), weekendPay: sum('weekendPay'), bankHours: sum('bankHours'), bankPay: sum('bankPay'), holidayHours: sum('holidayHours'), holidayPay: sum('holidayPay'), sickHours: sum('sickHours'), collegeHours: sum('collegeHours') }
+        weekendHours: sum('weekendHours'), weekendPay: sum('weekendPay'), bankHours: sum('bankHours'), bankPay: sum('bankPay'), holidayHours: sum('holidayHours'), holidayPay: sum('holidayPay'), sickHours: sum('sickHours'), sickPay: sum('sickPay'), collegeHours: sum('collegeHours') }
     };
   };
   function current() { var pp = WS.payPeriod(O.payMode); return WS.fitterPay(pp[0], pp[1], true); }
@@ -315,15 +340,15 @@
         'Overtime, hours (decimal)', 'Overtime rate', 'Overtime pay', 'Weekend, hours (decimal)', 'Weekend pay', 'Holiday, hours (decimal)', 'Holiday pay', 'Sick, hours (decimal)',
         'College, hours (decimal)', 'Extras', 'Extras note', 'Total pay',
         // new columns go on the end, so an accountant importing by position still finds every older column where it was
-        'Bank holiday worked, hours (decimal)', 'Bank holiday pay', 'Pay amended on jobs, hours (decimal)', 'Pay amended on jobs']];
+        'Bank holiday worked, hours (decimal)', 'Bank holiday pay', 'Pay amended on jobs, hours (decimal)', 'Pay amended on jobs', 'Sick pay']];
     p.rows.forEach(function (r) {
       rows.push([r.fitter.name, r.fitter.role, r.pay.owner ? 'Owner' : r.pay.type === 'day' ? 'Day rate' : 'Hourly', r.pay.owner ? 'Owner, not paid' : r.missing ? 'No pay rate' : r2(r.pay.rate), r.days, r.hours,
-        r.basicHours, r.basic, r.otHours, r.otRate, r.otPay, r.weekendHours || 0, r.weekendPay || 0, r.holidayHours || 0, r.holidayPay || 0, r.sickHours || 0, r.collegeHours || 0, r.extra, r.note, r.total, r.bankHours || 0, r.bankPay || 0, r.payAdjH || 0, r.payAdjPay || 0]);
+        r.basicHours, r.basic, r.otHours, r.otRate, r.otPay, r.weekendHours || 0, r.weekendPay || 0, r.holidayHours || 0, r.holidayPay || 0, r.sickHours || 0, r.collegeHours || 0, r.extra, r.note, r.total, r.bankHours || 0, r.bankPay || 0, r.payAdjH || 0, r.payAdjPay || 0, r.sickPay || 0]);
     });
-    rows.push(['Total', '', '', '', t.days, t.hours, t.basicHours, t.basic, t.otHours, '', t.otPay, t.weekendHours || 0, t.weekendPay || 0, t.holidayHours || 0, t.holidayPay || 0, t.sickHours || 0, t.collegeHours || 0, t.extra, '', t.total, t.bankHours || 0, t.bankPay || 0, t.payAdjH || 0, t.payAdjPay || 0]);
+    rows.push(['Total', '', '', '', t.days, t.hours, t.basicHours, t.basic, t.otHours, '', t.otPay, t.weekendHours || 0, t.weekendPay || 0, t.holidayHours || 0, t.holidayPay || 0, t.sickHours || 0, t.collegeHours || 0, t.extra, '', t.total, t.bankHours || 0, t.bankPay || 0, t.payAdjH || 0, t.payAdjPay || 0, t.sickPay || 0]);
     return rows;
   };
-  var MONEY_COLS = [3, 7, 9, 10, 12, 14, 17, 19, 21, 23];
+  var MONEY_COLS = [3, 7, 9, 10, 12, 14, 17, 19, 21, 23, 24];
   /* the hours by day, one row per technician per day, for the accountant (and the daily sign-off) */
   WS.payDayRows = function (p) {
     var set = WS.state.settings;
@@ -335,7 +360,11 @@
         if (r.auto) { if (g) rows.push([d, WS.dow3(d), r.fitter.name, 'Yes', g.clocked, g.lunch, g.paid, g.normal, g.ot, g.weekend, g.hol, g.sick, g.other, g.college || 0, g.jobs, g.bank || 0]); return; }
         var j = WS.jobTimeOn ? WS.jobTimeOn(r.fitter.id, d).actual : 0, sp = WS.daySplit ? WS.daySplit(r.fitter, d) : { onSite: 0 };
         var cl = WS.collegeHours ? WS.collegeHours(r.fitter, d) : 0;
-        if (j || sp.onSite || cl) rows.push([d, WS.dow3(d), r.fitter.name, 'No, overtime added by hand', r2(sp.onSite), '', '', '', '', '', '', '', '', cl ? r2(cl) : '', r2(j), '']);
+        var wd = WS.parse(d).getDay(), we = wd === 0 || wd === 6, off = WS.timeOff ? WS.timeOff(r.fitter.id, d) : null, ph = WS.dayPaidHours(r.fitter, d);
+        var bank = !we && WS.bankHol && WS.bankHol(d) && !(off && off.kind === 'Holiday') ? ph : 0, dh = WS.dayHoursOf ? WS.dayHoursOf(r.fitter) : 8;
+        var oh = off && off.kind !== 'College' && !we ? (+off.hours > 0 ? Math.min(dh, +off.hours) : dh) : 0;
+        if (j || sp.onSite || cl || oh) rows.push([d, WS.dow3(d), r.fitter.name, 'No, overtime added by hand', r2(sp.onSite), '', r2(ph), '', '', we ? r2(ph) : 0,
+          off && off.kind === 'Holiday' ? r2(oh) : 0, off && off.kind === 'Sick' ? r2(oh) : 0, off && off.kind !== 'Holiday' && off.kind !== 'Sick' ? r2(oh) : 0, cl ? r2(cl) : '', r2(j), r2(bank)]);
       });
     });
     return rows;
@@ -427,15 +456,15 @@
       '<th class="num hide-sm">Days</th><th class="num">Hours</th><th class="num hide-sm">Rate</th><th class="num hide-sm">Basic pay</th>' +
       '<th class="num hide-sm">Overtime</th><th class="num hide-sm">Extras</th><th class="num">Total</th><th class="hide-sm"></th></tr></thead><tbody>' +
       p.rows.map(function (r) {
-        var otCell = r.auto
-          ? (r.otHours ? WS.hrs(r.otHours) + ' · ' + WS.money(r.otPay) + '<div class="muted sm">at ' + WS.money(r.otRate) + ', by the rules</div>' : '<span class="muted sm">none, by the rules</span>') +
-            (r.weekendHours ? '<div class="sm" data-fpwe="' + r.fitter.id + '">' + WS.hrs(r.weekendHours) + ' weekend · ' + WS.money(r.weekendPay) + '</div>' : '') +
+        var offLines = (r.weekendHours ? '<div class="sm" data-fpwe="' + r.fitter.id + '">' + WS.hrs(r.weekendHours) + ' weekend · ' + WS.money(r.weekendPay) + '<div class="muted sm">at ' + r.rules.weekendRate + ' times</div></div>' : '') +
             (r.bankHours ? '<div class="sm" data-fpbh="' + r.fitter.id + '">' + WS.hrs(r.bankHours) + ' bank holiday worked · ' + WS.money(r.bankPay) + '<div class="muted sm">at ' + r.rules.bankRate + ' times</div></div>' : '') +
             (r.holidayHours ? '<div class="sm" data-fphol="' + r.fitter.id + '">' + WS.hrs(r.holidayHours) + ' holiday · ' + WS.money(r.holidayPay) + '</div>' : '') +
-            (r.sickHours ? '<div class="muted sm">' + WS.hrs(r.sickHours) + ' sick, not paid here</div>' : '')
+            (r.sickHours ? '<div class="sm" data-fpsick="' + r.fitter.id + '">' + WS.hrs(r.sickHours) + ' sick · ' + (r.sickPay ? WS.money(r.sickPay) : '<span class="muted">no sick pay rate, not paid here</span>') + '</div>' : '');
+        var otCell = (r.auto
+          ? (r.otHours ? WS.hrs(r.otHours) + ' · ' + WS.money(r.otPay) + '<div class="muted sm">at ' + WS.money(r.otRate) + ', by the rules</div>' : '<span class="muted sm">none, by the rules</span>')
           : r.otHours
           ? WS.hrs(r.otHours) + ' · ' + WS.money(r.otPay) + '<div class="muted sm">at ' + WS.money(r.otRate) + '</div>'
-          : (r.over && !r.answered ? '<span class="muted sm">' + WS.hrs(r.over) + ' past ' + WS.dur(r.otAfter) + ', not added</span>' : '<span class="muted">-</span>');
+          : (r.over && !r.answered ? '<span class="muted sm">' + WS.hrs(r.over) + ' past ' + WS.dur(r.otAfter) + ', not added</span>' : offLines ? '' : '<span class="muted">-</span>')) + offLines;
         var btn = function (lbl) { return '<button class="btn alt sm" data-fpx="' + r.fitter.id + '">' + lbl + '</button>'; };
         var openTxt = r.open && r.open.length ? '<div class="sm" style="color:var(--warn)" data-fpopen="' + r.fitter.id + '">Not clocked off on ' + esc(andList(r.open.map(function (d) { return WS.dateUK(d); }))) + ': not paid until the day is mended (Timesheets, Mend a day).</div>' : '';   // audit C11
         var tbl = WS.timeBreakLink ? WS.timeBreakLink(r.fitter.id, p.from, p.to, r.hours) : '';   // where the time went (8 Dec)
@@ -502,7 +531,7 @@
     if ($('fpDays')) $('fpDays').onclick = function () { var p = current(); WS.download(WS.payFile(p).replace(/^fitter-pay-/, 'hours-by-day-'), WS.payDayCsv(p)); };
     var xb = $('fpXlsx');
     if (xb) xb.onclick = function () { downloadXlsx(current()); };
-    $('fpSend').onclick = function () { askExtras(current(), 0); };
+    $('fpSend').onclick = function () { askWho(current()); };
     document.querySelectorAll('[data-fpx]').forEach(function (b) {
       b.onclick = function () {
         var p = current();
@@ -579,7 +608,7 @@
     var clock = r.hours
       ? WS.hrs(r.hours) + ' clocked over ' + plural(r.days, 'day', 'days') + ', ' + WS.payLabel(f) + '. Basic pay ' + WS.money(r.basic) + '.'
       : 'No hours on the clock for this period.';
-    var body = (single ? '' : stepsBar(1)) +
+    var body = (single ? '' : stepsBar(2)) +
       '<div class="muted sm">' + (single ? '' : 'Fitter ' + (i + 1) + ' of ' + p.rows.length + ' · ') + esc(periodLabel(p)) + '</div>' +
       '<h3 style="margin:8px 0 6px;font-size:17px" id="fxQ">' + (r.noOt ? 'Any extras for ' : 'Any overtime or extras for ') + esc(f.name) + '?</h3>' +
       (r.noOt ? '<div class="note" id="fxNoOt" style="margin-bottom:8px;font-weight:700">' + esc(first) + ' is on no overtime: every hour is at the normal rate' + (r.auto ? ' (weekends and bank holidays as the pay rules say)' : '') + '. Add only one off extras here.</div>' : '') +
@@ -628,7 +657,7 @@
     }
     function next() {
       O.closeModal();
-      var np = WS.fitterPay(p.from, p.to, p.byPeriod);
+      var np = WS.fitterPay(p.from, p.to, p.byPeriod, p.pick);
       O.render();
       if (single) return;
       if (last) askTo(np); else askExtras(np, i + 1);
@@ -657,14 +686,63 @@
     ['fxOtH', 'fxOtR', 'fxEx'].forEach(function (id) { $(id).oninput = paintSum; });
     if (yes) paintSum();
     var bb = $('fxBack');
-    if (bb) bb.onclick = function () { if (i === 0) O.closeModal(); else askExtras(WS.fitterPay(p.from, p.to, p.byPeriod), i - 1); };
+    if (bb) bb.onclick = function () { if (i === 0) askWho(WS.fitterPay(p.from, p.to, p.byPeriod)); else askExtras(WS.fitterPay(p.from, p.to, p.byPeriod, p.pick), i - 1); };
+  }
+
+  /* ---------------- step 2: who is on payroll (28 Dec: not everyone is on payroll). A tick for each person in this period; only the ticked go on the spreadsheet, the
+     overtime questions and the total. The ones left off are remembered for next time (payExtras.payroll.out, the owner's
+     money record, so every device sees the same), and anyone new starts ticked. */
+  function payrollOut() { var x = (WS.state.payExtras || {}).payroll; return x && Array.isArray(x.out) ? x.out : null; }
+  function askWho(p) {
+    var out = payrollOut();
+    var ticked = function (r) { return out ? out.indexOf(r.fitter.id) < 0 : !r.pay.owner; };
+    var body = stepsBar(1) +
+      '<div class="muted sm">' + esc(periodLabel(p)) + '</div>' +
+      '<h3 style="margin:8px 0 6px;font-size:17px">Who is on payroll this time?</h3>' +
+      '<div class="hint" style="margin-bottom:10px">Tick the people to send to the accountant. Only they go on the spreadsheet and in the total. What you pick is remembered for next time.</div>' +
+      '<div class="inline" style="margin-bottom:8px;gap:8px"><button type="button" class="btn alt sm" id="pwAll">Tick everyone</button><button type="button" class="btn alt sm" id="pwNone">Untick everyone</button></div>' +
+      '<div class="pw-list" id="pwList">' + p.rows.map(function (r) {
+        return '<label class="pw-row"><input type="checkbox" data-pw="' + esc(r.fitter.id) + '"' + (ticked(r) ? ' checked' : '') + '>' +
+          '<span class="pw-n"><b>' + esc(r.fitter.name) + '</b><span class="muted sm"> ' + esc(r.fitter.role || '') + ' · ' + esc(WS.payLabel(r.fitter)) + '</span></span>' +
+          '<span class="num b">' + WS.money(r.total) + '</span></label>';
+      }).join('') + '</div>' +
+      '<div class="hint" id="pwSum" style="margin-top:10px"></div>';
+    var mask = O.modal('Send fitter pay', body, 'Next: overtime and extras', function () {
+      var pick = [], left = [];
+      mask.querySelectorAll('[data-pw]').forEach(function (c) { (c.checked ? pick : left).push(c.dataset.pw); });
+      if (!pick.length) { WS.toast('Tick at least one person to send.', 'bad'); return; }
+      if (WS.payBlocked()) return;
+      // remember who was left off; people not in this period keep what they had
+      var shown = p.rows.map(function (r) { return r.fitter.id; }), keep = (out || []).filter(function (id) { return shown.indexOf(id) < 0; });
+      var u = WS.me && WS.me();
+      WS.state.payExtras = WS.state.payExtras || {};
+      WS.state.payExtras.payroll = { out: keep.concat(left), by: (u && (u.first || u.name)) || 'Office', at: WS.nowStamp() };
+      WS.save();
+      askExtras(WS.fitterPay(p.from, p.to, p.byPeriod, pick), 0);
+    });
+    function paint() {
+      var n = 0, tot = 0;
+      mask.querySelectorAll('[data-pw]').forEach(function (c) { if (!c.checked) return; n++; p.rows.forEach(function (r) { if (r.fitter.id === c.dataset.pw) tot += r.total; }); });
+      $('pwSum').textContent = n + ' of ' + p.rows.length + ' ticked, ' + WS.money(r2(tot)) + ' before overtime and extras.';
+    }
+    mask.querySelectorAll('[data-pw]').forEach(function (c) { c.onchange = paint; });
+    $('pwAll').onclick = function () { mask.querySelectorAll('[data-pw]').forEach(function (c) { c.checked = true; }); paint(); };
+    $('pwNone').onclick = function () { mask.querySelectorAll('[data-pw]').forEach(function (c) { c.checked = false; }); paint(); };
+    paint();
+  }
+  if (!document.getElementById('pwCss')) {
+    var pwc = document.createElement('style'); pwc.id = 'pwCss';
+    pwc.textContent = '.pw-list{display:grid;gap:6px;max-height:min(52vh,460px);overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px}' +
+      '.pw-row{display:flex;gap:10px;align-items:center;padding:8px 6px;border-radius:8px;cursor:pointer}.pw-row:hover{background:var(--soft)}' +
+      '.pw-row input{width:20px;height:20px;flex:0 0 20px}.pw-n{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}';
+    document.head.appendChild(pwc);
   }
 
   /* ---------------- step 3: who gets it ---------------- */
   function askTo(p) {
     var list = savedTo();
     var labels = ['Accountant\'s email', 'Also send to', 'And to'];
-    var body = stepsBar(2) +
+    var body = stepsBar(3) +
       '<h3 style="margin:0 0 6px;font-size:17px">Who gets it?</h3>' +
       '<div class="hint" style="margin-bottom:14px">Up to three email addresses. They are remembered for next time.</div>' +
       labels.map(function (l, n) {
@@ -690,9 +768,10 @@
 
   /* ---------------- step 4: check and send ---------------- */
   function review(p, to) {
-    p = WS.fitterPay(p.from, p.to, p.byPeriod);
+    p = WS.fitterPay(p.from, p.to, p.byPeriod, p.pick);
     var t = p.totals, file = WS.payFile(p);
-    var body = stepsBar(3) +
+    var left = p.pick ? WS.fitterPay(p.from, p.to, p.byPeriod).rows.filter(function (r) { return p.pick.indexOf(r.fitter.id) < 0; }).map(function (r) { return r.fitter.name; }) : [];
+    var body = stepsBar(4) +
       '<div class="muted sm">Fitter pay for</div><div class="b" style="margin-bottom:12px">' + esc(periodLabel(p)) + '</div>' +
       '<div class="tablewrap"><table class="tbl"><thead><tr><th>Fitter</th><th class="num hide-sm">Hours</th><th class="num hide-sm">Basic</th>' +
       '<th class="num"><span class="hide-sm">Overtime and extras</span><span class="only-sm">Added</span></th><th class="num">Total</th></tr></thead><tbody>' +
@@ -704,6 +783,7 @@
       '<td class="num b">' + WS.money(r2(t.otPay + t.extra)) + '</td><td class="num b">' + WS.money(t.total) + '</td></tr></tbody></table></div>' +
       '<div class="card tight" style="margin:14px 0 0;box-shadow:none">' +
       '<div class="muted sm">To</div><div class="b" id="rvTo">' + esc(to.join(', ')) + '</div>' +
+      (left.length ? '<div class="muted sm" style="margin-top:8px">Not in this send</div><div id="rvLeft">' + esc(andList(left)) + '</div>' : '') +
       '<div class="muted sm" style="margin-top:8px">Subject</div><div>' + esc(WS.state.settings.name + ': fitter pay, ' + periodLabel(p)) + '</div>' +
       '<div class="muted sm" style="margin-top:8px">Attached</div><div class="mono sm">' + esc(file) + '</div></div>';
     var extra = '<button class="btn alt" id="rvBack">Back</button>' +
@@ -723,14 +803,14 @@
   function sent(p, to, file) {
     var st = WS.state;
     st.paySent = st.paySent || [];
-    st.paySent.unshift({ at: WS.nowStamp(), from: p.from, to: p.to, to_: to.slice(), file: file, total: p.totals.total });
+    st.paySent.unshift({ at: WS.nowStamp(), from: p.from, to: p.to, to_: to.slice(), file: file, total: p.totals.total, who: p.rows.map(function (r) { return r.fitter.name; }) });
     if (st.paySent.length > 30) st.paySent.length = 30;
     WS.save();
     O.closeModal();
     if (O.screen === 'money' || O.screen === 'fitterpay') O.render();
     var msg = 'Sent to ' + andList(to) + ' with ' + file + ' attached.';
     O.modal('Sent',
-      stepsBar(4) +
+      stepsBar(5) +
       '<div class="note" id="fpDone"><b>' + esc(msg) + '</b></div>' +
       '<div class="hint" style="margin-top:12px">' + plural(p.rows.length, 'fitter', 'fitters') + ', ' + WS.money(p.totals.total) + ' in total for ' +
       esc(periodLabel(p)) + '. It is in the Sent list on this screen.</div>' +
