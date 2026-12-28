@@ -72,7 +72,7 @@ function heroSlot(it, kind, label, hint) {
   var p = (it.data.photos || []).filter(function (q) { return q.kind === kind; }).pop();
   var pick = function (cls, inner) { return '<label class="' + cls + '"><input type="file" accept="image/*" data-one="' + kind + '" hidden>' + inner + '</label>'; };
   return '<div class="jc-hs" data-hero="' + kind + '"><b class="jc-hl">' + label + '</b>' +
-    (p ? '<button class="jc-hp" data-pv="' + esc(p.path) + '" aria-label="Open ' + label + ' photo"><img data-ph="' + esc(p.path) + '" alt="' + label + '"></button>' + pick('btn ghost sm jc-hch', 'Change')
+    (p ? '<button class="jc-hp jc-hfull" data-pv="' + esc(p.path) + '" aria-label="Open ' + label + ' photo"><img class="jc-hbg" data-ph="' + esc(p.path) + '" alt="" aria-hidden="true"><img class="jc-him" data-ph="' + esc(p.path) + '" alt="' + label + '"></button>' + pick('btn ghost sm jc-hch', 'Change')
        : pick('jc-hp jc-hempty', '<span>+ ' + hint + '</span>')) + '</div>';
 }
 function hero(it) {
@@ -188,14 +188,14 @@ G.jobStory = function (it, at, custom) {
   el.innerHTML = '<div class="jc-sbar">' + (many ? '<i class="all"><u></u></i>' : s.map(function () { return '<i></i>'; }).join('')) + '</div>' +
     '<div class="jc-stop"><b>' + esc(it.data.t || it.data.title || '') + '</b><button class="jc-sx" aria-label="Close">×</button></div>' +
     '<div class="jc-sview"><img alt=""><span class="ach-none" hidden>Photo not loading</span><button class="jc-snav prev" aria-label="Previous photo">‹</button><button class="jc-snav next" aria-label="Next photo">›</button></div>' +
-    '<div class="jc-scap"><b></b><span></span><small></small><button class="btn ghost sm" data-sedit hidden>Change day or phase</button></div>';
+    '<div class="jc-scap"><b></b><span></span><small></small><button class="btn ghost sm" data-sedit hidden>Change day or phase</button><button class="btn bad sm" data-sdel hidden>Delete photo</button></div>';
   document.body.appendChild(el);
   var img = $('img', el), miss = $('.jc-sview .ach-none', el), prevFocus = document.activeElement;
   var show = function (n) {
     i = Math.max(0, Math.min(n, s.length - 1)); var c = s[i];
     if (many) $('.jc-sbar u', el).style.width = Math.round((i + 1) * 100 / s.length) + '%'; else $$('.jc-sbar i', el).forEach(function (b, k) { b.className = k <= i ? 'on' : ''; });
     $('.jc-scap b', el).textContent = c.lab; $('.jc-scap span', el).textContent = c.sub || ''; $('.jc-scap small', el).textContent = (i + 1) + ' of ' + s.length;
-    $('.prev', el).disabled = i === 0; $('.next', el).disabled = i === s.length - 1; $('[data-sedit]', el).hidden = !c.prog;
+    $('.prev', el).disabled = i === 0; $('.next', el).disabled = i === s.length - 1; $('[data-sedit]', el).hidden = !c.prog; $('[data-sdel]', el).hidden = !c.del;
     img.hidden = false; miss.hidden = true; img.removeAttribute('src'); img.alt = c.lab;
     photoUrl(c.p.path).then(function (u) { if (s[i] === c) img.src = u; }).catch(function () { img.hidden = true; miss.hidden = false; });
     [i - 1, i + 1].forEach(function (k) { if (s[k]) photoUrl(s[k].p.path).then(function (u) { new Image().src = u; }).catch(function () {}); });
@@ -218,6 +218,7 @@ G.jobStory = function (it, at, custom) {
   v.addEventListener('touchend', function (e) { if (x0 === null) return; var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
     if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) show(i + (dx < 0 ? 1 : -1)); else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) shut(); });
   $('[data-sedit]', el).addEventListener('click', function () { var p = s[i].p; shut(); progEdit(byId(it.id), p.path); });
+  $('[data-sdel]', el).addEventListener('click', function () { var c = s[i]; if (c.del && confirm('Delete this photo?')) { shut(); c.del(c.p.path); } });
   show(i); $('.jc-sx', el).focus();
 };
 function okDay(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v) ? (v > G.today() ? G.today() : v) : null; }
@@ -294,11 +295,17 @@ G.jobPage = function (pg, it) {
     upload(it, Array.prototype.slice.call(inp.files || []), 'progress', false, { day: okDay(day) || G.today(), phase: sel && sel.value || null }); }); });
   $$('[data-story]', pg).forEach(function (b) { b.addEventListener('click', function () { G.jobStory(byId(it.id), +b.dataset.story); }); });
   if ($('#jStory')) $('#jStory').addEventListener('click', function () { G.jobStory(byId(it.id), 0); });
-  $$('[data-pv]', pg).forEach(function (b) { b.addEventListener('click', function () { var path = b.dataset.pv; photoUrl(path).then(function (u) {
-    G.openDrawer('<img class="jc-big-ph" src="' + esc(u) + '" alt="Photo"><div class="btns"><a class="btn ghost" href="' + esc(u) + '" target="_blank" rel="noopener">Open full size</a><button class="btn bad" id="phDel">Delete photo</button></div>', function (dr) {
-      $('#phDel', dr).addEventListener('click', function () { if (!confirm('Delete this photo?')) return; var cur = byId(it.id); G.storage('DELETE', 'object/vault/' + path).catch(function () {}).then(function () { return save(cur, { photos: (cur.data.photos || []).filter(function (p) { return p.path !== path; }) }, 'Photo deleted'); }).then(G.closeDrawer); });
-    });
-  }).catch(G.fail); }); });
+  // 28 Dec (George, sleeper steps): a photo opened in the side panel, cropped. It now opens full screen, centred and scaled to fit,
+  // in the same viewer as the project story. Now and The goal swipe between each other; other photos between their own kind.
+  $$('[data-pv]', pg).forEach(function (b) { b.addEventListener('click', function () {
+    var path = b.dataset.pv, cur = byId(it.id), ph = cur.data.photos || [], me = ph.filter(function (p) { return p.path === path; })[0]; if (!me) return;
+    var drop = function (pth) { var c2 = byId(it.id); G.storage('DELETE','object/vault/' + pth).catch(function () {}).then(function () { return save(c2, { photos: (c2.data.photos || []).filter(function (p) { return p.path !== pth; }) }, 'Photo deleted'); }); };
+    var heroK = { now: 'Now', goal: 'The goal' }, list;
+    if (heroK[me.kind]) list = ['now', 'goal'].map(function (k) { return ph.filter(function (p) { return p.kind === k; }).pop(); }).filter(Boolean).map(function (p) { return { p: p, lab: heroK[p.kind], sub: p.kind === 'now' ? 'How it looks today' : 'How you want it finished', del: drop }; });
+    else list = ph.filter(function (p) { return p.kind === me.kind; }).map(function (p) { return { p: p, lab: me.kind === 'after' ? 'After' : 'Before', sub: short(p.at.slice(0, 10)), del: drop }; });
+    var at = 0; list.forEach(function (x, k) { if (x.p.path === path) at = k; });
+    G.jobStory(cur, at, list);
+  }); });
 };
 // A little progress on each board row: photos and steps.
 G.jobMeta = function (d) {
