@@ -260,7 +260,7 @@
          paid at his normal day (or the hours put on it). Sick and other time off are listed, not paid here. */
       var R = WS.payRulesOf ? WS.payRulesOf(f) : null, otF = WS.otAfterOf(f), noOt = WS.noOtOf(f);
       var bankH = 0, bankDays = 0;
-      var hours = 0, basicHours = 0, over = 0, worked = 0, labour = 0, satH = 0, holH = 0, sickH = 0, offH = 0, autoOt = 0, colH = 0, byDay = [], open = [], wkDays = 0;
+      var wkPast = 0, hours = 0, basicHours = 0, over = 0, worked = 0, labour = 0, satH = 0, holH = 0, sickH = 0, offH = 0, autoOt = 0, colH = 0, byDay = [], open = [], wkDays = 0;
       days.forEach(function (dd) {
         labour += job[dd] || 0;
         if (WS.daySplit && WS.daySplit(f, dd).open && !(gateRaw[dd] > 0) && !WS.payApproved(f, dd)) open.push(dd);   // never clocked off: held, said on screen
@@ -290,6 +290,7 @@
         if (isBank) { bankH += h; bankDays += dw0; return; }
         basicHours += noOt ? h : Math.min(h, otF);
         if (!noOt && h - otF >= 0.25) over += h - otF;
+        wkPast += Math.max(0, h - otF);
         worked += dw0;
       });
       hours = r2(hours); basicHours = r2(basicHours); over = r2(over); labour = r2(Math.min(labour, hours));
@@ -319,6 +320,10 @@
         auto: !!R, rules: R || RR, noOt: noOt, weekendHours: satH, weekendPay: satPay, bankHours: bankH, bankPay: bankPay, holidayHours: holH, holidayPay: holPay, sickHours: sickH, sickPay: sickPay, otherOffHours: offH, collegeHours: r2(colH), byDay: byDay,
         extra: extra, note: x && !x.none ? (x.note || '') : '', answered: !!x || !!R,
         payAdjH: paH, payAdjPay: paPay, payAdjJobs: pa.jobs,
+        /* overtime saved by hand that is more than the weekday hours past his day, while he has weekend or bank holiday hours on
+           their own lines (28 Dec: one technician's overtime was typed when the weekend was still in his basic, so it held weekend hours
+           too). Only a warning: no figure or total is changed by it, and the send goes on. Rules off only. */
+        otWarn: !R && otHours > r2(wkPast) + 0.25 && (satH > 0 || bankH > 0) ? { saved: otHours, wk: r2(wkPast), we: satH, bank: bankH, wkDays: wkDays, bankDays: bankDays, rate: RR.weekendRate } : null,
         total: r2(basic + otPay + satPay + bankPay + holPay + sickPay + extra + paPay)
       };
     });
@@ -330,6 +335,21 @@
         weekendHours: sum('weekendHours'), weekendPay: sum('weekendPay'), bankHours: sum('bankHours'), bankPay: sum('bankPay'), holidayHours: sum('holidayHours'), holidayPay: sum('holidayPay'), sickHours: sum('sickHours'), sickPay: sum('sickPay'), collegeHours: sum('collegeHours') }
     };
   };
+  WS.otWarnText = function (r) {
+    var w = r.otWarn; if (!w) return '';
+    var first = String(r.fitter.name || '').split(' ')[0], day = r.pay.type === 'day';
+    var we = w.we ? (day ? plural(w.wkDays, 'weekend day', 'weekend days') : WS.dur(w.we) + ' weekend') : '', bk = w.bank ? WS.dur(w.bank) + ' bank holiday' : '';
+    return first + ': ' + WS.dur(w.saved) + ' overtime saved, but only about ' + WS.dur(w.wk) + ' are past their normal day on weekdays. Their ' +
+      [we, bk].filter(Boolean).join(' and ') + ' hours are now paid on their own line' + (w.we ? ' at ' + w.rate + ' times' : '') + '. Check the overtime so the weekend is not paid twice.';
+  };
+  function warnBox(rows, id) {
+    var ws = rows.filter(function (r) { return r.otWarn; });
+    if (!ws.length) return '';
+    return '<div class="flagbox" id="' + id + '" style="margin-bottom:12px">' + ws.map(function (r) {
+      return '<div data-otwarn="' + esc(r.fitter.id) + '" style="margin:4px 0">' + esc(WS.otWarnText(r)) +
+        ' <button type="button" class="btn alt sm" data-otfix="' + esc(r.fitter.id) + '">Check ' + esc(String(r.fitter.name).split(' ')[0]) + '\'s overtime</button></div>';
+    }).join('') + '</div>';
+  }
   function current() { var pp = WS.payPeriod(O.payMode); return WS.fitterPay(pp[0], pp[1], true); }
 
   /* ---------------- the spreadsheet ---------------- */
@@ -452,6 +472,7 @@
       (p.rows.some(function (r) { return r.missing; }) ? '<div class="flagbox" style="margin-bottom:12px">No pay rate yet for ' +
         esc(andList(p.rows.filter(function (r) { return r.missing; }).map(function (r) { return r.fitter.name; }))) + ', so their basic pay shows as nothing. ' +
         '<button type="button" class="lnk" data-fprate="1">Add pay rate</button></div>' : '') +
+      warnBox(p.rows, 'fpOtWarn') +
       '<div class="tablewrap scroller"><table class="tbl" id="fpTbl"><thead><tr><th>Fitter</th>' +
       '<th class="num hide-sm">Days</th><th class="num">Hours</th><th class="num hide-sm">Rate</th><th class="num hide-sm">Basic pay</th>' +
       '<th class="num hide-sm">Overtime</th><th class="num hide-sm">Extras</th><th class="num">Total</th><th class="hide-sm"></th></tr></thead><tbody>' +
@@ -532,6 +553,9 @@
     var xb = $('fpXlsx');
     if (xb) xb.onclick = function () { downloadXlsx(current()); };
     $('fpSend').onclick = function () { askWho(current()); };
+    document.querySelectorAll('#fpOtWarn [data-otfix]').forEach(function (b) {
+      b.onclick = function () { var p = current(); p.rows.forEach(function (r, i) { if (r.fitter.id === b.dataset.otfix) askExtras(p, i, true); }); };
+    });
     document.querySelectorAll('[data-fpx]').forEach(function (b) {
       b.onclick = function () {
         var p = current();
@@ -613,6 +637,7 @@
       '<h3 style="margin:8px 0 6px;font-size:17px" id="fxQ">' + (r.noOt ? 'Any extras for ' : 'Any overtime or extras for ') + esc(f.name) + '?</h3>' +
       (r.noOt ? '<div class="note" id="fxNoOt" style="margin-bottom:8px;font-weight:700">' + esc(first) + ' is on no overtime: every hour is at the normal rate' + (r.auto ? ' (weekends and bank holidays as the pay rules say)' : '') + '. Add only one off extras here.</div>' : '') +
       '<div class="hint">' + esc(clock) + '</div>' +
+      (r.otWarn ? '<div class="flagbox" id="fxOtWarn" style="margin-bottom:8px">' + esc(WS.otWarnText(r)) + '</div>' : '') +
       (r.over ? '<div class="flagbox" style="margin-bottom:0">The clock shows <b>' + WS.hrs(r.over) + '</b> past ' + WS.dur(r.otAfter) + ', ' + first + '\'s normal day. ' +
         'It is not paid unless you add it as overtime.</div>' : '') +
       '<div class="big2" style="margin:14px 0">' +
@@ -783,6 +808,7 @@
       '<td class="num b">' + WS.money(r2(t.otPay + t.extra)) + '</td><td class="num b">' + WS.money(t.total) + '</td></tr></tbody></table></div>' +
       '<div class="card tight" style="margin:14px 0 0;box-shadow:none">' +
       '<div class="muted sm">To</div><div class="b" id="rvTo">' + esc(to.join(', ')) + '</div>' +
+      (warnBox(p.rows, 'rvOtWarn') ? '<div style="margin-top:12px">' + warnBox(p.rows, 'rvOtWarn') + '</div>' : '') +
       (left.length ? '<div class="muted sm" style="margin-top:8px">Not in this send</div><div id="rvLeft">' + esc(andList(left)) + '</div>' : '') +
       '<div class="muted sm" style="margin-top:8px">Subject</div><div>' + esc(WS.state.settings.name + ': fitter pay, ' + periodLabel(p)) + '</div>' +
       '<div class="muted sm" style="margin-top:8px">Attached</div><div class="mono sm">' + esc(file) + '</div></div>';
@@ -795,6 +821,9 @@
       setTimeout(function () { sent(p, to, file); }, 700);
     }, '', extra);
     $('rvBack').onclick = function () { askTo(p); };
+    mask.querySelectorAll('#rvOtWarn [data-otfix]').forEach(function (b) {   // reopen his overtime; Send again after
+      b.onclick = function () { p.rows.forEach(function (r, i) { if (r.fitter.id === b.dataset.otfix) askExtras(p, i, true); }); };
+    });
     $('rvCsv').onclick = function () { downloadCsv(p); };
     var rx = $('rvXlsx');
     if (rx) rx.onclick = function () { downloadXlsx(p); };
