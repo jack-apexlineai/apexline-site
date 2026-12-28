@@ -787,3 +787,50 @@ body.viewonly .fs-save{display:none}
 /* 28 Dec: the full screen viewer scales any photo to fit the screen, centred, shape kept (it showed big photos at their own size on a laptop). */
 .jc-sview img{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
 .jc-sview .jc-snav{z-index:1}
+
+/* Health graphs: one chart per measure, days side by side (28 Dec) */
+.ahc-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:26px 0 12px}
+.ahc-top .ah-h{margin:0}
+.ahc-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ahc-rg{min-width:118px;text-align:center;font-weight:600;font-size:13px;color:var(--soft)}
+.ahc-nav .btn[disabled]{opacity:.35;cursor:default}
+.ahc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.ahc{position:relative;padding:18px 18px 14px}
+.ahc-act{position:absolute;top:14px;right:14px}
+.ahc-tgt{stroke:rgba(126,211,163,.7);stroke-width:1.2;stroke-dasharray:6 4;vector-effect:non-scaling-stroke}
+.ahc-h{display:flex;flex-direction:column;gap:2px;min-height:68px}
+.ahc-h small{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.ahc-v{font-family:var(--serif);font-size:28px;font-weight:600;line-height:1.15}
+.ahc-v span{font-family:var(--sans);font-size:13px;font-weight:600;color:var(--mute);margin-left:3px}
+.ahc-v .ah-no{font-family:var(--sans);font-size:15px;color:var(--mute);margin:0}
+.ahc-s{font-style:normal;font-size:12.5px;color:var(--mute)}
+.ahc.pick .ahc-s{color:var(--gold2);font-weight:600}
+.ahc-plot{position:relative;margin-top:10px}
+.ahc-plot svg{display:block;width:100%;height:130px;overflow:visible}
+.ahc-b{fill:#C99A2E}
+.ahc-b.now{fill:#F6DC8E}
+.ahc-nil{fill:rgba(255,255,255,.12)}
+.ahc-nil.fut{fill:rgba(255,255,255,.05)}
+.ahc-d{fill:#F6DC8E;stroke:#06241A;stroke-width:1.5}
+.ahc-l{fill:none;stroke:rgba(221,178,74,.55);stroke-width:2;vector-effect:non-scaling-stroke}
+.ahc-avg{stroke:rgba(246,220,142,.45);stroke-width:1;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
+.ahc-hit{fill:transparent;cursor:pointer}
+.ahc-hit.on{fill:rgba(246,220,142,.08)}
+.ahc-x{position:relative;height:18px;margin-top:6px;font-size:11px;color:var(--mute)}
+.ahc-x span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ahc-x span.now{color:var(--gold2);font-weight:700}
+.ahc-ghost{height:130px;border-radius:10px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.04) 0 10%,transparent 10% 14.28%);box-shadow:inset 0 -2px 0 rgba(255,255,255,.08)}
+.ahc-off .ahc-s{max-width:36ch}
+@media (max-width:760px){.ahc-grid{grid-template-columns:1fr}.ahc-plot svg,.ahc-ghost{height:120px}}
+
+/* Today's basics strip (the old Today tab, shortened) */
+.hb-box{margin-top:18px}
+.hb-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.hb{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px var(--line)}
+.hb.ok{box-shadow:inset 0 0 0 1px rgba(126,211,163,.45)}
+.hb small{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+.hb b{font-size:20px;font-weight:700}
+.hb b span{font-size:12.5px;color:var(--mute);font-weight:600}
+.hb-b{display:flex;gap:12px;flex-wrap:wrap;font-size:13px}
+.ah-low{margin-top:18px}
+@media (max-width:760px){.hb-row{grid-template-columns:repeat(2,minmax(0,1fr))}.ahc-top{align-items:flex-start;flex-direction:column}}

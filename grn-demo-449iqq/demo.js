@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 var SB = 'https://ygmsaurgraxbnpirbpyd.supabase.co';
-var STORE = 'grn.demo.v8', PIN = '151226';
+var STORE = 'grn.demo.v9', PIN = '151226';
 var realFetch = window.fetch.bind(window);
 var FILES = {};
 
@@ -140,6 +140,8 @@ function seed() {
   /* journal and health */
   rec('journal', { text: 'Good day. The new unit looks right; need to push on the lease terms.' }, addDays(t, -1));
   rec('journal', { text: 'Long day at the yard. Gym after. Sleep earlier this week.' }, addDays(t, -3));
+  // 28 Dec: three weeks of daily basics so the water and protein graphs have a shape.
+  for (var hb = 1; hb <= 21; hb++) if (hb % 5) rec('health_day', { water: [2, 2.5, 3, 1.5, 3.5, 2.5][hb % 6], protein: [150, 180, 120, 200, 165, 140][hb % 6], meds: true, supps: hb % 3 > 0 }, addDays(t, -hb));
   rec('health_day', { water: 1.5, protein: 90, meds: true, supps: true }, t);
   for (var h = 30; h >= 1; h--) rec('health_log', { weight: Math.round((98 - (30 - h) * 0.12) * 10) / 10, steps: 6000 + (h * 523) % 7000, sleep_hrs: 6 + (h % 4) / 2, resting_hr: 58 + h % 6, from: 'Sample' }, addDays(t, -h));
   /* 27 Dec: the last week as if sent by the HQ Health Shortcut (sample numbers), for the Apple Health overview */

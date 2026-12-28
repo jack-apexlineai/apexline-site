@@ -531,7 +531,7 @@ function reflections(q) {
 G.page('journal', 'Journal', '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 8h6M9 12h6"/>', pJournal, 'Life');
 
 /* ================= HEALTH (27) ================= */
-var hState = { tab: 'today' };
+var hState = { tab: 'apple' };
 var logSpec = [{ k: 'weight', l: 'Weight (kg)', t: 'number', min: 20, maxv: 300, half: 1 }, { k: 'body_fat', l: 'Body fat %', t: 'number', min: 1, maxv: 70, half: 1 }, { k: 'waist', l: 'Waist (cm)', t: 'number', min: 30, maxv: 250, half: 1 }, { k: 'chest', l: 'Chest (cm)', t: 'number', min: 30, maxv: 250, half: 1 }, { k: 'arms', l: 'Arms (cm)', t: 'number', min: 10, maxv: 100, half: 1 }, { k: 'steps', l: 'Steps', t: 'number', min: 0, maxv: 200000, half: 1 }, { k: 'sleep_hrs', l: 'Sleep (hours)', t: 'number', min: 0, maxv: 24, half: 1 }, { k: 'resting_hr', l: 'Resting heart rate', t: 'number', min: 20, maxv: 220, half: 1 }];
 var ckSpec = [{ k: 'name', l: 'Check-up or reminder', req: true, max: 80, ph: 'e.g. Dentist, blood test, eye test' }, { k: 'due', l: 'Next due', t: 'date', req: true, half: 1 }, { k: 'every', l: 'Repeat every (months)', t: 'number', min: 0, maxv: 60, half: 1 }];
 function healthLogs() { return R('health_log').sort(function (a, b) { return a.day < b.day ? -1 : 1; }); }
@@ -549,12 +549,94 @@ var AH = [
 ];
 function ahHas(x, m) { return x[m.k] != null || (m.also && x[m.also] != null); }
 function ahText(x, m) { return m.t ? m.t(x) : m.f(x) + m.w; }
-function appleTab(body, logs) {
+/* Health graphs (28 Dec, George: "throw some graphs in, so when we're scrolling down can compare the days, steps throughout the week, bit like what it does on your iPhone, but all under one roof").
+   One chart per measure, days side by side, Week (Mon to Sun) or Month, arrows to go back. Reads every health_log row (Apple Health and anything he logs himself)
+   plus water and protein from his daily basics. Read only. */
+var ahView = { span: 'week', back: 0 };
+var AHC = [
+  { k: 'steps', l: 'Steps', u: ' steps', ty: 'bar', fmt: function (v) { return ahNum(v); }, none: 'Comes from your HQ Health Shortcut.' },
+  { k: 'active_kcal', l: 'Active energy', u: ' kcal', ty: 'bar', fmt: function (v) { return ahNum(v); }, none: 'Comes from your HQ Health Shortcut.' },
+  { k: 'resting_hr', l: 'Resting heart rate', u: ' bpm', ty: 'dot', fmt: function (v) { return Math.round(v); }, none: 'Comes from your HQ Health Shortcut.' },
+  { k: 'weight', l: 'Weight', u: ' kg', ty: 'dot', fmt: function (v) { return Math.round(v * 10) / 10; }, none: 'Tap + Log to add your weight, or let your Shortcut send it.', log: true },
+  { k: 'workout_mins', alt: true, l: 'Workouts', u: ' min', ty: 'bar', fmt: function (v) { return ahNum(v); }, none: 'Workouts are not sent by your Shortcut yet. Once they are, each day\'s workouts show here.' },
+  { k: 'sleep_hrs', l: 'Sleep', u: '', ty: 'bar', fmt: function (v) { return ahHrs(v).trim(); }, none: 'Sleep is not sent by your Shortcut yet. Once it is, each night\'s sleep shows here.' },
+  { k: 'water', l: 'Water', u: ' L', ty: 'bar', fmt: function (v) { return Math.round(v * 10) / 10; }, none: 'Tap + 0.5 L in Today\'s basics and it shows here.' },
+  { k: 'protein', l: 'Protein', u: ' g', ty: 'bar', fmt: function (v) { return ahNum(v); }, none: 'Tap + 30 g in Today\'s basics and it shows here.' }
+];
+// Like the iPhone: the last 7 or 30 days ending today, so the days line up side by side whatever day of the week it is. Arrows step back a whole period.
+function ahRange() {
+  var n = ahView.span === 'week' ? 7 : 30, d1 = G.addDays(G.today(), -n * ahView.back), d0 = G.addDays(d1, -(n - 1));
+  var days = []; for (var d = d0; d <= d1; d = G.addDays(d, 1)) days.push(d);
+  return { d0: d0, d1: d1, days: days };
+}
+function ahRangeLabel(rg) { return G.dname(rg.d0, { day: 'numeric', month: 'short' }) + ' to ' + G.dname(rg.d1, { day: 'numeric', month: 'short' }); }
+// Workouts: minutes if the Shortcut sends them, otherwise the count.
+function ahWork(byDay) { var mins = Object.keys(byDay).some(function (d) { return byDay[d].workout_mins != null; }); return mins ? { k: 'workout_mins', u: ' min', fmt: function (v) { return ahNum(v); } } : { k: 'workouts', u: '', fmt: function (v) { return ahNum(v) + (+v === 1 ? ' workout' : ' workouts'); } }; }
+function ahChart(m, rg, byDay, t, tgt) {
+  var vals = rg.days.map(function (d) { var y = byDay[d]; return y && y[m.k] != null && y[m.k] !== '' && !isNaN(+y[m.k]) ? +y[m.k] : null; }), have = vals.filter(function (v) { return v != null; });
+  var avg = have.length ? have.reduce(function (a, b) { return a + b; }, 0) / have.length : null;
+  var W = 320, H = 130, pad = 6, n = rg.days.length, cw = W / n, bw = Math.max(3, Math.min(26, cw * 0.62));
+  var lo = 0, hi = have.length ? Math.max.apply(null, have) : 1;
+  if (m.ty === 'dot' && have.length) { var pts = have.concat(tgt != null ? [tgt] : []), mn = Math.min.apply(null, pts), mx = Math.max.apply(null, pts), sp = Math.max(mx - mn, m.k === 'weight' ? 2 : 6); lo = mn - sp * 0.35; hi = mx + sp * 0.35; }
+  if (hi <= lo) hi = lo + 1;
+  var Y = function (v) { return pad + (H - pad * 2) * (1 - (v - lo) / (hi - lo)); };
+  var X = function (i) { return cw * i + cw / 2; };
+  var marks = '', line = '';
+  vals.forEach(function (v, i) {
+    var d = rg.days[i], cls = (d === t ? ' now' : '') + (d > t ? ' fut' : '');
+    if (m.ty === 'bar') marks += v != null && v > 0 ? '<rect class="ahc-b' + cls + '" x="' + (X(i) - bw / 2).toFixed(1) + '" y="' + Y(v).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, H - pad - Y(v)).toFixed(1) + '" rx="' + Math.min(4, bw / 3).toFixed(1) + '"/>' : '<rect class="ahc-nil' + cls + '" x="' + (X(i) - bw / 2).toFixed(1) + '" y="' + (H - pad - 2) + '" width="' + bw.toFixed(1) + '" height="2" rx="1"/>';
+    else if (v != null) { marks += '<circle class="ahc-d' + cls + '" cx="' + X(i).toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="' + (n > 10 ? 3 : 4.5) + '"/>'; line += (line ? ' L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); }
+  });
+  var guide = avg != null && m.ty === 'bar' ? '<line class="ahc-avg" x1="0" x2="' + W + '" y1="' + Y(avg).toFixed(1) + '" y2="' + Y(avg).toFixed(1) + '"/>' : '';
+  if (tgt != null && m.ty === 'dot' && have.length) guide += '<line class="ahc-tgt" x1="0" x2="' + W + '" y1="' + Y(tgt).toFixed(1) + '" y2="' + Y(tgt).toFixed(1) + '"/>';
+  var hits = rg.days.map(function (d, i) { return '<rect class="ahc-hit" data-ahi="' + i + '" x="' + (cw * i).toFixed(1) + '" y="0" width="' + cw.toFixed(1) + '" height="' + H + '"/>'; }).join('');
+  var labs = rg.days.map(function (d, i) { var show = n <= 7 || (n - 1 - i) % 7 === 0; return show ? '<span style="left:' + (X(i) / W * 100).toFixed(2) + '%"' + (d === t ? ' class="now"' : '') + '>' + (n <= 7 ? G.dname(d, { weekday: 'short' }).slice(0, 3) : +d.slice(8)) + '</span>' : ''; }).join('');
+  var tips = rg.days.map(function (d, i) { var v = vals[i]; return G.dname(d, { weekday: 'short', day: 'numeric', month: 'short' }) + ': ' + (v == null ? (d > t ? 'still to come' : 'nothing yet') : m.fmt(v) + m.u); });
+  var sub = avg == null ? 'Nothing in these ' + rg.days.length + ' days, ' + ahRangeLabel(rg) : (have.length > 1 ? 'Daily average, ' : '') + ahRangeLabel(rg) + (tgt != null && m.ty === 'dot' ? ', target ' + m.fmt(tgt) + m.u : '');
+  return '<div class="box ahc" data-ahc="' + m.k + '" data-tips="' + esc(JSON.stringify(tips)) + '">' + (m.log ? '<button class="btn sm ghost ahc-act" id="lAdd2">+ Log</button>' : '') + '<div class="ahc-h"><small>' + m.l + '</small><b class="ahc-v">' + (avg == null ? '<span class="ah-no">None yet</span>' : m.fmt(avg) + '<span>' + m.u + '</span>') + '</b><em class="ahc-s">' + sub + '</em></div>' +
+    '<div class="ahc-plot"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(m.l + ', ' + ahRangeLabel(rg)) + '">' + guide + (line ? '<path class="ahc-l" d="' + line + '"/>' : '') + marks + hits + '</svg><div class="ahc-x">' + labs + '</div></div></div>';
+}
+function ahCharts(rows, tg) {
+  var t = G.today(), rg = ahRange(), byDay = {}, ever = {};
+  rows.forEach(function (r) { var o = byDay[r.day] = byDay[r.day] || {}; Object.keys(r.data || {}).forEach(function (k) { var v = r.data[k]; if (v != null && v !== '' && typeof v !== 'object') { o[k] = v; ever[k] = 1; } }); });
+  var wk = ahWork(byDay);
+  var cards = AHC.map(function (m) {
+    if (m.alt) m = Object.assign({}, m, wk);
+    var never = m.alt ? !ever.workouts && !ever.workout_mins : !ever[m.k];
+    if (never) return '<div class="box ahc ahc-off" data-ahc="' + m.k + '">' + (m.log ? '<button class="btn sm ghost ahc-act" id="lAdd2">+ Log</button>' : '') + '<div class="ahc-h"><small>' + m.l + '</small><b class="ahc-v"><span class="ah-no">Not sent yet</span></b><em class="ahc-s">' + m.none + '</em></div><div class="ahc-plot"><div class="ahc-ghost"></div></div></div>';
+    return ahChart(m, rg, byDay, t, m.k === 'weight' && tg && tg.weight ? +tg.weight : null);
+  });
+  return '<div class="ahc-top" id="ahCharts"><h3 class="ah-h">' + (ahView.back ? 'Earlier ' : 'Last ') + rg.days.length + ' days</h3><div class="ahc-nav">' + G.tabs('ahSpan', [['week', '7 days'], ['month', '30 days']], ahView.span) +
+    '<button class="btn sm ghost" id="ahPrev" aria-label="Earlier">&#8249;</button><span class="ahc-rg" id="ahRg">' + ahRangeLabel(rg) + '</span><button class="btn sm ghost" id="ahNext" aria-label="Later"' + (ahView.back ? '' : ' disabled') + '>&#8250;</button></div></div>' +
+    '<div class="ahc-grid">' + cards.join('') + '</div>';
+}
+function ahWire(body) {
+  $$('#ahSpan [data-tab]', body).forEach(function (b) { b.addEventListener('click', function () { ahView.span = b.dataset.tab; ahView.back = 0; G.render(); }); });
+  var pv = $('#ahPrev', body), nx = $('#ahNext', body);
+  if (pv) pv.addEventListener('click', function () { ahView.back++; G.render(); });
+  if (nx) nx.addEventListener('click', function () { if (ahView.back) { ahView.back--; G.render(); } });
+  // Hover (mouse) or tap a day to read its number, like the iPhone.
+  $$('.ahc[data-tips]', body).forEach(function (c) {
+    var tips = JSON.parse(c.dataset.tips), s = $('.ahc-s', c), s0 = s.innerHTML;
+    var show = function (i) { s.textContent = tips[i]; c.classList.add('pick'); $$('.ahc-hit', c).forEach(function (h) { h.classList.toggle('on', +h.dataset.ahi === i); }); };
+    var hide = function () { s.innerHTML = s0; c.classList.remove('pick'); $$('.ahc-hit.on', c).forEach(function (h) { h.classList.remove('on'); }); };
+    $$('.ahc-hit', c).forEach(function (h) { h.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') show(+h.dataset.ahi); }); h.addEventListener('click', function () { show(+h.dataset.ahi); }); });
+    c.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') hide(); });
+  });
+}
+// Today's basics: the old Today tab, cut down to one strip (water, protein, medication, supplements). Targets open from a button.
+function hBasics(d, tg) {
+  var it = function (lab, val, btns, ok) { return '<div class="hb' + (ok ? ' ok' : '') + '"><small>' + lab + '</small><b>' + val + '</b><span class="hb-b">' + btns + '</span></div>'; };
+  return '<div class="box hb-box" id="hBasics"><div class="box-h"><h2>Today\'s basics</h2><div class="r"><button class="btn sm ghost" id="tEdit">Targets</button></div></div><div class="hb-row">' +
+    it('Water', (d.water || 0) + '<span> / ' + tg.water + ' L</span>', '<button class="linkb" id="w5">+ 0.5 L</button><button class="linkb" id="wm">undo</button>', (d.water || 0) >= tg.water) +
+    it('Protein', (d.protein || 0) + '<span> / ' + tg.protein + ' g</span>', '<button class="linkb" id="p30">+ 30 g</button><button class="linkb" id="pm">undo</button>', (d.protein || 0) >= tg.protein) +
+    it('Medication', d.meds ? 'Taken' : 'Not yet', '<button class="linkb" id="md">' + (d.meds ? 'Undo' : 'Mark taken') + '</button>', d.meds) +
+    it('Supplements', d.supps ? 'Taken' : 'Not yet', '<button class="linkb" id="sp">' + (d.supps ? 'Undo' : 'Mark taken') + '</button>', d.supps) + '</div></div>';
+}
+// Apple Health today: status, the six tiles, and the 7 day list and Shortcut list for lower down.
+function appleTop(logs) {
   var t = G.today(), ap = logs.filter(function (r) { return r.data && r.data.from === 'Apple Health'; });
-  if (!ap.length) {
-    body.innerHTML = G.connecting('Apple Health', 'A Shortcut on your iPhone sends today\'s steps, active energy, resting heart rate and weight here each time it runs. Your health data stays in your own HQ and is never sent anywhere else.', 'The first send from the HQ Health Shortcut on your iPhone') + '<p class="note">It uses the same device key as the Key idea shortcut, made in Settings.</p>';
-    return;
-  }
+  if (!ap.length) return { ap: ap, html: G.connecting('Apple Health', 'A Shortcut on your iPhone sends today\'s steps, active energy, resting heart rate and weight here each time it runs. Your health data stays in your own HQ and is never sent anywhere else.', 'The first send from the HQ Health Shortcut on your iPhone') + '<p class="note">It uses the same device key as the Key idea shortcut, made in Settings.</p>' };
   var stamp = function (r) { return r.updated_at || r.created_at || ''; };
   var newest = ap.slice().sort(function (a, b) { return stamp(a) < stamp(b) ? 1 : -1; })[0], at = stamp(newest) ? G.L(new Date(stamp(newest))) : null;
   var latest = ap[ap.length - 1], x = latest.data, isToday = latest.day === t;
@@ -572,44 +654,56 @@ function appleTab(body, logs) {
     var a = avg(m.k); return a != null && wk.length > 1 ? '7 day average ' + (m.k === 'sleep_hrs' ? ahHrs(a).trim() : ahNum(a)) : '&nbsp;';
   };
   var maxSteps = Math.max.apply(null, days.map(function (d) { return byDay[d] && byDay[d].steps != null ? +byDay[d].steps : 0; }).concat([1]));
-  body.innerHTML = '<div class="box ah-top"><div class="box-h"><h2>Apple Health</h2><div class="r"><span class="chip ' + (gap > 2 ? 'warnc' : 'real') + '" id="ahState">' + (gap > 2 ? 'No new data for ' + gap + ' days' : 'Connected') + '</span></div></div>' +
+  return { ap: ap,
+    html: '<div class="box ah-top"><div class="box-h"><h2>Apple Health</h2><div class="r"><span class="chip ' + (gap > 2 ? 'warnc' : 'real') + '" id="ahState">' + (gap > 2 ? 'No new data for ' + gap + ' days' : 'Connected') + '</span></div></div>' +
       '<p class="ah-meta">Last received <b id="ahWhen">' + esc(when) + '</b> from your HQ Health Shortcut. The numbers for a day keep updating each time it runs.' + (gap > 2 ? ' Open WhatsApp with your phone unlocked and it will send again.' : '') + '</p></div>' +
-    '<h3 class="ah-h">' + esc(dayLab) + '</h3>' +
-    '<div class="kpis ah-k" id="ahKpis">' + AH.map(function (m) { var has = ahHas(x, m); return kpi(m.l, has ? m.f(x) : '<span class="ah-no">' + (sent.indexOf(m) >= 0 ? 'None yet' : 'Not sent yet') + '</span>', sub(m)); }).join('') + '</div>' +
-    '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>Last 7 days</h2></div><ul class="lines ah-days" id="ahDays">' + days.map(function (d) { var y = byDay[d]; return '<li><span class="ah-d"><b>' + G.dname(d, { weekday: 'short' }) + '</b> ' + G.dname(d, { day: 'numeric', month: 'short' }) + '</span><span class="ah-v">' + (y ? sent.filter(function (m) { return ahHas(y, m); }).map(function (m) { return '<span>' + ahText(y, m) + '</span>'; }).join('') + (y.steps != null ? '<i class="ah-bar"><i style="width:' + Math.round(+y.steps / maxSteps * 100) + '%"></i></i>' : '') : '<span class="ah-nil">Nothing sent</span>') + '</span></li>'; }).join('') + '</ul></div></div>' +
-    '<div class="col"><div class="box"><div class="box-h"><h2>What your Shortcut sends</h2></div><ul class="lines" id="ahSent">' + AH.map(function (m) { var ok = sent.indexOf(m) >= 0; return '<li><span class="grow">' + m.l + '</span><span class="chip' + (ok ? ' real' : '') + '">' + (ok ? 'Sent' : 'Not sent yet') + '</span></li>'; }).join('') + '</ul>' +
-      (missing.length ? '<p class="note">' + missing.map(function (m) { return m.l; }).join(' and ') + (missing.length > 1 ? ' are' : ' is') + ' not in your Shortcut yet.</p>' : '') + '</div></div></div>';
+      '<h3 class="ah-h">' + esc(dayLab) + '</h3>' +
+      '<div class="kpis ah-k" id="ahKpis">' + AH.map(function (m) { var has = ahHas(x, m); return kpi(m.l, has ? m.f(x) : '<span class="ah-no">' + (sent.indexOf(m) >= 0 ? 'None yet' : 'Not sent yet') + '</span>', sub(m)); }).join('') + '</div>',
+    days: '<div class="box"><div class="box-h"><h2>Day by day <span>last 7 days</span></h2></div><ul class="lines ah-days" id="ahDays">' + days.map(function (d) { var y = byDay[d]; return '<li><span class="ah-d"><b>' + G.dname(d, { weekday: 'short' }) + '</b> ' + G.dname(d, { day: 'numeric', month: 'short' }) + '</span><span class="ah-v">' + (y ? sent.filter(function (m) { return ahHas(y, m); }).map(function (m) { return '<span>' + ahText(y, m) + '</span>'; }).join('') + (y.steps != null ? '<i class="ah-bar"><i style="width:' + Math.round(+y.steps / maxSteps * 100) + '%"></i></i>' : '') : '<span class="ah-nil">Nothing sent</span>') + '</span></li>'; }).join('') + '</ul></div>',
+    sent: '<div class="box"><div class="box-h"><h2>What your Shortcut sends</h2></div><ul class="lines" id="ahSent">' + AH.map(function (m) { var ok = sent.indexOf(m) >= 0; return '<li><span class="grow">' + m.l + '</span><span class="chip' + (ok ? ' real' : '') + '">' + (ok ? 'Sent' : 'Not sent yet') + '</span></li>'; }).join('') + '</ul>' +
+      (missing.length ? '<p class="note">' + missing.map(function (m) { return m.l; }).join(' and ') + (missing.length > 1 ? ' are' : ' is') + ' not in your Shortcut yet.</p>' : '') + '</div>' };
 }
+/* Health page (28 Dec, George: "make the health section go right to the front, then it'd be reminders. And then the body section, I reckon we could get that in with the
+   Apple Health. That could be a graph ... less tabs. And then today ... put that under one of them, or try and shorten it down").
+   Two tabs: Health (Apple Health today, today's basics, the graphs, last 7 days, body log) and Reminders. */
 function pHealth(pg) {
   var t = G.today(), hd = R('health_day').filter(function (r) { return r.day === t; })[0], d = hd ? hd.data : {}, tg = G.pref('health_targets') || { water: 3, protein: 180 };
+  if (hState.tab !== 'remind') hState.tab = 'apple';
   G.head('Body, daily basics and reminders. No diagnoses.', 'Health');
-  pg.innerHTML = G.tabs('hTabs', [['today', 'Today'], ['body', 'Body'], ['remind', 'Reminders'], ['apple', 'Apple Health']], hState.tab) + '<div id="hBody" style="margin-top:16px"></div>';
+  pg.innerHTML = G.tabs('hTabs', [['apple', 'Health'], ['remind', 'Reminders']], hState.tab) + '<div id="hBody" style="margin-top:16px"></div>';
   G.wireTabs(pg, hState, 'tab');
   var body = $('#hBody'), logs = healthLogs(), last = logs.filter(function (r) { return r.data.weight; }).slice(-1)[0];
   var save = function (patch) { var nd = Object.assign({}, d, patch); return saveRec('health_day', nd, { id: hd && hd.id, day: t }).then(function () { G.render(); }).catch(G.fail); };
-  if (hState.tab === 'today') {
-    body.innerHTML = '<div class="kpis">' + kpi('Water', (d.water || 0) + '<span> / ' + tg.water + ' L</span>', '<button class="linkb" id="w5">+ 0.5 L</button> <button class="linkb" id="wm">undo</button>', (d.water || 0) >= tg.water) + kpi('Protein', (d.protein || 0) + '<span> / ' + tg.protein + ' g</span>', '<button class="linkb" id="p30">+ 30 g</button> <button class="linkb" id="pm">undo</button>', (d.protein || 0) >= tg.protein) + kpi('Medication', d.meds ? 'Taken' : 'Not yet', '<button class="linkb" id="md">' + (d.meds ? 'Undo' : 'Mark taken') + '</button>') + kpi('Supplements', d.supps ? 'Taken' : 'Not yet', '<button class="linkb" id="sp">' + (d.supps ? 'Undo' : 'Mark taken') + '</button>') + '</div>' +
-      '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>Daily targets</h2></div><div class="row2"><label class="fl"><span>Water (litres)</span><input class="in" id="tW" inputmode="decimal" value="' + tg.water + '"></label><label class="fl"><span>Protein (g)</span><input class="in" id="tP" inputmode="numeric" value="' + tg.protein + '"></label></div><div class="row2"><label class="fl"><span>Target weight (kg)</span><input class="in" id="tKg" inputmode="decimal" value="' + (tg.weight || '') + '"></label><div></div></div><button class="btn sm" id="tSave">Save targets</button></div></div>' +
-      '<div class="col"><div class="box"><div class="box-h"><h2>Latest</h2></div>' + (last ? '<ul class="lines"><li><span class="grow">Weight</span><b>' + last.data.weight + ' kg</b></li>' + (tg.weight ? '<li><span class="grow">To target</span><b>' + (Math.round((last.data.weight - tg.weight) * 10) / 10) + ' kg</b></li>' : '') + '<li><span class="grow">Logged</span><span class="asof">' + short(last.day) + (last.data.from ? ' · ' + esc(last.data.from) : '') + '</span></li></ul>' : '<div class="empty sm">Log your weight on the Body tab.</div>') + '</div></div></div>';
-    var step = function (k, by) { var v = Math.max(0, Math.round(((d[k] || 0) + by) * 10) / 10); var p = {}; p[k] = v; save(p); };
-    $('#w5').addEventListener('click', function () { step('water', 0.5); }); $('#wm').addEventListener('click', function () { step('water', -0.5); });
-    $('#p30').addEventListener('click', function () { step('protein', 30); }); $('#pm').addEventListener('click', function () { step('protein', -30); });
-    $('#md').addEventListener('click', function () { save({ meds: !d.meds }); }); $('#sp').addEventListener('click', function () { save({ supps: !d.supps }); });
-    $('#tSave').addEventListener('click', function () { var w = num($('#tW').value), p = num($('#tP').value), kg = num($('#tKg').value); if (!(w > 0) || !(p > 0)) return G.toast('Check the targets'); G.setPref('health_targets', { water: w, protein: p, weight: kg > 0 ? kg : null }).then(function () { G.toast('Saved'); G.render(); }).catch(G.fail); });
-  } else if (hState.tab === 'body') {
-    var wpts = logs.filter(function (r) { return r.data.weight; }).map(function (r) { return { x: r.day, y: +r.data.weight }; });
-    body.innerHTML = '<div class="dash"><div class="col"><div class="box"><div class="box-h"><h2>Weight</h2><div class="r"><button class="btn sm" id="lAdd2">+ Log today</button></div></div>' + G.lineChart(wpts, { unit: ' kg', target: tg.weight || null }) + '</div></div>' +
-      '<div class="col"><div class="box"><div class="box-h"><h2>Log</h2></div>' + (logs.length ? '<ul class="lines">' + logs.slice().reverse().slice(0, 30).map(function (r) { var x = r.data; return '<li class="clk" data-hl="' + r.id + '"><span class="grow"><b>' + G.dname(r.day, { weekday: 'short', day: 'numeric', month: 'short' }) + '</b><br><span class="asof">' + ['weight:kg', 'body_fat:% fat', 'waist:cm waist', 'steps: steps', 'sleep_hrs:h sleep', 'resting_hr: bpm'].map(function (k) { var p = k.split(':'); return x[p[0]] != null ? x[p[0]] + p[1] : null; }).filter(Boolean).join(' · ') + (x.from ? ' · ' + esc(x.from) : '') + '</span></span></li>'; }).join('') + '</ul>' : '<div class="empty sm">Nothing logged yet.</div>') + '</div></div></div>';
-    var openLog = function (r) { editRec('health_log', 'log', [{ k: 'day', l: 'Day', t: 'date', req: true }].concat(logSpec), r, { def: { day: G.today() }, day: function (d2) { return d2.day; }, check: function (d2) { return d2.day > G.today() ? 'That day is in the future' : null; } }); };
-    $('#lAdd2').addEventListener('click', function () { var ex = logs.filter(function (r) { return r.day === t; })[0]; openLog(ex ? Object.assign({}, ex, { data: Object.assign({ day: ex.day }, ex.data) }) : null); });
-    $$('[data-hl]', body).forEach(function (el) { el.addEventListener('click', function () { var r = byId(el.dataset.hl); openLog(Object.assign({}, r, { data: Object.assign({ day: r.day }, r.data) })); }); });
-  } else if (hState.tab === 'remind') {
+  if (hState.tab === 'remind') {
     var cs = R('checkup').sort(function (a, b) { return a.data.due < b.data.due ? -1 : 1; });
     body.innerHTML = '<div class="box"><div class="box-h"><h2>Check-ups and reminders</h2><div class="r"><button class="btn sm" id="cAdd">+ Reminder</button></div></div>' + (cs.length ? '<ul class="lines">' + cs.map(function (c) { var late = c.data.due < t, soon = !late && G.diffDays(t, c.data.due) <= 14; return '<li><span class="grow clk" data-ck="' + c.id + '"><b>' + esc(c.data.name) + '</b><br><span class="asof">' + (c.data.every ? 'every ' + c.data.every + ' months' : 'one-off') + '</span></span><span class="chip ' + (late ? 'badc' : soon ? 'warnc' : '') + '">' + (late ? 'Overdue ' : 'Due ') + short(c.data.due) + '</span><button class="btn sm ghost" data-ckd="' + c.id + '">Done</button></li>'; }).join('') + '</ul>' : empty('Add the dentist, blood tests, eye tests and anything else you need reminding of.')) + '</div>';
     $('#cAdd').addEventListener('click', function () { editRec('checkup', 'reminder', ckSpec, null, { def: { every: 6 } }); });
     $$('[data-ck]', body).forEach(function (el) { el.addEventListener('click', function () { editRec('checkup', 'reminder', ckSpec, byId(el.dataset.ck)); }); });
     $$('[data-ckd]', body).forEach(function (b) { b.addEventListener('click', function () { var c = byId(b.dataset.ckd), d2 = Object.assign({}, c.data, { last: t }); if (c.data.every) { var dt = new Date(t + 'T12:00:00Z'); dt.setUTCMonth(dt.getUTCMonth() + +c.data.every); d2.due = dt.toISOString().slice(0, 10); saveRec('checkup', d2, { id: c.id }).then(function () { G.toast('Next one ' + short(d2.due)); G.render(); }).catch(G.fail); } else delRec(c.id).then(function () { G.toast('Done'); G.render(); }).catch(G.fail); }); });
-  } else appleTab(body, logs);
+    return;
+  }
+  var top = appleTop(logs);
+  var rows = logs.concat(R('health_day').map(function (r) { return { day: r.day, data: { water: r.data.water, protein: r.data.protein } }; }));
+  var logBox = '<div class="box" id="hLog"><div class="box-h"><h2>Body log <span>weight and measurements</span></h2><div class="r"><button class="btn sm ghost" id="lAdd3">+ Log</button></div></div>' + (logs.length ? '<ul class="lines" id="hLogL">' + logs.slice().reverse().slice(0, 60).map(function (r, k) { var x = r.data; return '<li class="clk" data-hl="' + r.id + '"' + (k >= 10 ? ' hidden' : '') + '><span class="grow"><b>' + G.dname(r.day, { weekday: 'short', day: 'numeric', month: 'short' }) + '</b><br><span class="asof">' + ['weight:kg', 'body_fat:% fat', 'waist:cm waist', 'chest:cm chest', 'arms:cm arms', 'steps: steps', 'sleep_hrs:h sleep', 'resting_hr: bpm'].map(function (k) { var p = k.split(':'); return x[p[0]] != null ? x[p[0]] + p[1] : null; }).filter(Boolean).join(' · ') + (x.from ? ' · ' + esc(x.from) : '') + '</span></span></li>'; }).join('') + '</ul>' + (logs.length > 10 ? '<button class="linkb" id="hLogMore">Show all ' + Math.min(logs.length, 60) + '</button>' : '') : '<div class="empty sm">Nothing logged yet. Tap + Log for your weight, waist and the rest.</div>') + '</div>';
+  body.innerHTML = top.html + hBasics(d, tg) + ahCharts(rows, tg) +
+    '<div class="dash ah-low"><div class="col">' + (top.days || '') + (top.sent || '') + '</div><div class="col">' + logBox + '</div></div>';
+  var step = function (k, by) { var v = Math.max(0, Math.round(((d[k] || 0) + by) * 10) / 10); var p = {}; p[k] = v; save(p); };
+  $('#w5').addEventListener('click', function () { step('water', 0.5); }); $('#wm').addEventListener('click', function () { step('water', -0.5); });
+  $('#p30').addEventListener('click', function () { step('protein', 30); }); $('#pm').addEventListener('click', function () { step('protein', -30); });
+  $('#md').addEventListener('click', function () { save({ meds: !d.meds }); }); $('#sp').addEventListener('click', function () { save({ supps: !d.supps }); });
+  $('#tEdit').addEventListener('click', function () {
+    G.openDrawer('<h3>Daily targets</h3><div class="row2"><label class="fl"><span>Water (litres)</span><input class="in" id="tW" inputmode="decimal" value="' + tg.water + '"></label><label class="fl"><span>Protein (g)</span><input class="in" id="tP" inputmode="numeric" value="' + tg.protein + '"></label></div><div class="row2"><label class="fl"><span>Target weight (kg)</span><input class="in" id="tKg" inputmode="decimal" value="' + (tg.weight || '') + '"></label><div></div></div>' +
+      (last ? '<p class="note">Latest weight ' + last.data.weight + ' kg, ' + short(last.day) + (tg.weight ? ', ' + Math.abs(Math.round((last.data.weight - tg.weight) * 10) / 10) + ' kg ' + (last.data.weight > tg.weight ? 'to go' : 'under target') : '') + '.</p>' : '') +
+      '<div class="btns"><button class="btn" id="tSave">Save targets</button></div>', function (dr) {
+      $('#tSave', dr).addEventListener('click', function () { var w = num($('#tW', dr).value), p = num($('#tP', dr).value), kg = num($('#tKg', dr).value); if (!(w > 0) || !(p > 0)) return G.toast('Check the targets'); G.setPref('health_targets', { water: w, protein: p, weight: kg > 0 ? kg : null }).then(function () { G.closeDrawer(); G.toast('Saved'); G.render(); }).catch(G.fail); });
+    });
+  });
+  var openLog = function (r) { editRec('health_log', 'log', [{ k: 'day', l: 'Day', t: 'date', req: true }].concat(logSpec), r, { def: { day: G.today() }, day: function (d2) { return d2.day; }, check: function (d2) { return d2.day > G.today() ? 'That day is in the future' : null; } }); };
+  var logToday = function () { var ex = logs.filter(function (r) { return r.day === t; })[0]; openLog(ex ? Object.assign({}, ex, { data: Object.assign({ day: ex.day }, ex.data) }) : null); };
+  ['#lAdd2', '#lAdd3'].forEach(function (s) { var b = $(s, body); if (b) b.addEventListener('click', logToday); });
+  $$('[data-hl]', body).forEach(function (el) { el.addEventListener('click', function () { var r = byId(el.dataset.hl); openLog(Object.assign({}, r, { data: Object.assign({ day: r.day }, r.data) })); }); });
+  var more = $('#hLogMore', body); if (more) more.addEventListener('click', function () { $$('#hLogL li[hidden]', body).forEach(function (li) { li.hidden = false; }); more.remove(); });
+  ahWire(body);
 }
 G.page('health', 'Health', '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', pHealth, 'Life');
 
