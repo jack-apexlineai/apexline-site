@@ -90,7 +90,7 @@ G.viewToday = function (pg) {
 };
 
 /* ---------- keep every page read-only for a viewer ---------- */
-var KEEP = '[data-fsw],[data-tab],[data-x],[data-vw],[data-nav],[data-cn],[data-view],[data-cv],[data-pit],.pt';
+var KEEP = '[data-lpo],[data-fsw],[data-tab],[data-x],[data-vw],[data-nav],[data-cn],[data-view],[data-cv],[data-pit],.pt';
 function pass(root) {
   if (!root || !G.isViewer()) return;
   $$('button', root).forEach(function (b) {

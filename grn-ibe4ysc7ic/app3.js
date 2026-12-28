@@ -346,6 +346,108 @@ function toggleHabit(h, day) { var ex = R('habit_tick').filter(function (t) { re
 G.habitDone = habitDone; G.toggleHabit = toggleHabit;
 function goalsAvg() { var g = R('goal').filter(function (x) { return x.data.horizon !== 'Day'; }).filter(function (x) { return (x.data.progress || 0) < 100 || !x.data.due || x.data.due >= G.today(); }); return g.length ? Math.round(g.reduce(function (s, x) { return s + (+x.data.progress || 0); }, 0) / g.length) : null; }
 G.goalsAvg = goalsAvg;
+/* Life plan full page (28 Dec, George: "click onto it and it brings up the whole one year sort of like A4 so I can read it and maybe even like tick it as I'm going down", and score how close he is as a percentage).
+   Ticks and the score live in the same lifeplan record as his words (data.ticks, data.score). A tick never changes his text. */
+var LPH = [['1', '1 year'], ['3', '3 years'], ['5', '5 years'], ['10', '10 years']];
+var LP_BOX = /^\s*(?:[*\-•▪◦·]|☐|☑|☒|✅|✔️?|✓|\[[ xX]?\])\s+/;
+var LP_DONE = /^\s*(?:☑|☒|✅|✔️?|✓|\[[xX]\])\s+/;
+function lpPlan(h) { return R('lifeplan').filter(function (r) { return r.data.h === h; })[0]; }
+// Splits a plan into lines: titles, headings, paragraphs, rules and lines he can tick (any line that starts with *, -, a bullet or a box).
+function lpLines(text) {
+  var seen = {};
+  return String(text || '').split('\n').map(function (raw) {
+    var s = raw.replace(/\s+$/, ''), m = s.match(LP_BOX), tr = s.trim();
+    if (m && s.slice(m[0].length).trim()) {
+      var b = s.slice(m[0].length).trim(), k = b.replace(/\s+/g, ' ').toLowerCase();
+      seen[k] = (seen[k] || 0) + 1;
+      return { t: 'item', text: b, key: seen[k] > 1 ? k + ' #' + seen[k] : k, pre: LP_DONE.test(s) };
+    }
+    if (!tr) return { t: 'gap' };
+    if (/^[\u2500-\u257F_=*~\-]{3,}$/.test(tr) || /^[\u2E3A\u2E3B\u2014\u2015]+$/.test(tr)) return { t: 'rule' };
+    if (tr.length <= 60 && /[A-Z]/.test(tr) && tr === tr.toUpperCase()) return { t: 'title', text: tr };
+    if (tr.length <= 48 && !/[.,;:!?]$/.test(tr)) return { t: 'head', text: tr };
+    return { t: 'para', text: tr };
+  });
+}
+function lpItems(lines) { return lines.filter(function (l) { return l.t === 'item'; }); }
+function lpOn(r, it) { var tk = (r && r.data.ticks) || {}; return tk[it.key] != null ? !!tk[it.key] : it.pre; }
+function lpCount(r) { var its = r ? lpItems(lpLines(r.data.text)) : []; return { n: its.length, done: its.filter(function (it) { return lpOn(r, it); }).length }; }
+function lpScore(r) { var v = r && r.data.score; return v == null || v === '' || isNaN(+v) ? null : Math.max(0, Math.min(100, Math.round(+v))); }
+var LP_TICK = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-11"/></svg>';
+function lpHtml(lines, r, preview) {
+  return lines.map(function (l) {
+    if (l.t === 'gap') return '';
+    if (l.t === 'rule') return '<hr class="lp-rule">';
+    if (l.t === 'title') return '<h2 class="lp-t">' + esc(l.text) + '</h2>';
+    if (l.t === 'head') return '<h4 class="lp-h">' + esc(l.text) + '</h4>';
+    if (l.t === 'para') return '<p class="lp-p">' + esc(l.text) + '</p>';
+    var on = lpOn(r, l);
+    if (preview) return '<div class="lp-i' + (on ? ' on' : '') + '"><span class="lp-bx">' + (on ? LP_TICK : '') + '</span><span class="lp-tx">' + esc(l.text) + '</span></div>';
+    return '<button type="button" class="lp-i' + (on ? ' on' : '') + '" data-lpk="' + esc(l.key) + '" aria-pressed="' + on + '"><span class="lp-bx">' + LP_TICK + '</span><span class="lp-tx">' + esc(l.text) + '</span></button>';
+  }).join('');
+}
+function lpCard(x) {
+  var r = lpPlan(x[0]), c = lpCount(r), sc = lpScore(r), has = r && r.data.text;
+  return '<div class="box lp-card" data-lph="' + x[0] + '"><div class="box-h"><h2>' + x[1] + '</h2>' + (r ? '<div class="r"><span class="asof">updated ' + short(r.updated_at.slice(0, 10)) + '</span></div>' : '') + '</div>' +
+    '<div class="lp-prev clk" role="button" tabindex="0" data-lpo="' + x[0] + '" aria-label="Open your ' + x[1] + ' plan full page">' + (has ? lpHtml(lpLines(r.data.text).slice(0, 18), r, true) : '<p class="lp-ph">Where you, your family, your money and the businesses are in ' + x[1] + '. Tap to write it.</p>') + '</div>' +
+    '<div class="lp-foot">' + (c.n ? '<span class="chip' + (c.done === c.n ? ' real' : '') + '" data-lpc>' + c.done + ' of ' + c.n + ' ticked</span>' : '') +
+    '<div class="lp-sc" title="How close you are"><div class="bar"><i style="width:' + (sc || 0) + '%"></i></div><span class="pc" data-lps>' + (sc == null ? 'No score' : sc + '%') + '</span></div>' +
+    '<button class="btn sm" data-lpo="' + x[0] + '">' + (has ? 'Open full page' : 'Write it') + '</button></div></div>';
+}
+var lpQ = Promise.resolve();
+// One save at a time, each built on the latest saved copy, so quick ticks never undo each other.
+function lpPut(h, change) {
+  var p = lpQ.then(function () { var cur = lpPlan(h); if (!cur) return null; return saveRec('lifeplan', Object.assign({}, cur.data, change(cur.data)), { id: cur.id }); });
+  lpQ = p.catch(function () {});
+  return p;
+}
+function lpOpen(h) {
+  var x = LPH.filter(function (y) { return y[0] === h; })[0]; if (!x) return;
+  var ro = !!(G.isViewer && G.isViewer()), editing = !lpPlan(h) || !lpPlan(h).data.text;
+  if (ro) editing = false;
+  G.openDrawer('<div class="lp-sheet" id="lpSheet" data-h="' + h + '"></div>', function (dr) {
+    dr.classList.add('lp-open');
+    var sheet = $('#lpSheet', dr), x0 = $('[data-x]', dr);
+    // The close button checks for unsaved words first.
+    var xn = x0.cloneNode(true); x0.parentNode.replaceChild(xn, x0);
+    xn.addEventListener('click', function () { var ta = $('#lpT', dr), r = lpPlan(h); if (ta && ta.value.trim() !== ((r && r.data.text) || '').trim() && !confirm('Close without saving your changes?')) return; G.closeDrawer(); G.render(); });
+    var saved = function (msg) { var el = $('#lpSaved', sheet); if (el) { el.textContent = msg; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(function () { el.classList.remove('on'); }, 1600); } };
+    var draw = function () {
+      var r = lpPlan(h), lines = r ? lpLines(r.data.text) : [], c = lpCount(r), sc = lpScore(r);
+      sheet.innerHTML = '<div class="lp-bar"><div class="lp-ttl"><span class="lp-k">Life plan</span><h3>' + x[1] + '</h3></div><span class="lp-saved" id="lpSaved"></span>' + (!ro && !editing ? '<button class="btn sm ghost" id="lpEdit">Edit</button>' : '') + '</div>' +
+        '<div class="lp-paper">' + (editing
+          ? '<textarea class="ta lp-ta" id="lpT" placeholder="Where you, your family, your money and the businesses are in ' + x[1] + '">' + esc(r ? r.data.text : '') + '</textarea><p class="note lp-tip">Start a line with * or ☐ and you can tick it off as you go.</p><div class="btns"><button class="btn" id="lpSave">Save</button>' + (r && r.data.text ? '<button class="btn ghost" id="lpCancel">Cancel</button>' : '') + '</div>'
+          : '<div class="lp-score"><div class="lp-sh"><span>How close are you to your ' + x[1] + ' plan?</span><b id="lpPct">' + (sc == null ? 'No score yet' : sc + '%') + '</b></div><input class="lp-rng" type="range" min="0" max="100" step="5" id="lpRng" value="' + (sc || 0) + '" aria-label="How close you are, as a percentage"><p class="lp-note" id="lpCnt">' + (c.n ? 'You have ticked ' + c.done + ' of ' + c.n + ' lines (' + Math.round(c.done / c.n * 100) + '%).' : 'Start a line with * or ☐ in your plan and you can tick it off here.') + '</p></div>' +
+            '<div class="lp-doc">' + lpHtml(lines, r, false) + '</div>') + '</div>';
+      var ed = $('#lpEdit', sheet); if (ed) ed.addEventListener('click', function () { editing = true; draw(); $('#lpT', sheet).focus(); });
+      var cn = $('#lpCancel', sheet); if (cn) cn.addEventListener('click', function () { editing = false; draw(); });
+      var sv = $('#lpSave', sheet);
+      if (sv) sv.addEventListener('click', function () {
+        var cur = lpPlan(h), text = $('#lpT', sheet).value.trim(), keep = {}, old = (cur && cur.data.ticks) || {};
+        lpItems(lpLines(text)).forEach(function (it) { if (old[it.key] != null) keep[it.key] = old[it.key]; });
+        sv.disabled = true;
+        lpQ.then(function () { var c2 = lpPlan(h); return saveRec('lifeplan', Object.assign({}, c2 ? c2.data : {}, { h: h, text: text, ticks: keep }), { id: c2 && c2.id }); })
+          .then(function () { editing = !text; G.toast('Saved'); draw(); G.render(); }).catch(function (e) { sv.disabled = false; G.fail(e); });
+      });
+      var rg = $('#lpRng', sheet);
+      if (rg) {
+        rg.addEventListener('input', function () { $('#lpPct', sheet).textContent = rg.value + '%'; });
+        rg.addEventListener('change', function () { if (ro) return; var v = +rg.value; lpPut(h, function () { return { score: v }; }).then(function () { saved('Score saved'); G.render(); }).catch(function (e) { G.fail(e); draw(); }); });
+      }
+      $$('[data-lpk]', sheet).forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (ro) return;
+          var k = b.dataset.lpk, on = b.getAttribute('aria-pressed') !== 'true';
+          b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on);
+          var n = $$('[data-lpk]', sheet), d = n.filter(function (z) { return z.getAttribute('aria-pressed') === 'true'; }).length;
+          $('#lpCnt', sheet).textContent = 'You have ticked ' + d + ' of ' + n.length + ' lines (' + Math.round(d / n.length * 100) + '%).';
+          lpPut(h, function (dt) { var t2 = Object.assign({}, dt.ticks || {}); t2[k] = on; return { ticks: t2 }; }).then(function () { saved('Saved'); G.render(); }).catch(function (e) { G.fail(e); draw(); });
+        });
+      });
+    };
+    draw();
+  });
+}
 function pGrowth(pg) {
   G.head('Goals, habits, the long plan and how you decide', 'Growth');
   var gTabs = [['goals', 'Goals'], ['habits', 'Habits'], ['plan', 'Life plan'], ['dec', 'Decisions'], ['score', 'Scorecard'], ['books', 'Books']];
@@ -376,9 +478,8 @@ function pGrowth(pg) {
     $$('[data-h]', body).forEach(function (el) { el.addEventListener('click', function () { editRec('habit', 'habit', [{ k: 'name', l: 'Habit', req: true, max: 60 }, { k: 'archived', l: 'Stop tracking', t: 'check', cl: 'Archived' }], byId(el.dataset.h)); }); });
     $$('[data-ht]', body).forEach(function (b) { b.addEventListener('click', function () { b.disabled = true; toggleHabit(byId(b.dataset.ht), b.dataset.d).then(G.render).catch(G.fail); }); });
   } else if (grState.tab === 'plan') {
-    var pl = function (h) { return R('lifeplan').filter(function (r) { return r.data.h === h; })[0]; };
-    body.innerHTML = '<div class="grid2">' + [['1', '1 year'], ['3', '3 years'], ['5', '5 years'], ['10', '10 years']].map(function (x) { var r = pl(x[0]); return '<div class="box"><div class="box-h"><h2>' + x[1] + '</h2>' + (r ? '<div class="r"><span class="asof">updated ' + short(r.updated_at.slice(0, 10)) + '</span></div>' : '') + '</div><textarea class="ta" id="lp' + x[0] + '" style="min-height:150px" placeholder="Where you, your family, your money and the businesses are in ' + x[1] + '">' + esc(r ? r.data.text : '') + '</textarea><button class="btn sm" data-lp="' + x[0] + '" style="margin-top:10px">Save</button></div>'; }).join('') + '</div>';
-    $$('[data-lp]', body).forEach(function (b) { b.addEventListener('click', function () { var h = b.dataset.lp, r = pl(h); saveRec('lifeplan', { h: h, text: $('#lp' + h).value.trim() }, { id: r && r.id }).then(function () { G.toast('Saved'); G.render(); }).catch(G.fail); }); });
+    body.innerHTML = '<div class="grid2">' + LPH.map(lpCard).join('') + '</div>';
+    $$('[data-lpo]', body).forEach(function (el) { var go = function () { lpOpen(el.dataset.lpo); }; el.addEventListener('click', go); el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); });
   } else if (grState.tab === 'dec') {
     var ds = R('decision').sort(function (a, b) { return (a.data.date || '') < (b.data.date || '') ? 1 : -1; });
     body.innerHTML = '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="dAdd">+ Decision</button><span class="note">Write it down when you decide. Review it later and keep the lesson.</span></div>' + (ds.length ? '<div class="grid2">' + ds.map(function (r) { var d = r.data, due = d.review && d.review <= t && !d.outcome; return '<div class="box card clk" data-dc="' + r.id + '"><div class="box-h"><h2 style="text-transform:none;letter-spacing:0;font-size:15px">' + esc(d.title) + '</h2><div class="r">' + (due ? '<span class="chip warnc">Review due</span>' : d.outcome ? '<span class="chip real">Reviewed</span>' : '') + '</div></div><p class="asof">' + (d.date ? short(d.date) : '') + '</p>' + (d.chosen ? '<p class="note" style="margin-top:6px">' + esc(d.chosen).slice(0, 180) + '</p>' : '') + (d.lessons ? '<p class="note goodc" style="margin-top:6px">Lesson: ' + esc(d.lessons).slice(0, 140) + '</p>' : '') + '</div>'; }).join('') + '</div>' : empty('No decisions logged yet.'));

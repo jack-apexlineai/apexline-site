@@ -458,12 +458,13 @@ window.addEventListener('hashchange', function () { closeDrawer(); render(); win
 
 /* ---------- drawer ---------- */
 function openDrawer(html, wire) {
+  $('#drawer').classList.remove('lp-open');
   $('#drawer').innerHTML = '<button class="x" data-x>×</button>' + html;
   $('#drawer').hidden = false; $('#drawerBg').hidden = false;
   $('#drawer [data-x]').addEventListener('click', closeDrawer);
   if (wire) wire($('#drawer'));
 }
-function closeDrawer() { $('#drawer').hidden = true; $('#drawerBg').hidden = true; $('#drawer').innerHTML = ''; }
+function closeDrawer() { $('#drawer').classList.remove('lp-open'); $('#drawer').hidden = true; $('#drawerBg').hidden = true; $('#drawer').innerHTML = ''; }
 $('#drawerBg').addEventListener('click', closeDrawer);
 function areaPicker(cur) { return '<div class="areas" data-areas>' + AREAS.map(function (a) { return '<button type="button" data-a="' + a + '" style="--c:' + AC[a] + '" class="' + (a === cur ? 'on' : '') + '">' + a + '</button>'; }).join('') + '</div>'; }
 function wireAreas(root) { $$('[data-areas] button', root).forEach(function (b) { b.addEventListener('click', function () { $$('button', b.parentNode).forEach(function (x) { x.classList.toggle('on', x === b); }); }); }); }

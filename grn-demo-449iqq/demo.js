@@ -5,7 +5,7 @@
 (function () {
 'use strict';
 var SB = 'https://ygmsaurgraxbnpirbpyd.supabase.co';
-var STORE = 'grn.demo.v7', PIN = '151226';
+var STORE = 'grn.demo.v8', PIN = '151226';
 var realFetch = window.fetch.bind(window);
 var FILES = {};
 
@@ -121,7 +121,10 @@ function seed() {
   rec('milestone', { title: 'Tax pot halfway', date: addDays(t, -10), done: true });
   var H = ['Gym or swim', 'Read 20 pages', 'No phone after 21:00', '3 litres of water'].map(function (n) { return rec('habit', { name: n }); });
   for (var d = 1; d <= 14; d++) H.forEach(function (h, j) { if ((d + j) % 3) rec('habit_tick', { h: h.id }, addDays(t, -d)); });
-  [['1', 'Second workshop open and profitable. Tax pot full by January.'], ['3', 'Smallholding bought. Three businesses running without me day to day.'], ['5', 'Property portfolio of 5. Steak and jazz bar open.'], ['10', 'Financially free. Time with the family first.']].forEach(function (x) { rec('lifeplan', { h: x[0], text: x[1] }); });
+  // 28 Dec: plans written like a real one, with headings and lines to tick, so the full page and ticks show in the demo.
+  var P1 = 'MY 12-MONTH PLAN\n\nA year of steady growth, a calmer diary and more time at home.\n\n💰 Money\n* Clear the van finance.\n* Tax pot full by January.\n* Build savings to six months of costs.\n\n📈 Business\n* Second workshop open and profitable.\n* Hire a workshop manager.\n* Every job priced from the HQ.\n\n❤️ Family\n* Two date nights a month.\n* A week away in the summer, phone off.\n\n🧠 Me\n* Down to 92 kg.\n* Read 12 books.';
+  var P5 = 'MY 5-YEAR PLAN\n\nThree businesses running without me day to day.\n\n🏡 Property\n☐ Second unit bought outright.\n☐ Property portfolio of 5.\n\n📈 Business\n☐ A holiday let by the coast.\n☐ A manager in every business.\n\n────────\n\nWhy it matters\n\nSo the family gets my best hours, not what is left over.';
+  [['1', P1, { 'clear the van finance.': true, 'tax pot full by january.': true, 'two date nights a month.': true, 'read 12 books.': true }, 40], ['3', 'Second unit bought outright. Three businesses running without me day to day.', null, 20], ['5', P5, { 'second unit bought outright.': true }, 15], ['10', 'Financially free. Time with the family first.', null, null]].forEach(function (x) { var d = { h: x[0], text: x[1] }; if (x[2]) d.ticks = x[2]; if (x[3] != null) d.score = x[3]; rec('lifeplan', d); });
   rec('decision', { title: 'Second unit: rent before buying', date: addDays(t, -12), review: addDays(t, 80), options: 'Buy a unit, rent a unit, extend the current one', risks: 'Rent rises', chosen: 'Rent for 3 years, keep cash for fit-out', outcome: '', lessons: '' });
   [-2, -1, 0].forEach(function (k) { var d0 = new Date(t.slice(0, 8) + '01T12:00:00Z'); d0.setUTCMonth(d0.getUTCMonth() + k); rec('scorecard', { s: { Health: 6 + (k + 2) % 3, Family: 7, Wealth: 7 + (k === 0 ? 1 : 0), Business: 8, Mindset: 6, Fun: 5 + (k + 2) % 2 }, notes: '' }, d0.toISOString().slice(0, 10)); });
   rec('pref', { key: 'score_targets', v: { Health: 9, Fun: 7 } });
