@@ -189,7 +189,8 @@ function pDiary(pg) {
     body = '<div class="kpis k3">' + G.kpi('Ticked', c.done + '<span> / ' + c.total + '</span>', c.done === c.total && c.total ? 'all done' : 'tap to tick off', c.done === c.total && c.total) + G.kpi('First up', x.anchors.length ? x.anchors[0].at : '·', x.anchors.length ? esc(x.anchors[0].t) : 'no times yet') + G.kpi('Meetings', ev.length, ev.length ? 'from your calendar' : 'none in the calendar') + '</div>' +
       '<div class="dash"><div class="col">' + (x.priority ? '<div class="box dy-hpb"><div class="box-h"><h2>High priority job</h2></div>' + tickBtn(day, 'hp', esc(x.priority), 'big') + '</div>' : '') +
       '<div class="box"><div class="box-h"><h2>Hour by hour</h2><div class="r"><button class="btn ghost sm" id="dyEdit">Edit</button></div></div>' + hourView(day, x) + '</div></div>' +
-      '<div class="col"><div class="box"><div class="box-h"><h2>Today\'s list <span>' + x.list.length + '</span></h2></div>' + (x.list.length ? '<div class="dy-list">' + x.list.map(function (i) { return tickBtn(day, i.id, esc(i.t)); }).join('') + '</div>' : '<div class="empty sm">Nothing on the list.</div>') + '</div>' +
+      '<div class="col"><div class="box"><div class="box-h"><h2>Today\'s list <span>' + x.list.length + '</span></h2></div>' + (x.list.length ? '<div class="dy-list">' + x.list.map(function (i) { return tickBtn(day, i.id, esc(i.t)); }).join('') + '</div>' : '<div class="empty sm">Nothing on the list.</div>') +
+      '<div class="goal dy-qa"><input class="in" id="dyQa" maxlength="200" placeholder="Add to the list" aria-label="Add to the list" enterkeyhint="done" autocomplete="off"><button class="btn" id="dyQaGo">Add</button></div></div>' +
       '<p class="note">Not 100%, but this is your default for the day. Apple Calendar meetings will show here too once it is linked.</p></div></div>';
   }
   pg.innerHTML = tabs + (G.on('links') && G.driveBtn ? '<div class="drv-row" style="margin:12px 0 0">' + G.driveBtn('diary') + '</div>' : '') + '<div style="margin-top:16px">' + body + '</div>';
@@ -199,6 +200,19 @@ function pDiary(pg) {
   if ($('#dyBlank')) $('#dyBlank').addEventListener('click', function () { go({ anchors: [], list: [] }); });
   if ($('#dyCopy')) $('#dyCopy').addEventListener('click', function () { var s = withIds(diaryFor(t).data); go({ anchors: s.anchors.map(function (a) { return { at: a.at, t: a.t, items: a.items.map(function (i) { return i.t; }) }; }), priority: s.priority, list: s.list.map(function (i) { return i.t; }) }); });
   if ($('#dyEdit')) $('#dyEdit').addEventListener('click', function () { go(null); });
+  // 29 Dec (George): add to the list straight from the card, no Edit and scroll. Saves the same diary record; his ticks stay put.
+  if ($('#dyQa') && rec) {
+    var qaIn = $('#dyQa'), qaGo = $('#dyQaGo');
+    var qaAdd = function () {
+      var v = qaIn.value.trim(); if (!v) return qaIn.focus();
+      if (qaGo.disabled) return; qaGo.disabled = true;
+      var cur = withIds(rec.data), nd = Object.assign({}, rec.data, cur, { list: cur.list.concat([{ id: uid('l'), t: v }]) });
+      saveRec('diary', nd, { id: rec.id, day: day }).then(function () { dState.qa = true; G.toast('Added to the list'); G.render(); }).catch(function (e) { qaGo.disabled = false; G.fail(e); });
+    };
+    qaGo.addEventListener('click', qaAdd);
+    qaIn.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); qaAdd(); } });
+    if (dState.qa) { dState.qa = false; try { qaIn.focus({ preventScroll: true }); } catch (e) { qaIn.focus(); } var qr = qaIn.getBoundingClientRect(); if (qr.top < 110 || qr.bottom > innerHeight - 20) qaIn.scrollIntoView({ block: 'center' }); }
+  }
   $$('[data-dt]', pg).forEach(function (b) { b.addEventListener('click', function () { var id = b.dataset.dt; setTick('diary', id, day, !ticked(day, id)).then(G.render).catch(G.fail); G.render(); }); });
   if (dState.edit) {
     var old = x || withIds(dState.start || { anchors: [], list: [] });

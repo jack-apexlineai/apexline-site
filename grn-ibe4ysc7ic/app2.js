@@ -93,7 +93,7 @@ function kpi(label, val, sub, hi, href) { return (href ? '<a class="kpi' + (hi ?
 // Line chart: points [{x:'YYYY-MM-DD', y:number}], money or plain.
 function lineChart(pts, o) {
   o = o || {}; if (pts.length < 2) return '<div class="empty sm">' + (o.emptyMsg || 'The graph appears after two or more updates.') + '</div>';
-  var W = 600, H = o.h || 160, P = 28, xs = pts.map(function (p) { return new Date(p.x + 'T12:00:00Z').getTime(); }), ys = pts.map(function (p) { return p.y; });
+  var W = o.w || 600, H = o.h || 160, P = o.w && o.w < 400 ? 18 : 28, xs = pts.map(function (p) { return new Date(p.x + 'T12:00:00Z').getTime(); }), ys = pts.map(function (p) { return p.y; });
   var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
   if (o.zero && y0 > 0) y0 = 0; if (y1 === y0) { y1 += 1; y0 -= 1; }
   var X = function (v) { return P + (x1 === x0 ? (W - 2 * P) / 2 : (v - x0) / (x1 - x0) * (W - 2 * P)); }, Y = function (v) { return H - P + 6 - (v - y0) / (y1 - y0) * (H - 2 * P); };

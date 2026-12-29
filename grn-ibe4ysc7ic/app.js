@@ -471,10 +471,15 @@ function wireAreas(root) { $$('[data-areas] button', root).forEach(function (b) 
 function pickedArea(root) { var b = $('[data-areas] button.on', root); return b ? b.dataset.a : 'Personal'; }
 
 /* ---------- TODAY ---------- */
+// Move for an hour: since 29 Dec any number of these can be on for the day, saved as 'Gym, Sauna'. A day saved before then holds one word, which reads the same way.
+var MOVES = ['Gym', 'Swim', 'Sauna', 'Walk'];
+function moveList(v) { return String(v || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean); }
+GRN.moveList = moveList;
+var moveSeq = 0;
 var arrange = false;
 function pToday(pg) {
   if (isViewer() && GRN.viewToday) return GRN.viewToday(pg);
-  var t = today(), bl = blocksFor(t), nx = nextBlock(t, bl), w = D.wx, dd = D.days[t] || {}, q = quoteOfDay();
+  var t = today(), bl = blocksFor(t), nx = nextBlock(t, bl), w = D.wx, dd = D.days[t] || {}, q = quoteOfDay(), mv = moveList(dd.move_kind);
   head(dname(t), greet() + ', <em>George</em>');
   var morning = bl.filter(function (b) { return b.kind === 'routine'; })[0];
   var wk = weekTotal(), mins = D.tasks.reduce(function (s, x) { return s + x.minutes; }, 0);
@@ -489,7 +494,7 @@ function pToday(pg) {
     goal: { col: 'l', h: '<div class="box-h"><h2>Goal for the day</h2></div><div class="goal"><input class="in" id="goalIn" maxlength="200" placeholder="The one thing that makes today a win" value="' + esc(dd.goal || '') + '"><button class="btn" id="goalSave">Save</button></div>' },
     plan: { col: 'l', h: '<div class="box-h"><h2>Day plan <span>' + bl.length + ' blocks</span></h2><div class="r"><a class="btn ghost sm" href="#calendar">Calendar</a></div></div>' + allDayChips(t) + '<div class="dp-list" id="dpList" data-at="' + nowHm().slice(0, 4) + '">' + (bl.length ? bl.map(function (b) { return dpRow(b, t, nx); }).join('') : '<div class="empty">Nothing planned yet. Open the calendar to add blocks.</div>') + '</div>' },
     weather: !ON('weather') ? null : { col: 'r', h: '<div class="box-h"><h2>Weather <span>' + esc(w ? w.place : 'Colnbrook SL3 9PE') + '</span></h2></div>' + wxBox(w) },
-    move: { col: 'r', h: '<div class="box-h"><h2>Move for an hour</h2>' + (dd.move_kind ? '<div class="r"><span class="chip real">Done</span></div>' : '') + '</div><div class="moves">' + ['Gym', 'Swim', 'Sauna', 'Walk'].map(function (k) { return '<button data-move="' + k + '" class="' + (dd.move_kind === k ? 'on' : '') + '">' + k + '</button>'; }).join('') + '</div><p class="note" style="margin-top:10px">Any of these counts. Tap again to undo.</p>' },
+    move: { col: 'r', h: '<div class="box-h"><h2>Move for an hour</h2>' + (mv.length ? '<div class="r"><span class="chip real">Done</span></div>' : '') + '</div><div class="moves">' + MOVES.map(function (k) { var on = mv.indexOf(k) >= 0; return '<button data-move="' + k + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + k + '</button>'; }).join('') + '</div><p class="note" style="margin-top:10px">Any of these counts. Tap as many as you did. Tap again to undo.</p>' },
     quote: { col: 'r', h: '<div class="quote">' + esc(q[0]) + '<small>' + esc(q[1]) + '</small></div>' }
   };
   Object.keys(B).forEach(function (k) { if (!B[k]) delete B[k]; });
@@ -516,8 +521,14 @@ function pToday(pg) {
   if ($('#goalIn')) $('#goalIn').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#goalSave').click(); });
   $$('[data-move]', pg).forEach(function (b) {
     b.addEventListener('click', function () {
-      var k = dd.move_kind === b.dataset.move ? null : b.dataset.move;
-      upsert('days?on_conflict=day', { day: t, move_kind: k, move_minutes: k ? 60 : null }).then(function (r) { D.days[t] = r[0]; render(); toast(k ? k + ' logged' : 'Removed'); }).catch(fail);
+      var k = b.dataset.move, cur = moveList((D.days[t] || {}).move_kind), was = cur.indexOf(k) >= 0;
+      var nx = was ? cur.filter(function (x) { return x !== k; }) : cur.concat([k]);
+      nx.sort(function (a, c) { var i = MOVES.indexOf(a), j = MOVES.indexOf(c); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
+      b.classList.toggle('on', !was); b.setAttribute('aria-pressed', !was);
+      // Held on the page straight away, so two quick taps both count; only the newest save's answer is used.
+      var row = { day: t, move_kind: nx.length ? nx.join(', ') : null, move_minutes: nx.length ? 60 : null }, seq = ++moveSeq;
+      D.days[t] = Object.assign({}, D.days[t] || {}, row);
+      upsert('days?on_conflict=day', row).then(function (r) { if (seq !== moveSeq) return; D.days[t] = r[0]; render(); toast(was ? k + ' removed' : k + ' logged'); }).catch(function (e) { if (seq === moveSeq) loadDays().then(render, render); fail(e); });
     });
   });
   wireDayPlan(pg, t); wireAllDay(pg);

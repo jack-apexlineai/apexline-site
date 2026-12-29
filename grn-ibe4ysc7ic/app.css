@@ -46,6 +46,8 @@
 .quote small{display:block;font-family:var(--sans);font-style:normal;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin-top:10px}
 .moves{display:flex;gap:8px;flex-wrap:wrap}
 .moves button{padding:9px 14px;border-radius:11px;font-size:14px;font-weight:600;color:var(--soft);box-shadow:inset 0 0 0 1px var(--line2)}
+.dy-qa{margin-top:10px}
+.dy-qa .in{font-size:16px;font-weight:500}
 .moves button.on{color:#0B2416;background:var(--good);box-shadow:none}
 .rt-items{display:grid;gap:4px;margin-top:8px}
 .rt-item{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:9px;font-size:13.5px;text-align:left;color:var(--soft)}
@@ -544,10 +546,35 @@ button.rs-c:not([disabled]):hover{filter:brightness(1.25)}
 .soc-box{border-top:3px solid var(--c)}
 .soc-box .r{display:flex;gap:8px;align-items:center}.soc-box .r b{font-size:20px}
 /* Stats */
-.kpis.st-kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.kpis.st-kpis{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+/* 29 Dec (George): Stats as one overview page. Smaller tiles, three cards side by side, health graphs in one row. */
+.st-page .kpis.st-kpis{gap:12px;margin-bottom:14px}
+.st-page .st-kpis .kpi{padding:12px 14px 13px;border-radius:14px}
+.st-page .st-kpis .kpi b{font-size:26px;margin-top:6px}
+.st-page .st-kpis .kpi b span{font-size:14px}
+.st-page .st-kpis .kpi em{margin-top:5px;font-size:12px}
+.st-page .box{padding:16px 18px}
+.st-page .box-h{margin-bottom:10px}
+.st-page .lines li{padding:7px 0;font-size:13.5px}
+.st-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px;align-items:stretch}
+.vbars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;height:150px}
+.vb{display:flex;flex-direction:column;align-items:center;min-width:0;height:100%}
+.vb b{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;line-height:16px}
+.vb b.z{color:var(--mute);font-weight:500}
+.vb .bar{flex:1;width:100%;max-width:26px;display:flex;align-items:flex-end;border-radius:6px;background:rgba(255,255,255,.045);overflow:hidden;margin:3px 0 5px}
+.vb .bar i{display:block;width:100%;background:linear-gradient(180deg,#D4AF37,#8E6D18);border-radius:6px 6px 0 0}
+.vb small{font-size:10.5px;color:var(--soft);white-space:nowrap;line-height:13px}
+.st-hbox .st-health{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px 16px}
+.st-hbox .st-h small{font-size:11px;margin-bottom:2px}
+.st-grid .box-h{flex-wrap:nowrap}
+.st-grid .box-h h2{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-grid .box-h .r{flex:0 0 auto}
+.st-moved{font-size:13px;color:var(--soft);margin-right:4px;white-space:nowrap}
+.st-moved b{color:var(--ink);font-size:15px;margin-left:4px}
+@media(max-width:1180px){.st-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.st-grid>.st-ach{grid-column:1/-1}}
 .st-health{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .st-h small{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:4px}
-@media(max-width:760px){.st-health{grid-template-columns:minmax(0,1fr)}.soc-row{grid-template-columns:78px minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:760px){.st-grid{grid-template-columns:minmax(0,1fr)}.st-hbox .st-health{grid-template-columns:repeat(2,minmax(0,1fr))}.st-hbox .box-h .r{margin-left:0;width:100%;justify-content:space-between}.vbars{height:130px;gap:3px}.vb b{font-size:11px}.vb small{font-size:9.5px}.st-health{grid-template-columns:minmax(0,1fr)}.soc-row{grid-template-columns:78px minmax(0,1fr) minmax(0,1fr)}}
 /* 23 Dec (George's videos of 22 Dec): calendar tabs, tappable Today tiles, To fit in choices, delegate from Projects */
 .seg.calv{padding:4px}
 .seg.calv button{padding:9px 18px;font-size:14px;font-weight:700}
@@ -821,14 +848,14 @@ body.viewonly .fs-save{display:none}
 .ahc-off .ahc-s{max-width:36ch}
 @media (max-width:760px){.ahc-grid{grid-template-columns:1fr}.ahc-plot svg,.ahc-ghost{height:120px}}
 
-/* Today's basics strip (the old Today tab, shortened) */
+/* Today's basics strip (the old Today tab, shortened). Kept inside .hb-row: the bare .hb name is the bar charts' row (Stats, money). */
 .hb-box{margin-top:18px}
 .hb-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.hb{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px var(--line)}
-.hb.ok{box-shadow:inset 0 0 0 1px rgba(126,211,163,.45)}
-.hb small{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
-.hb b{font-size:20px;font-weight:700}
-.hb b span{font-size:12.5px;color:var(--mute);font-weight:600}
+.hb-row>.hb{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px var(--line)}
+.hb-row>.hb.ok{box-shadow:inset 0 0 0 1px rgba(126,211,163,.45)}
+.hb-row>.hb small{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+.hb-row>.hb b{font-size:20px;font-weight:700}
+.hb-row>.hb b span{font-size:12.5px;color:var(--mute);font-weight:600}
 .hb-b{display:flex;gap:12px;flex-wrap:wrap;font-size:13px}
 .ah-low{margin-top:18px}
 @media (max-width:760px){.hb-row{grid-template-columns:repeat(2,minmax(0,1fr))}.ahc-top{align-items:flex-start;flex-direction:column}}
