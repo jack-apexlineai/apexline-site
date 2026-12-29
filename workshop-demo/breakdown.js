@@ -909,7 +909,8 @@
           '<label class="f" style="margin-top:12px"><span class="lb">What did you find</span><textarea class="in" id="bdFound" placeholder="What was wrong with it">' + esc(foundDraft(j) != null ? foundDraft(j) : (st.found || '')) + '</textarea></label>' +
           '<div class="b" style="margin:10px 0 2px">Photos</div><div class="muted sm" style="margin-bottom:6px">The number plate, the chassis number, the parts it needs: say what each one is, the parts desk sees them straight away.</div>' +
             '<div class="bd-phgrid" id="bdPhotos">' + WS.bdAllPhotos(j).filter(function (x) { return x.from === 'tech'; }).map(function (x) { return WS.bdPhotoCell(x, true); }).join('') +
-            '<label class="addph" style="aspect-ratio:4/3;width:auto;height:auto">Add<br>photo<input type="file" accept="image/*" capture="environment" id="bdPhoto" hidden></label></div>' +
+            '<label class="addph" style="aspect-ratio:4/3;width:auto;height:auto">Take<br>photo<input type="file" accept="image/*" capture="environment" id="bdPhoto" hidden></label>' +
+            '<label class="addph" style="aspect-ratio:4/3;width:auto;height:auto">From<br>photos<input type="file" accept="image/*" multiple id="bdPhotoLib" hidden></label></div>' +
           '<div class="b" style="margin:12px 0 6px">Does it need recovery?</div>' +
           '<div class="seg bd-rec" role="group" aria-label="Needs recovery"><button type="button" id="bdRecY"' + (st.recovery === 'yes' ? ' class="on"' : '') + '>Yes</button><button type="button" id="bdRecN"' + (st.recovery === 'no' ? ' class="on"' : '') + '>No</button></div>' +
           (st.recovery === 'yes' ? '<label class="f" style="margin-top:8px"><span class="lb">Recovery notes</span><textarea class="in" id="bdRecNote" placeholder="Where to, what is needed (suspended tow, low loader)">' + esc(st.recoveryNote || '') + '</textarea></label>' : '') +
@@ -976,17 +977,29 @@
       if (rn) rn.onchange = function () { var v = this.value; if (FA().quiet) FA().quiet(); saveSite(j, function (x) { x.recoveryNote = v; }, 'Breakdown: recovery notes updated'); };
       go('bdRecY', function () { keepFound(j); saveSite(j, function (x) { x.recovery = 'yes'; }, 'Breakdown: needs recovery'); FA().render(); });
       go('bdRecN', function () { keepFound(j); saveSite(j, function (x) { x.recovery = 'no'; }, 'Breakdown: no recovery needed'); FA().render(); });
-      var ph = $('bdPhoto');
-      if (ph) ph.onchange = function () {
-        var file = ph.files && ph.files[0]; if (!file) return;
+      /* Take photo (the camera) or From photos (the library, several at once, 29 Dec): one after another, each kept on the iPad
+         first and up to the store by itself when there is signal */
+      var addFiles = function (inp) {
+        var files = [].slice.call(inp.files || []); if (!files.length) return;
         keepFound(j);
+        var n = files.length, done = 0;
+        var next = function () {
+          var file = files.shift(); if (!file) { inp.value = ''; if (n > 1) WS.toast(done + ' photo' + (done === 1 ? '' : 's') + ' added. Say what each one is under it.', 'ok'); return; }
+          one(file, function (ok) { if (ok) done++; next(); });
+        };
+        next();
+      };
+      var one = function (file, cb) {
         (FA().readPhoto || WS.readPhoto)(file, function (url) {
-          if (!url) { WS.toast('That photo could not be read. Try again.', 'bad'); return; }
-          var add = function (mark) { var jj = WS.job(j.id) || j; saveSite(jj, function (x) { x.photos = (x.photos || []).concat([mark]); }, 'Breakdown: added a photo'); FA().render(); if (WS.photoQ && mark.q) WS.photoQ.flush(); };
-          if (WS.photoQ) WS.photoQ.add(j.id, url, me().name).then(add, function () { WS.toast('The photo could not be kept on this iPad. Try again.', 'bad'); });
+          if (!url) { WS.toast('That photo could not be read. Try again.', 'bad'); cb(false); return; }
+          var add = function (mark) { var jj = WS.job(j.id) || j; saveSite(jj, function (x) { x.photos = (x.photos || []).concat([mark]); }, 'Breakdown: added a photo'); FA().render(); if (WS.photoQ && mark.q) WS.photoQ.flush(); cb(true); };
+          if (WS.photoQ) WS.photoQ.add(j.id, url, me().name).then(add, function () { WS.toast('The photo could not be kept on this iPad. Try again.', 'bad'); cb(false); });
           else add({ data: url, at: WS.nowStamp(), by: me().name });
         });
       };
+      var ph = $('bdPhoto'), phl = $('bdPhotoLib');
+      if (ph) ph.onchange = function () { addFiles(ph); };
+      if (phl) phl.onchange = function () { addFiles(phl); };
       document.querySelectorAll('#bdPhotos [data-bdlab]').forEach(function (sel) {
         sel.onchange = function () {
           var k = sel.dataset.bdlab.split(':'), i = +k[1], jj = WS.job(j.id) || j; if (k[0] !== 'tech') return;
