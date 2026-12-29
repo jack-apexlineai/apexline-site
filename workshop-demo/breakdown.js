@@ -8,6 +8,9 @@
      j.bdSite     at the scene: found, recovery 'yes' or 'no', recoveryNote, photos (the photo queue marks)
      j.bdTrail    where the iPad was while On my way: [{ lat, lng, acc, at }], only while that job is On my way
      j.bdSeen     the newest of those, sent every 45 seconds while On my way (the office shows how long ago)
+     j.bdOfficePhotos  photos the office put on the call out (29 Dec, a workshop owner: photos on a call out from the office or
+                  the technician on site, the plate, the chassis number, the parts needed, so the parts department picks them up): [{ id, q or path, at, by, label }]. The technician's own stay in
+                  j.bdSite.photos, each with a label too. Both show in Photos on the office job, on the iPad and on Parts and stock.
    Office and iPad write different keys, so two people on one job never overwrite each other (live.js sends only the keys
    that changed). Travel time (On my way to Arrived) and on site time (Arrived to Job done) go on the invoice at Pass QC.
    Maps: points from postcodes.io (free, no key); the office map is Leaflet with OpenStreetMap tiles. Nothing is sent to the
@@ -304,6 +307,48 @@
     return '';
   }
   WS.bdPhotosHtml = function (j) { return (site(j).photos || []).map(photoHtml).join(''); };
+  /* what a photo is of, so the parts department can pick it straight up */
+  WS.BD_PH_LABELS = ['Number plate', 'Chassis number', 'Part needed', 'Damage', 'Other'];
+  function phOk(p) { return !!(p && (p.path || p.q || p.data)); }
+  /* every photo on the call out, the technician's and the office's, oldest first: [{ p, from: 'tech' | 'office', i }] */
+  WS.bdAllPhotos = function (j) {
+    var a = (site(j).photos || []).map(function (p, i) { return { p: p, from: 'tech', i: i }; }).filter(function (x) { return phOk(x.p); });
+    var b = ((j && j.bdOfficePhotos) || []).map(function (p, i) { return { p: p, from: 'office', i: i }; }).filter(function (x) { return phOk(x.p); });
+    return a.concat(b).sort(function (x, y) { return String(x.p.at || '').localeCompare(String(y.p.at || '')); });
+  };
+  function bigImg(p) {
+    var st = ' style="width:100%;height:100%;object-fit:cover;display:block"';
+    if (p.data) return '<img class="bd-phimg" src="' + esc(p.data) + '" alt="breakdown photo"' + st + '>';
+    if (WS.photoTag) return WS.photoTag(p, 'bd-phimg', 'breakdown photo', st);
+    return '';
+  }
+  /* one photo, its label and who put it on; edit: the label is a box to pick (the office on its own, the iPad on the technician's) */
+  WS.bdPhotoCell = function (x, edit) {
+    var p = x.p, key = x.from + ':' + x.i;
+    var lab = edit ? '<select class="in bd-phlab" data-bdlab="' + esc(key) + '" aria-label="What this photo is of"><option value="">What is it?</option>' +
+        WS.BD_PH_LABELS.map(function (l) { return '<option' + (p.label === l ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select>'
+      : '<div class="bd-phl">' + esc(p.label || 'Photo') + '</div>';
+    return '<div class="bd-ph" data-bdph="' + esc(key) + '"><div class="bd-phbox">' + bigImg(p) + '</div>' + lab +
+      '<div class="muted sm bd-phby">' + esc((x.from === 'office' ? 'Office' : 'Technician') + (p.by ? ', ' + String(p.by).split(' ')[0] : '') + (p.at ? ', ' + WS.dateShort(String(p.at).slice(0, 10)) + ' ' + String(p.at).slice(11, 16) : '')) + '</div></div>';
+  };
+  if (!document.getElementById('bdPhCss')) {
+    var phc = document.createElement('style'); phc.id = 'bdPhCss';
+    phc.textContent = '.bd-photos{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.bd-phh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}' +
+      '.bd-phh h3{margin:0;font-size:16px}.bd-phgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}' +
+      '.bd-ph{min-width:0}.bd-phbox{aspect-ratio:4/3;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft);cursor:zoom-in}' +
+      '.bd-phl{font-weight:800;font-size:13.5px;margin-top:4px}.bd-phlab{margin-top:4px;padding:6px 8px;font-size:13px;min-height:0}.bd-phby{font-size:11.5px;margin-top:2px}' +
+      '.bd-phadd{display:inline-flex;align-items:center;gap:6px;cursor:pointer}.bd-pdcard .bd-phgrid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}' +
+      '.bd-pdrow{padding:10px 0;border-top:1px solid var(--line)}.bd-pdrow:first-of-type{border-top:0}.bd-pdh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}';
+    document.head.appendChild(phc);
+  }
+  /* a big look at one photo: tap it */
+  function zoomWire(root) {
+    (root || document).querySelectorAll('.bd-phbox img').forEach(function (im) {
+      if (im._bdz) return; im._bdz = 1;
+      im.addEventListener('click', function () { if (!im.src || /^data:,?$/.test(im.src)) return; var z = document.createElement('div'); z.className = 'pzoom'; z.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.85);display:grid;place-items:center;cursor:zoom-out'; z.innerHTML = '<img src="' + im.src + '" alt="" style="max-width:96vw;max-height:94vh;object-fit:contain">'; z.onclick = function () { z.remove(); }; document.body.appendChild(z); });
+    });
+  }
+  WS.bdZoomWire = zoomWire;
 
   /* ================================================================ OFFICE ================================================================ */
   var O = WS.O;
@@ -360,9 +405,64 @@
           '<div><span class="muted sm">Both billable at Pass QC</span></div></div>' +
         (stage === 'onway' ? '<div class="bd-seen" id="bdSeen">' + esc(WS.bdSeenText(j)) + '</div>' : '') +
         (s.onway ? '<div class="inline" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn alt sm" id="bdCopyTravel">Copy the travel times for the customer</button></div>' : '') +
-        (st.found || st.recovery || (st.photos || []).length ? '<div class="bd-found"><div class="muted sm">What was found</div><div style="white-space:pre-wrap">' + esc(st.found || '-') + '</div>' +
+        (st.found || st.recovery ? '<div class="bd-found"><div class="muted sm">What was found</div><div style="white-space:pre-wrap">' + esc(st.found || '-') + '</div>' +
           (st.recovery ? '<div style="margin-top:6px"><b>Needs recovery: ' + (st.recovery === 'yes' ? 'Yes' : 'No') + '</b>' + (st.recoveryNote ? ', ' + esc(st.recoveryNote) : '') + '</div>' : '') +
-          ((st.photos || []).length ? '<div class="thumbs" style="margin-top:8px">' + WS.bdPhotosHtml(j) + '</div>' : '') + '</div>' : '');
+          '</div>' : '');
+    }
+    /* Photos on the call out (29 Dec): every photo, the technician's and the office's, each with what it is; the office adds its own */
+    function photosHtml(j) {
+      var all = WS.bdAllPhotos(j);
+      return '<div class="bd-photos" id="bdPhotosBox" data-n="' + all.length + '"><div class="bd-phh"><h3>Photos' + (all.length ? ' (' + all.length + ')' : '') + '</h3>' +
+        '<label class="btn alt sm bd-phadd">+ Add photos<input type="file" accept="image/*" multiple id="bdOfficePh" hidden></label>' +
+        '<span class="muted sm">Plate, chassis number, the parts needed: the parts desk sees them on Parts and stock.</span></div>' +
+        (all.length ? '<div class="bd-phgrid">' + all.map(function (x) { return WS.bdPhotoCell(x, x.from === 'office'); }).join('') + '</div>'
+          : '<div class="muted sm" id="bdPhNone">No photos yet. The technician adds them on the iPad at the scene, or add them here.</div>') + '</div>';
+    }
+    function phSig(j) { return WS.bdAllPhotos(j).map(function (x) { return x.from + x.i + (x.p.path || x.p.q || '') + (x.p.label || ''); }).join('|'); }
+    function paintPhotos(j, force) {
+      var box = $('bdPh'); if (!box) return;
+      var a = document.activeElement;
+      if (!force && a && a.closest && a.closest('#bdPh')) return;   // never under someone picking a label
+      var sig = phSig(j); if (!force && box.dataset.sig === sig) return;
+      box.dataset.sig = sig; box.innerHTML = photosHtml(j); wirePhotos(j.id);
+      if (WS.fillStorePhotos) WS.fillStorePhotos(box);
+      zoomWire(box);
+    }
+    function wirePhotos(id) {
+      var inp = $('bdOfficePh');
+      if (inp) inp.onchange = function () {
+        var files = [].slice.call(inp.files || []); if (!files.length) return;
+        var left = files.length;
+        files.forEach(function (file) {
+          (WS.readPhoto || function (f, cb) { cb(''); })(file, function (url) {
+            if (!url) { WS.toast('That photo could not be read. Try another.', 'bad'); if (!--left) inp.value = ''; return; }
+            var put = function (mark) {
+              var jj = WS.job(id); if (!jj) return;
+              var m = typeof mark === 'string' ? { data: mark } : Object.assign({}, mark);
+              m.id = m.id || m.q || ('bp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+              m.at = m.at || stampNow(); m.by = m.by || who(); m.label = m.label || '';
+              jj.bdOfficePhotos = (jj.bdOfficePhotos || []).concat([m]);
+              WS.audit(jj, who(), 'Breakdown: photo added by the office');
+              WS.save();
+              paintPhotos(jj, true);
+              if (!--left) { inp.value = ''; WS.toast(files.length === 1 ? 'Photo added. Say what it is under it.' : files.length + ' photos added. Say what each one is under it.', 'ok'); }
+            };
+            if (window.NB && WS.keepPhoto) WS.keepPhoto(id, url, who(), put);
+            else put(url);
+          });
+        });
+      };
+      document.querySelectorAll('#bdPh [data-bdlab]').forEach(function (sel) {
+        sel.onchange = function () {
+          var k = sel.dataset.bdlab.split(':'), jj = WS.job(id); if (!jj || k[0] !== 'office') return;
+          var list = (jj.bdOfficePhotos || []).slice(), i = +k[1]; if (!list[i]) return;
+          list[i] = Object.assign({}, list[i], { label: sel.value });
+          jj.bdOfficePhotos = list;
+          WS.audit(jj, who(), 'Breakdown: photo marked ' + (sel.value || 'not said'));
+          WS.save();
+          sel.blur(); paintPhotos(jj, true);
+        };
+      });
     }
     /* GOP taken, on the job: the button, or the amount with who and when; Change and Take off, each with a line in the history */
     function gopNum(x) { var n = Math.round(parseFloat(String(x == null ? '' : x).replace(/[£,\s]/g, '')) * 100) / 100; return n > 0 && n <= 100000 ? n : 0; }
@@ -413,6 +513,7 @@
       var box = $('bdPanel'), j = box && WS.job(box.dataset.job);
       if (!box || !j) { clearInterval(panelT); panelT = null; panelMap = null; return; }
       var inf = $('bdInfo'); if (inf) { inf.innerHTML = infoHtml(j); wireInfo(j); if (WS.fillStorePhotos) WS.fillStorePhotos(inf); }
+      paintPhotos(j, false);
       var gb = $('bdGop'); if (gb && !$('bdGopEAmt')) { var h = gopHtml(j, false); if (gb.innerHTML !== h) { gb.innerHTML = h; wireGop(j.id); } }   // never while it is being typed in
       if (panelMap) panelMap.set(Object.assign(mapOpts(j), { fit: false }));
     }
@@ -425,11 +526,50 @@
         else window.prompt('Copy this for the customer:', txt);
       };
     }
+    /* Parts and stock (29 Dec: so the parts department picks them up straight away): every open call out with
+       photos, newest first, under Waiting on parts. Put in at start up, after the parts desk has put its list in. */
+    function partsPhotosHtml() {
+      var list = WS.state.jobs.filter(function (j) { return WS.isBreakdown(j) && j.status !== 'done' && j.status !== 'cancelled' && WS.bdAllPhotos(j).length; })
+        .map(function (j) { var a = WS.bdAllPhotos(j); return { j: j, a: a, last: String((a[a.length - 1].p || {}).at || '') }; })
+        .sort(function (x, y) { return y.last.localeCompare(x.last); });
+      if (!list.length) return '';
+      return '<div class="card bd-pdcard" id="bdPartsPh"><div class="ch"><h2>Breakdown photos</h2><div class="sp">' + O.chip(list.length + ' call out' + (list.length > 1 ? 's' : ''), 'go') + '</div></div>' +
+        '<div class="muted sm" style="margin-bottom:8px">From the technician at the scene and the office: the plate, the chassis number, the parts it needs.</div>' +
+        list.map(function (x) {
+          var j = x.j, v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId || (v && v.operatorId)), f = WS.fitter(j.fitterId);
+          return '<div class="bd-pdrow" data-bdpd="' + esc(j.id) + '"><div class="bd-pdh"><span class="reg">' + esc(v ? v.reg || v.fleetNo || '' : j.no || '') + '</span>' +
+            '<b>' + esc(j.no || '') + '</b><span class="muted sm">' + esc((o ? o.name : '') + (f ? ' · ' + f.name : '')) + '</span>' +
+            '<span class="pill ' + esc(STAGE_CLS[WS.bdStage(j)] || '') + '">' + esc(STAGE[WS.bdStage(j)] || '') + '</span>' +
+            '<button type="button" class="btn alt sm" data-bdpdjob="' + esc(j.id) + '" style="margin-left:auto">Job</button></div>' +
+            '<div class="bd-phgrid">' + x.a.map(function (y) { return WS.bdPhotoCell(y, false); }).join('') + '</div></div>';
+        }).join('') + '</div>';
+    }
+    var boot1 = O.boot;
+    if (boot1 && !boot1._bdph) {
+      O.boot = function () {
+        var s1 = O.SCREENS.stock, w1 = O.WIRE.stock;
+        if (s1 && !s1._bdph) {
+          O.SCREENS.stock = function () { var h = s1.apply(this, arguments), card = partsPhotosHtml(), at = h.indexOf('<div class="grid g4"'); return !card ? h : at > 0 ? h.slice(0, at) + card + h.slice(at) : card + h; };
+          O.SCREENS.stock._bdph = true;
+          O.WIRE.stock = function () {
+            var r = w1 ? w1.apply(this, arguments) : undefined;
+            var pc = $('bdPartsPh'), pw = $('pwDesk');   // under Waiting on parts, whichever order the screen was put together in
+            if (pc && pw && pw.parentNode && !(pw.compareDocumentPosition(pc) & 4)) pw.parentNode.insertBefore(pc, pw.nextSibling);
+            document.querySelectorAll('[data-bdpdjob]').forEach(function (b) { b.onclick = function () { O.jobCard(b.dataset.bdpdjob); }; });
+            if (WS.fillStorePhotos) WS.fillStorePhotos($('bdPartsPh'));
+            zoomWire($('bdPartsPh'));
+            return r;
+          };
+        }
+        return boot1.apply(this, arguments);
+      };
+      O.boot._bdph = true;
+    }
     function dressJob(id) {
       var j = WS.job(id), m = document.querySelector('.mask .modal .mb');
       if (!j || !m || !WS.isBreakdown(j) || $('bdPanel')) return;
-      m.insertAdjacentHTML('afterbegin', '<div class="bd-panel" id="bdPanel" data-job="' + esc(j.id) + '"><div id="bdInfo">' + infoHtml(j) + '</div><div id="bdGop">' + gopHtml(j, false) + '</div><div class="bd-map" id="bdJobMap"></div></div>');
-      wireInfo(j); wireGop(j.id);
+      m.insertAdjacentHTML('afterbegin', '<div class="bd-panel" id="bdPanel" data-job="' + esc(j.id) + '"><div id="bdInfo">' + infoHtml(j) + '</div><div id="bdPh"></div><div id="bdGop">' + gopHtml(j, false) + '</div><div class="bd-map" id="bdJobMap"></div></div>');
+      wireInfo(j); wireGop(j.id); paintPhotos(j, true);
       if (WS.fillStorePhotos) WS.fillStorePhotos($('bdInfo'));
       panelJob = j.id;
       panelMap = WS.bdMap($('bdJobMap'));
@@ -746,6 +886,9 @@
         '<div class="bd-fbtns">' + btnLink(L.apple, 'Open in Maps', '', ' target="_blank" rel="noopener" id="bdApple"') + btnLink(L.google, 'Google Maps', 'alt', ' target="_blank" rel="noopener" id="bdGoogle"') +
           (b.dPhone ? btnLink(telHref(b.dPhone), 'Call driver' + (b.dName ? ' (' + b.dName.split(' ')[0] + ')' : ''), 'alt', ' id="bdCallD"') : '') +
           (b.cPhone ? btnLink(telHref(b.cPhone), 'Call customer' + (b.cName ? ' (' + b.cName.split(' ')[0] + ')' : ''), 'alt', ' id="bdCallC"') : '') + '</div>';
+      var fromOffice = WS.bdAllPhotos(j).filter(function (x) { return x.from === 'office'; });
+      if (fromOffice.length) html += '<div id="bdFromOffice" style="margin-top:10px"><div class="b" style="margin-bottom:6px">Photos from the office</div><div class="bd-phgrid">' +
+        fromOffice.map(function (x) { return WS.bdPhotoCell(x, false); }).join('') + '</div></div>';
       if (notMine) return html + '<div class="hint">This call out is ' + esc(((WS.fitter(j.fitterId) || {}).name || 'another technician')) + '\'s.</div></div>';
       if (shut) return html + '<div class="hint" style="margin-top:10px">' + (stage === 'done' ? 'Done and sent to the office.' : 'The office has stopped this call out.') +
         (t.travel != null ? ' Travel ' + esc(WS.dur(t.travel)) + '.' : '') + (t.site != null ? ' On site ' + esc(WS.dur(t.site)) + '.' : '') + '</div></div>';
@@ -764,8 +907,9 @@
             '<div class="bd-fbtns">' + btnLink('sms:' + smsTo + '&body=' + encodeURIComponent(msg), 'Text them', '', ' id="bdTellSms" data-bdtell="text"') +
             btnLink('https://wa.me/' + WS.bdIntl(ph) + '?text=' + encodeURIComponent(msg), 'WhatsApp them', 'alt', ' id="bdTellWa" target="_blank" rel="noopener" data-bdtell="whatsapp"') + '</div></div>' : '') +
           '<label class="f" style="margin-top:12px"><span class="lb">What did you find</span><textarea class="in" id="bdFound" placeholder="What was wrong with it">' + esc(foundDraft(j) != null ? foundDraft(j) : (st.found || '')) + '</textarea></label>' +
-          '<div class="b" style="margin:10px 0 6px">Photos</div><div class="thumbs" id="bdPhotos">' + WS.bdPhotosHtml(j) +
-            '<label class="addph">Add<br>photo<input type="file" accept="image/*" capture="environment" id="bdPhoto" hidden></label></div>' +
+          '<div class="b" style="margin:10px 0 2px">Photos</div><div class="muted sm" style="margin-bottom:6px">The number plate, the chassis number, the parts it needs: say what each one is, the parts desk sees them straight away.</div>' +
+            '<div class="bd-phgrid" id="bdPhotos">' + WS.bdAllPhotos(j).filter(function (x) { return x.from === 'tech'; }).map(function (x) { return WS.bdPhotoCell(x, true); }).join('') +
+            '<label class="addph" style="aspect-ratio:4/3;width:auto;height:auto">Add<br>photo<input type="file" accept="image/*" capture="environment" id="bdPhoto" hidden></label></div>' +
           '<div class="b" style="margin:12px 0 6px">Does it need recovery?</div>' +
           '<div class="seg bd-rec" role="group" aria-label="Needs recovery"><button type="button" id="bdRecY"' + (st.recovery === 'yes' ? ' class="on"' : '') + '>Yes</button><button type="button" id="bdRecN"' + (st.recovery === 'no' ? ' class="on"' : '') + '>No</button></div>' +
           (st.recovery === 'yes' ? '<label class="f" style="margin-top:8px"><span class="lb">Recovery notes</span><textarea class="in" id="bdRecNote" placeholder="Where to, what is needed (suspended tow, low loader)">' + esc(st.recoveryNote || '') + '</textarea></label>' : '') +
@@ -843,7 +987,16 @@
           else add({ data: url, at: WS.nowStamp(), by: me().name });
         });
       };
+      document.querySelectorAll('#bdPhotos [data-bdlab]').forEach(function (sel) {
+        sel.onchange = function () {
+          var k = sel.dataset.bdlab.split(':'), i = +k[1], jj = WS.job(j.id) || j; if (k[0] !== 'tech') return;
+          keepFound(jj);
+          saveSite(jj, function (x) { var l = (x.photos || []).slice(); if (!l[i]) return; l[i] = Object.assign({}, l[i], { label: sel.value }); x.photos = l; }, 'Breakdown: photo marked ' + (sel.value || 'not said'));
+          FA().render();
+        };
+      });
       if (WS.fillStorePhotos) WS.fillStorePhotos($('bdCard'));
+      zoomWire($('bdCard'));
     }
     function keepFound(j) { var fd = $('bdFound'); if (fd && fd.value !== (site(j).found || '')) { var v = fd.value; j.bdSite = Object.assign({}, j.bdSite || {}); j.bdSite.found = v; setFound(j.id, null); } }
     var lastTap = 0;
