@@ -104,7 +104,7 @@
     if (/row-level security|violates.*policy|permission denied|not allowed|403/i.test(m)) return 'Your login cannot do that. Ask your account owner.';
     if (/mime|file type|payload too large|exceeded the maximum/i.test(m)) return 'That file cannot be used. Use a PNG, JPG, SVG or WebP under 2MB.';
     if (/duplicate key|already exists/i.test(m)) return 'That already exists. Check the list and try again.';
-    if (/^something went wrong/i.test(m) || /internal|unexpected|status of 5\d\d/i.test(m)) return 'That did not work this time. Wait a minute and try again. If it keeps happening, WhatsApp ApexLine on 07949 088642.';
+    if (/^something went wrong/i.test(m) || /internal|unexpected|status of 5\d\d/i.test(m)) return 'That did not work this time. Wait a minute and try again. If it keeps happening, email apexlineai@gmail.com.';
     return m;
   }
   var toastT;
@@ -350,7 +350,7 @@
       '<div class="field"><label class="f" for="lp">Password</label><input class="in" id="lp" type="password" autocomplete="current-password"></div>' +
       '<button class="btn pri lg block" type="submit" id="lbtn">Log in</button>' +
       '<button class="btn ghost block" type="button" id="lmagic" style="margin-top:8px">Email me a login link instead</button>' +
-      '<p class="tiny muted" style="margin-top:20px">Trouble logging in? Ask your account owner, or WhatsApp ApexLine support.</p></form></div>';
+      '<p class="tiny muted" style="margin-top:20px">Trouble logging in? Ask your account owner, or email apexlineai@gmail.com.</p></form></div>';
     $('#lf').onsubmit = async function (e) {
       e.preventDefault();
       var b = $('#lbtn'); b.disabled = true; b.textContent = 'Logging in...';
@@ -367,7 +367,7 @@
   }
 
   function renderPaused() {
-    root.innerHTML = '<div class="paused"><div class="ic">' + I.shield + '</div><h1>This account is paused</h1><p class="muted" style="margin:10px 0 22px">' + esc(S.agency ? S.agency.name : 'Your agency') + '\'s Candidate Pack is switched off at the moment. Your data is safe. Contact ApexLine to switch it back on.</p><a class="btn pri" href="https://wa.me/447949088642">WhatsApp ApexLine</a> <button class="btn" id="so">Log out</button></div>';
+    root.innerHTML = '<div class="paused"><div class="ic">' + I.shield + '</div><h1>This account is paused</h1><p class="muted" style="margin:10px 0 22px">' + esc(S.agency ? S.agency.name : 'Your agency') + '\'s Candidate Pack is switched off at the moment. Your data is safe. Contact ApexLine to switch it back on.</p><a class="btn pri" href="mailto:apexlineai@gmail.com">Email ApexLine</a> <button class="btn" id="so">Log out</button></div>';
     $('#so').onclick = signOut;
   }
   async function signOut() { await sb.auth.signOut(); S.me = null; S.agency = null; location.hash = ''; renderLogin(); }

@@ -5,7 +5,6 @@
 (function () {
   var O = WS.O;
   var BOOK = 'https://calendly.com/jack-waste-hub/30min';
-  var WA = 'https://wa.me/447949088642?text=' + encodeURIComponent('Hi Jack, I had a look at the workshop system demo.');
   var phone = function () { return window.innerWidth <= 760; };
   var $ = function (s) { return document.querySelector(s); };
   var visible = function (el) { if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 2 && r.height > 2; };
@@ -296,8 +295,7 @@
       '<h2 class="tr-h">' + WS.esc(s.title) + '</h2>' +
       '<p class="tr-p">' + WS.esc(body) + '</p>' +
       (last ?
-        '<div class="tr-cta"><a class="tr-book" href="' + BOOK + '" target="_blank" rel="noopener" data-tr="book">Book 20 minutes with Jack</a>' +
-        '<a class="tr-wa" href="' + WA + '" target="_blank" rel="noopener" data-tr="wa">WhatsApp Jack on 07949 088642</a></div>' +
+        '<div class="tr-cta"><a class="tr-book" href="' + BOOK + '" target="_blank" rel="noopener" data-tr="book">Book 20 minutes with Jack</a></div>' +
         '<div class="tr-btns"><button type="button" class="tr-back" data-tr="back">Back</button><button type="button" class="tr-next" data-tr="skip">Look round myself</button></div>' :
         '<div class="tr-btns"><button type="button" class="tr-back" data-tr="back"' + (run.i === 0 ? ' disabled' : '') + '>Back</button>' +
         '<button type="button" class="tr-next" data-tr="next">' + (run.i === n - 2 ? 'Finish' : 'Next') + '</button></div>');
