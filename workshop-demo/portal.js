@@ -210,12 +210,7 @@
     return '<div class="pacts">' +
       '<button type="button" class="pact" data-pt="book"><b>Book vehicles in</b><span>See what is due and pick a day with room</span></button>' +
       '<button type="button" class="pact" data-pt="repair"><b>Report a repair</b><span>Tell us what is wrong and get an estimate</span></button></div>' +
-      '<div class="card" id="pShopNow"><div class="ch"><h2>In the workshop now</h2></div>' +
-      (open.length ? '<div class="pshop">' + open.map(function (j) {
-        var v = WS.vehicle(j.vehicleId) || {};
-        return '<div class="pshop-r" data-shop="' + j.id + '"><span class="rg">' + esc(v.reg || '') + '</span><span class="muted sm">' + esc(j.type) + ' · ' + esc(WS.dayName(j.date)) + (j.dropOff ? ', drop off ' + esc(j.dropOff) : '') + '</span>' +
-          '<span class="pill ' + WS.statusCls(j.status) + ' right">' + esc(WS.statusLabel(j.status)) + '</span></div>';
-      }).join('') + '</div>' : empty('Nothing of yours is in the workshop.')) + '</div>' +
+      ovHtml() +   // the overview (29 Dec): in the workshop, booked in, overdue, jobs done, in place of the one In the workshop now list
       '<div class="card"><div class="ch"><h2>Your fleet</h2><div class="sp"><span class="muted sm">' + vs.length + ' vehicles</span></div></div>' +
       (vs.length ? '<button type="button" class="btn" id="plfleet" style="margin-bottom:12px">Calendar for all vehicles</button>' +
         '<input class="plq" id="plq" type="search" placeholder="Search by registration" aria-label="Search by registration" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
@@ -263,7 +258,25 @@
         tab = 'book'; render(); window.scrollTo(0, 0);
       } });
   }
+  var OV = { pick: 'shop' };
+  function ovData() {
+    var from = WS.iso ? WS.iso(new Date(WS.parse(WS.day(0)).getTime() - 120 * 864e5)) : '';   // jobs as far back as the live portal keeps them
+    return { today: WS.day(0), compFrom: (WS.state.settings || {}).compFrom || '', vehicles: myVehicles().filter(function (v) { return !v.sold; }),
+      jobs: myJobs().filter(function (j) { return WS.OPEN_STATUSES.indexOf(j.status) >= 0 || !from || j.date >= from; }),
+      statusOf: function (j) { return [WS.statusLabel(j.status), WS.statusCls(j.status)]; }, typeOf: function (j) { return j.type; } };
+  }
+  function ovHtml() { return window.PortalOverview ? PortalOverview.html(OV, ovData()) : ''; }
+  function ovWire() {
+    if (!window.PortalOverview) return;
+    PortalOverview.wire($('pOverview'), OV, { redraw: function () { var b = $('pOverview'); if (!b) return; b.outerHTML = ovHtml(); ovWire(); },
+      book: function (list) {
+        bk.sel = {}; bk.date = ''; bk.done = null;
+        list.forEach(function (x) { var v = WS.vehicle(x.vid); if (!v) return; var d = dueOf(v, 60)[0]; bk.sel[v.id] = d ? WS.DUE_JOB[d.key] : 'Service'; });
+        tab = 'book'; render(); window.scrollTo(0, 0);
+      } });
+  }
   function wireLorries() {
+    ovWire();
     document.querySelectorAll('[data-pfv]').forEach(function (r) {
       var go = function () { LV = newLV(r.dataset.pfv, false); render(); };
       r.onclick = go; r.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };

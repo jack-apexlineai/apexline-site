@@ -213,11 +213,8 @@
   function lorriesHtml() {
     if (LV.vid && !veh(LV.vid).id) LV.vid = '';
     if (LV.vid || LV.fleet) return lorryPageHtml();
-    var open = openJobs().slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
-    return '<div class="card"><div class="ch"><h2>In the workshop now</h2></div>' + (open.length ? open.map(function (j) {
-        var v = veh(j.vehicleId), s = status(j);
-        return '<div class="prow"><span class="reg">' + esc(v.reg || '') + '</span><div class="m"><b>' + esc(j.tfType || j.type) + '</b><div>' + esc(dayLabel(j.date)) + (j.dropOff ? ', drop off ' + esc(j.dropOff) : '') + '</div></div><span class="pill ' + s[1] + '">' + esc(s[0]) + '</span></div>';
-      }).join('') : '<div class="muted">Nothing of yours is in the workshop.</div>') + '</div>' +
+    /* the overview (29 Dec, George: in the workshop, booked in, overdue, jobs done), in place of the one In the workshop now list */
+    return ovHtml() +
       '<div class="card"><div class="ch"><h2>Your lorries</h2><div class="sp"><span class="muted sm">' + D.vehicles.length + '</span></div></div>' +
       (D.vehicles.length ? '<button type="button" class="btn" id="plfleet" style="margin-bottom:12px">Calendar for all lorries</button>' +
         '<input class="plq" id="plq" type="search" placeholder="Search by registration" aria-label="Search by registration" autocomplete="off" autocapitalize="characters" spellcheck="false" value="' + esc(LQ) + '">' +
@@ -284,7 +281,15 @@
     list.forEach(function (x) { if (veh(x.vid).id) bk.sel[x.vid] = ok.indexOf(x.type) >= 0 ? x.type : suggest(veh(x.vid)); });
     tab = 'book'; render(); window.scrollTo(0, 0);
   }
+  var OV = { pick: 'shop' };
+  function ovData() { return { today: today(), compFrom: (D.workshop || {}).compFrom || '', vehicles: D.vehicles || [], jobs: D.jobs || [], statusOf: status, typeOf: function (j) { return j.tfType || j.type; } }; }
+  function ovHtml() { return window.PortalOverview ? PortalOverview.html(OV, ovData()) : ''; }
+  function ovWire() {
+    if (!window.PortalOverview) return;
+    PortalOverview.wire($('pOverview'), OV, { redraw: function () { var b = $('pOverview'); if (!b) return; b.outerHTML = ovHtml(); ovWire(); }, book: function (list) { bookFrom(list); } });
+  }
   function wireLorries() {
+    ovWire();
     document.querySelectorAll('[data-plv]').forEach(function (b) { b.onclick = function () { LV = newLV(b.dataset.plv, false); render(); window.scrollTo(0, 0); }; });
     if ($('plfleet')) $('plfleet').onclick = function () { LV = newLV('', true); render(); window.scrollTo(0, 0); };
     if ($('plback')) $('plback').onclick = function () {
