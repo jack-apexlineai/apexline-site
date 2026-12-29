@@ -5,7 +5,8 @@
   var $ = WS.$, esc = WS.esc;
   var me = null, tab = 'fleet', pick = null, pinBuf = '', demoFor = '';
   function newLV(vid, fleet) { return { vid: vid, fleet: fleet, cal: { tab: 'sched', view: vid ? 'year' : 'month', year: 0, month: '', day: '', filter: 'all' } }; }
-  var LV = newLV('', false);   // a vehicle's page (Schedule, Documents and timeline, Vehicle details) or the fleet calendar, mirrors the live portal
+  var LV = newLV('', false);
+  var OV = { pick: 'shop' };   // the overview's tile: set here, before the first draw (a saved sign in draws straight away, 29 Dec)   // a vehicle's page (Schedule, Documents and timeline, Vehicle details) or the fleet calendar, mirrors the live portal
 
   WS.initTheme();
   (function () {
@@ -258,7 +259,6 @@
         tab = 'book'; render(); window.scrollTo(0, 0);
       } });
   }
-  var OV = { pick: 'shop' };
   function ovData() {
     var from = WS.iso ? WS.iso(new Date(WS.parse(WS.day(0)).getTime() - 120 * 864e5)) : '';   // jobs as far back as the live portal keeps them
     return { today: WS.day(0), compFrom: (WS.state.settings || {}).compFrom || '', vehicles: myVehicles().filter(function (v) { return !v.sold; }),

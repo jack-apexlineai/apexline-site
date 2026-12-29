@@ -48,6 +48,7 @@
   }
   /* st: { pick } the tile showing */
   function html(st, o) {
+    st = st || {};   // never break the page over a missing state
     var L = lists(o), T = o.today, pick = st.pick || 'shop';
     var n = { shop: L.shop.length, booked: L.booked.length, late: L.late.length, done: L.done.length };
     var tiles = '<div class="pov" role="tablist" aria-label="Overview">' + TILES.map(function (t) {
@@ -63,7 +64,7 @@
   }
   /* h: { redraw(), book([{ vid, type }]) } */
   function wire(box, st, h) {
-    if (!box) return;
+    if (!box || !st) return;
     box.querySelectorAll('[data-ov]').forEach(function (b) { b.onclick = function () { st.pick = b.dataset.ov; h.redraw(); }; });
     box.querySelectorAll('[data-ovbook]').forEach(function (b) {
       b.onclick = function () { var p = b.dataset.ovbook.split(':'); if (h.book) h.book([{ vid: p[0], type: p.slice(1).join(':') }]); };
