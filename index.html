@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="/skips/img/home.webp" fetchpriority="high">
-<link rel="stylesheet" href="/lander/l.css?v=2">
+<link rel="stylesheet" href="/lander/l.css?v=3">
 <link rel="stylesheet" href="/lander/gold.css?v=1">
 <script>/* Black and gold is the default. ?theme=navy shows the old navy for comparison. */
 try{if(new URLSearchParams(location.search).get('theme')==='navy')document.documentElement.removeAttribute('data-theme');}catch(e){}</script>
@@ -270,7 +270,15 @@ try{if(new URLSearchParams(location.search).get('theme')==='navy')document.docum
       <div class="yd-ctrl"><button class="mini" type="button" id="dayOn">Move on a day</button><button class="mini" type="button" id="dayReset">Reset</button><span aria-live="polite">Clock: <b id="kDay">Today</b></span></div>
     </div>
     <div class="demo-note" style="max-width:900px;margin-left:auto;margin-right:auto"><span>Every name and postcode on this board is made up for the demo.</span><span>Nothing leaves this page.</span></div>
-    <p class="c rv" style="margin-top:28px"><a class="btn btn-s wrapbtn" href="/try/" data-track="try_more"><span class="lbl">Try the rest: book a skip, plan the lorries, chase who owes you <span class="arr" aria-hidden="true">→</span></span></a></p>
+    <div class="try-shots">
+      <div class="ts-track" tabindex="0" role="region" aria-label="Screenshots of the skip board. Swipe to see more.">
+        <figure><img src="/img/try/board-1.webp" alt="The skip board: six skips on hire, how long each has been out, coloured green, amber or red" width="700" height="962" loading="lazy" decoding="async"><figcaption>Every skip and how long it has been out.</figcaption></figure>
+        <figure><img src="/img/try/board-2.webp" alt="The same board five days later: four skips over the hire, shown in red" width="700" height="962" loading="lazy" decoding="async"><figcaption>Five days on: the hires run out and go red.</figcaption></figure>
+        <figure><img src="/img/try/board-3.webp" alt="One tap asks the customer to book a collection or exchange: the row shows Asked" width="700" height="995" loading="lazy" decoding="async"><figcaption>One tap asks the customer to book.</figcaption></figure>
+      </div>
+      <p class="ts-line">Open on a computer to try it yourself.</p>
+    </div>
+    <p class="c rv try-more" style="margin-top:28px"><a class="btn btn-s wrapbtn" href="/try/" data-track="try_more"><span class="lbl">Try the rest: book a skip, plan the lorries, chase who owes you <span class="arr" aria-hidden="true">→</span></span></a></p>
     <div class="cta-block rv">
       <p class="cta-lead">See your yard running with your name and logo on it.</p>
       <a class="btn btn-p magnetic" href="#book" data-track="cta_try"><span class="lbl">Book a call <span class="arr" aria-hidden="true">→</span></span></a>
