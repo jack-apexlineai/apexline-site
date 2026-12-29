@@ -544,7 +544,8 @@ var AH = [
   { k: 'resting_hr', l: 'Resting heart rate', f: function (x) { return Math.round(x.resting_hr) + '<span> bpm</span>'; }, t: function (x) { return Math.round(x.resting_hr) + ' bpm'; } },
   { k: 'active_kcal', l: 'Active energy', f: function (x) { return ahNum(x.active_kcal) + '<span> kcal</span>'; }, t: function (x) { return ahNum(x.active_kcal) + ' kcal'; } },
   { k: 'weight', l: 'Weight', f: function (x) { return (Math.round(x.weight * 10) / 10) + '<span> kg</span>'; }, t: function (x) { return (Math.round(x.weight * 10) / 10) + ' kg'; } },
-  { k: 'workouts', also: 'workout_mins', l: 'Workouts', f: function (x) { return (x.workouts != null ? ahNum(x.workouts) : '') + (x.workout_mins != null ? '<span>' + (x.workouts != null ? ', ' : '') + ahNum(x.workout_mins) + ' min</span>' : ''); }, t: function (x) { return [x.workouts != null ? ahNum(x.workouts) + (+x.workouts === 1 ? ' workout' : ' workouts') : '', x.workout_mins != null ? ahNum(x.workout_mins) + ' min active' : ''].filter(Boolean).join(', '); } },
+  // 29 Dec: his iPhone's Shortcuts has no Find Workouts action, so the Shortcut sends Exercise minutes (the green ring) only; the count is gone.
+  { k: 'workout_mins', l: 'Exercise', f: function (x) { return ahNum(x.workout_mins) + '<span> min</span>'; }, t: function (x) { return ahNum(x.workout_mins) + ' min exercise'; } },
   { k: 'sleep_hrs', l: 'Sleep', f: function (x) { return ahHrs(x.sleep_hrs).trim(); }, t: function (x) { return ahHrs(x.sleep_hrs).trim() + ' sleep'; } }
 ];
 function ahHas(x, m) { return x[m.k] != null || (m.also && x[m.also] != null); }
@@ -558,7 +559,7 @@ var AHC = [
   { k: 'active_kcal', l: 'Active energy', u: ' kcal', ty: 'bar', fmt: function (v) { return ahNum(v); }, none: 'Comes from your HQ Health Shortcut.' },
   { k: 'resting_hr', l: 'Resting heart rate', u: ' bpm', ty: 'dot', fmt: function (v) { return Math.round(v); }, none: 'Comes from your HQ Health Shortcut.' },
   { k: 'weight', l: 'Weight', u: ' kg', ty: 'dot', fmt: function (v) { return Math.round(v * 10) / 10; }, none: 'Tap + Log to add your weight, or let your Shortcut send it.', log: true },
-  { k: 'workout_mins', alt: true, l: 'Workouts', u: ' min', ty: 'bar', fmt: function (v) { return ahNum(v); }, none: 'Workouts are not sent by your Shortcut yet. Once they are, each day\'s workouts show here.' },
+  { k: 'workout_mins', l: 'Exercise', u: ' min', ty: 'bar', fmt: function (v) { return ahNum(v); }, none: 'Exercise minutes come from your new HQ Health Shortcut. Once it is on your phone, each day\'s minutes show here.' },
   { k: 'sleep_hrs', l: 'Sleep', u: '', ty: 'bar', fmt: function (v) { return ahHrs(v).trim(); }, none: 'Sleep is not sent by your Shortcut yet. Once it is, each night\'s sleep shows here.' },
   { k: 'water', l: 'Water', u: ' L', ty: 'bar', fmt: function (v) { return Math.round(v * 10) / 10; }, none: 'Tap + 0.5 L in Today\'s basics and it shows here.' },
   { k: 'protein', l: 'Protein', u: ' g', ty: 'bar', fmt: function (v) { return ahNum(v); }, none: 'Tap + 30 g in Today\'s basics and it shows here.' }
@@ -570,8 +571,6 @@ function ahRange() {
   return { d0: d0, d1: d1, days: days };
 }
 function ahRangeLabel(rg) { return G.dname(rg.d0, { day: 'numeric', month: 'short' }) + ' to ' + G.dname(rg.d1, { day: 'numeric', month: 'short' }); }
-// Workouts: minutes if the Shortcut sends them, otherwise the count.
-function ahWork(byDay) { var mins = Object.keys(byDay).some(function (d) { return byDay[d].workout_mins != null; }); return mins ? { k: 'workout_mins', u: ' min', fmt: function (v) { return ahNum(v); } } : { k: 'workouts', u: '', fmt: function (v) { return ahNum(v) + (+v === 1 ? ' workout' : ' workouts'); } }; }
 function ahChart(m, rg, byDay, t, tgt) {
   var vals = rg.days.map(function (d) { var y = byDay[d]; return y && y[m.k] != null && y[m.k] !== '' && !isNaN(+y[m.k]) ? +y[m.k] : null; }), have = vals.filter(function (v) { return v != null; });
   var avg = have.length ? have.reduce(function (a, b) { return a + b; }, 0) / have.length : null;
@@ -599,10 +598,8 @@ function ahChart(m, rg, byDay, t, tgt) {
 function ahCharts(rows, tg) {
   var t = G.today(), rg = ahRange(), byDay = {}, ever = {};
   rows.forEach(function (r) { var o = byDay[r.day] = byDay[r.day] || {}; Object.keys(r.data || {}).forEach(function (k) { var v = r.data[k]; if (v != null && v !== '' && typeof v !== 'object') { o[k] = v; ever[k] = 1; } }); });
-  var wk = ahWork(byDay);
   var cards = AHC.map(function (m) {
-    if (m.alt) m = Object.assign({}, m, wk);
-    var never = m.alt ? !ever.workouts && !ever.workout_mins : !ever[m.k];
+    var never = !ever[m.k];
     if (never) return '<div class="box ahc ahc-off" data-ahc="' + m.k + '">' + (m.log ? '<button class="btn sm ghost ahc-act" id="lAdd2">+ Log</button>' : '') + '<div class="ahc-h"><small>' + m.l + '</small><b class="ahc-v"><span class="ah-no">Not sent yet</span></b><em class="ahc-s">' + m.none + '</em></div><div class="ahc-plot"><div class="ahc-ghost"></div></div></div>';
     return ahChart(m, rg, byDay, t, m.k === 'weight' && tg && tg.weight ? +tg.weight : null);
   });
