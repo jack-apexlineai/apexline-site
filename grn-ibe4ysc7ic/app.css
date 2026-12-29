@@ -780,9 +780,7 @@ body.viewonly .fs-save{display:none}
 /* 28 Dec (George, sleeper steps): Now and The goal show the whole photo, centred over a soft blurred copy of itself,
    so a portrait phone photo in a wide laptop box is not cut to its top half. */
 .jc-hp.jc-hfull{display:block;background:#0A1E16}
-.jc-hp.jc-hfull img{position:absolute;inset:0;width:100%;height:100%;display:block}
-.jc-hp .jc-hbg{object-fit:cover;filter:blur(18px) brightness(.55) saturate(1.1);transform:scale(1.15)}
-.jc-hp .jc-him{object-fit:contain}
+.jc-hp.jc-hfull img{position:absolute;inset:0;width:100%;height:100%;max-width:none;display:block;object-fit:cover;object-position:50% 50%}
 .jc-scap [data-sdel]{align-self:flex-start;margin-top:6px}
 /* 28 Dec: the full screen viewer scales any photo to fit the screen, centred, shape kept (it showed big photos at their own size on a laptop). */
 .jc-sview img{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
@@ -834,3 +832,19 @@ body.viewonly .fs-save{display:none}
 .hb-b{display:flex;gap:12px;flex-wrap:wrap;font-size:13px}
 .ah-low{margin-top:18px}
 @media (max-width:760px){.hb-row{grid-template-columns:repeat(2,minmax(0,1fr))}.ahc-top{align-items:flex-start;flex-direction:column}}
+/* 29 Dec: opened from the iPhone home screen the HQ draws under the clock and battery (black-translucent status bar).
+   Keep close buttons and headings below them. In Safari these insets are 0, so nothing moves there. */
+.drawer{padding-top:calc(24px + env(safe-area-inset-top,0px))}
+.drawer .x{top:calc(18px + env(safe-area-inset-top,0px))}
+.drawer.lp-open{padding-top:0}
+.drawer.lp-open>.x{top:calc(14px + env(safe-area-inset-top,0px))}
+.lp-bar{padding-top:calc(14px + env(safe-area-inset-top,0px));background:linear-gradient(180deg,rgba(3,18,12,.98) calc(100% - 12px),rgba(3,18,12,0))}
+.signin{padding-top:calc(24px + env(safe-area-inset-top,0px));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+.dboard{padding-top:calc(16px + env(safe-area-inset-top,0px))}
+.toast{bottom:calc(26px + env(safe-area-inset-bottom,0px))}
+.bt-frame .tl,.bt-frame .tr{top:calc(28px + env(safe-area-inset-top,0px))}
+.bt-meta{top:calc(34px + env(safe-area-inset-top,0px))}
+.bt-demo{top:calc(56px + env(safe-area-inset-top,0px))}
+@media(min-width:981px){.top{padding-top:calc(18px + env(safe-area-inset-top,0px))}.side{padding-top:calc(22px + env(safe-area-inset-top,0px))}}
+@media(max-width:760px){.lp-bar{padding-top:calc(12px + env(safe-area-inset-top,0px))}}
+@media(max-width:700px){.bt-frame .tl,.bt-frame .tr{top:calc(14px + env(safe-area-inset-top,0px))}.bt-meta{top:calc(24px + env(safe-area-inset-top,0px))}.bt-demo{top:calc(46px + env(safe-area-inset-top,0px))}}

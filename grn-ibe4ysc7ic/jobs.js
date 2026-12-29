@@ -46,7 +46,41 @@ G.dropPhotos = function (items) {
 };
 function fillPhotos(root) {
   var miss = function (im) { var s = document.createElement('span'); s.className = 'ach-none'; s.textContent = 'Photo not loading'; im.replaceWith(s); };
-  $$('img[data-ph]', root).forEach(function (im) { im.onerror = function () { miss(im); }; photoUrl(im.dataset.ph).then(function (u) { im.src = u; }).catch(function () { miss(im); }); });
+  $$('img[data-ph]', root).forEach(function (im) { im.onerror = function () { miss(im); }; photoUrl(im.dataset.ph).then(function (u) { if (im.hasAttribute('data-trim')) trimInto(im, u); else im.src = u; }).catch(function () { miss(im); }); });
+}
+// 29 Dec (George, Retaining wall build): a screenshot saved as The goal carries plain black or white bars round the picture,
+// so the box showed a black band. Now and The goal fill their box like the photo tiles; any plain bar at the edges is cut off
+// for the box only. His file is never changed, and tapping still opens the whole photo.
+var trims = {};
+function trimInto(im, u) {
+  var k = im.dataset.ph; if (trims[k]) { im.src = trims[k]; return; }
+  var src = new Image(); src.crossOrigin = 'anonymous';
+  src.onload = function () {
+    try {
+      var W = src.naturalWidth, H = src.naturalHeight, k1 = Math.min(1, 160 / Math.max(W, H)), w = Math.max(1, Math.round(W * k1)), h = Math.max(1, Math.round(H * k1));
+      var c = document.createElement('canvas'); c.width = w; c.height = h; var x = c.getContext('2d'); x.drawImage(src, 0, 0, w, h);
+      var d = x.getImageData(0, 0, w, h).data;
+      // a line is a plain bar when most of it is near pure black or white (a screenshot's clock and battery sit in the bar), never sky or grass
+      var plain = function (a0, n, step) {
+        var bk = 0, wh = 0, i, j, lo, hi;
+        for (i = 0; i < n; i++) { j = (a0 + i * step) * 4; lo = Math.min(d[j], d[j + 1], d[j + 2]); hi = Math.max(d[j], d[j + 1], d[j + 2]); if (hi < 22) bk++; else if (lo > 236) wh++; }
+        return Math.max(bk, wh) >= n * 0.85;
+      };
+      var t = 0, b = h - 1, l = 0, r = w - 1;
+      while (t < b && plain(t * w, w, 1)) t++;
+      while (b > t && plain(b * w, w, 1)) b--;
+      while (l < r && plain(t * w + l, b - t + 1, w)) l++;
+      while (r > l && plain(t * w + r, b - t + 1, w)) r--;
+      var cw = r - l + 1, ch = b - t + 1;
+      if (cw < w * 0.3 || ch < h * 0.3 || (cw > w * 0.94 && ch > h * 0.94)) { im.src = u; return; }
+      var pad = 1, sx = (l + pad) / k1, sy = (t + pad) / k1, sw = Math.max(1, (cw - 2 * pad) / k1), sh = Math.max(1, (ch - 2 * pad) / k1);
+      var o = document.createElement('canvas'), m = Math.min(1, 1400 / Math.max(sw, sh)); o.width = Math.round(sw * m); o.height = Math.round(sh * m);
+      o.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, o.width, o.height);
+      o.toBlob(function (bl) { if (!bl) { im.src = u; return; } trims[k] = URL.createObjectURL(bl); im.dataset.trimmed = '1'; im.src = trims[k]; }, 'image/jpeg', 0.9);
+    } catch (e) { im.src = u; }
+  };
+  src.onerror = function () { im.src = u; };
+  src.src = u;
 }
 
 /* ---------- the job card ---------- */
@@ -72,7 +106,7 @@ function heroSlot(it, kind, label, hint) {
   var p = (it.data.photos || []).filter(function (q) { return q.kind === kind; }).pop();
   var pick = function (cls, inner) { return '<label class="' + cls + '"><input type="file" accept="image/*" data-one="' + kind + '" hidden>' + inner + '</label>'; };
   return '<div class="jc-hs" data-hero="' + kind + '"><b class="jc-hl">' + label + '</b>' +
-    (p ? '<button class="jc-hp jc-hfull" data-pv="' + esc(p.path) + '" aria-label="Open ' + label + ' photo"><img class="jc-hbg" data-ph="' + esc(p.path) + '" alt="" aria-hidden="true"><img class="jc-him" data-ph="' + esc(p.path) + '" alt="' + label + '"></button>' + pick('btn ghost sm jc-hch', 'Change')
+    (p ? '<button class="jc-hp jc-hfull" data-pv="' + esc(p.path) + '" aria-label="Open ' + label + ' photo"><img class="jc-him" data-ph="' + esc(p.path) + '" data-trim alt="' + label + '"></button>' + pick('btn ghost sm jc-hch', 'Change')
        : pick('jc-hp jc-hempty', '<span>+ ' + hint + '</span>')) + '</div>';
 }
 function hero(it) {
