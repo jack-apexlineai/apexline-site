@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
 <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="/skips/img/home.webp" fetchpriority="high">
-<link rel="stylesheet" href="/lander/l.css?v=1">
+<link rel="stylesheet" href="/lander/l.css?v=2">
 <link rel="stylesheet" href="/lander/gold.css?v=1">
 <script>/* Black and gold is the default. ?theme=navy shows the old navy for comparison. */
 try{if(new URLSearchParams(location.search).get('theme')==='navy')document.documentElement.removeAttribute('data-theme');}catch(e){}</script>
@@ -156,7 +156,7 @@ try{if(new URLSearchParams(location.search).get('theme')==='navy')document.docum
   <a class="btn btn-p magnetic" href="#book" data-track="nav_book"><span class="lbl">Book a call</span></a>
 </div></header>
 <main id="main">
-<section class="hero atmo" id="top"><div class="sky tone-hero" aria-hidden="true"><i class="grid"></i><i class="beam"></i><svg class="traces" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="tr"><path d="M336 864 L672 864 L672 624 L528 624 L528 864"/><path d="M576 192 L576 288 L576 144"/><path d="M1152 864 L960 864 L1296 864"/><path d="M1200 624 L1200 768 L1200 672 L1008 672"/><path d="M1008 624 L1008 864 L1008 900 L1008 708 L1008 516"/><path d="M816 864 L480 864 L480 900 L816 900 L816 708"/><path d="M1200 96 L1200 0 L1296 0 L1056 0"/><path d="M1056 864 L1056 900 L1056 900 L912 900"/><path d="M624 432 L432 432 L192 432 L528 432 L528 240"/></g><g class="fl"><path class="flow f0" d="M336 864 L672 864 L672 624 L528 624 L528 864"/><path class="flow f3" d="M1200 624 L1200 768 L1200 672 L1008 672"/></g><g class="nd"><circle cx="528" cy="864" r="3.5"/><circle cx="576" cy="144" r="3.5"/><circle cx="1296" cy="864" r="3.5"/><circle cx="1008" cy="672" r="3.5"/><circle cx="1008" cy="516" r="3.5"/><circle cx="816" cy="708" r="3.5"/><circle cx="1056" cy="0" r="3.5"/><circle cx="912" cy="900" r="3.5"/><circle cx="528" cy="240" r="3.5"/></g></svg><i class="glow g1"></i><i class="glow g2"></i></div><div class="mark" aria-hidden="true">
+<section class="hero atmo home-hero" id="top"><div class="sky tone-hero" aria-hidden="true"><i class="grid"></i><i class="beam"></i><svg class="traces" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="tr"><path d="M336 864 L672 864 L672 624 L528 624 L528 864"/><path d="M576 192 L576 288 L576 144"/><path d="M1152 864 L960 864 L1296 864"/><path d="M1200 624 L1200 768 L1200 672 L1008 672"/><path d="M1008 624 L1008 864 L1008 900 L1008 708 L1008 516"/><path d="M816 864 L480 864 L480 900 L816 900 L816 708"/><path d="M1200 96 L1200 0 L1296 0 L1056 0"/><path d="M1056 864 L1056 900 L1056 900 L912 900"/><path d="M624 432 L432 432 L192 432 L528 432 L528 240"/></g><g class="fl"><path class="flow f0" d="M336 864 L672 864 L672 624 L528 624 L528 864"/><path class="flow f3" d="M1200 624 L1200 768 L1200 672 L1008 672"/></g><g class="nd"><circle cx="528" cy="864" r="3.5"/><circle cx="576" cy="144" r="3.5"/><circle cx="1296" cy="864" r="3.5"/><circle cx="1008" cy="672" r="3.5"/><circle cx="1008" cy="516" r="3.5"/><circle cx="816" cy="708" r="3.5"/><circle cx="1056" cy="0" r="3.5"/><circle cx="912" cy="900" r="3.5"/><circle cx="528" cy="240" r="3.5"/></g></svg><i class="glow g1"></i><i class="glow g2"></i></div><template id="markTpl"><div class="mark" aria-hidden="true">
   <svg class="m-base" viewBox="0 0 1000 1000">
     <defs><linearGradient id="mk" x1="0" y1="0" x2="1" y2="1"><stop class="s1" offset="0" stop-color="#8FD0F7"/><stop class="s2" offset=".5" stop-color="#4FB4F0"/><stop class="s3" offset="1" stop-color="#1A5E9E"/></linearGradient>
     <radialGradient id="mkg"><stop class="g0" offset="0" stop-color="#4FB4F0" stop-opacity=".22"/><stop class="g1" offset="1" stop-color="#4FB4F0" stop-opacity="0"/></radialGradient></defs>
@@ -168,16 +168,16 @@ try{if(new URLSearchParams(location.search).get('theme')==='navy')document.docum
   </svg>
   <div class="m-spin slow"><svg viewBox="0 0 1000 1000"><circle cx="500" cy="500" r="462" fill="none" stroke="rgba(255,255,255,.32)" stroke-width="10" stroke-dasharray="1.5 22.7"/></svg></div>
   <div class="m-spin fast"><svg viewBox="0 0 1000 1000"><circle class="bead-h" cx="500" cy="70" r="26" fill="#4FB4F0" opacity=".25"/><circle class="bead" cx="500" cy="70" r="9" fill="#BFE8FF"/></svg></div>
-</div>
+</div></template>
+<script>/* The animated A: tablets and desktops only. Phones never get it, so it costs them nothing. */(function(){var t=document.getElementById('markTpl'),m=window.matchMedia&&matchMedia('(min-width:768px)');function go(){if(t&&m&&m.matches){t.parentNode.insertBefore(t.content.cloneNode(true),t);t.parentNode.removeChild(t);t=null;}}go();if(t&&m){if(m.addEventListener)m.addEventListener('change',go);else if(m.addListener)m.addListener(go);}})();</script>
   <div class="wrap">
     <p class="eyebrow rv" id="heroEyebrow">For skip and grab hire, transfer stations and brokers</p>
-    <h1 class="rv d1" id="heroH1">Walk in at 7am <span class="blue">and know exactly what's on.</span></h1>
-    <p class="sub rv d2" id="heroSub">Every driver's day planned, every skip tracked and every pound owed, on one screen. Built round how your yard already runs, so you can grow without hiring more office staff.</p>
+    <!-- HERO HEADLINE: swap the words here. The gold span holds the last few words. -->
+    <h1 class="rv d1" id="heroH1">Know where every skip, lorry and pound is. <span class="blue">Before 7am.</span></h1>
+    <p class="sub rv d2" id="heroSub">Your whole yard on one screen, built round how you already run it.</p>
     <div class="rv d3"><div class="cta-block hero-cta">
-      <p class="cta-lead">See your yard running with your name and logo on it.</p>
       <a class="btn btn-p magnetic" href="#book" data-track="cta_hero"><span class="lbl">Book a call <span class="arr" aria-hidden="true">→</span></span></a>
-      <p class="cta-under">Pick a time and tell me how you run. I'll build your yard in before we speak.</p>
-      <a class="tlink" href="/try/" data-track="hero_try">Or try it yourself first <span class="arr" aria-hidden="true">→</span></a>
+      <a class="tlink quiet" href="/try/" data-track="hero_try">Or try it yourself</a>
     </div></div>
   </div>
   <div class="stage" id="stage">

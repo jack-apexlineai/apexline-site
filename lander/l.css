@@ -433,3 +433,8 @@ body:before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;bac
 
 .num.long{white-space:nowrap;font-size:clamp(32px,8.6vw,56px)!important;letter-spacing:-.035em}
 .fstats .num.long{font-size:clamp(30px,7.6vw,44px)!important}
+
+/* Home hero, 29 Dec: one headline, one line, one button. The try link is quiet text. */
+.hero-cta .tlink.quiet{font-size:15.5px;font-weight:500;color:var(--muted);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:4px;margin-top:2px}
+.hero-cta .tlink.quiet:hover{color:var(--ink)}
+@media(max-width:700px){.home-hero #heroH1{font-size:clamp(36px,10.8vw,46px);line-height:1.02;letter-spacing:-.035em}.home-hero #heroSub{font-size:17px;margin-top:18px;max-width:30ch;margin-left:auto;margin-right:auto}.home-hero .hero-cta{margin-top:26px}}
