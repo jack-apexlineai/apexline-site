@@ -6,34 +6,69 @@
   var pill = O.pill, chip = O.chip, stat = O.stat, head = O.head, empty = O.empty;
 
   /* ============================ find a job: reg, job number, order number or customer ============================ */
+  /* Quick reg search (29 Dec, George: "if you type the reg in, it'll bring up the job where it is currently in the workshop at
+     the minute... type in E-Y-P. Bang. So it'd be this one in progress"). The job in the workshop now comes first, marked, and
+     Enter opens it; then what is booked in; then every other job, newest first. In the workshop now means started and not done:
+     in the bay, being worked on, waiting on parts, waiting on authority, final checks (the same as the portal's overview).
+     It opens from the top bar on every screen (the magnifier) or the F key (quickfind.js). */
+  var FJ_NOW = ['in_bay', 'in_progress', 'waiting_parts', 'waiting_auth', 'qc'];
   O.findJob = function (q0) {
     O.modal('Find a job', '<input class="in" id="fjQ" type="search" autocomplete="off" spellcheck="false" placeholder="Reg, job number, order number or customer" aria-label="Find a job">' +
       '<div id="fjRes" class="fj-res" style="margin-top:10px"></div>', null, null, 'wide');
     var inp = $('fjQ'), res = $('fjRes');
     function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+    function row(j) {
+      var v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId || (v && v.operatorId));
+      return '<tr class="click" data-fj="' + j.id + '"><td><b>' + esc(j.no) + '</b>' + (j.orderNo ? '<div class="muted sm">Order ' + esc(j.orderNo) + '</div>' : '') + '</td>' +
+        '<td><span class="reg">' + (v && v.reg ? WS.fleetLead(v) : '') + esc(v ? v.reg || v.fleetNo || '' : '') + (v && v.reg ? WS.fleetTag(v) : '') + '</span>' + '<div class="muted sm">' + esc(j.type) + '</div></td>' +
+        '<td class="hide-sm">' + esc(o ? o.name : '') + '</td><td>' + esc(j.date ? WS.dateUK(j.date) : '') + '<div class="muted sm">' + esc(WS.statusLabel(j.status) + (WS.fitter(j.fitterId) ? ' · ' + WS.fitter(j.fitterId).name : '')) + '</div></td></tr>';
+    }
+    function table(list) { return '<div class="tablewrap"><table class="tbl"><thead><tr><th>Job</th><th>Vehicle</th><th class="hide-sm">Customer</th><th>Date</th></tr></thead><tbody>' + list.map(row).join('') + '</tbody></table></div>'; }
+    function nowCard(j, first) {
+      var v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId || (v && v.operatorId)), f = WS.fitter(j.fitterId);
+      return '<button type="button" class="fj-now" data-fj="' + j.id + '"' + (first ? ' data-fjfirst="1"' : '') + '>' +
+        '<span class="reg fj-reg">' + (v && v.reg ? WS.fleetLead(v) : '') + esc(v ? v.reg || v.fleetNo || '' : '') + (v && v.reg ? WS.fleetTag(v) : '') + '</span>' +
+        '<span class="fj-m"><b>' + esc(j.type || 'Job') + ' · ' + esc(j.no || '') + '</b><span class="muted sm">' + esc((o ? o.name + ' · ' : '') + (j.date ? WS.dateUK(j.date) : '') + (f ? ' · ' + f.name : '')) + '</span></span>' +
+        '<span class="pill ' + esc(WS.statusCls(j.status)) + '">' + esc(WS.statusLabel(j.status)) + '</span>' +
+        '<span class="fj-go">' + (first ? 'Enter to open ›' : 'Open ›') + '</span></button>';
+    }
     function paint() {
       var t = norm(inp.value);
-      if (t.length < 2) { res.innerHTML = '<div class="muted sm">Type at least two letters or numbers.</div>'; return; }
+      if (t.length < 2) { res.innerHTML = '<div class="muted sm">Type at least two letters or numbers of the reg, like EYP.</div>'; return; }
       var hits = WS.state.jobs.filter(function (j) {
         var v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId || (v && v.operatorId));
         return [j.no, j.orderNo, v && v.reg, v && v.fleetNo, o && o.name].some(function (x) { return norm(x).indexOf(t) >= 0; });
-      }).sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
-      res.innerHTML = hits.length ? '<div class="tablewrap"><table class="tbl"><thead><tr><th>Job</th><th>Vehicle</th><th class="hide-sm">Customer</th><th>Date</th></tr></thead><tbody>' +
-        hits.slice(0, 50).map(function (j) {
-          var v = WS.vehicle(j.vehicleId), o = WS.operator(j.operatorId || (v && v.operatorId));
-          return '<tr class="click" data-fj="' + j.id + '"><td><b>' + esc(j.no) + '</b>' + (j.orderNo ? '<div class="muted sm">Order ' + esc(j.orderNo) + '</div>' : '') + '</td>' +
-            '<td><span class="reg">' + (v && v.reg ? WS.fleetLead(v) : '') + esc(v ? v.reg || v.fleetNo || '' : '') + (v && v.reg ? WS.fleetTag(v) : '') + '</span>' + '<div class="muted sm">' + esc(j.type) + '</div></td>' +
-            '<td class="hide-sm">' + esc(o ? o.name : '') + '</td><td>' + esc(j.date ? WS.dateUK(j.date) : '') + '<div class="muted sm">' + esc(WS.statusLabel(j.status) + (WS.fitter(j.fitterId) ? ' · ' + WS.fitter(j.fitterId).name : '')) + '</div></td></tr>';
-        }).join('') + '</tbody></table></div>' + (hits.length > 50 ? '<div class="muted sm" style="margin-top:6px">Showing the latest 50 of ' + hits.length + '. Type more to narrow it down.</div>' : '')
-        : '<div class="muted sm">No job matches that.</div>';
+      });
+      var byNew = function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); };
+      var now = hits.filter(function (j) { return FJ_NOW.indexOf(j.status) >= 0; }).sort(byNew);
+      var booked = hits.filter(function (j) { return j.status === 'booked'; }).sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
+      var rest = hits.filter(function (j) { return FJ_NOW.indexOf(j.status) < 0 && j.status !== 'booked'; }).sort(byNew);
+      if (!hits.length) { res.innerHTML = '<div class="muted sm">No job matches that.</div>'; return; }
+      var left = 50, cut = function (l) { var x = l.slice(0, Math.max(0, left)); left -= x.length; return x; };
+      var b2 = cut(booked), r2 = cut(rest), shown = now.length + b2.length + r2.length;
+      res.innerHTML = (now.length ? '<div class="fj-h" id="fjNowH">In the workshop now</div><div id="fjNow">' + now.map(function (j, i) { return nowCard(j, i === 0); }).join('') + '</div>'
+          : '<div class="muted sm" id="fjNoneNow" style="margin-bottom:8px">Nothing on that reg is in the workshop now.</div>') +
+        (b2.length ? '<div class="fj-h">Booked in</div>' + table(b2) : '') +
+        (r2.length ? '<div class="fj-h">Other jobs</div>' + table(r2) : '') +
+        (shown < hits.length ? '<div class="muted sm" style="margin-top:6px">Showing ' + shown + ' of ' + hits.length + '. Type more to narrow it down.</div>' : '');
       res.querySelectorAll('[data-fj]').forEach(function (r) { r.onclick = function () { O.closeModal(); O.jobCard(r.dataset.fj); }; });
     }
     inp.oninput = paint;
-    inp.onkeydown = function (e) { if (e.key === 'Enter') { var r = res.querySelector('[data-fj]'); if (r) r.click(); } };
+    // Enter opens the job in the workshop now, or the first one listed
+    inp.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); var r = res.querySelector('[data-fj]'); if (r) r.click(); } };
     if (q0) inp.value = q0;
     paint();
     setTimeout(function () { inp.focus(); }, 30);
   };
+  if (!document.getElementById('fjCss')) {
+    var fjc = document.createElement('style'); fjc.id = 'fjCss';
+    fjc.textContent = '.fj-h{font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:12px 0 6px}.fj-h:first-child{margin-top:2px}' +
+      '.fj-now{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--brand-l,#fdecec);border:2px solid var(--brand,#B3262B);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer;font:inherit;color:var(--ink)}' +
+      '.fj-now:hover,.fj-now:focus-visible{box-shadow:0 0 0 3px var(--brand-m,rgba(179,38,43,.25));outline:none}' +
+      '.fj-now .fj-reg{font-size:18px;flex:0 0 auto}.fj-m{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}.fj-m b{font-size:15px}.fj-go{font-weight:800;color:var(--brand,#B3262B);white-space:nowrap;flex:0 0 auto}' +
+      '@media(max-width:640px){.fj-now{flex-wrap:wrap}.fj-go{width:100%}}';
+    document.head.appendChild(fjc);
+  }
 
   /* ============================ job card ============================ */
   O.jobCard = function (id) {
