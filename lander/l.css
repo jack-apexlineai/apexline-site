@@ -447,9 +447,9 @@ body:before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;bac
   #try .try-shots{display:block;margin-top:26px}
   .ts-track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;margin:0 -28px;padding:0 28px 8px;scroll-padding:0 28px;scrollbar-width:none}
   .ts-track::-webkit-scrollbar{display:none}
-  .ts-track figure{flex:0 0 84%;margin:0;scroll-snap-align:center}
+  .ts-track figure{flex:0 0 90%;margin:0;scroll-snap-align:center}
   .ts-track img{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 0 0 1px var(--line2),0 24px 50px -20px rgba(0,0,0,.8)}
-  .ts-track figcaption{margin-top:10px;font-size:14px;line-height:1.4;color:var(--silver);text-align:center}
+  .ts-track figcaption{margin-top:12px;font-size:16px;font-weight:700;line-height:1.35;color:var(--ink);text-align:center}
   .ts-line{margin-top:20px;text-align:center;font-size:16.5px;font-weight:700;color:var(--ink)}
 }
 @media(max-width:520px){.ts-track{margin:0 -20px;padding:0 20px 8px;scroll-padding:0 20px}}
