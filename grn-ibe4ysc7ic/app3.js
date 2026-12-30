@@ -348,7 +348,9 @@ function goalsAvg() { var g = R('goal').filter(function (x) { return x.data.hori
 G.goalsAvg = goalsAvg;
 /* Life plan full page (28 Dec, George: "click onto it and it brings up the whole one year sort of like A4 so I can read it and maybe even like tick it as I'm going down", and score how close he is as a percentage).
    Ticks and the score live in the same lifeplan record as his words (data.ticks, data.score). A tick never changes his text. */
-var LPH = [['1', '1 year'], ['3', '3 years'], ['5', '5 years'], ['10', '10 years']];
+// 30 Dec (George): a 1 month and a 6 month plan as well, shortest first. Each plan is its own lifeplan record keyed by h, so his
+// 1, 3, 5 and 10 year plans are untouched and no database change is needed.
+var LPH = [['1m', '1 month'], ['6m', '6 months'], ['1', '1 year'], ['3', '3 years'], ['5', '5 years'], ['10', '10 years']];
 var LP_BOX = /^\s*(?:[*\-•▪◦·]|☐|☑|☒|✅|✔️?|✓|\[[ xX]?\])\s+/;
 var LP_DONE = /^\s*(?:☑|☒|✅|✔️?|✓|\[[xX]\])\s+/;
 function lpPlan(h) { return R('lifeplan').filter(function (r) { return r.data.h === h; })[0]; }
