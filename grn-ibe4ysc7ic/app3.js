@@ -333,6 +333,29 @@ G.page('property', 'Property', '<path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-5h4v
 /* ================= GROWTH: goals, habits, life plan, decisions, scorecard, books (16, 19, 20, 26) ================= */
 // 20 Dec (George): Daily, Weekly, Monthly, Quarterly, then Year, then Milestones. Stored values stay as they were.
 var HOR = ['Day', 'Week', 'Month', 'Quarter', 'Year'], HLAB = { Day: 'Daily', Week: 'Weekly', Month: 'Monthly', Quarter: 'Quarterly', Year: 'Year' };
+/* How long a goals card has left (30 Dec, George: "a timer at the bottom... right, you've only got four days to get this done").
+   Goals do not reset by themselves (their progress stays until he changes it); only daily goals start fresh each day. So this
+   counts down to the end of the calendar period the card is named for, on London dates: the week ends on Sunday (Monday to
+   Sunday, as the calendar), the month on its last day, the quarter on 31 Mar, 30 Jun, 30 Sep or 31 Dec, the year on 31 Dec.
+   Whole days from today's London date, so the clocks changing never moves it. Under 3 days it turns amber, the last day red. */
+function periodEnd(h, t) {
+  var y = +t.slice(0, 4), m = +t.slice(5, 7), last = function (yy, mm) { return yy + '-' + String(mm).padStart(2, '0') + '-' + String(new Date(Date.UTC(yy, mm, 0)).getUTCDate()).padStart(2, '0'); };
+  if (h === 'Week') return G.addDays(G.monday(t), 6);
+  if (h === 'Month') return last(y, m);
+  if (h === 'Quarter') return last(y, Math.ceil(m / 3) * 3);
+  if (h === 'Year') return y + '-12-31';
+  return '';
+}
+G.periodEnd = periodEnd;
+function periodLeft(h, t) {
+  var end = periodEnd(h, t); if (!end) return '';
+  var n = G.diffDays(t, end), when = G.dname(end, { weekday: 'short', day: 'numeric', month: 'short' });
+  var cls = n === 0 ? ' now' : n <= 2 ? ' soon' : '';
+  var txt = n === 0 ? '<b>Ends today</b>, ' + esc(when) : n === 1 ? '<b>1 day left</b>, ends tomorrow, ' + esc(when) : '<b>' + n + ' days left</b>, ends ' + esc(when);
+  var what = { Week: 'this week', Month: 'this month', Quarter: 'this quarter', Year: 'this year' }[h];
+  return '<div class="plft' + cls + '" data-plft="' + h + '" title="The end of ' + what + ' (London time). Goals do not reset by themselves.">' + txt + '</div>';
+}
+G.periodLeft = periodLeft;
 var goalSpec = [{ k: 'title', l: 'Goal', req: true, max: 140 }, { k: 'horizon', l: 'Timeframe', t: 'select', o: HOR, lab: HLAB, half: 1 }, { k: 'due', l: 'By', t: 'date', half: 1 }, { k: 'area', l: 'Area', t: 'area' }, { k: 'progress', l: 'Progress %', t: 'number', min: 0, maxv: 100, half: 1 }, { k: 'measure', l: 'How you will know', max: 140, half: 1 }];
 var decSpec = [{ k: 'title', l: 'Decision', req: true, max: 140 }, { k: 'date', l: 'Date', t: 'date', half: 1 }, { k: 'review', l: 'Review on', t: 'date', half: 1 }, { k: 'options', l: 'Options considered', t: 'textarea', h: 70 }, { k: 'risks', l: 'Risks', t: 'textarea', h: 60 }, { k: 'chosen', l: 'What you chose and why', t: 'textarea', h: 70 }, { k: 'outcome', l: 'Outcome', t: 'textarea', h: 60 }, { k: 'lessons', l: 'Lessons', t: 'textarea', h: 60 }];
 var BLAB = { Reading: 'Current book', Read: 'Book read', 'Want to read': 'Want to read' };
@@ -465,7 +488,7 @@ function pGrowth(pg) {
     var gRow = function (g, h) { var d = g.data, late = h !== 'Day' && d.due && d.due < t && (d.progress || 0) < 100;
       if (h === 'Day') { var on = !!dTick(g, t); return '<div class="goalrow gday' + (on ? ' on' : '') + '"><button class="pck" data-gtick="' + g.id + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Not done today: ' : 'Done today: ') + esc(d.title) + '"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-11"/></svg></button><div class="gt clk" data-g="' + g.id + '"><b>' + esc(d.title) + '</b>' + G.tag(d.area || 'Personal') + '</div><span class="pc">' + wk7(g) + '/7</span></div>'; }
       return '<div class="goalrow clk" data-g="' + g.id + '"><div class="gt"><b>' + esc(d.title) + '</b>' + G.tag(d.area || 'Personal') + (late ? '<span class="chip badc">Missed ' + short(d.due) + '</span>' : d.due ? '<span class="asof">by ' + short(d.due) + '</span>' : '') + '</div><div class="bar"><i style="width:' + (d.progress || 0) + '%"></i></div><span class="pc">' + (d.progress || 0) + '%</span></div>'; };
-    var hBox = function (h) { var l = gs.filter(function (g) { return (g.data.horizon || 'Year') === h; }); return '<div class="box" data-hor="' + h + '"><div class="box-h"><h2>' + HLAB[h] + (h === 'Day' ? ' <span>tick each day</span>' : '') + '</h2><div class="r"><button class="btn sm ghost" data-gadd="' + h + '">+ Goal</button></div></div>' + (l.length ? l.map(function (g) { return gRow(g, h); }).join('') : '<div class="empty sm">No ' + HLAB[h].toLowerCase() + ' goals yet.' + (h === 'Day' ? ' Add the things you want to hit every day, then tick them off.' : '') + '</div>') + '</div>'; };
+    var hBox = function (h) { var l = gs.filter(function (g) { return (g.data.horizon || 'Year') === h; }); return '<div class="box" data-hor="' + h + '"><div class="box-h"><h2>' + HLAB[h] + (h === 'Day' ? ' <span>tick each day</span>' : '') + '</h2><div class="r"><button class="btn sm ghost" data-gadd="' + h + '">+ Goal</button></div></div>' + (l.length ? l.map(function (g) { return gRow(g, h); }).join('') : '<div class="empty sm">No ' + HLAB[h].toLowerCase() + ' goals yet.' + (h === 'Day' ? ' Add the things you want to hit every day, then tick them off.' : '') + '</div>') + periodLeft(h, t) + '</div>'; };
     var mBox = '<div class="box" data-hor="Milestones"><div class="box-h"><h2>Milestones</h2><div class="r"><button class="btn sm ghost" id="mAdd">+ Milestone</button></div></div>' + (ms.length ? '<ul class="lines">' + ms.map(function (m) { return '<li class="clk" data-m="' + m.id + '"><span class="grow' + (m.data.done ? ' mute' : '') + '">' + (m.data.done ? '✓ ' : '') + esc(m.data.title) + '</span><span class="asof">' + short(m.data.date) + '</span></li>'; }).join('') + '</ul>' : '<div class="empty sm">Big markers on the way: first £100k saved, new workshop open.</div>') + '</div>';
     body.innerHTML = '<div class="goalgrid">' + HOR.map(hBox).join('') + mBox + '</div>';
     $$('[data-gtick]', body).forEach(function (b) { b.addEventListener('click', function () { var g = byId(b.dataset.gtick), ex = dTick(g, t); b.disabled = true; (ex ? delRec(ex.id) : saveRec('goal_tick', { g: g.id }, { day: t })).then(function () { if (!ex) G.toast('Done for today'); G.render(); }).catch(G.fail); }); });

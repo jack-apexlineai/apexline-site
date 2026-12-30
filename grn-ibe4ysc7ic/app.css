@@ -202,6 +202,11 @@ svg.chart .lb{fill:var(--mute);font-size:11px;font-family:var(--sans)}
 .hcell.on{background:var(--good);box-shadow:none}
 .goalrow{display:grid;grid-template-columns:minmax(0,1fr) 110px 42px;gap:12px;align-items:center;padding:10px 6px;border-top:1px solid rgba(212,175,55,.09);border-radius:8px}
 .goalrow:first-of-type{border-top:0}
+/* how long a goals card has left (30 Dec) */
+.plft{margin-top:12px;padding:10px 12px;border-radius:10px;border:1px solid rgba(212,175,55,.25);background:rgba(212,175,55,.06);font-size:15px;line-height:1.35;color:var(--ink,#f3ead2)}
+.plft b{font-size:17px;color:var(--gold,#d4af37)}
+.plft.soon{border-color:rgba(240,170,60,.7);background:rgba(240,170,60,.14)}.plft.soon b{color:#f0aa3c}
+.plft.now{border-color:rgba(230,80,70,.8);background:rgba(230,80,70,.16)}.plft.now b{color:#ff6b5e}
 .goalrow .gt{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
 .goalrow .pc{font-weight:700;font-size:13px;text-align:right}
 .scrow{display:grid;grid-template-columns:90px minmax(0,1fr) 28px 80px;gap:10px;align-items:center;margin-bottom:8px;font-size:14px}
