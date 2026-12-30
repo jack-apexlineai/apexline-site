@@ -1062,6 +1062,87 @@ body.priv #tStats{grid-template-columns:repeat(3,minmax(0,1fr))}
 .tdcall,.qcall{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--gold);white-space:nowrap}
 .tdcall input,.qcall input{width:18px;height:18px;accent-color:#D4AF37}
 
+/* polish pass, phone first (Jack, 30 Dec: "make it look nice") */
+:root{--muted:#AAA08C}
+#login{background:radial-gradient(700px 420px at 50% 20%,rgba(212,175,55,.16),transparent 70%),#000}
+#login .card{max-width:400px;text-align:center;align-items:stretch;gap:12px;padding:28px 24px;background:linear-gradient(170deg,#15120B,#0A0907 70%);border-color:rgba(232,196,104,.35);box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px rgba(232,196,104,.08)}
+#login .jslogo{width:140px;height:140px;margin:0 auto 4px}
+#login h2{font-size:34px!important;letter-spacing:6px;color:#FFF3CF}
+#login p.muted{margin:0 0 6px!important;font-size:14px}
+#login input{height:52px;font-size:16px;text-align:left}
+#login #lGo{height:52px;font-size:16px;letter-spacing:.5px}
+#lock h2{font-size:24px}
+.toast{border-color:rgba(232,196,104,.45);background:#15120B;color:#FFF3CF;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.card-h h2{letter-spacing:.1px}
+.lines li{font-size:15px}
+.empty{font-size:15px}
+@media (max-width:700px){
+  body{font-size:16px}
+  input,select,textarea{font-size:16px}
+  button.sm,.chips button,.stg button{min-height:40px}
+  .qlog button{min-height:44px;padding:10px 14px;font-size:14px}
+  .phead h1{font-size:28px}
+  .phead{margin-bottom:14px}
+  .card-h h2{font-size:18px}
+  .kpi b{font-size:26px}
+  .kpi .lab{font-size:14px}
+  .kpi .sub{font-size:13px}
+  .subnav{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+  .subnav a{padding:9px 15px;font-size:15px}
+  .crumbs{font-size:14px}
+  .door{padding:18px}
+  .door li{font-size:15px}
+  .tc .tt{font-size:16px}
+  .tc{padding:14px}
+}
+/* staff (Jack, 30 Dec) */
+.stf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.stf{--sc:#5A5240;position:relative;background:linear-gradient(165deg,#15120B,#0B0A08 65%);border:1px solid var(--line);border-left:3px solid var(--sc);border-radius:18px;padding:16px 16px 14px;cursor:pointer;min-width:0;transition:border-color .2s,transform .2s,box-shadow .2s}
+.stf:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(0,0,0,.45)}
+.stf.st-working{--sc:var(--gold)}
+.stf.st-waiting{--sc:#F59E0B;border-color:rgba(245,158,11,.5)}
+.stf.st-silent,.stf.st-broken{--sc:var(--bad);border-color:rgba(248,113,113,.55)}
+.stf-h{display:flex;gap:12px;align-items:flex-start}
+.stf-ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(232,196,104,.1);border:1px solid var(--goldline)}
+.stf-ic svg{width:20px;height:20px;fill:none;stroke:var(--gold);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.stf-t{min-width:0}.stf-t b{display:block;font-family:var(--head);font-size:18px;font-weight:800;color:#FFF3CF}
+.stf-t small{display:block;color:var(--muted);font-size:13px;line-height:1.4;margin-top:2px}
+.stf-s{display:flex;gap:8px;align-items:center;margin:12px 0 10px}
+.stf-pill{display:inline-flex;align-items:center;gap:7px;font-weight:800;font-size:13px;padding:4px 11px;border-radius:99px;border:1px solid var(--sc);color:var(--sc)}
+.stf.st-idle .stf-pill{color:var(--muted)}
+.stf-pill i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.stf.st-working .stf-pill i{box-shadow:0 0 10px var(--gold);animation:pulse 1.6s infinite}
+.stf-sample,.stf-live{font-family:var(--mono);font-size:10px;letter-spacing:1.5px;padding:2px 6px;border-radius:5px}
+.stf-sample{color:#120E02;background:#7A7260}
+.stf-live{color:#120E02;background:var(--gold)}
+.stf-last{font-size:14px;color:var(--text)}
+.stf-last > span,.stf-need > span,.stf-more > div > span{display:block;font-family:var(--mono);font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.stf-last em{display:block;font-style:normal;color:var(--muted);font-size:12px;margin-top:2px}
+.stf-need{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(232,196,104,.1);border:1px solid rgba(232,196,104,.45);font-weight:700;color:#FFF3CF}
+.stf-need span{color:var(--gold)}
+.stf-more{display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stf.open .stf-more{display:grid}
+.stf-more b{font-size:14px;color:var(--gold)}
+.stf-cl{grid-column:1/-1;list-style:none;margin:4px 0 0;padding:0}
+.stf-cl li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.stf-cl li:last-child{border-bottom:0}
+.stf-cl b{color:var(--text)}
+.stf.sample{opacity:.92}
+.stf-k{margin-bottom:16px}
+.stf-strip{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text);border:1px solid var(--goldline);border-radius:14px;padding:12px 16px;margin:-6px 0 18px;background:#0B0A08;font-size:15px}
+.stf-strip:hover{border-color:rgba(232,196,104,.6)}
+.stf-strip em{font-style:normal;color:var(--bad);font-weight:700}
+.stf-strip b{color:var(--gold)}
+.stf-dots{display:flex;gap:4px;flex:none}
+.stf-dots i{width:9px;height:9px;border-radius:50%;background:#5A5240}
+.stf-dots i.st-working{background:var(--gold);box-shadow:0 0 8px rgba(232,196,104,.6)}
+.stf-dots i.st-waiting{background:#F59E0B}
+.stf-dots i.st-silent,.stf-dots i.st-broken{background:var(--bad)}
+.stf-go{margin-left:auto;color:var(--gold);font-weight:700;font-size:14px}
+@media (max-width:1100px){.stf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){.stf-grid{grid-template-columns:minmax(0,1fr)}.stf-strip{flex-wrap:wrap}.stf-go{margin-left:0}}
+@media (prefers-reduced-motion: reduce){.stf.st-working .stf-pill i{animation:none}}
+
 </style>
 </head>
 <body>
@@ -1650,7 +1731,7 @@ $("#boot").addEventListener("click", () => BOOT.done && BOOT.done());
 document.addEventListener("keydown", () => { if (!$("#boot").classList.contains("hide") && BOOT.done) BOOT.done(); });
 
 /* ---------- app shell ---------- */
-const PAGES = { routine: renderRoutine, home: renderHome, business: renderBusiness, client: renderClient, dubai: renderDubai, body: renderBody, skills: renderSkills, content: renderContent, scripts: renderScripts, competency: renderCompetency, today: renderDay, calendar: renderCalendar, tasks: renderTasks, pipeline: renderPipeline, clients: renderClients, systems: renderSystems, crm: renderCRM, calls: renderCalls, money: renderMoneyX, payments: renderPayments, outreach: renderOutreach, notes: renderNotes, training: renderHealth, think: renderThink, game: renderGame };
+const PAGES = { staff: renderStaff, routine: renderRoutine, home: renderHome, business: renderBusiness, client: renderClient, dubai: renderDubai, body: renderBody, skills: renderSkills, content: renderContent, scripts: renderScripts, competency: renderCompetency, today: renderDay, calendar: renderCalendar, tasks: renderTasks, pipeline: renderPipeline, clients: renderClients, systems: renderSystems, crm: renderCRM, calls: renderCalls, money: renderMoneyX, payments: renderPayments, outreach: renderOutreach, notes: renderNotes, training: renderHealth, think: renderThink, game: renderGame };
 const curTab = () => { let t = (location.hash || "#home").slice(1).split(/[/?]/)[0]; return PAGES[t] ? t : "home"; };
 function route(){
   const tab = curTab();
@@ -3933,7 +4014,7 @@ const KING_D = "M0 0 L31 0 Q34 0 34 -3 L34 -6 Q34 -9 30 -10 L26 -11 Q29 -13 29 -
 const P_ORDER = ["business", "body", "content", "competency"];
 const P_NAME = { home: "Home", business: "Business", body: "Body", content: "Content", competency: "Competency" };
 const NAV = {
-  home: [["home", "Home"], ["today", "Today"], ["routine", "Routine"], ["calendar", "Calendar"], ["game", "Level up"]],
+  home: [["home", "Home"], ["today", "Today"], ["routine", "Routine"], ["staff", "Staff"], ["calendar", "Calendar"], ["game", "Level up"]],
   business: [["business", "ApexLine"], ["clients", "Clients"], ["money", "Money"], ["payments", "Payments"], ["pipeline", "Pipeline"], ["crm", "CRM"], ["calls", "Calls"], ["outreach", "Outreach"], ["systems", "Systems"], ["dubai", "Dubai"], ["tasks", "Tasks"]],
   body: [["body", "Overview"], ["skills", "Skills"], ["training", "Strength"]],
   content: [["content", "This week"], ["scripts", "Scripts and filming"]],
@@ -4045,6 +4126,7 @@ function drawShell(tab){
   const subs = NAV[p];
   $("#subnav").innerHTML = subs.length > 1 ? subs.map(([t, l]) => `<a href="#${t}" data-sub="${t}" class="${t === key ? "on" : ""}">${esc(l)}<i data-badge="${t}"></i></a>`).join("") : "";
   const cr = crumbList(tab);
+  setTimeout(subnavFocus, 0);
   $("#crumbs").innerHTML = cr.map(([h, l], i) => i === cr.length - 1 ? `<b>${esc(l)}</b>` : `<a href="#${h}">${esc(l)}</a><span class="sep">›</span>`).join("");
   drawLevels();
 }
@@ -4172,7 +4254,7 @@ function heroHtml(){
 }
 function renderHome(el){
   const d = today(), T = pTotals(), plan = homePlan(d), done = plan.filter(r => r.done).length;
-  el.innerHTML = phead(longDate(), `Good ${greet().toLowerCase()}, Sir`, `<a class="chip gold" href="#today" style="padding:8px 14px;font-size:14px">Full day plan</a>`) + heroHtml() +
+  el.innerHTML = phead(longDate(), `Good ${greet().toLowerCase()}, Sir`, `<a class="chip gold" href="#today" style="padding:8px 14px;font-size:14px">Full day plan</a>`) + heroHtml() + staffStrip() +
   `<div class="doors">${P_ORDER.map(p => { const I = pInfo(p, d), lv = gLevel(T[p]); return `<div class="door" data-door="${p}" id="door-${p}"><div class="dh"><h2>${P_NAME[p]}</h2><span class="dlv">LV ${lv.L}</span></div>
     <div class="big ${I.red ? "red" : ""}">${I.big}</div><div class="bl">${esc(I.bl)}</div><div class="ds">${esc(I.ds)}</div>
     <div class="xpbar"><i style="width:${lv.pct}%"></i></div>
@@ -4180,6 +4262,7 @@ function renderHome(el){
     <div class="qlog">${I.quick}</div></div>`; }).join("")}</div>
   <div class="card" id="homePlan"><div class="card-h"><h2>Today's plan, all four</h2><span class="cnt">${done} of ${plan.length} done</span></div><ul class="plan">${plan.map(planRow).join("")}</ul></div>`;
   el.querySelectorAll("[data-door]").forEach(dv => dv.onclick = e => { if (e.target.closest("button,a,input")) return; location.hash = NAV[dv.dataset.door][0][0]; });
+  staffLoad().then(() => { const st = $("#staffStrip"); if (st && curTab() === "home") { st.outerHTML = staffStrip(); privPass(); } }).catch(() => {});
 }
 
 /* ---------- BUSINESS: ApexLine overview ---------- */
@@ -4513,7 +4596,7 @@ document.addEventListener("click", async e => {
 });
 
 const privOn = () => store.get("hq.showAll") !== "1";
-const PRIV_TABS = ["home", "today", "routine", "game", "body", "content", "competency", "calendar", "skills", "scripts"];
+const PRIV_TABS = ["home", "today", "routine", "staff", "game", "body", "content", "competency", "calendar", "skills", "scripts"];
 const PRIV_CARDS = /^(Payments this week|Money due|Money quests|Pipeline|Follow-ups due)$/;
 function privNames(){
   // full names match in any case; single words (a first name, a firm's first word) only as written, capitalised, so everyday words stay
@@ -4881,6 +4964,101 @@ async function inboxCard(open){
   const nb = $("#ikNew"); if (nb) nb.onclick = async () => { try { const k = await q(sb.rpc("hq_inbox_new_key", { p_label: "iPhone Shortcut" })); $("#ikShow").innerHTML = `<div class="honest" data-nopriv>Copy this into the Shortcut now. It won't be shown again:<br><code style="user-select:all;word-break:break-all">${esc(k)}</code></div>`; } catch { toast("Couldn't make a key"); } };
   box.querySelectorAll("[data-ikrev]").forEach(b => b.onclick = async () => { if (!confirm("Revoke this key? The Shortcut using it stops working.")) return; await q(sb.from("hq_inbox_keys").update({ revoked_at: new Date().toISOString() }).eq("id", b.dataset.ikrev)); inboxCard(true); });
 }
+
+
+/* ---------- STAFF (Jack, 30 Dec 2026: "give me a place where I can overview my agentic employees") ----------
+   One card per role. Live sources:
+     Watcher and Builder: hq_client_requests (the watcher's log of every client message and request).
+     Any role: a status row an agent writes into hq_game_log, day 2000-01-01, key ag_<role>, note JSON
+       { "status": "working|idle|waiting|broken", "last": "what it last did", "at": "ISO time", "needs": "what it needs from Jack, or empty", "today": 3 }
+   Until a role has a live row its card shows SAMPLE data, marked as such. Silent for more than a day shows red, so nothing breaks in silence. */
+const STAFF = [
+  { k: "chief", t: "Chief of staff", d: "The Master Chat. Runs the staff and reports to you morning, midday and evening.", ic: "M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z" },
+  { k: "outbound", t: "Outbound", d: "LinkedIn connections, Day 1 comments and messages, 100 new leads a fortnight.", ic: "M4 12h12M12 6l6 6-6 6" },
+  { k: "crm", t: "CRM", d: "Keeps the pipeline true, reviews sales calls, sets every next step and follow-up.", ic: "M4 6h16M4 12h10M4 18h6" },
+  { k: "builder", t: "Builder per client", d: "One per client on the core system: builds, support and maintenance.", ic: "M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z" },
+  { k: "watcher", t: "Watcher", d: "Reads the client chats and logs every message and request against the client.", ic: "M2 12c2-4 5.5-6 10-6s8 2 10 6c-2 4-5.5 6-10 6s-8-2-10-6zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" },
+  { k: "qc", t: "QC", d: "Checks every change before it goes live, plus a full sweep each week.", ic: "M5 12.5l4.5 4.5L19 7.5" },
+  { k: "content", t: "Content", d: "Scripts, edits, scheduling and replies to comments.", ic: "M4 6h11v12H4zM15 10l5-3v10l-5-3" },
+  { k: "reporting", t: "Reporting", d: "The monthly value report and update email to every client.", ic: "M5 20V10M12 20V4M19 20v-7" },
+  { k: "credit", t: "Credit control", d: "Who has paid, who is late, money due and the cashflow forecast.", ic: "M3 7h18v10H3zM7 12h.01M12 12a2 2 0 1 0 0-.01M17 12h.01" },
+];
+// SAMPLE only: shows how each card reads until that agent writes its live row. Nothing here is real.
+const STAFF_SAMPLE = {
+  chief: { status: "working", last: "Sent the midday report", mins: 40, needs: "", today: 6 },
+  outbound: { status: "working", last: "Drafted 12 Day 1 comments for approval", mins: 25, needs: "Approve 12 LinkedIn comments", today: 12 },
+  crm: { status: "idle", last: "Set next steps after a sales call", mins: 180, needs: "", today: 3 },
+  qc: { status: "idle", last: "Weekly sweep, 0 faults", mins: 1300, needs: "", today: 0 },
+  content: { status: "waiting", last: "Cut 3 shorts for review", mins: 90, needs: "Watch and approve 3 shorts", today: 3 },
+  reporting: { status: "idle", last: "Monthly reports queued for 15 Jan", mins: 2900, needs: "", today: 0 },
+  credit: { status: "working", last: "Checked who has paid this month", mins: 60, needs: "", today: 2 },
+};
+const STAFF_ST = { working: "Working", idle: "Idle", waiting: "Waiting on you", broken: "Broken", silent: "Silent" };
+const ST_REQ_OPEN = s => !/^(done|live|no action)$/i.test(String(s || ""));
+function agoTxt(t){ if (!t) return "never"; const m = Math.max(0, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + (Math.round(m / 1440) === 1 ? " day ago" : " days ago"); }
+const STAFF_REQ = { rows: null, err: false, at: 0 };
+async function staffLoad(){
+  if (STAFF_REQ.rows && Date.now() - STAFF_REQ.at < 60000) return;
+  const { data, error } = await sb.from("hq_client_requests").select("id,client,sender,is_request,status,created_at,updated_at").order("created_at", { ascending: false }).limit(500);
+  STAFF_REQ.rows = error ? [] : data || []; STAFF_REQ.err = !!error; STAFF_REQ.at = Date.now();
+}
+function staffCards(){
+  const req = STAFF_REQ.rows || [];
+  return STAFF.map(r => {
+    const row = gRow(DOC_DAY, "ag_" + r.k); let live = null;
+    if (row && row.note) { try { live = JSON.parse(row.note); } catch {} }
+    let c;
+    if (live) c = { status: live.status || "idle", last: live.last || "", at: live.at || row.updated_at, needs: live.needs || "", today: live.today, src: "live" };
+    else if (r.k === "watcher" && STAFF_REQ.rows) {
+      const last = req[0], td = req.filter(x => dayOf(x.created_at) === today()).length;
+      c = { status: last && Date.now() - Date.parse(last.created_at) < 3600e3 ? "working" : "idle", last: last ? `Logged a message from ${last.client || "a client"}` : "Nothing logged yet", at: last && last.created_at, needs: "", today: td, src: "live" };
+    } else if (r.k === "builder" && STAFF_REQ.rows) {
+      const open = req.filter(x => x.is_request && ST_REQ_OPEN(x.status)), wait = open.filter(x => /waiting on jack/i.test(x.status));
+      const by = {}; open.forEach(x => { const k = x.client || "Other"; by[k] = by[k] || { open: 0, wait: 0 }; by[k].open++; if (/waiting on jack/i.test(x.status)) by[k].wait++; });
+      const lastDone = req.find(x => /^(done|live)$/i.test(String(x.status || "")));
+      c = { status: wait.length ? "waiting" : open.length ? "working" : "idle", last: lastDone ? `Finished a request for ${lastDone.client || "a client"}` : "No finished requests yet", at: lastDone && (lastDone.updated_at || lastDone.created_at), needs: wait.length ? `Answer ${wait.length} ${wait.length === 1 ? "request" : "requests"} waiting on you` : "", today: req.filter(x => /^(done|live)$/i.test(String(x.status || "")) && dayOf(x.updated_at) === today()).length, src: "live", clients: Object.entries(by).sort((a, b) => b[1].open - a[1].open) };
+    } else { const s = STAFF_SAMPLE[r.k] || { status: "idle", last: "", mins: 0, needs: "" }; c = { ...s, at: new Date(Date.now() - s.mins * 60000).toISOString(), src: "sample" }; }
+    if (c.src === "live" && c.at && Date.now() - Date.parse(c.at) > 864e5 && c.status !== "waiting") c.status = "silent";
+    return { r, c };
+  });
+}
+function staffCard({ r, c }){
+  return `<div class="stf st-${c.status} ${c.src === "sample" ? "sample" : ""}" data-staff="${r.k}" tabindex="0" role="button" aria-expanded="false">
+    <div class="stf-h"><span class="stf-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${r.ic}"/></svg></span><div class="stf-t"><b>${esc(r.t)}</b><small>${esc(r.d)}</small></div></div>
+    <div class="stf-s"><span class="stf-pill"><i></i>${STAFF_ST[c.status] || esc(c.status)}</span>${c.src === "sample" ? '<span class="stf-sample">SAMPLE</span>' : '<span class="stf-live">LIVE</span>'}</div>
+    <div class="stf-last"><span>Last</span>${c.last ? esc(c.last) : "Nothing yet"}<em>${esc(agoTxt(c.at))}</em></div>
+    ${c.needs ? `<div class="stf-need"><span>Needs you</span>${esc(c.needs)}</div>` : ""}
+    <div class="stf-more"><div><span>Done today</span><b>${c.today ?? "-"}</b></div><div><span>Checked in</span><b>${esc(agoTxt(c.at))}</b></div><div><span>Source</span><b>${c.src === "sample" ? "Sample" : r.k === "watcher" || r.k === "builder" ? "Client requests" : "Agent row"}</b></div>
+      ${c.clients && c.clients.length ? `<ul class="stf-cl">${c.clients.map(([k, v]) => `<li><span>${esc(k)}</span><b>${v.open} open${v.wait ? `, ${v.wait} on you` : ""}</b></li>`).join("")}</ul>` : ""}</div>
+  </div>`;
+}
+function staffSummary(cards){
+  const n = s => cards.filter(x => x.c.status === s).length, need = cards.filter(x => x.c.needs).length;
+  return { working: n("working"), waiting: n("waiting"), silent: n("silent") + n("broken"), need, sample: cards.filter(x => x.c.src === "sample").length };
+}
+async function renderStaff(el){
+  const draw = () => {
+    const cards = staffCards(), sm = staffSummary(cards);
+    el.innerHTML = phead("Home", "Staff", `<span class="muted small">${STAFF.length} staff</span>`) +
+    (sm.sample ? `<div class="honest" style="margin-bottom:14px">Cards marked SAMPLE are placeholders until that agent reports in. Watcher and Builder read your live client requests.</div>` : "") +
+    `<div class="kpis stf-k">
+      ${kpi(String(sm.working), "Working", "right now", { hi: true })}
+      <div class="kpi ${sm.need ? "red" : ""}"><b>${sm.need}</b><div class="lab">Need you</div><div class="sub ${sm.need ? "red" : ""}">${sm.need ? "see the gold boxes" : "nothing waiting"}</div></div>
+      <div class="kpi ${sm.silent ? "red" : ""}"><b>${sm.silent}</b><div class="lab">Silent or broken</div><div class="sub ${sm.silent ? "red" : ""}">${sm.silent ? "no check-in for a day" : "all checking in"}</div></div>
+      ${kpi(String(STAFF.length - sm.sample), "Reporting live", `${sm.sample} still sample`)}
+    </div>
+    <div class="stf-grid">${cards.map(staffCard).join("")}</div>`;
+    el.querySelectorAll("[data-staff]").forEach(c => { const tg = () => { const o = c.classList.toggle("open"); c.setAttribute("aria-expanded", String(o)); }; c.onclick = tg; c.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tg(); } }; });
+  };
+  draw();
+  if (!STAFF_REQ.rows || Date.now() - STAFF_REQ.at > 60000) { await staffLoad(); if (curTab() === "staff") { draw(); privPass(); } }
+}
+function staffStrip(){
+  const cards = staffCards(), sm = staffSummary(cards);
+  return `<a class="stf-strip" href="#staff" id="staffStrip"><span class="stf-dots">${cards.map(x => `<i class="st-${x.c.status}" title="${esc(x.r.t)}"></i>`).join("")}</span><span><b>Staff</b> ${sm.working} working${sm.need ? `, <em>${sm.need} need you</em>` : ""}${sm.silent ? `, <em>${sm.silent} silent</em>` : ""}</span><span class="stf-go">Open</span></a>`;
+}
+// subnav: keep the open tab in view on a phone
+function subnavFocus(){ const a = document.querySelector("#subnav a.on"); if (a && a.scrollIntoView) a.scrollIntoView({ block: "nearest", inline: "center" }); }
 
 init();
 </script>
