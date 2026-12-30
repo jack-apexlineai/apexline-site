@@ -153,6 +153,7 @@ function loadEvents(fromDay, toDay) {
     var keep = D.events.filter(function (e) { return e.end_at <= a || e.start_at >= b; });
     D.events = keep.concat(rows);
     D.evRange = D.evRange ? [fromDay < D.evRange[0] ? fromDay : D.evRange[0], toDay > D.evRange[1] ? toDay : D.evRange[1]] : [fromDay, toDay];
+    refreshRepeats();
   });
 }
 function ensureEvents(fromDay, toDay) {
@@ -178,7 +179,7 @@ function loadAll() {
     get('routines?order=sort,start_time').then(function (r) { D.routines = r; }),
     loadEvents(addDays(monday(t), -7), addDays(monday(t), 21)),
     loadTasks(), loadTicks(), loadDays(), loadPots(), loadNotes(), loadWx(), loadRecords()
-  ]).then(function () { return Promise.all(GRN.onLoad.map(function (f) { return f(); })); });
+  ]).then(function () { refreshRepeats(); return Promise.all(GRN.onLoad.map(function (f) { return f(); })); });
 }
 // A viewer loads only what it may read; George's start-up jobs (seeding, Apple sync) never run for it.
 function loadViewer() {
@@ -189,6 +190,102 @@ function loadViewer() {
     var p = GRN.viewer.pages, has = function (k) { return p.indexOf(k) >= 0; };
     return Promise.all([loadRecords(), has('goals') ? loadDays() : null, has('pots') ? loadPots() : null]);
   }).catch(function (e) { GRN.viewMsg = e && e.status === 401 ? e.message : ''; throw e; });
+}
+/* ---------- repeating blocks (30 Dec, George: "put something to reoccur at the same day every month... check the breakdown
+   vans at the same day every month") ----------
+   One record of kind 'repeat' per repeating block (no new column): data { title, area, notes, hm 'HH:MM', minutes,
+   every 'week' | 'month' | 'year', start 'YYYY-MM-DD', until 'YYYY-MM-DD' or null, done { day: stamp }, skip { day: 1 } }.
+   Each date shows as its own block (id 'rp_<record>_<day>', rep: the record id). Monthly keeps the day of the month it
+   started on and falls back to the last day of a shorter month (the 31st is the 30th in April, the 28th or 29th in
+   February); yearly the same date (29 February is the 28th in other years). Done and Skip are for one date only. */
+var REP_EVERY = { week: 'Every week', month: 'Every month, same day', year: 'Every year' };
+function daysInMonth(y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); }   // m 1-12
+function repDays(d, from, to) {
+  var out = [], st = d.start; if (!st || !REP_EVERY[d.every]) return out;
+  var stop = d.until && d.until < to ? d.until : to, y = +st.slice(0, 4), m = +st.slice(5, 7), dom = +st.slice(8, 10);
+  if (d.every === 'week') {
+    var k = st; if (k < from) { var gap = Math.floor((new Date(from + 'T12:00:00Z') - new Date(st + 'T12:00:00Z')) / 864e5); k = addDays(st, Math.floor(gap / 7) * 7); }
+    for (; k <= stop; k = addDays(k, 7)) if (k >= from && k >= st) out.push(k);
+    return out;
+  }
+  for (var i = 0; i < 1200; i++) {
+    var yy = y, mm = m;
+    if (d.every === 'month') { mm = m + i; yy = y + Math.floor((mm - 1) / 12); mm = ((mm - 1) % 12) + 1; }
+    else yy = y + i;
+    var day = yy + '-' + String(mm).padStart(2, '0') + '-' + String(Math.min(dom, daysInMonth(yy, mm))).padStart(2, '0');
+    if (day > stop) break;
+    if (day >= from && day >= st) out.push(day);
+  }
+  return out;
+}
+function repOcc(r, day) {
+  var d = r.data || {}, s = fromL(day, d.hm || '09:00');
+  return { id: 'rp_' + r.id + '_' + day, rep: r.id, rday: day, title: d.title || 'Repeat', area: d.area || 'Other', notes: d.notes || null,
+    start_at: s.toISOString(), end_at: new Date(s.getTime() + (+d.minutes || 30) * 60000).toISOString(), done: !!(d.done && d.done[day]), source: 'repeat' };
+}
+// every repeat date from..to (for the year view's busy days and the Today card): [{ day, r }]
+function repeatsBetween(from, to) {
+  var out = [];
+  (D.rec || []).forEach(function (r) { if (r.kind !== 'repeat') return; var d = r.data || {}; repDays(d, from, to).forEach(function (day) { if (!(d.skip && d.skip[day])) out.push({ day: day, r: r }); }); });
+  return out;
+}
+/* the repeats go into the events list as their own blocks, from 13 months back to 25 months ahead (and anything loaded) */
+function refreshRepeats(wantFrom, wantTo) {
+  D.events = D.events.filter(function (e) { return !e.rep; });
+  var t = today(), from = addDays(t, -400), to = addDays(t, 760), w = D.repWin;
+  if (D.evRange) { if (D.evRange[0] < from) from = D.evRange[0]; if (D.evRange[1] > to) to = D.evRange[1]; }
+  if (w) { if (w[0] < from) from = w[0]; if (w[1] > to) to = w[1]; }
+  if (wantFrom && wantFrom < from) from = wantFrom; if (wantTo && wantTo > to) to = wantTo;
+  D.repWin = [from, to];
+  repeatsBetween(from, to).forEach(function (x) { D.events.push(repOcc(x.r, x.day)); });
+}
+function repRec(id) { return (D.rec || []).filter(function (r) { return r.id === id; })[0]; }
+function saveRepeat(id, data) {
+  var p = id ? patch('records?id=eq.' + id, { data: data }).then(function (r) { var i = D.rec.findIndex(function (x) { return x.id === id; }); if (i >= 0) D.rec[i] = r[0]; return r[0]; })
+    : post('records', { kind: 'repeat', data: data, day: data.start, parent: null }).then(function (r) { D.rec.push(r[0]); return r[0]; });
+  return p.then(function (r) { refreshRepeats(); return r; });
+}
+function repeatSel(id, cur) {
+  return '<select class="sel" id="' + id + '"><option value="">Does not repeat</option>' + Object.keys(REP_EVERY).map(function (k) { return '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + REP_EVERY[k] + '</option>'; }).join('') + '</select>';
+}
+function repeatHint(every, day) {
+  if (every === 'month') { var n = +day.slice(8, 10); return 'On the ' + n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th') + ' of every month' + (n > 28 ? ', or the last day of a shorter month' : '') + '.'; }
+  if (every === 'week') return 'Every ' + dname(day, { weekday: 'long' }) + '.';
+  if (every === 'year') return 'Every year on ' + dname(day, { day: 'numeric', month: 'long' }) + '.';
+  return '';
+}
+function wireRepeatHint(dr, selId, dayId, hintId) {
+  var f = function () { var h = $('#' + hintId, dr); if (h) h.textContent = repeatHint($('#' + selId, dr).value, $('#' + dayId, dr).value || today()); };
+  $('#' + selId, dr).addEventListener('change', f); $('#' + dayId, dr).addEventListener('change', f); f();
+}
+/* one date of a repeating block: change them all, tick this one done, skip this one, stop repeating, or delete them all */
+function repeatDrawer(ev) {
+  var r = repRec(ev.rep); if (!r) return;
+  var d = r.data || {}, day = ev.rday;
+  openDrawer('<h3>' + esc(d.title) + '</h3><p class="note" style="margin-bottom:10px"><b>Repeats:</b> ' + esc(REP_EVERY[d.every] || '') + ', since ' + esc(dname(d.start)) + (d.until ? ', until ' + esc(dname(d.until)) : '') + '. This one: ' + esc(dname(day)) + '.</p>' +
+    '<div class="btns" style="margin-bottom:14px"><button class="btn" id="rpDone">' + (ev.done ? 'Not done' : 'Mark this one done') + '</button><button class="btn ghost" id="rpSkip">Skip this one</button></div>' +
+    '<h4 style="margin:6px 0">Change every one</h4>' + eventForm({ title: d.title, area: d.area, notes: d.notes, start_at: fromL(d.start, d.hm || '09:00').toISOString(), end_at: new Date(fromL(d.start, d.hm || '09:00').getTime() + (+d.minutes || 30) * 60000).toISOString() }) +
+    '<label class="fl"><span>Repeat</span>' + repeatSel('evR', d.every) + '</label><p class="hint" id="evRH"></p>' +
+    '<div class="btns"><button class="btn" id="rpSave">Save every one</button><button class="btn ghost" id="rpStop">Stop repeating after this one</button><button class="btn bad" id="rpDel">Delete every one</button></div>', function (dr) {
+    wireAreas(dr); wireRepeatHint(dr, 'evR', 'evD', 'evRH');
+    var lbl = $('#evD', dr).closest('label'); if (lbl) lbl.querySelector('span').textContent = 'Starts';
+    $('#rpDone', dr).addEventListener('click', function () { var dd = Object.assign({}, d), done = Object.assign({}, d.done || {}); if (done[day]) delete done[day]; else done[day] = new Date().toISOString(); dd.done = done; saveRepeat(r.id, dd).then(function () { closeDrawer(); toast(done[day] ? 'Done for ' + dname(day, { day: 'numeric', month: 'short' }) : 'Not done'); render(); }).catch(fail); });
+    $('#rpSkip', dr).addEventListener('click', function () { var dd = Object.assign({}, d), sk = Object.assign({}, d.skip || {}); sk[day] = 1; dd.skip = sk; saveRepeat(r.id, dd).then(function () { closeDrawer(); toast('Skipped ' + dname(day, { day: 'numeric', month: 'short' }) + '. The rest stay.'); render(); }).catch(fail); });
+    $('#rpSave', dr).addEventListener('click', function () {
+      var b = readEvent(dr); if (!b) return; var ev2 = $('#evR', dr).value;
+      var dd = Object.assign({}, d, { title: b.title, area: b.area, notes: b.notes, hm: L(new Date(b.start_at)).hm, minutes: Math.round((new Date(b.end_at) - new Date(b.start_at)) / 60000), start: L(new Date(b.start_at)).day });
+      if (!ev2) {   // no longer repeating: one block on the day shown, the repeat goes
+        if (!confirm('Stop it repeating? It stays as one block on ' + dname(day) + ' and the others go.')) return;
+        var s1 = fromL(day, dd.hm);
+        return post('events', { title: dd.title, area: dd.area, notes: dd.notes, start_at: s1.toISOString(), end_at: new Date(s1.getTime() + dd.minutes * 60000).toISOString(), source: 'app', done: !!(d.done && d.done[day]) })
+          .then(function (rr) { D.events.push(rr[0]); return del('records?id=eq.' + r.id); }).then(function () { D.rec = D.rec.filter(function (x) { return x.id !== r.id; }); refreshRepeats(); closeDrawer(); toast('One block now, not repeating'); render(); }).catch(fail);
+      }
+      dd.every = ev2;
+      saveRepeat(r.id, dd).then(function () { closeDrawer(); toast('Saved for every one'); render(); }).catch(fail);
+    });
+    $('#rpStop', dr).addEventListener('click', function () { if (!confirm('Stop repeating after ' + dname(day) + '? This one and the ones before it stay.')) return; saveRepeat(r.id, Object.assign({}, d, { until: day })).then(function () { closeDrawer(); toast('No more after ' + dname(day, { day: 'numeric', month: 'short' })); render(); }).catch(fail); });
+    $('#rpDel', dr).addEventListener('click', function () { if (!confirm('Delete every one of these, past and future?')) return; del('records?id=eq.' + r.id).then(function () { D.rec = D.rec.filter(function (x) { return x.id !== r.id; }); refreshRepeats(); closeDrawer(); toast('Deleted'); render(); }).catch(fail); });
+  });
 }
 function loadRecords() {
   return Promise.all([get('records?kind=not.in.(txn,health_log)&order=created_at'), get('records?kind=in.(txn,health_log)&day=gte.' + addDays(today(), -400) + '&order=day.desc,created_at.desc')])
@@ -562,6 +659,11 @@ function wireDayPlan(pg, day) {
       var row = bt.closest('.dpr'), id = row.dataset.id, k = row.dataset.k;
       if (k === 'event') {
         var e = D.events.filter(function (x) { return x.id === id; })[0]; var v = !e.done; e.done = v; render();
+        if (e.rep) {   // one date of a repeating block: ticked on its own, the others stay
+          var rr = repRec(e.rep); if (!rr) return; var dd = Object.assign({}, rr.data), dn = Object.assign({}, dd.done || {}); if (v) dn[e.rday] = new Date().toISOString(); else delete dn[e.rday]; dd.done = dn;
+          saveRepeat(rr.id, dd).then(render).catch(function (er) { fail(er); refreshRepeats(); render(); });
+          return;
+        }
         patch('events?id=eq.' + id, { done: v }).catch(function (er) { e.done = !v; fail(er); render(); });
       } else {
         var r = D.routines.filter(function (x) { return x.id === id; })[0], items = r.items || [];
@@ -675,7 +777,7 @@ function dragStart(e) {
   if (e.button && e.button !== 0) return;
   if (e.target.closest('button')) return;
   var el = e.currentTarget, r = el.getBoundingClientRect();
-  if (el.dataset.drag === 'event') { var ev0 = D.events.filter(function (x) { return x.id === el.dataset.id; })[0]; if (ev0 && (ev0.rrule || ev0.external)) { editEvent(ev0); return; } }
+  if (el.dataset.drag === 'event') { var ev0 = D.events.filter(function (x) { return x.id === el.dataset.id; })[0]; if (ev0 && (ev0.rrule || ev0.external || ev0.rep)) { editEvent(ev0); return; } }
   drag = { el: el, kind: el.dataset.drag, id: el.dataset.id, min: +el.dataset.min, x: e.clientX, y: e.clientY, dy: el.dataset.drag === 'event' ? e.clientY - r.top : 10, w: Math.min(r.width, 200), on: false };
   document.addEventListener('pointermove', dragMove);
   document.addEventListener('pointerup', dragEnd);
@@ -731,8 +833,20 @@ function placeTask(task) {
   openDrawer('<h3>' + esc(task.title) + '</h3>' +
     '<div class="row2"><label class="fl"><span>Day</span><input class="in" type="date" id="ptD" value="' + d0 + '"></label><label class="fl"><span>Start</span><input class="in" type="time" step="900" id="ptS" value="' + toHm(Math.min(m, 22 * 60)) + '"></label></div>' +
     '<label class="fl"><span>How long</span>' + durSel('ptM', task.minutes) + '</label>' +
+    '<label class="fl"><span>Repeat</span>' + repeatSel('ptR', /^monthly\b/i.test(task.title || '') ? 'month' : /^weekly\b/i.test(task.title || '') ? 'week' : /^(yearly|annual)\b/i.test(task.title || '') ? 'year' : '') + '</label><p class="hint" id="ptRH"></p>' +
     '<div class="btns"><button class="btn" id="ptGo">Put in calendar</button>' + (GRN.toProject ? '<button class="btn ghost" data-tproj="' + task.id + '">Put in a project</button>' : '') + '<button class="btn ghost" id="ptDone">Mark done</button><button class="btn bad" id="ptDel">Delete</button></div>', function (dr) {
-    $('#ptGo', dr).addEventListener('click', function () { var s = fromL($('#ptD', dr).value, $('#ptS', dr).value); var mm = +$('#ptM', dr).value; task.minutes = mm; closeDrawer(); scheduleTask(task, s, new Date(s.getTime() + mm * 60000)); });
+    wireRepeatHint(dr, 'ptR', 'ptD', 'ptRH');
+    $('#ptGo', dr).addEventListener('click', function () {
+      var s = fromL($('#ptD', dr).value, $('#ptS', dr).value); var mm = +$('#ptM', dr).value; task.minutes = mm; var every = $('#ptR', dr).value;
+      if (every) {   // a repeating block: the repeat record, and the action leaves To fit in
+        var btn = this; btn.disabled = true;
+        return makeRepeat({ title: task.title, area: task.area, notes: null, start_at: s.toISOString(), end_at: new Date(s.getTime() + mm * 60000).toISOString() }, every)
+          .then(function () { return patch('tasks?id=eq.' + task.id, { status: 'placed' }); })
+          .then(function () { D.tasks = D.tasks.filter(function (x) { return x.id !== task.id; }); closeDrawer(); toast('In the calendar. ' + repeatHint(every, L(s).day)); render(); })
+          .catch(function (e) { btn.disabled = false; fail(e); });
+      }
+      closeDrawer(); scheduleTask(task, s, new Date(s.getTime() + mm * 60000));
+    });
     $('#ptDone', dr).addEventListener('click', function () { patch('tasks?id=eq.' + task.id, { status: 'done', done_at: new Date().toISOString() }).then(function () { D.tasks = D.tasks.filter(function (x) { return x.id !== task.id; }); closeDrawer(); toast('Done'); render(); }).catch(fail); });
     $('#ptDel', dr).addEventListener('click', function () { if (!confirm('Delete this action?')) return; del('tasks?id=eq.' + task.id).then(function () { D.tasks = D.tasks.filter(function (x) { return x.id !== task.id; }); closeDrawer(); toast('Deleted'); render(); }).catch(fail); });
   });
@@ -746,6 +860,11 @@ function eventForm(ev) {
     '<label class="fl"><span>Area</span>' + areaPicker(ev.area) + '</label>' +
     '<label class="fl"><span>Notes</span><textarea class="ta" id="evN" style="min-height:80px">' + esc(ev.notes || '') + '</textarea></label>';
 }
+/* a block made repeating from New block or Edit block: the repeat record (from that day on); done: then */
+function makeRepeat(b, every) {
+  var s = L(new Date(b.start_at));
+  return saveRepeat(null, { title: b.title, area: b.area, notes: b.notes, hm: s.hm, minutes: Math.round((new Date(b.end_at) - new Date(b.start_at)) / 60000), every: every, start: s.day, until: null, done: {}, skip: {} });
+}
 function readEvent(dr) {
   var title = $('#evT', dr).value.trim(); if (!title) { toast('Give it a name'); return null; }
   var s = fromL($('#evD', dr).value, $('#evS', dr).value);
@@ -753,13 +872,18 @@ function readEvent(dr) {
 }
 function newEvent(day, hm) {
   var s = fromL(day, hm);
-  openDrawer('<h3>New block</h3>' + eventForm({ title: '', area: 'Personal', start_at: s.toISOString(), end_at: new Date(s.getTime() + 3600000).toISOString() }) + '<div class="btns"><button class="btn" id="evGo">Save</button></div>', function (dr) {
-    wireAreas(dr); $('#evT', dr).focus();
-    $('#evGo', dr).addEventListener('click', function () { var b = readEvent(dr); if (!b) return; var btn = this; btn.disabled = true; post('events', b).then(function (r) { D.events.push(r[0]); closeDrawer(); toast('Saved'); render(); }).catch(function (e) { btn.disabled = false; fail(e); }); });
+  openDrawer('<h3>New block</h3>' + eventForm({ title: '', area: 'Personal', start_at: s.toISOString(), end_at: new Date(s.getTime() + 3600000).toISOString() }) +
+    '<label class="fl"><span>Repeat</span>' + repeatSel('evR', '') + '</label><p class="hint" id="evRH"></p><div class="btns"><button class="btn" id="evGo">Save</button></div>', function (dr) {
+    wireAreas(dr); wireRepeatHint(dr, 'evR', 'evD', 'evRH'); $('#evT', dr).focus();
+    $('#evGo', dr).addEventListener('click', function () { var b = readEvent(dr); if (!b) return; var btn = this; btn.disabled = true;
+      var every = $('#evR', dr).value;
+      if (every) return makeRepeat(b, every).then(function () { closeDrawer(); toast('Saved. ' + repeatHint(every, L(new Date(b.start_at)).day)); render(); }).catch(function (e) { btn.disabled = false; fail(e); });
+      post('events', b).then(function (r) { D.events.push(r[0]); closeDrawer(); toast('Saved'); render(); }).catch(function (e) { btn.disabled = false; fail(e); }); });
   });
 }
 function editEvent(ev) {
   if (!ev) return;
+  if (ev.rep) return repeatDrawer(ev);
   // Events from Apple Calendar are read only in HQ (safe start): they are changed in Apple Calendar.
   if (ev.rrule || ev.all_day || ev.external) {
     var a = L(new Date(ev.start_at)), b = L(new Date(new Date(ev.end_at).getTime() - (ev.all_day ? 1 : 0)));
@@ -769,9 +893,16 @@ function editEvent(ev) {
       $('#evDone', dr).addEventListener('click', function () { patch('events?id=eq.' + ev.id, { done: !ev.done }).then(function (r) { Object.assign(ev, r[0]); closeDrawer(); render(); }).catch(fail); });
     });
   }
-  openDrawer('<h3>Edit block</h3>' + eventForm(ev) + '<div class="btns"><button class="btn" id="evGo">Save</button><button class="btn ghost" id="evDone">' + (ev.done ? 'Not done' : 'Mark done') + '</button>' + (ev.task_id ? '<button class="btn ghost" id="evBack">Back to To fit in</button>' : '') + '<button class="btn bad" id="evDel">Delete</button></div>', function (dr) {
-    wireAreas(dr);
-    $('#evGo', dr).addEventListener('click', function () { var b = readEvent(dr); if (!b) return; var btn = this; btn.disabled = true; patch('events?id=eq.' + ev.id, b).then(function (r) { Object.assign(ev, r[0]); closeDrawer(); toast('Saved'); render(); }).catch(function (e) { btn.disabled = false; fail(e); }); });
+  openDrawer('<h3>Edit block</h3>' + eventForm(ev) + '<label class="fl"><span>Repeat</span>' + repeatSel('evR', '') + '</label><p class="hint" id="evRH"></p><div class="btns"><button class="btn" id="evGo">Save</button><button class="btn ghost" id="evDone">' + (ev.done ? 'Not done' : 'Mark done') + '</button>' + (ev.task_id ? '<button class="btn ghost" id="evBack">Back to To fit in</button>' : '') + '<button class="btn bad" id="evDel">Delete</button></div>', function (dr) {
+    wireAreas(dr); wireRepeatHint(dr, 'evR', 'evD', 'evRH');
+    $('#evGo', dr).addEventListener('click', function () { var b = readEvent(dr); if (!b) return; var btn = this; btn.disabled = true;
+      var every = $('#evR', dr).value;
+      if (every) {   // this block becomes a repeating one from its day on: the repeat record in its place
+        return makeRepeat(Object.assign(b, { notes: b.notes }), every).then(function () { return del('events?id=eq.' + ev.id); })
+          .then(function () { D.events = D.events.filter(function (x) { return x.id !== ev.id; }); closeDrawer(); toast('Saved. ' + repeatHint(every, L(new Date(b.start_at)).day)); render(); })
+          .catch(function (e) { btn.disabled = false; fail(e); });
+      }
+      patch('events?id=eq.' + ev.id, b).then(function (r) { Object.assign(ev, r[0]); closeDrawer(); toast('Saved'); render(); }).catch(function (e) { btn.disabled = false; fail(e); }); });
     $('#evDone', dr).addEventListener('click', function () { patch('events?id=eq.' + ev.id, { done: !ev.done }).then(function (r) { Object.assign(ev, r[0]); closeDrawer(); render(); }).catch(fail); });
     $('#evDel', dr).addEventListener('click', function () { if (!confirm('Delete this block?')) return; del('events?id=eq.' + ev.id).then(function () { D.events = D.events.filter(function (x) { return x.id !== ev.id; }); closeDrawer(); toast('Deleted'); render(); }).catch(fail); });
     var bk = $('#evBack', dr);
@@ -991,7 +1122,7 @@ function offerFace() {
 }
 
 /* ---------- start ---------- */
-Object.assign(GRN, { calTabs: calTabs, calNow: calNow, sections: function () { return navList().map(function (x) { return { k: x.k, t: PG[x.k].t, i: PG[x.k].i, g: x.g }; }); }, navDefault: function () { return navDefault().map(function (x) { return { k: x.k, t: PG[x.k].t, i: PG[x.k].i, g: x.g }; }); }, GROUPS: GROUPS, route: route, on: ON, D: D, get: get, post: post, upsert: upsert, patch: patch, del: del, fn: fn, token: token, SB: SB, KEY: KEY, esc: esc, $: $, $$: $$, L: L, fromL: fromL, addDays: addDays, today: today, nowHm: nowHm, dname: dname, monday: monday, dow: dow, diffDays: diffDays, toMin: toMin, toHm: toHm, money: money, dur: dur, tag: tag, toast: toast, fail: fail, openDrawer: openDrawer, closeDrawer: closeDrawer, areaPicker: areaPicker, wireAreas: wireAreas, pickedArea: pickedArea, head: head, render: render, page: page, AREAS: AREAS, AC: AC, potCalc: potCalc, weekTotal: weekTotal, potsDue: potsDue, wxWeek: wxWeek, loadEvents: function () { var t = today(); D.evRange = null; D.events = []; return loadEvents(addDays(monday(t), -7), addDays(monday(t), 21)); }, allDayFor: allDayFor, wireAllDay: wireAllDay, blocksFor: blocksFor, cal: cal, loadRecords: loadRecords, loadTasks: loadTasks, loadNotes: loadNotes, loadPots: loadPots, deviceName: deviceName, lock: lock, isViewer: isViewer });
+Object.assign(GRN, { calTabs: calTabs, calNow: calNow, sections: function () { return navList().map(function (x) { return { k: x.k, t: PG[x.k].t, i: PG[x.k].i, g: x.g }; }); }, navDefault: function () { return navDefault().map(function (x) { return { k: x.k, t: PG[x.k].t, i: PG[x.k].i, g: x.g }; }); }, GROUPS: GROUPS, route: route, on: ON, D: D, get: get, post: post, upsert: upsert, patch: patch, del: del, fn: fn, token: token, SB: SB, KEY: KEY, esc: esc, $: $, $$: $$, L: L, fromL: fromL, addDays: addDays, today: today, nowHm: nowHm, dname: dname, monday: monday, dow: dow, diffDays: diffDays, toMin: toMin, toHm: toHm, money: money, dur: dur, tag: tag, toast: toast, fail: fail, openDrawer: openDrawer, closeDrawer: closeDrawer, areaPicker: areaPicker, wireAreas: wireAreas, pickedArea: pickedArea, head: head, render: render, page: page, AREAS: AREAS, AC: AC, potCalc: potCalc, weekTotal: weekTotal, potsDue: potsDue, wxWeek: wxWeek, loadEvents: function () { var t = today(); D.evRange = null; D.events = []; return loadEvents(addDays(monday(t), -7), addDays(monday(t), 21)); }, allDayFor: allDayFor, wireAllDay: wireAllDay, blocksFor: blocksFor, cal: cal, loadRecords: loadRecords, repeatsBetween: repeatsBetween, refreshRepeats: refreshRepeats, editEvent: editEvent, newEvent: newEvent, loadTasks: loadTasks, loadNotes: loadNotes, loadPots: loadPots, deviceName: deviceName, lock: lock, isViewer: isViewer });
 function appOn(show) { $('#app').hidden = false; $('#micFab').hidden = isViewer(); document.body.classList.toggle('viewonly', isViewer()); if (show) $('#app').classList.add('show'); }
 function openDirect() { loadAll().then(function () { appOn(true); if (!location.hash) history.replaceState(null, '', '#today'); render(); }).catch(function () { lock(); }); }
 function start() {
