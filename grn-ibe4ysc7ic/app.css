@@ -904,3 +904,15 @@ body.viewonly .fs-save{display:none}
 .bz-tw{overflow-x:auto}.bz-tbl .num{text-align:right;white-space:nowrap}.bz-tbl .neg{color:#E5484D}
 .bz-tbl i{font-style:normal;font-size:9px;margin-left:4px}.bz-up{color:#3FA56B}.bz-dn{color:#E5484D}.bz-up.bad{color:#E5484D}.bz-dn.good{color:#3FA56B}
 @media(max-width:1100px){.bz-cards,.bz-hists{grid-template-columns:minmax(0,1fr)}}
+
+/* PA section (31 Dec) */
+.pa-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.pa-tabs button{min-height:40px}.pa-n{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:999px;background:rgba(226,179,74,.18);color:#E2B34A;font-size:12px}
+.pa-days{margin-bottom:14px}.pa-days small{opacity:.7;font-weight:500;margin-left:4px}
+.pa-row{align-items:center}.pa-t{font-size:15.5px;text-decoration:none;color:inherit}
+.pit.done .pa-t{color:var(--mute);text-decoration:line-through}
+.pa-x{background:none;border:0;color:var(--mute);font-size:22px;line-height:1;width:36px;height:36px;cursor:pointer;flex:0 0 auto}
+.pa-add{margin-top:10px}.pa-old{border-left:4px solid #f0aa3c}.pa-up{width:100%;min-height:46px}
+.pa-top{margin-bottom:12px}
+@media(max-width:600px){.pa-tabs{display:flex;width:100%}.pa-tabs button{flex:1;padding:8px 4px;font-size:13px}.pa-tom{padding:4px 8px}}
+.pa-tabs .on .pa-n{background:rgba(0,0,0,.22);color:#1b1407}

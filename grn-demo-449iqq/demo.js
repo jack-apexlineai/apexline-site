@@ -153,10 +153,24 @@ function seed() {
   rec('deleg', { task: 'Quote for the unit fit-out', who: 'Office manager (sample)', due: addDays(t, 1), chase: t, status: 'Open', notes: '' });
   rec('deleg', { task: 'Book the van service', who: 'PA (sample)', due: addDays(t, -1), chase: addDays(t, -2), status: 'Open', notes: '' });
   rec('deleg', { task: 'Renew the trade waste contract', who: 'Yard manager (sample)', due: addDays(t, 12), chase: addDays(t, 8), status: 'Open', notes: '' });
+  paSeed(db);
   rec('review', { type: 'weekly', went: 'Two new fleet enquiries.', improve: 'Gym only 3 times.', focus: 'Lease terms on the new unit.' }, addDays(m, -7));
   return db;
 }
 
+// The PA section (31 Dec): her task group on Projects, something delegated to her, her day and a PA document. Added to older demo copies once.
+function paSeed(db) {
+  var t = ukDay(), rec = function (kind, data, day, parent) { var r = { id: uuid(), kind: kind, parent: parent || null, day: day || null, data: data, created_at: nowIso(), updated_at: nowIso() }; db.records.push(r); return r; };
+  var n = db.records.filter(function (r) { return r.kind === 'project'; }).length;
+  var g = rec('project', { name: 'Danielle todo list', status: 'Active', sort: n });
+  [['Renew the fleet insurance (sample)', 'High', addDays(t, 5)], ['Book training for the techs (sample)', 'Medium', addDays(t, 2)], ['Chase the MOT certificates (sample)', null, null], ['Order new uniforms (sample)', 'Low', addDays(t, 14)]].forEach(function (x, i) { rec('ptask', { t: x[0], pri: x[1], st: null, date: x[2], sort: i }, null, g.id); });
+  rec('deleg', { task: 'Send the van keys to the bodyshop (sample)', who: 'Danielle', due: addDays(t, 1), chase: t, status: 'Open', notes: '' });
+  rec('pa_todo', { t: 'Post the HMRC letter (sample)', done: true, by: 'pa' }, t);
+  rec('pa_todo', { t: 'Ring the tyre supplier (sample)', done: false, by: 'george' }, t);
+  rec('pa_todo', { t: 'File last week\'s invoices (sample)', done: false, by: 'pa' }, addDays(t, -1));
+  rec('doc', { title: 'Fleet insurance 2026 (sample)', cat: 'Insurance', renewal: addDays(t, 40), by: 'pa', by_name: 'Danielle' });
+  db.pa1 = true;
+}
 var db;
 function save() { try { localStorage.setItem(STORE, JSON.stringify(db)); } catch (e) { console.warn('demo save', e); } }
 function load() {
@@ -165,6 +179,7 @@ function load() {
   if (/[?&]reset=1/.test(location.search)) { localStorage.removeItem(STORE); localStorage.removeItem('grn.view'); sessionStorage.removeItem('grn.s'); history.replaceState(null, '', location.pathname + location.search.replace(/[?&]reset=1/, '').replace(/^&/, '?') + location.hash); }
   try { db = JSON.parse(localStorage.getItem(STORE)); } catch (e) { db = null; }
   if (!db || db.v !== 7) { db = seed(); save(); }
+  if (!db.pa1) { paSeed(db); save(); }
 }
 load();
 
