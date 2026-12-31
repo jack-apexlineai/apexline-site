@@ -18,6 +18,8 @@
    'focusview' lets his coach's view-only login see the Focus sheet (read only, with Goals): add it only after Jack runs tools/golive_focus_view.sql.
    31 Dec: 'business' = George's own monthly turnover, outgoings, profit and current debt for Noble Commercials, Noble Truck Rental and
    London Environmental (biz.js, records kind bizmonth, no database change). The old read-only link cards are gone.
+   'palogin' = Danielle's own PA login (PA > Set up). Add it ONLY after tools/golive_pa.sql is run and hq-auth is redeployed from
+   tools/hq-auth.pa.ts: before that the old hq-auth would make an empty view-only login instead.
    Next drops: 'ai' (AI key), Met Office key for 'weather', then 'focus', 'wealth', 'household', 'reviews', 'drive'. */
 window.GRN_ON = [
   'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'social', 'stats', 'sober', 'links', 'delegate', 'vault', 'trends', 'news', 'property', 'focussheet', 'viewer', 'business', 'settings', 'backup'

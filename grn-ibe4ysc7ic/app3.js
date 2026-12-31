@@ -758,7 +758,7 @@ G.page('health', 'Health', '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 
 /* ================= DELEGATION (21) ================= */
 var delSpec = G.delSpec = [{ k: 'task', l: 'What', req: true, max: 160 }, { k: 'who', l: 'Who', req: true, max: 60, half: 1 }, { k: 'due', l: 'By when', t: 'date', req: true, half: 1 }, { k: 'chase', l: 'Chase on', t: 'date', half: 1 }, { k: 'status', l: 'Status', t: 'select', o: ['Open', 'Done'], half: 1 }, { k: 'notes', l: 'Notes', t: 'textarea', h: 70 }];
 // 31 Dec: the PA page (pa.js) wraps this list as its Delegated tab.
-function pDelegate(pg) { if (G.paPage) return G.paPage(pg, pDelegList); return pDelegList(pg); }
+function pDelegate(pg) { if (G.paPage && !(G.isViewer() && !G.isPA())) return G.paPage(pg, pDelegList); return pDelegList(pg); }   // a coach's view-only login keeps the plain list
 function pDelegList(pg) {
   var t = G.today(), all = R('deleg'), open = all.filter(function (r) { return r.data.status !== 'Done'; });
   var chase = open.filter(function (r) { return r.data.chase && r.data.chase <= t; }), late = open.filter(function (r) { return r.data.due < t; });
@@ -779,7 +779,7 @@ G.page('delegate', 'PA', '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-
 var DOC_C = ['Property', 'Insurance', 'Contract', 'Statement', 'Vehicle', 'Tax', 'Personal', 'Other'];
 var docSpec = [{ k: 'title', l: 'Document', req: true, max: 120 }, { k: 'cat', l: 'Type', t: 'select', o: DOC_C, half: 1 }, { k: 'renewal', l: 'Renewal or expiry', t: 'date', half: 1 }, { k: 'notes', l: 'Notes', t: 'textarea', h: 60 }];
 G.storage = function (m, p, b, t) { return storage(m, p, b, t); };
-function storage(method, path, body, type) { if (G.isViewer && G.isViewer()) return Promise.reject(new Error('View only')); return G.token().then(function (tk) { return fetch(G.SB + '/storage/v1/' + path, { method: method, headers: Object.assign({ apikey: G.KEY, Authorization: 'Bearer ' + tk }, type ? { 'content-type': type } : {}), body: body }); }).then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error('Upload failed: ' + t.slice(0, 80)); }); return r; }); }
+function storage(method, path, body, type) { if (G.isViewer && G.isViewer() && !(G.isPA && G.isPA() && method === 'POST' && /^object\/(sign\/)?vault\/pa\//.test(path) && path.indexOf('..') < 0)) return Promise.reject(new Error('View only')); return G.token().then(function (tk) { return fetch(G.SB + '/storage/v1/' + path, { method: method, headers: Object.assign({ apikey: G.KEY, Authorization: 'Bearer ' + tk }, type ? { 'content-type': type } : {}), body: body }); }).then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error('Upload failed: ' + t.slice(0, 80)); }); return r; }); }
 var vState = { cat: 'All' };
 function pVault(pg) {
   var t = G.today(), docs = R('doc').sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });

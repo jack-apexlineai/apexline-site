@@ -43,7 +43,7 @@ function dayTab(cfg) {
   };
   return '<div class="seg pa-days">' + [[t, 'Today'], [tom, 'Tomorrow']].map(function (x) { return '<button data-paday="' + x[0] + '" class="' + (x[0] === day ? 'on' : '') + '">' + x[1] + ' <small>' + G.dname(x[0], { weekday: 'short', day: 'numeric', month: 'short' }) + '</small></button>'; }).join('') + '</div>' +
     (old.length ? '<div class="box pa-old"><div class="box-h"><h2>Not finished from before <span>' + old.length + '</span></h2><div class="r"><button class="btn sm" data-pamoveall>Move all to today</button></div></div>' + old.map(function (r) { return row(r, { old: 1 }); }).join('') + '</div>' : '') +
-    '<div class="box"><div class="box-h"><h2>' + (day === t ? esc(cfg.name) + '\'s day' : 'Tomorrow') + '</h2><div class="r"><span class="ptcount' + (l.length && dn === l.length ? ' full' : '') + '" data-pacount>' + (l.length ? dn + ' of ' + l.length + ' done' : 'Nothing yet') + '</span></div></div>' +
+    '<div class="box"><div class="box-h"><h2>' + (day === t ? (isPA() ? 'Today' : esc(cfg.name) + '\'s day') : 'Tomorrow') + '</h2><div class="r"><span class="ptcount' + (l.length && dn === l.length ? ' full' : '') + '" data-pacount>' + (l.length ? dn + ' of ' + l.length + ' done' : 'Nothing yet') + '</span></div></div>' +
     (l.length ? l.map(function (r) { return row(r); }).join('') : '<div class="empty sm">' + (day === t ? 'Nothing on ' + esc(cfg.name) + '\'s day yet. Add the first job below.' : 'Plan tomorrow here.') + '</div>') +
     '<form class="padd pa-add" data-paadd><input class="in" maxlength="160" placeholder="+ Add to ' + (day === t ? 'today' : 'tomorrow') + '" aria-label="Add a to-do"><button class="btn">Add</button></form></div>';
 }
@@ -78,12 +78,33 @@ function docsTab(cfg) {
     '<div class="col"><div class="box"><div class="box-h"><h2>PA documents <span>' + docs.length + '</span></h2></div>' + (docs.length ? '<ul class="lines">' + docs.map(function (r) { var d = r.data, soon = d.renewal && d.renewal >= t && G.diffDays(t, d.renewal) <= 60, old = d.renewal && d.renewal < t;
       return '<li><span class="grow"><b>' + esc(d.title) + '</b> <span class="chip">' + esc(d.cat || 'Other') + '</span>' + (soon ? ' <span class="chip warnc">Renews ' + short(d.renewal) + '</span>' : old ? ' <span class="chip badc">Expired ' + short(d.renewal) + '</span>' : '') + '<br><span class="asof">Added ' + short(r.created_at.slice(0, 10)) + (d.by_name ? ' by ' + esc(d.by_name) : '') + '</span></span>' + (d.path ? '<button class="btn ghost sm" data-paopen="' + r.id + '">Open</button>' : '') + '</li>'; }).join('') + '</ul>' : '<div class="empty sm">No documents yet.</div>') + '</div></div></div>';
 }
+// Her own login (31 Dec): one PA login, pages exactly ['pa'], made and removed here. The private link plus a 6 number code, like the
+// coach's view-only login, but she can work in her section. The database lock is tools/golive_pa.sql.
+function paLogin() { return G.fn('hq-auth', { action: 'viewer-list' }).then(function (j) { return (j.viewers || []).filter(function (v) { return v.pages.length === 1 && v.pages[0] === 'pa'; })[0] || null; }); }
+function loginBox(dr, cfg) {
+  var box = $('#paLog', dr); if (!box) return;
+  paLogin().then(function (v) {
+    var ago = function (iso) { if (!iso) return 'Not opened yet'; var d = G.L(new Date(iso)); return 'Last opened ' + (d.day === G.today() ? 'today ' + d.hm : short(d.day) + ' ' + d.hm); };
+    box.innerHTML = v ? '<p><b>' + esc(v.name) + '</b> has her own login. <span class="asof">' + ago(v.last_seen) + (v.locked ? ' · locked, wrong codes' : '') + '</span></p><div class="btns"><button class="btn ghost sm" data-palnew>New link and code</button><button class="btn ghost sm bad" data-paloff>Remove her login</button></div>'
+      : '<p class="note" style="margin-bottom:10px">Give ' + esc(cfg.name) + ' her own login. She sees only this PA section: her day, her tasks, what you delegate to her and the PA documents. Never your money, journal, health, other projects or the rest of your Vault.</p><button class="btn sm" data-palmake' + (cfg.group ? '' : ' disabled') + '>Give ' + esc(cfg.name) + ' her own login</button>' + (cfg.group ? '' : '<p class="note">Pick her task list first.</p>');
+    var mk = $('[data-palmake]', box); if (mk) mk.addEventListener('click', function () { mk.disabled = true; G.fn('hq-auth', { action: 'viewer-create', name: cfg.name, pages: ['pa'], pa_group: cfg.group }).then(function (r) { G.viewShowSecret(cfg.name, r, true); }).catch(function (e) { mk.disabled = false; G.fail(e); }); });
+    var nw = $('[data-palnew]', box); if (nw) nw.addEventListener('click', function () { if (!confirm('Make a new link and code for ' + v.name + '? Her old link stops working straight away.')) return; G.fn('hq-auth', { action: 'viewer-reset', id: v.id }).then(function (r) { G.viewShowSecret(v.name, r, true); }).catch(G.fail); });
+    var off = $('[data-paloff]', box); if (off) off.addEventListener('click', function () { if (!confirm('Remove ' + v.name + '\'s login? She is signed out straight away. Her to-dos and documents stay.')) return; G.fn('hq-auth', { action: 'viewer-delete', id: v.id }).then(function () { G.toast('Removed. Her link no longer works.'); loginBox(dr, cfg); }).catch(G.fail); });
+  }).catch(function (e) { box.innerHTML = '<div class="empty sm">Could not load: ' + esc(e.message) + '</div>'; });
+}
 function setupDrawer() {
-  var cfg = G.paCfg(), gs = G.proj ? G.proj.groups() : R('project');
+  var cfg = G.paCfg(), gs = G.proj ? G.proj.groups() : R('project'), logins = G.on('viewer') && G.on('palogin');   // 'palogin' stays off until tools/golive_pa.sql is run and the new hq-auth is deployed
   G.openDrawer('<h3>Set up the PA section</h3><label class="fl"><span>Your PA\'s name</span><input class="in" id="paN" maxlength="60" value="' + esc(cfg.name) + '"></label>' +
     '<label class="fl"><span>Her task list on Projects</span><select class="sel" id="paG"><option value="">Pick a group</option>' + gs.map(function (g) { return '<option value="' + g.id + '"' + (g.id === cfg.group ? ' selected' : '') + '>' + esc(g.data.name) + '</option>'; }).join('') + '</select></label>' +
-    '<p class="note" style="margin-bottom:12px">Delegated items show for her when the Who box has her name.</p><div class="btns"><button class="btn" id="paSave">Save</button></div>', function (dr) {
-    $('#paSave', dr).addEventListener('click', function () { var n = $('#paN', dr).value.trim() || 'Danielle'; G.setPref('pa', { name: n, group: $('#paG', dr).value || null }).then(function () { G.closeDrawer(); G.toast('Saved'); G.render(); }).catch(G.fail); });
+    '<p class="note" style="margin-bottom:12px">Delegated items show for her when the Who box has her name.</p><div class="btns"><button class="btn" id="paSave">Save</button></div>' +
+    (logins ? '<h3 style="margin-top:22px">Her own login</h3><div id="paLog"><div class="empty sm">Loading...</div></div>' : ''), function (dr) {
+    $('#paSave', dr).addEventListener('click', function () {
+      var n = $('#paN', dr).value.trim() || 'Danielle', g = $('#paG', dr).value || null;
+      G.setPref('pa', { name: n, group: g })
+        .then(function () { return logins ? paLogin().then(function (v) { return v ? G.fn('hq-auth', { action: 'viewer-update', id: v.id, name: n, pages: ['pa'], pa_group: g }) : null; }) : null; })
+        .then(function () { G.closeDrawer(); G.toast('Saved'); G.render(); }).catch(G.fail);
+    });
+    if (logins) loginBox(dr, cfg);
   });
 }
 G.paPage = function (pg, legacy) {

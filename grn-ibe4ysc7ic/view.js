@@ -20,12 +20,13 @@ var NEVER = 'Never shown, whatever you tick: Vault, Journal, Health, Mindset, Ne
 function focusView() { return G.on('focussheet') && G.on('focusview'); }
 function offered() { return CHOICES.filter(function (c) { return G.on(c[3]); }); }
 function descOf(c) { return c[0] === 'goals' && focusView() ? c[2] + ', and your Focus sheet' : c[2]; }
-function labelOf(k) { var c = CHOICES.filter(function (x) { return x[0] === k; })[0]; return c ? c[1] : k; }
+function labelOf(k) { if (k === 'pa') return 'PA section only'; var c = CHOICES.filter(function (x) { return x[0] === k; })[0]; return c ? c[1] : k; }
 
 /* ---------- what the signed-in viewer may open ---------- */
 function has(k) { return !!(G.viewer && (G.viewer.pages || []).indexOf(k) >= 0); }
 G.viewHas = has;
 G.viewPages = function () {
+  if (G.isPA && G.isPA()) return ['delegate'];   // 31 Dec: Danielle's PA login sees the PA page only
   var out = ['today'];
   CHOICES.forEach(function (c) { if (has(c[0]) && G.on(c[3]) && out.indexOf(c[3]) < 0) out.push(c[3]); });
   // 26 Dec: his Focus sheet comes with Goals, read only, once tools/golive_focus_view.sql is run and 'focusview' is on.
@@ -92,7 +93,7 @@ G.viewToday = function (pg) {
 /* ---------- keep every page read-only for a viewer ---------- */
 var KEEP = '[data-lpo],[data-fsw],[data-tab],[data-x],[data-vw],[data-nav],[data-cn],[data-view],[data-cv],[data-pit],.pt';
 function pass(root) {
-  if (!root || !G.isViewer()) return;
+  if (!root || !G.isViewer() || (G.isPA && G.isPA())) return;
   $$('button', root).forEach(function (b) {
     if (b.matches(KEEP) || b.closest('.seg')) return;
     if (b.classList.contains('btn')) b.style.display = 'none'; else b.disabled = true;
@@ -111,6 +112,8 @@ function pass(root) {
   }
 }
 G.viewOnlyPass = pass;
+G.viewShowSecret = function (name, r, pa) { showSecret(name, r, pa); };
+G.viewLinkFor = linkFor;
 var queued = false;
 function watch(id) {
   var el = document.getElementById(id); if (!el || !window.MutationObserver) return;
@@ -133,7 +136,7 @@ function loadList() {
     box.innerHTML = l.length ? l.map(function (v) {
       return '<div class="vw-row" data-vid="' + v.id + '"><div class="grow"><b>' + esc(v.name) + '</b>' + (v.locked ? ' <span class="chip badc">Locked, wrong codes</span>' : '') + '<br><span class="asof">' + ago(v.last_seen) + '</span>' +
         '<div class="vw-chips">' + ['Dashboard'].concat(v.pages.map(labelOf)).map(function (p) { return '<span class="chip">' + esc(p) + '</span>'; }).join('') + '</div></div>' +
-        '<div class="btns"><button class="btn ghost sm" data-vwe="' + v.id + '">Change</button><button class="btn ghost sm" data-vwr="' + v.id + '">New link and code</button><button class="btn ghost sm bad" data-vwd="' + v.id + '">Remove</button></div></div>';
+        '<div class="btns">' + (v.pages.indexOf('pa') >= 0 ? '' : '<button class="btn ghost sm" data-vwe="' + v.id + '">Change</button>') + '<button class="btn ghost sm" data-vwr="' + v.id + '">New link and code</button><button class="btn ghost sm bad" data-vwd="' + v.id + '">Remove</button></div></div>';
     }).join('') : '<div class="empty sm">None yet. Make one for your coach and send him the link.</div>';
     $$('[data-vwe]', box).forEach(function (b) { b.addEventListener('click', function () { editDrawer(l.filter(function (v) { return v.id === b.dataset.vwe; })[0]); }); });
     $$('[data-vwr]', box).forEach(function (b) { b.addEventListener('click', function () {
@@ -167,12 +170,12 @@ function editDrawer(v) {
     });
   });
 }
-function showSecret(name, r) {
+function showSecret(name, r, pa) {
   var link = linkFor(r.id, r.key);
   G.openDrawer('<h3>Send this to ' + esc(name) + '</h3><p class="note" style="margin-bottom:12px">Shown once. Lost it? Tap New link and code.</p>' +
     '<label class="fl"><span>1. Send the link (email or WhatsApp)</span><input class="in" id="vwL" readonly value="' + esc(link) + '"></label><button class="btn ghost sm" id="vwC">Copy the link</button>' +
     '<div class="vw-code"><small>2. Tell them this code separately, by phone or a text</small><b id="vwK">' + esc(r.code.slice(0, 3) + ' ' + r.code.slice(3)) + '</b></div>' +
-    '<p class="note">3. They open the link, type the code, and see your HQ. They can look but not change anything. Remove them any time in Settings.</p><div class="btns" style="margin-top:14px"><button class="btn" id="vwDone">Done</button></div>', function (dr) {
+    (pa ? '<p class="note">3. She opens the link, types the code, and sees only her PA section: her day, her tasks, what you delegate to her and the PA documents. Nothing else of yours. Remove her any time on the PA page, Set up.' : '<p class="note">3. They open the link, type the code, and see your HQ. They can look but not change anything. Remove them any time in Settings.') + '</p><div class="btns" style="margin-top:14px"><button class="btn" id="vwDone">Done</button></div>', function (dr) {
     $('#vwC', dr).addEventListener('click', function () { var i = $('#vwL', dr); i.select(); (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () { G.toast('Link copied'); }).catch(function () { try { document.execCommand('copy'); G.toast('Link copied'); } catch (e) { G.toast('Press and hold the link to copy it'); } }); });
     $('#vwDone', dr).addEventListener('click', G.closeDrawer);
   });

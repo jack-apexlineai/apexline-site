@@ -226,6 +226,7 @@ function rest(method, path, body, prefer, who) {
   if (!db[T]) return [404, { message: 'Not in the demo' }];
   if (who && who !== OWNER) {
     var v = viewerOf(who);
+    if (v && isPa(v)) return paRest(v, method, p, body);
     if (method === 'GET') return [200, clone(v ? rows(p).filter(function (r) { return viewerRow(v, T, r); }) : [])];
     if (method === 'POST') return [403, { code: '42501', message: 'new row violates row-level security policy for table "' + T + '"' }];
     return [200, []];
@@ -267,6 +268,34 @@ function viewerRow(v, T, r) {
   if (T === 'pots' || T === 'pot_entries') return can('pots');
   return false;
 }
+/* The PA login (31 Dec), the same rules as tools/golive_pa.sql: pages exactly ['pa']; reads pa_todo, her group and its tasks, delegs with
+   her name, PA docs; adds pa_todo, tasks into her group, PA docs under pa/; changes those (still hers after), and her delegs; deletes
+   pa_todo only. Nothing in any other table. */
+function isPa(v) { return v.pages.length === 1 && v.pages[0] === 'pa'; }
+function paRow(v, r, w) {
+  var n = (v.name || '').toLowerCase(), d = r.data || {};
+  if (r.kind === 'pa_todo') return true;
+  if (r.kind === 'ptask') return !!r.parent && r.parent === v.pa_group;
+  if (r.kind === 'project') return !w && r.id === v.pa_group;
+  if (r.kind === 'deleg') return !w && n.length >= 2 && String(d.who || '').toLowerCase().indexOf(n) >= 0;
+  if (r.kind === 'doc') return d.by === 'pa' && (d.path == null || (/^pa\//.test(d.path) && d.path.indexOf('..') < 0));
+  return false;
+}
+function paRest(v, method, p, body) {
+  var T = p.table, deny = [403, { code: '42501', message: 'new row violates row-level security policy for table "' + T + '"' }];
+  if (T !== 'records') return method === 'GET' ? [200, []] : method === 'POST' ? deny : [200, []];
+  var mine = rows(p).filter(function (r) { return paRow(v, r, false); });
+  if (method === 'GET') return [200, clone(mine)];
+  if (method === 'POST') { var list = Array.isArray(body) ? body : [body]; if (!list.every(function (b) { return paRow(v, { id: null, kind: b.kind, parent: b.parent || null, data: b.data || {} }, true); })) return deny; return rest(method, 'records', body, '', OWNER); }
+  if (method === 'PATCH') {
+    var can = mine.filter(function (r) { return paRow(v, r, true) || r.kind === 'deleg'; });
+    var bad = can.some(function (r) { var nr = Object.assign({}, r, clone(body)); return !(paRow(v, nr, true) || (nr.kind === 'deleg' && paRow(v, nr, false))); });
+    if (bad) return deny;
+    can.forEach(function (r) { Object.assign(r, clone(body), { updated_at: nowIso() }); }); save(); return [200, clone(can)];
+  }
+  if (method === 'DELETE') { var gone = mine.filter(function (r) { return r.kind === 'pa_todo'; }); db.records = db.records.filter(function (r) { return gone.indexOf(r) < 0; }); save(); return [200, null]; }
+  return [405, {}];
+}
 function busy(from, to) {
   var out = db.events.filter(function (e) { return e.start_at < to.toISOString() && e.end_at > from.toISOString(); }).map(function (e) { return { s: +new Date(e.start_at), e: +new Date(e.end_at) }; });
   for (var d = new Date(from.getTime()); d < to; d = new Date(d.getTime() + 86400000)) { var day = ukDay(d), dow = ((new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7) + 1; db.routines.forEach(function (r) { if (r.active && r.days.indexOf(dow) >= 0) out.push({ s: +fromUK(day, r.start_time.slice(0, 5)), e: +fromUK(day, r.end_time.slice(0, 5)) }); }); }
@@ -295,8 +324,9 @@ function processNote(id) {
 var NEWS = [['Economy', 'Sample headline: UK growth figures out this week'], ['Rates', 'Sample headline: what the next rate decision could mean for mortgages'], ['Property', 'Sample headline: rural land prices hold steady'], ['Tech and AI', 'Sample headline: AI tools small firms are using'], ['Tax', 'Sample headline: self assessment deadline reminders'], ['Surrey', 'Sample headline: roadworks planned near Cranleigh'], ['Heathrow area', 'Sample headline: freight volumes at Heathrow']];
 function newKey() { var a = new Uint8Array(24); crypto.getRandomValues(a); return b64e(String.fromCharCode.apply(null, a)).slice(0, 32); }
 function newCode() { var a = new Uint32Array(1), c; do { crypto.getRandomValues(a); c = String(a[0] % 1000000); while (c.length < 6) c = '0' + c; } while (/^(\d)\1{5}$/.test(c)); return c; }
-var VPAGES = ['projects', 'goals', 'delegate', 'growth', 'pots', 'social'];
-function vPages(p) { return Array.isArray(p) ? p.filter(function (x, i) { return VPAGES.indexOf(x) >= 0 && p.indexOf(x) === i; }) : []; }
+var VPAGES = ['projects', 'goals', 'delegate', 'growth', 'pots', 'social', 'pa'];
+function vPages(p) { var l = Array.isArray(p) ? p.filter(function (x, i) { return VPAGES.indexOf(x) >= 0 && p.indexOf(x) === i; }) : []; return l.indexOf('pa') >= 0 ? ['pa'] : l; }
+function vGroup(g) { return typeof g === 'string' && /^[0-9a-f-]{36}$/.test(g) ? g : null; }
 function viewerAuth(b, who) {
   db.viewers = db.viewers || [];
   if (b.action === 'viewer-login') {
@@ -312,18 +342,21 @@ function viewerAuth(b, who) {
     var me = viewerOf(who); if (!me) return [401, { error: 'George has switched this view off.' }];
     me.last_seen = nowIso(); save();
     var lp = db.records.filter(function (r) { return r.kind === 'pref' && r.data && r.data.key === 'drive_links'; })[0], L = (lp && lp.data.v) || {};
+    if (isPa(me)) return [200, { role: 'viewer', name: me.name, pages: ['pa'], pa_group: me.pa_group || null, links: {} }];
     return [200, { role: 'viewer', name: me.name, pages: vPages(me.pages), links: { focus: L.focus || null, cashflow: L.cashflow || null } }];
   }
   if (who !== OWNER) return [401, { error: 'Sign in first.' }];
   var find = function () { return db.viewers.filter(function (x) { return x.id === b.id; })[0]; };
   var nm = function (n) { return typeof n === 'string' && n.trim() ? n.trim().slice(0, 60) : 'Coach'; };
-  if (b.action === 'viewer-list') return [200, { viewers: db.viewers.map(function (v) { return { id: v.id, name: v.name, pages: vPages(v.pages), created_at: v.created_at, last_seen: v.last_seen || null, locked: !!(v.locked_until && v.locked_until > Date.now()), used: !!v.used }; }) }];
+  if (b.action === 'viewer-list') return [200, { viewers: db.viewers.map(function (v) { return { id: v.id, name: v.name, pages: vPages(v.pages), pa_group: v.pa_group || null, created_at: v.created_at, last_seen: v.last_seen || null, locked: !!(v.locked_until && v.locked_until > Date.now()), used: !!v.used }; }) }];
   if (b.action === 'viewer-create') {
-    if (db.viewers.length >= 3) return [409, { error: 'You have 3 view-only logins already. Remove one first.' }];
-    var nv = { id: uuid(), name: nm(b.name), pages: vPages(b.pages), key: newKey(), code: newCode(), created_at: nowIso(), used: false, fails: 0 };
+    var pg = vPages(b.pages), pa = pg.length === 1 && pg[0] === 'pa', same = db.viewers.filter(function (v) { return isPa(v) === pa; }).length;
+    if (pa && same >= 1) return [409, { error: 'There is a PA login already. Give it a new link and code instead.' }];
+    if (!pa && same >= 3) return [409, { error: 'You have 3 view-only logins already. Remove one first.' }];
+    var nv = { id: uuid(), name: nm(b.name), pages: pg, pa_group: pa ? vGroup(b.pa_group) : null, key: newKey(), code: newCode(), created_at: nowIso(), used: false, fails: 0 };
     db.viewers.push(nv); save(); return [200, { id: nv.id, key: nv.key, code: nv.code }];
   }
-  if (b.action === 'viewer-update') { var u = find(); if (!u) return [404, { error: 'Not found.' }]; u.name = nm(b.name); u.pages = vPages(b.pages); save(); return [200, { ok: true }]; }
+  if (b.action === 'viewer-update') { var u = find(); if (!u) return [404, { error: 'Not found.' }]; u.name = nm(b.name); u.pages = vPages(b.pages); u.pa_group = isPa(u) ? vGroup(b.pa_group) : null; save(); return [200, { ok: true }]; }
   if (b.action === 'viewer-reset') { var r = find(); if (!r) return [404, { error: 'Not found.' }]; r.key = newKey(); r.code = newCode(); r.used = false; r.fails = 0; r.locked_until = null; save(); return [200, { id: r.id, key: r.key, code: r.code }]; }
   if (b.action === 'viewer-delete') { db.viewers = db.viewers.filter(function (x) { return x.id !== b.id; }); save(); return [200, { ok: true }]; }
   return null;
@@ -387,6 +420,8 @@ window.fetch = function (input, init) {
     if (path.indexOf('/rest/v1/') === 0) { var r = rest(method, path.slice(9), body, prefer, who || 'anon'); return reply(r[0], r[1]); }
     if (path.indexOf('/functions/v1/') === 0) { var f = fnCall(path.slice(14).split('?')[0], body || {}, who); return reply(f[0], f[1]); }
     if (path.indexOf('/auth/v1/token') === 0) { var re = callerOf(body && body.refresh_token); if (re && re !== OWNER && !viewerOf(re)) return reply(400, { error: 'invalid_grant' }); return reply(200, session(re || OWNER)); }
+    var sv = /^\/storage\/v1\/object\/(sign\/)?vault\/(.*)$/.exec(path), svw = viewerOf(who);
+    if (sv && who !== OWNER && !(svw && isPa(svw) && method === 'POST' && /^pa\//.test(sv[2]) && sv[2].indexOf('..') < 0)) return reply(403, { message: 'new row violates row-level security policy' });
     if (path.indexOf('/storage/v1/object/sign/vault/') === 0) return reply(200, { signedURL: '/demo-file/' + path.slice(30) });
     if (path.indexOf('/storage/v1/object/vault/') === 0) { var k = path.slice(25); if (method === 'DELETE') { delete FILES[k]; return reply(200, {}); } FILES[k] = init.body; return reply(200, { Key: 'vault/' + k }); }
     return reply(404, { message: 'Not in the demo' });

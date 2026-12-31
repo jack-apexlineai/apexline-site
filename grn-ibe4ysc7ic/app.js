@@ -91,6 +91,9 @@ function setS(s) { S = s; if (s) sessionStorage.setItem('grn.s', JSON.stringify(
 var VKEY = 'grn.view';
 function jwtEmail(t) { try { return JSON.parse(new TextDecoder().decode(b64u.from(String(t).split('.')[1]))).email || ''; } catch (e) { return ''; } }
 function isViewer() { return ON('viewer') && !!S && /^viewer-/.test(jwtEmail(S.access_token)); }
+// 31 Dec: the PA login (Danielle) is a viewer whose pages are exactly ['pa']: it opens only the PA page and may save her own items there.
+// The database decides what she may write (tools/golive_pa.sql); here only records and her vault/pa/ files get past the view-only stop.
+function isPA() { return isViewer() && !!GRN.viewer && (GRN.viewer.pages || []).length === 1 && GRN.viewer.pages[0] === 'pa'; }
 function viewLink() { try { var v = JSON.parse(localStorage.getItem(VKEY)); return v && v.id && v.key ? v : null; } catch (e) { return null; } }
 // Opening a view link (fresh, or in a tab where the HQ is already open) signs this tab out and asks for the code.
 function takeViewLink() {
@@ -111,7 +114,7 @@ function refresh() {
 function token() { if (!S) return Promise.resolve(null); if (S.expires_at * 1000 - Date.now() < 60000) return refresh().then(function () { return S && S.access_token; }); return Promise.resolve(S.access_token); }
 function api(path, opt) {
   opt = opt || {};
-  if (isViewer() && (opt.method || 'GET') !== 'GET') return Promise.reject(new Error('View only. Only George can change things here.'));
+  if (isViewer() && (opt.method || 'GET') !== 'GET' && !(isPA() && /^records(\?|$)/.test(path))) return Promise.reject(new Error('View only. Only George can change things here.'));
   return token().then(function (t) {
     if (!t) { lock(); throw new Error('Signed out'); }
     var go = function (tok) {
@@ -186,7 +189,7 @@ function loadViewer() {
   D.settings = null; D.routines = []; D.tasks = []; D.notes = []; D.ticks = {}; D.days = {}; D.wx = null; D.pots = []; D.entries = []; D.rec = [];
   return fn('hq-auth', { action: 'whoami' }).then(function (w) {
     if (!w || w.role !== 'viewer') throw new Error('Not a view-only login');
-    GRN.viewer = { name: w.name || '', pages: w.pages || [], links: w.links || {} };
+    GRN.viewer = { name: w.name || '', pages: w.pages || [], links: w.links || {}, pa_group: w.pa_group || null };
     var p = GRN.viewer.pages, has = function (k) { return p.indexOf(k) >= 0; };
     return Promise.all([loadRecords(), has('goals') ? loadDays() : null, has('pots') ? loadPots() : null]);
   }).catch(function (e) { GRN.viewMsg = e && e.status === 401 ? e.message : ''; throw e; });
@@ -422,8 +425,8 @@ function renderUnlock(st) {
 }
 function renderViewer() {
   var v = viewLink(), msg = GRN.viewMsg || ''; GRN.viewMsg = '';
-  $('#siBody').innerHTML = '<p class="si-hello">George\'s HQ, view only</p><span class="si-lb">The 6 number code George gave you</span>' + pinCells('siPin') +
-    '<div class="si-err" id="siErr">' + esc(msg) + '</div><div class="si-hint">You can look round but not change anything. Lost the code? Ask George for a new one.</div>' +
+  $('#siBody').innerHTML = '<p class="si-hello">George\'s HQ</p><span class="si-lb">The 6 number code George gave you</span>' + pinCells('siPin') +
+    '<div class="si-err" id="siErr">' + esc(msg) + '</div><div class="si-hint">Lost the code? Ask George for a new one.</div>' +
     '<button class="linkb si-alt" id="siNotV" style="margin-top:14px">Are you George? Sign in with your PIN</button>';
   var busy = false;
   var inp = wirePin('siPin', function (code) {
@@ -515,7 +518,7 @@ page('dump', 'Brain dump', '<rect x="9" y="3" width="6" height="11" rx="3"/><pat
 page('pots', 'Savings', '<path d="M5 10a7 6 0 0 1 14 0v4a7 6 0 0 1-14 0zM12 4V2M9 12h6"/>', pPots, 'Money');
 page('business', 'Business', '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', pBiz, 'Work');
 page('settings', 'Settings', '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>', pSet, 'System');
-function viewOk(k) { return k === 'today' || (GRN.viewPages ? GRN.viewPages().indexOf(k) >= 0 : false); }
+function viewOk(k) { if (isPA()) return k === 'delegate'; return k === 'today' || (GRN.viewPages ? GRN.viewPages().indexOf(k) >= 0 : false); }
 // His own menu order (27 Dec, Jack: "fully customizable ... drag and drop"). Saved in his account as the 'nav_order'
 // pref: a list of [section, group]. Groups keep their fixed order and headings; a section can sit in any group.
 // Sections missing from the saved list (new ones) keep their default group and go at the end of it.
@@ -529,7 +532,7 @@ function navList() {
 function navDefault() { var o = []; GROUPS.forEach(function (g) { NAV.forEach(function (k) { if (PG[k].g === g) o.push({ k: k, g: g }); }); }); return o; }
 function navShown() { var l = navList(); return isViewer() ? l.filter(function (x) { return viewOk(x.k); }) : l; }
 function navKeys() { return navShown().map(function (x) { return x.k; }); }
-function route() { var h = (location.hash || '#today').slice(1).split('/')[0]; if (isViewer() && !viewOk(h)) return 'today'; return PG[h] ? h : 'today'; }
+function route() { var h = (location.hash || '#today').slice(1).split('/')[0]; if (isViewer() && !viewOk(h)) return isPA() ? 'delegate' : 'today'; return PG[h] ? h : 'today'; }
 function shell(r) {
   var bd = { calendar: D.tasks.length || '', reviews: GRN.alertCount ? GRN.alertCount() || '' : '' };
   var shown = navShown();
@@ -1123,7 +1126,7 @@ function offerFace() {
 }
 
 /* ---------- start ---------- */
-Object.assign(GRN, { calTabs: calTabs, calNow: calNow, sections: function () { return navList().map(function (x) { return { k: x.k, t: PG[x.k].t, i: PG[x.k].i, g: x.g }; }); }, navDefault: function () { return navDefault().map(function (x) { return { k: x.k, t: PG[x.k].t, i: PG[x.k].i, g: x.g }; }); }, GROUPS: GROUPS, route: route, on: ON, D: D, get: get, post: post, upsert: upsert, patch: patch, del: del, fn: fn, token: token, SB: SB, KEY: KEY, esc: esc, $: $, $$: $$, L: L, fromL: fromL, addDays: addDays, today: today, nowHm: nowHm, dname: dname, monday: monday, dow: dow, diffDays: diffDays, toMin: toMin, toHm: toHm, money: money, dur: dur, tag: tag, toast: toast, fail: fail, openDrawer: openDrawer, closeDrawer: closeDrawer, areaPicker: areaPicker, wireAreas: wireAreas, pickedArea: pickedArea, head: head, render: render, page: page, AREAS: AREAS, AC: AC, potCalc: potCalc, weekTotal: weekTotal, potsDue: potsDue, wxWeek: wxWeek, loadEvents: function () { var t = today(); D.evRange = null; D.events = []; return loadEvents(addDays(monday(t), -7), addDays(monday(t), 21)); }, allDayFor: allDayFor, wireAllDay: wireAllDay, blocksFor: blocksFor, cal: cal, loadRecords: loadRecords, repeatsBetween: repeatsBetween, refreshRepeats: refreshRepeats, editEvent: editEvent, newEvent: newEvent, loadTasks: loadTasks, loadNotes: loadNotes, loadPots: loadPots, deviceName: deviceName, lock: lock, isViewer: isViewer });
+Object.assign(GRN, { calTabs: calTabs, calNow: calNow, sections: function () { return navList().map(function (x) { return { k: x.k, t: PG[x.k].t, i: PG[x.k].i, g: x.g }; }); }, navDefault: function () { return navDefault().map(function (x) { return { k: x.k, t: PG[x.k].t, i: PG[x.k].i, g: x.g }; }); }, GROUPS: GROUPS, route: route, on: ON, D: D, get: get, post: post, upsert: upsert, patch: patch, del: del, fn: fn, token: token, SB: SB, KEY: KEY, esc: esc, $: $, $$: $$, L: L, fromL: fromL, addDays: addDays, today: today, nowHm: nowHm, dname: dname, monday: monday, dow: dow, diffDays: diffDays, toMin: toMin, toHm: toHm, money: money, dur: dur, tag: tag, toast: toast, fail: fail, openDrawer: openDrawer, closeDrawer: closeDrawer, areaPicker: areaPicker, wireAreas: wireAreas, pickedArea: pickedArea, head: head, render: render, page: page, AREAS: AREAS, AC: AC, potCalc: potCalc, weekTotal: weekTotal, potsDue: potsDue, wxWeek: wxWeek, loadEvents: function () { var t = today(); D.evRange = null; D.events = []; return loadEvents(addDays(monday(t), -7), addDays(monday(t), 21)); }, allDayFor: allDayFor, wireAllDay: wireAllDay, blocksFor: blocksFor, cal: cal, loadRecords: loadRecords, repeatsBetween: repeatsBetween, refreshRepeats: refreshRepeats, editEvent: editEvent, newEvent: newEvent, loadTasks: loadTasks, loadNotes: loadNotes, loadPots: loadPots, deviceName: deviceName, lock: lock, isViewer: isViewer, isPA: isPA });
 function appOn(show) { $('#app').hidden = false; $('#micFab').hidden = isViewer(); document.body.classList.toggle('viewonly', isViewer()); if (show) $('#app').classList.add('show'); }
 function openDirect() { loadAll().then(function () { appOn(true); if (!location.hash) history.replaceState(null, '', '#today'); render(); }).catch(function () { lock(); }); }
 function start() {
