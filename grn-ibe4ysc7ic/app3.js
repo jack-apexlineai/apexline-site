@@ -760,7 +760,7 @@ var delSpec = G.delSpec = [{ k: 'task', l: 'What', req: true, max: 160 }, { k: '
 function pDelegate(pg) {
   var t = G.today(), all = R('deleg'), open = all.filter(function (r) { return r.data.status !== 'Done'; });
   var chase = open.filter(function (r) { return r.data.chase && r.data.chase <= t; }), late = open.filter(function (r) { return r.data.due < t; });
-  G.head('Who is doing what, by when', 'Delegated');
+  G.head('Who is doing what, by when', 'PA');
   var row = function (r) { var d = r.data; return '<li><span class="grow clk" data-dl="' + r.id + '"><b>' + esc(d.task) + '</b><br><span class="asof">' + esc(d.who) + ' · by ' + short(d.due) + (G.delegFrom ? G.delegFrom(d) : '') + (d.chase ? ' · chase ' + short(d.chase) : '') + ((d.log || []).length ? ' · chased ' + d.log.length + 'x' : '') + '</span></span>' + (d.status === 'Done' ? '<span class="chip real">Done</span>' : '<button class="btn sm ghost" data-chased="' + r.id + '">Chased</button><button class="btn sm" data-ddone="' + r.id + '">Done</button>') + '</li>'; };
   pg.innerHTML = '<div class="kpis">' + kpi('Open', open.length, 'delegated tasks', 1) + kpi('Chase today', chase.length, chase.length ? 'tap Chased once done' : 'nothing to chase') + kpi('Overdue', late.length, late.length ? 'past their date' : 'all on time') + kpi('Done', all.length - open.length, 'all time') + '</div>' +
     '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="dlAdd">+ Delegate something</button>' + (G.delegPickBtn ? G.delegPickBtn() : '') + '</div>' +
@@ -770,7 +770,8 @@ function pDelegate(pg) {
   $$('[data-chased]', pg).forEach(function (b) { b.addEventListener('click', function () { var r = byId(b.dataset.chased), d = Object.assign({}, r.data, { log: (r.data.log || []).concat([t]), chase: G.addDays(t, 2) }); saveRec('deleg', d, { id: r.id }).then(function () { G.toast('Chased. Next chase ' + short(d.chase)); G.render(); }).catch(G.fail); }); });
   $$('[data-ddone]', pg).forEach(function (b) { b.addEventListener('click', function () { var r = byId(b.dataset.ddone); saveRec('deleg', Object.assign({}, r.data, { status: 'Done', done: t }), { id: r.id }).then(function () { G.toast('Done'); G.render(); }).catch(G.fail); }); });
 }
-G.page('delegate', 'Delegated', '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 11l2 2 4-4"/>', pDelegate, 'Life');
+/* 31 Dec, George: "On this delegate section, can I change that to PA?" The page key stays 'delegate' (menu order and links keep working). */
+G.page('delegate', 'PA', '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 11l2 2 4-4"/>', pDelegate, 'Life');
 
 /* ================= DOCUMENT VAULT (22) ================= */
 var DOC_C = ['Property', 'Insurance', 'Contract', 'Statement', 'Vehicle', 'Tax', 'Personal', 'Other'];

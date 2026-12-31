@@ -11,7 +11,7 @@ var G = window.GRN, $ = G.$, $$ = G.$$, esc = G.esc, R = G.R, short = G.short;
 var CHOICES = [
   ['projects', 'Projects', 'Your project boards and the items on them', 'projects', true],
   ['goals', 'Goals', 'Goals, milestones and your goal for the day', 'growth', true],
-  ['delegate', 'Delegated', 'Who has what, and by when', 'delegate', false],
+  ['delegate', 'PA', 'Who has what, and by when', 'delegate', false],
   ['growth', 'Habits and plans', 'Habits, life plan, decisions, scorecard and books', 'growth', false],
   ['pots', 'Savings pots', 'Pot balances and targets. This shows money.', 'pots', false],
   ['social', 'Social media numbers', 'The followers and views you type in', 'social', false]
@@ -68,7 +68,7 @@ function projectsBox() {
 }
 function delegBox() {
   var t = G.today(), l = R('deleg').filter(function (d) { return d.data.status !== 'Done'; }).sort(function (a, b) { return (a.data.due || '9') < (b.data.due || '9') ? -1 : 1; }).slice(0, 8);
-  return '<div class="box" data-vbox="delegate"><div class="box-h"><h2>Delegated <span>' + l.length + ' open</span></h2><div class="r"><a class="btn ghost sm" href="#delegate">Open</a></div></div>' +
+  return '<div class="box" data-vbox="delegate"><div class="box-h"><h2>PA <span>' + l.length + ' open</span></h2><div class="r"><a class="btn ghost sm" href="#delegate">Open</a></div></div>' +
     (l.length ? '<ul class="lines">' + l.map(function (r) { var d = r.data, late = d.due && d.due < t; return '<li><span class="grow"><b>' + esc(d.task) + '</b><br><span class="asof">With ' + esc(d.who || '') + '</span></span><span class="asof' + (late ? ' badc' : '') + '">' + (d.due ? (late ? 'was due ' : 'by ') + short(d.due) : '') + '</span></li>'; }).join('') + '</ul>' : '<div class="empty sm">Nothing delegated right now.</div>') + '</div>';
 }
 function potsBox() {
