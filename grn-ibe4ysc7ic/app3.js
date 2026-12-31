@@ -70,10 +70,29 @@ function sortBtn(g, n) {
 function itemRow(it, opt) {
   var d = it.data, t = G.today(), late = d.date && d.date < t && d.st !== 'Done', g = opt.g ? byId(it.parent) : null;
   var sel = function (k, list, v, lbl) { return '<select class="pchip ' + k + '-' + String(v || 'none').toLowerCase().replace(/[^a-z]+/g, '') + '" data-pset="' + k + '" data-pid="' + it.id + '" aria-label="' + lbl + '"><option value="">' + lbl + '</option>' + list.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>'; };
-  return '<div class="pit' + (d.st === 'Done' ? ' done' : '') + '"' + (opt.drag ? ' data-dit="' + it.id + '"' : '') + '>' + (opt.drag ? '<button class="pgrip" data-grip="it" aria-label="Move ' + esc(d.t) + '. Drag, or use the up and down arrow keys" title="Hold and drag to move">' + GRIP + '</button>' : '') + '<button class="pck" data-pdone="' + it.id + '" aria-pressed="' + (d.st === 'Done' ? 'true' : 'false') + '" aria-label="' + (d.st === 'Done' ? 'Mark not done: ' : 'Mark done: ') + esc(d.t) + '"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-11"/></svg></button>' +
+  var tdy = d.today === t, star = d.st === 'Done' || (G.isViewer && G.isViewer()) ? '' : '<button class="ptoday' + (tdy ? ' on' : '') + '" data-ptoday="' + it.id + '" aria-pressed="' + tdy + '" title="' + (tdy ? 'Take it off Today' : 'Do it today') + '" aria-label="' + (tdy ? 'Take ' + esc(d.t) + ' off Today' : 'Put ' + esc(d.t) + ' on Today') + '">' + (tdy ? '★' : '☆') + '<span>Today</span></button>';
+  return '<div class="pit' + (d.st === 'Done' ? ' done' : '') + (tdy && !opt.today ? ' istoday' : '') + '"' + (opt.drag ? ' data-dit="' + it.id + '"' : '') + '>' + (opt.drag ? '<button class="pgrip" data-grip="it" aria-label="Move ' + esc(d.t) + '. Drag, or use the up and down arrow keys" title="Hold and drag to move">' + GRIP + '</button>' : '') + '<button class="pck" data-pdone="' + it.id + '" aria-pressed="' + (d.st === 'Done' ? 'true' : 'false') + '" aria-label="' + (d.st === 'Done' ? 'Mark not done: ' : 'Mark done: ') + esc(d.t) + '"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-11"/></svg></button>' +
     '<div class="pmain"><button class="pt" data-pit="' + it.id + '">' + esc(d.t) + '</button><div class="pmeta">' + (g ? '<span class="pg" style="--c:' + gColor(g, groups().indexOf(g)) + '">' + esc(g.data.name) + '</span>' : '') +
     sel('pri', PRI, d.pri, 'Priority') + (d.st === 'Done' ? '<span class="pchip st-done">Done' + (d.done_at ? ' ' + short(d.done_at) : '') + '</span>' : sel('st', STS, d.st, 'Status')) +
-    '<span class="pdate' + (late ? ' late' : '') + '">' + (d.date ? short(d.date) : '') + '</span>' + (G.jobMeta ? G.jobMeta(d) : '') + (G.delegChip ? G.delegChip(it) : '') + '</div></div></div>';
+    '<span class="pdate' + (late ? ' late' : '') + '">' + (d.date ? short(d.date) : '') + '</span>' + (G.jobMeta ? G.jobMeta(d) : '') + (G.delegChip ? G.delegChip(it) : '') + '</div></div>' + star + '</div>';
+}
+/* TODAY (31 Dec, George: "a section that says today, so from all of these I can click three and then three go in the top, of the
+   three tasks to get done today"). Tap Today on any task and it shows at the top as well; it stays in its own group and priority,
+   nothing is moved or copied. The pick is the task's own field data.today = that London date, so tomorrow TODAY starts empty and
+   yesterday's unfinished picks are just tasks again (nothing lost). Ticked done here ticks the real task. Three is the aim: a
+   fourth is allowed, with a nudge. */
+var TODAY_AIM = 3;
+function todayList(all) {
+  var t = G.today();
+  var open = all.filter(function (x) { return x.data.today === t && x.data.st !== 'Done'; }), done = all.filter(function (x) { return x.data.today === t && x.data.st === 'Done'; });
+  var by = function (a, b) { return priRank(a.data.pri) - priRank(b.data.pri) || ((a.data.today_at || '') < (b.data.today_at || '') ? -1 : 1); };
+  return { open: open.sort(by), done: done.sort(by) };
+}
+function todaySec(all, sec) {
+  var l = todayList(all), n = l.open.length + l.done.length, over = n > TODAY_AIM;
+  var chip = '<span class="ptcount' + (over ? ' over' : n === TODAY_AIM ? ' full' : '') + '" data-ptcount>' + (n ? (l.done.length ? l.done.length + ' of ' + n + ' done' : n + ' for today') : 'Pick ' + TODAY_AIM) + '</span>';
+  return sec('_today', 'TODAY', '#E2B34A', l.open.concat(l.done), '<div class="pgx">' + chip + '</div>', { g: 1, today: 1, none: 'Tap <b>☆ Today</b> on any task below to put it here. Three is a good day.' }) +
+    (over ? '<p class="note ptover">That is ' + n + ' for today. You said three: worth moving one to tomorrow?</p>' : '');
 }
 function board(body) {
   var gs = groups(), all = R('ptask'), open = all.filter(function (x) { return x.data.st !== 'Done'; });
@@ -87,6 +106,7 @@ function board(body) {
   };
   body.innerHTML = '<div class="btns" style="margin-bottom:14px"><button class="btn sm" id="pgAdd">+ New group</button>' + (missing.length ? '<button class="btn ghost sm" id="pgMon">Add my Monday groups (' + missing.length + ')</button>' : '') + '<button class="btn ghost sm" id="pExp">Export all for ChatGPT</button></div>' +
     (gs.length && !(G.isViewer && G.isViewer()) ? '<p class="note ptip">Hold the dots <span class="ptipg">' + GRIP + '</span> beside an item and drag it where you want it. Sort puts a group in order: Critical, High, the rest, Low last.</p>' : '') +
+    todaySec(all, sec) +
     sec('_hi', 'HIGH PRIORITY', '#E5484D', hi, '', { g: 1, none: 'Nothing Critical or High right now. Set an item\'s priority and it shows here.' }) +
     gs.map(function (g, i) {
       var its = open.filter(function (x) { return x.parent === g.id; }).sort(function (a, b) { return (a.data.sort || 0) - (b.data.sort || 0) || (a.created_at < b.created_at ? -1 : 1); });
@@ -106,6 +126,12 @@ function board(body) {
   $$('[data-gmenu]', body).forEach(function (b) { b.addEventListener('click', function () { groupDrawer(byId(b.dataset.gmenu)); }); });
   $$('[data-padd]', body).forEach(function (f) { f.addEventListener('submit', function (e) { e.preventDefault(); lastSort = null; var inp = $('input', f), v = inp.value.trim(); if (!v) return; var n = R('ptask', f.dataset.padd).length; saveRec('ptask', { t: v, pri: null, st: null, date: null, sort: n }, { parent: f.dataset.padd }).then(function () { G.render(); var again = $('[data-padd="' + f.dataset.padd + '"] input'); if (again) again.focus(); }).catch(G.fail); }); });
   $$('[data-pset]', body).forEach(function (s) { s.addEventListener('change', function () { lastSort = null; var it = byId(s.dataset.pid), p = {}; p[s.dataset.pset] = s.value || null; if (p.st === 'Done') p.done_at = G.today(); saveRec('ptask', Object.assign({}, it.data, p), { id: it.id, parent: it.parent }).then(function () { if (p.st === 'Done') G.toast('Moved to Completed'); G.render(); }).catch(G.fail); }); });
+  $$('[data-ptoday]', body).forEach(function (b) { b.addEventListener('click', function (e) {
+    e.stopPropagation(); var it = byId(b.dataset.ptoday); if (!it) return; var t = G.today(), on = it.data.today !== t; b.disabled = true;
+    var n = todayList(R('ptask')).open.length + todayList(R('ptask')).done.length + (on ? 1 : 0);
+    saveRec('ptask', Object.assign({}, it.data, { today: on ? t : null, today_at: on ? new Date().toISOString() : null }), { id: it.id, parent: it.parent, day: it.day })
+      .then(function () { G.toast(on ? (n > TODAY_AIM ? 'On Today. That makes ' + n + ': you said three' : 'On Today (' + n + ' of ' + TODAY_AIM + ')') : 'Off Today'); G.render(); }).catch(function (er) { b.disabled = false; G.fail(er); });
+  }); });
   $$('[data-pdone]', body).forEach(function (b) { b.addEventListener('click', function () { lastSort = null; var it = byId(b.dataset.pdone), was = it.data.st === 'Done'; saveRec('ptask', Object.assign({}, it.data, { st: was ? null : 'Done', done_at: was ? null : G.today() }), { id: it.id, parent: it.parent }).then(function () { G.toast(was ? 'Back in ' + byId(it.parent).data.name : 'Moved to Completed'); G.render(); }).catch(G.fail); }); });
   $$('[data-pit]', body).forEach(function (b) { b.addEventListener('click', function () { if (G.on('jobcards')) location.hash = '#projects/job/' + b.dataset.pit; else itemDrawer(byId(b.dataset.pit)); }); });
   dragWire(body);
