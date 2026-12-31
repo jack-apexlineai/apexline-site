@@ -281,6 +281,17 @@ function paRow(v, r, w) {
   if (r.kind === 'doc') return d.by === 'pa' && (d.path == null || (/^pa\//.test(d.path) && d.path.indexOf('..') < 0));
   return false;
 }
+// The pa_guard trigger in tools/golive_pa.sql: kind, parent and id never change; on a task only the tick, the today pick and her note;
+// on a deleg only status, done, done_by and her note; on a PA doc only title, type, renewal and notes; her to-dos freely.
+var PA_KEEP = { ptask: ['st', 'done_at', 'today', 'today_at', 'pa_note'], deleg: ['status', 'done', 'done_by', 'pa_note'], doc: ['title', 'cat', 'renewal', 'notes'] };
+function paGuard(o, n) {
+  if (n.kind !== o.kind || (n.parent || null) !== (o.parent || null) || n.id !== o.id) return false;
+  if (o.kind === 'pa_todo') return true;
+  var keep = PA_KEEP[o.kind] || [], strip = function (d) { var c = {}; Object.keys(d || {}).forEach(function (k) { if (keep.indexOf(k) < 0 && d[k] !== undefined) c[k] = d[k]; }); return JSON.stringify(Object.keys(c).sort().map(function (k) { return [k, c[k]]; })); };
+  if ((n.day || null) !== (o.day || null) || strip(n.data) !== strip(o.data)) return false;
+  if (o.kind === 'ptask' && (n.data || {}).st !== (o.data || {}).st && (n.data || {}).st != null && n.data.st !== 'Done') return false;
+  return true;
+}
 function paRest(v, method, p, body) {
   var T = p.table, deny = [403, { code: '42501', message: 'new row violates row-level security policy for table "' + T + '"' }];
   if (T !== 'records') return method === 'GET' ? [200, []] : method === 'POST' ? deny : [200, []];
@@ -289,7 +300,7 @@ function paRest(v, method, p, body) {
   if (method === 'POST') { var list = Array.isArray(body) ? body : [body]; if (!list.every(function (b) { return paRow(v, { id: null, kind: b.kind, parent: b.parent || null, data: b.data || {} }, true); })) return deny; return rest(method, 'records', body, '', OWNER); }
   if (method === 'PATCH') {
     var can = mine.filter(function (r) { return paRow(v, r, true) || r.kind === 'deleg'; });
-    var bad = can.some(function (r) { var nr = Object.assign({}, r, clone(body)); return !(paRow(v, nr, true) || (nr.kind === 'deleg' && paRow(v, nr, false))); });
+    var bad = can.some(function (r) { var nr = Object.assign({}, r, clone(body)); return !(paRow(v, nr, true) || (nr.kind === 'deleg' && paRow(v, nr, false))) || !paGuard(r, nr); });
     if (bad) return deny;
     can.forEach(function (r) { Object.assign(r, clone(body), { updated_at: nowIso() }); }); save(); return [200, clone(can)];
   }
