@@ -157,42 +157,112 @@ function pSocial(pg) {
 }
 G.page('social', 'Social media', '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11l7.6-4M8.2 13l7.6 4"/>', pSocial, 'Work');
 
-/* ================= STATS: views, achievements, goals completed, health ================= */
+/* ================= STATS (20 Dec; overview 29 Dec; 31 Dec, George: "turn it up a notch ... an overview of everything that's
+   on the system, like graph format ... just a bit more being pulled from the system") =================
+   Every number comes from what the HQ already holds. Nothing is estimated: a section with no history says so. */
+function stMonths(t, n) { var y = +t.slice(0, 4), m = +t.slice(5, 7) - 1, out = []; for (var i = n - 1; i >= 0; i--) { var d = new Date(Date.UTC(y, m - i, 1)); out.push(d.toISOString().slice(0, 7)); } return out; }
+function stMonthEnd(m) { var d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)); return d.toISOString().slice(0, 10); }
+function stMs(m) { return G.dname(m + '-01', { month: 'short' }); }
+function stMl(m) { return G.dname(m + '-01', { month: 'short', year: 'numeric' }); }
+// Small column chart: [{ s: short label, l: long label, v: number, x: shown text (optional) }]
+function stBars(rows, label, o) {
+  o = o || {}; var mx = Math.max.apply(null, rows.map(function (r) { return r.v; }).concat([o.max || 1]));
+  return '<div class="vbars' + (o.sm ? ' sm' : '') + '" style="--n:' + rows.length + '" role="img" aria-label="' + esc(label + ', ' + rows.map(function (r) { return r.l + ' ' + (r.x != null ? r.x : r.v); }).join(', ')) + '">' + rows.map(function (r) { return '<div class="vb" title="' + esc(r.l + ': ' + (r.x != null ? r.x : r.v)) + '"><b' + (r.v ? '' : ' class="z"') + '>' + (r.x != null ? r.x : r.v) + '</b><span class="bar"><i style="height:' + (r.v / mx * 100) + '%"></i></span><small>' + esc(r.s) + '</small></div>'; }).join('') + '</div>';
+}
+function stWk(list) { var pm = ''; return list.map(function (ws) { var m = ws.slice(0, 7), s = m !== pm ? G.dname(ws, { day: 'numeric', month: 'short' }).replace(' ', '\u00a0') : String(+ws.slice(8, 10)); pm = m; return s; }); }
+function stK(v) { v = Math.round(v); return v >= 1000 ? (Math.round(v / 100) / 10).toString().replace(/\.0$/, '') + 'k' : String(v); }
+function stPct(p) { p = Math.max(0, Math.min(100, Math.round(p || 0))); return '<div class="st-pbar" role="img" aria-label="' + p + ' percent"><i style="width:' + p + '%"></i></div>'; }
+// A routine tally card: this month big, the last six months as columns.
+function stTally(title, href, big, sub, rows, label, empty) {
+  return '<div class="box st-tally"><div class="box-h"><h2>' + (href ? '<a class="st-tl" href="' + href + '">' + title + ' <i aria-hidden="true">›</i></a>' : title) + '</h2></div>' +
+    '<div class="st-big"><b>' + big + '</b><span>' + sub + '</span></div>' + (rows.some(function (r) { return r.v; }) ? stBars(rows, label, { sm: 1 }) : '<div class="empty sm">' + empty + '</div>') + '</div>';
+}
 function pStats(pg) {
-  var t = G.today(), y = t.slice(0, 4), tot = socialTotals();
+  var t = G.today(), y = t.slice(0, 4), tm = t.slice(0, 7), tot = socialTotals(), M12 = stMonths(t, 12), M6 = stMonths(t, 6), dayOfM = +t.slice(8, 10);
   G.head('Your numbers, from what is already in your HQ', 'Stats');
   var done = R('ptask').filter(function (x) { return x.data.st === 'Done'; }).map(function (x) { return x.data.done_at || x.updated_at.slice(0, 10); });
   var goalsDone = R('goal').filter(function (g) { return g.data.horizon !== 'Day' && (+g.data.progress || 0) >= 100; }), msDone = R('milestone').filter(function (m) { return m.data.done; });
   var ticks30 = R('goal_tick').filter(function (x) { return x.day > G.addDays(t, -30) && x.day <= t && byId(x.data.g); }).length;
   var booksRead = R('book').filter(function (b) { return b.data.status === 'Read'; });
   var sp = soberOn() ? soberPref() : null, sob = sp && sp.start && !sp.off && !sp.private ? soberSpan(sp.start, t) : null;
-  var k = [kpi('Total views', tot.any ? fmtN(tot.views) : '·', tot.any ? 'latest, all platforms' : 'add them on Social media', 0, G.on('social') ? '#social' : null),
-    kpi('Followers', tot.any ? fmtN(tot.followers) : '·', tot.any ? 'all platforms' : 'none yet', 0, G.on('social') ? '#social' : null),
-    kpi('Achievements', done.length, done.filter(function (d) { return d.slice(0, 4) === y; }).length + ' this year', 1, '#projects'),
-    kpi('Goals completed', goalsDone.length + msDone.length, plural(goalsDone.length, 'goal') + ', ' + plural(msDone.length, 'milestone'), 0, '#growth'),
+  var gAvg = G.goalsAvg ? G.goalsAvg() : null;
+  /* savings */
+  var pots = G.on('pots') ? (G.D.pots || []) : [], potBal = pots.reduce(function (s, p) { return s + (+p.balance || 0); }, 0), potTgt = pots.reduce(function (s, p) { return s + (+p.target || 0); }, 0);
+  /* habits: times kept, by week (last 8) and by month (last 6) */
+  var habits = R('habit').filter(function (h) { return !h.data.archived; }), hids = {}; R('habit').forEach(function (h) { hids[h.id] = 1; });
+  var hticks = R('habit_tick').filter(function (x) { return x.day && x.day <= t && hids[x.data.h]; });
+  var mon0 = G.monday(t), W8 = []; for (var w = 7; w >= 0; w--) W8.push(G.addDays(mon0, -7 * w));
+  var wkL = stWk(W8), hWeek = W8.map(function (ws, i) { var we = G.addDays(ws, 6), n = hticks.filter(function (x) { return x.day >= ws && x.day <= we; }).length; return { s: wkL[i], l: 'Week of ' + G.dname(ws, { day: 'numeric', month: 'short' }), v: n }; });
+  var hMonth = M6.map(function (m) { return { s: stMs(m), l: stMl(m), v: hticks.filter(function (x) { return x.day.slice(0, 7) === m; }).length }; });
+  var hThisM = hMonth[hMonth.length - 1].v, hPossible = habits.length * dayOfM;
+  /* routines */
+  var rsOn = G.on('reset') && G.resetRange, rsM = rsOn ? M6.map(function (m) { var r = G.resetRange(m + '-01', stMonthEnd(m)); return { s: stMs(m), l: stMl(m), v: r.full, x: r.full, nights: r.nights }; }) : [];
+  var rsNow = rsM.length ? rsM[rsM.length - 1] : null;
+  var ms = R('mindset'), msBoth = function (r) { return (r.data.m_at ? 1 : 0) + (r.data.e_at ? 1 : 0); };
+  var msM = M6.map(function (m) { return { s: stMs(m), l: stMl(m), v: ms.filter(function (r) { return (r.day || '').slice(0, 7) === m; }).reduce(function (s, r) { return s + msBoth(r); }, 0) }; });
+  var msThis = ms.filter(function (r) { return (r.day || '').slice(0, 7) === tm; }), msMorn = msThis.filter(function (r) { return r.data.m_at; }).length, msEve = msThis.filter(function (r) { return r.data.e_at; }).length;
+  var jr = R('journal').filter(function (r) { return r.day; }), jDays = function (m) { var o = {}; jr.forEach(function (r) { if (r.day.slice(0, 7) === m) o[r.day] = 1; }); return Object.keys(o).length; };
+  var jM = M6.map(function (m) { return { s: stMs(m), l: stMl(m), v: jDays(m) }; });
+  var fw = R('fs_week').filter(function (r) { return r.day; }), fsSaves = function (r) { return +r.data.saves || 1; };
+  var fsM = M6.map(function (m) { return { s: stMs(m), l: stMl(m), v: fw.filter(function (r) { return ((r.updated_at || r.created_at || '').slice(0, 7) || r.day.slice(0, 7)) === m; }).reduce(function (s, r) { return s + fsSaves(r); }, 0) }; });
+  var fsTotal = fw.reduce(function (s, r) { return s + fsSaves(r); }, 0) + R('fs_goals').length;
+  /* tiles */
+  var k = [kpi('Completed tasks', done.length, done.filter(function (d) { return d.slice(0, 4) === y; }).length + ' this year', 1, '#projects'),
+    kpi('Goals overall', gAvg == null ? '·' : gAvg + '%', gAvg == null ? 'set your goals' : 'average progress', 0, '#growth'),
+    kpi('Goals completed', goalsDone.length + msDone.length, plural(goalsDone.length, 'goal') + ', ' + plural(msDone.length, 'milestone'), 0, '#growth')];
+  if (G.on('pots')) k.push(kpi('Saved', pots.length ? G.money(potBal) : '·', pots.length ? (potTgt ? Math.round(potBal / potTgt * 100) + '% of ' + G.money(potTgt) : 'across your pots') : 'no pots yet', 0, '#pots'));
+  if (G.on('growth')) k.push(kpi('Habits kept', hThisM, habits.length ? 'this month' + (hPossible ? ', ' + Math.round(hThisM / hPossible * 100) + '%' : '') : 'add habits on Growth', 0, '#growth'));
+  k.push(kpi('Followers', tot.any ? fmtN(tot.followers) : '·', tot.any ? 'all platforms' : 'none yet', 0, G.on('social') ? '#social' : null),
+    kpi('Total views', tot.any ? fmtN(tot.views) : '·', tot.any ? 'latest, all platforms' : 'add them on Social media', 0, G.on('social') ? '#social' : null),
     kpi('Daily goals ticked', ticks30, 'last 30 days', 0, '#growth'),
-    kpi('Books read', booksRead.length, booksRead.filter(function (b) { return (b.data.finished || '').slice(0, 4) === y; }).length + ' this year', 0, '#growth')];
+    kpi('Books read', booksRead.length, booksRead.filter(function (b) { return (b.data.finished || '').slice(0, 4) === y; }).length + ' this year', 0, '#growth'));
   if (sob) k.push(kpi('Sober', fmtN(sob.total) + '<span> days</span>', 'One Day At A Time', 1, '#today'));
-  // Achievements by month, last 12 months.
-  var months = []; for (var i = 11; i >= 0; i--) { var dt = new Date(Date.UTC(+y, +t.slice(5, 7) - 1 - i, 1)); months.push(dt.toISOString().slice(0, 7)); }
-  var perM = months.map(function (m) { return { s: G.dname(m + '-01', { month: 'short' }), l: G.dname(m + '-01', { month: 'short', year: 'numeric' }), v: done.filter(function (d) { return d.slice(0, 7) === m; }).length }; });
-  // 29 Dec (George): a small column chart in one normal card, not twelve rows.
-  var mxM = Math.max.apply(null, perM.map(function (r) { return r.v; }).concat([1]));
-  var vbars = '<div class="vbars" role="img" aria-label="Jobs finished by month, ' + perM.map(function (r) { return r.l + ' ' + r.v; }).join(', ') + '">' + perM.map(function (r) { return '<div class="vb" title="' + esc(r.l) + ': ' + r.v + '"><b' + (r.v ? '' : ' class="z"') + '>' + r.v + '</b><span class="bar"><i style="height:' + (r.v / mxM * 100) + '%"></i></span><small>' + esc(r.s) + '</small></div>'; }).join('') + '</div>';
-  var recentG = goalsDone.map(function (g) { return { t: g.data.title, d: (g.updated_at || '').slice(0, 10), k: 'Goal' }; }).concat(msDone.map(function (m) { return { t: m.data.title, d: m.data.date || (m.updated_at || '').slice(0, 10), k: 'Milestone' }; })).sort(function (a, b) { return a.d < b.d ? 1 : -1; }).slice(0, 8);
-  // Health graphs from the Health page.
+  /* completed tasks by month (the Completed count on Projects) */
+  var perM = M12.map(function (m) { return { s: stMs(m), l: stMl(m), v: done.filter(function (d) { return d.slice(0, 7) === m; }).length }; });
+  /* goals card */
+  var HOR = ['Week', 'Month', 'Quarter', 'Year'], gl = R('goal').filter(function (g) { return g.data.horizon !== 'Day'; });
+  var byHor = HOR.map(function (h) { var l = gl.filter(function (g) { return (g.data.horizon || 'Year') === h; }); return l.length ? { h: h, n: l.length, p: Math.round(l.reduce(function (s, g) { return s + (+g.data.progress || 0); }, 0) / l.length) } : null; }).filter(Boolean);
+  var recentG = goalsDone.map(function (g) { return { t: g.data.title, d: (g.updated_at || '').slice(0, 10) }; }).concat(msDone.map(function (m) { return { t: m.data.title, d: m.data.date || (m.updated_at || '').slice(0, 10) }; })).sort(function (a, b) { return a.d < b.d ? 1 : -1; }).slice(0, 3);
+  /* savings card: each pot, and what went in each week (last 8) */
+  var ent = G.D.entries || [], sw = W8.map(function (ws, i) { var v = ent.filter(function (e) { return e.week_start === ws; }).reduce(function (s, e) { return s + (+e.amount || 0); }, 0); return { s: wkL[i], l: 'Week of ' + G.dname(ws, { day: 'numeric', month: 'short' }) + ', ' + G.money(v), v: Math.max(0, v), x: v ? stK(v) : '0' }; });
+  /* social graphs: all platforms added up on each date (each platform's latest figure on or before it) */
+  var bp = byPlat(), days = Object.keys(stats().reduce(function (o, r) { o[r.day] = 1; return o; }, {})).sort();
+  var sumOn = function (k2) { return days.map(function (d) { var s = 0, any = false; Object.keys(bp).forEach(function (p) { var l = bp[p].filter(function (r) { return r.day <= d && r.data[k2] != null; }); if (l.length) { any = true; s += +l[l.length - 1].data[k2]; } }); return any ? { x: d, y: s } : null; }).filter(Boolean); };
+  var fPts = sumOn('followers'), vPts = sumOn('views');
+  /* health (as before) */
   var logs = R('health_log').sort(function (a, b) { return a.day < b.day ? -1 : 1; }), hd = R('health_day').filter(function (r) { return r.day > G.addDays(t, -60); }).sort(function (a, b) { return a.day < b.day ? -1 : 1; });
   var series = function (rows, key) { return rows.filter(function (r) { return r.data[key] != null && r.data[key] !== ''; }).map(function (r) { return { x: r.day, y: +r.data[key] }; }); };
   var tg = G.pref('health_targets') || {};
   var H = [['Weight', series(logs, 'weight'), { unit: ' kg', target: tg.weight || null }], ['Steps', series(logs, 'steps'), { zero: 1 }], ['Sleep', series(logs, 'sleep_hrs'), { unit: ' h' }], ['Resting heart rate', series(logs, 'resting_hr'), { unit: ' bpm' }], ['Water', series(hd, 'water'), { unit: ' L', zero: 1, target: tg.water || null }], ['Protein', series(hd, 'protein'), { unit: ' g', zero: 1, target: tg.protein || null }]];
   var have = H.filter(function (h) { return h[1].length; }), none = H.filter(function (h) { return !h[1].length; }).map(function (h) { return h[0].toLowerCase(); });
   var moved = Object.keys(G.D.days || {}).filter(function (d) { return d > G.addDays(t, -14) && d <= t && G.D.days[d].move_kind; }).length;
-  // 29 Dec (George): everything on one page as an overview. Tiles, then Achievements, Goals and Social side by side, then the health graphs in one row.
-  var gShow = recentG.slice(0, 5), gMore = goalsDone.length + msDone.length - gShow.length;
+  var open = function (href, txt) { return '<div class="r"><a class="btn ghost sm" href="' + href + '">' + (txt || 'Open') + '</a></div>'; };
+  var tallies = [];
+  if (rsOn) tallies.push(stTally('Reset &amp; Reload <span>nights done</span>', '#reset', rsNow.v, 'this month, of ' + rsNow.nights + ' night' + (rsNow.nights === 1 ? '' : 's') + ' so far', rsM, 'Nights all done by month', 'Tick off a whole night and it counts here.'));
+  if (G.on('mindset')) tallies.push(stTally('Mindset <span>completed</span>', '#mindset', msMorn + msEve, plural(msMorn, 'morning') + ', ' + plural(msEve, 'evening') + ' this month', msM, 'Mindset completions by month', 'Save a morning or evening and it counts here.'));
+  if (G.on('journal')) tallies.push(stTally('Journal <span>days</span>', '#journal', jM[jM.length - 1].v, 'day' + (jM[jM.length - 1].v === 1 ? '' : 's') + ' this month', jM, 'Days journalled by month', 'Write a journal entry and it counts here.'));
+  if (G.on('focussheet')) tallies.push(stTally('Focus sheet <span>updates</span>', '#focussheet', fsTotal, plural(fw.length, 'week') + ' filled in', fsM, 'Focus sheet saves by month', 'Save a week on your Focus sheet and it counts here.'));
   pg.innerHTML = '<div class="st-page"><div class="kpis st-kpis">' + k.join('') + '</div>' +
-    '<div class="st-grid"><div class="box st-ach"><div class="box-h"><h2>Achievements <span>jobs finished</span></h2>' + (G.on('jobcards') ? '<div class="r"><a class="btn ghost sm" href="#projects">Board</a></div>' : '') + '</div>' + (done.length ? vbars : '<div class="empty sm">Finish a job on Projects and it counts here.</div>') + '</div>' +
-    '<div class="box"><div class="box-h"><h2>Goals completed <span>' + (goalsDone.length + msDone.length) + '</span></h2>' + (gMore > 0 ? '<div class="r"><a class="btn ghost sm" href="#growth">All</a></div>' : '') + '</div>' + (gShow.length ? '<ul class="lines">' + gShow.map(function (g) { return '<li><span class="grow">✓ ' + esc(g.t) + ' <span class="asof">' + g.k + '</span></span><span class="asof">' + (g.d ? short(g.d) : '') + '</span></li>'; }).join('') + '</ul>' + (gMore > 0 ? '<p class="note" style="margin-top:6px">and ' + gMore + ' more on Growth</p>' : '') : '<div class="empty sm">A goal counts as completed at 100%. Ticked milestones count too.</div>') + '</div>' +
-    '<div class="box"><div class="box-h"><h2>Social media</h2>' + (G.on('social') ? '<div class="r"><a class="btn ghost sm" href="#social">Open</a></div>' : '') + '</div>' + (tot.any ? '<ul class="lines">' + Object.keys(byPlat()).map(function (p) { var l = byPlat()[p], f = latest(l, 'followers'), v = latest(l, 'views'); return '<li><span class="grow"><b>' + esc(p) + '</b></span><span class="num">' + [f ? fmtN(f.r.data.followers) + ' followers' : '', v ? fmtN(v.r.data.views) + ' views' : ''].filter(Boolean).join(' · ') + '</span></li>'; }).join('') + '</ul>' : '<div class="empty sm">Add your numbers on Social media and they show here.</div>') + '</div></div>' +
+    '<div class="st-grid">' +
+      '<div class="box st-ach"><div class="box-h"><h2>Completed tasks</h2>' + (G.on('projects') ? open('#projects', 'Projects') : '') + '</div>' + (done.length ? stBars(perM, 'Tasks completed by month') : '<div class="empty sm">Tick a task Done on Projects and it counts here.</div>') + '</div>' +
+      '<div class="box st-goals"><div class="box-h"><h2>Goals <span>overall</span></h2>' + open('#growth', 'Growth') + '</div>' +
+        (gAvg == null ? '<div class="empty sm">Set goals on Growth and the overall percentage shows here.</div>' : '<div class="st-big"><b>' + gAvg + '%</b><span>average progress across ' + plural(gl.length, 'goal') + '</span></div>' + stPct(gAvg) +
+          '<div class="st-hor">' + byHor.map(function (h) { return '<div><small>' + (h.h === 'Year' ? 'This year' : 'This ' + h.h.toLowerCase()) + '</small><b>' + h.p + '%</b>' + stPct(h.p) + '</div>'; }).join('') + '</div>') +
+        (recentG.length ? '<ul class="lines st-gdone">' + recentG.map(function (g) { return '<li><span class="grow">✓ ' + esc(g.t) + '</span><span class="asof">' + (g.d ? short(g.d) : '') + '</span></li>'; }).join('') + '</ul>' : '') + '</div>' +
+      (G.on('pots') ? '<div class="box st-sav"><div class="box-h"><h2>Savings <span>' + (pots.length ? G.money(potBal) : '') + '</span></h2>' + open('#pots', 'Savings') + '</div>' +
+        (pots.length ? (potTgt ? '<p class="note st-of">' + Math.round(potBal / potTgt * 100) + '% of ' + G.money(potTgt) + ' across ' + plural(pots.length, 'pot') + '</p>' + stPct(potBal / potTgt * 100) : '') + '<div class="st-pots">' + pots.slice(0, 5).map(function (p) { var c = G.potCalc(p), pc = Math.round((c.pct || 0) * 100); return '<div class="st-pot"><span class="grow">' + esc(p.name) + '</span><b>' + pc + '%</b>' + stPct(pc) + '</div>'; }).join('') + '</div>' +
+          '<div class="vw-h">Put in, last 8 weeks (£)</div>' + (sw.some(function (r) { return r.v; }) ? stBars(sw, 'Saved by week', { sm: 1 }) : '<div class="empty sm">Nothing logged in the last 8 weeks.</div>')
+          : '<div class="empty sm">Add a pot on Savings and it shows here.</div>') + '</div>' : '') +
+    '</div>' +
+    (tallies.length ? '<div class="st-tallies" style="--n:' + tallies.length + '">' + tallies.join('') + '</div>' : '') +
+    '<div class="st-grid st-two">' +
+      (G.on('growth') ? '<div class="box st-hab"><div class="box-h"><h2>Habits <span>times kept</span></h2>' + open('#growth', 'Growth') + '</div>' +
+        (hticks.length ? '<div class="st-habw"><div><div class="vw-h">By week</div>' + stBars(hWeek, 'Habits kept by week', { sm: 1 }) + '</div><div><div class="vw-h">By month</div>' + stBars(hMonth, 'Habits kept by month', { sm: 1 }) + '</div></div>' +
+          '<p class="note" style="margin-top:6px">' + plural(habits.length, 'habit') + ' on Growth. This month: kept ' + hThisM + ' of ' + hPossible + ' possible' + (hPossible ? ' (' + Math.round(hThisM / hPossible * 100) + '%)' : '') + '.</p>'
+          : '<div class="empty sm">Tick a habit on Growth and it counts here.</div>') + '</div>' : '') +
+      '<div class="box st-soc"><div class="box-h"><h2>Social media</h2>' + (G.on('social') ? open('#social') : '') + '</div>' + (tot.any ? '<ul class="lines">' + Object.keys(bp).map(function (p) { var l = bp[p], f = latest(l, 'followers'), v = latest(l, 'views'); return '<li><span class="grow"><b>' + esc(p) + '</b></span><span class="num">' + [f ? fmtN(f.r.data.followers) + ' followers' : '', v ? fmtN(v.r.data.views) + ' views' : ''].filter(Boolean).join(' · ') + '</span></li>'; }).join('') + '</ul>' +
+        '<div class="st-socg"><div><small>Followers, all platforms</small>' + G.lineChart(fPts, { w: 280, h: 100, emptyMsg: 'The graph appears after a second day of numbers.' }) + '</div><div><small>Views, all platforms</small>' + G.lineChart(vPts, { w: 280, h: 100, emptyMsg: 'The graph appears after a second day of numbers.' }) + '</div></div>' : '<div class="empty sm">Add your numbers on Social media.</div>') + '</div>' +
+    '</div>' +
     '<div class="box st-hbox"><div class="box-h"><h2>Health <span>from your Health page</span></h2><div class="r"><span class="st-moved">Days you moved for an hour <b>' + moved + '</b><span class="asof"> of the last 14</span></span>' + (G.on('health') ? '<a class="btn ghost sm" href="#health">Health</a>' : '') + '</div></div>' +
     (have.length ? '<div class="st-health">' + have.map(function (h) { return '<div class="st-h"><small>' + h[0] + '</small>' + G.lineChart(h[1], Object.assign({ w: 200, h: 100, emptyMsg: 'One entry so far. The graph appears after two.' }, h[2])) + '</div>'; }).join('') + '</div>' : '') +
     (none.length ? '<p class="note" style="margin-top:8px">' + (have.length ? 'No ' : 'Nothing logged yet for ') + none.join(', ') + (have.length ? ' logged yet.' : '.') + ' Log them on the Health page and the graphs fill in.</p>' : '') +

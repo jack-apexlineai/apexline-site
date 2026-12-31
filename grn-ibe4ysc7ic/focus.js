@@ -199,6 +199,8 @@ function pFocusSheet(pg) {
   $('#fsSave', pg).addEventListener('click', function () {
     var f = readForm(pg, rec); if (f.bad) return G.toast(f.bad);
     var st = setFor(mon), btn = this; f.data.week = n; f.data.set = st ? st.id : null;
+    // 31 Dec (Stats, 'the times that's been updated'): count each save of the week.
+    f.data.saves = (rec ? (+rec.data.saves || 1) : 0) + 1;
     btn.disabled = true;
     saveRec('fs_week', f.data, { id: rec && rec.id, day: mon }).then(function () { state.grades = null; state.dirty = false; G.toast('Week ' + n + ' saved'); G.render(); }).catch(function (e) { btn.disabled = false; G.fail(e); });
   });

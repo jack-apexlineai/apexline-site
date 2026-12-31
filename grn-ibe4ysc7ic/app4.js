@@ -41,6 +41,8 @@ function loadReset() {
   return seed.then(function () { return G.get('ticks?kind=eq.reset&day=gte.' + G.addDays(night(), -400)); }).then(function (rows) { RT = {}; rows.forEach(function (t) { (RT[t.day] = RT[t.day] || {})[t.ref] = 1; }); }).catch(function (e) { console.error(e); });
 }
 G.onLoad.push(loadReset);
+// 31 Dec (Stats): nights all done in a date range, from the year of history loaded above.
+G.resetRange = rangeStat;
 function toggleReset(n, id) {
   var on = !(RT[n] && RT[n][id]);
   (RT[n] = RT[n] || {})[id] = on ? 1 : 0; if (!on) delete RT[n][id];

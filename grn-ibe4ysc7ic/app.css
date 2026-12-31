@@ -571,7 +571,7 @@ button.rs-c:not([disabled]):hover{filter:brightness(1.25)}
 .st-page .box-h{margin-bottom:10px}
 .st-page .lines li{padding:7px 0;font-size:13.5px}
 .st-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px;align-items:stretch}
-.vbars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;height:150px}
+.vbars{display:grid;grid-template-columns:repeat(var(--n,12),minmax(0,1fr));gap:5px;height:150px}
 .vb{display:flex;flex-direction:column;align-items:center;min-width:0;height:100%}
 .vb b{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;line-height:16px}
 .vb b.z{color:var(--mute);font-weight:500}
@@ -916,3 +916,35 @@ body.viewonly .fs-save{display:none}
 .pa-top{margin-bottom:12px}
 @media(max-width:600px){.pa-tabs{display:flex;width:100%}.pa-tabs button{flex:1;padding:8px 4px;font-size:13px}.pa-tom{padding:4px 8px}}
 .pa-tabs .on .pa-n{background:rgba(0,0,0,.22);color:#1b1407}
+
+/* Stats, a notch up (31 Dec, George): goals overall, savings, routine tallies, habits by week and month, social graphs */
+.vbars.sm{height:104px;gap:4px}
+.vbars.sm .vb .bar{max-width:30px}
+.st-big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:2px 0 8px}
+.st-big b{font-size:30px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink)}
+.st-big span{font-size:13px;color:var(--soft)}
+.st-pbar{height:8px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden;margin:4px 0 10px}
+.st-pbar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#8E6D18,#E2B34A)}
+.st-hor{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:4px 14px}
+.st-hor small,.st-pot .grow{display:block;font-size:12px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-hor b{font-size:15px}.st-hor .st-pbar{margin:4px 0 6px;height:6px}
+.st-gdone{margin-top:4px}
+.st-pots{display:grid;gap:2px 14px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.st-pot{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:8px}
+.st-pot b{font-size:13px;font-variant-numeric:tabular-nums}.st-pot .st-pbar{grid-column:1/-1;height:6px;margin:3px 0 8px}
+.st-tallies{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:14px;margin-bottom:14px}
+.st-tally .st-big b{font-size:28px}
+.st-tally .box-h,.st-two .box-h{flex-wrap:nowrap}.st-tally .box-h h2,.st-two .box-h h2{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st-tally .box-h .r,.st-two .box-h .r{flex:0 0 auto}
+.st-two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.st-habw{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}
+.st-socg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:8px}
+.st-socg small{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin-bottom:2px}
+.st-page .vw-h{margin:10px 0 6px}
+@media(max-width:1180px){.st-tallies{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.st-two,.st-habw{grid-template-columns:minmax(0,1fr)}.st-socg{grid-template-columns:minmax(0,1fr)}.vbars.sm{height:96px}}
+@media(max-width:1440px){.st-tally .box-h h2 span{display:none}}
+@media(max-width:420px){.st-tallies{gap:10px}.st-tally .st-big b{font-size:24px}}
+.vbars.sm .vb b{font-size:11px}
+.st-tl{color:inherit;text-decoration:none}.st-tl i{font-style:normal;color:#E2B34A;margin-left:4px}.st-tl:hover{color:#E2B34A}
+@media(max-width:420px){.st-tally .box-h h2{letter-spacing:.06em;font-size:13px}}
+.st-of{margin:0 0 2px}
