@@ -16,7 +16,9 @@
    26 Dec: 'focussheet' = George's Focus sheet as its own tab, laid out like his spreadsheet (90 day goals, weekly sheet, the evening-before part for his coach).
    It replaces the Focus sheet Drive link: that button shows only while 'focussheet' is off. The Cash flow forecast button stays.
    'focusview' lets his coach's view-only login see the Focus sheet (read only, with Goals): add it only after Jack runs tools/golive_focus_view.sql.
-   Next drops: 'ai' (AI key), Met Office key for 'weather', 'business', then 'focus', 'wealth', 'household', 'reviews', 'drive'. */
+   31 Dec: 'business' = George's own monthly turnover, outgoings, profit and current debt for Noble Commercials, Noble Truck Rental and
+   London Environmental (biz.js, records kind bizmonth, no database change). The old read-only link cards are gone.
+   Next drops: 'ai' (AI key), Met Office key for 'weather', then 'focus', 'wealth', 'household', 'reviews', 'drive'. */
 window.GRN_ON = [
-  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'social', 'stats', 'sober', 'links', 'delegate', 'vault', 'trends', 'news', 'property', 'focussheet', 'viewer', 'settings', 'backup'
+  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'social', 'stats', 'sober', 'links', 'delegate', 'vault', 'trends', 'news', 'property', 'focussheet', 'viewer', 'business', 'settings', 'backup'
 ];

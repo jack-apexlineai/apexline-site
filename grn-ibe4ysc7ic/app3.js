@@ -884,7 +884,7 @@ function pTrends(pg) {
     (G.on('wealth') ? box('Net worth', G.lineChart(nw, { money: true })) : '') + (G.on('wealth') ? box('Saved into pots', G.lineChart(sv, { money: true, zero: true, emptyMsg: 'Shows after two weekly savings entries.' })) : '') +
     (!G.on('household') ? '' : box('Spending by month', Object.keys(months).length ? G.hbars(Object.keys(months).sort().map(function (m) { return { l: G.dname(m + '-01', { month: 'short', year: '2-digit' }), v: Math.round(months[m]) }; })) : '<div class="empty sm">Upload statements on Household.</div>')) +
     (!G.on('health') ? '' : box('Weight', G.lineChart(w, { unit: ' kg', target: (G.pref('health_targets') || {}).weight || null }))) + (!G.on('growth') ? '' : box('Habits kept, by week', G.lineChart(hw.filter(function (p) { return p.y > 0 || hw.length; }), { unit: '%', zero: true, emptyMsg: 'Add habits on Growth.' }))) +
-    (!G.on('business') ? '' : G.connecting('Revenue and profit', 'Noble, LEG and the truck rental, month, quarter and year on year, once each business is linked.', 'Jack\'s yes for the read-only links, and the Xero app')) + '</div>';
+    (!G.on('business') || !G.bizProfitPoints ? '' : box('Business profit by month, all three', G.lineChart(G.bizProfitPoints(), { money: true, emptyMsg: 'Shows once two months are in on Business.' }))) + '</div>';
   $$('[data-rg]', pg).forEach(function (b) { b.addEventListener('click', function () { tState.range = +b.dataset.rg; G.render(); }); });
 }
 G.page('trends', 'Trends', '<path d="M3 3v18h18M7 15l4-4 3 3 6-7"/>', pTrends, 'Insight');

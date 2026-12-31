@@ -1037,6 +1037,7 @@ function potForm(p) {
 
 /* ---------- BUSINESS ---------- */
 function pBiz(pg) {
+  if (GRN.bizPage) return GRN.bizPage(pg); // 31 Dec: his own monthly figures (biz.js)
   head('Read-only totals from each business', 'Business overview');
   var card = function (name, c, body, state) { return '<div class="box"><div class="box-h"><h2>' + name + '</h2><div class="r"><span class="chip">' + state + '</span></div></div><div class="tg" style="--c:' + c + '"><span class="tchip">' + name + '</span></div><p>' + body + '</p></div>'; };
   pg.innerHTML = '<div class="biz">' +

@@ -889,3 +889,18 @@ body.viewonly .fs-save{display:none}
 @media(min-width:981px){.top{padding-top:calc(18px + env(safe-area-inset-top,0px))}.side{padding-top:calc(22px + env(safe-area-inset-top,0px))}}
 @media(max-width:760px){.lp-bar{padding-top:calc(12px + env(safe-area-inset-top,0px))}}
 @media(max-width:700px){.bt-frame .tl,.bt-frame .tr{top:calc(14px + env(safe-area-inset-top,0px))}.bt-meta{top:calc(24px + env(safe-area-inset-top,0px))}.bt-demo{top:calc(46px + env(safe-area-inset-top,0px))}}
+
+/* Business, month by month (31 Dec) */
+.bz-mbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}.bz-mbar b{font-size:20px;min-width:170px;text-align:center}
+.bz-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.bz-hists{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.bz-hist .bz-chart{max-width:640px}
+.bz-card,.bz-hist{border-top:4px solid var(--c)}
+.bz-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bz-in{display:flex;align-items:center;gap:6px}.bz-in b{color:var(--mute);font-weight:700}.bz-in .in{font-size:17px;font-weight:700}
+.bz-auto{font-style:normal;color:#E2B34A;font-size:11px;letter-spacing:0;text-transform:none}
+.bz-was{margin:8px 0 10px}.bz-save{width:100%;min-height:44px;margin-top:6px}
+.bz-h{margin:22px 0 12px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.bz-chart small{display:block;color:var(--mute);font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px}
+.bz-tw{overflow-x:auto}.bz-tbl .num{text-align:right;white-space:nowrap}.bz-tbl .neg{color:#E5484D}
+.bz-tbl i{font-style:normal;font-size:9px;margin-left:4px}.bz-up{color:#3FA56B}.bz-dn{color:#E5484D}.bz-up.bad{color:#E5484D}.bz-dn.good{color:#3FA56B}
+@media(max-width:1100px){.bz-cards,.bz-hists{grid-template-columns:minmax(0,1fr)}}
