@@ -21,6 +21,8 @@
    'palogin' = Danielle's own PA login (PA > Set up). Add it ONLY after tools/golive_pa.sql is run and hq-auth is redeployed from
    tools/hq-auth.pa.ts: before that the old hq-auth would make an empty view-only login instead.
    Next drops: 'ai' (AI key), Met Office key for 'weather', then 'focus', 'wealth', 'household', 'reviews', 'drive'. */
+/* 1 Jan 2027 (George): 'diarycarry' = unticked items on the Next day diary's Today's list move to the next day by themselves at midnight
+   (he can switch it off under the list). Take it out of this list to ship only the "Move unticked to tomorrow" button. */
 window.GRN_ON = [
-  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'social', 'stats', 'sober', 'links', 'delegate', 'vault', 'trends', 'news', 'property', 'focussheet', 'viewer', 'business', 'palogin', 'settings', 'backup'
+  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'social', 'stats', 'sober', 'links', 'delegate', 'vault', 'trends', 'news', 'property', 'focussheet', 'viewer', 'diarycarry', 'business', 'palogin', 'settings', 'backup'
 ];

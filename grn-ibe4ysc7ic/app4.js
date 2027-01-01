@@ -138,11 +138,11 @@ var dState = { tab: null, edit: false };
 function diaryFor(d) { return R('diary').filter(function (r) { return r.day === d; }).sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; })[0]; }
 function withIds(x) {
   return { anchors: (x.anchors || []).map(function (a) { return { id: a.id || uid('a'), at: a.at, t: a.t, items: (a.items || []).map(function (it) { return typeof it === 'string' ? { id: uid('i'), t: it } : { id: it.id || uid('i'), t: it.t }; }) }; }),
-    priority: x.priority || '', list: (x.list || []).map(function (it) { return typeof it === 'string' ? { id: uid('l'), t: it } : { id: it.id || uid('l'), t: it.t }; }), notes: x.notes || '' };
+    priority: x.priority || '', list: (x.list || []).map(function (it) { if (typeof it === 'string') return { id: uid('l'), t: it }; var o = { id: it.id || uid('l'), t: it.t }; if (it.o) o.o = it.o; if (it.from) o.from = it.from; if (it.moved) o.moved = it.moved; return o; }), notes: x.notes || '' };
 }
 function ticked(day, id) { return !!D.ticks['diary|' + id + '|' + day + '|done']; }
 function calFor(day) { return G.blocksFor(day).filter(function (b) { return b.kind === 'event'; }); }
-function diaryCount(day, x) { var ids = []; x.anchors.forEach(function (a) { ids.push(a.id); a.items.forEach(function (i) { ids.push(i.id); }); }); if (x.priority) ids.push('hp'); x.list.forEach(function (i) { ids.push(i.id); }); return { total: ids.length, done: ids.filter(function (id) { return ticked(day, id); }).length }; }
+function diaryCount(day, x) { var ids = []; x.anchors.forEach(function (a) { ids.push(a.id); a.items.forEach(function (i) { ids.push(i.id); }); }); if (x.priority) ids.push('hp'); x.list.forEach(function (i) { if (!i.moved) ids.push(i.id); }); return { total: ids.length, done: ids.filter(function (id) { return ticked(day, id); }).length }; }
 function tickBtn(day, id, label, cls) { var on = ticked(day, id); return '<button class="dy-t' + (cls ? ' ' + cls : '') + (on ? ' on' : '') + '" data-dt="' + esc(id) + '" aria-pressed="' + (on ? 'true' : 'false') + '"><i aria-hidden="true"></i><span>' + label + '</span></button>'; }
 function hourView(day, x) {
   var ev = calFor(day), rows = [];
@@ -173,9 +173,58 @@ function readEdit(pg, old) {
     anchors.push({ id: o ? o.id : uid('a'), at: at || '00:00', t: t, items: its.map(function (s) { var m = oi.filter(function (i) { return i.t === s; })[0]; return { id: m ? m.id : uid('i'), t: s }; }) });
   });
   anchors.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
-  var list = $('#dyList', pg).value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) { var m = old.list.filter(function (i) { return i.t === s; })[0]; return { id: m ? m.id : uid('l'), t: s }; });
+  var list = $('#dyList', pg).value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) { var m = old.list.filter(function (i) { return i.t === s; })[0]; return m ? Object.assign({}, m, { t: s }) : { id: uid('l'), t: s }; });
   return { anchors: anchors, priority: $('#dyHp', pg).value.trim(), list: list, notes: old.notes || '' };
 }
+/* Carry over (1 Jan, George: "if there's anything that does not get completed ... I can transfer onto tomorrow or it
+   automatically transfers what's not been ticked to tomorrow"). Nothing is deleted: an item that goes forward stays on its own day
+   greyed out as "Moved to Sat" (moved = that day) and is not counted; the copy on the new day carries o = the id it first had and
+   from = the day it came from. An item is never added twice to the same day (same o, or the same words already on that list).
+   Days are London days (G.today). Automatic carry-over is behind the 'diarycarry' flag and George can switch it off (pref diary_carry). */
+function lkey(i) { return i.o || i.id; }
+function lnorm(t) { return String(t || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+function leftOver(day, x) { return x.list.filter(function (i) { return !i.moved && !ticked(day, i.id); }); }
+var carrying = null;
+function carryOver(fromDay, toDay) {
+  if (carrying) return carrying;
+  // Read both days fresh, so another phone or a second tap cannot add the same thing twice.
+  carrying = G.get('records?kind=eq.diary&day=in.(' + fromDay + ',' + toDay + ')&order=created_at').then(function (rows) {
+    rows.forEach(function (r) { var i = D.rec.findIndex(function (x) { return x.id === r.id; }); if (i >= 0) D.rec[i] = r; else D.rec.push(r); });
+    var src = diaryFor(fromDay); if (!src) return 0;
+    var sx = withIds(src.data), go = leftOver(fromDay, sx); if (!go.length) return 0;
+    var dst = diaryFor(toDay), dx = dst ? withIds(dst.data) : { anchors: [], priority: '', list: [], notes: '' };
+    var haveK = {}, haveT = {}; dx.list.forEach(function (i) { haveK[lkey(i)] = 1; haveT[lnorm(i.t)] = 1; });
+    var add = go.filter(function (i) { var k = lkey(i), w = lnorm(i.t), fresh = !haveK[k] && !haveT[w]; haveK[k] = 1; haveT[w] = 1; return fresh; })
+      .map(function (i) { return { id: uid('l'), t: i.t, o: lkey(i), from: fromDay }; });
+    var ids = {}; go.forEach(function (i) { ids[i.id] = 1; });
+    var markSrc = function () { return saveRec('diary', Object.assign({}, src.data, sx, { list: sx.list.map(function (i) { return ids[i.id] ? Object.assign({}, i, { moved: toDay }) : i; }) }), { id: src.id, day: fromDay }); };
+    var put = add.length ? saveRec('diary', Object.assign({}, dst ? dst.data : {}, dx, { list: dx.list.concat(add) }), { id: dst && dst.id, day: toDay }) : Promise.resolve();
+    return put.then(markSrc).then(function () { return go.length; });
+  });
+  return carrying.then(function (n) { carrying = null; return n; }, function (e) { carrying = null; throw e; });
+}
+function autoOn() { return G.on('diarycarry') && G.pref('diary_carry') !== false && !(G.isViewer && G.isViewer()); }
+// The last day before today that has a diary (within the 14 days of ticks loaded), carried into today.
+function autoCarry() {
+  if (!autoOn()) return Promise.resolve(0);
+  var t = G.today(), from = G.addDays(t, -14);
+  var last = R('diary').filter(function (r) { return r.day && r.day < t && r.day >= from; }).sort(function (a, b) { return a.day < b.day ? 1 : -1; })[0];
+  if (!last) return Promise.resolve(0);
+  return carryOver(last.day, t).then(function (n) {
+    if (n) { G.toast(n + ' unticked from ' + G.dname(last.day, { weekday: 'short', day: 'numeric' }) + ' carried over to today'); if (G.route() === 'diary' || G.route() === 'today') G.render(); }
+    return n;
+  }).catch(function (e) { console.error(e); return 0; });
+}
+G.onLoad.push(function () { setTimeout(autoCarry, 600); return Promise.resolve(); });
+// Left open over midnight: the new day starts without a reload.
+var carryDay = null;
+setInterval(function () {
+  if (!G.D.settings || ($('#app') && $('#app').hidden)) return;
+  var t = G.today();
+  if (carryDay && carryDay !== t) { G.loadTicks().then(autoCarry).then(function () { if (G.route() === 'diary') G.render(); }); }
+  carryDay = t;
+}, 30000);
+G.diaryCarry = { carryOver: carryOver, autoCarry: autoCarry, leftOver: function (d) { var r = diaryFor(d); return r ? leftOver(d, withIds(r.data)) : []; } };
 function pDiary(pg) {
   var t = G.today(), tm = G.addDays(t, 1);
   if (!dState.tab) dState.tab = G.nowHm() < '12:00' ? 'today' : 'tomorrow';
@@ -187,12 +236,14 @@ function pDiary(pg) {
   else if (!x) body = '<div class="box"><div class="empty">' + (dState.tab === 'today' ? 'No diary was filled in for today.' : 'Tomorrow is not planned yet.') + (ev.length ? '<br>' + ev.length + ' meeting' + (ev.length === 1 ? '' : 's') + ' in your calendar will be added for you.' : '') +
     '<div class="btns" style="justify-content:center;margin-top:14px"><button class="btn" id="dyFromTpl">Start from ' + (tpl ? 'my usual day' : 'the usual day') + '</button>' + (dState.tab === 'tomorrow' && diaryFor(t) ? '<button class="btn ghost" id="dyCopy">Copy today\'s</button>' : '') + '<button class="btn ghost" id="dyBlank">Start blank</button></div></div></div>';
   else {
-    var c = diaryCount(day, x);
+    var c = diaryCount(day, x), left = leftOver(day, x);
     body = '<div class="kpis k3">' + G.kpi('Ticked', c.done + '<span> / ' + c.total + '</span>', c.done === c.total && c.total ? 'all done' : 'tap to tick off', c.done === c.total && c.total) + G.kpi('First up', x.anchors.length ? x.anchors[0].at : '·', x.anchors.length ? esc(x.anchors[0].t) : 'no times yet') + G.kpi('Meetings', ev.length, ev.length ? 'from your calendar' : 'none in the calendar') + '</div>' +
       '<div class="dash"><div class="col">' + (x.priority ? '<div class="box dy-hpb"><div class="box-h"><h2>High priority job</h2></div>' + tickBtn(day, 'hp', esc(x.priority), 'big') + '</div>' : '') +
-      '<div class="box"><div class="box-h"><h2>Hour by hour</h2><div class="r"><button class="btn ghost sm" id="dyEdit">Edit</button></div></div>' + hourView(day, x) + '</div></div>' +
-      '<div class="col"><div class="box"><div class="box-h"><h2>Today\'s list <span>' + x.list.length + '</span></h2></div>' + (x.list.length ? '<div class="dy-list">' + x.list.map(function (i) { return tickBtn(day, i.id, esc(i.t)); }).join('') + '</div>' : '<div class="empty sm">Nothing on the list.</div>') +
+      '<div class="box"><div class="box-h"><h2>Hour by hour</h2><div class="r"><button class="btn ghost sm" id="dyEdit">Edit</button></div></div>' + (x.anchors.length || !tpl ? '' : '<div class="dy-notime"><span>No times yet.</span><button class="btn sm" id="dyTplIn">Start from my usual day</button></div>') + hourView(day, x) + '</div></div>' +
+      '<div class="col"><div class="box"><div class="box-h"><h2>Today\'s list <span>' + x.list.filter(function (i) { return !i.moved; }).length + '</span></h2>' + (day === t && left.length ? '<div class="r"><button class="btn ghost sm" id="dyCarry">Move ' + left.length + ' unticked to tomorrow</button></div>' : '') + '</div>' +
+      (x.list.length ? '<div class="dy-list">' + x.list.map(function (i) { return i.moved ? '<div class="dy-mv"><span>' + esc(i.t) + '</span><small>Moved to ' + esc(G.dname(i.moved, { weekday: 'short', day: 'numeric' })) + '</small></div>' : tickBtn(day, i.id, esc(i.t) + (i.from ? '<small class="dy-from">from ' + esc(G.dname(i.from, { weekday: 'short', day: 'numeric' })) + '</small>' : '')); }).join('') + '</div>' : '<div class="empty sm">Nothing on the list.</div>') +
       '<div class="goal dy-qa"><input class="in" id="dyQa" maxlength="200" placeholder="Add to the list" aria-label="Add to the list" enterkeyhint="done" autocomplete="off"><button class="btn" id="dyQaGo">Add</button></div></div>' +
+      (G.on('diarycarry') ? '<p class="note dy-auto">' + (autoOn() ? 'Anything not ticked moves to the next day by itself at midnight. <button class="linkb" id="dyAuto">Turn off</button>' : 'Unticked items stay on their day. <button class="linkb" id="dyAuto">Move them to the next day by themselves</button>') + '</p>' : '') +
       '<p class="note">Not 100%, but this is your default for the day. Apple Calendar meetings will show here too once it is linked.</p></div></div>';
   }
   pg.innerHTML = tabs + (G.on('links') && G.driveBtn ? '<div class="drv-row" style="margin:12px 0 0">' + G.driveBtn('diary') + '</div>' : '') + '<div style="margin-top:16px">' + body + '</div>';
@@ -215,6 +266,15 @@ function pDiary(pg) {
     qaIn.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); qaAdd(); } });
     if (dState.qa) { dState.qa = false; try { qaIn.focus({ preventScroll: true }); } catch (e) { qaIn.focus(); } var qr = qaIn.getBoundingClientRect(); if (qr.top < 110 || qr.bottom > innerHeight - 20) qaIn.scrollIntoView({ block: 'center' }); }
   }
+  if ($('#dyCarry')) $('#dyCarry').addEventListener('click', function () {
+    var b = this; if (b.disabled) return; b.disabled = true; b.textContent = 'Moving...';
+    carryOver(t, tm).then(function (n) { G.toast(n ? n + ' moved to tomorrow, ' + G.dname(tm, { weekday: 'short', day: 'numeric' }) : 'Nothing left to move'); G.render(); }).catch(function (e) { b.disabled = false; G.fail(e); G.render(); });
+  });
+  if ($('#dyAuto')) $('#dyAuto').addEventListener('click', function () { var on = !autoOn(); G.setPref('diary_carry', on).then(function () { G.toast(on ? 'Unticked items will move to the next day by themselves' : 'Unticked items will stay on their day'); G.render(); if (on) autoCarry(); }).catch(G.fail); });
+  if ($('#dyTplIn') && rec) $('#dyTplIn').addEventListener('click', function () {
+    var cur = withIds(rec.data), tp = withIds(tpl), b = this; b.disabled = true;
+    saveRec('diary', Object.assign({}, rec.data, cur, { anchors: tp.anchors, priority: cur.priority || tp.priority }), { id: rec.id, day: day }).then(function () { G.toast('Your usual day is in. The list stays as it was.'); G.render(); }).catch(function (e) { b.disabled = false; G.fail(e); });
+  });
   $$('[data-dt]', pg).forEach(function (b) { b.addEventListener('click', function () { var id = b.dataset.dt; setTick('diary', id, day, !ticked(day, id)).then(G.render).catch(G.fail); G.render(); }); });
   if (dState.edit) {
     var old = x || withIds(dState.start || { anchors: [], list: [] });
