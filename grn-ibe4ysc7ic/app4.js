@@ -180,7 +180,7 @@ function readEdit(pg, old) {
    automatically transfers what's not been ticked to tomorrow"). Nothing is deleted: an item that goes forward stays on its own day
    greyed out as "Moved to Sat" (moved = that day) and is not counted; the copy on the new day carries o = the id it first had and
    from = the day it came from. An item is never added twice to the same day (same o, or the same words already on that list).
-   Days are London days (G.today). Automatic carry-over is behind the 'diarycarry' flag and George can switch it off (pref diary_carry). */
+   Days are London days (G.today). Automatic carry-over is behind the 'diarycarry' flag and George switches it on or off with the "Move undone to tomorrow" switch, under Today's list and in Settings (pref diary_carry, default on). */
 function lkey(i) { return i.o || i.id; }
 function lnorm(t) { return String(t || '').trim().toLowerCase().replace(/\s+/g, ' '); }
 function leftOver(day, x) { return x.list.filter(function (i) { return !i.moved && !ticked(day, i.id); }); }
@@ -224,7 +224,20 @@ setInterval(function () {
   if (carryDay && carryDay !== t) { G.loadTicks().then(autoCarry).then(function () { if (G.route() === 'diary') G.render(); }); }
   carryDay = t;
 }, 30000);
-G.diaryCarry = { carryOver: carryOver, autoCarry: autoCarry, leftOver: function (d) { var r = diaryFor(d); return r ? leftOver(d, withIds(r.data)) : []; } };
+// One switch, two places (under Today's list and Settings). Both read and write pref diary_carry.
+function carrySwitch() {
+  var on = autoOn();
+  return '<div class="csw' + (on ? ' on' : '') + '"><button type="button" class="csw-b" data-carrysw role="switch" aria-checked="' + on + '" aria-label="Move undone to tomorrow">' +
+    '<span class="csw-t"><b>Move undone to tomorrow</b><small>' + (on ? 'At midnight, anything not ticked on Today\'s list moves to tomorrow.' : 'Off. Anything not ticked stays on its day.') + '</small></span>' +
+    '<span class="csw-k"><i></i><em>' + (on ? 'On' : 'Off') + '</em></span></button></div>';
+}
+function carrySwitchWire(root) {
+  $$('[data-carrysw]', root).forEach(function (b) { b.addEventListener('click', function () {
+    if (b.disabled) return; var on = !autoOn(); b.disabled = true;
+    G.setPref('diary_carry', on).then(function () { G.toast(on ? 'Move undone to tomorrow is on' : 'Move undone to tomorrow is off'); G.render(); if (on) autoCarry(); }).catch(function (e) { b.disabled = false; G.fail(e); });
+  }); });
+}
+G.diaryCarry = { carrySwitch: carrySwitch, carryOver: carryOver, autoCarry: autoCarry, leftOver: function (d) { var r = diaryFor(d); return r ? leftOver(d, withIds(r.data)) : []; } };
 function pDiary(pg) {
   var t = G.today(), tm = G.addDays(t, 1);
   if (!dState.tab) dState.tab = G.nowHm() < '12:00' ? 'today' : 'tomorrow';
@@ -243,7 +256,7 @@ function pDiary(pg) {
       '<div class="col"><div class="box"><div class="box-h"><h2>Today\'s list <span>' + x.list.filter(function (i) { return !i.moved; }).length + '</span></h2>' + (day === t && left.length ? '<div class="r"><button class="btn ghost sm" id="dyCarry">Move ' + left.length + ' unticked to tomorrow</button></div>' : '') + '</div>' +
       (x.list.length ? '<div class="dy-list">' + x.list.map(function (i) { return i.moved ? '<div class="dy-mv"><span>' + esc(i.t) + '</span><small>Moved to ' + esc(G.dname(i.moved, { weekday: 'short', day: 'numeric' })) + '</small></div>' : tickBtn(day, i.id, esc(i.t) + (i.from ? '<small class="dy-from">from ' + esc(G.dname(i.from, { weekday: 'short', day: 'numeric' })) + '</small>' : '')); }).join('') + '</div>' : '<div class="empty sm">Nothing on the list.</div>') +
       '<div class="goal dy-qa"><input class="in" id="dyQa" maxlength="200" placeholder="Add to the list" aria-label="Add to the list" enterkeyhint="done" autocomplete="off"><button class="btn" id="dyQaGo">Add</button></div></div>' +
-      (G.on('diarycarry') ? '<p class="note dy-auto">' + (autoOn() ? 'Anything not ticked moves to the next day by itself at midnight. <button class="linkb" id="dyAuto">Turn off</button>' : 'Unticked items stay on their day. <button class="linkb" id="dyAuto">Move them to the next day by themselves</button>') + '</p>' : '') +
+      (G.on('diarycarry') && !(G.isViewer && G.isViewer()) ? '<div class="dy-auto">' + carrySwitch() + '</div>' : '') +
       '<p class="note">Not 100%, but this is your default for the day. Apple Calendar meetings will show here too once it is linked.</p></div></div>';
   }
   pg.innerHTML = tabs + (G.on('links') && G.driveBtn ? '<div class="drv-row" style="margin:12px 0 0">' + G.driveBtn('diary') + '</div>' : '') + '<div style="margin-top:16px">' + body + '</div>';
@@ -270,7 +283,7 @@ function pDiary(pg) {
     var b = this; if (b.disabled) return; b.disabled = true; b.textContent = 'Moving...';
     carryOver(t, tm).then(function (n) { G.toast(n ? n + ' moved to tomorrow, ' + G.dname(tm, { weekday: 'short', day: 'numeric' }) : 'Nothing left to move'); G.render(); }).catch(function (e) { b.disabled = false; G.fail(e); G.render(); });
   });
-  if ($('#dyAuto')) $('#dyAuto').addEventListener('click', function () { var on = !autoOn(); G.setPref('diary_carry', on).then(function () { G.toast(on ? 'Unticked items will move to the next day by themselves' : 'Unticked items will stay on their day'); G.render(); if (on) autoCarry(); }).catch(G.fail); });
+  carrySwitchWire(pg);
   if ($('#dyTplIn') && rec) $('#dyTplIn').addEventListener('click', function () {
     var cur = withIds(rec.data), tp = withIds(tpl), b = this; b.disabled = true;
     saveRec('diary', Object.assign({}, rec.data, cur, { anchors: tp.anchors, priority: cur.priority || tp.priority }), { id: rec.id, day: day }).then(function () { G.toast('Your usual day is in. The list stays as it was.'); G.render(); }).catch(function (e) { b.disabled = false; G.fail(e); });
@@ -439,8 +452,9 @@ G.onLoad.push(function () {
 var _se = G.settingsExtra, _sw = G.settingsWire;
 G.settingsExtra = function () {
   var h = _se ? _se() : '';
+  if (G.on('diarycarry') && G.on('diary')) h = '<div class="box" id="setCarry"><div class="box-h"><h2>Next day diary</h2></div>' + carrySwitch() + '<p class="note" style="margin-top:10px">The same switch sits under Today\'s list. The Move button there works either way.</p></div>' + h;
   if (G.on('ical') || G.on('caldav')) h = '<div class="box"><div class="box-h"><h2>Apple Calendar</h2></div>' + (G.on('ical') ? '<div id="icBox"><div class="empty sm">Loading...</div></div>' : '') + (G.on('caldav') && G.caldavBox ? G.caldavBox() : '') + '</div>' + h;
   return h;
 };
-G.settingsWire = function (pg) { if (_sw) _sw(pg); if (G.on('ical')) icLoad(); if (G.on('caldav') && G.caldavWire) G.caldavWire(pg); };
+G.settingsWire = function (pg) { if (_sw) _sw(pg); carrySwitchWire(pg); if (G.on('ical')) icLoad(); if (G.on('caldav') && G.caldavWire) G.caldavWire(pg); };
 })();

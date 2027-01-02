@@ -22,7 +22,7 @@
    tools/hq-auth.pa.ts: before that the old hq-auth would make an empty view-only login instead.
    Next drops: 'ai' (AI key), Met Office key for 'weather', then 'focus', 'wealth', 'household', 'reviews', 'drive'. */
 /* 1 Jan 2027 (George): 'diarycarry' = unticked items on the Next day diary's Today's list move to the next day by themselves at midnight
-   (he can switch it off under the list). Take it out of this list to ship only the "Move unticked to tomorrow" button. */
+   (2 Jan: his "Move undone to tomorrow" switch, under the list and in Settings, turns it on or off). Take it out of this list to ship only the "Move unticked to tomorrow" button. */
 window.GRN_ON = [
   'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'social', 'stats', 'sober', 'links', 'delegate', 'vault', 'trends', 'news', 'property', 'focussheet', 'viewer', 'diarycarry', 'business', 'palogin', 'settings', 'backup'
 ];
