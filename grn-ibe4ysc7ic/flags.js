@@ -22,5 +22,5 @@
    tools/hq-auth.pa.ts: before that the old hq-auth would make an empty view-only login instead.
    Next drops: 'ai' (AI key), Met Office key for 'weather', then 'focus', 'wealth', 'household', 'reviews', 'drive'. */
 window.GRN_ON = [
-  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'social', 'stats', 'sober', 'links', 'delegate', 'vault', 'trends', 'news', 'property', 'focussheet', 'viewer', 'business', 'settings', 'backup'
+  'today', 'calendar', 'diary', 'reset', 'journal', 'mindset', 'dump', 'projects', 'pots', 'growth', 'health', 'weather', 'ical', 'newsbox', 'caldav', 'jobcards', 'social', 'stats', 'sober', 'links', 'delegate', 'vault', 'trends', 'news', 'property', 'focussheet', 'viewer', 'business', 'palogin', 'settings', 'backup'
 ];
