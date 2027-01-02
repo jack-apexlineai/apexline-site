@@ -37,8 +37,11 @@ G.viewPages = function () {
 /* ---------- the coach's dashboard (Today for a viewer) ---------- */
 function driveBox() {
   var L = (G.viewer && G.viewer.links) || {};
+  // 2 Jan (George): Cash flow forecast is not coming through for now (G.driveOff), so the coach sees no button for it, and no Drive card when it would be empty.
+  var off = G.driveOff || [], showF = !G.on('focussheet'), showC = off.indexOf('cashflow') < 0;
+  if (!showF && !showC) return '';
   var b = function (u, t) { return u ? '<a class="btn sm drv" href="' + esc(u) + '" target="_blank" rel="noopener">' + t + ' <span aria-hidden="true">↗</span></a>' : '<span class="chip">' + t + ': not added yet</span>'; };
-  return '<div class="box" data-vbox="drive"><div class="box-h"><h2>Google Drive</h2></div><div class="drv-row" style="margin:0">' + (!G.on('focussheet') ? b(L.focus, 'Focus sheet') : '') + b(L.cashflow, 'Cash flow forecast') +
+  return '<div class="box" data-vbox="drive"><div class="box-h"><h2>Google Drive</h2></div><div class="drv-row" style="margin:0">' + (showF ? b(L.focus, 'Focus sheet') : '') + (showC ? b(L.cashflow, 'Cash flow forecast') : '') +
     '</div><p class="note" style="margin-top:10px">These open in Google Drive. Drive asks you to sign in if George has shared the file with you.</p></div>';
 }
 function goalsBox() {

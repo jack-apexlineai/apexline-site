@@ -259,7 +259,8 @@ function pDiary(pg) {
       (G.on('diarycarry') && !(G.isViewer && G.isViewer()) ? '<div class="dy-auto">' + carrySwitch() + '</div>' : '') +
       '<p class="note">Not 100%, but this is your default for the day. Apple Calendar meetings will show here too once it is linked.</p></div></div>';
   }
-  pg.innerHTML = tabs + (G.on('links') && G.driveBtn ? '<div class="drv-row" style="margin:12px 0 0">' + G.driveBtn('diary') + '</div>' : '') + '<div style="margin-top:16px">' + body + '</div>';
+  var dvb = G.on('links') && G.driveBtn ? G.driveBtn('diary') : '';
+  pg.innerHTML = tabs + (dvb ? '<div class="drv-row" style="margin:12px 0 0">' + dvb + '</div>' : '') + '<div style="margin-top:16px">' + body + '</div>';
   $$('[data-tab]', pg).forEach(function (b) { b.addEventListener('click', function () { dState.tab = b.dataset.tab; dState.edit = false; dState.start = null; G.render(); }); });
   var go = function (start) { dState.edit = true; dState.start = start; G.render(); };
   if ($('#dyFromTpl')) $('#dyFromTpl').addEventListener('click', function () { go(tpl || DIARY_EXAMPLE); });

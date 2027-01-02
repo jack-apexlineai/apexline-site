@@ -8,7 +8,10 @@
    Cards with no phases or goal picture still show as before.
    19 Dec (his garden photos, "follow projects through"): a progress timeline. Dated progress photos, each one
    optionally tagged to a phase, line up oldest to newest under the phases. Tap one for a full screen story you can
-   swipe through: Now, the progress photos, then the finished result. Achievements shows the same journey. */
+   swipe through: Now, the progress photos, then the finished result. Achievements shows the same journey.
+   2 Jan (George, pk 58450): some projects need no photos. A button by Edit: "+ Add photos" on a project with none
+   (the photo parts stay out of the way until he taps it), "Hide photos" when they show, "Show photos (N)" when he has hidden them.
+   Saved on the project as photos_on. A project that already has photos shows them unless he hides them; hiding never deletes one. */
 (function () {
 'use strict';
 var G = window.GRN, esc = G.esc, $ = G.$, $$ = G.$$, R = G.R, byId = G.byId, saveRec = G.saveRec;
@@ -280,7 +283,8 @@ function upload(it, files, kind, one, extra) {
   var added = [];
   var keep = function (msg) {
     var cur = byId(it.id), all = cur.data.photos || [], old = one ? all.filter(function (p) { return p.kind === kind; }) : [];
-    return save(cur, { photos: all.filter(function (p) { return old.indexOf(p) < 0; }).concat(added) }, msg).then(function () {
+    // Adding a photo means photos are wanted here, so the photo parts stay even if he later deletes every one.
+    return save(cur, { photos: all.filter(function (p) { return old.indexOf(p) < 0; }).concat(added), photos_on: added.length ? true : cur.data.photos_on }, msg).then(function () {
       return Promise.all(old.map(function (p) { return G.storage('DELETE', 'object/vault/' + p.path).catch(function () {}); }));
     });
   };
@@ -289,29 +293,35 @@ function upload(it, files, kind, one, extra) {
     .catch(function (e) { if (added.length) keep(); G.fail(e); });
 }
 
+// Photos on a project: his own choice if he made one, otherwise on when it already has photos.
+function photosShown(d) { return d.photos_on === true || (d.photos_on !== false && (d.photos || []).length > 0); }
+G.jobPhotosShown = photosShown;
 G.jobPage = function (pg, it) {
   var d = it.data, g = byId(it.parent), done = d.st === 'Done', P = G.proj, people = d.people || [], refs = d.refs || [];
+  var ps = photosShown(d), nPh = (d.photos || []).length;
   G.head(done ? 'Done ' + short(d.done_at || G.today()) + '. In your Achievements.' : 'Stays open until you mark it complete', esc(d.t));
-  pg.innerHTML = '<div class="btns" style="margin-bottom:12px"><a class="btn ghost sm" href="#projects">‹ Board</a><button class="btn ghost sm" id="jEdit">Edit</button>' + (G.delegBtn ? G.delegBtn(it, 'sm') : '') + '</div>' +
+  pg.innerHTML = '<div class="btns" style="margin-bottom:12px"><a class="btn ghost sm" href="#projects">‹ Board</a><button class="btn ghost sm" id="jEdit">Edit</button>' + (G.delegBtn ? G.delegBtn(it, 'sm') : '') +
+    (G.isViewer && G.isViewer() ? '' : '<button class="btn ghost sm jc-phbtn" id="jPh" aria-pressed="' + ps + '">' + (ps ? 'Hide photos' : nPh ? 'Show photos (' + nPh + ')' : '+ Add photos') + '</button>') + '</div>' +
     '<div class="jc-meta">' + (g ? '<span class="pg" style="--c:' + P.gColor(g, P.groups().indexOf(g)) + '">' + esc(g.data.name) + '</span>' : '') + (d.pri ? '<span class="pchip pri-' + d.pri.toLowerCase() + '">' + esc(d.pri) + '</span>' : '') + '<span class="pchip st-' + String(d.st || 'none').toLowerCase().replace(/[^a-z]/g, '') + '">' + esc(d.st || 'Open') + '</span>' + (d.date ? '<span class="pdate">' + short(d.date) + '</span>' : '') + (G.delegChip ? G.delegChip(it) : '') + '</div>' +
-    hero(it) +
+    (ps ? hero(it) : '') +
     // George, 31 Dec: To do and Phases on top, then Progress, then To order, then Before and the rest.
     '<div class="dash"><div class="col">' +
     tickList(it, 'steps', 'To do', 'The jobs to get done.', 'Add a job to do') + '</div>' +
     '<div class="col">' + phasesBox(it) + '</div></div>' +
-    progBox(it) +
+    (ps ? progBox(it) : '') +
     tickList(it, 'materials', 'To order', 'Anything to buy. Tick each one once it is ordered.', 'Add something to order') +
-    '<div class="dash"><div class="col">' + photoBox(it, 'before', 'Before', 'Photos of the work before it starts.') +
+    '<div class="dash"><div class="col">' + (ps ? photoBox(it, 'before', 'Before', 'Photos of the work before it starts.') : '') +
     '<div class="box jc-box"><div class="box-h"><h2>People to speak to' + (people.length ? ' <span>' + people.length + '</span>' : '') + '</h2></div>' +
     (people.length ? '<ul class="lines">' + people.map(function (p) { return '<li><span class="grow"><b>' + esc(p.name) + '</b>' + (p.note ? '<br><span class="asof">' + esc(p.note) + '</span>' : '') + '</span>' + (p.phone ? '<a class="btn sm ghost" href="tel:' + esc(p.phone.replace(/[^\d+]/g, '')) + '">Call ' + esc(p.phone) + '</a>' : '') + '<button class="btn ghost sm" data-jp="' + p.id + '" aria-label="Remove ' + esc(p.name) + '">✕</button></li>'; }).join('') + '</ul>' : '<p class="note">Builders, suppliers, anyone you need to speak to.</p>') +
     '<form class="jc-pform" id="jPf"><input class="in" id="jPn" maxlength="60" placeholder="Name" aria-label="Name"><input class="in" id="jPp" maxlength="24" inputmode="tel" placeholder="Number" aria-label="Number"><input class="in" id="jPo" maxlength="80" placeholder="What about (optional)" aria-label="What about"><button class="btn sm">Add</button></form></div></div>' +
     '<div class="col"><div class="box jc-box"><div class="box-h"><h2>References and notes</h2></div>' + (refs.length ? '<div class="jc-list">' + refs.map(function (x) { return '<div class="jc-row"><span class="jc-ref">' + linkify(x.t) + '</span><button class="btn ghost sm" data-jr="' + x.id + '" aria-label="Remove">✕</button></div>'; }).join('') + '</div>' : '') +
     '<form class="padd" id="jRf"><input class="in" maxlength="300" placeholder="Paste a link, a reference or a note" aria-label="Reference"><button class="btn sm">Add</button></form>' +
     '<label class="fl" style="margin-top:10px"><span>Notes</span><textarea class="ta" id="jN" style="min-height:80px">' + esc(d.notes || '') + '</textarea></label><button class="btn ghost sm" id="jNs">Save notes</button></div>' +
-    photoBox(it, 'after', 'After', 'Add a photo once it is done.') + '</div></div>' +
+    (ps ? photoBox(it, 'after', 'After', 'Add a photo once it is done.') : '') + '</div></div>' +
     '<div class="jc-done">' + (done ? '<button class="btn ghost" id="jOpen">Reopen this job</button>' : '<button class="btn jc-big" id="jDone">Mark complete</button><p class="note">It stays open until you tap this. Then it goes into your Achievements.</p>') + '</div>';
   fillPhotos(pg);
   $('#jEdit').addEventListener('click', function () { P.itemDrawer(it); });
+  if ($('#jPh')) $('#jPh').addEventListener('click', function () { var b = this; if (b.disabled) return; b.disabled = true; save(byId(it.id) || it, { photos_on: !ps }, ps ? 'Photos hidden on this project. Nothing deleted.' : 'Photos on for this project'); });
   $$('[data-jt]', pg).forEach(function (b) { b.addEventListener('click', function () { var k = b.dataset.jt.split('|'), l = (it.data[k[0]] || []).map(function (x) { return x.id === k[1] ? Object.assign({}, x, { done: !x.done }) : x; }), p = {}; p[k[0]] = l; save(it, p); }); });
   $$('[data-jx]', pg).forEach(function (b) { b.addEventListener('click', function () { var k = b.dataset.jx.split('|'), p = {}; p[k[0]] = (it.data[k[0]] || []).filter(function (x) { return x.id !== k[1]; }); save(it, p); }); });
   $$('[data-ja]', pg).forEach(function (f) { f.addEventListener('submit', function (e) { e.preventDefault(); var v = $('input', f).value.trim(), k = f.dataset.ja; if (!v) return; var p = {}; p[k] = (it.data[k] || []).concat([{ id: uid(k[0]), t: v, done: false }]); save(it, p).then(function () { var n = $('[data-ja="' + k + '"] input'); if (n) n.focus(); }); }); });

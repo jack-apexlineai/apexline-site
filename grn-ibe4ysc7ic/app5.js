@@ -57,16 +57,22 @@ function soberWire(root) {
   $$('[data-sobhide]', root).forEach(function (b) { b.addEventListener('click', function () { showNow = false; G.render(); }); });
 }
 G.tops.push({ html: function () { return soberOn() ? soberHtml() : ''; }, wire: function (pg) { if (soberOn()) soberWire(pg); } });
+// 2 Jan (George, pk 58449): the quote of the day right at the top, just under One Day At A Time.
+G.tops.push({ html: function () { var q = G.quoteOfDay ? G.quoteOfDay() : null; return q ? '<div class="box top-quote"><div class="quote">' + esc(q[0]) + '<small>' + esc(q[1]) + '</small></div></div>' : ''; } });
 window.addEventListener('hashchange', function () { if (!/^#?(today)?$/.test(location.hash)) showNow = false; });
 
 /* ================= GOOGLE DRIVE BUTTONS: Default diary, Focus sheet, Cash flow forecast ================= */
 // 23 Dec: Cash flow forecast added (his coach wants the focus sheet and cash flow forecast on George's own Drive).
 var LINKS = [['diary', 'Default diary'], ['focus', 'Focus sheet'], ['cashflow', 'Cash flow forecast']];
 // 26 Dec: George runs his focus sheet inside the HQ now (the Focus sheet tab), so its Drive link shows only while that tab is off.
-function shown() { return LINKS.filter(function (x) { return x[0] !== 'focus' || !G.on('focussheet'); }); }
+// 2 Jan (George, pk 58449): Default diary (his Next day diary does that job) and Cash flow forecast are not coming through for now,
+// so their buttons are gone everywhere. Any link he saved stays in pref drive_links: take a key out of OFF_LINKS to bring its button back.
+var OFF_LINKS = G.driveOff = ['diary', 'cashflow'];
+function shown() { return LINKS.filter(function (x) { return OFF_LINKS.indexOf(x[0]) < 0 && (x[0] !== 'focus' || !G.on('focussheet')); }); }
 function links() { return G.pref('drive_links') || {}; }
 function okUrl(v) { try { var u = new URL(v); return u.protocol === 'https:' ? u.href : null; } catch (e) { return null; } }
 G.driveBtn = function (k, cls) {
+  if (OFF_LINKS.indexOf(k) >= 0) return '';
   var l = LINKS.filter(function (x) { return x[0] === k; })[0], u = links()[k];
   return u ? '<a class="btn ' + (cls || 'ghost') + ' sm drv" data-drv="' + k + '" href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(l[1]) + ' <span aria-hidden="true">↗</span></a>'
     : '<button class="btn ghost sm drv drv-none" data-drvset="' + k + '">' + esc(l[1]) + ': add link</button>';
@@ -86,13 +92,13 @@ function linkDrawer(only) {
   });
 }
 document.addEventListener('click', function (e) { var b = e.target.closest('[data-drvset]'); if (b) linkDrawer(b.dataset.drvset); });
-G.tops.push({ need: 'links', html: function () { return '<div class="drv-row" aria-label="Google Drive">' + shown().map(function (x) { return G.driveBtn(x[0]); }).join('') + '</div>'; } });
+G.tops.push({ need: 'links', html: function () { return !shown().length ? '' : '<div class="drv-row" aria-label="Google Drive">' + shown().map(function (x) { return G.driveBtn(x[0]); }).join('') + '</div>'; } });
 
 /* ================= SETTINGS CARDS ================= */
 var _se = G.settingsExtra, _sw = G.settingsWire;
 G.settingsExtra = function () {
   var h = '';
-  if (G.on('links')) { var l = links(); h += '<div class="box" id="setLinks"><div class="box-h"><h2>Google Drive links</h2><div class="r"><button class="btn ghost sm" id="dlEdit">' + (shown().some(function (x) { return l[x[0]]; }) ? 'Change' : 'Add links') + '</button></div></div><ul class="lines">' + shown().map(function (x) { return '<li><span class="grow">' + x[1] + '</span>' + (l[x[0]] ? '<a class="linkb" href="' + esc(l[x[0]]) + '" target="_blank" rel="noopener">Open ↗</a>' : '<span class="asof">Not added</span>') + '</li>'; }).join('') + '</ul><p class="note" style="margin-top:8px">These show as buttons at the top of Today.</p></div>'; }
+  if (G.on('links') && shown().length) { var l = links(); h += '<div class="box" id="setLinks"><div class="box-h"><h2>Google Drive links</h2><div class="r"><button class="btn ghost sm" id="dlEdit">' + (shown().some(function (x) { return l[x[0]]; }) ? 'Change' : 'Add links') + '</button></div></div><ul class="lines">' + shown().map(function (x) { return '<li><span class="grow">' + x[1] + '</span>' + (l[x[0]] ? '<a class="linkb" href="' + esc(l[x[0]]) + '" target="_blank" rel="noopener">Open ↗</a>' : '<span class="asof">Not added</span>') + '</li>'; }).join('') + '</ul><p class="note" style="margin-top:8px">These show as buttons at the top of Today.</p></div>'; }
   if (soberOn()) { var p = soberPref() || {}, s = p.start ? soberSpan(p.start, G.today()) : null; h += '<div class="box" id="setSober"><div class="box-h"><h2>Sober counter</h2><div class="r"><button class="btn ghost sm" id="sbEdit">' + (p.start ? 'Edit' : 'Set it up') + '</button></div></div>' + (p.start ? '<ul class="lines"><li><span class="grow">Sober since</span><b>' + G.dname(p.start, { day: 'numeric', month: 'short', year: 'numeric' }) + '</b></li><li><span class="grow">On Today</span><span>' + (p.off ? '<button class="linkb" id="sbOn">Put it back</button>' : p.private ? 'Private, tap to show' : 'Showing') + '</span></li></ul>' : '<p class="note">Not set yet.</p>') + '</div>'; }
   return h + (_se ? _se() : '');
 };

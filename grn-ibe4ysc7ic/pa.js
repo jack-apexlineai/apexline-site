@@ -10,7 +10,9 @@
    - Documents: upload straight into the Vault. Files go under vault/pa/... and the record is a normal 'doc' with by 'pa', so they show
      in George's Vault too (marked PA). Danielle sees only these, never the rest of his Vault.
    Which name and group: George picks them (Set up, saved as pref 'pa'). Danielle's own login gets them from hq-auth whoami.
-   No new table: records kinds only. Her login and its database lock are in view.js, app.js and tools/golive_pa.sql. */
+   No new table: records kinds only. Her login and its database lock are in view.js, app.js and tools/golive_pa.sql.
+   2 Jan (George, pk 58454): tabs are Day, Tasks, Delegated, Documents. On Tasks a star picks up to three tasks as today's tasks; they show
+   at the top of Day. The star is the same today pick as on Projects (data.today and today_at), which pa_guard already lets Danielle change. */
 (function () {
 'use strict';
 var G = window.GRN, $ = G.$, $$ = G.$$, esc = G.esc, R = G.R, byId = G.byId, saveRec = G.saveRec, delRec = G.delRec, short = G.short;
@@ -31,6 +33,27 @@ function todos(day) { return R('pa_todo').filter(function (r) { return r.day ===
 function carried(t) { return R('pa_todo').filter(function (r) { return r.day < t && !r.data.done; }).sort(function (a, b) { return a.day < b.day ? -1 : 1; }); }
 function paDocs() { return R('doc').filter(function (r) { return r.data.by === 'pa'; }).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; }); }
 var CK = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>';
+var THREE = 3;
+function viewOnly() { return !!(G.isViewer && G.isViewer()) && !isPA(); }
+// Today's three: tasks on her list starred for today (open first, then the ones ticked off today), in the order they were starred.
+function starred(gid) { var t = G.today(); return gid ? R('ptask', gid).filter(function (x) { return x.data.today === t; }).sort(function (a, b) { return ((a.data.st === 'Done') - (b.data.st === 'Done')) || ((a.data.today_at || '') < (b.data.today_at || '') ? -1 : 1); }) : []; }
+function starBtn(it) {
+  var d = it.data, on = d.today === G.today();
+  if (d.st === 'Done' || viewOnly()) return '';
+  return '<button class="ptoday pa-star' + (on ? ' on' : '') + '" data-pastar="' + it.id + '" aria-pressed="' + on + '" title="' + (on ? 'Take it off today' : 'One of today\'s three') + '" aria-label="' + (on ? 'Take ' + esc(d.t) + ' off today' : 'Star ' + esc(d.t) + ' for today') + '">' + (on ? '★' : '☆') + '<span>Today</span></button>';
+}
+function taskRow(it, opt) {
+  var d = it.data, done = d.st === 'Done', t = G.today(), late = d.date && d.date < t && !done;
+  return '<div class="pit' + (done ? ' done' : '') + (opt && opt.three ? ' pa-three-row' : '') + '"><button class="pck" data-patask="' + it.id + '" aria-label="' + (done ? 'Not done: ' : 'Done: ') + esc(d.t) + '">' + CK + '</button><div class="pmain">' +
+    (isPA() || !G.on('jobcards') ? '<span class="pt pa-t">' + esc(d.t) + '</span>' : '<a class="pt pa-t" href="#projects/job/' + it.id + '">' + esc(d.t) + '</a>') +
+    '<div class="pmeta">' + (d.pri ? '<span class="pchip pri-' + d.pri.toLowerCase() + '">' + esc(d.pri) + '</span>' : '') + (done ? '<span class="pchip st-done">Done' + (d.done_at ? ' ' + short(d.done_at) : '') + '</span>' : d.st ? '<span class="pchip">' + esc(d.st) + '</span>' : '') + (d.date ? '<span class="pdate' + (late ? ' late' : '') + '">' + short(d.date) + '</span>' : '') + '</div></div>' + starBtn(it) + '</div>';
+}
+function threeBox(cfg) {
+  if (!cfg.group) return '';
+  var l = starred(cfg.group), dn = l.filter(function (x) { return x.data.st === 'Done'; }).length;
+  return '<div class="box pa-three"><div class="box-h"><h2>Today\'s three <span>★</span></h2><div class="r"><span class="ptcount' + (l.length && dn === l.length ? ' full' : '') + '">' + (l.length ? dn + ' of ' + l.length + ' done' : 'None picked') + '</span></div></div>' +
+    (l.length ? l.map(function (it) { return taskRow(it, { three: 1 }); }).join('') : '<div class="empty sm">Star up to three tasks on <button class="linkb" data-pago="tasks">Tasks</button> and they show here as today\'s tasks.</div>') + '</div>';
+}
 
 function dayTab(cfg) {
   var t = G.today(), day = st.day || t, tom = G.addDays(t, 1), l = todos(day), dn = l.filter(function (r) { return r.data.done; }).length, old = day === t ? carried(t) : [];
@@ -41,7 +64,7 @@ function dayTab(cfg) {
       (opt && opt.old ? '<button class="btn ghost sm" data-pamove="' + r.id + '">Move to today</button>' : d.done ? '' : day === t ? '<button class="btn ghost sm pa-tom" data-patom="' + r.id + '" title="Move to tomorrow">Tomorrow</button>' : '') +
       '<button class="pa-x" data-padel="' + r.id + '" aria-label="Remove ' + esc(d.t) + '">×</button></div>';
   };
-  return '<div class="seg pa-days">' + [[t, 'Today'], [tom, 'Tomorrow']].map(function (x) { return '<button data-paday="' + x[0] + '" class="' + (x[0] === day ? 'on' : '') + '">' + x[1] + ' <small>' + G.dname(x[0], { weekday: 'short', day: 'numeric', month: 'short' }) + '</small></button>'; }).join('') + '</div>' +
+  return (day === t ? threeBox(cfg) : '') + '<div class="seg pa-days">' + [[t, 'Today'], [tom, 'Tomorrow']].map(function (x) { return '<button data-paday="' + x[0] + '" class="' + (x[0] === day ? 'on' : '') + '">' + x[1] + ' <small>' + G.dname(x[0], { weekday: 'short', day: 'numeric', month: 'short' }) + '</small></button>'; }).join('') + '</div>' +
     (old.length ? '<div class="box pa-old"><div class="box-h"><h2>Not finished from before <span>' + old.length + '</span></h2><div class="r"><button class="btn sm" data-pamoveall>Move all to today</button></div></div>' + old.map(function (r) { return row(r, { old: 1 }); }).join('') + '</div>' : '') +
     '<div class="box"><div class="box-h"><h2>' + (day === t ? (isPA() ? 'Today' : esc(cfg.name) + '\'s day') : 'Tomorrow') + '</h2><div class="r"><span class="ptcount' + (l.length && dn === l.length ? ' full' : '') + '" data-pacount>' + (l.length ? dn + ' of ' + l.length + ' done' : 'Nothing yet') + '</span></div></div>' +
     (l.length ? l.map(function (r) { return row(r); }).join('') : '<div class="empty sm">' + (day === t ? 'Nothing on ' + esc(cfg.name) + '\'s day yet. Add the first job below.' : 'Plan tomorrow here.') + '</div>') +
@@ -50,14 +73,9 @@ function dayTab(cfg) {
 function tasksTab(cfg) {
   var gs = G.proj ? G.proj.groups() : R('project'), g = cfg.group ? byId(cfg.group) : null;
   if (!g) return '<div class="box"><div class="empty">' + (isPA() ? 'George has not linked your task list yet.' : 'Which project group holds ' + esc(cfg.name) + '\'s tasks? Pick it in <button class="linkb" data-paset>Set up</button>.') + '</div></div>';
-  var o = openTasks(g.id), dn = doneTasks(g.id).slice(0, 8), t = G.today();
-  var row = function (it) {
-    var d = it.data, done = d.st === 'Done', late = d.date && d.date < t && !done;
-    return '<div class="pit' + (done ? ' done' : '') + '"><button class="pck" data-patask="' + it.id + '" aria-label="' + (done ? 'Not done: ' : 'Done: ') + esc(d.t) + '">' + CK + '</button><div class="pmain">' +
-      (isPA() || !G.on('jobcards') ? '<span class="pt pa-t">' + esc(d.t) + '</span>' : '<a class="pt pa-t" href="#projects/job/' + it.id + '">' + esc(d.t) + '</a>') +
-      '<div class="pmeta">' + (d.pri ? '<span class="pchip pri-' + d.pri.toLowerCase() + '">' + esc(d.pri) + '</span>' : '') + (done ? '<span class="pchip st-done">Done' + (d.done_at ? ' ' + short(d.done_at) : '') + '</span>' : d.st ? '<span class="pchip">' + esc(d.st) + '</span>' : '') + (d.date ? '<span class="pdate' + (late ? ' late' : '') + '">' + short(d.date) + '</span>' : '') + '</div></div></div>';
-  };
-  return '<div class="box"><div class="box-h"><h2>' + esc(g.data.name) + ' <span>' + o.length + ' to do</span></h2>' + (isPA() ? '' : '<div class="r"><a class="btn ghost sm" href="#projects">On Projects</a></div>') + '</div>' +
+  var o = openTasks(g.id), dn = doneTasks(g.id).slice(0, 8), t = G.today(), ns = starred(g.id).length;
+  var row = function (it) { return taskRow(it); };
+  return '<div class="box"><div class="box-h"><h2>' + esc(g.data.name) + ' <span>' + o.length + ' to do</span></h2><div class="r">' + (viewOnly() ? '' : '<span class="ptcount' + (ns >= THREE ? ' full' : '') + '" data-pathree>★ ' + ns + ' of ' + THREE + ' for today</span>') + (isPA() ? '' : '<a class="btn ghost sm" href="#projects">On Projects</a>') + '</div></div>' +
     (o.length ? o.map(row).join('') : '<div class="empty sm">All done. Nothing open on this list.</div>') +
     '<form class="padd pa-add" data-pataskadd><input class="in" maxlength="140" placeholder="+ Add a task to ' + esc(g.data.name) + '" aria-label="Add a task"><button class="btn">Add</button></form></div>' +
     (dn.length ? '<div class="box"><div class="box-h"><h2>Done recently</h2></div>' + dn.map(row).join('') + '</div>' : '');
@@ -111,8 +129,7 @@ G.paPage = function (pg, legacy) {
   var cfg = G.paCfg(), t = G.today(), pa = isPA();
   if (st.day && st.day < t) st.day = null;
   var nDay = todos(t).filter(function (r) { return !r.data.done; }).length + carried(t).length, nTask = openTasks(cfg.group).length, nDel = pa ? mineDeleg(cfg.name).filter(function (r) { return r.data.status !== 'Done'; }).length : R('deleg').filter(function (r) { return r.data.status !== 'Done'; }).length;
-  var tabs = [['day', 'Her day', nDay], ['tasks', 'Her tasks', nTask], ['deleg', 'Delegated', nDel], ['docs', 'Documents', paDocs().length]];
-  if (pa) tabs[0][1] = 'My day', tabs[1][1] = 'My tasks';
+  var tabs = [['day', 'Day', nDay], ['tasks', 'Tasks', nTask], ['deleg', 'Delegated', nDel], ['docs', 'Documents', paDocs().length]];
   G.head(pa ? 'Signed in as ' + esc(cfg.name) + ' · ' + G.dname(t) : esc(cfg.name) + '\'s day, tasks and documents', pa ? 'PA · ' + esc(cfg.name) : 'PA');
   pg.innerHTML = (pa ? '<div class="vw-top pa-top"><span class="chip real">PA</span><span class="note">You see your own section of George\'s HQ.</span><button class="linkb" data-vw="out">Sign out</button></div>' : '') +
     '<div class="pa-bar"><div class="seg pa-tabs">' + tabs.map(function (x) { return '<button data-patab="' + x[0] + '" class="' + (x[0] === st.tab ? 'on' : '') + '">' + x[1] + (x[2] ? ' <b class="pa-n">' + x[2] + '</b>' : '') + '</button>'; }).join('') + '</div>' + (pa ? '' : '<button class="btn ghost sm" data-paset>Set up</button>') + '</div>' +
@@ -120,6 +137,7 @@ G.paPage = function (pg, legacy) {
   if (st.tab === 'deleg' && !pa && legacy) { legacy($('#paDel', pg)); G.head(esc(cfg.name) + '\'s day, tasks and documents', 'PA'); }
   var out = $('[data-vw="out"]', pg); if (out) out.addEventListener('click', function () { G.lock(); });
   $$('[data-patab]', pg).forEach(function (b) { b.addEventListener('click', function () { st.tab = b.dataset.patab; G.render(); }); });
+  $$('[data-pago]', pg).forEach(function (b) { b.addEventListener('click', function () { st.tab = b.dataset.pago; G.render(); }); });
   $$('[data-paset]', pg).forEach(function (b) { b.addEventListener('click', setupDrawer); });
   $$('[data-paday]', pg).forEach(function (b) { b.addEventListener('click', function () { st.day = b.dataset.paday === t ? null : b.dataset.paday; G.render(); }); });
   var keep = function (p) { return p.then(function () { G.render(); }).catch(G.fail); };
@@ -129,6 +147,13 @@ G.paPage = function (pg, legacy) {
   $$('[data-pamove]', pg).forEach(function (b) { b.addEventListener('click', function () { var r = byId(b.dataset.pamove); keep(saveRec('pa_todo', Object.assign({}, r.data, { from: r.data.from || r.day }), { id: r.id, day: t })); }); });
   var all = $('[data-pamoveall]', pg); if (all) all.addEventListener('click', function () { all.disabled = true; keep(Promise.all(carried(t).map(function (r) { return saveRec('pa_todo', Object.assign({}, r.data, { from: r.data.from || r.day }), { id: r.id, day: t }); }))); });
   $$('[data-padel]', pg).forEach(function (b) { b.addEventListener('click', function () { var r = byId(b.dataset.padel); if (!confirm('Remove "' + r.data.t + '"?')) return; keep(delRec(r.id)); }); });
+  $$('[data-pastar]', pg).forEach(function (b) { b.addEventListener('click', function () {
+    var it = byId(b.dataset.pastar); if (!it || b.disabled) return; var on = it.data.today !== t;
+    if (on && starred(it.parent).filter(function (x) { return x.data.st !== 'Done'; }).length >= THREE) return G.toast('Three picked for today already. Take one off first.');
+    b.disabled = true;
+    saveRec('ptask', Object.assign({}, it.data, { today: on ? t : null, today_at: on ? new Date().toISOString() : null }), { id: it.id, parent: it.parent, day: it.day })
+      .then(function () { var n = starred(it.parent).length; G.toast(on ? 'Today\'s three: ' + n + ' of ' + THREE : 'Off today'); G.render(); }).catch(function (e) { b.disabled = false; G.fail(e); });
+  }); });
   $$('[data-patask]', pg).forEach(function (b) { b.addEventListener('click', function () { var it = byId(b.dataset.patask), was = it.data.st === 'Done'; b.disabled = true; keep(saveRec('ptask', Object.assign({}, it.data, { st: was ? null : 'Done', done_at: was ? null : t }), { id: it.id, parent: it.parent, day: it.day })); }); });
   var tf = $('[data-pataskadd]', pg); if (tf) tf.addEventListener('submit', function (e) { e.preventDefault(); var i = $('input', tf), v = i.value.trim(); if (!v) return; i.value = ''; keep(saveRec('ptask', { t: v, pri: null, st: null, date: null, sort: R('ptask', cfg.group).length, by: pa ? 'pa' : undefined }, { parent: cfg.group })); });
   $$('[data-padeldone]', pg).forEach(function (b) { b.addEventListener('click', function () { var r = byId(b.dataset.padeldone); b.disabled = true; keep(saveRec('deleg', Object.assign({}, r.data, { status: 'Done', done: t }), { id: r.id })); }); });
